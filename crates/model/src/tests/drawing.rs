@@ -278,6 +278,13 @@ fn occurrences_nest_turn_and_pass_on_hidden_and_locked() {
     let d = h.document().drawing();
     let p = &d.placed(s)[0];
     assert!(p.hidden && p.locked && !p.element.hidden, "through the occurrence above it");
+    // Within the outer composition: the line through the inner occurrence, to the outer's axes.
+    let within = d.placed_in(outer, Projection::default());
+    assert_eq!(within.len(), 1);
+    assert_eq!(within[0].path, vec![inner_i]);
+    assert!(near(within[0].transform.transform_point2(DVec2::X), DVec2::new(1.0, 1.0)));
+    assert!(!within[0].hidden, "the outer's occurrence is not in it");
+    assert!(d.placed_in(Id(9999), Projection::default()).is_empty());
     // The order of a container.
     let a = add(&mut h, s, rect()).unwrap();
     h.apply(Operation::MoveElement { element: a, index: 0 }).unwrap();

@@ -262,12 +262,7 @@ impl Camera {
                 if let Some((lo, hi)) = bounds {
                     let f = self.forward();
                     let (mut a, mut b) = (f64::MAX, f64::MIN);
-                    for i in 0..8 {
-                        let c = DVec3::new(
-                            if i & 1 == 0 { lo.x } else { hi.x },
-                            if i & 2 == 0 { lo.y } else { hi.y },
-                            if i & 4 == 0 { lo.z } else { hi.z },
-                        );
+                    for c in skraft_kernel::box_corners(lo, hi) {
                         let d = (c - self.eye).dot(f);
                         a = a.min(d);
                         b = b.max(d);
@@ -463,6 +458,24 @@ impl Camera {
             Some(b) => self.zoom_extents(b, area),
             None => self.eye = target - self.forward() * self.focus,
         }
+    }
+
+    /// Puts the eye at `eye`, looking at `target`, upright in its frame (no roll) and stopping
+    /// short of the poles as the standard views do ([`MAX_PITCH`]); the focus is at `target`.
+    /// `false`, the camera untouched, when both are the same point.
+    pub fn look_at(&mut self, eye: DVec3, target: DVec3) -> bool {
+        let d = target - eye;
+        let length = d.length();
+        if length < 1e-9 {
+            return false;
+        }
+        let local = self.frame.inverse() * (d / length);
+        self.eye = eye;
+        self.yaw = local.y.atan2(local.x);
+        self.pitch = local.z.clamp(-1.0, 1.0).asin().clamp(-MAX_PITCH, MAX_PITCH);
+        self.roll = 0.0;
+        self.focus = length;
+        true
     }
 
     /// The size of a pixel at the depth of `p`.

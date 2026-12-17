@@ -355,7 +355,7 @@ impl Document {
                         paints.push((id, m));
                     }
                     report.hidden += usize::from(hidden);
-                    list.push(Occurrence { key: None, id, name, component, transform, hidden, props: Default::default() });
+                    list.push(Occurrence { name, hidden, ..Occurrence::new(id, component, transform) });
                 }
                 let module = Module::new(list);
                 report.modules += 1;
@@ -370,30 +370,14 @@ impl Document {
         let mut top = Vec::new();
         let mut top_paints = Vec::new();
         if let Some(p) = root_node.part.and_then(|p| part_ids[p]) {
-            top.push(Occurrence {
-                key: None,
-                id: Id(0),
-                name: String::new(),
-                component: p,
-                transform: DAffine3::IDENTITY,
-                hidden: false,
-                props: Default::default(),
-            });
+            top.push(Occurrence::new(Id(0), p, DAffine3::IDENTITY));
         }
         for c in &root_node.children {
             match component_of[c.node] {
                 Some(component) => {
                     top_paints.push(c.material.and_then(|m| items.item(&mut doc, skp, m, Laid::Instance)));
                     report.hidden += usize::from(c.hidden);
-                    top.push(Occurrence {
-                        key: None,
-                        id: Id(0),
-                        name: c.name.clone(),
-                        component,
-                        transform: c.transform,
-                        hidden: c.hidden,
-                        props: Default::default(),
-                    });
+                    top.push(Occurrence { name: c.name.clone(), hidden: c.hidden, ..Occurrence::new(Id(0), component, c.transform) });
                 }
                 None => report.dropped_instances += 1,
             }

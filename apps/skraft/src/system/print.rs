@@ -71,7 +71,7 @@ thread_local! {
 #[cfg(all(unix, not(target_os = "macos")))]
 pub fn print_pdf(pdf: Vec<u8>, name: &str, _frame: &eframe::Frame, _inbox: &Inbox, _ctx: &egui::Context) -> Result<(), String> {
     let path = temporary(pdf, name)?;
-    crate::app::open_file(&path.display().to_string());
+    crate::system::open::file(&path.display().to_string());
     Ok(())
 }
 

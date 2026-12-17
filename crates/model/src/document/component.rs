@@ -573,15 +573,7 @@ impl Document {
             list.iter()
                 .map(|o| {
                     let component = *components.get(&o.component).ok_or(Error::NotFound(o.component))?;
-                    Ok(Occurrence {
-                        key: None,
-                        id: doc.fresh_id(),
-                        name: o.name.clone(),
-                        props: o.props.clone(),
-                        component,
-                        transform: o.transform,
-                        hidden: o.hidden,
-                    })
+                    Ok(Occurrence { id: doc.fresh_id(), component, key: None, ..o.clone() })
                 })
                 .collect()
         };

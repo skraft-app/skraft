@@ -183,6 +183,13 @@ impl Part {
         Ok((chain, placed))
     }
 
+    /// The composition `composition` (not empty) leads to, and its placement in the part's
+    /// axes: the last of [`Part::composition_chain`].
+    pub fn composition_at(&self, composition: &[Id]) -> crate::Result<(Id, DAffine3)> {
+        let (chain, placed) = self.composition_chain(composition)?;
+        Ok((*chain.last().expect("a composition path is not empty"), placed))
+    }
+
     /// The composition `def` (one of this part's) seen as a part: its children as the bodies, its
     /// result as the shape, every definition of the part.
     pub(crate) fn composition_as_part(&self, def: &BodyDef) -> Part {

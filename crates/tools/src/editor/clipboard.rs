@@ -5,11 +5,12 @@
 use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
+use skraft_kernel::{box_corners, placed_bounds};
 use skraft_model::{BodyFragment, Document, GuideShape, Operation};
 
 use super::{After, Editor};
 use crate::ToolKind;
-use crate::scene::{ContextIndex, transform_bounds};
+use crate::scene::ContextIndex;
 use crate::tools::{self, MoveTool};
 
 /// What the clipboard holds.
@@ -79,7 +80,14 @@ impl Editor {
                 for m in &f.bodies {
                     let Some(d) = f.defs.iter().find(|d| d.id == m.def) else { continue };
                     let b = self.scene.bounds_of(&d.solid).or_else(|| d.solid.vertex_bounds());
-                    hull.extend(b.map(|b| box_corners(transform_bounds(&m.placement, b))).into_iter().flatten());
+                    hull.extend(
+                        b.map(|(lo, hi)| {
+                            let (lo, hi) = placed_bounds(&m.placement, lo, hi);
+                            box_corners(lo, hi)
+                        })
+                        .into_iter()
+                        .flatten(),
+                    );
                 }
                 Some(Clip { content: Content::Machinings(Arc::new(f)), hull })
             }
@@ -223,13 +231,6 @@ impl Editor {
     fn idle(&self) -> bool {
         !self.busy() && !self.tool.busy()
     }
-}
-
-/// The eight corners of an axis-aligned box.
-fn box_corners((lo, hi): (DVec3, DVec3)) -> [DVec3; 8] {
-    std::array::from_fn(|i| {
-        DVec3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z })
-    })
 }
 
 /// A point of each guide (a line's origin, a circle's centre, a point), placed by `t`.

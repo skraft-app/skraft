@@ -12,6 +12,7 @@ use crate::draw::{Drawer, Ends, Pen};
 use crate::infer::{APERTURE_PX, InferKind, Inference};
 use crate::scene::Owner;
 use crate::tools::kit::handle::{Axes, Target};
+use crate::tools::kit::protractor::{protractor, protractor_ink};
 use crate::tools::{Cx, INK, WHITE};
 
 /// How far inside the face's sides the grips stand (pixels), at most half way to its centre.
@@ -147,7 +148,7 @@ impl BoxGrips {
             d.pen(Pen::new(INK).dotted()).oriented_box(b, Default::default());
         }
         let Some(f) = &self.face else { return };
-        let color = crate::tools::rotate::protractor_ink(cx, f.normal);
+        let color = protractor_ink(cx, f.normal);
         d.pen(Pen::new(color).dashed().over()).polygon(&f.corners);
         for &g in &f.grips {
             let aimed = self.aim == Some(Aim::Grip(g));
@@ -158,7 +159,7 @@ impl BoxGrips {
         }
         // Aimed at, the rotation it starts: the protractor, its zero at the grip.
         if let Some((c, axis, g)) = self.turn() {
-            crate::tools::rotate::protractor(d, cx, c, axis, (g - c).normalize(), color);
+            protractor(d, cx, c, axis, (g - c).normalize(), color);
             d.pen(Pen::dimension(color)).line(c, g).mark(c);
         }
     }
@@ -178,14 +179,7 @@ fn arc_points(cx: &Cx<'_>, f: &Face, g: DVec3) -> (Vec<DVec3>, DVec3) {
 fn arrow_distance(cx: &Cx<'_>, f: &Face, g: DVec3, px: DVec2) -> f64 {
     let (points, _) = arc_points(cx, f, g);
     let screen: Vec<DVec2> = points.iter().filter_map(|p| cx.camera.project(*p, cx.size)).collect();
-    screen
-        .windows(2)
-        .map(|w| {
-            let (a, ab) = (w[0], w[1] - w[0]);
-            let t = if ab.length_squared() > 0.0 { ((px - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
-            (a + ab * t).distance(px)
-        })
-        .fold(f64::INFINITY, f64::min)
+    screen.windows(2).map(|w| crate::segment::nearest(px, w[0], w[1]).1).fold(f64::INFINITY, f64::min)
 }
 
 /// The grip `g` of the face `f`: a curved double arrow, hollow towards the face's centre, its

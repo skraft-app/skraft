@@ -14,6 +14,7 @@ use solidcore_record::brep::{Brep as Record, Loop, Surface};
 
 use crate::Primitive;
 use crate::profile::{self, SideName};
+use crate::snaps::is_planar;
 
 /// A face of a leaf as its recipe names it, or a face a node made.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -172,14 +173,6 @@ impl NodeOp {
         }
     }
 
-    /// The same, taking `edges` instead (a blend's; a taper as it is).
-    pub fn with_edges(self, edges: Vec<NodeEdges>) -> NodeOp {
-        match self {
-            NodeOp::Blend(b) => NodeOp::Blend(BlendOp { edges, ..b }),
-            d => d,
-        }
-    }
-
     /// Every face name it holds, to rewrite (bodies moved under it).
     pub fn tags_mut(&mut self) -> Vec<&mut FaceTag> {
         match self {
@@ -281,6 +274,12 @@ pub fn fingerprint(r: &Record) -> u64 {
 /// `tag` as seen from `path` up: `path` before its own.
 pub fn under(path: &[u64], tag: &FaceTag) -> FaceTag {
     FaceTag { path: path.iter().copied().chain(tag.path.iter().copied()).collect(), face: tag.face.clone() }
+}
+
+/// `tag` as seen from the node at `path`, [`under`] undone: as many steps of its path dropped as
+/// `path` has.
+pub fn relative(path: &[u64], tag: &FaceTag) -> FaceTag {
+    FaceTag { path: tag.path[path.len().min(tag.path.len())..].to_vec(), face: tag.face.clone() }
 }
 
 /// The face map of a leaf's solid `r` (built from `recipe`), seen from its parent: its body
@@ -402,10 +401,6 @@ fn sample(r: &Record, i: usize, inside: bool) -> DVec3 {
     if n > 0 { sum / n as f64 } else { DVec3::ZERO }
 }
 
-fn is_plane(s: &Surface) -> bool {
-    matches!(s, Surface::Plane { .. } | Surface::PlaneThrough { .. })
-}
-
 /// The names of `r`'s faces (by record index), from the recipe it was built from: a profile's
 /// caps and sides, else their record index.
 ///
@@ -461,7 +456,7 @@ pub fn leaf_names(r: &Record, recipe: Option<&Primitive>) -> Vec<Vec<FaceName>> 
     };
     let named: Vec<(FaceName, Vec<FaceName>)> = (0..r.faces.len())
         .map(|i| {
-            let plane = is_plane(&r.faces[i].surface);
+            let plane = is_planar(&r.faces[i].surface);
             let vertices: Vec<DVec3> = vertices_of(r, i).collect();
             if let Some((z0, h)) = sweep
                 && plane

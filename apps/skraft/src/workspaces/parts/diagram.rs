@@ -6,7 +6,6 @@
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
-use std::sync::Arc;
 
 mod draw;
 mod print;
@@ -59,16 +58,70 @@ fn solve(instance: Instance) -> Solved {
 /// The key of an instance: what a solution was computed from.
 fn key(instance: &Instance) -> u64 {
     let mut h = DefaultHasher::new();
-    format!("{instance:?}").hash(&mut h);
+    instance.hash(&mut h);
     h.finish()
+}
+
+/// A solution's diagram: its bins, and what is derived from them once, not at each frame it is
+/// shown — the bins alike ([`alike`]), each piece's copy ([`copies`]), the summary.
+struct Diagram {
+    bins: Box<dyn Bins>,
+    sets: Vec<Vec<usize>>,
+    copy: Vec<Vec<usize>>,
+    /// The summary, and what its texts were written with.
+    summary: Option<(Written, Summary)>,
+}
+
+/// What a summary's texts depend on besides its solution: the language, the units, the
+/// settings (the cuts drawn), the currency.
+#[derive(PartialEq)]
+struct Written {
+    locale: String,
+    units: Units,
+    settings: CuttingSettings,
+    currency: String,
+}
+
+impl Written {
+    fn of(ctx: &Ctx) -> Written {
+        let (units, settings, currency) = (ctx.units.clone(), ctx.settings.clone(), ctx.currency.to_owned());
+        Written { locale: skraft_i18n::locale(), units, settings, currency }
+    }
+
+    fn is_for(&self, ctx: &Ctx) -> bool {
+        self.units == *ctx.units && self.settings == *ctx.settings && self.currency == ctx.currency && self.locale == skraft_i18n::locale()
+    }
+}
+
+impl Diagram {
+    /// The diagram of `solved`, or why there is none.
+    fn of(solved: Solved) -> Result<Diagram, String> {
+        let bins = bins_of(solved)?;
+        let sets = alike((0..bins.count()).map(|k| bins.signature(k)));
+        let copy = copies((0..bins.count()).map(|k| bins.items(k).into_iter()));
+        Ok(Diagram { bins, sets, copy, summary: None })
+    }
+
+    /// Its bins, the bins alike, each piece's copy, and its summary written as `ctx` asks
+    /// (written again only when that changed).
+    #[allow(clippy::type_complexity)]
+    fn parts(&mut self, ctx: &Ctx) -> (&dyn Bins, &[Vec<usize>], &[Vec<usize>], &Summary) {
+        if !self.summary.as_ref().is_some_and(|(w, _)| w.is_for(ctx)) {
+            self.summary = Some((Written::of(ctx), Summary::of(self.bins.as_ref(), ctx)));
+        }
+        let summary = &self.summary.as_ref().expect("written above").1;
+        (self.bins.as_ref(), &self.sets, &self.copy, summary)
+    }
 }
 
 /// A document's solutions: those computed, by their instance's key, and the one being computed:
 /// on a thread (desktop), in the solvers' web worker (the web, docs/model/packing.md#in-skraft).
+/// Each with its instance, compared whole: two instances of one key are told apart.
 #[derive(Default)]
 pub struct Solutions {
-    cache: FastMap<u64, Arc<Solved>>,
-    running: Option<(u64, Running)>,
+    /// Each solution's instance and diagram, or why the solver gave none.
+    cache: FastMap<u64, (Instance, Result<Diagram, String>)>,
+    running: Option<(Instance, Running)>,
     #[cfg(target_arch = "wasm32")]
     packer: crate::system::packing::Packer,
 }
@@ -77,37 +130,36 @@ pub struct Solutions {
 #[cfg(not(target_arch = "wasm32"))]
 type Running = std::sync::mpsc::Receiver<Solved>;
 
-/// What is being computed: the worker's diagram, and its instance, which the answer is read
-/// against.
+/// What is being computed: the worker's diagram.
 #[cfg(target_arch = "wasm32")]
 struct Running {
     id: u32,
-    instance: Instance,
 }
 
 impl Solutions {
-    /// The solution of `instance`: the cached one, else none while it is computed (started here
-    /// when it is not, the solution computed before for another instance given up).
-    fn get(&mut self, instance: Instance, ctx: &egui::Context) -> Option<Arc<Solved>> {
+    /// The diagram of `instance`'s solution, or why there is none: the cached one, else none
+    /// while it is computed (started here when it is not, the solution computed before for
+    /// another instance given up).
+    fn get(&mut self, instance: Instance, ctx: &egui::Context) -> Option<&mut Result<Diagram, String>> {
         let k = key(&instance);
         self.receive();
-        if let Some(solved) = self.cache.get(&k) {
-            return Some(solved.clone());
+        let cached = self.cache.get(&k).is_some_and(|(of, _)| *of == instance);
+        if !cached && self.running.as_ref().is_none_or(|(of, _)| *of != instance) {
+            let running = self.start(&instance, ctx);
+            self.running = Some((instance, running));
         }
-        if self.running.as_ref().is_none_or(|(rk, _)| *rk != k) {
-            self.running = Some((k, self.start(instance, ctx)));
-        }
-        None
+        self.cache.get_mut(&k).filter(|_| cached).map(|(_, d)| d)
     }
 
     /// Caches the solution being computed once it has come.
     #[cfg(not(target_arch = "wasm32"))]
     fn receive(&mut self) {
-        let Some((rk, rx)) = &self.running else { return };
+        let Some((_, rx)) = &self.running else { return };
         match rx.try_recv() {
             Ok(solved) => {
-                self.cache.insert(*rk, Arc::new(solved));
-                self.running = None;
+                if let Some((of, _)) = self.running.take() {
+                    self.cache.insert(key(&of), (of, Diagram::of(solved)));
+                }
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) => self.running = None,
             Err(std::sync::mpsc::TryRecvError::Empty) => {}
@@ -117,17 +169,18 @@ impl Solutions {
     #[cfg(target_arch = "wasm32")]
     fn receive(&mut self) {
         for (id, answer) in self.packer.take() {
-            if let Some((rk, running)) = self.running.take_if(|(_, r)| r.id == id) {
-                self.cache.insert(rk, Arc::new(answered(running.instance, answer)));
+            if let Some((of, _)) = self.running.take_if(|(_, r)| r.id == id) {
+                let diagram = Diagram::of(answered(of.clone(), answer));
+                self.cache.insert(key(&of), (of, diagram));
             }
         }
     }
 
     /// Computes `instance` on a thread; what it computed before goes on, its solution dropped.
     #[cfg(not(target_arch = "wasm32"))]
-    fn start(&mut self, instance: Instance, ctx: &egui::Context) -> Running {
+    fn start(&mut self, instance: &Instance, ctx: &egui::Context) -> Running {
         let (tx, rx) = std::sync::mpsc::channel();
-        let ctx = ctx.clone();
+        let (ctx, instance) = (ctx.clone(), instance.clone());
         std::thread::spawn(move || {
             let _ = tx.send(solve(instance));
             ctx.request_repaint();
@@ -137,10 +190,10 @@ impl Solutions {
 
     /// Sends `instance` to the worker, which gives up what it computed before.
     #[cfg(target_arch = "wasm32")]
-    fn start(&mut self, instance: Instance, ctx: &egui::Context) -> Running {
+    fn start(&mut self, instance: &Instance, ctx: &egui::Context) -> Running {
         self.packer.stop();
-        let (name, bytes) = request(&instance);
-        Running { id: self.packer.solve(ctx, name, &bytes), instance }
+        let (name, bytes) = request(instance);
+        Running { id: self.packer.solve(ctx, name, &bytes) }
     }
 }
 
@@ -223,7 +276,7 @@ pub fn tools(ui: &mut egui::Ui, group: &Group, actions: &mut Vec<Action>) -> boo
 pub fn show(
     ui: &mut egui::Ui,
     editor: &Editor,
-    group: &Group,
+    mut group: Group,
     solutions: &mut Solutions,
     units: &Units,
     defaults: &CuttingSettings,
@@ -231,14 +284,13 @@ pub fn show(
     actions: &mut Vec<Action>,
 ) {
     let doc = editor.document();
-    let GroupKind::Material { material, dim, .. } = &group.kind else { return };
+    let GroupKind::Material { material, dim, .. } = group.kind else { return };
     // The rows in their group's order: one instance, one key, whatever the list's sort.
-    let mut ordered = group.clone();
-    ordered.rows.sort_by_key(|r| r.number);
+    group.rows.sort_by_key(|r| r.number);
     // The group's settings, else the user's defaults (decision 0067).
-    let settings = doc.cutting(*material, *dim).cloned().unwrap_or_else(|| defaults.clone());
+    let settings = doc.cutting(material, dim).cloned().unwrap_or_else(|| defaults.clone());
     let tolerance = skraft_model::cutlist::tolerance(units);
-    let inst = match instance(doc, &ordered, &settings, tolerance) {
+    let inst = match instance(doc, &group, &settings, tolerance) {
         Ok(i) => i,
         Err(why) => {
             let text = match why {
@@ -255,9 +307,9 @@ pub fn show(
         return;
     };
     let currency = doc.settings().currency.symbol().to_owned();
-    let ctx = Ctx { group: &ordered, units, settings: &settings, currency: &currency, lit: None };
-    match bins_of(&solved) {
-        Ok(bins) => browse(ui, bins.as_ref(), ctx, hovered, actions),
+    let ctx = Ctx { group: &group, units, settings: &settings, currency: &currency, lit: None };
+    match solved {
+        Ok(diagram) => browse(ui, diagram, ctx, hovered, actions),
         Err(e) => {
             ui.weak(t!("parts_list.diagram.failed", error = e));
         }
@@ -265,33 +317,34 @@ pub fn show(
 }
 
 /// A solution's bins as the diagram shows them, or why there is none.
-fn bins_of(solved: &Solved) -> Result<Box<dyn Bins + '_>, &str> {
+fn bins_of(solved: Solved) -> Result<Box<dyn Bins>, String> {
     Ok(match solved {
         Solved::Sheets { instance, solution, rows } => Box::new(Sheets {
-            stock: &instance.stock,
-            items: &instance.items,
-            rows,
             laid: solution.bins.iter().map(|s| (s.stock, s.placements())).collect(),
-            kept: Some(guillotine::kept_offcuts(instance, solution)),
-            unplaced: skraft_packing::unplaced(instance, solution),
+            kept: Some(guillotine::kept_offcuts(&instance, &solution)),
+            unplaced: skraft_packing::unplaced(&instance, &solution),
             saw: Some(solution.bins.iter().map(|s| s.layout.cuts()).collect()),
             spacing: instance.spacing,
             margin: instance.margin,
+            stock: instance.stock,
+            items: instance.items,
+            rows,
         }),
         // Laid freely: no cut tree, so neither cuts nor offcuts (`skraft-packing`'s decision 0003).
         Solved::Rectangle { instance, solution, rows } => Box::new(Sheets {
-            stock: &instance.stock,
-            items: &instance.items,
-            rows,
-            laid: solution.bins.iter().map(|s| (s.stock, s.layout.clone())).collect(),
+            unplaced: skraft_packing::unplaced(&instance, &solution),
+            laid: solution.bins.into_iter().map(|s| (s.stock, s.layout)).collect(),
             kept: None,
             saw: None,
-            unplaced: skraft_packing::unplaced(instance, solution),
             spacing: instance.spacing,
             margin: instance.margin,
+            stock: instance.stock,
+            items: instance.items,
+            rows,
         }),
         Solved::Bars { instance, solution, rows } => {
-            Box::new(Bars { instance, solution, rows, kept: linear::kept_offcuts(instance, solution) })
+            let kept = linear::kept_offcuts(&instance, &solution);
+            Box::new(Bars { instance, solution, rows, kept })
         }
         Solved::Failed(e) => return Err(e),
     })
@@ -303,7 +356,7 @@ fn bins_of(solved: &Solved) -> Result<Box<dyn Bins + '_>, &str> {
 pub fn pdf(
     egui_ctx: &egui::Context,
     editor: &Editor,
-    group: &Group,
+    mut group: Group,
     solutions: &mut Solutions,
     defaults: &CuttingSettings,
     document: &str,
@@ -313,23 +366,22 @@ pub fn pdf(
 ) -> Result<Vec<u8>, String> {
     let doc = editor.document();
     let units = &doc.settings().units;
-    let GroupKind::Material { material, dim, .. } = &group.kind else { return Err(t!("parts_list.diagram.not_cut")) };
-    let mut ordered = group.clone();
-    ordered.rows.sort_by_key(|r| r.number);
-    let settings = doc.cutting(*material, *dim).cloned().unwrap_or_else(|| defaults.clone());
+    let GroupKind::Material { material, dim, .. } = group.kind else { return Err(t!("parts_list.diagram.not_cut")) };
+    group.rows.sort_by_key(|r| r.number);
+    let settings = doc.cutting(material, dim).cloned().unwrap_or_else(|| defaults.clone());
     let tolerance = skraft_model::cutlist::tolerance(units);
-    let inst = instance(doc, &ordered, &settings, tolerance).map_err(|_| t!("parts_list.diagram.not_cut"))?;
+    let inst = instance(doc, &group, &settings, tolerance).map_err(|_| t!("parts_list.diagram.not_cut"))?;
     let solved = solutions.get(inst, egui_ctx).ok_or_else(|| t!("parts_list.diagram.computing"))?;
-    let bins = bins_of(&solved).map_err(|e| t!("parts_list.diagram.failed", error = e))?;
+    let diagram = solved.as_mut().map_err(|e| t!("parts_list.diagram.failed", error = e))?;
     let currency = doc.settings().currency.symbol().to_owned();
-    let ctx = Ctx { group: &ordered, units, settings: &settings, currency: &currency, lit: None };
-    let heading = print::Heading {
-        title: title(group, units, checked),
+    let ctx = Ctx { group: &group, units, settings: &settings, currency: &currency, lit: None };
+    let heading = crate::kit::paper::Heading {
+        title: title(&group, units, checked),
         document: document.to_owned(),
         date: crate::system::dates::today(),
         unit: units.length.name(),
     };
-    print::pdf(egui_ctx, bins.as_ref(), &ctx, &heading, page, colours)
+    print::pdf(egui_ctx, diagram, &ctx, &heading, page, colours)
 }
 
 /// What a diagram draws with: its group (its rows in their order), the settings it was
@@ -508,13 +560,12 @@ fn percent(share: f64, decimals: usize) -> String {
 /// at one scale.
 fn browse(
     ui: &mut egui::Ui,
-    bins: &dyn Bins,
+    diagram: &mut Diagram,
     mut ctx: Ctx,
     hovered: &mut Option<Vec<skraft_model::EntityPath>>,
     actions: &mut Vec<Action>,
 ) {
-    let sets = alike((0..bins.count()).map(|k| bins.signature(k)));
-    let copy = copies((0..bins.count()).map(|k| bins.items(k).into_iter()));
+    let (bins, sets, copy, summary) = diagram.parts(&ctx);
     // What is chosen, per group, kept while the diagram is computed again: 0 the summary, then
     // the bins; the summary when there are fewer.
     let id = egui::Id::unique(("parts_list_diagram_bin", title(ctx.group, ctx.units, 0)));
@@ -544,7 +595,6 @@ fn browse(
         moved = chosen != was;
     }
     let look = Look::of(ui);
-    let summary = Summary::of(bins, &ctx);
     // One scale for every bin, the thumbnails' and the large one's: their proportions kept
     // from one to the next, the longest across, the widest (a sheet higher than long too) at
     // most as high as given.
@@ -557,7 +607,7 @@ fn browse(
     let scale = scale_for(THUMB, THUMB_HIGH);
     let inner = crate::kit::style::card_scroll_bar(ui);
     let mut thumbs = |ui: &mut egui::Ui| {
-        let r = summary_tile(ui, &summary, &look, chosen == 0);
+        let r = summary_tile(ui, summary, &look, chosen == 0);
         if r.clicked() {
             chosen = 0;
         }
@@ -617,7 +667,7 @@ fn browse(
                 summary.show(ui, &ctx);
                 None
             }
-            i => detail(ui, bins, &ctx, &look, &sets[i - 1], &copy, large, hovered, actions),
+            i => detail(ui, bins, &ctx, &look, &sets[i - 1], copy, large, hovered, actions),
         })
         .inner;
     ui.data_mut(|d| d.insert_temp(lit_id, lit));
@@ -971,14 +1021,16 @@ fn dim(units: &Units, x: i64) -> String {
 
 /// The sheets or bars alike, by their signature: each kind's indices, in the diagram's order.
 fn alike(signatures: impl Iterator<Item = String>) -> Vec<Vec<usize>> {
-    let mut seen: Vec<(String, Vec<usize>)> = Vec::new();
+    let mut seen: Vec<Vec<usize>> = Vec::new();
+    let mut index: FastMap<String, usize> = FastMap::default();
     for (k, sig) in signatures.enumerate() {
-        match seen.iter_mut().find(|(g, _)| *g == sig) {
-            Some((_, ks)) => ks.push(k),
-            None => seen.push((sig, vec![k])),
-        }
+        let i = *index.entry(sig).or_insert_with(|| {
+            seen.push(Vec::new());
+            seen.len() - 1
+        });
+        seen[i].push(k);
     }
-    seen.into_iter().map(|(_, ks)| ks).collect()
+    seen
 }
 
 /// Which copy of its item each piece is, sheet by sheet (or bar by bar) in the diagram's order:
@@ -1007,11 +1059,11 @@ fn money(cents: i64, currency: &str) -> String {
 
 /// Sheets laid, by a guillotine solution or freely: each its stock and its pieces; the offcuts
 /// kept and each sheet's cuts, when the solution knows them.
-struct Sheets<'a> {
-    stock: &'a [SheetStock],
-    items: &'a [RectItem],
+struct Sheets {
+    stock: Vec<SheetStock>,
+    items: Vec<RectItem>,
     /// The group's row of each item.
-    rows: &'a [usize],
+    rows: Vec<usize>,
     laid: Vec<(usize, Vec<Placement>)>,
     kept: Option<Vec<Offcut>>,
     saw: Option<Vec<Vec<SawCut>>>,
@@ -1020,7 +1072,7 @@ struct Sheets<'a> {
     margin: i64,
 }
 
-impl Sheets<'_> {
+impl Sheets {
     /// Sheet `k`'s cuts as drawn: the origin's trims, the tree's cuts.
     fn kerfs(&self, k: usize, settings: &CuttingSettings) -> Option<Vec<Kerf>> {
         let saw = self.saw.as_ref()?;
@@ -1034,7 +1086,7 @@ fn area(l: i64, w: i64) -> f64 {
     mm(l) * mm(w)
 }
 
-impl Bins for Sheets<'_> {
+impl Bins for Sheets {
     fn count(&self) -> usize {
         self.laid.len()
     }
@@ -1173,15 +1225,15 @@ const BAR: f32 = 26.0;
 const BAR_DIMS: f32 = 14.0;
 
 /// Bars cut: each its stock and its pieces, the offcuts kept.
-struct Bars<'a> {
-    instance: &'a skraft_packing::Instance<Linear>,
-    solution: &'a Solution<Linear>,
+struct Bars {
+    instance: skraft_packing::Instance<Linear>,
+    solution: Solution<Linear>,
     /// The group's row of each item.
-    rows: &'a [usize],
+    rows: Vec<usize>,
     kept: Vec<linear::Offcut>,
 }
 
-impl Bars<'_> {
+impl Bars {
     /// Bar `k`'s cuts as drawn: the origin's trim, a cut past each piece short of the far margin.
     fn kerfs(&self, k: usize) -> Vec<Kerf> {
         let b = &self.solution.bins[k];
@@ -1190,7 +1242,7 @@ impl Bars<'_> {
     }
 }
 
-impl Bins for Bars<'_> {
+impl Bins for Bars {
     fn count(&self) -> usize {
         self.solution.bins.len()
     }
@@ -1213,7 +1265,7 @@ impl Bins for Bars<'_> {
     }
 
     fn unplaced(&self) -> Vec<Unplaced> {
-        skraft_packing::unplaced(self.instance, self.solution)
+        skraft_packing::unplaced(&self.instance, &self.solution)
     }
 
     fn total_efficiency(&self) -> Option<f64> {
@@ -1239,7 +1291,7 @@ impl Bins for Bars<'_> {
     }
 
     fn figures(&self, ctx: &Ctx) -> Vec<(String, String)> {
-        let (instance, solution) = (self.instance, self.solution);
+        let (instance, solution) = (&self.instance, &self.solution);
         let mut out = Vec::new();
         let stock_length: f64 = solution.bins.iter().map(|b| mm(instance.stock[b.stock].length)).sum();
         let parts_length: f64 = solution.bins.iter().flat_map(|b| &b.layout).map(|p| mm(instance.items[p.item].length)).sum();
@@ -1372,5 +1424,72 @@ mod tests {
         }
         let failed = answered(cases[2].clone(), Err("trap".into()));
         assert!(matches!(failed, Solved::Failed(why) if why == "trap"));
+    }
+
+    /// A frame of the diagram of 150 parts of one plywood, 4 of each, its solution computed:
+    /// what showing it costs while it stays on screen (ignored; run with
+    /// `cargo nextest run --workspace --run-ignored only bench_diagram_frame --no-capture`).
+    #[test]
+    #[ignore]
+    fn bench_diagram_frame() {
+        use glam::DVec3;
+        use skraft_model::cutlist::{groups, rows};
+        use skraft_model::{Document, EntityPath, Family, History, MaterialSpec, Operation, Primitive, Scope, TypeSpec};
+        let mut h = History::new(Document::new());
+        let root = h.document().root();
+        let spec = TypeSpec::Material(MaterialSpec::Sheet {
+            thicknesses: vec![18.0],
+            formats: vec![[2800.0, 2070.0]],
+            allowances: Default::default(),
+            directed: false,
+        });
+        let op = Operation::AddMaterial { name: "CP Bouleau".into(), color: [1, 2, 3], kind: None, spec: Some(spec) };
+        let birch = h.apply(op).unwrap().material.unwrap();
+        for i in 0..150 {
+            let size = DVec3::new(200.0 + 5.0 * i as f64, 150.0 + 7.0 * (i % 11) as f64, 18.0);
+            let primitive = Primitive::Box { origin: DVec3::new(1000.0 * i as f64, 0.0, 0.0), size };
+            let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None };
+            let part = h.apply(op).unwrap().created[0];
+            let targets = vec![EntityPath::new(Vec::new(), part)];
+            h.apply(Operation::PaintParts { targets, layer: Family::Material, material: Some(birch), scope: Scope::All }).unwrap();
+            for k in 1..4 {
+                let transform = glam::DAffine3::from_translation(DVec3::Z * 100.0 * k as f64);
+                h.apply(Operation::Duplicate { context: root, entities: vec![part], transform }).unwrap();
+            }
+        }
+        let doc = h.document().clone();
+        let units = doc.settings().units.clone();
+        let tolerance = skraft_model::cutlist::tolerance(&units);
+        let group = groups(&doc, rows(&doc, |s| s.vertex_bounds()), tolerance).into_iter().next().unwrap();
+        assert_eq!(group.rows.iter().map(Row::quantity).sum::<usize>(), 600);
+        let editor = Editor::new(doc, Box::new(skraft_kernel::Inline::default()));
+        let ctx = crate::kit::paper::tests::context();
+        let defaults = CuttingSettings::default();
+        let mut solutions = Solutions::default();
+        let frame = |solutions: &mut Solutions| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1200.0, 900.0))),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                let (mut hovered, mut actions) = (None, Vec::new());
+                show(ui, &editor, group.clone(), solutions, &units, &defaults, &mut hovered, &mut actions);
+            });
+            out.textures_delta.clear();
+        };
+        // Solved first, on its thread.
+        let start = std::time::Instant::now();
+        while solutions.cache.is_empty() {
+            frame(&mut solutions);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            assert!(start.elapsed().as_secs() < 120, "solved");
+        }
+        let solved = start.elapsed().as_secs_f64();
+        let n = 200;
+        let t = std::time::Instant::now();
+        for _ in 0..n {
+            frame(&mut solutions);
+        }
+        eprintln!("diagram frame: {:>8.3} ms (solved in {solved:.1} s)", t.elapsed().as_secs_f64() * 1e3 / n as f64);
     }
 }

@@ -12,11 +12,13 @@ use skraft_model::{
     Price, PropTarget, Rated, Rates, Spec, Std, TypeSpec, Units, measure,
 };
 
+pub use super::draft::Answer;
+use super::draft::DraftOps;
 use crate::commands::Action;
 use crate::docs::DocId;
 use crate::kit::widgets::{
-    AttrEvent, AttrRow, AttrTexts, Confirm, FieldLook, Form, FormField, FormValue, ModalBox, PresetMenu, SizeEvent, SizeRow, SizeTexts,
-    StdKey, confirm_buttons, form, form_columns, live_area, live_field, live_link, move_row, size_input, size_list, std_attributes,
+    AttrEvent, AttrRow, AttrTexts, FieldLook, Form, FormField, FormValue, ModalBox, PresetMenu, SizeEvent, SizeRow, SizeTexts, StdKey,
+    confirm_buttons, form, form_columns, live_area, live_field, live_link, move_row, size_input, size_list, std_attributes,
 };
 use crate::workspaces::common::cards::{
     color_field, family_label, grain_arrow, kind_icon, kind_label, props, sequence_list, texture_field,
@@ -41,10 +43,8 @@ pub struct Dialog {
     pub material: Id,
     /// The family of a new item; none when editing one.
     new: Option<Family>,
-    /// The document as the box has changed it.
-    draft: Document,
-    /// What was applied to the draft, in order.
-    ops: Vec<Operation>,
+    /// The document as the box has changed it, and how.
+    draft: DraftOps,
     texts: Texts,
     /// The page shown.
     page: Page,
@@ -54,14 +54,6 @@ pub struct Dialog {
     menu: PresetMenu,
     /// The name's field has been given the focus (once, as the box opens).
     focused: bool,
-}
-
-/// What the user did in the box this frame.
-pub enum Answer {
-    Open,
-    Cancel,
-    /// Apply what was done.
-    Validate,
 }
 
 /// A page of the box, OpenCutList's « Générales » and « Texture ».
@@ -141,7 +133,7 @@ impl Dialog {
     /// The box on the item `material` of `document`; none if it has no such item.
     pub fn edit(doc: DocId, document: &Document, material: Id) -> Option<Dialog> {
         document.material(material).ok()?;
-        Some(Dialog::on(doc, document.clone(), material, None))
+        Some(Dialog::on(doc, DraftOps::new(document.clone(), Vec::new()), material, None))
     }
 
     /// The box on a new item of `family`: its first type, the next free name, a wood's colour.
@@ -157,18 +149,15 @@ impl Dialog {
         let add = Operation::AddMaterial { name, color: Material::NEW_COLOR, kind, spec: None };
         let Ok(Prepared::Done(applied)) = document.prepare(&add) else { return None };
         let material = applied.outcome.material?;
-        let mut d = Dialog::on(doc, applied.document, material, Some(family));
-        d.ops.push(add);
-        Some(d)
+        Some(Dialog::on(doc, DraftOps::new(applied.document, vec![add]), material, Some(family)))
     }
 
-    fn on(doc: DocId, draft: Document, material: Id, new: Option<Family>) -> Dialog {
+    fn on(doc: DocId, draft: DraftOps, material: Id, new: Option<Family>) -> Dialog {
         Dialog {
             doc,
             material,
             new,
             draft,
-            ops: Vec::new(),
             texts: Texts::default(),
             page: Page::General,
             tab: Tab::Formats,
@@ -181,20 +170,17 @@ impl Dialog {
     /// Does its item take a texture (all but a finish), an image dropped on the window then
     /// its texture?
     pub fn takes_texture(&self) -> bool {
-        self.draft.material(self.material).is_ok_and(|m| m.family() != Family::Finish)
+        self.draft.document().material(self.material).is_ok_and(|m| m.family() != Family::Finish)
     }
 
     /// The draft: the document as the box has changed it.
     pub fn draft(&self) -> &Document {
-        &self.draft
+        self.draft.document()
     }
 
     /// Applies `op` to the draft and keeps it, unless refused. Changes in a row to the same
     /// values of the item are one: the last replaces the one before.
     pub fn apply(&mut self, op: Operation) {
-        // The catalog's operations need no kernel.
-        let Ok(Prepared::Done(applied)) = self.draft.prepare(&op) else { return };
-        self.draft = applied.document;
         let same = |a: &Operation, b: &Operation| {
             matches!(
                 (a, b),
@@ -205,28 +191,21 @@ impl Dialog {
                     | (Operation::SetMaterialNotes { .. }, Operation::SetMaterialNotes { .. })
             )
         };
-        if self.ops.last().is_some_and(|last| same(last, &op)) {
-            self.ops.pop();
-        }
-        self.ops.push(op);
+        self.draft.apply(op, same);
     }
 
     /// What validating applies to the document, in one step: none when nothing was done.
     pub fn operation(&mut self) -> Option<Operation> {
-        match self.ops.len() {
-            0 => None,
-            1 => self.ops.pop(),
-            _ => Some(Operation::Batch(std::mem::take(&mut self.ops))),
-        }
+        self.draft.operation()
     }
 
     /// The texts made again from the draft when its values changed otherwise than by them.
     fn sync(&mut self) {
-        let Ok(m) = self.draft.material(self.material) else { return };
+        let Ok(m) = self.draft.document().material(self.material) else { return };
         if self.texts.from.as_ref() == Some(&m.spec) {
             return;
         }
-        let units = &self.draft.settings().units;
+        let units = &self.draft.document().settings().units;
         let spec = m.spec.type_spec();
         let n = |x: f64| if x > 0.0 { units.exact_number(x) } else { String::new() };
         // What only the box changes, as typed but when it opens.
@@ -275,7 +254,7 @@ impl Dialog {
 
     /// The tabs the item's type has.
     fn tabs(&self) -> Vec<Tab> {
-        let Ok(m) = self.draft.material(self.material) else { return Vec::new() };
+        let Ok(m) = self.draft.document().material(self.material) else { return Vec::new() };
         let spec = m.spec.type_spec();
         let mut tabs = Vec::new();
         if !std_lists(&spec).is_empty() || thickness(&spec).is_some() {
@@ -287,7 +266,7 @@ impl Dialog {
         if !allowances(&spec).is_empty() {
             tabs.push(Tab::Cutting);
         }
-        if props::any(&self.draft, &PropTarget::Material(self.material)) {
+        if props::any(self.draft.document(), &PropTarget::Material(self.material)) {
             tabs.push(Tab::Properties);
         }
         tabs
@@ -297,9 +276,9 @@ impl Dialog {
     /// app: some need the preferences, a texture a file picked).
     pub fn show(&mut self, ctx: &egui::Context, presets: &crate::presets::Presets) -> (Answer, Vec<Action>) {
         self.sync();
-        let mut answer = Answer::Open;
+        let mut clicked = None;
         let mut actions = Vec::new();
-        let Ok(m) = self.draft.material(self.material) else { return (Answer::Cancel, actions) };
+        let Ok(m) = self.draft.document().material(self.material) else { return (Answer::Cancel, actions) };
         let spec = m.spec.type_spec();
         let title = match self.new {
             Some(Family::Material) => t!("panel.materials.new"),
@@ -368,11 +347,7 @@ impl Dialog {
                 parts.body(|ui| self.tab_body(ui, &mut actions));
             }
             parts.message(bad.then(|| t!("material_box.bad_value")).as_deref());
-            parts.foot(|ui| match confirm_buttons(ui, ID, ok, !bad, t!("material_box.cancel")) {
-                Some(Confirm::Ok) => answer = Answer::Validate,
-                Some(Confirm::Cancel) => answer = Answer::Cancel,
-                None => {}
-            });
+            parts.foot(|ui| clicked = confirm_buttons(ui, ID, ok, !bad, t!("material_box.cancel")));
         });
         self.menu = menu;
         if let Some(k) = picked_tab {
@@ -381,12 +356,7 @@ impl Dialog {
         if let Some(k) = picked_page {
             self.page = pages[k];
         }
-        if matches!(answer, Answer::Open) && !bad && modal.entered() {
-            answer = Answer::Validate;
-        }
-        if matches!(answer, Answer::Open) && modal.cancelled() {
-            answer = Answer::Cancel;
-        }
+        let answer = Answer::of(clicked, &modal, bad);
         self.read();
         (answer, actions)
     }
@@ -394,8 +364,8 @@ impl Dialog {
     /// The general page's top: its name (focused, selected, as the box opens), its description
     /// and URL, its category, a sequence's coats.
     fn top(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        let Ok(m) = self.draft.material(self.material) else { return };
-        let doc = &self.draft;
+        let Ok(m) = self.draft.document().material(self.material) else { return };
+        let doc = self.draft.document();
         let id = self.material;
         let texts = &mut self.texts;
         let focused = &mut self.focused;
@@ -476,8 +446,8 @@ impl Dialog {
     /// grain's way under the image when it has one, the texture's real size under it; a coat's blend and
     /// intensity.
     fn look_page(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        let Ok(m) = self.draft.material(self.material) else { return };
-        let doc = &self.draft;
+        let Ok(m) = self.draft.document().material(self.material) else { return };
+        let doc = self.draft.document();
         let id = self.material;
         let texts = &mut self.texts;
         // Images carried over the window: one dropped is the texture's.
@@ -544,8 +514,8 @@ impl Dialog {
 
     /// The shown tab's fields.
     fn tab_body(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        let Ok(m) = self.draft.material(self.material) else { return };
-        let units = self.draft.settings().units.clone();
+        let Ok(m) = self.draft.document().material(self.material) else { return };
+        let units = self.draft.document().settings().units.clone();
         let spec = m.spec.type_spec();
         let unit = units.length.symbol().to_owned();
         match self.tab {
@@ -589,7 +559,7 @@ impl Dialog {
             }
             Tab::Attributes => {
                 let (key_list, labels): (Vec<RateKey>, Vec<StdKey>) = rate_keys(&spec, &units).into_iter().unzip();
-                let currency = self.draft.settings().currency.symbol().to_owned();
+                let currency = self.draft.document().settings().currency.symbol().to_owned();
                 let texts = &mut self.texts;
                 // Their standards chosen across the labels' column: 6 columns of 12, as OpenCutList's.
                 form_columns(ui, 6.0, |f| {
@@ -617,7 +587,7 @@ impl Dialog {
                 });
             }
             Tab::Properties => {
-                props::section(ui, &self.draft, &PropTarget::Material(self.material), String::new(), actions);
+                props::section(ui, self.draft.document(), &PropTarget::Material(self.material), String::new(), actions);
             }
         }
     }
@@ -629,8 +599,8 @@ impl Dialog {
 
     /// Whether « Apparence » holds what cannot be read: the texture's size, a coat's intensity.
     fn wrong_look(&self) -> bool {
-        let Ok(m) = self.draft.material(self.material) else { return false };
-        let units = &self.draft.settings().units;
+        let Ok(m) = self.draft.document().material(self.material) else { return false };
+        let units = &self.draft.document().settings().units;
         let t = &self.texts;
         let texture = m.texture().is_some() && t.texture.iter().any(|x| length(x, units).is_none_or(|x| x <= 0.0));
         let coat = m.kind() == MaterialKind::Coat && percent(&t.intensity).is_none();
@@ -639,7 +609,7 @@ impl Dialog {
 
     /// Whether a tab holds what cannot be read.
     fn wrong(&self, tab: Tab) -> bool {
-        let units = &self.draft.settings().units;
+        let units = &self.draft.document().settings().units;
         let t = &self.texts;
         let lengths_bad =
             |rows: &[[String; 2]]| rows.iter().flatten().any(|x| !x.trim().is_empty() && length(x, units).is_none_or(|x| x <= 0.0));
@@ -658,9 +628,9 @@ impl Dialog {
     /// values, its prices and densities, its texture's size, a coat's intensity. What cannot be
     /// read is left (the box says so).
     fn read(&mut self) {
-        let Ok(m) = self.draft.material(self.material) else { return };
+        let Ok(m) = self.draft.document().material(self.material) else { return };
         let mut ops = Vec::new();
-        let units = self.draft.settings().units.clone();
+        let units = self.draft.document().settings().units.clone();
         let id = self.material;
         let t = &self.texts;
         let name = t.name.trim();
@@ -740,7 +710,7 @@ impl Dialog {
             self.apply(op);
         }
         // The texts show what they made: kept as typed.
-        if let Ok(m) = self.draft.material(self.material) {
+        if let Ok(m) = self.draft.document().material(self.material) {
             self.texts.from = Some(m.spec.clone());
         }
     }

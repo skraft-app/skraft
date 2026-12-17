@@ -137,3 +137,11 @@ pub struct Occurrence {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key: Option<crate::OutputKey>,
 }
+
+impl Occurrence {
+    /// `component` placed by `transform`, as `id`: unnamed, shown, no properties, its part's
+    /// first key.
+    pub fn new(id: Id, component: Id, transform: DAffine3) -> Self {
+        Occurrence { id, name: String::new(), component, transform, hidden: false, props: Props::default(), key: None }
+    }
+}

@@ -609,6 +609,43 @@ impl CutPlane {
 pub(in crate::tools) trait CutTool: Tool {
     fn plane(&mut self) -> &mut CutPlane;
 
+    /// The tool started again, keeping what it keeps from one cut to the next (Slice its planes
+    /// spread, Trim its last distance); a new plane.
+    fn fresh(&self) -> Self
+    where
+        Self: Sized;
+
+    /// `op` committed: in the generator open, pending (applied once it is left validated), the
+    /// plane at rest; else applied, the tool started again ([`CutTool::fresh`]) picking anew,
+    /// the selection let go.
+    fn committed(&mut self, op: Operation) -> Vec<Command>
+    where
+        Self: Sized,
+    {
+        if let Operation::SetGenerator { kind, .. } = op {
+            self.plane().at_rest();
+            return vec![Command::PendGenerator(kind)];
+        }
+        *self = self.fresh();
+        self.plane().picker.drop();
+        vec![Command::Apply(op), Command::Select(Vec::new())]
+    }
+
+    /// Reset: the tool started again ([`CutTool::fresh`]); in the generator open, still editing
+    /// it, at rest.
+    fn restarted(&mut self)
+    where
+        Self: Sized,
+    {
+        let editing = self.plane().editing;
+        *self = self.fresh();
+        let plane = self.plane();
+        (plane.editing, plane.aimed) = (editing, editing);
+        if editing {
+            plane.at_rest();
+        }
+    }
+
     /// An input at rest in its generator open.
     fn input_rest(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command>;
 
@@ -781,7 +818,7 @@ impl CutPlane {
                 }
             }
             if let [a, b, c] = points[..] {
-                draw.brush(Brush::new([MAGENTA[0], MAGENTA[1], MAGENTA[2], 0.1])).fill_triangles(&[a, b, c]);
+                draw.brush(Brush::new(crate::tools::translucent(MAGENTA, 0.1))).fill_triangles(&[a, b, c]);
             }
             for q in &self.points {
                 draw.grip(*q, 3.0, Some(crate::tools::WHITE), Some(MAGENTA), crate::tools::PointShape::Round);

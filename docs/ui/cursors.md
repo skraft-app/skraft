@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/kit/cursors.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/drawing/sheet/stage.rs, apps/skraft/assets/cursors, apps/skraft/assets/icons, crates/tools/src/tools/mod.rs, crates/tools/src/tools/kit/pick.rs, crates/tools/src/editor/mod.rs, crates/control/src/editor.rs, Cargo.toml]
+code: [apps/skraft/src/kit/cursors.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/common/viewport/marks.rs, apps/skraft/src/workspaces/drawing/sheet/stage.rs, apps/skraft/assets/cursors, apps/skraft/assets/icons, crates/tools/src/tools/mod.rs, crates/tools/src/tools/kit/pick.rs, crates/tools/src/editor/mod.rs, crates/control/src/editor.rs, Cargo.toml]
 ---
 
 # Mouse cursors
@@ -69,7 +69,7 @@ crosshair said nothing of the tool; one form, the system's pointer with a mark, 
 **What is written by the pointer keeps off the cursor's drawing**: each cursor's footprint
 (`cursors::footprint`, the bounds of its visible pixels about its hotspot, worked out once from
 its rasterised image) places the view's tooltip — the inference's, « Prélever »'s material —
-under it (above it near the view's bottom, moved left at its right edge, `viewport::tip_place`)
+under it (above it near the view's bottom, moved left at its right edge, `viewport::marks::tip_place`)
 and is what the lengths keep clear of. A hotspot is anywhere in the 32 × 32 image (a pencil's
 tip at its bottom left, the pipette's at its top left), so a fixed offset from the pointer
 would put the tooltip under some cursors. The system's cursors count as a 24-point square.

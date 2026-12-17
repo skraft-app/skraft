@@ -12,7 +12,7 @@ use glam::DAffine3;
 use serde::{Deserialize, Serialize};
 
 use crate::document::{
-    Body, BodyDef, Component, ComponentKind, Document, EntityPath, Guide, GuidePath, Id, Module, Sign, is_identity, used_defs,
+    Body, BodyDef, Component, ComponentKind, Document, EntityPath, Guide, GuidePath, Id, Module, Sign, identity, is_identity, used_defs,
 };
 use crate::props::{EntityKind, PropDef, Props};
 use crate::{Error, Result};
@@ -66,10 +66,6 @@ impl BodyFragment {
         out.prop_defs = self.prop_defs.iter().map(|(k, d)| (renamed.get(k).unwrap_or(k).clone(), d.clone())).collect();
         out
     }
-}
-
-fn identity() -> DAffine3 {
-    DAffine3::IDENTITY
 }
 
 impl Document {

@@ -40,7 +40,7 @@ printing, whose dialog chooses the printer, the copies and the pages. Decision r
 
   A failure after the dialog comes back through the inbox as a toast, its step named.
 - **Linux**: no print dialog common to the desktops: the PDF, written the same way, opened in
-  the system's viewer (`app::open_file`), which prints.
+  the system's viewer (`system::open::file`), which prints.
 - **Web**: the PDF in a hidden frame of the page (`skraft-print`, out of sight but laid out),
   whose `print()` opens the browser's dialog once it has loaded; the previous print's frame
   and its blob URL given up.
@@ -78,16 +78,17 @@ same spot on paper as on the screen.
 
 ## The page
 
-The parts list and the cutting diagrams share one page (`kit::paper`), made for the workshop:
-**black ink on white, nothing filled in grey** (`Inks::PAPER`), the parts' colours and the
-materials' chips the only colours.
+The parts list and the cutting diagrams share one page (`kit::paper`, both printed by
+`paper::print`), made for the workshop: **black ink on white, nothing filled in grey**
+(`Inks::PAPER`), the parts' colours and the materials' chips the only colours.
 
 - **Margins of 5 mm** (`MARGIN`): about the least an office printer leaves unprinted (4 to
   5 mm); the PDF is made before a printer is chosen, and the system's dialog shrinks a page its
   printer cannot reach.
-- **A heading on the first page only** (`heading`), one line: the title at the left (« Liste des
-  pièces », « Calepinage · CP Bouleau / 18 »), the document in bold, the date and the document's
-  unit (« Millimètres ») at the right; no rule under it, the first table's frame is one.
+- **A heading on the first page only** (`heading`, its texts a `Heading`), one line: the title
+  at the left (« Liste des pièces », « Calepinage · CP Bouleau / 18 »), the document in bold,
+  the date and the document's unit (« Millimètres ») at the right; no rule under it, the first
+  table's frame is one.
 - **A foot on every page** (`footer`), small, in the bottom margin: the document, the title and
   the date at the left, the page's number at the right (« 2 / 3 »).
 - **A thin vertical bar between a text's parts** (`runs`): the catalogs' « · » (`SEP`), drawn as
@@ -184,7 +185,8 @@ page](#the-page):
 - then **each group**, its title row its material's chip and its title (« CP Bouleau / **18** »,
   the material and the slash regular, the dimension bold, as the screen's), its count and total
   at the right (« 38 pièces | 7,84 m² »); its table the screen's columns, the letters bare and
-  bold, a mirrored part's mark at its name's end, as the screen's.
+  bold, a mirrored part's mark at its name's end, as the screen's (`rows_table`, a cutting
+  diagram's layout printing its parts with it).
 
 **The groups follow one another**, a group kept whole on a page when it fits one, else broken
 across pages, « (suite) » after its title and its columns' headers again on each; with « Un

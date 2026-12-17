@@ -12,8 +12,10 @@ use skraft_model::kernel::names::{NodeOp, TaperOp};
 use skraft_model::{EntityPath, Id, Operation};
 
 use super::kit::face::{face_triangles, mesh_point};
-use super::kit::node_tool::NodeTarget;
-use super::{BlendPreview, Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool};
+use super::kit::node_tool::{NodeEdit, NodeSync, NodeTarget};
+use super::{
+    BlendPreview, Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool, translucent,
+};
 use crate::draw::{Brush, Ends, Pen};
 use crate::scene::Piece;
 use crate::vcb::{Vcb, VcbKind, VcbValue};
@@ -96,7 +98,7 @@ impl FacePick {
     /// Does it border `fixed` — a side of its outline along `fixed`'s (an edge between them)?
     fn borders(&self, fixed: &FacePick) -> bool {
         let tolerance = 1e-6 * (1.0 + fixed.point.length());
-        let on = |p: DVec3| fixed.outline.iter().any(|&(a, b)| distance_to_segment(p, a, b) < tolerance);
+        let on = |p: DVec3| fixed.outline.iter().any(|&(a, b)| crate::segment::nearest_3d(p, a, b).1 < tolerance);
         self.outline.iter().any(|&(a, b)| a.distance(b) > tolerance && on(a) && on(b) && on((a + b) / 2.0))
     }
 
@@ -122,13 +124,6 @@ impl FacePick {
     }
 }
 
-/// How far `p` is from the segment `a`–`b`.
-fn distance_to_segment(p: DVec3, a: DVec3, b: DVec3) -> f64 {
-    let ab = b - a;
-    let t = if ab.length_squared() > 0.0 { ((p - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
-    p.distance(a + ab * t)
-}
-
 /// The outline of face `face` of `m` placed by `t`: the sides of its triangles that no other of
 /// them shares (by the mesh's vertices).
 fn outline_of(m: &Mesh, t: &DAffine3, face: u32) -> Vec<(DVec3, DVec3)> {
@@ -152,11 +147,8 @@ pub struct TaperTool {
     refused: Option<String>,
     /// The angle (degrees) typed or chosen: the option's, once read; on a node, typed for it.
     angle: Option<f64>,
-    /// The node opened whose faces the picks were loaded from, whether they (or its angle) were
-    /// changed since, and whether its children's result was there to load them from.
-    loaded: Option<Id>,
-    changed: bool,
-    raw_loaded: bool,
+    /// The node opened whose faces the picks were loaded from.
+    node: NodeEdit,
 }
 
 impl TaperTool {
@@ -215,20 +207,21 @@ impl TaperTool {
     /// The picks follow the node opened: its faces loaded when it is (once its children's
     /// result is there), let go when it closes.
     fn sync(&mut self, cx: &Cx<'_>) {
-        match Self::node(cx) {
-            Some((_, id, op)) if self.loaded != Some(id) || (!self.raw_loaded && Self::raw(cx).is_some()) => {
-                let loaded = Self::load(cx, &op);
-                self.raw_loaded = Self::raw(cx).is_some();
-                (self.fixed, self.faces) = loaded.map_or((None, Vec::new()), |(f, fs)| (Some(f), fs));
-                self.loaded = Some(id);
-                self.changed = false;
-                self.angle = Some(op.angle);
+        let node = Self::node(cx);
+        let sync = self.node.sync(node.as_ref().map(|(_, id, _)| *id), Self::raw(cx).is_some());
+        match (sync, &node) {
+            (sync @ (NodeSync::Opened | NodeSync::RawCame), Some((_, _, op))) => {
+                (self.fixed, self.faces) = Self::load(cx, op).map_or((None, Vec::new()), |(f, fs)| (Some(f), fs));
+                // Its children's result come later: an angle typed for it meanwhile kept.
+                if matches!(sync, NodeSync::Opened) {
+                    self.angle = Some(op.angle);
+                } else {
+                    self.angle.get_or_insert(op.angle);
+                }
             }
-            None if self.loaded.is_some() => {
+            (NodeSync::Closed, _) => {
                 self.fixed = None;
                 self.faces.clear();
-                self.loaded = None;
-                self.changed = false;
                 self.angle = None;
             }
             _ => {}
@@ -293,7 +286,7 @@ impl TaperTool {
 
     /// `faces` picked or, all picked already, let go.
     fn toggle(&mut self, faces: Vec<FacePick>) {
-        self.changed = true;
+        self.node.change();
         if faces.iter().all(|f| self.faces.iter().any(|p| p.same(f))) {
             self.faces.retain(|p| !faces.iter().any(|f| p.same(f)));
         } else {
@@ -356,11 +349,6 @@ impl TaperTool {
     }
 }
 
-/// `c` at opacity `a`.
-fn translucent(c: [f32; 4], a: f32) -> [f32; 4] {
-    [c[0], c[1], c[2], a]
-}
-
 impl Tool for TaperTool {
     fn kind(&self) -> ToolKind {
         ToolKind::Taper
@@ -373,7 +361,7 @@ impl Tool for TaperTool {
     /// On a node open: its faces and its angle at once, for the bar and the measurements box.
     fn started(&mut self, cx: &Cx<'_>) {
         self.sync(cx);
-        if self.loaded.is_none() {
+        if !self.node.on() {
             self.angle = Some(Self::saved_angle(cx));
         }
     }
@@ -390,17 +378,17 @@ impl Tool for TaperTool {
             ToolInput::Click { px, .. } => match self.candidate(cx, *px) {
                 Ok(Some(p)) if self.fixed.is_none() => {
                     self.fixed = Some(p);
-                    self.changed = true;
+                    self.node.change();
                 }
                 // The fixed face let go, with its faces (square to it): back to the first step.
                 Ok(Some(p)) if self.fixed.as_ref().is_some_and(|f| f.same(&p)) => {
                     self.fixed = None;
                     self.faces.clear();
-                    self.changed = true;
+                    self.node.change();
                 }
                 Ok(Some(p)) => self.toggle(vec![p]),
                 // A node edited, a click on nothing: off its box, validated and left.
-                Ok(None) if self.loaded.is_some() => return vec![Command::LeaveNode(*px)],
+                Ok(None) if self.node.on() => return vec![Command::LeaveNode(*px)],
                 Ok(None) => {}
                 Err(why) => return vec![super::refuse(why)],
             },
@@ -414,7 +402,7 @@ impl Tool for TaperTool {
                 {
                     self.faces = Self::all_round(cx, &p, n);
                     self.fixed = Some(p);
-                    self.changed = true;
+                    self.node.change();
                     return Vec::new();
                 }
                 // The click before took the face: the double click takes them all round.
@@ -426,7 +414,7 @@ impl Tool for TaperTool {
                     if !all.iter().any(|f| f.same(&p)) {
                         all.push(p);
                     }
-                    self.changed = true;
+                    self.node.change();
                     for f in all {
                         if !self.faces.iter().any(|x| x.same(&f)) {
                             self.faces.push(f);
@@ -439,8 +427,8 @@ impl Tool for TaperTool {
                 if a != 0.0 && a.abs() < STEEPEST {
                     self.angle = Some(a);
                     // A node's angle changed: its own, not the tool's.
-                    if self.loaded.is_some() {
-                        self.changed = true;
+                    if self.node.on() {
+                        self.node.change();
                         return Vec::new();
                     }
                     return vec![Command::SetOption { key: ANGLE_OPTION, value: OptionValue::Angle(a) }];
@@ -448,8 +436,8 @@ impl Tool for TaperTool {
             }
             ToolInput::Key { key: Key::Enter, .. } => {
                 // A node edited: applied, then closed.
-                if self.loaded.is_some() {
-                    if !self.changed {
+                if self.node.on() {
+                    if !self.node.changed() {
                         return Vec::new();
                     }
                     let op = match self.node_validated(cx) {
@@ -515,7 +503,7 @@ impl Tool for TaperTool {
     }
 
     fn busy(&self) -> bool {
-        if self.loaded.is_some() { self.changed } else { self.fixed.is_some() }
+        self.node.busy(self.fixed.is_some())
     }
 
     /// The angle, in the bar: the tool's (saved: the next taper takes it again), or on a node
@@ -541,8 +529,8 @@ impl Tool for TaperTool {
         {
             self.angle = Some(*a);
             // On a node: its own angle changed, to validate.
-            if self.loaded.is_some() {
-                self.changed = true;
+            if self.node.on() {
+                self.node.change();
             }
         }
     }
@@ -563,8 +551,7 @@ impl Tool for TaperTool {
     /// A node's faces wait for it once changed (all let go: to undo it); new ones as soon as
     /// one is picked.
     fn awaits_validation(&self) -> bool {
-        let picked = self.fixed.is_some() && !self.faces.is_empty();
-        if self.loaded.is_some() { self.changed } else { picked }
+        self.node.busy(self.fixed.is_some() && !self.faces.is_empty())
     }
 
     fn leave(&mut self) {
@@ -575,9 +562,8 @@ impl Tool for TaperTool {
     /// The faces let go, then the fixed face; a node's, its own taken again (its changes
     /// undone): read again from its children's result.
     fn back(&mut self) {
-        if self.loaded.is_some() {
-            self.raw_loaded = false;
-            self.changed = false;
+        if self.node.on() {
+            self.node.back();
             self.angle = None;
         } else if self.faces.is_empty() {
             self.fixed = None;
@@ -591,9 +577,7 @@ impl Tool for TaperTool {
         self.faces.clear();
         self.hover = None;
         self.refused = None;
-        self.loaded = None;
-        self.changed = false;
-        self.raw_loaded = false;
+        self.node.reset();
         self.angle = None;
     }
 }

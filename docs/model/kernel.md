@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/kernel/src/engine.rs, crates/kernel/src/job.rs, crates/kernel/src/lib.rs, crates/model/src/ops/solver.rs, apps/kernel-worker/src/lib.rs, apps/skraft/src/system/worker.rs, web/kernel-worker.js]
+code: [crates/kernel/src/engine.rs, crates/kernel/src/job.rs, crates/kernel/src/lib.rs, crates/model/src/ops/solver.rs, apps/kernel-worker/src/lib.rs, apps/skraft/src/system/worker.rs, apps/skraft/src/system/web_worker.rs, web/kernel-worker.js]
 ---
 
 # The kernel: the SolidCore record, booleans, asynchronous jobs
@@ -18,6 +18,9 @@ or the way an operation reaches it.
 - Benefits: nearly free undo snapshots, direct saving, no kernel state to maintain. Cost: one
   conversion per operation (a part's recipe: one per input and one at the end,
   [Machinings and the recipe](data-model.md#machinings-and-the-recipe)).
+- A solid's **volume and exact box**, once measured (`Solid::volume`, `Solid::bounds`), are
+  kept with it, never saved: its record does not change. **Why:** `model.geometry` asks them
+  at every call ([Volumes](../control-protocol.md#volumes)).
 - Every kernel runs with **all of SolidCore's opt-in fixes** of upstream SMLib defects
   (`UpstreamFixes::all()`, `engine::kernel()`; named once for the calls `solidcore-ops` makes,
   `session::set_fixes`), as SolidCraft runs them. **Why:** they are off by default (upstream's
@@ -63,7 +66,8 @@ Decision record: [The kernel runs off the UI thread, as stateless jobs](../decis
 - **One service, three executions** (`kernel::KernelService`: `submit(id, job)`, `poll()`,
   and `progress()`, `cancel(id)`, [Loading a model](../ui/loading.md)): `Inline` (synchronous,
   tests), `Pool` (a thread per core, desktop), Web Worker (browser, in the app). Each result
-  wakes the UI (`request_repaint`).
+  wakes the UI (`request_repaint`). Tests and benches that choose when the kernel answers hold
+  the jobs in `Held`, which runs them on every core when asked.
 - **During a computation**: one operation at a time; navigation and hovering stay active, tool
   clicks, editing shortcuts, undo / redo are ignored; the status bar says it is computing and
   the cursor waits. Esc abandons: the result will be dropped. Compound actions (ungrouping

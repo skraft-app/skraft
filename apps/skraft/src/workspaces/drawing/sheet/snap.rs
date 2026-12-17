@@ -387,13 +387,12 @@ pub(super) fn dim_normal(e: &Editor, st: &mut SheetState, dim: &Dimension) -> Op
             let projection = st.projection(d);
             let (r, c) = view_map(e, d, &mut st.views, dim.view, projection)?;
             let find = |x: &skraft_model::Anchor| e.document().find(r.subject, x);
-            let sight = crate::workspaces::drawing::dims::Sight::of(&r, c);
-            let ends = crate::workspaces::drawing::dims::linear_ends(&sight, find(a), find(b), a.at, b.at);
+            let sight = skraft_model::drawing::dims::Sight::of(&r, c);
+            let ends = skraft_model::drawing::dims::linear_ends(&sight, find(a), find(b), a.at, b.at);
             // At its points' middle: the same everywhere but in perspective.
             let local = sight.local((ends.a + ends.b) / 2.0);
-            let (t, n) =
-                crate::workspaces::drawing::dims::linear_axes(&local, *orient, sight.on_sheet(ends.a), sight.on_sheet(ends.b), *across);
-            crate::workspaces::drawing::dims::offset_per(t, n)
+            let (t, n) = skraft_model::drawing::dims::linear_axes(&local, *orient, sight.on_sheet(ends.a), sight.on_sheet(ends.b), *across);
+            skraft_model::drawing::dims::offset_per(t, n)
         }
     })
 }
@@ -410,7 +409,7 @@ pub(super) fn dim_lines(e: &Editor, st: &mut SheetState, sheet: Id, skip: Option
             continue;
         }
         let Some((r, c)) = view_map(e, d, &mut st.views, other.view, shown.projection) else { continue };
-        let s = crate::workspaces::drawing::dims::shape(e.document(), &r, c, other);
+        let s = skraft_model::drawing::dims::shape(e.document(), &r, c, other);
         let t = shown.transform;
         out.push((t.transform_point2(s.grip), t.transform_vector2(DVec2::from_angle(s.text_angle))));
     }
@@ -473,9 +472,9 @@ pub(super) const SNAP_PT: f32 = 8.0;
 /// paper whatever the theme: the markers' colours are the same in both).
 pub(super) fn snap_marker(kind: SnapKind, theme: &Theme) -> Marker {
     match kind {
-        SnapKind::End => Marker::Point(viewport::color(theme.endpoint)),
-        SnapKind::Center => Marker::Center(viewport::color(theme.center)),
-        SnapKind::Quadrant | SnapKind::Midpoint => Marker::Point(viewport::color(theme.midpoint)),
+        SnapKind::End => Marker::Point(crate::kit::style::color(theme.endpoint)),
+        SnapKind::Center => Marker::Center(crate::kit::style::color(theme.center)),
+        SnapKind::Quadrant | SnapKind::Midpoint => Marker::Point(crate::kit::style::color(theme.midpoint)),
     }
 }
 
@@ -486,7 +485,7 @@ pub(super) fn draw_aim(painter: &egui::Painter, pv: &Paperview, aim: &Aim, theme
     let at = pv.to_screen(aim.mark);
     for (q, ink) in [(aim.along_x, Inks::LIGHT.axis_x), (aim.along_y, Inks::LIGHT.axis_y), (aim.along_free, Inks::LIGHT.free_line)] {
         if let Some(q) = q {
-            overlay::dashed(painter, &[pv.to_screen(q), at], egui::Stroke::new(1.0, viewport::color(ink)), overlay::ALIGNMENT);
+            overlay::dashed(painter, &[pv.to_screen(q), at], egui::Stroke::new(1.0, crate::kit::style::color(ink)), overlay::ALIGNMENT);
         }
     }
     if let Some(kind) = aim.point {

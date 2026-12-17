@@ -21,7 +21,7 @@ use crate::commands::Menu;
 use crate::commands::{Action, CommandView};
 use crate::kit::icons;
 use crate::kit::style::{BAR_BUTTON, BAR_ICON, Tip};
-use crate::kit::widgets::{IconButton, Look, MenuFace, VEIL_RADIUS, bar_menu, command_item, is_toggle, menu_open, veil};
+use crate::kit::widgets::{IconButton, Look, MenuFace, VEIL_RADIUS, bar_menu, command_item, is_toggle, menu_open, pill, veil};
 use crate::window::tabs::{self, Tab};
 
 /// The bar's height, in points.
@@ -265,13 +265,7 @@ fn mark(ui: &mut egui::Ui, home: Option<&CommandView>, actions: &mut Vec<Action>
 
 /// The badge of a newer version, after the app's own: opens its window.
 fn update_badge(ui: &mut egui::Ui, version: &str, actions: &mut Vec<Action>) {
-    let font = egui::TextStyle::Small.resolve(ui.style());
-    let galley = ui.painter().layout_no_wrap(t!("update.mark", version = version), font, egui::Color32::WHITE);
-    let pad = egui::vec2(6.0, 2.0);
-    let (rect, r) = ui.allocate_exact_size(galley.size() + 2.0 * pad, egui::Sense::click());
-    let fill = if r.hovered() { UPDATE_HOVERED } else { UPDATE };
-    ui.painter().rect_filled(rect, 4.0, fill);
-    ui.painter().galley(rect.min + pad, galley, egui::Color32::PLACEHOLDER);
+    let r = pill(ui, t!("update.mark", version = version), [UPDATE, UPDATE_HOVERED], egui::Color32::WHITE, egui::Sense::click());
     crate::kit::handles::publish(|| "titlebar:app.updates".to_owned(), r.rect);
     if r.tip(t!("update.toast", version = version)).clicked() {
         actions.push(Action::Command("app.updates"));
@@ -352,12 +346,8 @@ fn instance_badge(ui: &mut egui::Ui, i: &skraft_control::instances::Instance, se
     let Some(b) = &i.build else { return };
     let label = b.label();
     let text = format!("{label} · {}{}", b.commit, if b.dirty { "*" } else { "" });
-    let font = egui::TextStyle::Small.resolve(ui.style());
-    let galley = ui.painter().layout_no_wrap(text, font, egui::Color32::from_gray(24));
-    let pad = egui::vec2(6.0, 2.0);
-    let (rect, r) = ui.allocate_exact_size(galley.size() + 2.0 * pad, egui::Sense::hover());
-    ui.painter().rect_filled(rect, 4.0, crate::system::identity::color(&label, session));
-    ui.painter().galley(rect.min + pad, galley, egui::Color32::PLACEHOLDER);
+    let fill = crate::system::identity::color(&label, session);
+    let r = pill(ui, text, [fill; 2], egui::Color32::from_gray(24), egui::Sense::hover());
     r.tip_ui(|ui| {
         let now = skraft_control::instances::now();
         ui.strong(t!("titlebar.instance.title", label = label));
@@ -529,7 +519,7 @@ fn remote_off_menu(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     copy_mcp_entry(ui, actions);
     ui.separator();
     if crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.guide")).show(ui) {
-        crate::app::open_url(ui.ctx(), crate::app::guide_page_url(&skraft_i18n::locale(), "ai-assistant"));
+        crate::system::open::url(ui.ctx(), crate::app::guide_page_url(&skraft_i18n::locale(), "ai-assistant"));
     }
 }
 

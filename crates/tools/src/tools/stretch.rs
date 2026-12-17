@@ -47,15 +47,14 @@
 
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::sync::Arc;
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::{t, tp};
-use skraft_model::kernel::Solid;
 use skraft_model::{Behavior, EntityPath, Id, Operation, Scope, StretchWarnings};
 
 use super::kit::handle::{AXES, Axes, dotted_box, fills, square};
 use super::kit::pick::Picker;
+use super::translucent;
 use super::{
     Command, Cx, GREY, Key, OptionChoice, OptionValue, PointShape, Preview, StretchPreview, Tool, ToolInput, ToolKind, ToolOption, WHITE,
     alt_key, axis_ink, copy_key,
@@ -202,17 +201,6 @@ fn fixed_axes(turned: &[(DVec3, DVec3, DVec3)], lo: DVec3, hi: DVec3) -> [bool; 
     })
 }
 
-/// The box (in the axes `t` places it in) of the solid `shape`: exact corners of its own box.
-fn placed_box(cx: &Cx<'_>, shape: &Arc<Solid>, t: DAffine3) -> Option<(DVec3, DVec3)> {
-    let (lo, hi) = cx.scene.bounds_of(shape).or_else(|| shape.vertex_bounds())?;
-    let mut b = (DVec3::INFINITY, DVec3::NEG_INFINITY);
-    for i in 0..8 {
-        let w = t.transform_point3(DVec3::new([lo.x, hi.x][i & 1], [lo.y, hi.y][(i >> 1) & 1], [lo.z, hi.z][(i >> 2) & 1]));
-        b = (b.0.min(w), b.1.max(w));
-    }
-    Some(b)
-}
-
 /// The turned bodies of `part` (those of `only`, if given), placed in the axes by `t`: their
 /// box and their axis.
 fn turned_bodies(cx: &Cx<'_>, part: &skraft_model::Part, t: DAffine3, only: Option<&[Id]>) -> Vec<(DVec3, DVec3, DVec3)> {
@@ -221,7 +209,10 @@ fn turned_bodies(cx: &Cx<'_>, part: &skraft_model::Part, t: DAffine3, only: Opti
         .filter(|b| only.is_none_or(|o| o.contains(&b.id)) && part.profile_of(b).is_some_and(|f| f.is_turned()))
         .filter_map(|b| {
             let at = t * b.placement;
-            let (lo, hi) = placed_box(cx, part.solid_of(b), at)?;
+            // Exact corners of its own box, placed.
+            let shape = part.solid_of(b);
+            let (lo, hi) = cx.scene.bounds_of(shape).or_else(|| shape.vertex_bounds())?;
+            let (lo, hi) = skraft_kernel::placed_bounds(&at, lo, hi);
             Some((lo, hi, at.matrix3.z_axis.normalize()))
         })
         .collect()
@@ -502,10 +493,6 @@ fn inside(p: DVec2, poly: &[DVec2]) -> bool {
     let n = poly.len();
     let signs: Vec<f64> = (0..n).map(|i| (poly[(i + 1) % n] - poly[i]).perp_dot(p - poly[i])).collect();
     signs.iter().all(|s| *s > 0.0) || signs.iter().all(|s| *s < 0.0)
-}
-
-fn translucent(c: [f32; 4], a: f32) -> [f32; 4] {
-    [c[0], c[1], c[2], a]
 }
 
 /// The scope a stretch takes now: the open part's, else the tool's.

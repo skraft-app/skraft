@@ -46,10 +46,11 @@ draws) into a picture of the image's size (`render_picture`):
 - **The ground**: the theme's, white, or **transparent** — rendered on black then on white, each
   pixel's coverage from their difference (`unblend`, as the file's picture). PNG only: with
   JPEG the choice is not offered, white is used.
-- **Read back without waiting**: the copy's buffer is mapped asynchronously and polled each
-  frame (`Shot::poll`), the web's GPU not letting the interface wait; then encoded off the
-  interface's thread on the desktop (`file::export_encoded`) — PNG with its alpha, JPEG at
-  quality 92 —, and offered as `<document>.png` / `.jpg`.
+- **Read back without waiting**: the copy's buffer (`skraft_render::Readback`, the screenshot's
+  and the file picture's too) is mapped asynchronously and polled each frame (`Shot::poll`), the
+  web's GPU not letting the interface wait; then encoded off the interface's thread on the
+  desktop (`file::export_encoded`) — PNG with its alpha, JPEG at quality 92 —, and offered as
+  `<document>.png` / `.jpg`.
 
 ## What the image keeps
 

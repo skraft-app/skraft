@@ -256,7 +256,8 @@ wasm (naga's WGSL → GLSL translation, wgpu-core, the GLES hal: ~1.7 MB of code
 What the renderer holds on the GPU, by kind (`Renderer::gpu_memory`, `GpuMemory`): the
 viewport's **target** (its multisampled colour and depth, its resolved picture), the
 multisampled colour and depth kept for **pictures**, the **textures**' array, the **meshes**,
-every document's, and the **buffers** rewritten each frame. Each is computed from its
+every document's, and the **buffers** rewritten each frame (grown to the next power of two,
+shrunk back once four times too large for 120 frames running, `Dynamic`). Each is computed from its
 resources' size, format, samples, layers and mip levels (`texture_bytes`): what they need at
 least, the driver's padding, egui's textures and the surface apart. The app adds the pictures it
 keeps (the drawing's views, `Picture::bytes`; the thumbnails, `Thumbnails::gpu_bytes`). The

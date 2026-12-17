@@ -152,7 +152,9 @@ impl SkraftApp {
                 #[cfg(not(target_arch = "wasm32"))]
                 {
                     let stem = std::path::Path::new(&name).file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
-                    let _ = crate::workspaces::drawing::templates::install(&stem, &bytes);
+                    if let Err(note) = crate::workspaces::drawing::templates::install(&stem, &bytes) {
+                        self.toasts.push(note);
+                    }
                 }
                 if self.docs.active().is_none() {
                     self.new_document();
@@ -240,7 +242,7 @@ impl SkraftApp {
                     let v = &ctx.global_style().visuals;
                     (v.faint_bg_color, v.text_color())
                 } else {
-                    (viewport::color(self.theme.ui.view), viewport::color(self.theme.ui.view_text))
+                    (crate::kit::style::color(self.theme.ui.view), crate::kit::style::color(self.theme.ui.view_text))
                 }
             }),
             // The guide's images show the mark as a reader first sees it: off.
@@ -307,9 +309,9 @@ impl SkraftApp {
         for act in toasts {
             match act {
                 #[cfg(not(target_arch = "wasm32"))]
-                Act::Reveal(path) => reveal(&path),
+                Act::Reveal(path) => crate::system::open::reveal(&path),
                 #[cfg(not(target_arch = "wasm32"))]
-                Act::Open(path) => open_file(&path),
+                Act::Open(path) => crate::system::open::file(&path),
                 #[cfg(target_arch = "wasm32")]
                 Act::Reveal(_) | Act::Open(_) | Act::ShowUpdate => {}
                 #[cfg(not(target_arch = "wasm32"))]

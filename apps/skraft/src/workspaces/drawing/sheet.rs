@@ -16,7 +16,6 @@ use skraft_theme::{Inks, Theme};
 use skraft_tools::{Cursor, Editor};
 
 use crate::kit::overlay::{self, Marker};
-use crate::workspaces::common::viewport;
 use crate::workspaces::drawing::dialogs::view_picker::{Purpose, ViewPicker, subject_of_paths};
 use crate::workspaces::drawing::sheet::board::{Board, Column};
 
@@ -214,45 +213,36 @@ impl Sketch {
 
 /// The outline of composition `id`, what is hidden left out; none when it shows nothing.
 pub fn sketch_of(e: &Editor, id: Id, projection: Projection) -> Option<Sketch> {
-    fn walk(e: &Editor, list: &[skraft_model::Element], to: DAffine2, projection: Projection, depth: usize, s: &mut Sketch) {
-        let d = e.document().drawing();
-        for el in list.iter().filter(|el| !el.hidden) {
-            if let Some(i) = el.kind.occurrence() {
-                if let Some(c) = d.composition(i.composition).filter(|_| depth < 32) {
-                    walk(e, &c.elements, to * i.place.transform(None), projection, depth + 1, s);
+    let d = e.document().drawing();
+    let mut s = Sketch { segments: Vec::new(), lo: DVec2::INFINITY, hi: DVec2::NEG_INFINITY };
+    for p in d.placed_in(id, projection).iter().filter(|p| !p.hidden) {
+        let (el, to) = (p.element, p.transform);
+        let Some((lo, hi)) = element_box(e, el, projection) else { continue };
+        let corners = [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| to.transform_point2(q));
+        for q in corners {
+            (s.lo, s.hi) = (s.lo.min(q), s.hi.max(q));
+        }
+        match &el.kind {
+            ElementKind::Line { from, to: end } => s.segments.push((to.transform_point2(*from), to.transform_point2(*end))),
+            ElementKind::Text { at, text, size } => {
+                for (k, line) in text.lines().enumerate() {
+                    let y = at.y + size * (0.5 + 1.25 * (text.lines().count() - 1 - k) as f64);
+                    let width = line.chars().count() as f64 * size * 0.55;
+                    s.segments.push((to.transform_point2(DVec2::new(at.x, y)), to.transform_point2(DVec2::new(at.x + width, y))));
                 }
-                continue;
             }
-            let Some((lo, hi)) = element_box(e, el, projection) else { continue };
-            let corners = [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| to.transform_point2(q));
-            for q in corners {
-                (s.lo, s.hi) = (s.lo.min(q), s.hi.max(q));
+            ElementKind::Circle { center, radius } => {
+                const SIDES: usize = 32;
+                let on = |k: usize| {
+                    let a = k as f64 / SIDES as f64 * std::f64::consts::TAU;
+                    to.transform_point2(*center + DVec2::from_angle(a) * *radius)
+                };
+                s.segments.extend((0..SIDES).map(|k| (on(k), on(k + 1))));
             }
-            match &el.kind {
-                ElementKind::Line { from, to: end } => s.segments.push((to.transform_point2(*from), to.transform_point2(*end))),
-                ElementKind::Text { at, text, size } => {
-                    for (k, line) in text.lines().enumerate() {
-                        let y = at.y + size * (0.5 + 1.25 * (text.lines().count() - 1 - k) as f64);
-                        let width = line.chars().count() as f64 * size * 0.55;
-                        s.segments.push((to.transform_point2(DVec2::new(at.x, y)), to.transform_point2(DVec2::new(at.x + width, y))));
-                    }
-                }
-                ElementKind::Circle { center, radius } => {
-                    const SIDES: usize = 32;
-                    let on = |k: usize| {
-                        let a = k as f64 / SIDES as f64 * std::f64::consts::TAU;
-                        to.transform_point2(*center + DVec2::from_angle(a) * *radius)
-                    };
-                    s.segments.extend((0..SIDES).map(|k| (on(k), on(k + 1))));
-                }
-                ElementKind::Dimension(_) => {}
-                _ => s.segments.extend((0..4).map(|k| (corners[k], corners[(k + 1) % 4]))),
-            }
+            ElementKind::Dimension(_) => {}
+            _ => s.segments.extend((0..4).map(|k| (corners[k], corners[(k + 1) % 4]))),
         }
     }
-    let c = e.document().drawing().composition(id)?;
-    let mut s = Sketch { segments: Vec::new(), lo: DVec2::INFINITY, hi: DVec2::NEG_INFINITY };
-    walk(e, &c.elements, DAffine2::IDENTITY, projection, 0, &mut s);
     (s.lo.x <= s.hi.x).then_some(s)
 }
 
@@ -948,32 +938,6 @@ mod tests {
         (e, sheet, i)
     }
 
-    /// Holds the kernel's jobs; [`settle`] runs them.
-    #[derive(Clone, Default)]
-    struct Hold {
-        jobs: std::rc::Rc<std::cell::RefCell<Vec<(JobId, Job)>>>,
-        ready: std::rc::Rc<std::cell::RefCell<Vec<(JobId, JobResult)>>>,
-    }
-    impl KernelService for Hold {
-        fn submit(&mut self, id: JobId, job: Job) {
-            self.jobs.borrow_mut().push((id, job));
-        }
-        fn poll(&mut self) -> Vec<(JobId, JobResult)> {
-            std::mem::take(&mut *self.ready.borrow_mut())
-        }
-    }
-    fn settle(e: &mut Editor, hold: &Hold) {
-        loop {
-            let jobs: Vec<(JobId, Job)> = std::mem::take(&mut *hold.jobs.borrow_mut());
-            if jobs.is_empty() {
-                break;
-            }
-            let results = skraft_kernel::parallel_map(&jobs, |(id, job)| (*id, skraft_kernel::run(job)));
-            hold.ready.borrow_mut().extend(results);
-            e.poll();
-        }
-    }
-
     /// The stamp of view `id`'s picture in `style`, at a fixed size: what changes it is the model.
     fn picture_stamp(e: &Editor, id: Id, style: ViewStyle) -> u64 {
         let r = e.document().drawing().resolve(id).unwrap();
@@ -999,15 +963,15 @@ mod tests {
         let made =
             h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: Some(material) }).unwrap();
         let occurrence = made.created[0];
-        let hold = Hold::default();
+        let hold = skraft_kernel::Held::default();
         let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
         let look = skraft_model::Look::Camera { forward: DVec3::Y, up: DVec3::Z, perspective: None };
         let kind = ViewKind::Base { subject: skraft_model::Subject::Model, look, scale: 0.2, at: DVec2::new(200.0, 150.0) };
         let element = ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Rendered, crop: None, transparent: false });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let rendered = picture_stamp(&e, id, ViewStyle::Rendered);
         let lines = picture_stamp(&e, id, ViewStyle::Lines);
         // On a clear ground: another picture.
@@ -1035,12 +999,12 @@ mod tests {
 
         // A material it does not use: nothing to draw again.
         e.apply(Operation::EditMaterial { material: other, name: "O".into(), color: [20, 20, 20] }).unwrap();
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         assert_eq!(picture_stamp(&e, id, ViewStyle::Rendered), rendered);
 
         // The one it uses: its picture, not a picture of lines alone.
         e.apply(Operation::EditMaterial { material, name: "M".into(), color: [40, 200, 40] }).unwrap();
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let recoloured = picture_stamp(&e, id, ViewStyle::Rendered);
         assert_ne!(recoloured, rendered);
         assert_eq!(picture_stamp(&e, id, ViewStyle::Lines), lines);
@@ -1057,7 +1021,7 @@ mod tests {
             cutters: None,
         })
         .unwrap();
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         assert_ne!(picture_stamp(&e, id, ViewStyle::Rendered), recoloured);
         assert_ne!(picture_stamp(&e, id, ViewStyle::Lines), lines, "its frame moved");
     }
@@ -1087,9 +1051,9 @@ mod tests {
         textured(&mut h, 2);
         let primitive = skraft_model::Primitive::Box { origin: DVec3::ZERO, size: DVec3::splat(100.0) };
         h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: Some(shown) }).unwrap();
-        let hold = Hold::default();
+        let hold = skraft_kernel::Held::default();
         let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let placed = e.document().subject_parts(&skraft_model::Subject::Model);
         let parts: Vec<(Id, Vec<Placed>)> = placed.iter().map(|p| (p.part, vec![(p.transform, p.shown())])).collect();
         assert_eq!(&*images_of(&e, &parts), &[image], "the material it shows, not the other");
@@ -1523,9 +1487,9 @@ mod tests {
         }
         let turn = DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2);
         h.apply(Operation::Transform { context: root, entities: vec![b], transform: turn }).unwrap();
-        let hold = Hold::default();
+        let hold = skraft_kernel::Held::default();
         let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
         let mut views = Vec::new();
         for (k, (forward, up)) in forwards.iter().enumerate() {
@@ -1555,7 +1519,7 @@ mod tests {
 
     /// The dimension tool `tool` makes on the sheet of view `id`, picked at `p` and placed 10 mm
     /// up and right of it, drawn.
-    fn dimension_made(e: &Editor, id: Id, tool: SheetTool, p: DVec2) -> Option<(Dimension, crate::workspaces::drawing::dims::DimShape)> {
+    fn dimension_made(e: &Editor, id: Id, tool: SheetTool, p: DVec2) -> Option<(Dimension, skraft_model::drawing::dims::DimShape)> {
         let d = e.document().drawing();
         let list: Vec<_> = d.sheets().next()?.elements.iter().filter(|el| el.id == id).cloned().collect();
         let mut views = ViewsCache::default();
@@ -1584,9 +1548,9 @@ mod tests {
         // And a block behind it, its top 0.1 under the slab's: its top edge along the slab's.
         let primitive = skraft_model::Primitive::Box { origin: DVec3::new(20.0, 50.0, 79.9), size: DVec3::splat(20.0) };
         h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap();
-        let hold = Hold::default();
+        let hold = skraft_kernel::Held::default();
         let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
         let look = skraft_model::Look::Camera { forward: DVec3::Y, up: DVec3::Z, perspective: None };
         let kind = ViewKind::Base { subject: skraft_model::Subject::Model, look, scale: 1.0, at: DVec2::new(150.0, 150.0) };
@@ -1598,7 +1562,7 @@ mod tests {
             let d = e.document().drawing();
             let r = d.resolve(id).unwrap();
             let data = ViewsCache::default().get(e, id, &r);
-            crate::workspaces::drawing::dims::Sight::of(&r, data.centre().unwrap()).on_sheet(w)
+            skraft_model::drawing::dims::Sight::of(&r, data.centre().unwrap()).on_sheet(w)
         };
         let (hidden_corner, hidden_edge, seen_corner, on_edge, under_top) = (
             at(&e, DVec3::new(30.0, 50.0, 30.0)),

@@ -14,7 +14,7 @@ fingers; a phone's screen gets the compact arrangement, a tablet's keeps the des
 
 - **One finger is the tool's**, as a mouse's left button: down, the tool follows it (inferences,
   preview, the part under it lit); lifted without moving, a click — moving up to 12 pt
-  (`form::TAP_SLOP`, a mouse's 6), and two taps 0.4 s apart a double tap (`form::DOUBLE_TAP`, 0.3):
+  (`touch::TAP_SLOP`, a mouse's 6), and two taps 0.4 s apart a double tap (`touch::DOUBLE_TAP`, 0.3):
   a finger is less still and slower; moved, a drag — a drawing
   tool's drag is a click, a move and a click ([Interaction](../tools/interaction.md)): a cuboid's
   base is drawn by dragging from one corner to the other.
@@ -24,7 +24,7 @@ fingers; a phone's screen gets the compact arrangement, a tablet's keeps the des
 - **Two fingers pan and pinch, with any tool**: the model follows the fingers — moved together,
   it slides by as much; spread or brought together, it grows or shrinks by their distance,
   about their middle. The gesture's pivot is set where it begins, as an orbit's.
-- **A long press** (a finger held still 0.5 s, `form::LONG_PRESS`, egui's click time under a
+- **A long press** (a finger held still 0.5 s, `touch::LONG_PRESS`, egui's click time under a
   finger; iOS's) is the right click: a row's or a card's menu opens, and stays open once the
   finger is lifted. In the view, a long press lifted where it came down (within `TAP_SLOP`) opens
   the object's menu ([Interaction](../tools/interaction.md#object-menu)); with the select tool, a

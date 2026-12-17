@@ -7,7 +7,7 @@ use skraft_model::kernel::{Error as KernelError, Job, JobId, Output, Quality, Ta
 use web_time::Instant;
 
 use super::journal::{Event, JobKind, Step};
-use skraft_model::{Applied, Document, EntityPath, ExportFormat, History, Operation, Outcome, Prepared, Primitive};
+use skraft_model::{Applied, Document, EntityPath, ExportFormat, History, ImportError, Operation, Outcome, Prepared, Primitive};
 
 use super::{Editor, NoticeKind};
 
@@ -590,30 +590,30 @@ impl Editor {
             load.view.reading = None;
         }
         let read = match result {
-            Ok(mut outputs) => match outputs.pop() {
-                Some(Output::Step(step)) => {
-                    let (fragment, report) = Document::from_step(&step, name);
-                    Ok((fragment, report.parts, report.excluded, 0))
-                }
-                Some(Output::Skp(skp)) => {
-                    Document::from_skp(&skp, name).map(|(f, r)| (f, r.parts, r.excluded.len(), r.hidden)).map_err(|e| e.to_string())
-                }
-                _ => Err(t!("status.unexpected_reply")),
-            },
-            Err(e) => Err(e.to_string()),
+            Ok(mut outputs) => outputs.pop().map_or(Err(ImportError::Unexpected), |o| Document::from_import(&o, name)),
+            Err(e) => {
+                self.notify(NoticeKind::Error, t!("notice.import_failed", file = name), Some(e.to_string()));
+                return;
+            }
         };
-        let (fragment, parts, excluded, hidden) = match read {
+        let (fragment, imported) = match read {
             Ok(r) => r,
-            Err(why) => {
+            Err(ImportError::Empty(imported)) => {
+                let excluded = imported.excluded();
+                let detail = (excluded > 0).then(|| skraft_i18n::tp!("notice.import_excluded", excluded));
+                self.notify(NoticeKind::Error, t!("notice.import_empty", file = name), detail);
+                return;
+            }
+            Err(e) => {
+                let why = match e {
+                    ImportError::Failed(e) => e.to_string(),
+                    _ => t!("status.unexpected_reply"),
+                };
                 self.notify(NoticeKind::Error, t!("notice.import_failed", file = name), Some(why));
                 return;
             }
         };
-        if fragment.root_module().occurrences().is_empty() {
-            let detail = (excluded > 0).then(|| skraft_i18n::tp!("notice.import_excluded", excluded));
-            self.notify(NoticeKind::Error, t!("notice.import_empty", file = name), detail);
-            return;
-        }
+        let (parts, excluded, hidden) = (imported.parts(), imported.excluded(), imported.hidden());
         let context = self.document().context_of(&self.context).unwrap_or(self.document().root());
         let op = Operation::Insert { context, fragment: std::sync::Arc::new(fragment), transform: DAffine3::IDENTITY };
         self.queue.push_back((op, After::Select));

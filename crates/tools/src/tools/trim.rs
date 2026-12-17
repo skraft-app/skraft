@@ -140,15 +140,11 @@ impl TrimTool {
     fn commit(&mut self, cx: &Cx<'_>) -> Vec<Command> {
         let Some(op) = self.operation(cx) else { return vec![super::refuse(t!("tool.cut_plane.say.nothing"))] };
         self.last_cut = self.plane.distance;
-        // In the generator open: pending, applied once it is left validated; at rest.
-        if let Operation::SetGenerator { kind, .. } = op {
+        // In the generator open: pending, its side step left.
+        if matches!(op, Operation::SetGenerator { .. }) {
             self.siding = false;
-            self.plane.at_rest();
-            return vec![Command::PendGenerator(kind)];
         }
-        *self = TrimTool { last_cut: self.last_cut, ..TrimTool::default() };
-        self.plane.picker.drop();
-        vec![Command::Apply(op), Command::Select(Vec::new())]
+        self.committed(op)
     }
 
     /// The plane placed: on to the side, one always chosen — at first the one towards the
@@ -178,6 +174,10 @@ impl TrimTool {
 impl CutTool for TrimTool {
     fn plane(&mut self) -> &mut CutPlane {
         &mut self.plane
+    }
+
+    fn fresh(&self) -> Self {
+        TrimTool { last_cut: self.last_cut, ..TrimTool::default() }
     }
 
     /// An input at rest in the generator open: a distance typed applied at once; a click on its
@@ -364,12 +364,7 @@ impl Tool for TrimTool {
     }
 
     fn reset(&mut self) {
-        let editing = self.plane.editing;
-        *self = TrimTool { last_cut: self.last_cut, ..TrimTool::default() };
-        (self.plane.editing, self.plane.aimed) = (editing, editing);
-        if editing {
-            self.plane.at_rest();
-        }
+        self.restarted();
     }
 }
 

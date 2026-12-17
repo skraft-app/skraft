@@ -51,6 +51,7 @@ pub use history::History;
 pub use io::assets::{Asset, ImageKind};
 pub use io::export::{ExportFormat, ExportPlan};
 pub use io::file::{Content, EXTENSION, FORMAT, FileView, SeenBoard, SeenCamera, SeenProjection, VERSION};
+pub use io::import::{ImportError, Imported};
 pub use io::skp::ImportReport;
 pub use io::step::StepReport;
 pub use links::imprints::{ImprintPair, ImprintPlan, ImprintProbe, ImprintRecipe};

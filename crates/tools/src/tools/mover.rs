@@ -16,11 +16,12 @@
 
 use super::DragClicks;
 use super::kit::box_grips::BoxGrips;
+use super::kit::carried::Carried;
 use super::kit::pick::Picker;
 use crate::scene::Owner;
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
-use skraft_model::{EntityPath, GuidePath, Id, Operation};
+use skraft_model::{Id, Operation};
 
 use super::{Command, Cx, INK, Key, LastCopy, Motion, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color};
 use crate::draw::{Drawing, Ends, Pen};
@@ -34,12 +35,8 @@ pub struct MoveTool {
     taken: bool,
     state: State,
     copy: bool,
-    /// The entities moved (the selection taken).
-    moving: Vec<Id>,
-    /// The parts moved at any depth (« Parts », docs/tools/selection.md).
-    moving_paths: Vec<EntityPath>,
-    /// The guides moved at any depth (« Parts »).
-    moving_guides: Vec<GuidePath>,
+    /// What moves (the selection taken).
+    carried: Carried,
     cursor: Option<DVec3>,
     snap: Option<Inference>,
     /// The copy just made, which a typed count turns into an array.
@@ -65,8 +62,12 @@ enum State {
 impl MoveTool {
     /// Carries `entities`, just pasted by `pasted`, from `from`: already moving.
     pub fn carrying(entities: Vec<Id>, from: DVec3, pasted: Operation) -> Self {
-        let mut tool =
-            MoveTool { state: State::Moving { from, to: from }, moving: entities, pasted: Some(Box::new(pasted)), ..Default::default() };
+        let mut tool = MoveTool {
+            state: State::Moving { from, to: from },
+            carried: Carried::of(entities),
+            pasted: Some(Box::new(pasted)),
+            ..Default::default()
+        };
         // A component placed from the library shows once the pointer is over the view.
         tool.away = tool.placing();
         tool
@@ -83,12 +84,7 @@ impl MoveTool {
     /// then the original stays in place) and on the lines through `from`, held on the locked
     /// line if any, else on the horizontal plane through `from`.
     fn target(&self, cx: &Cx<'_>, px: DVec2, from: DVec3) -> (DVec3, Option<Inference>) {
-        let keep = |o: &Owner<'_>| {
-            self.copy
-                || !(cx.is_moving(o, &self.moving)
-                    || cx.is_moving_deep(o, &self.moving_paths)
-                    || cx.is_moving_guide(o, &self.moving_guides))
-        };
+        let keep = |o: &Owner<'_>| self.carried.inferred_on(cx, o, self.copy);
         match cx.infer_from(px, keep, Some((from, cx.axis(2))), from, cx.lock()) {
             Some(i) => (i.point, Some(i)),
             None => (from, None),
@@ -97,10 +93,7 @@ impl MoveTool {
 
     fn finish(&mut self, cx: &Cx<'_>, from: DVec3, to: DVec3) -> Vec<Command> {
         self.state = State::Start;
-        let entities = std::mem::take(&mut self.moving);
-        let paths = std::mem::take(&mut self.moving_paths);
-        let guides = std::mem::take(&mut self.moving_guides);
-        let moved = if paths.is_empty() && guides.is_empty() { cx.moved() } else { cx.moved_deep(&paths, &guides) };
+        let carried = std::mem::take(&mut self.carried);
         self.snap = None;
         if let Some(pasted) = self.pasted.take() {
             let op = cx.moved().paste(&pasted, DAffine3::from_translation(to - from));
@@ -108,18 +101,9 @@ impl MoveTool {
         }
         // Moved, the selection is kept, taken again: the next click starts another move; copied,
         // it is let go and the tool picks again (OCL's restart), docs/tools/selection.md.
-        let copy = self.copy;
-        let op = if copy {
-            let last = LastCopy::new(moved, entities, Motion::Translate(to - from));
-            let op = last.op.clone();
-            self.last = Some(last);
-            op
-        } else {
-            moved.transform(entities, DAffine3::from_translation(to - from))
-        };
+        let out = carried.applied(cx, self.copy, Motion::Translate(to - from), &mut self.last);
         self.copy = false;
-        self.snap = None;
-        if copy { vec![Command::Apply(op), Command::Select(Vec::new())] } else { vec![Command::Apply(op)] }
+        out
     }
 }
 
@@ -153,12 +137,10 @@ impl MoveTool {
             }
             (ToolInput::Click { px, .. }, State::Start) => {
                 self.last = None;
-                let (ids, deep) = (self.picker.selection(cx), self.picker.deep(cx));
-                let snap = self.grips.infer_corners(cx, *px, &ids, &deep);
+                let carried = Carried::taken(cx, &self.picker);
+                let snap = self.grips.infer_corners(cx, *px, &carried.entities, &carried.paths);
                 let Some(from) = snap.map(|i| i.point) else { return vec![] };
-                self.moving = ids;
-                self.moving_paths = deep;
-                self.moving_guides = self.picker.deep_guides(cx);
+                self.carried = carried;
                 self.state = State::Moving { from, to: from };
             }
             (ToolInput::Click { .. }, State::Moving { from, to }) => return self.finish(cx, from, to),
@@ -335,9 +317,7 @@ impl Tool for MoveTool {
         self.state = State::Start;
         self.copy = false;
         self.last = None;
-        self.moving.clear();
-        self.moving_paths.clear();
-        self.moving_guides.clear();
+        self.carried = Carried::default();
         self.snap = None;
         self.pasted = None;
         self.away = false;

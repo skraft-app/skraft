@@ -10,8 +10,9 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
+
+use super::web_worker::{WebWorker, field};
 
 /// The worker's script, next to `index.html`.
 const SCRIPT: &str = "./packing-worker.js";
@@ -19,19 +20,10 @@ const SCRIPT: &str = "./packing-worker.js";
 /// An answer: its diagram's id, the solver's bytes or why there are none.
 pub(crate) type Answer = (u32, Result<Vec<u8>, String>);
 
-type Listener<T> = Closure<dyn FnMut(T)>;
-
-/// A worker and its listeners, which live as long as it does.
-struct Running {
-    worker: web_sys::Worker,
-    _on_message: Listener<web_sys::MessageEvent>,
-    _on_error: Listener<web_sys::ErrorEvent>,
-}
-
 /// A document's cutting solver on the web.
 #[derive(Default)]
 pub(crate) struct Packer {
-    running: Option<Running>,
+    running: Option<WebWorker>,
     inbox: Rc<RefCell<Vec<Answer>>>,
     /// The worker failed: it is dropped at the next [`Packer::take`].
     broken: Rc<RefCell<Option<String>>>,
@@ -40,21 +32,13 @@ pub(crate) struct Packer {
     next: u32,
 }
 
-fn field(data: &JsValue, name: &str) -> Option<JsValue> {
-    js_sys::Reflect::get(data, &name.into()).ok().filter(|v| !v.is_undefined())
-}
-
 impl Packer {
     fn start(&mut self, ctx: &egui::Context) -> Result<(), String> {
         if self.running.is_some() {
             return Ok(());
         }
-        let opts = web_sys::WorkerOptions::new();
-        opts.set_type(web_sys::WorkerType::Module);
-        let worker = web_sys::Worker::new_with_options(SCRIPT, &opts).map_err(|e| format!("{e:?}"))?;
         let (inbox, broken, wake) = (self.inbox.clone(), self.broken.clone(), ctx.clone());
-        let on_message = Closure::<dyn FnMut(web_sys::MessageEvent)>::new(move |e: web_sys::MessageEvent| {
-            let data = e.data();
+        let on_message = move |data: JsValue| {
             let Some(id) = field(&data, "id").and_then(|v| v.as_f64()) else { return };
             let answer = match (field(&data, "bytes"), field(&data, "failed")) {
                 (Some(bytes), _) => Ok(js_sys::Uint8Array::new(&bytes).to_vec()),
@@ -67,16 +51,15 @@ impl Packer {
             };
             inbox.borrow_mut().push((id as u32, answer));
             wake.request_repaint();
-        });
+        };
         let (broken, wake) = (self.broken.clone(), ctx.clone());
-        let on_error = Closure::<dyn FnMut(web_sys::ErrorEvent)>::new(move |e: web_sys::ErrorEvent| {
-            log::error!("packing worker: {}", e.message());
-            *broken.borrow_mut() = Some(e.message());
+        let on_error = move |message: String| {
+            log::error!("packing worker: {message}");
+            *broken.borrow_mut() = Some(message);
             wake.request_repaint();
-        });
-        worker.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
-        worker.set_onerror(Some(on_error.as_ref().unchecked_ref()));
-        self.running = Some(Running { worker, _on_message: on_message, _on_error: on_error });
+        };
+        let worker = WebWorker::start(SCRIPT, true, on_message, on_error).map_err(|e| format!("{e:?}"))?;
+        self.running = Some(worker);
         Ok(())
     }
 
@@ -87,12 +70,7 @@ impl Packer {
         self.next = self.next.wrapping_add(1);
         let posted = self.start(ctx).and_then(|()| {
             let Some(running) = &self.running else { return Err(String::new()) };
-            let buffer = js_sys::Uint8Array::from(bytes).buffer();
-            let msg = js_sys::Object::new();
-            let _ = js_sys::Reflect::set(&msg, &"id".into(), &JsValue::from_f64(id as f64));
-            let _ = js_sys::Reflect::set(&msg, &"problem".into(), &name.into());
-            let _ = js_sys::Reflect::set(&msg, &"bytes".into(), &buffer);
-            running.worker.post_message_with_transfer(&msg, &js_sys::Array::of1(&buffer)).map_err(|e| format!("{e:?}"))
+            running.post(&[("id", JsValue::from_f64(id as f64)), ("problem", name.into())], bytes).map_err(|e| format!("{e:?}"))
         });
         self.sent.push(id);
         if let Err(why) = posted {
@@ -111,7 +89,7 @@ impl Packer {
 
     fn terminate(&mut self) {
         if let Some(running) = self.running.take() {
-            running.worker.terminate();
+            running.terminate();
         }
         self.sent.clear();
         self.broken.borrow_mut().take();
@@ -135,7 +113,7 @@ impl Packer {
 impl Drop for Packer {
     fn drop(&mut self) {
         if let Some(running) = self.running.take() {
-            running.worker.terminate();
+            running.terminate();
         }
     }
 }

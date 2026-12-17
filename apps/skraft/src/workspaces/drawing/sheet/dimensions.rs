@@ -1,14 +1,14 @@
 //! Dimensions on a sheet: picked on a view, placed, drawn.
 
 use super::*;
-use crate::workspaces::drawing::dims;
+use skraft_model::drawing::dims;
 
 /// Dimension `dim` as drawn now, its view's box computed afresh (the PDF's).
-pub fn dim_shape(e: &Editor, dim: &Dimension, projection: skraft_model::Projection) -> Option<crate::workspaces::drawing::dims::DimShape> {
+pub fn dim_shape(e: &Editor, dim: &Dimension, projection: skraft_model::Projection) -> Option<skraft_model::drawing::dims::DimShape> {
     let d = e.document().drawing();
     let r = d.resolve_as(dim.view, projection)?;
     let (lo, hi) = subject_box3(e, &r)?;
-    Some(crate::workspaces::drawing::dims::shape(e.document(), &r, ((lo + hi) / 2.0).truncate(), dim))
+    Some(skraft_model::drawing::dims::shape(e.document(), &r, ((lo + hi) / 2.0).truncate(), dim))
 }
 
 /// How a view maps its model onto the sheet: its resolution and its box's centre.
@@ -266,7 +266,7 @@ pub(super) fn picks_needed(tool: SheetTool) -> usize {
 
 /// A dimension's shape drawn on the sheet: its lines, arrows and text (red when an orphan);
 /// its box on screen.
-pub(super) fn draw_dim(painter: &egui::Painter, pv: &Paperview, s: &crate::workspaces::drawing::dims::DimShape) -> egui::Rect {
+pub(super) fn draw_dim(painter: &egui::Painter, pv: &Paperview, s: &skraft_model::drawing::dims::DimShape) -> egui::Rect {
     let color = if s.orphan { PAPER_ERROR } else { egui::Color32::from_gray(25) };
     let stroke = egui::Stroke::new((0.18 * pv.zoom).max(1.0) as f32, color);
     for [a, b] in &s.lines {

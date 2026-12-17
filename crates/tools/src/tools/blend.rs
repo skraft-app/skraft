@@ -8,7 +8,7 @@ use skraft_i18n::t;
 use skraft_model::kernel::names::{Blend, BlendOp, NodeOp, edges_named};
 use skraft_model::{EntityPath, Id, Operation, RawCache};
 
-use super::kit::node_tool::NodeTarget;
+use super::kit::node_tool::{NodeEdit, NodeSync, NodeTarget};
 use super::{BlendPreview, Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool};
 use crate::draw::{Color, Pen, ThemeColor};
 use crate::infer::{EdgeHit, EdgesOn, edge_at, tangent_chain};
@@ -27,12 +27,8 @@ pub struct BlendTool {
     /// The edges picked, all of one body or one part (in a node opened, of its children's
     /// result).
     picks: Vec<EdgeHit>,
-    /// The node opened whose edges the picks were loaded from (docs/tools/rounds.md), whether
-    /// they (or its size) were changed since, and whether its children's result was there to
-    /// load them from (it may come after the node is opened).
-    loaded: Option<Id>,
-    changed: bool,
-    raw_loaded: bool,
+    /// The node opened whose edges the picks were loaded from.
+    node: NodeEdit,
     /// The node's size was typed here: `size` is what it will take. Else `size` follows the
     /// node's, which the entity info may change while the tool is on.
     size_typed: bool,
@@ -52,17 +48,7 @@ pub fn option_default(key: &str) -> Option<f64> {
 
 impl BlendTool {
     pub fn new(blend: Blend) -> Self {
-        BlendTool {
-            blend,
-            size: SIZE,
-            hover: None,
-            refused: None,
-            picks: Vec::new(),
-            loaded: None,
-            changed: false,
-            raw_loaded: false,
-            size_typed: false,
-        }
+        BlendTool { blend, size: SIZE, hover: None, refused: None, picks: Vec::new(), node: NodeEdit::default(), size_typed: false }
     }
 
     /// The body node open (the composition open is one), a round's or a chamfer's: the path to what
@@ -104,24 +90,16 @@ impl BlendTool {
     /// The picks follow the node opened: its edges loaded when it is, let go when it closes.
     fn sync(&mut self, cx: &Cx<'_>) {
         let node = Self::node(cx);
-        match &node {
+        match (self.node.sync(node.as_ref().map(|(_, id, _)| *id), cx.scene.node_raw().is_some()), &node) {
             // Its edges, as they are.
-            Some((_, id, op)) if self.loaded != Some(*id) => {
+            (NodeSync::Opened, Some((_, _, op))) => {
                 self.picks = Self::load(cx, op);
-                self.raw_loaded = cx.scene.node_raw().is_some();
-                self.loaded = Some(*id);
-                self.changed = false;
                 self.size_typed = false;
             }
             // Its children's result come since it was opened: its edges known only now.
-            Some((_, _, op)) if self.awaits_raw(cx) => {
-                self.picks = Self::load(cx, op);
-                self.raw_loaded = true;
-            }
-            None if self.loaded.is_some() => {
+            (NodeSync::RawCame, Some((_, _, op))) => self.picks = Self::load(cx, op),
+            (NodeSync::Closed, _) => {
                 self.picks.clear();
-                self.loaded = None;
-                self.changed = false;
                 self.size_typed = false;
             }
             _ => {}
@@ -136,11 +114,6 @@ impl BlendTool {
         if self.size_typed { self.size } else { op.size }
     }
 
-    /// Has the node's children's result come since its edges were loaded?
-    fn awaits_raw(&self, cx: &Cx<'_>) -> bool {
-        !self.raw_loaded && cx.scene.node_raw().is_some()
-    }
-
     /// The edge under the cursor: in a node opened, of its children's result; else, once one
     /// is picked, only of its body or part — the others still hiding what lies behind them.
     fn edge(&self, cx: &Cx<'_>, px: glam::DVec2) -> Option<EdgeHit> {
@@ -149,7 +122,7 @@ impl BlendTool {
             let (_, on) = Self::raw_edges(cx, &path)?;
             return on.at(cx.scene, cx.camera, cx.size, px, &|o| node_tool::keeps(cx, o));
         }
-        let first = self.picks.first().filter(|_| self.loaded.is_none());
+        let first = self.picks.first().filter(|_| !self.node.on());
         let keep = |o: &Owner<'_>| {
             node_tool::keeps(cx, o)
                 && node_tool::linked(cx, o.piece).is_none()
@@ -194,10 +167,10 @@ impl BlendTool {
     /// `edges` picked or, all picked already, let go; another body or part's starts again.
     fn toggle(&mut self, edges: Vec<EdgeHit>) {
         let Some(first) = edges.first() else { return };
-        self.changed = true;
+        self.node.change();
         // Only the first's body or part is picked from ([`BlendTool::edge`]); a node's edges may
         // be of several of its children.
-        if self.loaded.is_none() && self.picks.first().is_some_and(|p| !Self::same_owner(p, first)) {
+        if !self.node.on() && self.picks.first().is_some_and(|p| !Self::same_owner(p, first)) {
             return;
         }
         let picked = |e: &EdgeHit, picks: &[EdgeHit]| picks.iter().any(|p| p.edge == e.edge && Self::same_owner(p, e));
@@ -275,7 +248,7 @@ impl Tool for BlendTool {
         match input {
             ToolInput::Hover { px } => {
                 // A node's own size while it is edited; else the tool's.
-                if self.loaded.is_none() {
+                if !self.node.on() {
                     self.size = Self::size(cx);
                 }
                 self.hover = self.edge(cx, *px);
@@ -284,7 +257,7 @@ impl Tool for BlendTool {
             ToolInput::Click { px, .. } => {
                 if let Some(e) = self.edge(cx, *px) {
                     self.toggle(vec![e]);
-                } else if self.loaded.is_some() && cx.pick(*px).is_none() {
+                } else if self.node.on() && cx.pick(*px).is_none() {
                     // A node edited, a click on nothing: off its box, validated and left.
                     return vec![Command::LeaveNode(*px)];
                 }
@@ -308,8 +281,8 @@ impl Tool for BlendTool {
                 if let Some(s) = v.first().map(|s| s.abs()).filter(|s| *s > 0.0) {
                     self.size = s;
                     // A node's size changed: its own, not the tool's.
-                    if self.loaded.is_some() {
-                        self.changed = true;
+                    if self.node.on() {
+                        self.node.change();
                         self.size_typed = true;
                         return Vec::new();
                     }
@@ -318,8 +291,8 @@ impl Tool for BlendTool {
             }
             ToolInput::Key { key: Key::Enter, .. } => {
                 // A node edited: applied, then closed.
-                if self.loaded.is_some() {
-                    if !self.changed {
+                if self.node.on() {
+                    if !self.node.changed() {
                         return Vec::new();
                     }
                     let op = match self.node_validated(cx) {
@@ -327,10 +300,7 @@ impl Tool for BlendTool {
                         Ok(None) => return Vec::new(),
                         Err(refused) => return vec![super::refuse(refused)],
                     };
-                    self.picks.clear();
-                    self.loaded = None;
-                    self.changed = false;
-                    self.size_typed = false;
+                    self.reset();
                     return node_tool::validated(op);
                 }
                 if let Some(p) = self.operation(cx) {
@@ -349,7 +319,7 @@ impl Tool for BlendTool {
             let mut d = cx.drawer(&mut preview.drawing);
             // A node just opened, before any input: its edges lit already.
             let loading = Self::node(cx)
-                .filter(|(_, node, _)| self.loaded != Some(*node) || self.awaits_raw(cx))
+                .filter(|(_, node, _)| !self.node.is(*node) || self.node.awaits_raw(cx.scene.node_raw().is_some()))
                 .map(|(_, _, op)| Self::load(cx, &op));
             for p in loading.as_ref().unwrap_or(&self.picks) {
                 d.pen(Pen::new(Color::Theme(ThemeColor::Selected)).bold().over()).polyline(&p.drawn);
@@ -388,7 +358,7 @@ impl Tool for BlendTool {
     }
 
     fn busy(&self) -> bool {
-        if self.loaded.is_some() { self.changed } else { !self.picks.is_empty() }
+        self.node.busy(!self.picks.is_empty())
     }
 
     /// The size, in the bar: the tool's (saved: the next round takes it again), or on a node
@@ -419,8 +389,8 @@ impl Tool for BlendTool {
         {
             self.size = *v;
             // On a node: its own size changed, to validate.
-            if self.loaded.is_some() {
-                self.changed = true;
+            if self.node.on() {
+                self.node.change();
                 self.size_typed = true;
             }
         }
@@ -437,7 +407,7 @@ impl Tool for BlendTool {
 
     /// A node's edges wait for it once changed; new ones as soon as one is picked.
     fn awaits_validation(&self) -> bool {
-        if self.loaded.is_some() { self.changed } else { !self.picks.is_empty() }
+        self.node.busy(!self.picks.is_empty())
     }
 
     fn leave(&mut self) {
@@ -449,16 +419,15 @@ impl Tool for BlendTool {
     /// loaded, its edges read again from its children's result.
     fn back(&mut self) {
         self.picks.clear();
-        self.raw_loaded = false;
-        self.changed = false;
+        self.node.back();
         self.size_typed = false;
     }
 
     fn reset(&mut self) {
         self.picks.clear();
         self.hover = None;
-        self.loaded = None;
-        self.changed = false;
+        self.refused = None;
+        self.node.reset();
         self.size_typed = false;
     }
 }

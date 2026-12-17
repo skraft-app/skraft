@@ -87,12 +87,7 @@ const APEX5_NAMES: [&str; 11] = ["bottom", "roof1", "roof2", "roof3", "roof4", "
 const SHAPES: [&str; 9] = ["cube", "L", "U", "T", "star", "valley", "ridge", "vtilt", "apex5"];
 
 fn signed_volume(points: &[DVec3], rings: &[Vec<usize>]) -> f64 {
-    rings.iter().map(|r| points[r[0]].dot(newell_usize(points, r)) / 6.0).sum()
-}
-
-fn newell_usize(points: &[DVec3], ring: &[usize]) -> DVec3 {
-    let r: Vec<u32> = ring.iter().map(|&i| i as u32).collect();
-    newell(points, &r)
+    rings.iter().map(|r| points[r[0]].dot(super::mesh::loop_normal(points, r)) / 6.0).sum()
 }
 
 /// The shape as data, and its faces by name.
@@ -545,7 +540,7 @@ fn a_solid_reads_as_its_faces_outward() {
     let center = DVec3::new(250.0, 250.0, 150.0);
     for ring in &mesh.faces {
         assert_eq!(ring.len(), 4);
-        let n = newell_usize(&mesh.points, ring);
+        let n = super::mesh::loop_normal(&mesh.points, ring);
         let c = ring.iter().map(|&i| mesh.points[i]).sum::<DVec3>() / 4.0;
         assert!(n.dot(c - center) > 0.0, "a face turned inward");
     }
@@ -933,7 +928,7 @@ fn a_round_s_edge_is_named_by_the_source_s_round() {
         let r = panel.record();
         assert_eq!(map.len(), r.faces.len());
         assert!(map.iter().all(|t| t.len() == 1), "{thickness}: a face unnamed or twice: {map:?}");
-        let curved: Vec<_> = (0..r.faces.len()).filter(|&i| super::engine::plane_of(&r.faces[i].surface).is_none()).collect();
+        let curved: Vec<_> = (0..r.faces.len()).filter(|&i| crate::snaps::plane_of(&r.faces[i].surface).is_none()).collect();
         assert_eq!(curved.len(), 4, "{thickness}");
         let mut seen = Vec::new();
         for &i in &curved {
@@ -1050,7 +1045,7 @@ fn a_panel_task_makes_its_panel() {
     let tags = source_tags(solid.record(), &names);
     let (mesh, records) = PanelMesh::from_record(solid.record()).unwrap();
     // The first face and the one across from it lined first: both run through, equal.
-    let normal = |f: usize| newell_usize(&mesh.points, &mesh.faces[f]).normalize();
+    let normal = |f: usize| super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize();
     let across = (1..6).find(|&f| normal(f).dot(normal(0)) < -0.99).expect("the face across");
     let mut faces = vec![0, across];
     faces.extend((1..6).filter(|&f| f != across));
@@ -1073,7 +1068,7 @@ fn a_panel_task_makes_its_panel() {
     match result.as_deref() {
         Ok([Output::Panel { solid, faces: Some(faces), made, .. }]) => {
             // It runs through: its face's area by the thickness, in its own axes.
-            let area = newell_usize(&mesh.points, &mesh.faces[across]).length() / 2.0;
+            let area = super::mesh::loop_normal(&mesh.points, &mesh.faces[across]).length() / 2.0;
             assert!((solid.volume().unwrap() - area * 18.0).abs() < 1e-3);
             assert_eq!(faces.len(), 6);
             assert!(made.frame.matrix3.z_axis.distance(normal(across)) < 1e-9);
@@ -1103,7 +1098,7 @@ fn a_panel_s_triangles_lie_on_it() {
         }
         // Their area, the faces' own.
         let area: f64 = tris.iter().map(|[a, b, c]| (*b - *a).cross(*c - *a).length() / 2.0).sum();
-        let faces: f64 = panel.faces.iter().map(|(f, _)| newell(f, &(0..f.len() as u32).collect::<Vec<_>>()).length() / 2.0).sum();
+        let faces: f64 = panel.faces.iter().map(|(f, _)| newell(f.iter().copied()).length() / 2.0).sum();
         assert!((area - faces).abs() < 1e-3 * faces, "face {}: {area} against {faces}", panel.face);
     }
 }
@@ -1249,8 +1244,9 @@ fn a_pie_s_thin_top_builds_in_any_order() {
 
 /// Timings of the jobs generators send (ignored; run with `cargo nextest run --workspace
 /// bench_generator_jobs --run-ignored only --no-capture`): a paneling's panels, one task each,
-/// the keys before as candidates (« Réutiliser les pièces »); a slicing's slabs, each compared
-/// with those before (docs/model/generators.md#recomputing).
+/// the keys before as candidates (« Réutiliser les pièces »), built or only told of
+/// ([`Task::PanelMade`], the best of three runs each); a slicing's slabs, each compared with
+/// those before (docs/model/generators.md#recomputing).
 #[cfg(feature = "engine")]
 #[test]
 #[ignore]
@@ -1262,6 +1258,15 @@ fn bench_generator_jobs() {
     use crate::profile::Corner;
     use crate::{Bound, Job, SlabNames, Task};
     let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+    let best_of_3 = |job: &Job| {
+        (0..3)
+            .map(|_| {
+                let t = Instant::now();
+                crate::run(job).expect("the panels");
+                ms(t)
+            })
+            .fold(f64::INFINITY, f64::min)
+    };
     let polygon = |n: u32, fillet: f64| -> Vec<Corner> {
         (0..n)
             .map(|k| {
@@ -1281,24 +1286,24 @@ fn bench_generator_jobs() {
         let (mesh, records) = solid.panel_mesh().expect("a source");
         let order: Vec<_> =
             (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).filter_map(|f| tags[records[f] as usize].first().cloned()).collect();
-        let tasks = (0..order.len())
-            .map(|k| {
-                let panel = PanelTask {
-                    faces: order.clone(),
-                    thickness: -18.0,
-                    joint: Joint::Flat,
-                    joints: Vec::new(),
-                    key: order[k].clone(),
-                    candidates: order[..k].to_vec(),
-                    mirrored: true,
-                };
-                Task::Panel { solid: 0, names: SlabNames::Given(names.clone()), panel: Box::new(panel) }
+        let panels = (0..order.len()).map(|k| {
+            Box::new(PanelTask {
+                faces: order.clone(),
+                thickness: -18.0,
+                joint: Joint::Flat,
+                joints: Vec::new(),
+                key: order[k].clone(),
+                candidates: order[..k].to_vec(),
+                mirrored: true,
             })
-            .collect();
-        let job = Job { inputs: vec![Arc::new(solid)], tasks };
-        let t = Instant::now();
-        crate::run(&job).expect("the panels");
-        eprintln!("panels  {name:<24} {:>3} panels  {:>8.1} ms", order.len(), ms(t));
+        });
+        let given = || SlabNames::Given(names.clone());
+        let built = panels.clone().map(|panel| Task::Panel { solid: 0, names: given(), panel }).collect();
+        let made = panels.map(|panel| Task::PanelMade { solid: 0, names: given(), panel }).collect();
+        let solid = Arc::new(solid);
+        let built = best_of_3(&Job { inputs: vec![solid.clone()], tasks: built });
+        let made = best_of_3(&Job { inputs: vec![solid], tasks: made });
+        eprintln!("panels  {name:<24} {:>3} panels  {built:>8.1} ms, made {made:>8.1} ms", order.len());
     }
     // A board sliced in n equal slabs: each slab, then each compared with those before.
     for n in [8u32, 24] {

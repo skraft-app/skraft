@@ -5,7 +5,6 @@ use glam::{DAffine3, DVec3};
 use skraft_i18n::t;
 
 use crate::document::{ComponentKind, Document, Guide, Id, Module, Occurrence, is_identity};
-use crate::props::Props;
 use crate::{Error, FastSet, Refusal, Result};
 
 use super::{MAX_ARRAY, Outcome};
@@ -40,18 +39,7 @@ impl Document {
         let at = ctx.occurrences().iter().position(|o| entities.contains(&o.id)).unwrap_or(ctx.occurrences().len());
         ctx.occurrences_mut().retain(|o| !entities.contains(&o.id));
         let at = at.min(ctx.occurrences().len());
-        ctx.occurrences_mut().insert(
-            at,
-            Occurrence {
-                key: None,
-                id,
-                name: String::new(),
-                component: module,
-                transform: DAffine3::from_translation(corner),
-                hidden: false,
-                props: Props::default(),
-            },
-        );
+        ctx.occurrences_mut().insert(at, Occurrence::new(id, module, DAffine3::from_translation(corner)));
         let gathered: Vec<Id> = entities.iter().copied().collect();
         self.links_gathered(context, &gathered, id);
         Ok(Outcome { created: vec![id], ..Outcome::default() })

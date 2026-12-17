@@ -238,7 +238,7 @@ impl SkraftApp {
             TabAction::Menu(i, MenuRow::Reveal) => {
                 #[cfg(not(target_arch = "wasm32"))]
                 if let Some(p) = self.docs.get(i).and_then(|d| d.path.clone()) {
-                    reveal(&p);
+                    crate::system::open::reveal(&p);
                 }
                 #[cfg(target_arch = "wasm32")]
                 let _ = i;

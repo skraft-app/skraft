@@ -14,12 +14,13 @@ use solidcore::topology::brep::p1::num_faces;
 use solidcore::{Brep, EntityRef, Kernel};
 use solidcore_record::brep::{Brep as Record, Loop};
 
-use crate::engine::{guarded, kernel, kernel_err, row_major, to_record_ordered};
+use crate::engine::{guarded, kernel, kernel_err, move_body, to_record_ordered};
 use crate::names::{
     Blend, BlendOp, EdgeName, FaceMap, FaceName, FaceTag, InputNames, NodeEdges, NodeOp, NodeRefusal, TaperOp, TreeBody, TreeNode,
-    leaf_names, under,
+    leaf_names, relative, under,
 };
-use crate::{Error, Result, Solid};
+use crate::snaps::plane_of;
+use crate::{Error, Plane, Result, Solid};
 
 /// The attribute the tags are stored under, among the application's ids.
 const TAG: u64 = ids::USER_1 + 42;
@@ -127,6 +128,22 @@ impl Read {
             _ => None,
         }
     }
+
+    /// The faces next to record face `fi`, each with the length (chords) of the edges they
+    /// share.
+    fn next_to(&self, fi: usize) -> Vec<(usize, f64)> {
+        let mut out: Vec<(usize, f64)> = Vec::new();
+        for (e, fs) in self.edge_faces.iter().enumerate().filter(|(_, fs)| fs.contains(&fi)) {
+            let [a, b] = self.record.edges[e].vertices.map(|v| DVec3::from_array(self.record.vertices[v as usize].point));
+            for &g in fs.iter().filter(|&&g| g != fi) {
+                match out.iter_mut().find(|(h, _)| *h == g) {
+                    Some((_, l)) => *l += a.distance(b),
+                    None => out.push((g, a.distance(b))),
+                }
+            }
+        }
+        out
+    }
 }
 
 /// The group `children` computed in the session `k`, their leaves' faces tagged from `path`
@@ -187,9 +204,8 @@ fn group(k: &mut Kernel, children: &[TreeBody], path: &[u64], cx: &mut Session) 
             }
             continue;
         };
-        if !c.placement.abs_diff_eq(DAffine3::IDENTITY, 1e-12) && !matches!(c.node, TreeNode::Base { .. }) {
-            solidcore::topology::brep::mirror::transform_matrix(k, &mut body, &row_major(&c.placement), false)
-                .map_err(|e| kernel_err(call, e))?;
+        if !matches!(c.node, TreeNode::Base { .. }) {
+            move_body(k, &mut body, &c.placement, call)?;
         }
         let adds = !c.negative && !c.intersect;
         shape = Some(match (shape.take(), adds) {
@@ -247,9 +263,7 @@ fn tagged(k: &mut Kernel, s: &Solid, path: &[u64], names: &InputNames, call: &st
 /// [`tagged`], then placed by `t`: a recipe's input (`engine::recipe_session`).
 pub(crate) fn tagged_placed(k: &mut Kernel, s: &Solid, t: &DAffine3, path: &[u64], names: &InputNames, call: &str) -> Result<Brep> {
     let mut b = tagged(k, s, path, names, call)?.ok_or_else(|| Error::Convert { call: call.into(), message: "an empty input".into() })?;
-    if !t.abs_diff_eq(DAffine3::IDENTITY, 1e-12) {
-        solidcore::topology::brep::mirror::transform_matrix(k, &mut b, &row_major(t), false).map_err(|e| kernel_err(call, e))?;
-    }
+    move_body(k, &mut b, t, call)?;
     Ok(b)
 }
 
@@ -324,7 +338,6 @@ fn apply_taper(
     let call = "node";
     let before = read(k, &mut shape, call)?;
     let reach = pick_reach();
-    let strip = |t: &FaceTag| FaceTag { path: t.path[path.len().min(t.path.len())..].to_vec(), face: t.face.clone() };
     let body = solidcore_ops::Body::from_kernel(shape);
     let mut named = op.clone();
     let refused = |body: solidcore_ops::Body, named: TaperOp, why: NodeRefusal| {
@@ -342,8 +355,8 @@ fn apply_taper(
         // The fixed face by its own name: of a merged face's, the first; a face to lean by all
         // its names, so that all it covers leans still once split (a drawn cylinder's side, its
         // two half circles, made a prism's two faces).
-        let name = |i: usize| before.tags.get(i).and_then(|t| t.first()).map(&strip);
-        let names = |i: usize| before.tags.get(i).into_iter().flatten().map(&strip).collect::<Vec<_>>();
+        let name = |i: usize| before.tags.get(i).and_then(|t| t.first()).map(|t| relative(path, t));
+        let names = |i: usize| before.tags.get(i).into_iter().flatten().map(|t| relative(path, t)).collect::<Vec<_>>();
         let Some((&fixed, rest)) = records.split_first().filter(|_| records.len() == picks.len()) else {
             return refused(body, named, NodeRefusal::NoFace);
         };
@@ -395,23 +408,15 @@ fn apply_taper(
     // The neutral plane, its normal along the pull.
     let r = &before.record;
     let v = DVec3::from_array;
-    let plane = |s: &Surface| match *s {
-        Surface::Plane { origin, u_axis, v_axis } => Some((v(origin), v(u_axis).cross(v(v_axis)))),
-        Surface::PlaneThrough { origin, u_point, v_point } => Some((v(origin), (v(u_point) - v(origin)).cross(v(v_point) - v(origin)))),
-        _ => None,
-    };
     let pull = v(op.pull).normalize_or_zero();
-    let Some((origin, normal)) = plane(&r.faces[fixed].surface).filter(|(_, n)| n.length() > 0.0 && pull != DVec3::ZERO) else {
+    let Some(Plane { point: origin, normal }) = plane_of(&r.faces[fixed].surface).filter(|_| pull != DVec3::ZERO) else {
         return refused(body, named, NodeRefusal::NotFlat);
     };
-    let normal = normal.normalize();
     let pull = if normal.dot(pull) >= 0.0 { normal } else { -normal };
     // Each face runs along the pull: a plane square to the fixed one, a cylinder about it.
     const ALONG: f64 = 1e-6;
     let upright = faces.iter().all(|&i| match &r.faces[i].surface {
-        s @ (Surface::Plane { .. } | Surface::PlaneThrough { .. }) => {
-            plane(s).is_some_and(|(_, m)| m.normalize_or_zero().dot(pull).abs() < ALONG)
-        }
+        s @ (Surface::Plane { .. } | Surface::PlaneThrough { .. }) => plane_of(s).is_none_or(|p| p.normal.dot(pull).abs() < ALONG),
         Surface::Cylinder { frame, .. } => v(frame.x_axis).cross(v(frame.y_axis)).normalize_or_zero().cross(pull).length() < ALONG,
         Surface::Cone { .. } => false,
         _ => true,
@@ -476,89 +481,19 @@ fn apply_blend(
     use solidcore_ops::blend::{Corners, blend};
     let call = "node";
     let before = read(k, &mut shape, call)?;
-    let reach = pick_reach();
-    let native: Vec<solidcore::topology::EdgeId> = shape.edge_list().to_vec();
-    let record_of: Vec<Option<usize>> = native.iter().map(|&e| before.edge_of(e)).collect();
-    // The name of native edge `x`, relative to the node: a tag of each face — of a merged face,
-    // the one nearest the other face's in the tree (most of their paths in common: of one body
-    // first), not the first by id. An edge of board a along a top merged with board b's would
-    // else be named by b's top, and lost once b moved away.
-    let strip = |t: &FaceTag| FaceTag { path: t.path[path.len().min(t.path.len())..].to_vec(), face: t.face.clone() };
-    let name_of = |x: usize| -> Option<EdgeName> {
-        let (a, b) = before.faces_of(record_of[x]?)?;
-        let common = |s: &FaceTag, t: &FaceTag| s.path.iter().zip(&t.path).take_while(|(p, q)| p == q).count();
-        // The first of the best pairs (`max_by_key` keeps the last of equals: reversed).
-        let pairs = a.iter().flat_map(|s| b.iter().map(move |t| (s, t))).collect::<Vec<_>>();
-        let (s, t) = pairs.into_iter().rev().max_by_key(|(s, t)| common(s, t))?;
-        Some(EdgeName::new(strip(s), strip(t)))
-    };
-    let matching = |name: &EdgeName| -> Vec<usize> {
-        let placed = EdgeName { faces: [under(path, &name.faces[0]), under(path, &name.faces[1])] };
-        (0..native.len()).filter(|&x| record_of[x].and_then(|e| before.faces_of(e)).is_some_and(|(a, b)| placed.matches(a, b))).collect()
-    };
+    let names = EdgeNames::new(&before, shape.edge_list().to_vec(), path);
     let body = solidcore_ops::Body::from_kernel(shape);
-    let mut edges: Vec<usize> = Vec::new();
-    let mut taken: Vec<NodeEdges> = Vec::new();
-    if !picks.is_empty() {
-        let picked = match solidcore_ops::pick::edges(&body, picks, reach) {
-            Ok(Ok(p)) => p,
-            _ => return Ok((std::mem::take(&mut *body.kernel()), op.edges.clone(), Some(NodeRefusal::NoEdge))),
-        };
-        // By name: all its edges, or only those picked (their points kept).
-        let mut by_name: Vec<(EdgeName, Vec<usize>, Vec<[f64; 3]>)> = Vec::new();
-        for (x, p) in picked.iter().zip(picks) {
-            let Some(name) = name_of(*x) else { continue };
-            match by_name.iter_mut().find(|(n, ..)| *n == name) {
-                Some((_, xs, ps)) => {
-                    if !xs.contains(x) {
-                        xs.push(*x);
-                        ps.push(*p);
-                    }
-                }
-                None => by_name.push((name, vec![*x], vec![*p])),
-            }
-        }
-        for (name, xs, ps) in by_name {
-            let all = matching(&name);
-            let whole = all.iter().all(|x| xs.contains(x));
-            edges.extend(if whole { all } else { xs });
-            taken.push(NodeEdges { name, near: if whole { Vec::new() } else { ps } });
-        }
-    } else {
-        let mut lost = Vec::new();
-        for e in &op.edges {
-            let all = matching(&e.name);
-            if all.is_empty() {
-                lost.push(e.name.clone());
-                continue;
-            }
-            if e.near.is_empty() {
-                edges.extend(all);
-            } else {
-                // The kernel's distance to the edge itself: a chord between its ends says
-                // nothing of a whole circle (its two ends one vertex).
-                let shape = body.kernel();
-                for p in &e.near {
-                    let p = solidcore::Point3::new(p[0], p[1], p[2]);
-                    let d = |x: usize| {
-                        solidcore::query::api_queries::edge_closest_point(k, &shape, native[x], p)
-                            .map_or(f64::INFINITY, |c| c.closest.distance)
-                    };
-                    if let Some(x) = all.iter().copied().min_by(|&a, &b| d(a).total_cmp(&d(b))) {
-                        edges.push(x);
-                    }
-                }
-            }
-        }
-        taken = op.edges.clone();
-        if !lost.is_empty() {
-            return Ok((std::mem::take(&mut *body.kernel()), taken, Some(NodeRefusal::Lost(lost))));
-        }
-    }
+    let refused =
+        |body: solidcore_ops::Body, taken: Vec<NodeEdges>, why: NodeRefusal| Ok((std::mem::take(&mut *body.kernel()), taken, Some(why)));
+    let took = if !picks.is_empty() { names.picked(&body, picks) } else { names.named(k, &body, &op.edges) };
+    let (mut edges, taken) = match took {
+        Ok(took) => took,
+        Err(why) => return refused(body, op.edges.clone(), why),
+    };
     edges.sort_unstable();
     edges.dedup();
     if edges.is_empty() {
-        return Ok((std::mem::take(&mut *body.kernel()), taken, Some(NodeRefusal::NoEdge)));
+        return refused(body, taken, NodeRefusal::NoEdge);
     }
     let kind = match op.kind {
         Blend::Round => solidcore_ops::blend::Blend::Round,
@@ -572,14 +507,10 @@ fn apply_blend(
                 solidcore_ops::Error::NoRoom => NodeRefusal::TooLarge { size: None },
                 e => NodeRefusal::Kernel(e.to_string()),
             };
-            return Ok((std::mem::take(&mut *body.kernel()), taken, Some(why)));
+            return refused(body, taken, why);
         }
     };
     let mut shape = std::mem::take(&mut *body.kernel());
-    // The faces made, named in two passes. A round's (a chamfer's) by the edge it replaces: the
-    // taken name whose two faces run longest along it — its rails, not the faces its ends meet.
-    // Then a corner's patch, where rounds meet, by the faces around it, the rounds named first
-    // (they are all it touches).
     let after = read(k, &mut shape, call)?;
     let faces: Vec<solidcore::topology::FaceId> = shape.face_list().to_vec();
     let made: Vec<(solidcore::topology::FaceId, usize)> = made
@@ -589,23 +520,133 @@ fn apply_blend(
             Some((f, after.order.faces.iter().position(|&x| x == f)?))
         })
         .collect();
-    // The faces next to record face `fi`, each with the length (chords) of the edges they share.
-    let next_to = |fi: usize| -> Vec<(usize, f64)> {
-        let mut out: Vec<(usize, f64)> = Vec::new();
-        for (e, fs) in after.edge_faces.iter().enumerate().filter(|(_, fs)| fs.contains(&fi)) {
-            let [a, b] = after.record.edges[e].vertices.map(|v| DVec3::from_array(after.record.vertices[v as usize].point));
-            for &g in fs.iter().filter(|&&g| g != fi) {
-                match out.iter_mut().find(|(h, _)| *h == g) {
-                    Some((_, l)) => *l += a.distance(b),
-                    None => out.push((g, a.distance(b))),
+    let records: Vec<usize> = made.iter().map(|&(_, fi)| fi).collect();
+    for (&(f, _), name) in made.iter().zip(made_names(&after, &records, &taken, path)) {
+        if let Some(name) = name {
+            tag(&mut shape, f, BTreeSet::from([name]), call)?;
+        }
+    }
+    Ok((shape, taken, None))
+}
+
+/// The edges of a shape about to be blended, named relative to the node at `path`
+/// ([`apply_blend`]).
+struct EdgeNames<'a> {
+    before: &'a Read,
+    /// The shape's kernel edges, and the record edge of each.
+    native: Vec<solidcore::topology::EdgeId>,
+    record_of: Vec<Option<usize>>,
+    path: &'a [u64],
+}
+
+impl<'a> EdgeNames<'a> {
+    fn new(before: &'a Read, native: Vec<solidcore::topology::EdgeId>, path: &'a [u64]) -> Self {
+        let record_of = native.iter().map(|&e| before.edge_of(e)).collect();
+        EdgeNames { before, native, record_of, path }
+    }
+
+    /// The name of native edge `x`, relative to the node: a tag of each face — of a merged
+    /// face, the one nearest the other face's in the tree (most of their paths in common: of
+    /// one body first), not the first by id. An edge of board a along a top merged with board
+    /// b's would else be named by b's top, and lost once b moved away.
+    fn name_of(&self, x: usize) -> Option<EdgeName> {
+        let (a, b) = self.before.faces_of(self.record_of[x]?)?;
+        let common = |s: &FaceTag, t: &FaceTag| s.path.iter().zip(&t.path).take_while(|(p, q)| p == q).count();
+        // The first of the best pairs (`max_by_key` keeps the last of equals: reversed).
+        let pairs = a.iter().flat_map(|s| b.iter().map(move |t| (s, t))).collect::<Vec<_>>();
+        let (s, t) = pairs.into_iter().rev().max_by_key(|(s, t)| common(s, t))?;
+        Some(EdgeName::new(relative(self.path, s), relative(self.path, t)))
+    }
+
+    /// The native edges `name` names.
+    fn matching(&self, name: &EdgeName) -> Vec<usize> {
+        let placed = EdgeName { faces: [under(self.path, &name.faces[0]), under(self.path, &name.faces[1])] };
+        (0..self.native.len())
+            .filter(|&x| self.record_of[x].and_then(|e| self.before.faces_of(e)).is_some_and(|(a, b)| placed.matches(a, b)))
+            .collect()
+    }
+
+    /// The edges taken by `picks` on `body`, and their names: by name, all its edges, or only
+    /// those picked (their points kept).
+    fn picked(&self, body: &solidcore_ops::Body, picks: &[[f64; 3]]) -> std::result::Result<(Vec<usize>, Vec<NodeEdges>), NodeRefusal> {
+        let picked = match solidcore_ops::pick::edges(body, picks, pick_reach()) {
+            Ok(Ok(p)) => p,
+            _ => return Err(NodeRefusal::NoEdge),
+        };
+        let mut by_name: Vec<(EdgeName, Vec<usize>, Vec<[f64; 3]>)> = Vec::new();
+        for (x, p) in picked.iter().zip(picks) {
+            let Some(name) = self.name_of(*x) else { continue };
+            match by_name.iter_mut().find(|(n, ..)| *n == name) {
+                Some((_, xs, ps)) => {
+                    if !xs.contains(x) {
+                        xs.push(*x);
+                        ps.push(*p);
+                    }
+                }
+                None => by_name.push((name, vec![*x], vec![*p])),
+            }
+        }
+        let (mut edges, mut taken) = (Vec::new(), Vec::new());
+        for (name, xs, ps) in by_name {
+            let all = self.matching(&name);
+            let whole = all.iter().all(|x| xs.contains(x));
+            edges.extend(if whole { all } else { xs });
+            taken.push(NodeEdges { name, near: if whole { Vec::new() } else { ps } });
+        }
+        Ok((edges, taken))
+    }
+
+    /// The edges of `body` the names `taken` name: all of a name's, or those nearest its
+    /// points. Refused when a name matches none.
+    fn named(
+        &self,
+        k: &Kernel,
+        body: &solidcore_ops::Body,
+        taken: &[NodeEdges],
+    ) -> std::result::Result<(Vec<usize>, Vec<NodeEdges>), NodeRefusal> {
+        let mut edges = Vec::new();
+        let mut lost = Vec::new();
+        for e in taken {
+            let all = self.matching(&e.name);
+            if all.is_empty() {
+                lost.push(e.name.clone());
+                continue;
+            }
+            if e.near.is_empty() {
+                edges.extend(all);
+            } else {
+                // The kernel's distance to the edge itself: a chord between its ends says
+                // nothing of a whole circle (its two ends one vertex).
+                let shape = body.kernel();
+                for p in &e.near {
+                    let p = solidcore::Point3::new(p[0], p[1], p[2]);
+                    let d = |x: usize| {
+                        solidcore::query::api_queries::edge_closest_point(k, &shape, self.native[x], p)
+                            .map_or(f64::INFINITY, |c| c.closest.distance)
+                    };
+                    // Each distance once: a kernel query (the first of the nearest kept).
+                    if let Some((x, _)) = all.iter().map(|&x| (x, d(x))).min_by(|a, b| a.1.total_cmp(&b.1)) {
+                        edges.push(x);
+                    }
                 }
             }
         }
-        out
-    };
+        if !lost.is_empty() {
+            return Err(NodeRefusal::Lost(lost));
+        }
+        Ok((edges, taken.to_vec()))
+    }
+}
+
+/// The names of the faces a blend made, record faces `made` of `after`, the edges `taken`
+/// named relative to the node at `path`, in two passes. A round's (a chamfer's) by the edge it
+/// replaces: the taken name whose two faces run longest along it — its rails, not the faces
+/// its ends meet. Then a corner's patch, where rounds meet, by the faces around it, the rounds
+/// named first (they are all it touches). None for a face left unnamed.
+fn made_names(after: &Read, made: &[usize], taken: &[NodeEdges], path: &[u64]) -> Vec<Option<FaceTag>> {
     let mut named: Vec<Option<FaceTag>> = vec![None; made.len()];
-    for (k, &(_, fi)) in made.iter().enumerate() {
-        let next = next_to(fi);
+    for (k, &fi) in made.iter().enumerate() {
+        let next = after.next_to(fi);
         // How long the faces carrying `t` run along it; none when none touches it.
         let along = |t: &FaceTag| {
             let touching: Vec<f64> = next.iter().filter(|(g, _)| after.tags[*g].contains(t)).map(|(_, l)| *l).collect();
@@ -615,7 +656,7 @@ fn apply_blend(
             .iter()
             .filter_map(|t| {
                 let [a, b] = [under(path, &t.name.faces[0]), under(path, &t.name.faces[1])];
-                Some((along(&a)?.min(along(&b)?), [strip(&a), strip(&b)]))
+                Some((along(&a)?.min(along(&b)?), [relative(path, &a), relative(path, &b)]))
             })
             // The first of the longest (`max_by` keeps the last of equals: reversed).
             .rev()
@@ -626,24 +667,20 @@ fn apply_blend(
         if named[k].is_some() {
             continue;
         }
-        let around: BTreeSet<FaceTag> = next_to(made[k].1)
+        let around: BTreeSet<FaceTag> = after
+            .next_to(made[k])
             .into_iter()
-            .flat_map(|(g, _)| match made.iter().position(|&(_, x)| x == g) {
+            .flat_map(|(g, _)| match made.iter().position(|&x| x == g) {
                 Some(j) => named[j].iter().cloned().collect::<Vec<_>>(),
                 None => after.tags[g].clone(),
             })
-            .map(|t| strip(&t))
+            .map(|t| relative(path, &t))
             .collect();
         if !around.is_empty() {
             named[k] = Some(FaceTag { path: path.to_vec(), face: FaceName::Corner(around.into_iter().collect()) });
         }
     }
-    for (&(f, _), name) in made.iter().zip(named) {
-        if let Some(name) = name {
-            tag(&mut shape, f, BTreeSet::from([name]), call)?;
-        }
-    }
-    Ok((shape, taken, None))
+    named
 }
 
 /// What [`crate::Task::Node`] gives: the node's solid, what it took by name, the children

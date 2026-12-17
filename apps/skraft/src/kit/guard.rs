@@ -77,6 +77,7 @@ const NOT_IN_GALLERY: &[&str] = &[
     "BoxAnswer",
     "BoxPart",
     "ModalParts",
+    "ModalShown",
     "FORM_WIDTH",
     "Offered",
     "SizeEvent",

@@ -22,8 +22,7 @@ fn level<'a>(p: &'a Part, path: &[Id]) -> Result<&'a [Body]> {
     match path.last() {
         None => Ok(&p.bodies),
         Some(_) => {
-            let (chain, _) = p.composition_chain(path)?;
-            let def = *chain.last().expect("a group path is not empty");
+            let (def, _) = p.composition_at(path)?;
             Ok(p.def(def).map_or(&[][..], |d| d.children()))
         }
     }
@@ -34,8 +33,7 @@ fn level_mut<'a>(p: &'a mut Part, path: &[Id]) -> Result<(&'a mut Vec<Body>, &'a
     match path.last() {
         None => Ok((&mut p.bodies, &mut p.failed)),
         Some(_) => {
-            let (chain, _) = p.composition_chain(path)?;
-            let def = *chain.last().expect("a group path is not empty");
+            let (def, _) = p.composition_at(path)?;
             let g = p.defs.iter_mut().find(|d| d.id == def).and_then(|d| d.composition.as_mut()).ok_or(Error::NotFound(def))?;
             Ok((&mut g.children, &mut g.failed))
         }
@@ -230,8 +228,7 @@ impl Document {
             if moves.is_empty() {
                 continue;
             }
-            let (chain, _) = p.composition_chain(at)?;
-            let def = *chain.last().expect("a group path is not empty");
+            let (def, _) = p.composition_at(at)?;
             if let Some(g) = p.defs.iter_mut().find(|d| d.id == def).and_then(|d| d.composition.as_mut()) {
                 relocate(g, &[], &moves);
             }
@@ -240,8 +237,7 @@ impl Document {
         levels.sort_by_key(|l| Reverse(l.len()));
         for at in &levels {
             let p = self.part(part)?;
-            let (chain, _) = p.composition_chain(at)?;
-            let def = *chain.last().expect("a group path is not empty");
+            let (def, _) = p.composition_at(at)?;
             let Some(group) = p.def(def).and_then(|d| d.composition.clone()) else { continue };
             let defs = p.defs.clone();
             let (solid, group, inner) = Self::computed_composition(&defs, group, &[], solver)?;

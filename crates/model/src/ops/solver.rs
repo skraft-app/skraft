@@ -86,10 +86,47 @@ pub(crate) trait Solver {
 /// remembered or forgotten meanwhile. Each with its source: the key's fingerprint reads only the
 /// counts and the vertices, so a source of the same vertices but other curves (a bulge turned
 /// over keeps its ends) is told apart by its whole record ([`same_source`]).
-type KnownSlab = (SlabKey, Arc<Solid>, Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>);
-static KNOWN_SLABS: std::sync::Mutex<Vec<KnownSlab>> = std::sync::Mutex::new(Vec::new());
-/// How many slabs are kept known: a preview's both sides, of a few parts.
-const KNOWN_SLABS_MAX: usize = 32;
+type KnownSlab = Entry<SlabKey, SlabOut>;
+/// Kept known: a preview's both sides, of a few parts.
+static KNOWN_SLABS: Known<SlabKey, SlabOut> = Known::new(32);
+/// A slab made: its solid, its display, its face map.
+type SlabOut = (Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>);
+
+/// What was computed of a source, by what makes it: its key, the source, what was made.
+type Entry<K, V> = (K, Arc<Solid>, V);
+
+/// What was computed of sources, remembered by key and source ([`same_source`]): the last
+/// `max` kept, the oldest forgotten first.
+struct Known<K, V> {
+    entries: std::sync::Mutex<Vec<Entry<K, V>>>,
+    max: usize,
+}
+
+impl<K: PartialEq + Clone, V: Clone> Known<K, V> {
+    const fn new(max: usize) -> Self {
+        Known { entries: std::sync::Mutex::new(Vec::new()), max }
+    }
+
+    /// Remembers `value`, made of `source` by `key`, in the stead of what was.
+    fn remember(&self, key: K, source: &Arc<Solid>, value: V) {
+        let Ok(mut known) = self.entries.lock() else { return };
+        known.retain(|(k, of, _)| !(*k == key && same_source(of, source)));
+        if known.len() >= self.max {
+            drop(known.remove(0));
+        }
+        known.push((key, source.clone(), value));
+    }
+
+    /// What is remembered made of `source` by `key`, if any.
+    fn find(&self, key: &K, source: &Solid) -> Option<Entry<K, V>> {
+        find(&self.entries.lock().ok()?, key, source).cloned()
+    }
+}
+
+/// What `key` made of `source` among `entries`, if any.
+fn find<'k, K: PartialEq, V>(entries: &'k [Entry<K, V>], key: &K, source: &Solid) -> Option<&'k Entry<K, V>> {
+    entries.iter().find(|(k, of, _)| k == key && same_source(of, source))
+}
 
 /// A slab by what makes it: its solid's fingerprint, the frame and the bounds, bit for bit, and
 /// how the solid's faces are named.
@@ -129,30 +166,7 @@ pub struct SlabOf<'a> {
 /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
 pub fn remember_slab(of: SlabOf<'_>, slab: Arc<Solid>, display: std::result::Result<Display, String>, faces: Option<FaceMap>) {
     let key = slab_key(of.source, of.frame, of.lower, of.upper, of.names);
-    let Ok(mut known) = KNOWN_SLABS.lock() else { return };
-    known.retain(|(k, source, ..)| !(*k == key && same_source(source, of.source)));
-    if known.len() >= KNOWN_SLABS_MAX {
-        drop(known.remove(0));
-    }
-    known.push((key, of.source.clone(), slab, display, faces));
-}
-
-/// The slab of these among `entries`, if any.
-fn find_slab<'k>(
-    entries: &'k [KnownSlab],
-    source: &Solid,
-    frame: &DAffine3,
-    lower: Bound,
-    upper: Bound,
-    names: Option<&SlabNames>,
-) -> Option<&'k KnownSlab> {
-    let key = slab_key(source, frame, lower, upper, names);
-    entries.iter().find(|(k, of, ..)| *k == key && same_source(of, source))
-}
-
-/// The slab remembered for these, if any.
-fn known_slab(source: &Solid, frame: &DAffine3, lower: Bound, upper: Bound, names: Option<&SlabNames>) -> Option<KnownSlab> {
-    find_slab(&KNOWN_SLABS.lock().ok()?, source, frame, lower, upper, names).cloned()
+    KNOWN_SLABS.remember(key, of.source, (slab, display, faces));
 }
 
 /// Panels already computed (a preview of « Panneauter », docs/decisions/0078-generators-parts-made-from-a-source.md),
@@ -162,10 +176,11 @@ fn known_slab(source: &Solid, frame: &DAffine3, lower: Bound, upper: Bound, name
 /// the app's previews at any time, an operation's second pass reading what its first took
 /// ([`Previewed`]). Each with its source, told apart by its whole record as a slab's
 /// ([`KnownSlab`]).
-type KnownPanel = (PanelKey, Arc<Solid>, Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>, DAffine3);
-static KNOWN_PANELS: std::sync::Mutex<Vec<KnownPanel>> = std::sync::Mutex::new(Vec::new());
-/// How many panels are kept known: a preview's, of a few sources.
-const KNOWN_PANELS_MAX: usize = 64;
+type KnownPanel = Entry<PanelKey, PanelOut>;
+/// Kept known: a preview's, of a few sources.
+static KNOWN_PANELS: Known<PanelKey, PanelOut> = Known::new(64);
+/// A panel made: its solid, its display, its face map, its axes.
+type PanelOut = (Arc<Solid>, std::result::Result<Display, String>, Option<FaceMap>, DAffine3);
 
 /// A panel by what makes it: its source's fingerprint, how its faces are named, its task but
 /// for its candidates (they decide only which panel it is equal to).
@@ -194,23 +209,7 @@ pub fn remember_panel(
     frame: DAffine3,
 ) {
     let Some(key) = panel_key(source, names, task) else { return };
-    let Ok(mut known) = KNOWN_PANELS.lock() else { return };
-    known.retain(|(k, of, ..)| !(*k == key && same_source(of, source)));
-    if known.len() >= KNOWN_PANELS_MAX {
-        drop(known.remove(0));
-    }
-    known.push((key, source.clone(), panel, display, faces, frame));
-}
-
-/// The panel of these among `entries`, if any.
-fn find_panel<'k>(entries: &'k [KnownPanel], source: &Solid, names: &SlabNames, task: &PanelTask) -> Option<&'k KnownPanel> {
-    let key = panel_key(source, names, task)?;
-    entries.iter().find(|(k, of, ..)| *k == key && same_source(of, source))
-}
-
-/// The panel remembered for these, if any.
-fn known_panel(source: &Solid, names: &SlabNames, task: &PanelTask) -> Option<KnownPanel> {
-    find_panel(&KNOWN_PANELS.lock().ok()?, source, names, task).cloned()
+    KNOWN_PANELS.remember(key, source, (panel, display, faces, frame));
 }
 
 /// The slabs and panels an operation's first pass took from those remembered
@@ -348,8 +347,8 @@ impl Solver for Recorder {
     ) -> Result<(Arc<Solid>, Option<FaceMap>)> {
         // A solid this operation made is a stand-in here: never known (the replay does the same).
         let made = self.inputs.get(&Arc::as_ptr(solid)).is_some_and(|i| i & EARLIER != 0);
-        if !made && let Some(known) = known_slab(solid, frame, lower, upper, names) {
-            let (.., s, d, f) = known.clone();
+        if !made && let Some(known) = KNOWN_SLABS.find(&slab_key(solid, frame, lower, upper, names), solid) {
+            let (s, d, f) = known.2.clone();
             self.previewed.slabs.push(known);
             self.displays.push((s.clone(), d));
             return Ok((s, f));
@@ -366,8 +365,8 @@ impl Solver for Recorder {
     fn panel(&mut self, solid: &Arc<Solid>, names: &SlabNames, task: &PanelTask) -> Result<(Arc<Solid>, Option<FaceMap>, PanelMade)> {
         // A solid this operation made is a stand-in here: never known (the replay does the same).
         let made = self.inputs.get(&Arc::as_ptr(solid)).is_some_and(|i| i & EARLIER != 0);
-        if !made && let Some(known) = known_panel(solid, names, task) {
-            let (.., s, d, f, frame) = known.clone();
+        if !made && let Some(known) = panel_key(solid, names, task).and_then(|key| KNOWN_PANELS.find(&key, solid)) {
+            let (s, d, f, frame) = known.2.clone();
             self.previewed.panels.push(known);
             self.displays.push((s.clone(), d));
             if !task.candidates.is_empty() {
@@ -496,7 +495,7 @@ impl Solver for Replayer {
         names: Option<&SlabNames>,
     ) -> Result<(Arc<Solid>, Option<FaceMap>)> {
         if !self.made.contains(&Arc::as_ptr(solid))
-            && let Some((.., s, d, f)) = find_slab(&self.previewed.slabs, solid, frame, lower, upper, names).cloned()
+            && let Some((.., (s, d, f))) = find(&self.previewed.slabs, &slab_key(solid, frame, lower, upper, names), solid).cloned()
         {
             self.displays.push((s.clone(), d));
             return Ok((s, f));
@@ -517,7 +516,8 @@ impl Solver for Replayer {
 
     fn panel(&mut self, solid: &Arc<Solid>, names: &SlabNames, task: &PanelTask) -> Result<(Arc<Solid>, Option<FaceMap>, PanelMade)> {
         if !self.made.contains(&Arc::as_ptr(solid))
-            && let Some((.., s, d, f, frame)) = find_panel(&self.previewed.panels, solid, names, task).cloned()
+            && let Some((.., (s, d, f, frame))) =
+                panel_key(solid, names, task).and_then(|key| find(&self.previewed.panels, &key, solid).cloned())
         {
             self.displays.push((s.clone(), d));
             if task.candidates.is_empty() {
@@ -586,8 +586,9 @@ mod tests {
         let (frame, lower, upper) = (DAffine3::IDENTITY, Bound::At(300.0), Bound::Open);
         let slab = Arc::new(Solid::empty());
         remember_slab(SlabOf { source: &shape, frame: &frame, lower, upper, names: None }, slab, Err(String::new()), None);
-        assert!(known_slab(&shape, &frame, lower, upper, None).is_some());
-        assert!(known_slab(&other, &frame, lower, upper, None).is_none(), "another source of the same vertices");
+        let known = |source: &Solid| KNOWN_SLABS.find(&slab_key(source, &frame, lower, upper, None), source);
+        assert!(known(&shape).is_some());
+        assert!(known(&other).is_none(), "another source of the same vertices");
     }
 
     #[test]
@@ -606,7 +607,8 @@ mod tests {
             mirrored: false,
         };
         remember_panel(&shape, &names, &task, Arc::new(Solid::empty()), Err(String::new()), None, DAffine3::IDENTITY);
-        assert!(known_panel(&shape, &names, &task).is_some());
-        assert!(known_panel(&other, &names, &task).is_none(), "another source of the same vertices");
+        let known = |source: &Solid| KNOWN_PANELS.find(&panel_key(source, &names, &task).unwrap(), source);
+        assert!(known(&shape).is_some());
+        assert!(known(&other).is_none(), "another source of the same vertices");
     }
 }

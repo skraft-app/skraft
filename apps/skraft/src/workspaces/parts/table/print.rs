@@ -11,7 +11,7 @@ use skraft_model::cutlist::{Group, GroupKind};
 use skraft_tools::Editor;
 
 use super::{Column, columns, summary_columns, title, title_text, total_kind, total_value};
-use crate::kit::paper::{self, Edges, Mark, PdfDocument, Table, TableCell, Title};
+use crate::kit::paper::{self, Edges, Heading, Mark, Table, TableCell, Title};
 
 /// The groups `groups` (as the list shows them) on pages `page` large, as a PDF: `document`, the
 /// document's name, `date` today's, in the heading; `per_group`, each group on a page of its
@@ -47,24 +47,12 @@ pub fn pdf(
     }
     let pages = pages.finish();
 
-    let title = t!("parts_list.title");
-    let meta = [document.to_owned(), date.to_owned(), units.length.name()];
-    let mut doc = PdfDocument::new(egui_ctx)?;
-    let count = pages.len();
-    for (n, items) in pages.iter().enumerate() {
-        doc.page(page, |c| {
-            if n == 0 {
-                paper::heading(c, page, &title, &meta);
-            }
-            paper::footer(c, page, &[document.to_owned(), title.clone(), date.to_owned()], n + 1, count);
-            let content = paper::content(page, n == 0);
-            for (y, (i, rows, on)) in items {
-                let widths = tables[*i].layout(c, content.width());
-                tables[*i].draw(c, egui::pos2(content.left(), *y), &widths, rows.clone(), *on, Edges::Framed);
-            }
-        })?;
-    }
-    doc.finish()
+    let heading =
+        Heading { title: t!("parts_list.title"), document: document.to_owned(), date: date.to_owned(), unit: units.length.name() };
+    paper::print(egui_ctx, page, &heading, &pages, |c, at, width, (i, rows, on)| {
+        let widths = tables[*i].layout(c, width);
+        tables[*i].draw(c, at, &widths, rows.clone(), *on, Edges::Framed);
+    })
 }
 
 /// A group's material's colour, its chip on paper: none for the bought items nor without
@@ -130,10 +118,8 @@ fn summary_table(editor: &Editor, groups: &[Group], units: &Units) -> Table {
 }
 
 /// A group's table: its title (its material's chip, its name, its dimension in bold; its count
-/// and total at the right), its columns (the screen's, by its category), a row per part in the
-/// list's order, a mirrored part's mark at its name's end.
+/// and total at the right), its [`rows_table`].
 fn group_table(editor: &Editor, g: &Group, units: &Units) -> Table {
-    let cols = columns(g);
     let (name, dim) = title(g, units);
     let (text, from) = title_text(&name, dim.as_deref());
     let count = tp!("print.parts", g.quantity());
@@ -145,8 +131,16 @@ fn group_table(editor: &Editor, g: &Group, units: &Units) -> Table {
         None => count,
     };
     let title = Title { text, strong_from: dim.is_some().then_some(from), chip: chip(editor, g), side: Some(side), ..Title::default() };
+    Table { title: Some(title), ..rows_table(g, units) }
+}
+
+/// The parts of `g` without a title, as the list prints them (a cutting diagram's layout too):
+/// its columns (the screen's, by its category), a row per part in `g`'s order — its number in
+/// bold, a mirrored part's mark at its name's end —, the name's column taking the room left.
+pub fn rows_table(g: &Group, units: &Units) -> Table {
+    let cols = columns(g);
     Table {
-        title: Some(title),
+        title: None,
         headers: cols.iter().map(|c| c.header(units)).collect(),
         rows: g
             .rows

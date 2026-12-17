@@ -256,7 +256,7 @@ impl SkraftApp {
                     if k > 0 {
                         ui.add_space(6.0);
                     }
-                    palette_header(ui, &section.title(mac));
+                    crate::kit::widgets::command_header(ui, &section.title(mac));
                 }
                 let current = self.keymap.get(c.id);
                 let row = ShortcutRow {
@@ -329,91 +329,70 @@ enum RowAct {
     Reset,
 }
 
-/// A row of the Raccourcis tab, the window's width (as the command palette's rows): the
+/// A row of the Raccourcis tab (a kit's `CommandRow`, as the command palette's rows): the
 /// command's icon and label on the left; on the right its keys (lit while waiting for one, a
 /// dash for none), before them ↺ when changed and ⚠ when shared; filled when hovered. A command
 /// with a fixed key (« Effacer ») shows it hollow, its row neither clicked nor filled, its tip
 /// saying so.
 fn shortcut_row(ui: &mut egui::Ui, row: &ShortcutRow) -> Option<RowAct> {
-    use crate::kit::widgets::{Keycaps, keycaps};
-    const HEIGHT: f32 = 30.0;
+    use crate::kit::widgets::{CommandRow, Keycaps, keycaps};
     const PAD: f32 = 8.0;
-    const ICON: f32 = 16.0;
     const BUTTON: f32 = 22.0;
     let c = row.command;
-    let sense = if row.fixed.is_some() { egui::Sense::hover() } else { egui::Sense::click() };
-    let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), HEIGHT), sense);
-    crate::kit::handles::publish(|| format!("prefs.shortcut:{}", c.id), rect);
-    let visuals = ui.visuals().clone();
-    let fill = if row.capturing {
-        Some(visuals.selection.bg_fill.gamma_multiply(0.5))
-    } else if r.hovered() && row.fixed.is_none() {
-        Some(visuals.widgets.hovered.weak_bg_fill)
-    } else {
-        None
-    };
-    if let Some(fill) = fill {
-        ui.painter().rect_filled(rect, visuals.widgets.hovered.corner_radius, fill);
-    }
-    let y = rect.center().y;
+    let label = (c.label)();
     let mut act = None;
-    // Right to left: the keys, ⚠, ↺.
-    let mut right = rect.right() - PAD;
-    if let Some(key) = &row.fixed {
-        right = keycaps(ui, std::slice::from_ref(key), egui::pos2(right, y), Keycaps::Fixed).left();
-    } else if row.capturing {
-        right = keycaps(ui, &[t!("prefs.shortcuts.capture")], egui::pos2(right, y), Keycaps::Lit).left();
-    } else if let Some(keys) = &row.keys {
-        right = keycaps(ui, keys, egui::pos2(right, y), Keycaps::Plain).left();
-    } else {
-        let g = ui.painter().layout_no_wrap("—".to_owned(), egui::TextStyle::Body.resolve(ui.style()), visuals.weak_text_color());
-        right -= g.size().x;
-        ui.painter().galley(egui::pos2(right, y - g.size().y / 2.0), g, visuals.weak_text_color());
-    }
-    right -= PAD;
-    if !row.shared.is_empty() && !row.capturing {
-        let side = ui.text_style_height(&egui::TextStyle::Body);
-        let at = egui::Rect::from_center_size(egui::pos2(right - side / 2.0, y), egui::Vec2::splat(side));
-        crate::kit::widgets::warning(ui).paint_at(ui, at);
-        ui.interact(at, r.id.with("shared"), egui::Sense::hover()).tip(t!("prefs.shortcuts.shared", commands = row.shared.join(", ")));
-        right = at.left() - PAD / 2.0;
-    }
-    if row.changed {
-        let at = egui::Rect::from_center_size(egui::pos2(right - BUTTON / 2.0, y), egui::Vec2::splat(BUTTON));
-        let tip = match &row.default {
-            Some(s) => t!("prefs.shortcuts.reset", shortcut = s),
-            None => t!("prefs.shortcuts.reset_none"),
-        };
-        let b = crate::kit::widgets::IconButton::new(crate::kit::icons::UNDO, BUTTON, 14.0)
-            .ink(visuals.weak_text_color())
-            .show_at(ui, at, r.id.with("reset"))
-            .tip(tip);
-        if b.clicked() {
-            act = Some(RowAct::Reset);
-        }
-        right = at.left() - PAD / 2.0;
-    }
-    let mut left = rect.left() + PAD;
-    let ink = visuals.text_color();
-    if let Some(icon) = crate::kit::icons::command(c.id) {
-        let at = egui::Rect::from_center_size(egui::pos2(left + ICON / 2.0, y), egui::Vec2::splat(ICON));
-        egui::Image::new(icon).tint(visuals.weak_text_color()).paint_at(ui, at);
-    }
-    left += ICON + PAD;
-    let label = egui::WidgetText::from((c.label)()).color(ink).into_galley(
-        ui,
-        Some(egui::TextWrapMode::Truncate),
-        (right - left).max(0.0),
-        egui::TextStyle::Body,
-    );
-    ui.painter().galley(egui::pos2(left, y - label.size().y / 2.0), label, ink);
+    let r = CommandRow::new(&label)
+        .icon(crate::kit::icons::command(c.id))
+        .waiting(row.capturing)
+        .inert(row.fixed.is_some())
+        .handle(format!("prefs.shortcut:{}", c.id))
+        .show_with(ui, |ui, r, mut right, y| {
+            let visuals = ui.visuals().clone();
+            // Right to left: the keys, ⚠, ↺.
+            if let Some(key) = &row.fixed {
+                right = keycaps(ui, std::slice::from_ref(key), egui::pos2(right, y), Keycaps::Fixed).left();
+            } else if row.capturing {
+                right = keycaps(ui, &[t!("prefs.shortcuts.capture")], egui::pos2(right, y), Keycaps::Lit).left();
+            } else if let Some(keys) = &row.keys {
+                right = keycaps(ui, keys, egui::pos2(right, y), Keycaps::Plain).left();
+            } else {
+                let g = ui.painter().layout_no_wrap("—".to_owned(), egui::TextStyle::Body.resolve(ui.style()), visuals.weak_text_color());
+                right -= g.size().x;
+                ui.painter().galley(egui::pos2(right, y - g.size().y / 2.0), g, visuals.weak_text_color());
+            }
+            right -= PAD;
+            if !row.shared.is_empty() && !row.capturing {
+                let side = ui.text_style_height(&egui::TextStyle::Body);
+                let at = egui::Rect::from_center_size(egui::pos2(right - side / 2.0, y), egui::Vec2::splat(side));
+                crate::kit::widgets::warning(ui).paint_at(ui, at);
+                ui.interact(at, r.id.with("shared"), egui::Sense::hover())
+                    .tip(t!("prefs.shortcuts.shared", commands = row.shared.join(", ")));
+                right = at.left() - PAD / 2.0;
+            }
+            if row.changed {
+                let at = egui::Rect::from_center_size(egui::pos2(right - BUTTON / 2.0, y), egui::Vec2::splat(BUTTON));
+                let tip = match &row.default {
+                    Some(s) => t!("prefs.shortcuts.reset", shortcut = s),
+                    None => t!("prefs.shortcuts.reset_none"),
+                };
+                let b = crate::kit::widgets::IconButton::new(crate::kit::icons::UNDO, BUTTON, 14.0)
+                    .ink(visuals.weak_text_color())
+                    .show_at(ui, at, r.id.with("reset"))
+                    .tip(tip);
+                if b.clicked() {
+                    act = Some(RowAct::Reset);
+                }
+                right = at.left() - PAD / 2.0;
+            }
+            right
+        });
     if let Some(key) = &row.fixed {
         // Its only tip: no ↺ nor ⚠ on such a row.
         r.tip(t!("prefs.shortcuts.fixed", key = key));
         return None;
     }
     // No tip of its own: egui shows one at a time, and the row's would hide ↺'s and ⚠'s.
-    if act.is_none() && r.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+    if act.is_none() && r.clicked() {
         act = Some(RowAct::Capture);
     }
     act
@@ -454,57 +433,6 @@ fn general_rows(ui: &mut egui::Ui, prefs: &mut Preferences) {
     let unit = format!(" {}", t!("prefs.general.history_memory_unit"));
     ui.add(egui::DragValue::new(&mut prefs.history_memory).range(64..=65536).speed(16.0).suffix(unit));
     ui.end_row();
-}
-
-/// A section's title in the command palette and the Raccourcis tab: a menu's name, or the
-/// shortcut a search typed.
-pub(super) fn palette_header(ui: &mut egui::Ui, title: &str) -> egui::Rect {
-    const PAD: f32 = 8.0;
-    let mut font = egui::TextStyle::Small.resolve(ui.style());
-    font.size = font.size.max(11.0);
-    let weak = ui.visuals().weak_text_color();
-    let g = ui.painter().layout_no_wrap(title.to_uppercase(), font, weak);
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), g.size().y + 8.0), egui::Sense::hover());
-    ui.painter().galley(egui::pos2(rect.left() + PAD, rect.bottom() - g.size().y - 2.0), g, weak);
-    rect
-}
-
-/// A command palette's row: the whole width, the command's label on the left and its shortcut
-/// (dimmed) on the right; filled when picked or hovered.
-pub(super) fn palette_row(ui: &mut egui::Ui, v: &CommandView, picked: bool) -> egui::Response {
-    const HEIGHT: f32 = 30.0;
-    const PAD: f32 = 8.0;
-    let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), HEIGHT), egui::Sense::click());
-    let visuals = ui.visuals();
-    let fill = if picked {
-        Some(visuals.selection.bg_fill)
-    } else if r.hovered() {
-        Some(visuals.widgets.hovered.weak_bg_fill)
-    } else {
-        None
-    };
-    if let Some(fill) = fill {
-        ui.painter().rect_filled(rect, visuals.widgets.hovered.corner_radius, fill);
-    }
-    let text = if picked { visuals.selection.stroke.color } else { visuals.text_color() };
-    let weak = if picked { text } else { visuals.weak_text_color() };
-    let font = egui::TextStyle::Body.resolve(ui.style());
-    let mut right = rect.right() - PAD;
-    if let Some(s) = &v.shortcut {
-        let g = ui.painter().layout_no_wrap(s.clone(), font.clone(), weak);
-        right -= g.size().x;
-        ui.painter().galley(egui::pos2(right, rect.center().y - g.size().y / 2.0), g, weak);
-        right -= 2.0 * PAD;
-    }
-    let left = rect.left() + PAD;
-    let label = egui::WidgetText::from(v.label.as_str()).color(text).into_galley(
-        ui,
-        Some(egui::TextWrapMode::Truncate),
-        (right - left).max(0.0),
-        font,
-    );
-    ui.painter().galley(egui::pos2(left, rect.center().y - label.size().y / 2.0), label, text);
-    r.on_hover_cursor(egui::CursorIcon::PointingHand)
 }
 
 /// A palette's name in the preferences.

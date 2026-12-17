@@ -283,7 +283,8 @@ impl Toasts {
                         let indent = if t.note.level == Level::Warning { sign + gap } else { 0.0 };
                         let room = width - indent - buttons.iter().map(|b| b.1.x + gap).sum::<f32>();
                         // The text laid out first, to center it on the row.
-                        let title = if t.count > 1 { format!("{} (×{})", t.note.title, t.count) } else { t.note.title.clone() };
+                        let title =
+                            if t.count > 1 { t!("toast.repeated", title = t.note.title, count = t.count) } else { t.note.title.clone() };
                         let title = ui.painter().layout(title, egui::TextStyle::Body.resolve(ui.style()), ink, room);
                         let detail = t
                             .note

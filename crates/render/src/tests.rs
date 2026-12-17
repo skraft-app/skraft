@@ -16,31 +16,8 @@ fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
 fn draw(r: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue, size: [u32; 2], frame: &Frame<'_>) -> Vec<u8> {
     let mut enc = device.create_command_encoder(&Default::default());
     r.render(device, queue, &mut enc, size, frame);
-    let row = (size[0] * 4).div_ceil(256) * 256;
-    let out = device.create_buffer(&wgpu::BufferDescriptor {
-        label: None,
-        size: (row * size[1]) as u64,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    enc.copy_texture_to_buffer(
-        r.target_texture().unwrap().as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &out,
-            layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None },
-        },
-        wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
-    );
     queue.submit([enc.finish()]);
-    out.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-    let data = out.slice(..).get_mapped_range().unwrap();
-    let mut px = Vec::with_capacity((size[0] * size[1] * 4) as usize);
-    for y in 0..size[1] {
-        let s = (y * row) as usize;
-        px.extend_from_slice(&data[s..s + (size[0] * 4) as usize]);
-    }
-    px
+    Readback::wait(device, queue, r.target_texture().unwrap()).unwrap().1
 }
 
 fn pixel(px: &[u8], w: u32, x: u32, y: u32) -> [u8; 4] {
@@ -84,22 +61,11 @@ fn scene(r: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue, offset: D
     let frame = Frame {
         view,
         proj,
-        background: [1.0, 1.0, 1.0],
-        style: Style::default(),
         batches: &batches,
         highlights: if highlight { &hl } else { &[] },
-        lines: &[],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &[],
-        hidden_lines: &[],
-        fills: &[],
         grid: decor.then_some(Grid { spacing: 10.0, count: 10 }),
         axes: decor,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: 1.0,
-        model_per_point: 1.0,
+        ..flat_frame(&[], &[], &[], &[])
     };
     draw(r, device, queue, size, &frame)
 }
@@ -184,26 +150,7 @@ fn concave_edges_are_not_buried() {
     let size = [640, 400];
     let view = glam::dcamera::rh::view::look_at_mat4(DVec3::new(-30.0, -60.0, 90.0), DVec3::new(20.0, 20.0, 5.0), DVec3::Z);
     let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(0.6, size[0] as f32 / size[1] as f32, 1.0);
-    let frame = Frame {
-        view,
-        proj,
-        background: [1.0, 1.0, 1.0],
-        style: Style::default(),
-        batches: &batches,
-        highlights: &[],
-        lines: &[],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &[],
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: 2.0,
-        model_per_point: 1.0,
-    };
+    let frame = Frame { view, proj, batches: &batches, pixels_per_point: 2.0, ..flat_frame(&[], &[], &[], &[]) };
     let px = draw(&mut r, &device, &queue, size, &frame);
     save(&px, size, "pocket");
     // Along the pocket's far vertical corner (x = 30, y = 30, z from 5 to 20), the ink is
@@ -242,26 +189,7 @@ fn a_mirrored_placement_shows_its_outside() {
     let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(0.8, SIZE[0] as f32 / SIZE[1] as f32, 1.0);
     let mut shot = |transform: DMat4| {
         let batches = [Batch::new(3, vec![Placement::new(transform)])];
-        let frame = Frame {
-            view,
-            proj,
-            background: [1.0, 1.0, 1.0],
-            style: Style::default(),
-            batches: &batches,
-            highlights: &[],
-            lines: &[],
-            axis_lines: &[],
-            faint_lines: &[],
-            boxes: &[],
-            overlay: &[],
-            hidden_lines: &[],
-            fills: &[],
-            grid: None,
-            axes: false,
-            axes_frame: DMat4::IDENTITY,
-            pixels_per_point: 1.0,
-            model_per_point: 1.0,
-        };
+        let frame = Frame { view, proj, batches: &batches, ..flat_frame(&[], &[], &[], &[]) };
         draw(&mut r, &device, &queue, SIZE, &frame)
     };
     let plain = shot(DMat4::IDENTITY);
@@ -283,26 +211,7 @@ fn shot(
 ) -> (Vec<u8>, bool) {
     let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(0.8, SIZE[0] as f32 / SIZE[1] as f32, 1.0);
     let batches = [Batch::new(1, vec![placement])];
-    let frame = Frame {
-        view,
-        proj,
-        background: [1.0, 1.0, 1.0],
-        style,
-        batches: &batches,
-        highlights: &[],
-        lines: &[],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &[],
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: 1.0,
-        model_per_point: 1.0,
-    };
+    let frame = Frame { view, proj, style, batches: &batches, ..flat_frame(&[], &[], &[], &[]) };
     let mut enc = device.create_command_encoder(&Default::default());
     let drew = r.render(device, queue, &mut enc, SIZE, &frame);
     queue.submit([enc.finish()]);
@@ -329,26 +238,7 @@ fn a_still_frame_is_not_drawn_again() {
     let mut enc = device.create_command_encoder(&Default::default());
     let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(0.8, SIZE[0] as f32 / SIZE[1] as f32, 1.0);
     let batches = [Batch::new(1, vec![p])];
-    let frame = Frame {
-        view: front_view(),
-        proj,
-        background: [1.0, 1.0, 1.0],
-        style: Style::default(),
-        batches: &batches,
-        highlights: &[],
-        lines: &[],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &[],
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: 1.0,
-        model_per_point: 1.0,
-    };
+    let frame = Frame { view: front_view(), proj, batches: &batches, ..flat_frame(&[], &[], &[], &[]) };
     assert!(!r.render(&device, &queue, &mut enc, SIZE, &frame), "the same frame again");
     // The target still holds the picture.
     let again = draw(&mut r, &device, &queue, SIZE, &frame);
@@ -427,26 +317,7 @@ fn a_face_highlight_forces_its_colour_on_that_face_only() {
             texture: None,
         };
         let highlights = [hl];
-        let frame = Frame {
-            view: front_view(),
-            proj,
-            background: [1.0, 1.0, 1.0],
-            style,
-            batches: &batches,
-            highlights: &highlights,
-            lines: &[],
-            axis_lines: &[],
-            faint_lines: &[],
-            boxes: &[],
-            overlay: &[],
-            hidden_lines: &[],
-            fills: &[],
-            grid: None,
-            axes: false,
-            axes_frame: DMat4::IDENTITY,
-            pixels_per_point: 1.0,
-            model_per_point: 1.0,
-        };
+        let frame = Frame { view: front_view(), proj, style, batches: &batches, highlights: &highlights, ..flat_frame(&[], &[], &[], &[]) };
         let mut enc = device.create_command_encoder(&Default::default());
         r.render(&device, &queue, &mut enc, SIZE, &frame);
         queue.submit([enc.finish()]);
@@ -561,22 +432,9 @@ fn a_cap_wins_over_a_part_lying_on_it() {
         let frame = Frame {
             view: glam::dcamera::rh::view::look_at_mat4(eye, DVec3::new(0.0, 0.0, 5.0), DVec3::Z),
             proj: glam::camera::rh::proj::directx::perspective_infinite_reverse(0.8, SIZE[0] as f32 / SIZE[1] as f32, 1.0),
-            background: [1.0, 1.0, 1.0],
             style,
             batches: &batches,
-            highlights: &[],
-            lines: &[],
-            axis_lines: &[],
-            faint_lines: &[],
-            boxes: &[],
-            overlay: &[],
-            hidden_lines: &[],
-            fills: &[],
-            grid: None,
-            axes: false,
-            axes_frame: DMat4::IDENTITY,
-            pixels_per_point: 1.0,
-            model_per_point: 1.0,
+            ..flat_frame(&[], &[], &[], &[])
         };
         let px = draw(&mut r, &device, &queue, SIZE, &frame);
         save(&px, SIZE, name);
@@ -679,22 +537,9 @@ fn a_ghost_shows_what_it_holds() {
         let frame = Frame {
             view: front_view(),
             proj,
-            background: [1.0, 1.0, 1.0],
             style: Style { palette: &red, ..Style::default() },
             batches: &batches,
-            highlights: &[],
-            lines: &[],
-            axis_lines: &[],
-            faint_lines: &[],
-            boxes: &[],
-            overlay: &[],
-            hidden_lines: &[],
-            fills: &[],
-            grid: None,
-            axes: false,
-            axes_frame: DMat4::IDENTITY,
-            pixels_per_point: 1.0,
-            model_per_point: 1.0,
+            ..flat_frame(&[], &[], &[], &[])
         };
         draw(r, &device, &queue, SIZE, &frame)
     };
@@ -721,26 +566,7 @@ fn faint_edges_are_see_through() {
     let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(0.8, SIZE[0] as f32 / SIZE[1] as f32, 1.0);
     let shoot = |r: &mut Renderer, faint_edges: bool| {
         let batches = [Batch { ghost: true, faint_edges, ..Batch::new(1, vec![Placement::new(DMat4::IDENTITY)]) }];
-        let frame = Frame {
-            view: front_view(),
-            proj,
-            background: [1.0, 1.0, 1.0],
-            style: Style::default(),
-            batches: &batches,
-            highlights: &[],
-            lines: &[],
-            axis_lines: &[],
-            faint_lines: &[],
-            boxes: &[],
-            overlay: &[],
-            hidden_lines: &[],
-            fills: &[],
-            grid: None,
-            axes: false,
-            axes_frame: DMat4::IDENTITY,
-            pixels_per_point: 1.0,
-            model_per_point: 1.0,
-        };
+        let frame = Frame { view: front_view(), proj, batches: &batches, ..flat_frame(&[], &[], &[], &[]) };
         draw(r, &device, &queue, SIZE, &frame)
     };
     // The darkest pixel: an edge's.
@@ -766,26 +592,7 @@ fn faces_only_draws_no_edge() {
     let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(0.8, SIZE[0] as f32 / SIZE[1] as f32, 1.0);
     let shoot = |r: &mut Renderer, faces_only: bool| {
         let batches = [Batch { ghost: true, faces_only, ..Batch::new(1, vec![Placement::new(DMat4::IDENTITY)]) }];
-        let frame = Frame {
-            view: front_view(),
-            proj,
-            background: [1.0, 1.0, 1.0],
-            style: Style::default(),
-            batches: &batches,
-            highlights: &[],
-            lines: &[],
-            axis_lines: &[],
-            faint_lines: &[],
-            boxes: &[],
-            overlay: &[],
-            hidden_lines: &[],
-            fills: &[],
-            grid: None,
-            axes: false,
-            axes_frame: DMat4::IDENTITY,
-            pixels_per_point: 1.0,
-            model_per_point: 1.0,
-        };
+        let frame = Frame { view: front_view(), proj, batches: &batches, ..flat_frame(&[], &[], &[], &[]) };
         draw(r, &device, &queue, SIZE, &frame)
     };
     // The edges' and silhouettes' pixels: the dark ones.
@@ -809,26 +616,7 @@ fn dashed_edges_leave_gaps() {
     let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(0.8, SIZE[0] as f32 / SIZE[1] as f32, 1.0);
     let shoot = |r: &mut Renderer, dashed_edges: bool| {
         let batches = [Batch { ghost: true, dashed_edges, ..Batch::new(1, vec![Placement::new(DMat4::IDENTITY)]) }];
-        let frame = Frame {
-            view: front_view(),
-            proj,
-            background: [1.0, 1.0, 1.0],
-            style: Style::default(),
-            batches: &batches,
-            highlights: &[],
-            lines: &[],
-            axis_lines: &[],
-            faint_lines: &[],
-            boxes: &[],
-            overlay: &[],
-            hidden_lines: &[],
-            fills: &[],
-            grid: None,
-            axes: false,
-            axes_frame: DMat4::IDENTITY,
-            pixels_per_point: 1.0,
-            model_per_point: 1.0,
-        };
+        let frame = Frame { view: front_view(), proj, batches: &batches, ..flat_frame(&[], &[], &[], &[]) };
         draw(r, &device, &queue, SIZE, &frame)
     };
     // The edges' pixels: the dark ones.
@@ -865,26 +653,7 @@ fn dashed_lines_are_dashed_on_screen() {
         dash: Some(Dash::even(5.0, Lay::Screen(2.0))),
         width: LINE_WIDTH,
     };
-    let frame = Frame {
-        view,
-        proj,
-        background: [1.0, 1.0, 1.0],
-        style: Style::default(),
-        batches: &[],
-        highlights: &[],
-        lines: &[line],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &[],
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: 1.0,
-        model_per_point: 1.0,
-    };
+    let frame = Frame { view, proj, lines: &[line], ..flat_frame(&[], &[], &[], &[]) };
     let px = draw(&mut r, &device, &queue, size, &frame);
     save(&px, size, "dashes_on_screen");
     // The line starts 50 px left of the picture: at pixel x, the pattern is at 2 + 50 + x. It
@@ -931,23 +700,10 @@ fn dashed_lines_are_laid_in_model_units() {
     let frame = Frame {
         view,
         proj,
-        background: [1.0, 1.0, 1.0],
-        style: Style::default(),
-        batches: &[],
-        highlights: &[],
         lines: &[line],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &[],
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: 1.0,
         // A point at the focus: the line's model units a pixel.
         model_per_point: line.a.distance(line.b) / 300.0,
+        ..flat_frame(&[], &[], &[], &[])
     };
     let px = draw(&mut r, &device, &queue, size, &frame);
     save(&px, size, "dashes");
@@ -997,26 +753,7 @@ fn box_outlines_are_dashed_from_their_corners() {
             LINE_WIDTH,
         )
     };
-    let frame = Frame {
-        view,
-        proj,
-        background: [1.0, 1.0, 1.0],
-        style: Style::default(),
-        batches: &[],
-        highlights: &[],
-        lines: &[],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[outline],
-        overlay: &[],
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: 1.0,
-        model_per_point: 1.0,
-    };
+    let frame = Frame { view, proj, boxes: &[outline], ..flat_frame(&[], &[], &[], &[]) };
     let px = draw(&mut r, &device, &queue, size, &frame);
     save(&px, size, "box_outline");
     // Picture rows run down: the box spans x 20..180, y 5..35.
@@ -1047,26 +784,7 @@ fn fills_hide_behind_faces() {
     let c = |x: f64, y: f64| DVec3::new(x, y, -20.0);
     let plane = [Fill::polygon(vec![c(-500.0, -500.0), c(500.0, -500.0), c(500.0, 500.0), c(-500.0, 500.0)], [1.0, 0.0, 0.0, 0.5])];
     let shoot = |r: &mut Renderer, fills: &[Fill]| {
-        let frame = Frame {
-            view: front_view(),
-            proj,
-            background: [1.0, 1.0, 1.0],
-            style: Style::default(),
-            batches: &batches,
-            highlights: &[],
-            lines: &[],
-            axis_lines: &[],
-            faint_lines: &[],
-            boxes: &[],
-            overlay: &[],
-            hidden_lines: &[],
-            fills,
-            grid: None,
-            axes: false,
-            axes_frame: DMat4::IDENTITY,
-            pixels_per_point: 1.0,
-            model_per_point: 1.0,
-        };
+        let frame = Frame { view: front_view(), proj, batches: &batches, fills, ..flat_frame(&[], &[], &[], &[]) };
         draw(r, &device, &queue, SIZE, &frame)
     };
     let plain = shoot(&mut r, &[]);
@@ -1103,26 +821,7 @@ fn x_ray_lines_are_dashed_behind_faces() {
         width: BOLD_WIDTH,
     };
     let hidden = Line { dash: Some(Dash::even(4.0, Lay::Model(0.0))), ..line };
-    let frame = Frame {
-        view,
-        proj,
-        background: [1.0, 1.0, 1.0],
-        style: Style::default(),
-        batches: &batches,
-        highlights: &[],
-        lines: &[line],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &[],
-        hidden_lines: &[hidden],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: 1.0,
-        model_per_point: 1.0,
-    };
+    let frame = Frame { view, proj, batches: &batches, lines: &[line], hidden_lines: &[hidden], ..flat_frame(&[], &[], &[], &[]) };
     let px = draw(&mut r, &device, &queue, size, &frame);
     save(&px, size, "x_ray");
     let red = |x: u32| {
@@ -1164,26 +863,7 @@ fn faint_lines_blend_over_faces() {
     // On the slab's top face, and under the slab.
     let faint = [line(0.0, 2.0), line(8.0, -4.0)];
     let shoot = |r: &mut Renderer, faint_lines: &[Line]| {
-        let frame = Frame {
-            view,
-            proj,
-            background: [0.0, 0.0, 0.0],
-            style: Style::default(),
-            batches: &batches,
-            highlights: &[],
-            lines: &[],
-            axis_lines: &[],
-            faint_lines,
-            boxes: &[],
-            overlay: &[],
-            hidden_lines: &[],
-            fills: &[],
-            grid: None,
-            axes: false,
-            axes_frame: DMat4::IDENTITY,
-            pixels_per_point: 1.0,
-            model_per_point: 1.0,
-        };
+        let frame = Frame { view, proj, background: [0.0, 0.0, 0.0], batches: &batches, faint_lines, ..flat_frame(&[], &[], &[], &[]) };
         draw(r, &device, &queue, size, &frame)
     };
     let plain = shoot(&mut r, &[]);
@@ -1201,7 +881,8 @@ fn faint_lines_blend_over_faces() {
 }
 
 /// A frame looking down -Z from z = 10, a pixel a unit, 200 × 40 px, its depth range z = 9
-/// to -30: `lines`, `boxes`, `fills` and the slab `batches` drawn on white.
+/// to -30: `lines`, `boxes`, `fills` and the slab `batches` drawn on white. The tests' other
+/// frames start from it, setting what they change.
 fn flat_frame<'a>(batches: &'a [Batch], lines: &'a [Line], boxes: &'a [BoxOutline], fills: &'a [Fill]) -> Frame<'a> {
     Frame {
         view: glam::dcamera::rh::view::look_at_mat4(DVec3::new(0.0, 0.0, 10.0), DVec3::ZERO, DVec3::Y),
@@ -1620,31 +1301,6 @@ fn model_dashes_hold_still_on_a_line_as_the_view_orbits() {
     assert!(checked > 100, "{checked} points checked");
 }
 
-/// Reads `texture` back as RGBA8 rows.
-fn read(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture, size: [u32; 2]) -> Vec<u8> {
-    let row = (size[0] * 4).div_ceil(256) * 256;
-    let out = device.create_buffer(&wgpu::BufferDescriptor {
-        label: None,
-        size: (row * size[1]) as u64,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    let mut enc = device.create_command_encoder(&Default::default());
-    enc.copy_texture_to_buffer(
-        texture.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &out,
-            layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None },
-        },
-        wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
-    );
-    queue.submit([enc.finish()]);
-    out.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-    let data = out.slice(..).get_mapped_range().unwrap();
-    (0..size[1]).flat_map(|y| data[(y * row) as usize..(y * row + size[0] * 4) as usize].to_vec()).collect()
-}
-
 #[test]
 fn a_picture_leaves_the_viewport_as_it_was() {
     let Some((device, queue)) = device() else {
@@ -1666,31 +1322,18 @@ fn a_picture_leaves_the_viewport_as_it_was() {
         view: front_view(),
         proj: glam::camera::rh::proj::directx::perspective_infinite_reverse(0.8, 1.0, 1.0),
         background: [0.0, 0.0, 0.0],
-        style: Style::default(),
         batches: &batches,
-        highlights: &[],
-        lines: &[],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &[],
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: 1.0,
-        model_per_point: 1.0,
+        ..flat_frame(&[], &[], &[], &[])
     };
     r.render_picture(&device, &queue, &frame, &picture);
-    let px = read(&device, &queue, picture.texture(), size);
+    let px = Readback::wait(&device, &queue, picture.texture()).unwrap().1;
     save(&px, size, "picture");
     assert_eq!(pixel(&px, 64, 1, 1), [0, 0, 0, 255], "the background");
     assert!(pixel(&px, 64, 32, 32)[0] > 100, "the cube: {:?}", pixel(&px, 64, 32, 32));
 
     // On a clear ground: its corner clear, the cube opaque.
     r.render_picture_clear(&device, &queue, &frame, &picture);
-    let clear = read(&device, &queue, picture.texture(), size);
+    let clear = Readback::wait(&device, &queue, picture.texture()).unwrap().1;
     assert_eq!(pixel(&clear, 64, 1, 1), [0, 0, 0, 0], "the ground clear");
     assert_eq!(pixel(&clear, 64, 32, 32), pixel(&px, 64, 32, 32), "the cube as on the dark ground");
 
@@ -1765,26 +1408,7 @@ fn far_edges_behind_a_face_stay_hidden() {
         } else {
             perspective
         };
-        let frame = Frame {
-            view,
-            proj,
-            background: [1.0, 1.0, 1.0],
-            style: Style::default(),
-            batches: &batches,
-            highlights: &[],
-            lines: &[],
-            axis_lines: &[],
-            faint_lines: &[],
-            boxes: &[],
-            overlay: &[],
-            hidden_lines: &[],
-            fills: &[],
-            grid: None,
-            axes: false,
-            axes_frame: DMat4::IDENTITY,
-            pixels_per_point: 2.0,
-            model_per_point: 1.0,
-        };
+        let frame = Frame { view, proj, batches: &batches, pixels_per_point: 2.0, ..flat_frame(&[], &[], &[], &[]) };
         let px = draw(&mut r, &device, &queue, size, &frame);
         save(&px, size, name);
         let to_px = |p: DVec3| {
@@ -1838,26 +1462,7 @@ fn embedded_edges_stay_hidden_far_away() {
         let view = glam::dcamera::rh::view::look_at_mat4(target + dir * dist, target, DVec3::Y);
         let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(35f32.to_radians(), aspect, (dist * 1e-3) as f32);
         let mut shoot = |batches: &[Batch]| {
-            let frame = Frame {
-                view,
-                proj,
-                background: [1.0, 1.0, 1.0],
-                style: Style::default(),
-                batches,
-                highlights: &[],
-                lines: &[],
-                axis_lines: &[],
-                faint_lines: &[],
-                boxes: &[],
-                overlay: &[],
-                hidden_lines: &[],
-                fills: &[],
-                grid: None,
-                axes: false,
-                axes_frame: DMat4::IDENTITY,
-                pixels_per_point: 2.0,
-                model_per_point: 1.0,
-            };
+            let frame = Frame { view, proj, batches, pixels_per_point: 2.0, ..flat_frame(&[], &[], &[], &[]) };
             draw(&mut r, &device, &queue, size, &frame)
         };
         let with = shoot(&both);
@@ -1891,26 +1496,7 @@ fn a_corner_behind_the_eye_stays_out_of_the_picture() {
     let near = (eye - target).length() * 1e-3;
     let proj =
         glam::camera::rh::proj::directx::perspective_infinite_reverse(35f32.to_radians(), size[0] as f32 / size[1] as f32, near as f32);
-    let frame = Frame {
-        view,
-        proj,
-        background: [1.0, 1.0, 1.0],
-        style: Style::default(),
-        batches: &batches,
-        highlights: &[],
-        lines: &[],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &[],
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: 1.0,
-        model_per_point: 1.0,
-    };
+    let frame = Frame { view, proj, batches: &batches, ..flat_frame(&[], &[], &[], &[]) };
     let px = draw(&mut r, &device, &queue, size, &frame);
     save(&px, size, "corner_behind_the_eye");
     let to_px = |p: DVec3| {
@@ -1951,26 +1537,7 @@ fn an_edge_keeps_its_width_to_its_nearer_end() {
     let view = glam::dcamera::rh::view::look_at_mat4(eye, target, DVec3::Z);
     let aspect = size[0] as f32 / size[1] as f32;
     let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(35f32.to_radians(), aspect, 0.34);
-    let frame = Frame {
-        view,
-        proj,
-        background: [1.0, 1.0, 1.0],
-        style: Style::default(),
-        batches: &batches,
-        highlights: &[],
-        lines: &[],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &[],
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: 2.0,
-        model_per_point: 1.0,
-    };
+    let frame = Frame { view, proj, batches: &batches, pixels_per_point: 2.0, ..flat_frame(&[], &[], &[], &[]) };
     let px = draw(&mut r, &device, &queue, size, &frame);
     save(&px, size, "edge_nearer_end");
     for t in [0.03, 0.06, 0.1] {
@@ -2007,26 +1574,7 @@ fn an_axis_wins_over_its_edge_and_blends_over_a_face() {
     // The X axis along the block's front bottom edge, and a faint line across its top face.
     let (top_a, top_b) = (DVec3::new(100.0, 200.0, 149.0), DVec3::new(600.0, 200.0, 149.0));
     let axes = [line(DVec3::new(-20000.0, 0.0, 0.0), DVec3::new(20000.0, 0.0, 0.0), 1.0), line(top_a, top_b, 0.35)];
-    let frame = Frame {
-        view,
-        proj,
-        background: [1.0, 1.0, 1.0],
-        style: Style::default(),
-        batches: &batches,
-        highlights: &[],
-        lines: &[],
-        axis_lines: &axes,
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &[],
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: 2.0,
-        model_per_point: 1.0,
-    };
+    let frame = Frame { view, proj, batches: &batches, axis_lines: &axes, pixels_per_point: 2.0, ..flat_frame(&[], &[], &[], &[]) };
     let px = draw(&mut r, &device, &queue, size, &frame);
     save(&px, size, "axis_over_edge");
     let to_px = |p: DVec3| {
@@ -2073,12 +1621,12 @@ fn brep_edges_lie_on_their_triangles() {
     }
 }
 
-/// The tables give what the gamma formula gives, for every pair of values averaged.
+/// The tables give what the sRGB curve gives, for every pair of values averaged.
 #[test]
 fn mip_levels_average_in_linear_light_as_the_formula() {
     let formula = |a: u8, b: u8| {
-        let l = |c: u8| (c as f32 / 255.0).powf(2.2);
-        (((l(a) + l(a) + l(b) + l(b)) / 4.0).powf(1.0 / 2.2) * 255.0 + 0.5) as i32
+        use skraft_theme::{linear, srgb_byte};
+        srgb_byte((linear(a) + linear(a) + linear(b) + linear(b)) / 4.0) as i32
     };
     for a in 0..=255u8 {
         for b in 0..=255u8 {
@@ -2153,26 +1701,7 @@ fn a_batch_over_draws_its_faces_through_everything() {
     let shoot = |r: &mut Renderer, over: bool| {
         let inner = Batch { over, ..Batch::new(1, vec![red]) };
         let batches = [Batch::new(2, vec![Placement::new(DMat4::IDENTITY)]), inner];
-        let frame = Frame {
-            view: front_view(),
-            proj,
-            background: [1.0, 1.0, 1.0],
-            style: Style::default(),
-            batches: &batches,
-            highlights: &[],
-            lines: &[],
-            axis_lines: &[],
-            faint_lines: &[],
-            boxes: &[],
-            overlay: &[],
-            hidden_lines: &[],
-            fills: &[],
-            grid: None,
-            axes: false,
-            axes_frame: DMat4::IDENTITY,
-            pixels_per_point: 1.0,
-            model_per_point: 1.0,
-        };
+        let frame = Frame { view: front_view(), proj, batches: &batches, ..flat_frame(&[], &[], &[], &[]) };
         draw(r, &device, &queue, SIZE, &frame)
     };
     let reds = |px: &[u8]| px.chunks(4).filter(|p| p[0] > 200 && p[1] < 60 && p[2] < 60).count();
@@ -2221,26 +1750,7 @@ fn placements_off_the_view_are_left_out_and_only_those() {
         let at = [(-5.0, 0.0), (-62.0, 0.0), (52.0, 0.0), (-400.0, 0.0), (0.0, -200.0)];
         let placements = at.iter().map(|(x, y)| Placement::new(DMat4::from_translation(DVec3::new(*x, *y, 0.0)))).collect();
         let batches = [Batch::new(9, placements)];
-        let frame = Frame {
-            view,
-            proj,
-            background: [1.0, 1.0, 1.0],
-            style: Style::default(),
-            batches: &batches,
-            highlights: &[],
-            lines: &[],
-            axis_lines: &[],
-            faint_lines: &[],
-            boxes: &[],
-            overlay: &[],
-            hidden_lines: &[],
-            fills: &[],
-            grid: None,
-            axes: false,
-            axes_frame: DMat4::IDENTITY,
-            pixels_per_point: 1.0,
-            model_per_point: 1.0,
-        };
+        let frame = Frame { view, proj, batches: &batches, ..flat_frame(&[], &[], &[], &[]) };
         let mut pictures = Vec::new();
         for cull in [false, true] {
             let mut r = Renderer::new(&device);

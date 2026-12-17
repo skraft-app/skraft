@@ -53,6 +53,17 @@ Decision record: [One control protocol, several transports](decisions/0020-contr
 | `journal.*` | `log`, `failures`, `record` (below) | yes |
 | `ui.*` | real egui events (`click`, `move`, `drag`, `touch`, `key`, `text`, `scroll`; `drop`: files by path carried over the window, dropped or left hovering, as the system's drag and drop), `handles`, `screenshot` (the whole window, PNG), `messages` (the status bar's) | no: the window |
 
+### Volumes
+
+`model.geometry` measures each part's volume (and its exact box while the scene has none yet)
+with the kernel on the thread answering it — the window's on desktop —, the one exception to
+[a kernel off the UI thread](model/kernel.md#asynchronous-kernel); `volume: false` skips them.
+A measure is kept with its solid (`Solid::volume`, `Solid::bounds`): a part is measured once,
+at the first call after it changed, not at every call. **Why:** a method answers between two
+frames, a job's round trip would make it wait for the kernel's worker; once measured, a call
+over 100 cylinders takes 1 ms instead of 200 (2026-12-17). The web gives no volume
+([below](#web-windowskraft)).
+
 ### Saving
 
 `app.save` writes the active document to its file, or to `path`, which then becomes its file,

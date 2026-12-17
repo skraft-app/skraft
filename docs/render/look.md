@@ -259,7 +259,8 @@ A finish never does (`Refusal::FinishTexture`; a file's is dropped when it is re
   browser's decoders in `web/image-worker.js` on the web, the UI decoding one itself if the
   worker cannot), one layer each of a `texture_2d_array` (`Renderer::set_textures`, uploaded
   again when the images used change), every mip level made on the CPU once per image, one image
-  per frame (`render::texture_levels`, means of four texels in linear light through tables). A
+  per frame (`render::texture_levels`, means of four texels in linear light through tables of the
+  theme's sRGB curve, the one the GPU decodes them with). A
   material shows its colour until its image is ready. Each palette entry's texture beside
   its colour (`Style::textures`: layer, inverse size, rotation). The mip level comes from the
   size of a pixel on the face — its distance and slant, as the hatches' pitch — sampled with

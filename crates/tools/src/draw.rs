@@ -673,7 +673,7 @@ impl<'a> Drawer<'a> {
     /// anchored mid-edge is theirs anyway).
     pub fn box_styled(&mut self, lo: DVec3, hi: DVec3, style: BoxStyle) -> &mut Self {
         if self.pen.blended || self.pen.hidden.is_some() {
-            let c: [DVec3; 8] = std::array::from_fn(|i| corner(lo, hi, i));
+            let c = skraft_kernel::box_corners(lo, hi);
             for (i, j) in BOX_EDGES {
                 self.line(c[i], c[j]);
             }
@@ -774,7 +774,7 @@ impl<'a> Drawer<'a> {
     /// The faces of the box `lo`..`hi` turned to the eye (Kuix's `BoxFillMotif3d`): its back
     /// faces left out whatever the brush.
     pub fn fill_box(&mut self, lo: DVec3, hi: DVec3) -> &mut Self {
-        let c: [DVec3; 8] = std::array::from_fn(|i| corner(lo, hi, i));
+        let c = skraft_kernel::box_corners(lo, hi);
         let tris: Vec<DVec3> = BOX_FACES
             .iter()
             .flat_map(|f| {
@@ -900,12 +900,7 @@ impl<'a> Drawer<'a> {
 
 // ---- shapes -----------------------------------------------------------------------------------
 
-/// Corner `i` of the box `lo`..`hi`: bit 0 x, bit 1 y, bit 2 z at `hi`.
-fn corner(lo: DVec3, hi: DVec3, i: usize) -> DVec3 {
-    DVec3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z })
-}
-
-/// A box's edges, by their corners.
+/// A box's edges, by their corners ([`skraft_kernel::box_corners`]).
 const BOX_EDGES: [(usize, usize); 12] = [(0, 1), (2, 3), (4, 5), (6, 7), (0, 2), (1, 3), (4, 6), (5, 7), (0, 4), (1, 5), (2, 6), (3, 7)];
 
 /// A box's faces, by their corners, counter-clockwise seen from outside.

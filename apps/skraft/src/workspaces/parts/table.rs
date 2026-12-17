@@ -23,7 +23,7 @@ use skraft_model::cutlist::{
     Category, Group, GroupKey, GroupKind, PartKey, PartsSort, Row, RowKey, Total, dim_key, groups, rows, tolerance,
 };
 
-mod print;
+pub(crate) mod print;
 
 /// The summary's key in the groups hidden: hidden, its title alone.
 fn summary_key() -> egui::Id {
@@ -651,7 +651,7 @@ impl PartsListState {
     ) -> Result<Vec<u8>, String> {
         let g = self.shown_group(editor).ok_or_else(|| t!("parts_list.diagram.none"))?;
         let checked = self.shown.map_or(0, |k| self.checked.count(k));
-        super::diagram::pdf(ctx, editor, &g, &mut self.solutions, defaults, document, page, colours, checked)
+        super::diagram::pdf(ctx, editor, g, &mut self.solutions, defaults, document, page, colours, checked)
     }
 
     /// The title of the diagram's face (« Calepinage · CP Bouleau / 18 »), and how many parts are
@@ -684,7 +684,7 @@ impl PartsListState {
         // A part hovered in the diagram: its occurrences marked in the view, as a row's.
         let mut hovered = None;
         if let Some(g) = self.shown_group(editor) {
-            super::diagram::show(ui, editor, &g, &mut self.solutions, &units, defaults, &mut hovered, actions);
+            super::diagram::show(ui, editor, g, &mut self.solutions, &units, defaults, &mut hovered, actions);
         }
         actions.push(Action::HoverParts(hovered.unwrap_or_default()));
     }
@@ -766,27 +766,7 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
                 if dimmed { crate::kit::widgets::BlockLook::Dimmed } else { crate::kit::widgets::BlockLook::Plain },
                 |ui| block_title(ui, editor, g, k, &units, checked_here, &mut hidden, &mut opened, &mut added),
                 |ui| {
-                    let least = least(g);
-                    if ui.available_width() < least {
-                        egui::ScrollArea::horizontal()
-                            .id_salt(("parts_list_block_scroll", k))
-                            .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
-                            .show(ui, |ui| {
-                                ui.set_width(least);
-                                block_table(
-                                    ui,
-                                    g,
-                                    "parts_list",
-                                    Some((k, first == Some(k))),
-                                    &units,
-                                    &dim_width,
-                                    &|r| r.paths.clone(),
-                                    &mut hovered,
-                                    Some(&mut checked),
-                                    actions,
-                                );
-                            });
-                    } else {
+                    at_least(ui, ("parts_list_block_scroll", k), least(g), |ui| {
                         block_table(
                             ui,
                             g,
@@ -799,7 +779,7 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
                             Some(&mut checked),
                             actions,
                         );
-                    }
+                    });
                 },
             );
             actions.extend(added);
@@ -950,23 +930,31 @@ pub(super) fn pieces_block(
         ui.set_min_width(least);
     }
     let body = |ui: &mut egui::Ui| {
-        let handles = "parts_list_diagram";
-        if ui.available_width() < least {
-            egui::ScrollArea::horizontal()
-                .id_salt("parts_list_diagram_pieces_scroll")
-                .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
-                .show(ui, |ui| {
-                    ui.set_width(least);
-                    lit = block_table(ui, g, handles, None, units, &dim_width, marks, hovered, None, actions);
-                });
-        } else {
-            lit = block_table(ui, g, handles, None, units, &dim_width, marks, hovered, None, actions);
-        }
+        lit = at_least(ui, "parts_list_diagram_pieces_scroll", least, |ui| {
+            block_table(ui, g, "parts_list_diagram", None, units, &dim_width, marks, hovered, None, actions)
+        });
     };
     // No category's band: the diagram's group says it.
     let r = crate::kit::widgets::band_block(ui, None, crate::kit::widgets::BlockLook::Plain, heading, body);
     crate::kit::handles::publish(|| "parts_list_diagram_pieces".to_owned(), r.rect);
     lit
+}
+
+/// `add` at least `least` wide: as it is when the room holds it, else in a sideways scroll of
+/// its own (`salt`), the whole as one block (docs/ui/touch.md#lists).
+fn at_least<R>(ui: &mut egui::Ui, salt: impl egui::AsIdSalt, least: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    if ui.available_width() < least {
+        egui::ScrollArea::horizontal()
+            .id_salt(salt)
+            .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
+            .show(ui, |ui| {
+                ui.set_width(least);
+                add(ui)
+            })
+            .inner
+    } else {
+        add(ui)
+    }
 }
 
 /// A cell of a [`text_table`]: its text, faint or not.
@@ -1063,182 +1051,20 @@ fn summary(
         ui.label(bold(ui, &t!("parts_list.summary")));
     };
     let (kinds, extra) = summary_columns(editor, groups, units);
-    let has_mass = groups.iter().any(|g| g.mass.is_some());
-    let has_cost = groups.iter().any(|g| g.cost.is_some());
-    let totals_row = has_mass || has_cost;
-    let rows = groups.len() + usize::from(totals_row);
-    let money = |x: f64| skraft_i18n::number(&format!("{x:.2}"));
-    let last_col = kinds.len() + extra.len() + 2;
+    let cx = SummaryCx {
+        editor,
+        groups,
+        units,
+        width_of,
+        has_mass: groups.iter().any(|g| g.mass.is_some()),
+        has_cost: groups.iter().any(|g| g.cost.is_some()),
+        kinds,
+        extra,
+    };
     // Its least width: its columns'; narrower, it scrolls sideways on its own, as a block.
-    let least = summary_least(ui.spacing().item_spacing.x, &kinds, &extra, width_of);
-    let mut table =
-        |ui: &mut egui::Ui| {
-            let clip = ui.clip_rect();
-            let mut table = TableBuilder::new(ui)
-                .id_salt("parts_list_summary")
-                .vscroll(false)
-                .striped(false)
-                .cell_margin(CELL_MARGIN)
-                .resizable(false)
-                .sense(Sense::click())
-                .cell_layout(Layout::left_to_right(Align::Center))
-                .column(TableColumn::exact(TYPE_WIDTH))
-                .column(TableColumn::remainder().at_least(NAME_WIDTH + MINI_TOOLS).clip(true))
-                .column(TableColumn::exact(QUANTITY_WIDTH));
-            for header in kinds.iter().map(|(_, h)| h).chain(&extra) {
-                table = table.column(TableColumn::exact(width_of(header.clone())));
-            }
-            table
-                .header(HEADER_HEIGHT, |mut header| {
-                    // The type's column untitled: its marks say it.
-                    let mut titles = vec![String::new(), t!("parts_list.summary_column.group"), t!("parts_list.column.quantity")];
-                    titles.extend(kinds.iter().map(|(_, h)| h.clone()));
-                    titles.extend(extra.iter().cloned());
-                    for (i, text) in titles.into_iter().enumerate() {
-                        header.col(|ui| {
-                            grid(ui, clip, i == last_col, false);
-                            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                // Centred but the groups' column, as the blocks' headers.
-                                if i != 1 {
-                                    centre(ui, &text);
-                                }
-                                ui.add(egui::Label::new(egui::RichText::new(text).strong()).selectable(false));
-                            });
-                        });
-                    }
-                })
-                .body(|body| {
-                    body.rows(ROW_HEIGHT, rows, |mut row| {
-                        let k = row.index();
-                        let bottom = k + 1 == rows;
-                        // The totals' row: the mass and the cost summed, in bold.
-                        if k == groups.len() {
-                            let total = |f: fn(&Group) -> Option<f64>| groups.iter().filter_map(f).sum::<f64>();
-                            let mut cells = vec![(String::new(), false), (t!("parts_list.summary_total"), false), (String::new(), true)];
-                            cells.extend(kinds.iter().map(|_| (String::new(), true)));
-                            if has_mass {
-                                cells.push((money(total(|g| g.mass)), true));
-                            }
-                            if has_cost {
-                                cells.push((money(total(|g| g.cost)), true));
-                            }
-                            let n = cells.len();
-                            for (i, (text, right)) in cells.into_iter().enumerate() {
-                                row.col(|ui| {
-                                    grid(ui, clip, i + 1 == n, true);
-                                    let layout =
-                                        if right { Layout::right_to_left(Align::Center) } else { Layout::left_to_right(Align::Center) };
-                                    ui.with_layout(layout, |ui| {
-                                        ui.add_space(CELL_PAD);
-                                        ui.add(egui::Label::new(bold(ui, &text)).selectable(false));
-                                    });
-                                });
-                            }
-                            return;
-                        }
-                        let g = &groups[k];
-                        let key = group_key(g);
-                        let shown = !hidden.contains(&key);
-                        let ink = |text: String| if shown { egui::RichText::new(text) } else { egui::RichText::new(text).weak() };
-                        // Its type's icon in a column of its own (OpenCutList's), its category's
-                        // band down its left edge, as its block's; faint while it is hidden.
-                        row.col(|ui| {
-                            grid(ui, clip, false, bottom);
-                            let fade = if shown { 1.0 } else { 0.5 };
-                            let cell = ui.max_rect() + ui.visuals().table.cell_margin;
-                            crate::kit::widgets::row_band(ui, cell, band(g.category).gamma_multiply(fade));
-                            ui.with_layout(Layout::top_down(Align::Center), |ui| {
-                                ui.add_space(((ui.available_height() - KIND_SIDE) / 2.0).max(0.0));
-                                kind_mark(ui, editor, g, shown);
-                            });
-                        });
-                        row.col(|ui| {
-                            grid(ui, clip, false, bottom);
-                            // Its mini-tools at the cell's right end: to its block — lit
-                            // while the row is hovered, a click on it going there too —,
-                            // its material's box, its eye.
-                            let hot = row_hovered(ui, clip);
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                let spacing = ui.spacing().item_spacing.x;
-                                ui.spacing_mut().item_spacing.x = MINI_GAP;
-                                eye(ui, key, hidden, format!("parts_list_eye:{k}"), Some(false));
-                                edit(ui, g, format!("parts_list_edit:{k}"), Some(false), actions);
-                                let go = crate::kit::widgets::IconButton::new(crate::kit::icons::ARROW_DOWN, MINI_SIDE, 14.0)
-                                    .look(crate::kit::widgets::Look::Mini { hot })
-                                    .show(ui)
-                                    .tip(t!("parts_list.group.go_tip"));
-                                crate::kit::handles::publish(|| format!("parts_list_go:{k}"), go.rect);
-                                // A group hidden is shown again: there would be nothing to go to.
-                                if go.clicked() {
-                                    hidden.remove(&key);
-                                    *scroll_to = Some(key);
-                                }
-                                ui.add_space(spacing - MINI_GAP);
-                                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                    ui.spacing_mut().item_spacing.x = spacing;
-                                    // The bought items' swatch is empty, their titles lined up.
-                                    swatch(ui, editor, g);
-                                    // As its block's title: off standard, the dimension in the
-                                    // warning's colour, its mark after it — its room kept, the
-                                    // title cut before it rather than over the tools.
-                                    let off = matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. });
-                                    let (name, dim) = title(g, units);
-                                    let job = group_title(ui, &name, dim.as_deref(), off, shown);
-                                    let room = if off { 14.0 + ui.spacing().item_spacing.x } else { 0.0 };
-                                    let width = (ui.available_width() - room).max(0.0);
-                                    let r = ui
-                                        .allocate_ui(vec2(width, ui.available_height()), |ui| {
-                                            ui.add(egui::Label::new(job).selectable(false).truncate())
-                                        })
-                                        .inner;
-                                    crate::kit::handles::publish(|| format!("parts_list_summary:{k}"), r.rect);
-                                    if off {
-                                        warning(ui, t!("parts_list.group.off_tip"));
-                                    }
-                                });
-                            });
-                        });
-                        let mut cells = vec![g.quantity().to_string()];
-                        cells.extend(kinds.iter().map(|(kind, _)| {
-                            g.total.filter(|t| total_kind(*t) == *kind).map_or(String::new(), |t| total_value(t, units).0)
-                        }));
-                        if has_mass {
-                            cells.push(g.mass.map_or(String::new(), money));
-                        }
-                        if has_cost {
-                            cells.push(g.cost.map_or(String::new(), money));
-                        }
-                        let n = cells.len();
-                        for (i, text) in cells.into_iter().enumerate() {
-                            row.col(|ui| {
-                                grid(ui, clip, i + 1 == n, bottom);
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    ui.add_space(CELL_PAD);
-                                    ui.add(egui::Label::new(ink(text)).selectable(false));
-                                });
-                            });
-                        }
-                        // A click on the row, but on a mini-tool: to its block, the default tool.
-                        let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
-                        if response.clicked() {
-                            hidden.remove(&key);
-                            *scroll_to = Some(key);
-                        }
-                    });
-                });
-        };
+    let least = summary_least(ui.spacing().item_spacing.x, &cx.kinds, &cx.extra, width_of);
     let body = |ui: &mut egui::Ui| {
-        if ui.available_width() < least {
-            egui::ScrollArea::horizontal()
-                .id_salt("parts_list_summary_scroll")
-                .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
-                .show(ui, |ui| {
-                    ui.set_width(least);
-                    table(ui)
-                });
-        } else {
-            table(ui)
-        }
+        at_least(ui, "parts_list_summary_scroll", least, |ui| summary_table(ui, &cx, hidden, scroll_to, actions));
     };
     let look = if dimmed { crate::kit::widgets::BlockLook::StrongDimmed } else { crate::kit::widgets::BlockLook::Strong };
     let r = crate::kit::widgets::band_block(ui, None, look, heading, body);
@@ -1248,6 +1074,227 @@ fn summary(
     } else {
         hidden.remove(&key);
     }
+}
+
+/// What the summary's table draws: the groups, their totals' columns (`kinds`, those the groups
+/// have) and the mass's and the cost's (`extra`), whether any group has a mass, a cost.
+struct SummaryCx<'a> {
+    editor: &'a Editor,
+    groups: &'a [Group],
+    units: &'a Units,
+    width_of: &'a dyn Fn(String) -> f32,
+    kinds: Vec<(usize, String)>,
+    extra: Vec<String>,
+    has_mass: bool,
+    has_cost: bool,
+}
+
+/// A sum of money, or a mass, with two decimals.
+fn money(x: f64) -> String {
+    skraft_i18n::number(&format!("{x:.2}"))
+}
+
+/// The summary's table: its headers, a row per group, then the totals' row when the groups
+/// have a mass or a cost.
+fn summary_table(
+    ui: &mut egui::Ui,
+    cx: &SummaryCx<'_>,
+    hidden: &mut FastSet<egui::Id>,
+    scroll_to: &mut Option<egui::Id>,
+    actions: &mut Vec<Action>,
+) {
+    let (groups, kinds, extra) = (cx.groups, &cx.kinds, &cx.extra);
+    let rows = groups.len() + usize::from(cx.has_mass || cx.has_cost);
+    let last_col = kinds.len() + extra.len() + 2;
+    let clip = ui.clip_rect();
+    let mut table = TableBuilder::new(ui)
+        .id_salt("parts_list_summary")
+        .vscroll(false)
+        .striped(false)
+        .cell_margin(CELL_MARGIN)
+        .resizable(false)
+        .sense(Sense::click())
+        .cell_layout(Layout::left_to_right(Align::Center))
+        .column(TableColumn::exact(TYPE_WIDTH))
+        .column(TableColumn::remainder().at_least(NAME_WIDTH + MINI_TOOLS).clip(true))
+        .column(TableColumn::exact(QUANTITY_WIDTH));
+    for header in kinds.iter().map(|(_, h)| h).chain(extra) {
+        table = table.column(TableColumn::exact((cx.width_of)(header.clone())));
+    }
+    table
+        .header(HEADER_HEIGHT, |mut header| {
+            // The type's column untitled: its marks say it.
+            let mut titles = vec![String::new(), t!("parts_list.summary_column.group"), t!("parts_list.column.quantity")];
+            titles.extend(kinds.iter().map(|(_, h)| h.clone()));
+            titles.extend(extra.iter().cloned());
+            for (i, text) in titles.into_iter().enumerate() {
+                header.col(|ui| {
+                    grid(ui, clip, i == last_col, false);
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        // Centred but the groups' column, as the blocks' headers.
+                        if i != 1 {
+                            centre(ui, &text);
+                        }
+                        ui.add(egui::Label::new(egui::RichText::new(text).strong()).selectable(false));
+                    });
+                });
+            }
+        })
+        .body(|body| {
+            body.rows(ROW_HEIGHT, rows, |mut row| {
+                let k = row.index();
+                if k == groups.len() {
+                    summary_totals(&mut row, cx, clip);
+                } else {
+                    summary_row(&mut row, cx, k, k + 1 == rows, clip, hidden, scroll_to, actions);
+                }
+            });
+        });
+}
+
+/// The summary's totals' row: the mass and the cost summed, in bold.
+fn summary_totals(row: &mut egui_extras::TableRow<'_, '_>, cx: &SummaryCx<'_>, clip: egui::Rect) {
+    let total = |f: fn(&Group) -> Option<f64>| cx.groups.iter().filter_map(f).sum::<f64>();
+    let mut cells = vec![(String::new(), false), (t!("parts_list.summary_total"), false), (String::new(), true)];
+    cells.extend(cx.kinds.iter().map(|_| (String::new(), true)));
+    if cx.has_mass {
+        cells.push((money(total(|g| g.mass)), true));
+    }
+    if cx.has_cost {
+        cells.push((money(total(|g| g.cost)), true));
+    }
+    let n = cells.len();
+    for (i, (text, right)) in cells.into_iter().enumerate() {
+        row.col(|ui| {
+            grid(ui, clip, i + 1 == n, true);
+            let layout = if right { Layout::right_to_left(Align::Center) } else { Layout::left_to_right(Align::Center) };
+            ui.with_layout(layout, |ui| {
+                ui.add_space(CELL_PAD);
+                ui.add(egui::Label::new(bold(ui, &text)).selectable(false));
+            });
+        });
+    }
+}
+
+/// The summary's row of the group `k`: its type, its title and its mini-tools, its count, its
+/// total in its column, its mass and its cost; faint while it is hidden. A click on the row,
+/// but on a mini-tool, goes to its block, as its first mini-tool.
+#[allow(clippy::too_many_arguments)]
+fn summary_row(
+    row: &mut egui_extras::TableRow<'_, '_>,
+    cx: &SummaryCx<'_>,
+    k: usize,
+    bottom: bool,
+    clip: egui::Rect,
+    hidden: &mut FastSet<egui::Id>,
+    scroll_to: &mut Option<egui::Id>,
+    actions: &mut Vec<Action>,
+) {
+    let (editor, units) = (cx.editor, cx.units);
+    let g = &cx.groups[k];
+    let key = group_key(g);
+    let shown = !hidden.contains(&key);
+    let ink = |text: String| if shown { egui::RichText::new(text) } else { egui::RichText::new(text).weak() };
+    // Its type's icon in a column of its own (OpenCutList's), its category's
+    // band down its left edge, as its block's; faint while it is hidden.
+    row.col(|ui| {
+        grid(ui, clip, false, bottom);
+        let fade = if shown { 1.0 } else { 0.5 };
+        let cell = ui.max_rect() + ui.visuals().table.cell_margin;
+        crate::kit::widgets::row_band(ui, cell, band(g.category).gamma_multiply(fade));
+        ui.with_layout(Layout::top_down(Align::Center), |ui| {
+            ui.add_space(((ui.available_height() - KIND_SIDE) / 2.0).max(0.0));
+            kind_mark(ui, editor, g, shown);
+        });
+    });
+    row.col(|ui| {
+        grid(ui, clip, false, bottom);
+        summary_title(ui, cx, k, clip, shown, hidden, scroll_to, actions);
+    });
+    let mut cells = vec![g.quantity().to_string()];
+    cells.extend(
+        cx.kinds.iter().map(|(kind, _)| g.total.filter(|t| total_kind(*t) == *kind).map_or(String::new(), |t| total_value(t, units).0)),
+    );
+    if cx.has_mass {
+        cells.push(g.mass.map_or(String::new(), money));
+    }
+    if cx.has_cost {
+        cells.push(g.cost.map_or(String::new(), money));
+    }
+    let n = cells.len();
+    for (i, text) in cells.into_iter().enumerate() {
+        row.col(|ui| {
+            grid(ui, clip, i + 1 == n, bottom);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(CELL_PAD);
+                ui.add(egui::Label::new(ink(text)).selectable(false));
+            });
+        });
+    }
+    // A click on the row, but on a mini-tool: to its block, the default tool.
+    let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
+    if response.clicked() {
+        hidden.remove(&key);
+        *scroll_to = Some(key);
+    }
+}
+
+/// A summary row's title cell, the group `k`'s: its swatch and its title as its block's, at
+/// the cell's right end its mini-tools — to its block (lit while the row is hovered, a click on
+/// it going there too), its material's box, its eye.
+#[allow(clippy::too_many_arguments)]
+fn summary_title(
+    ui: &mut egui::Ui,
+    cx: &SummaryCx<'_>,
+    k: usize,
+    clip: egui::Rect,
+    shown: bool,
+    hidden: &mut FastSet<egui::Id>,
+    scroll_to: &mut Option<egui::Id>,
+    actions: &mut Vec<Action>,
+) {
+    let g = &cx.groups[k];
+    let key = group_key(g);
+    // Its mini-tools at the cell's right end: to its block — lit
+    // while the row is hovered, a click on it going there too —,
+    // its material's box, its eye.
+    let hot = row_hovered(ui, clip);
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        let spacing = ui.spacing().item_spacing.x;
+        ui.spacing_mut().item_spacing.x = MINI_GAP;
+        eye(ui, key, hidden, format!("parts_list_eye:{k}"), Some(false));
+        edit(ui, g, format!("parts_list_edit:{k}"), Some(false), actions);
+        let go = crate::kit::widgets::IconButton::new(crate::kit::icons::ARROW_DOWN, MINI_SIDE, 14.0)
+            .look(crate::kit::widgets::Look::Mini { hot })
+            .show(ui)
+            .tip(t!("parts_list.group.go_tip"));
+        crate::kit::handles::publish(|| format!("parts_list_go:{k}"), go.rect);
+        // A group hidden is shown again: there would be nothing to go to.
+        if go.clicked() {
+            hidden.remove(&key);
+            *scroll_to = Some(key);
+        }
+        ui.add_space(spacing - MINI_GAP);
+        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = spacing;
+            // The bought items' swatch is empty, their titles lined up.
+            swatch(ui, cx.editor, g);
+            // As its block's title: off standard, the dimension in the
+            // warning's colour, its mark after it — its room kept, the
+            // title cut before it rather than over the tools.
+            let off = matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. });
+            let (name, dim) = title(g, cx.units);
+            let job = group_title(ui, &name, dim.as_deref(), off, shown);
+            let room = if off { 14.0 + ui.spacing().item_spacing.x } else { 0.0 };
+            let width = (ui.available_width() - room).max(0.0);
+            let r =
+                ui.allocate_ui(vec2(width, ui.available_height()), |ui| ui.add(egui::Label::new(job).selectable(false).truncate())).inner;
+            crate::kit::handles::publish(|| format!("parts_list_summary:{k}"), r.rect);
+            if off {
+                warning(ui, t!("parts_list.group.off_tip"));
+            }
+        });
+    });
 }
 
 /// A cell's borders, as OpenCutList's tables, rather than striped rows: a line under it but
@@ -1342,7 +1389,6 @@ fn kind_of(editor: &Editor, g: &Group) -> Option<egui::ImageSource<'static>> {
     }
 }
 
-/// The warning mark, `tip` under the pointer.
 /// A row's handle: its component, `:mirrored` after it for its mirrored occurrences' row.
 fn row_handle(r: &Row) -> String {
     if r.mirrored { format!("{}:mirrored", r.component.0) } else { r.component.0.to_string() }
@@ -1356,6 +1402,7 @@ fn mirrored(ui: &mut egui::Ui) {
     }
 }
 
+/// The warning mark, `tip` under the pointer.
 fn warning(ui: &mut egui::Ui, tip: String) {
     let (rect, mark) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
     egui::Image::new(crate::kit::icons::WARNING).tint(ui.visuals().warn_fg_color).paint_at(ui, rect);
@@ -1456,10 +1503,8 @@ fn block_table(
     actions: &mut Vec<Action>,
 ) -> Option<RowKey> {
     let mut lit = None;
-    let gk = group_key(g);
     let columns = columns(g);
-    let clip = ui.clip_rect();
-    let last = columns.len() - 1;
+    let cx = BlockCx { g, gk: group_key(g), handles, block, units, clip: ui.clip_rect(), last: columns.len() - 1 };
     let mut table = TableBuilder::new(ui)
         .id_salt((handles, "block", block.map(|(k, _)| k)))
         .vscroll(false)
@@ -1479,190 +1524,249 @@ fn block_table(
     table
         .header(HEADER_HEIGHT, |mut header| {
             for (i, c) in columns.iter().enumerate() {
-                let c = *c;
                 header.col(|ui| {
-                    grid(ui, clip, i == last, false);
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        // Centred but the name.
-                        if c.numeric() {
-                            centre(ui, &c.header(units));
-                        }
-                        let label = egui::Label::new(egui::RichText::new(c.header(units)).strong()).selectable(false);
-                        let response = ui.add(label);
-                        let name = format!("{c:?}").to_lowercase();
-                        // The group's check box above its rows' (OpenCutList's).
-                        if c == Column::Name
-                            && let (Some(checked), Some((k, _))) = (checked.as_deref_mut(), block)
-                        {
-                            let count = checked.count(gk);
-                            let (icon, tip) = match count {
-                                0 => (crate::kit::icons::CHECK_BOX, t!("parts_list.group_check_tip")),
-                                n if n == g.rows.len() => (crate::kit::icons::CHECK_BOX_CHECKED, t!("parts_list.group_uncheck_tip")),
-                                _ => (crate::kit::icons::CHECK_BOX_MIXED, t!("parts_list.group_uncheck_tip")),
-                            };
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                let r = crate::kit::widgets::IconButton::new(icon, MINI_SIDE, 14.0)
-                                    .look(crate::kit::widgets::Look::Mini { hot: count > 0 })
-                                    .show(ui)
-                                    .tip(tip);
-                                crate::kit::handles::publish(|| format!("{handles}_check:{k}"), r.rect);
-                                if r.clicked() {
-                                    checked.toggle_group(g);
-                                }
-                            });
-                        }
-                        match block {
-                            Some((k, first)) => {
-                                crate::kit::handles::publish(|| format!("{handles}_header:{k}:{name}"), response.rect);
-                                if first {
-                                    crate::kit::handles::publish(|| format!("{handles}_header:{name}"), response.rect);
-                                }
-                            }
-                            None => crate::kit::handles::publish(|| format!("{handles}_header:{name}"), response.rect),
-                        }
-                    });
+                    grid(ui, cx.clip, i == cx.last, false);
+                    block_header(ui, &cx, *c, checked.as_deref_mut());
                 });
             }
         })
         .body(|body| {
             body.rows(ROW_HEIGHT, g.rows.len(), |mut row| {
-                let bottom = row.index() + 1 == g.rows.len();
-                let r = &g.rows[row.index()];
-                // Checked, the selection's fill; lit with the row checked hovered.
-                let on = checked.as_deref().is_some_and(|c| c.has(gk, r.key()));
-                // Checked with others: its box edits them all (decision 0083).
-                let many: Option<Vec<skraft_model::Id>> = match checked.as_deref() {
-                    Some(c) if on && c.count(gk) > 1 => {
-                        let mut ids: Vec<skraft_model::Id> = Vec::new();
-                        for x in g.rows.iter().filter(|x| c.has(gk, x.key())) {
-                            if !ids.contains(&x.component) {
-                                ids.push(x.component);
-                            }
-                        }
-                        (ids.len() > 1).then_some(ids)
-                    }
-                    _ => None,
-                };
-                let edit = || match &many {
-                    Some(ids) => Action::EditComponents(ids.clone()),
-                    None => Action::EditComponent(r.component),
-                };
-                row.set_selected(on);
-                if on && checked.as_deref().is_some_and(|c| c.lit && c.count(gk) > 1) {
-                    row.set_hovered(true);
-                }
-                for (i, c) in columns.iter().enumerate() {
-                    let c = *c;
-                    row.col(|ui| {
-                        grid(ui, clip, i == last, bottom);
-                        // In the list, its letter alone; on a diagram's list, on its colour there,
-                        // as a chip: the colours are the diagram's.
-                        if c == Column::Number && block.is_some() {
-                            let text = c.cell(r, g.cut, units);
-                            ui.centered_and_justified(|ui| ui.add(egui::Label::new(text).selectable(false)));
-                            return;
-                        }
-                        if c == Column::Number {
-                            let (fill, outline) = super::diagram::part_colors(ui, r.number);
-                            let text = c.cell(r, g.cut, units);
-                            let galley = ui.painter().layout_no_wrap(
-                                text,
-                                egui::TextStyle::Body.resolve(ui.style()),
-                                ui.visuals().strong_text_color(),
-                            );
-                            let size = egui::vec2((galley.size().x + 10.0).max(20.0), ROW_HEIGHT - 6.0);
-                            let chip = egui::Rect::from_center_size(ui.max_rect().center(), size);
-                            let p = ui.painter();
-                            p.rect(chip, 3.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
-                            p.galley(chip.center() - galley.size() / 2.0, galley, ui.visuals().strong_text_color());
-                            return;
-                        }
-                        if c == Column::Name {
-                            // Its pencil at the cell's right end, as a group's (its box): lit
-                            // while the row is hovered, a click on it opening the box too.
-                            let hot = row_hovered(ui, clip);
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                // Its check box last, OpenCutList's: a double click checks
-                                // or unchecks the whole group.
-                                if let Some(checked) = checked.as_deref_mut() {
-                                    let (icon, tip) = if on {
-                                        (crate::kit::icons::CHECK_BOX_CHECKED, t!("parts_list.row_uncheck_tip", part = r.name))
-                                    } else {
-                                        (crate::kit::icons::CHECK_BOX, t!("parts_list.row_check_tip", part = r.name))
-                                    };
-                                    let r_check = crate::kit::widgets::IconButton::new(icon, MINI_SIDE, 14.0)
-                                        .look(crate::kit::widgets::Look::Mini { hot: on })
-                                        .show(ui)
-                                        .tip(tip);
-                                    crate::kit::handles::publish(|| format!("{handles}_row_check:{}", row_handle(r)), r_check.rect);
-                                    if r_check.double_clicked() {
-                                        checked.toggle_group(g);
-                                    } else if r_check.clicked() {
-                                        checked.toggle(g, r.key());
-                                    }
-                                }
-                                let tip = match &many {
-                                    Some(ids) => skraft_i18n::tp!("parts_list.row_edit_many_tip", ids.len()),
-                                    None => t!("parts_list.row_edit_tip", part = r.name),
-                                };
-                                let r_edit = crate::kit::widgets::IconButton::new(crate::kit::icons::EDIT, MINI_SIDE, 14.0)
-                                    .look(crate::kit::widgets::Look::Mini { hot })
-                                    .show(ui)
-                                    .tip(format!("{tip}…"));
-                                crate::kit::handles::publish(|| format!("{handles}_row_edit:{}", row_handle(r)), r_edit.rect);
-                                if r_edit.clicked() {
-                                    actions.push(edit());
-                                }
-                                // What it is, at the right end before the actions, a small
-                                // separator between (OpenCutList's): mirrored, and a warning
-                                // in its colour (its axes to check).
-                                if r.mirrored || r.suspect {
-                                    crate::kit::widgets::info_separator(ui);
-                                }
-                                if r.mirrored {
-                                    mirrored(ui);
-                                }
-                                if r.suspect {
-                                    warning(ui, t!("parts_list.suspect_tip"));
-                                }
-                                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                    ui.add(egui::Label::new(&r.name).selectable(false).truncate());
-                                });
-                            });
-                            return;
-                        }
-                        let text = egui::RichText::new(c.cell(r, g.cut, units));
-                        let text = if c.dim().is_some_and(|(_, cut)| cut) { text.strong() } else { text };
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.add_space(CELL_PAD);
-                            ui.add(egui::Label::new(text).selectable(false))
-                        });
-                    });
-                }
-                // A click opens its box, as OpenCutList's (decision 0069): the 3D selection
-                // filters the list, the list selects nothing; checked with others, theirs all.
-                let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
-                crate::kit::handles::publish(|| format!("{handles}_row:{}", row_handle(r)), response.rect);
-                if response.clicked() {
-                    actions.push(edit());
-                }
-                // Hovered: its parts marked in the view, as the navigator's rows.
-                if response.hovered() {
-                    // Checked, with others: theirs too, as OpenCutList's.
-                    let many = checked.as_deref().is_some_and(|c| on && c.count(gk) > 1);
-                    *hovered = Some(if many {
-                        g.rows.iter().filter(|x| checked.as_deref().is_some_and(|c| c.has(gk, x.key()))).flat_map(marks).collect()
-                    } else {
-                        marks(r)
-                    });
-                    if let Some(c) = checked.as_deref_mut() {
-                        c.hot |= many;
-                    }
-                    lit = Some(r.key());
+                if let Some(key) = block_row(&mut row, &cx, &columns, marks, hovered, checked.as_deref_mut(), actions) {
+                    lit = Some(key);
                 }
             });
         });
     lit
+}
+
+/// What a block's table draws with ([`block_table`]): its group and its key, its handles'
+/// prefix, the list's block it is, the units, the list's view (`clip`) and its last column.
+struct BlockCx<'a> {
+    g: &'a Group,
+    gk: egui::Id,
+    handles: &'a str,
+    block: Option<(usize, bool)>,
+    units: &'a Units,
+    clip: egui::Rect,
+    last: usize,
+}
+
+/// A block's header of the column `c`, centred but the name's; the name's, in the list,
+/// with the group's check box above its rows' (OpenCutList's). Its handles numbered by the
+/// block, the first block's also without.
+fn block_header(ui: &mut egui::Ui, cx: &BlockCx<'_>, c: Column, checked: Option<&mut Checked>) {
+    let (g, handles, block, units) = (cx.g, cx.handles, cx.block, cx.units);
+    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+        // Centred but the name.
+        if c.numeric() {
+            centre(ui, &c.header(units));
+        }
+        let label = egui::Label::new(egui::RichText::new(c.header(units)).strong()).selectable(false);
+        let response = ui.add(label);
+        let name = format!("{c:?}").to_lowercase();
+        // The group's check box above its rows' (OpenCutList's).
+        if c == Column::Name
+            && let (Some(checked), Some((k, _))) = (checked, block)
+        {
+            let count = checked.count(cx.gk);
+            let (icon, tip) = match count {
+                0 => (crate::kit::icons::CHECK_BOX, t!("parts_list.group_check_tip")),
+                n if n == g.rows.len() => (crate::kit::icons::CHECK_BOX_CHECKED, t!("parts_list.group_uncheck_tip")),
+                _ => (crate::kit::icons::CHECK_BOX_MIXED, t!("parts_list.group_uncheck_tip")),
+            };
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let r = crate::kit::widgets::IconButton::new(icon, MINI_SIDE, 14.0)
+                    .look(crate::kit::widgets::Look::Mini { hot: count > 0 })
+                    .show(ui)
+                    .tip(tip);
+                crate::kit::handles::publish(|| format!("{handles}_check:{k}"), r.rect);
+                if r.clicked() {
+                    checked.toggle_group(g);
+                }
+            });
+        }
+        match block {
+            Some((k, first)) => {
+                crate::kit::handles::publish(|| format!("{handles}_header:{k}:{name}"), response.rect);
+                if first {
+                    crate::kit::handles::publish(|| format!("{handles}_header:{name}"), response.rect);
+                }
+            }
+            None => crate::kit::handles::publish(|| format!("{handles}_header:{name}"), response.rect),
+        }
+    });
+}
+
+/// A block's row: its cells under `columns`, checked with the selection's fill; a click opens
+/// its box, hovered it marks its parts in the view. The key of the row when hovered.
+fn block_row(
+    row: &mut egui_extras::TableRow<'_, '_>,
+    cx: &BlockCx<'_>,
+    columns: &[Column],
+    marks: &dyn Fn(&Row) -> Vec<EntityPath>,
+    hovered: &mut Option<Vec<EntityPath>>,
+    mut checked: Option<&mut Checked>,
+    actions: &mut Vec<Action>,
+) -> Option<RowKey> {
+    let (g, gk, units, clip) = (cx.g, cx.gk, cx.units, cx.clip);
+    let bottom = row.index() + 1 == g.rows.len();
+    let r = &g.rows[row.index()];
+    // Checked, the selection's fill; lit with the row checked hovered.
+    let on = checked.as_deref().is_some_and(|c| c.has(gk, r.key()));
+    // Checked with others: its box edits them all (decision 0083).
+    let many = checked.as_deref().filter(|_| on).and_then(|c| checked_components(g, gk, c));
+    row.set_selected(on);
+    if on && checked.as_deref().is_some_and(|c| c.lit && c.count(gk) > 1) {
+        row.set_hovered(true);
+    }
+    for (i, c) in columns.iter().enumerate() {
+        let c = *c;
+        row.col(|ui| {
+            grid(ui, clip, i == cx.last, bottom);
+            match c {
+                // In the list, its letter alone; on a diagram's list, on its colour there,
+                // as a chip: the colours are the diagram's.
+                Column::Number if cx.block.is_some() => {
+                    let text = c.cell(r, g.cut, units);
+                    ui.centered_and_justified(|ui| ui.add(egui::Label::new(text).selectable(false)));
+                }
+                Column::Number => number_chip(ui, r, c.cell(r, g.cut, units)),
+                Column::Name => name_cell(ui, cx, r, on, many.as_deref(), checked.as_deref_mut(), actions),
+                _ => {
+                    let text = egui::RichText::new(c.cell(r, g.cut, units));
+                    let text = if c.dim().is_some_and(|(_, cut)| cut) { text.strong() } else { text };
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.add_space(CELL_PAD);
+                        ui.add(egui::Label::new(text).selectable(false))
+                    });
+                }
+            }
+        });
+    }
+    // A click opens its box, as OpenCutList's (decision 0069): the 3D selection
+    // filters the list, the list selects nothing; checked with others, theirs all.
+    let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
+    crate::kit::handles::publish(|| format!("{}_row:{}", cx.handles, row_handle(r)), response.rect);
+    if response.clicked() {
+        actions.push(edit_action(r, many.as_deref()));
+    }
+    // Hovered: its parts marked in the view, as the navigator's rows.
+    if !response.hovered() {
+        return None;
+    }
+    // Checked, with others: theirs too, as OpenCutList's.
+    let many = checked.as_deref().is_some_and(|c| on && c.count(gk) > 1);
+    *hovered = Some(if many {
+        g.rows.iter().filter(|x| checked.as_deref().is_some_and(|c| c.has(gk, x.key()))).flat_map(marks).collect()
+    } else {
+        marks(r)
+    });
+    if let Some(c) = checked {
+        c.hot |= many;
+    }
+    Some(r.key())
+}
+
+/// The components of the rows of `g` (its key `gk`) `checked`, each once in their order, when
+/// more than one: what a checked row's box edits (decision 0083).
+fn checked_components(g: &Group, gk: egui::Id, checked: &Checked) -> Option<Vec<skraft_model::Id>> {
+    if checked.count(gk) <= 1 {
+        return None;
+    }
+    let mut ids: Vec<skraft_model::Id> = Vec::new();
+    for x in g.rows.iter().filter(|x| checked.has(gk, x.key())) {
+        if !ids.contains(&x.component) {
+            ids.push(x.component);
+        }
+    }
+    (ids.len() > 1).then_some(ids)
+}
+
+/// What a click on the row `r` or its pencil does: open its component's box, or the box of
+/// `many` (the components checked with it).
+fn edit_action(r: &Row, many: Option<&[skraft_model::Id]>) -> Action {
+    match many {
+        Some(ids) => Action::EditComponents(ids.to_vec()),
+        None => Action::EditComponent(r.component),
+    }
+}
+
+/// A row's letter `text` on a diagram's list, on its part's colour there, as a chip.
+fn number_chip(ui: &mut egui::Ui, r: &Row, text: String) {
+    let (fill, outline) = super::diagram::part_colors(ui, r.number);
+    let galley = ui.painter().layout_no_wrap(text, egui::TextStyle::Body.resolve(ui.style()), ui.visuals().strong_text_color());
+    let size = egui::vec2((galley.size().x + 10.0).max(20.0), ROW_HEIGHT - 6.0);
+    let chip = egui::Rect::from_center_size(ui.max_rect().center(), size);
+    let p = ui.painter();
+    p.rect(chip, 3.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
+    p.galley(chip.center() - galley.size() / 2.0, galley, ui.visuals().strong_text_color());
+}
+
+/// A row's name cell: its name, then at its right end what it is (mirrored, a warning: its
+/// axes to check), its pencil — lit while the row is hovered, a click on it opening the box
+/// too — and, in the list, its check box (`on`: checked).
+fn name_cell(
+    ui: &mut egui::Ui,
+    cx: &BlockCx<'_>,
+    r: &Row,
+    on: bool,
+    many: Option<&[skraft_model::Id]>,
+    checked: Option<&mut Checked>,
+    actions: &mut Vec<Action>,
+) {
+    let handles = cx.handles;
+    // Its pencil at the cell's right end, as a group's (its box): lit
+    // while the row is hovered, a click on it opening the box too.
+    let hot = row_hovered(ui, cx.clip);
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        // Its check box last, OpenCutList's: a double click checks
+        // or unchecks the whole group.
+        if let Some(checked) = checked {
+            let (icon, tip) = if on {
+                (crate::kit::icons::CHECK_BOX_CHECKED, t!("parts_list.row_uncheck_tip", part = r.name))
+            } else {
+                (crate::kit::icons::CHECK_BOX, t!("parts_list.row_check_tip", part = r.name))
+            };
+            let r_check = crate::kit::widgets::IconButton::new(icon, MINI_SIDE, 14.0)
+                .look(crate::kit::widgets::Look::Mini { hot: on })
+                .show(ui)
+                .tip(tip);
+            crate::kit::handles::publish(|| format!("{handles}_row_check:{}", row_handle(r)), r_check.rect);
+            if r_check.double_clicked() {
+                checked.toggle_group(cx.g);
+            } else if r_check.clicked() {
+                checked.toggle(cx.g, r.key());
+            }
+        }
+        let tip = match many {
+            Some(ids) => skraft_i18n::tp!("parts_list.row_edit_many_tip", ids.len()),
+            None => t!("parts_list.row_edit_tip", part = r.name),
+        };
+        let r_edit = crate::kit::widgets::IconButton::new(crate::kit::icons::EDIT, MINI_SIDE, 14.0)
+            .look(crate::kit::widgets::Look::Mini { hot })
+            .show(ui)
+            .tip(format!("{tip}…"));
+        crate::kit::handles::publish(|| format!("{handles}_row_edit:{}", row_handle(r)), r_edit.rect);
+        if r_edit.clicked() {
+            actions.push(edit_action(r, many));
+        }
+        // What it is, at the right end before the actions, a small
+        // separator between (OpenCutList's): mirrored, and a warning
+        // in its colour (its axes to check).
+        if r.mirrored || r.suspect {
+            crate::kit::widgets::info_separator(ui);
+        }
+        if r.mirrored {
+            mirrored(ui);
+        }
+        if r.suspect {
+            warning(ui, t!("parts_list.suspect_tip"));
+        }
+        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+            ui.add(egui::Label::new(&r.name).selectable(false).truncate());
+        });
+    });
 }
 
 #[cfg(test)]

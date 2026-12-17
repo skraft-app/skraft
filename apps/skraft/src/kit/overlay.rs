@@ -6,7 +6,7 @@
 
 use skraft_theme::Theme;
 
-use crate::workspaces::common::viewport::color;
+use crate::kit::style::color;
 
 /// A dash pattern, in points.
 #[derive(Clone, Copy, Debug, PartialEq)]

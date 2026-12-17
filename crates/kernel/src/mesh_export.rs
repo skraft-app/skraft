@@ -42,57 +42,11 @@ pub(crate) mod write {
     use glam::{DAffine3, DVec3};
 
     use super::{MeshExport, MeshFormat};
-    use crate::export::PaintKey;
-    use crate::{Error, ExportBody, ExportProduct, Facets, Paint, Result, Solid};
+    use crate::export::{PaintKey, Triangles, triangles};
+    use crate::{Error, ExportBody, ExportProduct, Paint, Result, Solid};
 
     fn err(message: impl Into<String>) -> Error {
         Error::Kernel { call: "mesh export".into(), message: message.into() }
-    }
-
-    /// A body's closed triangles (mm): welded vertices, each triangle turning outwards by the
-    /// right hand, and the record face it comes from.
-    #[derive(Debug, Default)]
-    pub(crate) struct Triangles {
-        pub vertices: Vec<DVec3>,
-        pub triangles: Vec<[u32; 3]>,
-        pub faces: Vec<u32>,
-    }
-
-    /// `solid` meshed at `facets`, its facets' corners welded (to a nanometre), degenerate
-    /// triangles left out; mirrored across its YZ plane (x → −x, the triangles turned back)
-    /// when `mirrored`.
-    pub(crate) fn triangles(solid: &Solid, facets: Facets, mirrored: bool) -> Result<Triangles> {
-        let record = solid.record();
-        if record.faces.is_empty() {
-            return Ok(Triangles::default());
-        }
-        let size = solid.vertex_bounds().map(|(lo, hi)| (hi - lo).length()).filter(|s| *s > 1e-6).unwrap_or(100.0);
-        let tess = crate::engine::guarded("mesh", || {
-            let (plan, _) = solidcore_tess::plan(record, &facets.tolerance(), size).map_err(|e| Error::Mesh(e.to_string()))?;
-            Ok(plan.evaluate().0)
-        })?;
-        let mut weld: HashMap<[i64; 3], u32> = HashMap::new();
-        let mut out = Triangles::default();
-        let ids: Vec<u32> = tess
-            .positions
-            .iter()
-            .map(|p| {
-                let key = [p.x, p.y, p.z].map(|c| (c * 1e6).round() as i64);
-                *weld.entry(key).or_insert_with(|| {
-                    let x = if mirrored { -p.x } else { p.x };
-                    out.vertices.push(DVec3::new(x, p.y, p.z));
-                    (out.vertices.len() - 1) as u32
-                })
-            })
-            .collect();
-        for (t, f) in tess.triangles.iter().zip(&tess.tri_face) {
-            let [a, b, c] = t.map(|i| ids[i as usize]);
-            if a != b && b != c && a != c {
-                out.triangles.push(if mirrored { [a, c, b] } else { [a, b, c] });
-                out.faces.push(*f);
-            }
-        }
-        Ok(out)
     }
 
     /// Every body `products[i]` places, at its placement in the file (`t`, from the top).
@@ -406,7 +360,7 @@ mod tests {
     #[test]
     fn facets_follow_the_choice() {
         let cyl = crate::Primitive::Cylinder { origin: DVec3::ZERO, radius: 20.0, height: 10.0 }.build().unwrap();
-        let count = |f| write::triangles(&cyl, f, false).unwrap().triangles.len();
+        let count = |f| crate::export::triangles(&cyl, f, false).unwrap().triangles.len();
         let (c, n, f) = (count(Facets::Coarse), count(Facets::Normal), count(Facets::Fine));
         assert!(c < n && n < f, "{c} {n} {f}");
     }

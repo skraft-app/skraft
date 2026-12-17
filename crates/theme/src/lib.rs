@@ -536,7 +536,12 @@ fn oklch(l: f32, c: f32, h: f32) -> Rgba {
 
 /// An sRGB byte, to linear.
 pub fn linear(c: u8) -> f32 {
-    let c = c as f32 / 255.0;
+    srgb_to_linear(c as f32 / 255.0)
+}
+
+/// An sRGB value (0–1), to linear: the exact piecewise curve, the one the GPU decodes an
+/// `…Srgb` texture with.
+pub fn srgb_to_linear(c: f32) -> f32 {
     if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
 }
 

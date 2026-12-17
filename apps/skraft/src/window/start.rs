@@ -6,18 +6,19 @@
 use std::collections::HashMap;
 #[cfg(not(target_arch = "wasm32"))]
 use std::sync::mpsc;
-use std::time::SystemTime;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::{Duration, Instant};
 
 use skraft_i18n::t;
 use skraft_theme::Theme;
+use web_time::SystemTime;
 
 use crate::commands::{self, Action};
 use crate::docs::file_name;
 use crate::kit::icons;
 use crate::kit::style::Tip;
 use crate::kit::widgets::{IconButton, LabelButton};
+use crate::system::dates::{self, days};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::system::images::{Decoder, Size};
 
@@ -220,8 +221,7 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
         painter.galley(area.min + egui::vec2(0.0, heading), none, weak);
         return;
     }
-    let [r, g, b, _] = theme.ui.view;
-    let view = egui::Color32::from(egui::Rgba::from_rgb(r, g, b));
+    let view = crate::kit::style::color(theme.ui.view);
     let today = days(SystemTime::now());
     for (k, path) in recent.iter().enumerate() {
         let (row, column) = (k / columns, k % columns);
@@ -282,10 +282,7 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
             Some(Some(t)) => match today - days(t) {
                 0 => t!("start.today"),
                 1 => t!("start.yesterday"),
-                _ => {
-                    let (y, m, d) = crate::system::dates::civil_from_days(days(t));
-                    format!("{d:02}/{m:02}/{y}")
-                }
+                _ => dates::format(days(t)),
             },
         };
         let when = painter.layout_no_wrap(when, egui::FontId::proportional(12.0), weak);
@@ -305,11 +302,6 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
             }
         }
     }
-}
-
-/// The days from 1970-01-01 to `t` (UTC).
-fn days(t: SystemTime) -> i64 {
-    t.duration_since(std::time::UNIX_EPOCH).map_or(0, |d| (d.as_secs() / 86_400) as i64)
 }
 
 /// New, Open and Import, the first standing out: on one line, or stacked when the line does

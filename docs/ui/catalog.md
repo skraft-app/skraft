@@ -62,10 +62,11 @@ group of the [parts list](parts-list.md) and of its cutting diagram's title bar;
 
 - **A draft, one step**: the box edits a copy of the document (its components shared), each
   field's operation applied to it as typed, a run on the same values of the item kept as one
-  (`Dialog::apply`). « Valider » applies them all to the document in one `Operation::Batch`, one
-  undo; « Annuler », Esc, nothing. The look shows in the box, not in the view, until validated.
-  A texture picked while it is open goes to the draft (`texture_read`). **Why:** a dozen steps
-  in the history for one edit, and nothing to give up, when each field applied at once.
+  (`Dialog::apply`, on the `DraftOps` a component's box shares, `dialogs/draft.rs`). « Valider »
+  applies them all to the document in one `Operation::Batch`, one undo; « Annuler », Esc,
+  nothing. The look shows in the box, not in the view, until validated. A texture picked while
+  it is open goes to the draft (`texture_read`). **Why:** a dozen steps in the history for one
+  edit, and nothing to give up, when each field applied at once.
 - **A new item is made in it**: « + » opens it on a draft that starts by its `AddMaterial` (its
   family's first type, the next free name, a wood's colour, `NEW_COLOR`), its id the one the
   document will give; « Créer » makes it, « Annuler » nothing. **Why:** a material made with a

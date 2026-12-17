@@ -22,15 +22,23 @@ pub struct PolyFace {
     pub loops: Vec<Vec<u32>>,
 }
 
-/// Twice the area vector of the polygon `ids` (Newell): normal to it, by the right hand.
-fn newell(vertices: &[DVec3], ids: &[u32]) -> DVec3 {
-    let p = |i: u32| vertices.get(i as usize).copied().unwrap_or(DVec3::ZERO);
+/// Twice the area vector of the closed loop through `points` (Newell): normal to it, by the
+/// right hand; zero for fewer than three points.
+pub(crate) fn newell(points: impl IntoIterator<Item = DVec3>) -> DVec3 {
+    let mut points = points.into_iter();
+    let Some(first) = points.next() else { return DVec3::ZERO };
     let mut n = DVec3::ZERO;
-    for (k, &a) in ids.iter().enumerate() {
-        let (a, b) = (p(a), p(ids[(k + 1) % ids.len()]));
+    let mut a = first;
+    for b in points.chain(std::iter::once(first)) {
         n += DVec3::new((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y));
+        a = b;
     }
     n
+}
+
+/// The points of the loop `ids` among `vertices`, an index out of range read as the origin.
+fn loop_points<'a>(vertices: &'a [DVec3], ids: &'a [u32]) -> impl Iterator<Item = DVec3> + 'a {
+    ids.iter().map(|&i| vertices.get(i as usize).copied().unwrap_or(DVec3::ZERO))
 }
 
 /// A loop without the edges it runs both ways: SketchUp keeps an edge drawn on a face that does
@@ -91,14 +99,17 @@ impl Polyhedron {
                 parts.extend(untangled);
             }
             if parts.len() > f.loops.len()
-                && let Some(largest) = (0..parts.len())
-                    .max_by(|&a, &b| newell(&self.vertices, &parts[a]).length().total_cmp(&newell(&self.vertices, &parts[b]).length()))
+                && let Some(largest) = (0..parts.len()).max_by(|&a, &b| {
+                    newell(loop_points(&self.vertices, &parts[a]))
+                        .length()
+                        .total_cmp(&newell(loop_points(&self.vertices, &parts[b])).length())
+                })
             {
                 parts.swap(0, largest);
             }
             let mut loops = Vec::with_capacity(parts.len());
             for (k, mut l) in parts.into_iter().enumerate() {
-                let along = newell(&self.vertices, &l).dot(f.normal);
+                let along = newell(loop_points(&self.vertices, &l)).dot(f.normal);
                 if (k == 0) == (along < 0.0) {
                     l.reverse();
                 }
@@ -145,7 +156,7 @@ impl Polyhedron {
         let mut flip: Vec<Option<bool>> = vec![None; faces.len()];
         let mut volume_total = 0.0;
         let area_dot = |f: &PolyFace| {
-            let area: DVec3 = f.loops.iter().map(|l| newell(&self.vertices, l)).sum::<DVec3>() * 0.5;
+            let area: DVec3 = f.loops.iter().map(|l| newell(loop_points(&self.vertices, l))).sum::<DVec3>() * 0.5;
             area.dot(self.vertices[f.loops[0][0] as usize])
         };
         for start in 0..faces.len() {
@@ -205,7 +216,8 @@ mod build {
     use solidcore_record::step::p21::{Entity, Exchange, Param, Record};
     use solidcore_step::topology;
 
-    use super::{Polyhedron, newell};
+    use super::{Polyhedron, loop_points, newell};
+    use crate::disjoint::DisjointSets;
     use crate::{Error, Result, Solid};
 
     fn err(message: impl Into<String>) -> Error {
@@ -267,7 +279,7 @@ mod build {
             for (fi, f) in self.faces.iter().enumerate() {
                 let outer = &f.loops[0];
                 let o = self.vertices[outer[0] as usize];
-                let z = newell(&self.vertices, outer).normalize_or_zero();
+                let z = newell(loop_points(&self.vertices, outer)).normalize_or_zero();
                 // X along the first edge not along Z, made square to it.
                 let dx = outer
                     .iter()
@@ -321,14 +333,7 @@ mod build {
             }
             // One shell per set of faces joined by edges (a SketchUp definition may hold two
             // separate boxes): each its own lump.
-            let mut parent: Vec<usize> = (0..face_ids.len()).collect();
-            fn find(parent: &mut [usize], mut i: usize) -> usize {
-                while parent[i] != i {
-                    parent[i] = parent[parent[i]];
-                    i = parent[i];
-                }
-                i
-            }
+            let mut sets = DisjointSets::new(face_ids.len());
             let mut first_face: HashMap<(u32, u32), usize> = HashMap::new();
             for (fi, used) in face_edges.iter().enumerate() {
                 for key in used {
@@ -336,24 +341,16 @@ mod build {
                         None => {
                             first_face.insert(*key, fi);
                         }
-                        Some(&other) => {
-                            let (a, b) = (find(&mut parent, fi), find(&mut parent, other));
-                            parent[a] = b;
-                        }
+                        Some(&other) => sets.union(fi, other),
                     }
                 }
             }
-            let mut shell_of: HashMap<usize, usize> = HashMap::new();
-            let mut shells: Vec<Vec<u64>> = Vec::new();
-            for (fi, &face) in face_ids.iter().enumerate() {
-                let root = find(&mut parent, fi);
-                let s = *shell_of.entry(root).or_insert_with(|| {
-                    shells.push(Vec::new());
-                    shells.len() - 1
-                });
-                shells[s].push(face);
-            }
-            let shells: Vec<u64> = shells.into_iter().map(|faces| x.add("CLOSED_SHELL", vec![label(), refs(faces)])).collect();
+            let shells: Vec<u64> = sets
+                .groups()
+                .into_iter()
+                .map(|faces| faces.into_iter().map(|fi| face_ids[fi]).collect::<Vec<u64>>())
+                .map(|faces| x.add("CLOSED_SHELL", vec![label(), refs(faces)]))
+                .collect();
             // One shell: a solid; several: a model of closed shells, read as one body of lumps.
             let body = match shells.as_slice() {
                 [one] => x.add("MANIFOLD_SOLID_BREP", vec![label(), Param::Ref(*one)]),

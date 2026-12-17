@@ -144,7 +144,7 @@ pub enum Task {
     /// [`Output::MeshFile`].
     ExportMesh { export: Box<crate::MeshExport> },
     /// Panics with `message`, on purpose: tests how a kernel crash is recovered from (the
-    /// app's Débogage menu). Natively the panic is caught: an error. In the web
+    /// app's Debug menu). Natively the panic is caught: an error. In the web
     /// worker it aborts the wasm: the worker is replaced.
     Panic { message: String },
 }

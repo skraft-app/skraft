@@ -6,20 +6,53 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use serde_json::{Value, json};
-use skraft_control::{Answer, Call, Outcome};
+use skraft_control::{Call, Outcome};
+use skraft_guide_files::CLIP_DENSITY;
 
 use crate::clip::{BUDGET, Frame, encode};
 use crate::frame::{Cursor, Rect, draw_cursor, framed};
+use crate::scenario::{json_of, png_of};
 use crate::{Mark, Pointer, Target, UiShot};
 
-/// A clip's density, pixels per point: half the images', the clips staying light.
-const CLIP_DENSITY: f32 = 1.0;
 /// Room around a clip's `fit` (points): [`frame`]'s margin, the grips drawn past the box.
 const FIT_MARGIN: f32 = 10.0;
 
 /// The guide's images' size in pixels: whatever the screen and the window, the same images;
 /// twice what a page shows them at, sharp on a dense screen.
 pub const SHOT_SIZE: [u32; 2] = [1600, 1000];
+
+/// `attempt` tried again, 2 s at most, while it fails on a handle not drawn (`no_handle`): a
+/// region being laid out again (the ribbon after a change of tool) may lack it for a frame or two.
+fn retry_on_no_handle<T, E>(no_handle: impl Fn(&E) -> bool, mut attempt: impl FnMut() -> Result<T, E>) -> Result<T, E> {
+    let mut tries = 0;
+    loop {
+        match attempt() {
+            Err(e) if no_handle(&e) && tries < 10 => {
+                tries += 1;
+                std::thread::sleep(Duration::from_millis(200));
+            }
+            done => return done,
+        }
+    }
+}
+
+/// The viewport's top left corner in the window (points), from a `ui.handles` answer.
+fn viewport_origin(listed: &Value) -> Result<[f64; 2], String> {
+    let viewport = listed["handles"].as_array().and_then(|h| h.iter().find(|h| h["name"] == "viewport")).ok_or("no viewport drawn")?;
+    Ok([viewport["min"][0].as_f64().unwrap_or(0.0), viewport["min"][1].as_f64().unwrap_or(0.0)])
+}
+
+/// The `min` and `max` corners of a rect an answer holds (a handle's, the view's free area).
+fn rect_of(v: &Value) -> Option<[[f64; 2]; 2]> {
+    let at = |k: &str, i: usize| v[k][i].as_f64();
+    Some([[at("min", 0)?, at("min", 1)?], [at("max", 0)?, at("max", 1)?]])
+}
+
+/// A rect from `origin`, in the window's points.
+fn window_rect([min, max]: [[f64; 2]; 2], origin: [f64; 2]) -> Rect {
+    let at = |p: [f64; 2], i: usize| (p[i] + origin[i]) as f32;
+    Rect { min: [at(min, 0), at(min, 1)], max: [at(max, 0), at(max, 1)] }
+}
 
 /// The app listening on `port`, with `token`.
 pub struct App {
@@ -46,12 +79,17 @@ impl App {
         Ok(app)
     }
 
+    /// Calls `method` with `params` on the app, as the guide.
+    fn ask(&self, method: &str, params: Value) -> Outcome {
+        skraft_control::server::call(self.port, &self.token, &Call::new(method, params).from_client(Some("guide".into())))
+    }
+
     fn png(&self, method: &str, params: Value) -> Result<Vec<u8>, String> {
-        match skraft_control::server::call(self.port, &self.token, &Call::new(method, params).from_client(Some("guide".into()))) {
-            Ok(Answer::Png(png)) => Ok(png),
-            Ok(Answer::Json(v)) => Err(format!("{method}: JSON, not an image: {v}")),
-            Err(e) => Err(format!("{method}: {}", e.message())),
-        }
+        png_of(method, self.ask(method, params))
+    }
+
+    fn json(&self, method: &str, params: Value) -> Result<Value, String> {
+        json_of(method, self.ask(method, params))
     }
 
     /// The image `ui` asks for: the window framed on its region ([`framed`]), at `density`, the
@@ -66,14 +104,8 @@ impl App {
         let view = match ui.around.iter().any(|a| a == "view") {
             true => {
                 let camera = self.json("view.camera", Value::Null)?;
-                let viewport = handles.iter().find(|h| h["name"] == "viewport").ok_or("no viewport drawn")?;
-                let origin = [viewport["min"][0].as_f64().unwrap_or(0.0), viewport["min"][1].as_f64().unwrap_or(0.0)];
-                let free = &camera["free_area"];
-                let at = |k: &str, i: usize| free[k][i].as_f64().map(|v| (v + origin[i]) as f32);
-                Some(Rect {
-                    min: [at("min", 0).ok_or("no free area")?, at("min", 1).ok_or("no free area")?],
-                    max: [at("max", 0).ok_or("no free area")?, at("max", 1).ok_or("no free area")?],
-                })
+                let origin = viewport_origin(&listed)?;
+                Some(window_rect(rect_of(&camera["free_area"]).ok_or("no free area")?, origin))
             }
             false => None,
         };
@@ -86,8 +118,7 @@ impl App {
                 return fit;
             }
             let h = handles.iter().find(|h| h["name"] == name)?;
-            let at = |k: &str, i: usize| h[k][i].as_f64().map(|v| v as f32);
-            Some(Rect { min: [at("min", 0)?, at("min", 1)?], max: [at("max", 0)?, at("max", 1)?] })
+            rect_of(h).map(|r| window_rect(r, [0.0; 2]))
         };
         framed(&window, ppp, ui, find, density)
     }
@@ -95,9 +126,7 @@ impl App {
     /// Where `pointer` is in the window's points: its viewport pixel from the viewport's top left
     /// corner; none behind the eye.
     fn pointer_at(&self, pointer: &Pointer) -> Result<Option<[f32; 2]>, String> {
-        let listed = self.json("ui.handles", json!({ "prefix": "viewport" }))?;
-        let viewport = listed["handles"].as_array().and_then(|h| h.iter().find(|h| h["name"] == "viewport")).ok_or("no viewport drawn")?;
-        let origin = [viewport["min"][0].as_f64().unwrap_or(0.0), viewport["min"][1].as_f64().unwrap_or(0.0)];
+        let origin = viewport_origin(&self.json("ui.handles", json!({ "prefix": "viewport" }))?)?;
         let px = match pointer {
             Pointer::Px(px) => Some(*px),
             Pointer::At(at, offset) => {
@@ -113,24 +142,7 @@ impl App {
     /// [`Self::ui_image`], tried again 2 s at most while a handle is not drawn: a region being laid
     /// out again (the ribbon after a change of tool) may lack it for a frame or two.
     fn ui_image_retried(&self, ui: &UiShot, density: f32, fit: Option<Rect>) -> Result<(image::RgbaImage, Rect), String> {
-        let mut tries = 0;
-        loop {
-            match self.ui_image(ui, density, fit) {
-                Err(e) if e.starts_with("no handle") && tries < 10 => {
-                    tries += 1;
-                    std::thread::sleep(Duration::from_millis(200));
-                }
-                done => return done,
-            }
-        }
-    }
-
-    fn json(&self, method: &str, params: Value) -> Result<Value, String> {
-        match skraft_control::server::call(self.port, &self.token, &Call::new(method, params).from_client(Some("guide".into()))) {
-            Ok(Answer::Json(v)) => Ok(v),
-            Ok(Answer::Png(_)) => Err(format!("{method}: an image, not JSON")),
-            Err(e) => Err(format!("{method}: {}", e.message())),
-        }
+        retry_on_no_handle(|e: &String| e.starts_with("no handle"), || self.ui_image(ui, density, fit))
     }
 
     /// The window's rect (points) of the box of `points` as the camera shows it, its eight
@@ -145,10 +157,8 @@ impl App {
             })
             .collect();
         let projected = self.json("view.project", json!({ "points": corners }))?;
-        let listed = self.json("ui.handles", json!({ "prefix": "viewport" }))?;
-        let viewport = listed["handles"].as_array().and_then(|h| h.iter().find(|h| h["name"] == "viewport")).ok_or("no viewport drawn")?;
-        let origin = [viewport["min"][0].as_f64().unwrap_or(0.0), viewport["min"][1].as_f64().unwrap_or(0.0)];
-        let free = &self.json("view.camera", Value::Null)?["free_area"];
+        let origin = viewport_origin(&self.json("ui.handles", json!({ "prefix": "viewport" }))?)?;
+        let camera = self.json("view.camera", Value::Null)?;
         let (mut min, mut max) = ([f64::MAX; 2], [f64::MIN; 2]);
         for p in projected["points"].as_array().ok_or("view.project: no points")? {
             let px: [f64; 2] = serde_json::from_value(p["px"].clone()).map_err(|_| "fit: a point behind the eye")?;
@@ -157,8 +167,7 @@ impl App {
                 max[i] = max[i].max(px[i]);
             }
         }
-        let at = |k: &str, i: usize| free[k][i].as_f64().ok_or("no free area");
-        let (fmin, fmax) = ([at("min", 0)?, at("min", 1)?], [at("max", 0)?, at("max", 1)?]);
+        let [fmin, fmax] = rect_of(&camera["free_area"]).ok_or("no free area")?;
         // Inside the free part, the margin included.
         let m = f64::from(FIT_MARGIN);
         let rect = |i: usize| ((min[i] - m).max(fmin[i]) + m + origin[i], (max[i] + m).min(fmax[i]) - m + origin[i]);
@@ -200,17 +209,11 @@ impl App {
 impl Target for App {
     fn call(&mut self, call: &Call) -> Outcome {
         // A widget shown by the step before (an item's entity info after its tile's click) may
-        // lack its handle for a frame or two: tried again, 2 s at most, as the shots.
-        let mut tries = 0;
-        loop {
-            match skraft_control::server::call(self.port, &self.token, call) {
-                Err(skraft_control::Error::Failed(e)) if call.method.starts_with("ui.") && e.starts_with("no handle") && tries < 10 => {
-                    tries += 1;
-                    std::thread::sleep(Duration::from_millis(200));
-                }
-                done => return done,
-            }
-        }
+        // lack its handle for a frame or two: tried again, as the shots.
+        let no_handle = |e: &skraft_control::Error| {
+            call.method.starts_with("ui.") && matches!(e, skraft_control::Error::Failed(e) if e.starts_with("no handle"))
+        };
+        retry_on_no_handle(no_handle, || skraft_control::server::call(self.port, &self.token, call))
     }
 
     fn windowed(&self) -> bool {
@@ -237,9 +240,7 @@ impl Target for App {
             }
             Some(ui) => {
                 let (image, _) = self.ui_image_retried(ui, crate::frame::DENSITY, None)?;
-                let mut bytes = Vec::new();
-                image.write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).map_err(|e| e.to_string())?;
-                bytes
+                crate::frame::png(&image)?
             }
         };
         std::fs::create_dir_all(&self.out).map_err(|e| format!("{}: {e}", self.out.display()))?;

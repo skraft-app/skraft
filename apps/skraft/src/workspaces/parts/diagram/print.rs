@@ -11,17 +11,8 @@ use skraft_i18n::{t, tp};
 use skraft_packing::Reason;
 
 use super::draw::{self, Frame, Look, mm};
-use super::{Bins, Ctx, Lit, Summary, alike, bin_group, bin_name, copies, dim, percent};
-use crate::kit::paper::{self, Canvas, Edges, Inks, Mark, PdfDocument, Run, Table, TableCell, Title};
-
-/// The pages' heading.
-pub struct Heading {
-    pub title: String,
-    pub document: String,
-    pub date: String,
-    /// The document's unit (« Millimètres »).
-    pub unit: String,
-}
+use super::{Bins, Ctx, Diagram, Lit, Summary, bin_group, bin_name, dim, percent};
+use crate::kit::paper::{self, Canvas, Edges, Heading, Inks, Run, Table, TableCell, Title};
 
 /// The room around a layout's drawing in its cell; a bar's height on paper.
 const PAD: f32 = 8.0;
@@ -40,19 +31,24 @@ enum Item {
     Layout(usize),
 }
 
-/// `bins` laid out on pages `page` large (points), drawn as a PDF.
-pub fn pdf(egui_ctx: &egui::Context, bins: &dyn Bins, ctx: &Ctx, heading: &Heading, page: Vec2, colours: bool) -> Result<Vec<u8>, String> {
+/// `diagram`'s bins laid out on pages `page` large (points), drawn as a PDF.
+pub fn pdf(
+    egui_ctx: &egui::Context,
+    diagram: &mut Diagram,
+    ctx: &Ctx,
+    heading: &Heading,
+    page: Vec2,
+    colours: bool,
+) -> Result<Vec<u8>, String> {
     let look = Look::paper(colours);
-    let summary = Summary::of(bins, ctx);
-    let sets = alike((0..bins.count()).map(|k| bins.signature(k)));
-    let copy = copies((0..bins.count()).map(|k| bins.items(k).into_iter()));
+    let (bins, sets, copy, summary) = diagram.parts(ctx);
     let measure = egui::Painter::new(egui_ctx.clone(), egui::LayerId::background(), Rect::EVERYTHING);
     let full = paper::content(page, false);
     let landscape = page.x > page.y;
     let sheets = bins.stocks().first().is_some_and(|s| s.1.is_some());
 
     // Each layout's parts, and the width they take beside the drawing on a landscape page.
-    let parts: Vec<Table> = sets.iter().map(|set| parts_table(bins, ctx, set, &copy)).collect();
+    let parts: Vec<Table> = sets.iter().map(|set| parts_table(bins, ctx, set, copy)).collect();
     let parts_width = if landscape {
         let widest = parts.iter().map(|t| t.natural(&measure).iter().sum::<f32>()).fold(0.0, f32::max);
         widest.clamp(full.width() * 0.3, full.width() * 0.45)
@@ -85,7 +81,7 @@ pub fn pdf(egui_ctx: &egui::Context, bins: &dyn Bins, ctx: &Ctx, heading: &Headi
     };
 
     // Laid out page by page: the figures, the parts not placed, then the layouts.
-    let unplaced = unplaced_table(&summary, ctx);
+    let unplaced = unplaced_table(summary, ctx);
     let mut pages = paper::Pages::new(page);
     pages.put(paper::FIGURES_ROW, Item::Figures);
     if !summary.unplaced.is_empty() {
@@ -111,62 +107,39 @@ pub fn pdf(egui_ctx: &egui::Context, bins: &dyn Bins, ctx: &Ctx, heading: &Headi
         })
         .collect();
 
-    let mut doc = PdfDocument::new(egui_ctx)?;
-    let count = pages.len();
-    let meta = [heading.document.clone(), heading.date.clone(), heading.unit.clone()];
-    let foot = [heading.document.clone(), heading.title.clone(), heading.date.clone()];
-    for (n, items) in pages.iter().enumerate() {
-        doc.page(page, |c| {
-            if n == 0 {
-                paper::heading(c, page, &heading.title, &meta);
+    paper::print(egui_ctx, page, heading, &pages, |c, at, width, item| match item {
+        Item::Figures => {
+            paper::figures(c, at, width, &figures(summary, ctx));
+        }
+        Item::Unplaced(rows, on) => {
+            let widths = unplaced.layout(c, width);
+            unplaced.draw(c, at, &widths, rows.clone(), *on, Edges::Framed);
+        }
+        Item::Layout(i) => {
+            let set = &sets[*i];
+            let r = Rect::from_min_size(at, vec2(width, frame_height(*i)));
+            let body = Rect::from_min_max(pos2(r.left(), r.top() + paper::TITLE_ROW), pos2(r.right(), r.bottom() - FOOT_ROW));
+            layout_frame(c, r, &numbers[*i], &bin_name(bins.stock(set[0]), ctx.units), set.len(), bins.efficiency(set[0]));
+            let (drawing, list) = if landscape {
+                let x = body.right() - parts_width;
+                (Rect::from_x_y_ranges(body.left()..=x, body.y_range()), Rect::from_x_y_ranges(x..=body.right(), body.y_range()))
+            } else {
+                let y = body.top() + drawing_height(set[0]);
+                (Rect::from_x_y_ranges(body.x_range(), body.top()..=y), Rect::from_x_y_ranges(body.x_range(), y..=body.bottom()))
+            };
+            let grid = Stroke::new(paper::GRID, Inks::PAPER.rule);
+            if landscape {
+                c.line(&[drawing.right_top(), drawing.right_bottom()], grid);
+            } else {
+                c.line(&[drawing.left_bottom(), drawing.right_bottom()], grid);
             }
-            paper::footer(c, page, &foot, n + 1, count);
-            let content = paper::content(page, n == 0);
-            for (y, item) in items {
-                let at = pos2(content.left(), *y);
-                match item {
-                    Item::Figures => {
-                        paper::figures(c, at, content.width(), &figures(&summary, ctx));
-                    }
-                    Item::Unplaced(rows, on) => {
-                        let widths = unplaced.layout(c, content.width());
-                        unplaced.draw(c, at, &widths, rows.clone(), *on, Edges::Framed);
-                    }
-                    Item::Layout(i) => {
-                        let set = &sets[*i];
-                        let r = Rect::from_min_size(at, vec2(content.width(), frame_height(*i)));
-                        let body = Rect::from_min_max(pos2(r.left(), r.top() + paper::TITLE_ROW), pos2(r.right(), r.bottom() - FOOT_ROW));
-                        layout_frame(c, r, &numbers[*i], &bin_name(bins.stock(set[0]), ctx.units), set.len(), bins.efficiency(set[0]));
-                        let (drawing, list) = if landscape {
-                            let x = body.right() - parts_width;
-                            (
-                                Rect::from_x_y_ranges(body.left()..=x, body.y_range()),
-                                Rect::from_x_y_ranges(x..=body.right(), body.y_range()),
-                            )
-                        } else {
-                            let y = body.top() + drawing_height(set[0]);
-                            (
-                                Rect::from_x_y_ranges(body.x_range(), body.top()..=y),
-                                Rect::from_x_y_ranges(body.x_range(), y..=body.bottom()),
-                            )
-                        };
-                        let grid = Stroke::new(paper::GRID, Inks::PAPER.rule);
-                        if landscape {
-                            c.line(&[drawing.right_top(), drawing.right_bottom()], grid);
-                        } else {
-                            c.line(&[drawing.left_bottom(), drawing.right_bottom()], grid);
-                        }
-                        bin(c, bins, ctx, &look, set[0], scale, drawing.shrink(PAD));
-                        let table = &parts[*i];
-                        let widths = table.layout(c, list.width());
-                        let rows = 0..table.rows.len();
-                        table.draw(c, list.left_top(), &widths, rows, false, Edges::Within { bottom: landscape });
-                    }
-                }
-            }
-        })?;
-    }
-    doc.finish()
+            bin(c, bins, ctx, &look, set[0], scale, drawing.shrink(PAD));
+            let table = &parts[*i];
+            let widths = table.layout(c, list.width());
+            let rows = 0..table.rows.len();
+            table.draw(c, list.left_top(), &widths, rows, false, Edges::Within { bottom: landscape });
+        }
+    })
 }
 
 /// A layout's frame within `r`: its title row — its numbers among all, its name, its count in
@@ -247,40 +220,9 @@ fn unplaced_table(summary: &Summary, ctx: &Ctx) -> Table {
 /// The parts of the bins `set`, a row per part, its quantity on one of them, in their letters'
 /// order; the list's columns, a mirrored part's mark at its name's end.
 fn parts_table(bins: &dyn Bins, ctx: &Ctx, set: &[usize], copy: &[Vec<usize>]) -> Table {
-    use crate::workspaces::parts::table::{Column, columns};
     let (mut group, _) = bin_group(bins, ctx, set, copy);
     group.rows.sort_by_key(|r| r.number);
-    let cols = columns(&group);
-    Table {
-        title: None,
-        headers: cols.iter().map(|c| c.header(ctx.units)).collect(),
-        rows: group
-            .rows
-            .iter()
-            .map(|r| {
-                cols.iter()
-                    .map(|c| {
-                        let text = c.cell(r, group.cut, ctx.units);
-                        match c {
-                            Column::Number => TableCell::strong(text),
-                            Column::Name if r.mirrored => TableCell { marks: vec![Mark::Mirror], ..TableCell::new(text) },
-                            _ => TableCell::new(text),
-                        }
-                    })
-                    .collect()
-            })
-            .collect(),
-        align: cols
-            .iter()
-            .map(|c| match c {
-                Column::Number => Align::Center,
-                _ if c.numeric() => Align::Max,
-                _ => Align::Min,
-            })
-            .collect(),
-        fill: cols.iter().position(|c| *c == Column::Name).unwrap_or(0),
-        total: false,
-    }
+    crate::workspaces::parts::table::print::rows_table(&group, ctx.units)
 }
 
 /// The bin `k`, at `scale`, centred across `room` from its top: drawn as on the screen, its size
@@ -310,7 +252,7 @@ mod tests {
     use skraft_packing::sheet::guillotine::Guillotine;
     use skraft_packing::sheet::{RectItem, SheetStock};
 
-    use super::super::{Ctx, Solved, bins_of, solve};
+    use super::super::{Ctx, Diagram, solve};
     use crate::presets::Preset as _;
 
     /// A group of parts `sizes` (length, width, copies), its letters in order.
@@ -335,9 +277,9 @@ mod tests {
         Group { kind, category: Category::Sheet, cut: None, rows, total: None, mass: None, cost: None }
     }
 
-    /// The diagram's PDF of `solved` for `g`: its pages counted; written where
-    /// `SKRAFT_PRINT_SAMPLE` says (a folder), to be looked at.
-    fn printed(g: &Group, solved: &Solved, name: &str, page: egui::Vec2, colours: bool) -> usize {
+    /// The PDF of `diagram` for `g`: its pages counted; written where `SKRAFT_PRINT_SAMPLE` says
+    /// (a folder), to be looked at.
+    fn printed(g: &Group, diagram: &mut Diagram, name: &str, page: egui::Vec2, colours: bool) -> usize {
         let units = Units::default();
         let settings = CuttingSettings::origin(&units);
         let ctx = Ctx { group: g, units: &units, settings: &settings, currency: "€", lit: None };
@@ -348,8 +290,7 @@ mod tests {
             unit: "Millimètres".into(),
         };
         let egui_ctx = crate::kit::paper::tests::context();
-        let bins = bins_of(solved).unwrap();
-        let bytes = super::pdf(&egui_ctx, bins.as_ref(), &ctx, &heading, page, colours).unwrap();
+        let bytes = super::pdf(&egui_ctx, diagram, &ctx, &heading, page, colours).unwrap();
         assert!(bytes.starts_with(b"%PDF"));
         if let Ok(dir) = std::env::var("SKRAFT_PRINT_SAMPLE") {
             std::fs::write(std::path::Path::new(&dir).join(name), &bytes).unwrap();
@@ -375,18 +316,12 @@ mod tests {
                 .collect(),
             rules: Guillotine::default(),
         };
-        let solved = solve(skraft_model::cutting::Instance::Sheets { instance, rows: vec![0, 1, 2, 3] });
-        let layouts = match &solved {
-            Solved::Sheets { solution, .. } => {
-                let bins = bins_of(&solved).unwrap();
-                super::alike((0..solution.bins.len()).map(|k| bins.signature(k))).len()
-            }
-            _ => panic!("solved"),
-        };
+        let mut diagram = Diagram::of(solve(skraft_model::cutting::Instance::Sheets { instance, rows: vec![0, 1, 2, 3] })).unwrap();
+        let layouts = diagram.sets.len();
         let a4 = crate::kit::paper::Paper::A4;
-        let pages = printed(&g, &solved, "sheets.pdf", a4.points(true), true);
+        let pages = printed(&g, &mut diagram, "sheets.pdf", a4.points(true), true);
         assert_eq!(pages, layouts, "a page per layout, the figures over the first");
-        printed(&g, &solved, "sheets-portrait-mono.pdf", a4.points(false), false);
+        printed(&g, &mut diagram, "sheets-portrait-mono.pdf", a4.points(false), false);
     }
 
     #[test]
@@ -401,8 +336,8 @@ mod tests {
             items: g.rows.iter().map(|r| LinearItem { length: (r.dims.unwrap()[0] * 10.0) as i64, copies: r.quantity() as u32 }).collect(),
             rules: Linear,
         };
-        let solved = solve(skraft_model::cutting::Instance::Bars { instance, rows: vec![0, 1, 2] });
-        let pages = printed(&g, &solved, "bars.pdf", crate::kit::paper::Paper::A4.points(true), true);
+        let mut diagram = Diagram::of(solve(skraft_model::cutting::Instance::Bars { instance, rows: vec![0, 1, 2] })).unwrap();
+        let pages = printed(&g, &mut diagram, "bars.pdf", crate::kit::paper::Paper::A4.points(true), true);
         assert!(pages <= 3, "bars grouped: {pages} pages");
     }
 }

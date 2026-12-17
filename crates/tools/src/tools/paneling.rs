@@ -217,13 +217,6 @@ fn centroid(mesh: &PanelMesh, f: usize) -> DVec3 {
     if total.abs() > 1e-9 { sum / total } else { ring.iter().copied().sum::<DVec3>() / ring.len().max(1) as f64 }
 }
 
-/// The distance from `p` to the segment `a`–`b` (pixels).
-fn to_segment(p: DVec2, a: DVec2, b: DVec2) -> f64 {
-    let d = b - a;
-    let t = if d.length_squared() > 0.0 { ((p - a).dot(d) / d.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
-    p.distance(a + d * t)
-}
-
 /// The paneling's parameters but its faces and the edges switched (theirs are the source's).
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Params {
@@ -418,7 +411,7 @@ impl PanelingTool {
             for &b in &self.faces[i + 1..] {
                 for (u, v) in s.mesh.edges_between(a, b) {
                     let (Some(pu), Some(pv)) = (self.screen(cx, s.mesh.points[u]), self.screen(cx, s.mesh.points[v])) else { continue };
-                    let d = to_segment(px, pu, pv);
+                    let d = crate::segment::nearest(px, pu, pv).1;
                     if d <= EDGE_PX && best.is_none_or(|(_, e)| d < e) {
                         best = Some(((a, b), d));
                     }
@@ -469,7 +462,7 @@ impl PanelingTool {
     fn crossed(&self, cx: &Cx<'_>, from: DVec2, to: DVec2) -> Vec<usize> {
         let Some(s) = &self.source else { return Vec::new() };
         (0..s.dots.len())
-            .filter(|&f| s.dots[f].and_then(|d| self.screen(cx, d)).is_some_and(|p| to_segment(p, from, to) <= DRAG_PICK))
+            .filter(|&f| s.dots[f].and_then(|d| self.screen(cx, d)).is_some_and(|p| crate::segment::nearest(p, from, to).1 <= DRAG_PICK))
             .collect()
     }
 

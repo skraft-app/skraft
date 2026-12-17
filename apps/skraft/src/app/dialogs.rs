@@ -630,9 +630,13 @@ impl SkraftApp {
                             if k > 0 {
                                 ui.add_space(6.0);
                             }
-                            header = Some(palette_header(ui, &section.title(mac)));
+                            header = Some(crate::kit::widgets::command_header(ui, &section.title(mac)));
                         }
-                        let row = palette_row(ui, v, k == p.picked).tip(v.id);
+                        let row = crate::kit::widgets::CommandRow::new(&v.label)
+                            .shortcut(v.shortcut.as_deref())
+                            .chosen(k == p.picked)
+                            .show(ui)
+                            .tip(v.id);
                         if k == p.picked && (up || down) {
                             // A section's first row brings its name along.
                             let rect = match header {

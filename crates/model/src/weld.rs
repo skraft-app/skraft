@@ -225,8 +225,7 @@ fn body_at_mut<'p>(p: &'p mut Part, path: &[Id]) -> Option<&'p mut Body> {
     if above.is_empty() {
         return p.bodies.iter_mut().find(|b| b.id == *last);
     }
-    let (chain, _) = p.composition_chain(above).ok()?;
-    let g = *chain.last()?;
+    let (g, _) = p.composition_at(above).ok()?;
     p.defs.iter_mut().find(|d| d.id == g)?.composition.as_mut()?.children.iter_mut().find(|b| b.id == *last)
 }
 

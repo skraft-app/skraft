@@ -11,6 +11,7 @@ use skraft_i18n::t;
 use skraft_model::{Behavior, EntityPath, GuideShape, Id, Operation, Subject};
 
 use super::kit::face::Face;
+use super::translucent;
 use super::{
     BLUE, Command, Cursor, Cx, GREEN, INK, MAGENTA, OptionChoice, OptionValue, Preview, RED, Tool, ToolInput, ToolKind, ToolOption, WHITE,
     alt_key,
@@ -163,8 +164,7 @@ fn target_of(component: Id, known: Option<&Target>, cx: &Cx<'_>) -> Option<Targe
 fn side_aimed(face: &Face, px: DVec2, to_world: &DAffine3, cx: &Cx<'_>) -> Option<(DVec3, DVec3)> {
     let near = |(a, b): &(DVec3, DVec3)| {
         let (p, q) = (cx.camera.project(*a, cx.size)?, cx.camera.project(*b, cx.size)?);
-        let k = ((px - p).dot(q - p) / (q - p).length_squared().max(1e-9)).clamp(0.0, 1.0);
-        Some(p.lerp(q, k).distance(px))
+        Some(crate::segment::nearest(px, p, q).1)
     };
     let closest = face
         .sides
@@ -371,10 +371,6 @@ fn draw_turn(d: &mut Drawer<'_>, a: &Aim, (lo, hi): (DVec3, DVec3), cx: &Cx<'_>)
         }
         _ => {}
     }
-}
-
-fn translucent(c: [f32; 4], a: f32) -> [f32; 4] {
-    [c[0], c[1], c[2], a]
 }
 
 /// The tooltip (`_preview_action_tooltip`, `more_entities`): its name, material and size, and how

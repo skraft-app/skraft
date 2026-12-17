@@ -1,8 +1,6 @@
 //! The methods an [`Editor`] answers alone (docs/control-protocol.md): the model and
 //! the active tool. The window answers them through here, and so will a headless session.
 
-use std::collections::HashMap;
-
 use glam::{DMat3, DVec2, DVec3};
 use serde_json::{Value, json};
 use skraft_model::{Asset, Id, Material, Operation, PlacedPart};
@@ -187,6 +185,7 @@ pub fn stamp(e: &Editor, document: impl serde::Serialize) -> Value {
 
 /// An editor without a window on `doc`: the kernel inline, a viewport of 1280 × 800, framed, its
 /// changes `origin`'s (a pilot's, in the journal). What a session without the app plays on.
+#[cfg(feature = "engine")]
 pub fn headless(doc: skraft_model::Document, origin: &str) -> Editor {
     let mut editor = Editor::new(doc, Box::new(skraft_kernel::Inline::default()));
     editor.set_origin(skraft_tools::journal::Origin::control(Some(origin)));
@@ -513,8 +512,7 @@ fn geometry(e: &Editor, p: &GeometryParams) -> Outcome {
         .into_iter()
         .filter(|pp| filter.as_ref().is_none_or(|ids| pp.path.occurrences.iter().chain([&pp.path.entity]).any(|i| ids.contains(i))))
         .collect();
-    let mut volumes = HashMap::new();
-    let parts: Vec<Value> = placed.iter().skip(p.offset).take(p.limit()).map(|pp| part(e, pp, p, &mut volumes)).collect();
+    let parts: Vec<Value> = placed.iter().skip(p.offset).take(p.limit()).map(|pp| part(e, pp, p)).collect();
     Ok(Answer::Json(json!({
         "revision": e.history().revision(),
         // The kernel is computing: what follows is the document before its result.
@@ -539,7 +537,7 @@ fn local_bounds(e: &Editor, pp: &PlacedPart) -> Option<((DVec3, DVec3), &'static
     pp.shape.vertex_bounds().map(|b| (b, "vertices"))
 }
 
-fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams, volumes: &mut HashMap<usize, Option<f64>>) -> Value {
+fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams) -> Value {
     let doc = e.document();
     let occurrence = doc.resolve(&pp.path).ok();
     let component = doc.component(pp.part).ok();
@@ -559,23 +557,15 @@ fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams, volumes: &mut HashMap<u
     out["topology"] = json!({ "faces": faces, "edges": edges, "vertices": vertices });
     if let Some(((lo, hi), source)) = local_bounds(e, pp) {
         let size = hi - lo;
-        let corners = (0..8).map(|i| {
-            pp.transform.transform_point3(DVec3::new(
-                if i & 1 == 0 { lo.x } else { hi.x },
-                if i & 2 == 0 { lo.y } else { hi.y },
-                if i & 4 == 0 { lo.z } else { hi.z },
-            ))
-        });
-        let world = corners.fold((DVec3::INFINITY, DVec3::NEG_INFINITY), |(a, b), c| (a.min(c), b.max(c)));
+        let world = skraft_kernel::placed_bounds(&pp.transform, lo, hi);
         out["bounds"] = json!({ "local": json::bounds((lo, hi)), "world": json::bounds(world), "source": source });
         out["size"] = v3(size);
         // Length, width, thickness: the part's box along its red, green and blue axes.
         out["dims"] = json!(size.to_array());
     }
+    // Measured on this thread the first time, then kept with the solid (`Solid::volume`).
     if p.volume.unwrap_or(true) {
-        let key = std::sync::Arc::as_ptr(&pp.shape) as usize;
-        let volume = *volumes.entry(key).or_insert_with(|| volume(&pp.shape));
-        out["volume"] = json!(volume);
+        out["volume"] = json!(volume(&pp.shape));
     }
     if let Some(part) = part {
         out["bodies"] = Value::Array(
@@ -808,9 +798,6 @@ fn tool_input(e: &mut Editor, p: &ToolInputParams) -> Outcome {
 
 // ---- view.* ------------------------------------------------------------------------------------
 
-/// Steepest pitch a camera takes (as `Camera`'s).
-const MAX_PITCH: f64 = 89.99 * std::f64::consts::PI / 180.0;
-
 fn camera(e: &mut Editor, p: &CameraParams) -> Outcome {
     if let Some(perspective) = p.perspective {
         e.set_parallel(!perspective);
@@ -827,19 +814,9 @@ fn camera(e: &mut Editor, p: &CameraParams) -> Outcome {
     }
     match (p.eye, p.target) {
         (Some(eye), Some(target)) => {
-            let (eye, target) = (DVec3::from_array(eye), DVec3::from_array(target));
-            let d = target - eye;
-            let length = d.length();
-            if length < 1e-9 {
+            if !e.camera.look_at(DVec3::from_array(eye), DVec3::from_array(target)) {
                 return Err(Error::BadParams("`eye` and `target` are the same point".into()));
             }
-            // Yaw and pitch in the camera's frame (its Z up on screen).
-            let local = e.camera.frame.inverse() * (d / length);
-            e.camera.eye = eye;
-            e.camera.yaw = local.y.atan2(local.x);
-            e.camera.pitch = local.z.clamp(-1.0, 1.0).asin().clamp(-MAX_PITCH, MAX_PITCH);
-            e.camera.roll = 0.0;
-            e.camera.focus = length;
         }
         (None, None) => {}
         _ => return Err(Error::BadParams("`eye` and `target` go together".into())),
@@ -1384,5 +1361,31 @@ mod tests {
         assert_eq!(json_of(&mut e, "model.materials", Value::Null)["materials"][0]["family"], "finish");
         json_of(&mut e, "materials.delete", json!({ "material": other }));
         assert!(failed(&mut e, "materials.delete", json!({ "material": other })));
+    }
+
+    /// `model.geometry` over 100 cylinders, their volumes measured, asked twice: what a call
+    /// costs on the thread that answers it, the window's (ignored; run with
+    /// `cargo nextest run --workspace --run-ignored only bench_geometry --no-capture`).
+    #[test]
+    #[ignore]
+    fn bench_geometry() {
+        use skraft_model::{History, Primitive};
+        let mut h = History::new(Document::new());
+        let root = h.document().root();
+        for i in 0..100 {
+            let primitive =
+                Primitive::Cylinder { origin: DVec3::new(100.0 * i as f64, 0.0, 0.0), radius: 20.0 + i as f64 * 0.1, height: 50.0 };
+            h.apply(Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None }).unwrap();
+        }
+        let mut e = headless(h.document().clone(), "bench");
+        while !idle(&e) {
+            e.poll();
+        }
+        for (round, volume) in [("first", true), ("again", true), ("no volume", false)] {
+            let t = std::time::Instant::now();
+            let g = json_of(&mut e, "model.geometry", json!({ "volume": volume }));
+            assert_eq!(g["parts"][99]["volume"].as_f64().is_some_and(|v| v > 0.0), volume);
+            eprintln!("model.geometry, {round:<9}: {:>8.2} ms", t.elapsed().as_secs_f64() * 1e3);
+        }
     }
 }

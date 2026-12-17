@@ -1437,6 +1437,7 @@ toast:
   command_unknown: "Unknown command “%{id}”"
   command_unavailable: "“%{id}” is not available now"
   with_detail: "%{title}: %{detail}"
+  repeated: "%{title} (×%{count})"
 
 notice:
   op_failed: "“%{op}” failed"
@@ -1688,7 +1689,6 @@ tool:
       length: "Length"
       height: "$t(common.height)"
     say:
-      radius_too_small: "Radius too small for this side: at least %{min}"
       too_few: "At least three points are needed to close the outline"
       crossed: "The outline crosses itself: cannot close it"
       folded: "The outline turns back on itself at a corner of no angle (an arc tangent to its neighbour): cannot close it"
@@ -2183,24 +2183,44 @@ infer:
   origin: "Origin"
   on_edge: "On edge"
   on_face: "On face"
-  edge: "Edge"
-  face: "Face"
-  guide: "Guide"
   on_guide: "On guide"
   guide_point: "Guide point"
   axis:
     red: "red"
     green: "green"
     blue: "blue"
-  line:
-    axis: "%{axis} axis"
-    tracked_axis: "%{axis} axis from point"
-    parallel: "parallel"
-    perpendicular: "perpendicular"
-    tangent: "tangent"
-    radial: "radial"
-    guide: "guide"
-    tool: "revolution axis"
+  crossing: "%{first} × %{second}"
+  first:
+    edge: "Edge"
+    face: "Face"
+    guide: "Guide"
+    line:
+      axis:
+        red: "Red axis"
+        green: "Green axis"
+        blue: "Blue axis"
+      tracked_axis:
+        red: "Red axis from point"
+        green: "Green axis from point"
+        blue: "Blue axis from point"
+      parallel: "Parallel"
+      perpendicular: "Perpendicular"
+      tangent: "Tangent"
+      radial: "Radial"
+      guide: "Guide"
+      tool: "Revolution axis"
+  second:
+    edge: "edge"
+    face: "face"
+    line:
+      axis: "%{axis} axis"
+      tracked_axis: "%{axis} axis from point"
+      parallel: "parallel"
+      perpendicular: "perpendicular"
+      tangent: "tangent"
+      radial: "radial"
+      guide: "guide"
+      tool: "revolution axis"
   on_line:
     axis: "On %{axis} axis"
     tracked_axis: "From point, on %{axis} axis"

@@ -21,8 +21,8 @@ use skraft_model::Operation;
 use super::kit::copying::{Copying, copying_tool, count, handle_copy_tool, mirror_key, mirror_warning, redone};
 use super::kit::handle::{
     MIRROR, Measure, Target, count_step, draw_axes, draw_box, draw_measure, measure, minimums, mirror_badge, reflection, repeat_stepped,
+    rotation_about,
 };
-use super::rotate::rotation_about;
 use super::{BLACK, Command, Cx, OptionValue, PointShape, Preview, Tool, ToolInput, ToolKind, ToolOption, WHITE, axis_ink, copy_key};
 use crate::infer::InferKind;
 use crate::vcb::{self, Repeat, Vcb, VcbKind, VcbValue};
@@ -57,14 +57,7 @@ struct GridDef {
 
 /// The grid's axes `h` to the target's, and the target's box in them.
 fn handle_box(t: &Target, h: &DMat3) -> (DVec3, DVec3) {
-    let inv = h.transpose();
-    let (mut lo, mut hi) = (DVec3::INFINITY, DVec3::NEG_INFINITY);
-    for i in 0..8 {
-        let c = DVec3::new([t.lo.x, t.hi.x][i & 1], [t.lo.y, t.hi.y][(i >> 1) & 1], [t.lo.z, t.hi.z][(i >> 2) & 1]);
-        let p = inv * c;
-        (lo, hi) = (lo.min(p), hi.max(p));
-    }
-    (lo, hi)
+    skraft_kernel::placed_bounds(&DAffine3::from_mat3(h.transpose()), t.lo, t.hi)
 }
 
 fn factor(r: Repeat) -> f64 {

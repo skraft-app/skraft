@@ -4,7 +4,7 @@
 //! Version 1: the app is not published yet, the format changes without a new version; its
 //! revision counts the changes older files are brought through (`catch_up`).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 use std::io::{Cursor, Read, Write};
 use std::sync::Arc;
 
@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use skraft_kernel::Solid;
 use zip::write::SimpleFileOptions;
 
-use crate::document::{ComponentKind, Document, Id};
+use crate::document::{Component, ComponentKind, Document, Id, Module, Part};
 use crate::io::catch_up::{self, REVISION};
 use crate::{Error, FastMap, FastSet, FileError, Result};
 
@@ -302,13 +302,8 @@ impl Document {
         let scope = solids::writing(self.source_solids(), self.saved.clone());
         let document = readable(&serde_json::to_vec_pretty(self).map_err(file_err)?);
         let entries = scope.finish();
-        let manifest = Manifest {
-            format: FORMAT.to_owned(),
-            version: VERSION,
-            revision: REVISION,
-            content,
-            generator: format!("Skraft {}", env!("CARGO_PKG_VERSION")),
-        };
+        let manifest =
+            Manifest { format: FORMAT.to_owned(), version: VERSION, revision: REVISION, content, generator: super::PROGRAM.to_owned() };
         let manifest = serde_json::to_vec_pretty(&manifest).map_err(file_err)?;
         let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);
@@ -477,14 +472,28 @@ impl Document {
     /// marked failed.
     fn check(&self) -> Result<()> {
         self.module(self.root).map_err(|_| Error::File(FileError::RootNotModule))?;
-        let mut seen = std::collections::HashSet::new();
-        let mut fresh = |id: Id, bad: fn(Id) -> FileError| {
-            if id.0 >= self.next_id || !seen.insert(id) {
-                return Err(Error::File(bad(id)));
-            }
-            Ok(())
-        };
-        let below = |id: Id| if id.0 < self.next_id { Ok(()) } else { Err(Error::File(FileError::BadOccurrenceId(id))) };
+        self.check_materials()?;
+        // The drawing's ids and the components' are unique together.
+        let mut seen = HashSet::new();
+        self.check_drawing(&mut seen)?;
+        for (key, c) in &self.components {
+            self.check_component(*key, c, &mut seen)?;
+        }
+        self.check_generators()
+    }
+
+    /// Fails with `bad(id)` when `id` is not below `next_id` or is already in `seen`; else
+    /// puts it there.
+    fn check_fresh(&self, seen: &mut HashSet<Id>, id: Id, bad: fn(Id) -> FileError) -> Result<()> {
+        if id.0 >= self.next_id || !seen.insert(id) {
+            return Err(Error::File(bad(id)));
+        }
+        Ok(())
+    }
+
+    /// [`Self::check`]'s materials: ids below `next_id`, textures present, a sequence's coats,
+    /// their type's values.
+    fn check_materials(&self) -> Result<()> {
         for (id, m) in self.materials.iter() {
             if id.0 >= self.next_id {
                 return Err(Error::File(FileError::BadMaterialId(*id)));
@@ -501,25 +510,29 @@ impl Document {
                 return Err(Error::File(FileError::BadMaterialId(*id)));
             }
         }
-        // The drawing (docs/ui/drawing.md): ids fresh, images present, views resolved, what
-        // hangs on a view beside it, occurrences of known compositions, no composition holding itself, a
-        // paper's corner only on a sheet.
+        Ok(())
+    }
+
+    /// [`Self::check`]'s drawing (docs/ui/drawing.md): ids fresh, images present, views
+    /// resolved, what hangs on a view beside it, occurrences of known compositions, no
+    /// composition holding itself, a paper's corner only on a sheet.
+    fn check_drawing(&self, seen: &mut HashSet<Id>) -> Result<()> {
         let d = &self.drawing;
         for p in &d.presentations {
-            fresh(p.id, FileError::BadDrawing)?;
+            self.check_fresh(seen, p.id, FileError::BadDrawing)?;
             for s in &p.sheets {
-                fresh(s.id, FileError::BadDrawing)?;
+                self.check_fresh(seen, s.id, FileError::BadDrawing)?;
             }
         }
         for (key, b) in &d.compositions {
             if *key != b.id {
                 return Err(Error::File(FileError::BadDrawing(b.id)));
             }
-            fresh(b.id, FileError::BadDrawing)?;
+            self.check_fresh(seen, b.id, FileError::BadDrawing)?;
         }
         for (container, elements) in d.containers() {
             for e in elements {
-                fresh(e.id, FileError::BadDrawing)?;
+                self.check_fresh(seen, e.id, FileError::BadDrawing)?;
                 let beside = e.kind.hung_on().is_none_or(|v| elements.iter().any(|x| x.id == v));
                 let fine = beside
                     && match &e.kind {
@@ -539,89 +552,106 @@ impl Document {
                 }
             }
         }
-        let material = |m: &Option<Id>| match m {
-            Some(id) if !self.materials.contains_key(id) => Err(Error::File(FileError::UnknownMaterial(*id))),
-            _ => Ok(()),
-        };
-        for (key, c) in &self.components {
-            if *key != c.id {
-                return Err(Error::File(FileError::Misfiled { id: c.id, key: *key }));
-            }
-            fresh(c.id, FileError::BadComponentId)?;
-            if !c.behavior.is_valid() {
-                return Err(Error::File(FileError::BadBehavior(c.id)));
-            }
-            // A component's guides, apart from its occurrences or bodies.
-            let mut here = std::collections::HashSet::new();
-            for g in &c.guides {
-                if g.id.0 >= self.next_id || !g.shape.is_valid() || !here.insert(g.id) {
-                    return Err(Error::File(FileError::BadGuide(g.id)));
-                }
-            }
-            match &c.kind {
-                ComponentKind::Part(p) => {
-                    for d in &p.defs {
-                        if d.id.0 >= self.next_id || !here.insert(d.id) || d.imprint.as_ref().is_some_and(|r| !r.clearance.is_valid()) {
-                            return Err(Error::File(FileError::BadBodyId(d.id)));
-                        }
-                    }
-                    // A linked body is a machining (docs/model/bodies.md#links).
-                    for b in p.all_bodies() {
-                        let linked_off = |d: &crate::BodyDef| d.source == crate::BodySource::Linked && b.sign != crate::Sign::Negative;
-                        if b.id.0 >= self.next_id || !here.insert(b.id) || p.def(b.def).is_none_or(linked_off) {
-                            return Err(Error::File(FileError::BadBodyId(b.id)));
-                        }
-                    }
-                    // A composition: its failures among its children, no composition holding itself, at any
-                    // depth. Without a positive child it is empty, as a part may be (docs/model/bodies.md
-                    // « Empty parts »).
-                    for d in &p.defs {
-                        let Some(g) = &d.composition else { continue };
-                        if g.failed.iter().any(|id| !g.children.iter().any(|b| b.id == *id))
-                            || crate::document::used_defs(&p.defs, &g.children).contains(&d.id)
-                        {
-                            return Err(Error::File(FileError::BadBodyId(d.id)));
-                        }
-                    }
-                    if p.failed.iter().any(|id| p.body(*id).is_none()) {
-                        return Err(Error::File(FileError::ShapeOutOfStep(c.id)));
-                    }
-                    for m in p.materials_held() {
-                        material(&Some(m))?;
-                    }
-                    if p.is_plain() != p.shape.is_none() {
-                        return Err(Error::File(FileError::ShapeOutOfStep(c.id)));
-                    }
-                }
-                ComponentKind::Module(a) => {
-                    for o in a.occurrences() {
-                        below(o.id)?;
-                        if !here.insert(o.id) {
-                            return Err(Error::File(FileError::DuplicateOccurrence { occurrence: o.id, module: c.id }));
-                        }
-                        self.component(o.component)?;
-                        if o.component == self.root || self.contains_component(o.component, c.id) {
-                            return Err(Error::Cycle);
-                        }
-                    }
-                    // A link whose path no longer leads anywhere is broken, not malformed
-                    // (docs/decisions/0055-linked-bodies-through-imprints.md).
-                    for l in a.links() {
-                        if l.id.0 >= self.next_id
-                            || !here.insert(l.id)
-                            || l.source.is_empty()
-                            || l.receiver.is_empty()
-                            || !crate::ops::is_rigid(&l.seat)
-                        {
-                            return Err(Error::File(FileError::BadLink(l.id)));
-                        }
-                    }
-                }
+        Ok(())
+    }
+
+    /// [`Self::check`]'s component `c`, filed under `key`: its id fresh, its behaviour, its
+    /// guides, then its part's or module's own.
+    fn check_component(&self, key: Id, c: &Component, seen: &mut HashSet<Id>) -> Result<()> {
+        if key != c.id {
+            return Err(Error::File(FileError::Misfiled { id: c.id, key }));
+        }
+        self.check_fresh(seen, c.id, FileError::BadComponentId)?;
+        if !c.behavior.is_valid() {
+            return Err(Error::File(FileError::BadBehavior(c.id)));
+        }
+        // A component's guides, apart from its occurrences or bodies.
+        let mut here = HashSet::new();
+        for g in &c.guides {
+            if g.id.0 >= self.next_id || !g.shape.is_valid() || !here.insert(g.id) {
+                return Err(Error::File(FileError::BadGuide(g.id)));
             }
         }
-        // A generator: its parts made there (or, chained, in a source), one at least, its source
-        // a part's content, its kind well formed (docs/model/generators.md).
-        let mut here = std::collections::HashSet::new();
+        match &c.kind {
+            ComponentKind::Part(p) => self.check_part(c.id, p, &mut here),
+            ComponentKind::Module(a) => self.check_module(c.id, a, &mut here),
+        }
+    }
+
+    /// [`Self::check`]'s part `p` of component `id`, its ids apart from those in `here`: its
+    /// definitions and bodies, its compositions, its failures, its materials, its shape.
+    fn check_part(&self, id: Id, p: &Part, here: &mut HashSet<Id>) -> Result<()> {
+        for d in &p.defs {
+            if d.id.0 >= self.next_id || !here.insert(d.id) || d.imprint.as_ref().is_some_and(|r| !r.clearance.is_valid()) {
+                return Err(Error::File(FileError::BadBodyId(d.id)));
+            }
+        }
+        // A linked body is a machining (docs/model/bodies.md#links).
+        for b in p.all_bodies() {
+            let linked_off = |d: &crate::BodyDef| d.source == crate::BodySource::Linked && b.sign != crate::Sign::Negative;
+            if b.id.0 >= self.next_id || !here.insert(b.id) || p.def(b.def).is_none_or(linked_off) {
+                return Err(Error::File(FileError::BadBodyId(b.id)));
+            }
+        }
+        // A composition: its failures among its children, no composition holding itself, at any
+        // depth. Without a positive child it is empty, as a part may be (docs/model/bodies.md
+        // « Empty parts »).
+        for d in &p.defs {
+            let Some(g) = &d.composition else { continue };
+            if g.failed.iter().any(|id| !g.children.iter().any(|b| b.id == *id))
+                || crate::document::used_defs(&p.defs, &g.children).contains(&d.id)
+            {
+                return Err(Error::File(FileError::BadBodyId(d.id)));
+            }
+        }
+        if p.failed.iter().any(|id| p.body(*id).is_none()) {
+            return Err(Error::File(FileError::ShapeOutOfStep(id)));
+        }
+        for m in p.materials_held() {
+            if !self.materials.contains_key(&m) {
+                return Err(Error::File(FileError::UnknownMaterial(m)));
+            }
+        }
+        if p.is_plain() != p.shape.is_none() {
+            return Err(Error::File(FileError::ShapeOutOfStep(id)));
+        }
+        Ok(())
+    }
+
+    /// [`Self::check`]'s module `a` of component `id`, its ids apart from those in `here`: its
+    /// occurrences (of known components, no cycle) and its links.
+    fn check_module(&self, id: Id, a: &Module, here: &mut HashSet<Id>) -> Result<()> {
+        for o in a.occurrences() {
+            if o.id.0 >= self.next_id {
+                return Err(Error::File(FileError::BadOccurrenceId(o.id)));
+            }
+            if !here.insert(o.id) {
+                return Err(Error::File(FileError::DuplicateOccurrence { occurrence: o.id, module: id }));
+            }
+            self.component(o.component)?;
+            if o.component == self.root || self.contains_component(o.component, id) {
+                return Err(Error::Cycle);
+            }
+        }
+        // A link whose path no longer leads anywhere is broken, not malformed
+        // (docs/decisions/0055-linked-bodies-through-imprints.md).
+        for l in a.links() {
+            if l.id.0 >= self.next_id
+                || !here.insert(l.id)
+                || l.source.is_empty()
+                || l.receiver.is_empty()
+                || !crate::ops::is_rigid(&l.seat)
+            {
+                return Err(Error::File(FileError::BadLink(l.id)));
+            }
+        }
+        Ok(())
+    }
+
+    /// [`Self::check`]'s generators: their parts made there (or, chained, in a source), one at
+    /// least, their source a part's content, their kind well formed (docs/model/generators.md).
+    fn check_generators(&self) -> Result<()> {
+        let mut here = HashSet::new();
         for g in &self.generators {
             let generated = |d: &crate::BodyDef| d.source == crate::BodySource::Generated;
             let made = |o: &crate::GeneratorOutput| match self.part(o.part) {

@@ -300,7 +300,7 @@ impl BodyProfile {
             Sweep::Extrusion { .. } => p.truncate(),
             Sweep::Revolution { .. } => DVec2::new(p.truncate().length(), p.z),
         };
-        profile::sides(&self.outline()).iter().any(|s| side_distance(s, q) <= tol)
+        profile::sides(&self.outline()).iter().any(|s| s.distance(q) <= tol)
     }
 }
 
@@ -316,21 +316,6 @@ fn side_points(side: &Side) -> Vec<DVec2> {
     }
 }
 
-/// How far `q` is from `side`.
-fn side_distance(side: &Side, q: DVec2) -> f64 {
-    match *side {
-        Side::Line { a, b } => {
-            let d = b - a;
-            let t = if d.length_squared() > 0.0 { ((q - a).dot(d) / d.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
-            q.distance(a + d * t)
-        }
-        Side::Arc { c, r, .. } => {
-            let on = c + (q - c).normalize_or_zero() * r;
-            if arc_holds(side, on) { q.distance(on) } else { q.distance(side.a()).min(q.distance(side.b())) }
-        }
-    }
-}
-
 /// When `s` crosses the arc `side` (its extent along `u`, the axis in the profile's plane, over
 /// sections moving apart): its extent; none for a line, or an arc moving as one piece.
 fn arc_across(side: &Side, s: &Stretch, u: DVec2) -> Option<(f64, f64)> {
@@ -340,19 +325,12 @@ fn arc_across(side: &Side, s: &Stretch, u: DVec2) -> Option<(f64, f64)> {
     // Its extremes along the axis, where they lie on it.
     for k in 0..4 {
         let q = c + DVec2::from_angle(u.to_angle() + k as f64 * FRAC_PI_2) * r;
-        if arc_holds(side, q) {
+        if side.holds(q, 1e-9) {
             pts.push(q);
         }
     }
     let (lo, hi) = pts.iter().fold((f64::MAX, f64::MIN), |(l, h), p| (l.min(along(*p)), h.max(along(*p))));
     s.rigid_move(lo, hi).is_none().then_some((lo, hi))
-}
-
-/// Is `q` (on its circle) within the arc's sweep?
-fn arc_holds(side: &Side, q: DVec2) -> bool {
-    let Side::Arc { c, start, sweep, .. } = *side else { return false };
-    let along = (((q - c).to_angle() - start) * sweep.signum()).rem_euclid(std::f64::consts::TAU);
-    along <= sweep.abs() + 1e-9
 }
 
 #[cfg(test)]

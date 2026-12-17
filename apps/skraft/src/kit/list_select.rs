@@ -33,7 +33,7 @@ pub fn gesture(m: egui::Modifiers) -> Gesture {
 /// (Ctrl elsewhere is also the copy modifier of a row dragged, decision 0044)?
 pub fn picking(ctx: &egui::Context) -> bool {
     let m = ctx.input(|i| i.modifiers);
-    m.shift || (m.command && !crate::workspaces::common::viewport::modifiers(ctx, m).copy)
+    m.shift || (m.command && !super::keys::modifiers(ctx, m).copy)
 }
 
 /// Is the row `response` clicked, as a list takes it: a click; or, a pick's modifiers held

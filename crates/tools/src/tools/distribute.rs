@@ -31,7 +31,7 @@ use crate::camera::Ray;
 use crate::draw::{Ends, Pen};
 use crate::infer::{InferKind, Inference};
 use crate::scene::Owner;
-use crate::vcb::{Repeat, Vcb, VcbKind, VcbValue};
+use crate::vcb::{Repeat, Vcb, VcbKind, VcbValue, split_spacings};
 
 /// A distribute, in the target's axes: from `start` to `end` (on a line along an axis),
 /// `number` pieces, the first `spacings` set (OCL's `@spacings`, `None` an empty slot).
@@ -67,14 +67,7 @@ fn slots(t: &Target, p: &Params, measure: Measure) -> Option<Slots> {
     let total = (mpe - mps).length();
     let n = p.number as usize;
     // The spacings set: the first ones, then (unless all are) the last ones, read backwards.
-    let mut first: Vec<f64> = p.spacings.iter().map_while(|s| *s).collect();
-    let mut last: Vec<f64> = if first.len() == p.spacings.len() { Vec::new() } else { p.spacings.iter().rev().map_while(|s| *s).collect() };
-    if first.len() > n {
-        first.truncate(n);
-        last.clear();
-    } else if first.len() + last.len() > n {
-        last.truncate(n - first.len());
-    }
+    let (first, last) = split_spacings(&p.spacings, n);
     let middle = n - first.len() - last.len();
     let size = 2.0 * h;
     let mut from = 0.0;
@@ -227,11 +220,7 @@ impl DistributeTool {
 
     /// A count typed: the pieces, or the refusal.
     fn count(r: Repeat) -> Result<u32, String> {
-        match r {
-            Repeat::Times(n) => Ok(n),
-            Repeat::Divide(n) if n >= 2 => Ok(n - 1),
-            Repeat::Divide(n) => Err(t!("tool.distribute.say.intervals", value = n)),
-        }
+        r.inner().map_err(|n| t!("tool.distribute.say.intervals", value = n))
     }
 
     /// The end point a typed distance gives, along the line from `start` to `end`.

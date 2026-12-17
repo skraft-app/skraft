@@ -124,8 +124,8 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
 
 - **Paneling's panels are made together** (`Document::update_paneling`): they depend on one
   another (their order, their joints). Each key is a kernel task (`Task::Panel`,
-  `crates/kernel/src/paneling/`) computing the whole paneling and building its key's panel in
-  its own axes, telling where they lie in the source (`PanelMade::frame`) and which of its
+  `crates/kernel/src/paneling/`) building its key's panel of the whole paneling — computed once
+  for all the keys of a job (`PanelSource`) — in its own axes, telling where they lie in the source (`PanelMade::frame`) and which of its
   candidates it is equal to. A key new (not in the generator before) and asked to share
   (`reuse`) has the earlier keys as candidates and, equal to one, shares its part — its own,
   plain and new, gone; a key sharing a part has its first as its candidate and, no longer

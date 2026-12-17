@@ -465,16 +465,65 @@ impl Editor {
             .unwrap_or_default()
     }
 
-    /// What to draw now.
+    /// What to draw now: each step below adds to the view in the order it is drawn.
     pub fn view(&self) -> View {
         let mut v = View::default();
-        let doc = self.document();
         let preview = self.preview();
         let left_out = preview.left_out;
-        // The axes, across the view, when shown (an open part always shows its axes, docs/model/opening-a-part.md):
-        // their negative halves fainter. Drawn first: the lifted lines of the editor and of the
-        // tool (x-ray), drawn after them in their pass, lie over them — a reference picked on an
-        // edge along an axis (docs/render/display.md#depth-of-lines).
+        self.draw_axes(&mut v, left_out);
+        let open = self.open_part_path();
+        // What a tool previews stretched (docs/tools/stretch.md): each occurrence it changes drawn from its
+        // preview mesh, or where it moves (`stretch_swaps`).
+        let swapping = preview.stretch.is_some() || preview.blend.is_some() || preview.slab.is_some();
+        // An open part showing its machinings is drawn as its recipe instead — but stretched,
+        // as its shape.
+        let recipe = self
+            .scene
+            .recipe()
+            .filter(|_| self.showing_machinings())
+            .filter(|_| open.as_ref().is_none_or(|o| !swapping || !self.stretch_swaps.contains_key(o)));
+        let drawing = self.selection_drawing_now(recipe.is_some());
+        let f = ViewFrame::new(self, &preview, &drawing, open, swapping, recipe);
+        let moved = self.push_placements(&f, &mut v);
+        let caps = self.push_open_part_bodies(&f, &mut v);
+        self.push_body_ghost(&f, &mut v);
+        self.draw_navigator_body(&f, &mut v);
+        self.mark_selection(&f, &mut v);
+        self.draw_selection_boxes(&f, &mut v);
+        self.draw_guides(&f, &mut v);
+        self.mark_hovered(&f, &mut v);
+        self.mark_pointed(&f, &mut v);
+        self.mark_related(&f, &mut v);
+        // What the paint tool would paint, in the colour it would take, over its marks (not in an
+        // open part: its bodies are not painted).
+        if let Some(paint) = preview.paint.as_ref().filter(|_| f.recipe.is_none()) {
+            self.paint_marks(paint, &mut v.highlights);
+        }
+        mark_ghosts(&f, &mut v);
+        self.unmark_unseen(&f, &mut v);
+        follow_moved(&moved, &mut v);
+        self.draw_outlines(&f, &caps, &mut v);
+        self.draw_marks_over_result(&f, &mut v);
+        drop(f);
+        v.drawing.append(preview.drawing);
+        self.draw_tracked_lines(preview.inference.as_ref(), &mut v);
+        v.inference = preview.inference.map(|i| (i.point, i.kind));
+        v.marquee = preview.marquee;
+        v.left_out = left_out;
+        v.section = preview.section.or_else(|| self.document().settings().display.active_section());
+        if let Some(s) = v.section {
+            v.section_cuts = self.section_cuts_of(&v, &s);
+        }
+        self.observe_display_lod(&v);
+        v
+    }
+
+    /// The axes, across the view, when shown (an open part always shows its axes, docs/model/opening-a-part.md):
+    /// their negative halves fainter. Drawn first: the lifted lines of the editor and of the
+    /// tool (x-ray), drawn after them in their pass, lie over them — a reference picked on an
+    /// edge along an axis (docs/render/display.md#depth-of-lines).
+    fn draw_axes(&self, v: &mut View, left_out: tools::LeftOut) {
+        let doc = self.document();
         if (doc.settings().display.axes || self.open_part.is_some()) && !left_out.axes {
             let frame = self.axes_transform();
             let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
@@ -487,106 +536,26 @@ impl Editor {
                 }
             }
         }
-        // Moved or turned without copying, the selection is only drawn where it goes: the
-        // original stays in place only when a copy is left behind.
-        let hide_original = (preview.ghost.is_some() || preview.away) && !self.tool_copying();
-        let depth = self.context.len();
-        let open = self.open_part_path();
-        // A generator's source open through a part made: that part's shape, all the source
-        // made there, not drawn over the source's bodies (docs/model/generators.md#in-the-editor).
-        let source_open = open.as_ref().is_some_and(|o| !o.composition.is_empty() && doc.source_through(o).is_some());
-        // What a tool previews stretched (docs/tools/stretch.md): each occurrence it changes drawn from its
-        // preview mesh, or where it moves (`stretch_swaps`).
-        let swaps =
-            if preview.stretch.is_some() || preview.blend.is_some() || preview.slab.is_some() { Some(&self.stretch_swaps) } else { None };
-        let swap = |p: &crate::scene::Placement| swaps.and_then(|s| s.get(&p.entity_path())).copied();
-        // An open part showing its machinings is drawn as its recipe instead — but stretched,
-        // as its shape.
-        let recipe = self
-            .scene
-            .recipe()
-            .filter(|_| self.showing_machinings())
-            .filter(|_| open.as_ref().is_none_or(|o| swaps.is_none_or(|s| !s.contains_key(o))));
-        // The selection's marks, boxes and set (looked up for every placement: a selection can
-        // hold tens of thousands), kept from the last frame when nothing they hang on changed.
-        // X-ray (`key.4`): the marks drawn see-through.
-        let key = (self.scene.generation(), self.context.clone(), self.selection.clone(), recipe.is_some(), self.xray(), self.deep.clone());
+    }
+
+    /// The selection's marks, boxes and set (looked up for every placement: a selection can
+    /// hold tens of thousands), kept from the last frame when nothing they hang on changed: the
+    /// recipe shown (`recipe_shown`) among them. X-ray (`key.4`): the marks drawn see-through.
+    fn selection_drawing_now(&self, recipe_shown: bool) -> std::cell::Ref<'_, SelectionDrawing> {
+        let key = (self.scene.generation(), self.context.clone(), self.selection.clone(), recipe_shown, self.xray(), self.deep.clone());
         if self.selection_drawing.borrow().as_ref().is_none_or(|d| d.key != key) {
             let drawing = self.selection_drawing_of(key);
             *self.selection_drawing.borrow_mut() = Some(drawing);
         }
-        let drawing = self.selection_drawing.borrow();
-        let drawing = drawing.as_ref().expect("worked out above");
-        let selected = &drawing.set;
-        // A rectangle under way shows the selection it would leave (docs/tools/selection.md):
-        // Shift held (as at its start: the gesture keeps its modifiers), the selection with what
-        // it takes toggled; else what it takes alone. What it drops, left out of the drawing.
-        let toggle = self.shift;
-        let selecting = preview.marquee.as_ref().filter(|m| m.selects);
-        let dropped: Vec<&SelectionOwner> = match selecting {
-            Some(m) => {
-                let hits = m.hits.iter().map(|h| self.context.iter().copied().chain([*h]).collect());
-                let taken: skraft_model::FastSet<Vec<Id>> =
-                    hits.chain(m.paths.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect())).collect();
-                drawing.owners.iter().filter(|o| taken.contains(&o.chain) == toggle).collect()
-            }
-            None => Vec::new(),
-        };
-        let kept = |len: usize, range: fn(&SelectionOwner) -> std::ops::Range<usize>| {
-            let mut keep = vec![true; len];
-            dropped.iter().for_each(|o| keep[range(o)].fill(false));
-            keep
-        };
-        // Outside the context being edited: faded, or hidden with the rest of the model.
-        let hide_rest_of_model = doc.settings().display.hide_rest_of_model;
-        // Inside the part, outside the level open in it — a composition, a body —: faded, or
-        // hidden with the rest of the part (docs/model/bodies.md#edit-levels).
-        let hide_rest_of_part = doc.settings().display.hide_rest_of_part;
-        let opened_source = self.generator_edit.as_ref().map(|e| e.source.clone());
-        let outside = |p: &crate::scene::Placement| match (&opened_source, &open) {
-            // The generator open: all but its source (docs/decisions/0078).
-            (Some(s), _) => p.entity_path() != *s,
-            (None, Some(o)) => p.entity_path() != *o,
-            (None, None) => !p.path.starts_with(&self.context),
-        };
-        // The part's shape around a composition open: not drawn, the bodies of the levels above
-        // drawn faded instead (docs/model/bodies.md#edit-levels) — it holds the composition's
-        // result, which would show over its bodies.
-        let around_composition =
-            |p: &crate::scene::Placement| open.as_ref().is_some_and(|o| !o.composition.is_empty() && p.entity_path() == o.part_path());
-        // Hidden by the user: not drawn, or faded and see-through with the hidden shown
-        // (docs/tools/interaction.md#hiding).
-        let show_hidden = doc.settings().display.show_hidden;
-        // A tool may show some hidden and hide some shown (a generator edited, its source).
-        let shown_now = |p: &crate::scene::Placement| !preview.shows.is_empty() && preview.shows.contains(&p.entity_path());
-        // Hidden by the tool at any depth: the parts made a stretch reaches, following their source.
-        let hidden_deep: skraft_model::FastSet<Vec<Id>> =
-            preview.hides_deep.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect()).collect();
-        let hidden_now = |p: &crate::scene::Placement| {
-            if p.stand_in { preview.hide_stand_in } else { !preview.hides.is_empty() && preview.hides.contains(&p.entity_path()) }
-        };
-        let hidden = |p: &&crate::scene::Placement| {
-            (hide_rest_of_model && outside(p))
-                || (p.hidden && !show_hidden && !shown_now(p))
-                || hidden_now(p)
-                || under_any(&hidden_deep, &p.path, 0)
-                || (hide_original && p.path.starts_with(&self.context) && p.path.get(depth).is_some_and(|id| selected.contains(id)))
-                || (hide_original && under_any(&drawing.deep, &p.path, depth))
-                || (recipe.is_some() && open.as_ref().is_some_and(|o| p.entity_path() == *o))
-                || ((recipe.is_some() || source_open) && around_composition(p))
-        };
-        // What the eraser would take: the context's occurrences (and the solids under them)
-        // or the open part's machinings, drawn as ghosts, in batches of their own.
-        let erasing: skraft_model::FastSet<Id> = preview.erasing.iter().copied().collect();
-        let erasing_deep: skraft_model::FastSet<Vec<Id>> =
-            preview.erasing_paths.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect()).collect();
-        let erased = |p: &crate::scene::Placement| {
-            (!erasing.is_empty()
-                && open.is_none()
-                && p.path.starts_with(&self.context)
-                && p.path.get(depth).is_some_and(|id| erasing.contains(id)))
-                || under_any(&erasing_deep, &p.path, depth)
-        };
+        std::cell::Ref::map(self.selection_drawing.borrow(), |d| d.as_ref().expect("worked out above"))
+    }
+
+    /// The placements of the scene, by the mesh they draw: those shown, those moved or stretched
+    /// (in batches of their own), what the eraser would take and the parts picked that make a
+    /// change (ghosts, in batches of their own). Returns the highlights to move with them: from
+    /// the part where it was to where it is drawn.
+    fn push_placements(&self, f: &ViewFrame<'_>, v: &mut View) -> Vec<(Id, DAffine3, Id, DAffine3)> {
+        let preview = f.preview;
         let mut ghosts: Batches = Vec::new();
         // The parts picked that make a change (the solid tools' tools): see-through, as the
         // bodies they become (docs/tools/solid-tools.md).
@@ -599,27 +568,26 @@ impl Editor {
         };
         let mut acting_ghosts: Batches = Vec::new();
         let mut swapped: Vec<(Id, Vec<ViewPlacement>)> = Vec::new();
-        // The highlights to move with them: from the part where it was to where it is drawn.
         let mut moved: Vec<(Id, DAffine3, Id, DAffine3)> = Vec::new();
         for (def, places) in self.scene.placements() {
             let mut ps = Vec::with_capacity(places.len());
-            for p in places.iter().filter(|p| !hidden(p)) {
-                let veiled = p.hidden && !shown_now(p);
+            for p in places.iter().filter(|p| !f.hidden(p)) {
+                let veiled = p.hidden && !f.shown_now(p);
                 let vp = ViewPlacement {
                     transform: p.transform,
-                    faded: outside(p) || veiled,
+                    faded: f.outside(p) || veiled,
                     material: p.material,
                     look: Look::Shape,
                     ghost: self.xray() || veiled,
                     faint_edges: false,
                     over: false,
                 };
-                if erased(p) && preview.erasing_shows {
+                if f.erased(p) && preview.erasing_shows {
                     // To be shown again (Shift+eraser on the hidden): drawn as it will be.
-                    ps.push(ViewPlacement { faded: outside(p), ghost: self.xray(), ..vp });
+                    ps.push(ViewPlacement { faded: f.outside(p), ghost: self.xray(), ..vp });
                     continue;
                 }
-                if erased(p) {
+                if f.erased(p) {
                     push_to(&mut ghosts, def, ViewPlacement { ghost: true, faint_edges: true, ..vp });
                     continue;
                 }
@@ -627,7 +595,7 @@ impl Editor {
                     push_to(&mut acting_ghosts, def, ViewPlacement { ghost: true, look: acting_look, ..vp });
                     continue;
                 }
-                match swap(p) {
+                match f.swap(p) {
                     Some((key, t)) => {
                         moved.push((def, p.transform, key, t));
                         push_to(&mut swapped, key, ViewPlacement { transform: t, ..vp });
@@ -640,126 +608,125 @@ impl Editor {
         v.batches.extend(swapped);
         v.batches.extend(ghosts);
         v.batches.extend(acting_ghosts);
-        // The profiled bodies whose outlines are drawn (body, mesh, where), once their marks
-        // are known: in their mark's ink.
+        moved
+    }
+
+    /// The open part's bodies, its machinings shown: its result, its blanks, its tools and the
+    /// bodies of the levels above a composition open. Returns the profiled bodies whose outlines
+    /// are drawn (body, mesh, where), once their marks are known: in their mark's ink.
+    fn push_open_part_bodies(&self, f: &ViewFrame<'_>, v: &mut View) -> Vec<(Id, Id, DAffine3)> {
+        let (doc, preview) = (f.doc, f.preview);
         let mut caps: Vec<(Id, Id, DAffine3)> = Vec::new();
-        if let (Some(r), Some(o)) = (recipe, &open)
-            && let Ok((_, part, t)) = doc.resolve_container(o)
-        {
-            let material = self
-                .scene
-                .placements()
-                .find(|(p, _)| *p == r.part)
-                .and_then(|(_, places)| places.iter().find(|p| p.entity_path() == *o).map(|p| p.material))
-                .unwrap_or_default();
-            // A body stretched is drawn as previewed (docs/model/bodies.md).
-            let body_swaps = if preview.stretch.is_some() || preview.blend.is_some() { Some(&self.body_swaps) } else { None };
-            let drawn = |b: &crate::scene::RecipeTool| body_swaps.and_then(|s| s.get(&b.body)).copied().unwrap_or((b.key, b.placement));
-            // A body open (its profile edited): the others faded, as what lies outside any
-            // context (docs/model/bodies.md#edit-levels).
-            let open_body = self.profile_body();
-            let faded = |id: Id| open_body.is_some_and(|o| o != id);
-            // With the rest of the part hidden: none around a body open, its outline alone.
-            let shown = |_: Id| !(hide_rest_of_part && open_body.is_some());
-            // The result shown instead of the bodies (docs/model/opening-a-part.md): the part's
-            // shape in its material, a composition's solid in its sign's hue; none around a body
-            // open.
-            let result_drawn = self.result_drawn();
-            if result_drawn {
-                let look = match open_sign(doc, o) {
-                    skraft_model::Sign::Positive => Look::Shape,
-                    skraft_model::Sign::Negative => Look::Tool,
-                    skraft_model::Sign::Intersect => Look::Intersect,
-                };
-                let material = if look == Look::Shape { material } else { Seen::NONE };
-                let p = ViewPlacement { transform: t, faded: false, material, look, ghost: self.xray(), faint_edges: false, over: false };
-                v.batches.push((crate::scene::RESULT_KEY, vec![p]));
-            }
-            let stretched = |id: Id| body_swaps.is_some_and(|s| s.contains_key(&id));
-            // With the result drawn, a body only while a tool shows it (stretched, about to be
-            // erased) or when it failed; picked all the same.
-            let body_drawn = |id: Id, failed: bool| !result_drawn || failed || stretched(id) || erasing.contains(&id);
-            // A positive body moved without a copy is drawn only where it goes, as a tool.
-            for b in
-                r.blanks.iter().filter(|b| !(hide_original && selected.contains(&b.body)) && shown(b.body) && body_drawn(b.body, false))
-            {
-                let (key, placement) = drawn(b);
-                let p = ViewPlacement {
-                    transform: t * placement,
-                    faded: faded(b.body),
-                    material,
-                    look: if b.linked { Look::LinkedBlank } else { Look::Blank },
-                    ghost: true,
-                    faint_edges: erasing.contains(&b.body),
-                    over: false,
-                };
-                v.batches.push((key, vec![p]));
-            }
-            let (mut tools, mut tool_ghosts, mut tool_faint): (Batches, Batches, Batches) = (Vec::new(), Vec::new(), Vec::new());
-            // A tool moved without a copy is drawn only where it goes.
-            for tool in r
-                .tools
-                .iter()
-                .filter(|tool| !(hide_original && selected.contains(&tool.body)) && shown(tool.body) && body_drawn(tool.body, tool.failed))
-            {
-                // A ghost, a little more opaque than a blank; one that failed opaque (docs/model/bodies.md).
-                let look = match (tool.failed, tool.intersect, tool.linked) {
-                    (true, ..) => Look::FailedTool,
-                    (false, true, _) => Look::Intersect,
-                    (false, false, true) => Look::LinkedTool,
-                    (false, false, false) => Look::Tool,
-                };
-                let faint = erasing.contains(&tool.body);
-                let ghost = faint || !tool.failed || self.xray();
-                let (key, placement) = drawn(tool);
-                let p = ViewPlacement {
-                    transform: t * placement,
-                    faded: faded(tool.body),
-                    material: Seen::NONE,
-                    look,
-                    ghost,
-                    faint_edges: faint,
-                    over: false,
-                };
-                // Batches of one kind: a batch's edges are faint, or not, as a whole.
-                let out = match (ghost, faint) {
-                    (_, true) => &mut tool_faint,
-                    (true, false) => &mut tool_ghosts,
-                    (false, false) => &mut tools,
-                };
-                push_to(out, key, p);
-            }
-            v.batches.extend(tools);
-            v.batches.extend(tool_ghosts);
-            v.batches.extend(tool_faint);
-            // Around a composition open: the bodies of the levels above, faded ghosts in their
-            // sign's hue, each where it is — hidden with the rest of the part
-            // (docs/model/bodies.md#edit-levels).
-            let part_to_world = t * r.within.inverse();
-            for a in r.around.iter().filter(|_| !hide_rest_of_part) {
-                let look = match a.sign {
-                    skraft_model::Sign::Positive => Look::Blank,
-                    skraft_model::Sign::Negative => Look::Tool,
-                    skraft_model::Sign::Intersect => Look::Intersect,
-                };
-                let material = if look == Look::Blank { material } else { Seen::NONE };
-                let transform = part_to_world * a.placement;
-                let p = ViewPlacement { transform, faded: true, material, look, ghost: true, faint_edges: false, over: false };
-                v.batches.push((a.key, vec![p]));
-            }
-            // Each profiled body's outline, where it is drawn: not one stretched (its
-            // preview mesh no longer matches its profile), nor one moved (drawn elsewhere), nor
-            // one faded, nor under the result drawn. Drawn once the marks are known.
-            caps.extend(
-                r.bodies()
-                    .filter(|b| !result_drawn && !stretched(b.body) && !(hide_original && selected.contains(&b.body)) && !faded(b.body))
-                    .filter(|b| part.body(b.body).and_then(|x| part.profile_of(x)).is_some())
-                    .map(|b| (b.body, b.key, t * b.placement)),
-            );
+        let (Some(r), Some(o)) = (f.recipe, &f.open) else {
+            return caps;
+        };
+        let Ok((_, part, t)) = doc.resolve_container(o) else {
+            return caps;
+        };
+        let material = self
+            .scene
+            .placements()
+            .find(|(p, _)| *p == r.part)
+            .and_then(|(_, places)| places.iter().find(|p| p.entity_path() == *o).map(|p| p.material))
+            .unwrap_or_default();
+        // A body stretched is drawn as previewed (docs/model/bodies.md).
+        let body_swaps = if preview.stretch.is_some() || preview.blend.is_some() { Some(&self.body_swaps) } else { None };
+        let drawn = |b: &crate::scene::RecipeTool| body_swaps.and_then(|s| s.get(&b.body)).copied().unwrap_or((b.key, b.placement));
+        // A body open (its profile edited): the others faded, as what lies outside any
+        // context (docs/model/bodies.md#edit-levels).
+        let open_body = self.profile_body();
+        let faded = |id: Id| open_body.is_some_and(|o| o != id);
+        // With the rest of the part hidden: none around a body open, its outline alone.
+        let shown = |_: Id| !(f.hide_rest_of_part && open_body.is_some());
+        // The result shown instead of the bodies (docs/model/opening-a-part.md): the part's
+        // shape in its material, a composition's solid in its sign's hue; none around a body
+        // open.
+        let result_drawn = self.result_drawn();
+        if result_drawn {
+            let look = match open_sign(doc, o) {
+                skraft_model::Sign::Positive => Look::Shape,
+                skraft_model::Sign::Negative => Look::Tool,
+                skraft_model::Sign::Intersect => Look::Intersect,
+            };
+            let material = if look == Look::Shape { material } else { Seen::NONE };
+            let p = ViewPlacement { transform: t, faded: false, material, look, ghost: self.xray(), faint_edges: false, over: false };
+            v.batches.push((crate::scene::RESULT_KEY, vec![p]));
         }
-        // The body a drawing tool makes in the open part: a ghost in its sign's hue, as it will
-        // show (docs/model/bodies.md#the-interface-of-bodies) — once meshed for it.
-        if let (Some(g), Some(o)) = (&preview.body, &open)
+        let stretched = |id: Id| body_swaps.is_some_and(|s| s.contains_key(&id));
+        // With the result drawn, a body only while a tool shows it (stretched, about to be
+        // erased) or when it failed; picked all the same.
+        let body_drawn = |id: Id, failed: bool| !result_drawn || failed || stretched(id) || f.erasing.contains(&id);
+        let (hide_original, selected) = (f.hide_original, &f.drawing.set);
+        // A positive body moved without a copy is drawn only where it goes, as a tool.
+        for b in r.blanks.iter().filter(|b| !(hide_original && selected.contains(&b.body)) && shown(b.body) && body_drawn(b.body, false)) {
+            let (key, placement) = drawn(b);
+            let p = ViewPlacement {
+                transform: t * placement,
+                faded: faded(b.body),
+                material,
+                look: if b.linked { Look::LinkedBlank } else { Look::Blank },
+                ghost: true,
+                faint_edges: f.erasing.contains(&b.body),
+                over: false,
+            };
+            v.batches.push((key, vec![p]));
+        }
+        let (mut tools, mut tool_ghosts, mut tool_faint): (Batches, Batches, Batches) = (Vec::new(), Vec::new(), Vec::new());
+        // A tool moved without a copy is drawn only where it goes.
+        for tool in r
+            .tools
+            .iter()
+            .filter(|tool| !(hide_original && selected.contains(&tool.body)) && shown(tool.body) && body_drawn(tool.body, tool.failed))
+        {
+            // A ghost, a little more opaque than a blank; one that failed opaque (docs/model/bodies.md).
+            let look = match (tool.failed, tool.intersect, tool.linked) {
+                (true, ..) => Look::FailedTool,
+                (false, true, _) => Look::Intersect,
+                (false, false, true) => Look::LinkedTool,
+                (false, false, false) => Look::Tool,
+            };
+            let faint = f.erasing.contains(&tool.body);
+            let ghost = faint || !tool.failed || self.xray();
+            let (key, placement) = drawn(tool);
+            let p = ViewPlacement {
+                transform: t * placement,
+                faded: faded(tool.body),
+                material: Seen::NONE,
+                look,
+                ghost,
+                faint_edges: faint,
+                over: false,
+            };
+            // Batches of one kind: a batch's edges are faint, or not, as a whole.
+            let out = match (ghost, faint) {
+                (_, true) => &mut tool_faint,
+                (true, false) => &mut tool_ghosts,
+                (false, false) => &mut tools,
+            };
+            push_to(out, key, p);
+        }
+        v.batches.extend(tools);
+        v.batches.extend(tool_ghosts);
+        v.batches.extend(tool_faint);
+        if !f.hide_rest_of_part {
+            push_around_bodies(r, t, material, v);
+        }
+        // Each profiled body's outline, where it is drawn: not one stretched (its
+        // preview mesh no longer matches its profile), nor one moved (drawn elsewhere), nor
+        // one faded, nor under the result drawn. Drawn once the marks are known.
+        caps.extend(
+            r.bodies()
+                .filter(|b| !result_drawn && !stretched(b.body) && !(hide_original && selected.contains(&b.body)) && !faded(b.body))
+                .filter(|b| part.body(b.body).and_then(|x| part.profile_of(x)).is_some())
+                .map(|b| (b.body, b.key, t * b.placement)),
+        );
+        caps
+    }
+
+    /// The body a drawing tool makes in the open part: a ghost in its sign's hue, as it will
+    /// show (docs/model/bodies.md#the-interface-of-bodies) — once meshed for it.
+    fn push_body_ghost(&self, f: &ViewFrame<'_>, v: &mut View) {
+        if let (Some(g), Some(o)) = (&f.preview.body, &f.open)
             && self.body_meshed.as_ref() == Some(g)
             && self.scene.definition_mesh(crate::scene::BODY_GHOST_KEY).is_some()
         {
@@ -775,15 +742,19 @@ impl Editor {
             let p = ViewPlacement { transform: g.placement, faded: false, material, look, ghost: true, faint_edges: false, over };
             v.batches.push((crate::scene::BODY_GHOST_KEY, vec![p]));
         }
-        // The body hovered in the navigator, its part closed: its faces see-through over
-        // everything in the colour of what it is (a blank in its part's material), its edges in
-        // the hover's ink, plain where seen and dashed where hidden — as the shape a drawing tool
-        // draws —, over the edges they lie on as the model's axes are; once meshed for the solid
-        // it has now. Its profile hovered: that profile's lines alone. Neither when its part is
-        // hidden, unless the hidden are shown (docs/render/look.md#a-body-hovered-in-the-navigator).
+    }
+
+    /// The body hovered in the navigator, its part closed: its faces see-through over
+    /// everything in the colour of what it is (a blank in its part's material), its edges in
+    /// the hover's ink, plain where seen and dashed where hidden — as the shape a drawing tool
+    /// draws —, over the edges they lie on as the model's axes are; once meshed for the solid
+    /// it has now. Its profile hovered: that profile's lines alone. Neither when its part is
+    /// hidden, unless the hidden are shown (docs/render/look.md#a-body-hovered-in-the-navigator).
+    fn draw_navigator_body(&self, f: &ViewFrame<'_>, v: &mut View) {
+        let doc = f.doc;
         let hovered = self.navigator_body_now().filter(|h| {
             let active = self.context.iter().copied().chain(self.open_part).collect::<Vec<Id>>();
-            show_hidden || !crate::scene::is_chain_hidden(doc, &h.chain, &active)
+            f.show_hidden || !crate::scene::is_chain_hidden(doc, &h.chain, &active)
         });
         let hover_pen = Pen::new(Color::Theme(ThemeColor::Hover)).x_ray();
         if let Some(h) = &hovered
@@ -812,60 +783,31 @@ impl Editor {
                 draw_edges(d, &mesh.snaps.edges, &h.transform);
             }
         }
-        // While an open part's machinings show, the selection and hover are its machinings.
-        let tool_at = |id: Id| {
-            let r = recipe?;
-            let t = doc.resolve_container(open.as_ref()?).ok()?.2;
-            r.body(id).map(|tool| (tool.key, t * tool.placement, self.xray() || r.is_ghost(id)))
-        };
-        // The occurrences of the context, indexed once, when something is marked.
-        let index_cell = std::cell::OnceCell::new();
-        let index = || index_cell.get_or_init(|| ContextIndex::new(doc, &self.context)).as_ref();
-        let mark = |out: &mut Vec<ViewHighlight>, ctx: &[Id], id: Id, m: Mark, extra: DAffine3| {
-            if recipe.is_some() {
-                if let Some((key, t, ghost)) = tool_at(id) {
-                    out.push(ViewHighlight {
-                        definition: key,
-                        solid: key,
-                        transform: extra * t,
-                        mark: m,
-                        material: Seen::NONE,
-                        ghost,
-                        face: None,
-                    });
-                }
-                return;
-            }
-            let under = if ctx == self.context.as_slice() {
-                index().map(|i| i.solids_under(id))
-            } else {
-                ContextIndex::new(doc, ctx).map(|i| i.solids_under(id))
-            };
-            for u in under.into_iter().flatten() {
-                out.push(ViewHighlight {
-                    definition: u.part,
-                    solid: u.part,
-                    transform: extra * u.transform,
-                    mark: m,
-                    material: u.material,
-                    ghost: self.xray(),
-                    face: None,
-                });
-            }
-        };
-        if !hide_original && !preview.hide_selection {
-            if dropped.is_empty() {
+    }
+
+    /// The selection's marks where it is, but what a rectangle under way would drop; none while
+    /// the original is hidden or the tool hides the selection.
+    fn mark_selection(&self, f: &ViewFrame<'_>, v: &mut View) {
+        let drawing = f.drawing;
+        if !f.hide_original && !f.preview.hide_selection {
+            if f.dropped.is_empty() {
                 v.highlights.extend_from_slice(&drawing.marks);
             } else {
-                let keep = kept(drawing.marks.len(), |o| o.marks.clone());
+                let keep = f.kept(drawing.marks.len(), |o| o.marks.clone());
                 v.highlights.extend(drawing.marks.iter().zip(keep).filter(|(_, k)| *k).map(|(h, _)| *h));
             }
         }
-        // The selected occurrences' boxes (parts and modules), where the selection is drawn (moved with the ghost
-        // when the original is hidden). None with the stretch and copy tools: they take the selection as
-        // what it stretches and draws its own box (grips, cutters), which this one would only
-        // clutter — and leave behind, unstretched, while it previews. None with « Panneauter »
-        // either: the part it panels is drawn in wireframe, under its panels.
+    }
+
+    /// The selected occurrences' boxes (parts and modules), where the selection is drawn (moved with the ghost
+    /// when the original is hidden). None with the stretch and copy tools: they take the selection as
+    /// what it stretches and draws its own box (grips, cutters), which this one would only
+    /// clutter — and leave behind, unstretched, while it previews. None with « Panneauter »
+    /// either: the part it panels is drawn in wireframe, under its panels. Then the box of the
+    /// part open, else of the module being edited.
+    fn draw_selection_boxes(&self, f: &ViewFrame<'_>, v: &mut View) {
+        let (preview, drawing) = (f.preview, f.drawing);
+        let left_out = preview.left_out;
         let box_at = if matches!(
             self.tool_kind(),
             tools::ToolKind::Stretch
@@ -878,22 +820,22 @@ impl Editor {
             || left_out.selection
         {
             None
-        } else if hide_original {
+        } else if f.hide_original {
             preview.ghost
         } else {
             Some(DAffine3::IDENTITY)
         };
-        let units = &doc.settings().units;
+        let units = &f.doc.settings().units;
         let d = &mut Drawer::new(&self.camera, self.size, units, &mut v.drawing);
         // Wholly in the scene: they wrap what they mark (a large selection's would cover the
         // view).
         let in_scene = BoxStyle { shell_on_top: false, ..Default::default() };
         d.pen(Pen::new(Color::Theme(ThemeColor::Selected)).dashed());
         if let Some(g) = box_at {
-            if dropped.is_empty() {
+            if f.dropped.is_empty() {
                 d.oriented_boxes(drawing.boxes.iter(), g, in_scene);
             } else {
-                let keep = kept(drawing.boxes.len(), |o| o.boxes.clone());
+                let keep = f.kept(drawing.boxes.len(), |o| o.boxes.clone());
                 let boxes: Vec<&OrientedBox> = drawing.boxes.iter().zip(keep).filter(|(_, k)| *k).map(|(b, _)| b).collect();
                 d.oriented_boxes(boxes.into_iter(), g, in_scene);
             }
@@ -903,19 +845,25 @@ impl Editor {
             let grown = BoxStyle { grow: CONTEXT_BOX_OFFSET_PX as f32, ..in_scene };
             d.pen(Pen::new(Color::Theme(ThemeColor::ContextBox)).dashed()).oriented_box(&b, grown);
         }
-        // The guides: the active context's (the open part's occurrence, else the context) —
-        // selected, hovered or not —, and the others faded.
-        // Under « Parts », those at any depth under the context too, half faded
-        // (docs/tools/selection.md).
-        let active: Vec<Id> = self.context.iter().copied().chain(self.open_part).collect();
+    }
+
+    /// The guides: the active context's (the open part's occurrence, else the context) —
+    /// selected, hovered or not —, and the others faded.
+    /// Under « Parts », those at any depth under the context too, half faded
+    /// (docs/tools/selection.md).
+    fn draw_guides(&self, f: &ViewFrame<'_>, v: &mut View) {
+        let preview = f.preview;
+        let (selected, selecting, toggle) = (&f.drawing.set, f.selecting, f.toggle);
+        let d = &mut Drawer::new(&self.camera, self.size, &f.doc.settings().units, &mut v.drawing);
+        let active = &f.active;
         let parts = self.picks_parts_now();
         let marquee_hits: skraft_model::FastSet<Id> = preview.marquee.iter().flat_map(|m| m.hits.iter().copied()).collect();
         let at = |g: &crate::scene::SceneGuide| skraft_model::GuidePath::new(g.path.clone(), g.id);
         let in_marquee = |g: &crate::scene::SceneGuide| preview.marquee.as_ref().is_some_and(|m| m.guides.contains(&at(g)));
         let guide = |c: ThemeColor| Pen::guide(Color::Theme(c));
         let faded = guide(ThemeColor::FadedGuide).blended();
-        for g in self.scene.guides().iter().filter(|_| !left_out.guides) {
-            let here = g.path == active;
+        for g in self.scene.guides().iter().filter(|_| !preview.left_out.guides) {
+            let here = g.path == *active;
             let reached = parts && g.path.starts_with(&self.context);
             if !here && !reached {
                 d.pen(faded).guide(&g.shape);
@@ -932,11 +880,11 @@ impl Editor {
             let hovered = (here && preview.hover == Some(g.id))
                 || preview.hover_guide.as_ref() == Some(&at(g))
                 || (taken && !(selecting.is_some() && toggle && was_selected));
-            let erased = (here && erasing.contains(&g.id)) || preview.erasing_guides.contains(&at(g));
+            let erased = (here && f.erasing.contains(&g.id)) || preview.erasing_guides.contains(&at(g));
             let rest = if here { guide(ThemeColor::Guide) } else { guide(ThemeColor::HalfFadedGuide).blended() };
             if is_selected && let Some(t) = preview.ghost {
                 d.pen(guide(ThemeColor::Selected)).guide(&g.shape.transformed(&t));
-                if !hide_original {
+                if !f.hide_original {
                     d.pen(rest).guide(&g.shape);
                 }
                 continue;
@@ -958,29 +906,36 @@ impl Editor {
             };
             d.pen(pen).guide(&g.shape);
         }
-        let listed = self.listed_hover.filter(|_| recipe.is_some());
+    }
+
+    /// What the cursor hovers in the view (an open part's machining hovered in its list, its
+    /// faces tinted, its edges the selection's when selected too), then the occurrence hovered in
+    /// the navigator.
+    fn mark_hovered(&self, f: &ViewFrame<'_>, v: &mut View) {
+        let listed = self.listed_hover.filter(|_| f.recipe.is_some());
         // Selected too: its faces tinted, its edges the selection's.
-        if let Some(h) = listed.or(preview.hover) {
-            mark(&mut v.highlights, &self.context, h, Mark::Hover, DAffine3::IDENTITY);
+        if let Some(h) = listed.or(f.preview.hover) {
+            f.mark(&mut v.highlights, &self.context, h, Mark::Hover, DAffine3::IDENTITY);
         }
         // The occurrence hovered in the navigator, in any context, as if hovered in the view —
         // unless open (already marked so) —, still faded outside the active path.
+        let (doc, active) = (f.doc, &f.active);
         if let Some(p) = &self.navigator_hover
-            && open.as_ref() != Some(p)
+            && f.open.as_ref() != Some(p)
             && let hovered = p.occurrences.iter().copied().chain([p.entity]).collect::<Vec<Id>>()
             // Hidden (it or a module above it, out of the active path): not marked, unless
             // the hidden are shown. What is hidden below it, `solids_under` leaves out.
-            && (show_hidden || !crate::scene::is_chain_hidden(doc, &hovered, &active))
+            && (f.show_hidden || !crate::scene::is_chain_hidden(doc, &hovered, active))
             && let Some(index) = ContextIndex::new(doc, &p.occurrences)
         {
             // A module holding the active path: only the solids under it are not faded.
             let inside = match active.split_last() {
-                Some((last, above)) if !hovered.starts_with(&active) && active.starts_with(&hovered) => {
+                Some((last, above)) if !hovered.starts_with(active) && active.starts_with(&hovered) => {
                     ContextIndex::new(doc, above).map(|i| i.solids_under(*last))
                 }
                 _ => None,
             };
-            let all_inside = hovered.starts_with(&active);
+            let all_inside = hovered.starts_with(active);
             for u in index.solids_under(p.entity) {
                 let faded = !all_inside
                     && inside.as_ref().is_none_or(|i| !i.iter().any(|w| w.part == u.part && w.transform.abs_diff_eq(u.transform, 1e-9)));
@@ -995,44 +950,55 @@ impl Editor {
                 });
             }
         }
+    }
+
+    /// What the rest points at: what a rectangle would take, the row of the parts list hovered,
+    /// the object whose menu is open, the row hovered in the tree drop-up, the solids a tool
+    /// hovers or picked.
+    fn mark_pointed(&self, f: &ViewFrame<'_>, v: &mut View) {
+        let preview = f.preview;
         // What a rectangle would take: as if selected when it selects (docs/tools/selection.md),
         // else hovered (the paint tool's, its paint drawn over).
-        let taking = if selecting.is_some() { Mark::Selected } else { Mark::Hover };
-        for h in preview.marquee.iter().flat_map(|m| &m.hits).filter(|h| !selected.contains(h)) {
-            mark(&mut v.highlights, &self.context, *h, taking, DAffine3::IDENTITY);
+        let taking = if f.selecting.is_some() { Mark::Selected } else { Mark::Hover };
+        for h in preview.marquee.iter().flat_map(|m| &m.hits).filter(|h| !f.drawing.set.contains(h)) {
+            f.mark(&mut v.highlights, &self.context, *h, taking, DAffine3::IDENTITY);
         }
         // The row of the parts list hovered: its occurrences (docs/ui/parts-list.md).
         for p in &self.parts_hover {
-            mark(&mut v.highlights, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY);
+            f.mark(&mut v.highlights, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY);
         }
         // The object whose menu is open (docs/tools/interaction.md#object-menu).
         match self.object_menu.as_ref().map(|m| &m.target) {
-            Some(super::MenuTarget::Occurrence(p)) => mark(&mut v.highlights, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY),
-            Some(super::MenuTarget::Body(_, b)) => mark(&mut v.highlights, &self.context, *b, Mark::Hover, DAffine3::IDENTITY),
+            Some(super::MenuTarget::Occurrence(p)) => f.mark(&mut v.highlights, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY),
+            Some(super::MenuTarget::Body(_, b)) => f.mark(&mut v.highlights, &self.context, *b, Mark::Hover, DAffine3::IDENTITY),
             None => {}
         }
         // The row hovered in the tree drop-up (docs/tools/selection.md).
         if let Some(p) = self.tree_hovered() {
-            mark(&mut v.highlights, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY);
+            f.mark(&mut v.highlights, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY);
         }
         // The parts at any depth it would take (« Parts », docs/tools/selection.md).
         for p in preview.marquee.iter().flat_map(|m| &m.paths).filter(|p| !self.deep.contains(p)) {
-            mark(&mut v.highlights, &p.occurrences, p.entity, taking, DAffine3::IDENTITY);
+            f.mark(&mut v.highlights, &p.occurrences, p.entity, taking, DAffine3::IDENTITY);
         }
         let picked = preview.picked_solids.iter().map(|p| (p, Mark::Picked));
         for (p, m) in preview.hover_solid.iter().map(|p| (p, Mark::Hover)).chain(picked) {
             let from = v.highlights.len();
-            mark(&mut v.highlights, &p.occurrences, p.entity, m, DAffine3::IDENTITY);
+            f.mark(&mut v.highlights, &p.occurrences, p.entity, m, DAffine3::IDENTITY);
             // A part picked as a tool stays see-through under the cursor.
             if preview.picked_tools.contains(p) {
                 v.highlights[from..].iter_mut().for_each(|h| h.ghost = true);
             }
         }
-        // The other occurrences a change reaches, the one aimed at excepted: those of the open
-        // part (docs/model/opening-a-part.md), else of the part a tool aims at.
-        let open_reaches_all = open.as_ref().filter(|_| self.part_scope == skraft_model::Scope::All && !left_out.selection);
+    }
+
+    /// The other occurrences a change reaches, the one aimed at excepted: those of the open
+    /// part (docs/model/opening-a-part.md), else of the part a tool aims at.
+    fn mark_related(&self, f: &ViewFrame<'_>, v: &mut View) {
+        let preview = f.preview;
+        let open_reaches_all = f.open.as_ref().filter(|_| self.part_scope == skraft_model::Scope::All && !preview.left_out.selection);
         if let Some(aimed) = open_reaches_all.or(preview.propagate.as_ref())
-            && let Ok((part, _, _)) = doc.resolve_part(aimed)
+            && let Ok((part, _, _)) = f.doc.resolve_part(aimed)
             && let Some((_, places)) = self.scene.placements().find(|(p, _)| *p == part)
         {
             // Those not shown (the rest of the model hidden, or hidden by the user) are not marked either.
@@ -1051,39 +1017,35 @@ impl Editor {
                 });
             }
         }
-        // What the paint tool would paint, in the colour it would take, over its marks (not in an
-        // open part: its bodies are not painted).
-        if let Some(paint) = preview.paint.as_ref().filter(|_| recipe.is_none()) {
-            self.paint_marks(paint, &mut v.highlights);
-        }
-        // The selection alone moves: not the other copies of its bodies' definitions (`Related`).
-        for g in preview.ghost.iter().chain(&preview.copies) {
-            let selection = drawing.marks.iter().filter(|h| h.mark == Mark::Selected);
-            v.highlights.extend(selection.map(|h| ViewHighlight { transform: *g * h.transform, mark: Mark::Ghost, ..*h }));
-        }
+    }
+
+    /// The marks drawing what is not seen full, taken back: what the eraser would take (a mark
+    /// draws it opaque) and what the tool hides; the hidden shown see-through, their marks too.
+    fn unmark_unseen(&self, f: &ViewFrame<'_>, v: &mut View) {
+        let preview = f.preview;
         // What the eraser would take is not marked (selected): a mark draws it opaque.
-        if !erasing.is_empty() || !preview.erasing_paths.is_empty() {
+        if !f.erasing.is_empty() || !preview.erasing_paths.is_empty() {
             let mut gone = Vec::new();
-            for id in &erasing {
-                mark(&mut gone, &self.context, *id, Mark::Hover, DAffine3::IDENTITY);
+            for id in &f.erasing {
+                f.mark(&mut gone, &self.context, *id, Mark::Hover, DAffine3::IDENTITY);
             }
             for p in &preview.erasing_paths {
-                mark(&mut gone, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY);
+                f.mark(&mut gone, &p.occurrences, p.entity, Mark::Hover, DAffine3::IDENTITY);
             }
             v.highlights.retain(|h| !gone.iter().any(|g| g.definition == h.definition && g.transform.abs_diff_eq(h.transform, 1e-9)));
         }
         // Hidden by the tool (the parts made a stretch reaches, following their source): not
         // marked either — a mark draws its part, as it was until the kernel makes it again.
-        if !hidden_deep.is_empty() {
+        if !f.hidden_deep.is_empty() {
             let gone: Vec<(Id, DAffine3)> = self
                 .scene
                 .placements()
-                .flat_map(|(def, places)| places.iter().filter(|p| under_any(&hidden_deep, &p.path, 0)).map(move |p| (def, p.transform)))
+                .flat_map(|(def, places)| places.iter().filter(|p| under_any(&f.hidden_deep, &p.path, 0)).map(move |p| (def, p.transform)))
                 .collect();
             v.highlights.retain(|h| !gone.iter().any(|(def, t)| *def == h.definition && t.abs_diff_eq(h.transform, 1e-9)));
         }
         // The hidden, shown see-through: their marks too (hovered, selected), not drawn full.
-        if show_hidden {
+        if f.show_hidden {
             let hidden: Vec<(Id, DAffine3)> = self
                 .scene
                 .placements()
@@ -1097,22 +1059,20 @@ impl Editor {
                 }
             }
         }
-        // What is drawn stretched or moved is marked so (the selection's mark would draw it as
-        // it was).
-        for h in v.highlights.iter_mut() {
-            if let Some((_, _, key, t)) = moved.iter().find(|(def, at, _, _)| *def == h.definition && at.abs_diff_eq(h.transform, 1e-9)) {
-                (h.definition, h.solid, h.transform) = (*key, *key, *t);
-            }
-        }
-        // The outlines, a body selected's in the selection's blue, the others in the edges'
-        // black — a body hovered's too: its edges are not lit either
-        // (docs/model/opening-a-part.md).
-        if let Some(o) = open.as_ref().filter(|_| !caps.is_empty())
-            && let Ok((_, part, _)) = doc.resolve_container(o)
+    }
+
+    /// The outlines of the profiled bodies `caps`, a body selected's in the selection's blue,
+    /// the others in the edges' black — a body hovered's too: its edges are not lit either
+    /// (docs/model/opening-a-part.md).
+    fn draw_outlines(&self, f: &ViewFrame<'_>, caps: &[(Id, Id, DAffine3)], v: &mut View) {
+        if let Some(o) = f.open.as_ref().filter(|_| !caps.is_empty())
+            && let Ok((_, part, _)) = f.doc.resolve_container(o)
         {
-            let d = &mut Drawer::new(&self.camera, self.size, &doc.settings().units, &mut v.drawing);
-            for (body, key, at) in &caps {
-                let Some(profile) = part.body(*body).and_then(|b| part.profile_of(b)) else { continue };
+            let d = &mut Drawer::new(&self.camera, self.size, &f.doc.settings().units, &mut v.drawing);
+            for (body, key, at) in caps {
+                let Some(profile) = part.body(*body).and_then(|b| part.profile_of(b)) else {
+                    continue;
+                };
                 let selected = v
                     .highlights
                     .iter()
@@ -1122,10 +1082,14 @@ impl Editor {
                 draw_profile(d, profile, at, pen.bold(), pen.stipple(Stipple::LongDashes));
             }
         }
-        // With the result drawn instead of the bodies, a body hovered or selected shows over it
-        // as a body hovered in the navigator: its faces see-through over everything, its edges
-        // and its profile in the mark's ink, dashed where hidden (docs/model/opening-a-part.md).
-        if let (Some(r), Some(o)) = (recipe.filter(|_| self.result_drawn()), &open) {
+    }
+
+    /// With the result drawn instead of the bodies, a body hovered or selected shows over it
+    /// as a body hovered in the navigator: its faces see-through over everything, its edges
+    /// and its profile in the mark's ink, dashed where hidden (docs/model/opening-a-part.md).
+    fn draw_marks_over_result(&self, f: &ViewFrame<'_>, v: &mut View) {
+        let doc = f.doc;
+        if let (Some(r), Some(o)) = (f.recipe.filter(|_| self.result_drawn()), &f.open) {
             let material = self.open_part_material(o);
             let part = doc.resolve_container(o).ok().map(|(_, p, _)| p);
             let mut drawn: Vec<(Id, DAffine3)> = Vec::new();
@@ -1135,7 +1099,9 @@ impl Editor {
                     Mark::Selected | Mark::Picked | Mark::Related => ThemeColor::Selected,
                     _ => return true,
                 };
-                let Some(b) = r.bodies().find(|b| b.key == h.definition) else { return true };
+                let Some(b) = r.bodies().find(|b| b.key == h.definition) else {
+                    return true;
+                };
                 if !drawn.iter().any(|(k, at)| *k == h.definition && at.abs_diff_eq(h.transform, 1e-9)) {
                     drawn.push((h.definition, h.transform));
                     let (look, material) = if r.blanks.iter().any(|x| x.key == b.key) {
@@ -1159,11 +1125,13 @@ impl Editor {
                 false
             });
         }
-        v.drawing.append(preview.drawing);
-        // Guides from tracked points, dashed over the scene (the tools draw those from their
-        // start point).
-        if let Some(i) = &preview.inference {
-            let units = &doc.settings().units;
+    }
+
+    /// Guides from tracked points to the inference `inference`, dashed over the scene (the
+    /// tools draw those from their start point).
+    fn draw_tracked_lines(&self, inference: Option<&crate::infer::Inference>, v: &mut View) {
+        if let Some(i) = inference {
+            let units = &self.document().settings().units;
             let d = &mut Drawer::new(&self.camera, self.size, units, &mut v.drawing);
             d.pen(Pen::new(tools::guide_color(i.kind)).over().dashed());
             for (origin, _) in [i.line, i.line2].into_iter().flatten() {
@@ -1172,20 +1140,15 @@ impl Editor {
                 }
             }
         }
-        v.inference = preview.inference.map(|i| (i.point, i.kind));
-        v.marquee = preview.marquee;
-        v.left_out = left_out;
-        v.section = preview.section.or_else(|| doc.settings().display.active_section());
-        if let Some(s) = v.section {
-            v.section_cuts = self.section_cuts_of(&v, &s);
-        }
-        // What is drawn, for the display tiers (docs/decisions/0088).
+    }
+
+    /// What is drawn, for the display tiers (docs/decisions/0088).
+    fn observe_display_lod(&self, v: &View) {
         if let Ok(mut lod) = self.display_lod.try_borrow_mut() {
             let transforms: Vec<(Id, Vec<DAffine3>)> =
                 v.batches.iter().map(|(key, ps)| (*key, ps.iter().map(|p| p.transform).collect())).collect();
             lod.observe(transforms.iter().map(|(k, t)| (*k, t.as_slice())), &self.scene, &self.camera, self.size, self.pixels_per_point);
         }
-        v
     }
 
     /// The cut lines of `section` through what `v` draws opaque (docs/render/look.md): the placements',
@@ -1266,6 +1229,255 @@ impl Editor {
                     });
                 }
             }
+        }
+    }
+}
+
+/// What the steps of a frame's view ([`Editor::view`]) hang on, worked out once at its start.
+struct ViewFrame<'a> {
+    editor: &'a Editor,
+    doc: &'a skraft_model::Document,
+    preview: &'a tools::Preview,
+    /// The selection drawn where it is.
+    drawing: &'a SelectionDrawing,
+    /// Moved or turned without copying, the selection is only drawn where it goes: the
+    /// original stays in place only when a copy is left behind.
+    hide_original: bool,
+    /// The depth of the context being edited.
+    depth: usize,
+    open: Option<EntityPath>,
+    /// The context, then the part open: the path whose guides and marks are not faded.
+    active: Vec<Id>,
+    /// A generator's source open through a part made: that part's shape, all the source
+    /// made there, not drawn over the source's bodies (docs/model/generators.md#in-the-editor).
+    source_open: bool,
+    /// A tool previews a stretch: the occurrences it changes drawn from their `stretch_swaps`.
+    swapping: bool,
+    /// The open part's recipe, drawn instead of its shape.
+    recipe: Option<&'a crate::scene::RecipeMeshes>,
+    /// A rectangle under way shows the selection it would leave (docs/tools/selection.md):
+    /// Shift held (`toggle`, as at its start: the gesture keeps its modifiers), the selection
+    /// with what it takes toggled; else what it takes alone.
+    selecting: Option<&'a Marquee>,
+    toggle: bool,
+    /// What it drops, left out of the drawing.
+    dropped: Vec<&'a SelectionOwner>,
+    /// Outside the context being edited: faded, or hidden with the rest of the model.
+    hide_rest_of_model: bool,
+    /// Inside the part, outside the level open in it — a composition, a body —: faded, or
+    /// hidden with the rest of the part (docs/model/bodies.md#edit-levels).
+    hide_rest_of_part: bool,
+    /// The generator open: its source (docs/decisions/0078).
+    opened_source: Option<EntityPath>,
+    /// Hidden by the user: not drawn, or faded and see-through with the hidden shown
+    /// (docs/tools/interaction.md#hiding).
+    show_hidden: bool,
+    /// Hidden by the tool at any depth: the parts made a stretch reaches, following their source.
+    hidden_deep: skraft_model::FastSet<Vec<Id>>,
+    /// What the eraser would take: the context's occurrences (and the solids under them)
+    /// or the open part's machinings, drawn as ghosts, in batches of their own.
+    erasing: skraft_model::FastSet<Id>,
+    erasing_deep: skraft_model::FastSet<Vec<Id>>,
+    /// The occurrences of the context, indexed once, when something is marked.
+    index: std::cell::OnceCell<Option<ContextIndex<'a>>>,
+}
+
+impl<'a> ViewFrame<'a> {
+    fn new(
+        editor: &'a Editor,
+        preview: &'a tools::Preview,
+        drawing: &'a SelectionDrawing,
+        open: Option<EntityPath>,
+        swapping: bool,
+        recipe: Option<&'a crate::scene::RecipeMeshes>,
+    ) -> Self {
+        let doc = editor.document();
+        let hide_original = (preview.ghost.is_some() || preview.away) && !editor.tool_copying();
+        let source_open = open.as_ref().is_some_and(|o| !o.composition.is_empty() && doc.source_through(o).is_some());
+        let toggle = editor.shift;
+        let selecting = preview.marquee.as_ref().filter(|m| m.selects);
+        let dropped = match selecting {
+            Some(m) => {
+                let hits = m.hits.iter().map(|h| editor.context.iter().copied().chain([*h]).collect());
+                let taken: skraft_model::FastSet<Vec<Id>> =
+                    hits.chain(m.paths.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect())).collect();
+                drawing.owners.iter().filter(|o| taken.contains(&o.chain) == toggle).collect()
+            }
+            None => Vec::new(),
+        };
+        let display = &doc.settings().display;
+        ViewFrame {
+            editor,
+            doc,
+            preview,
+            drawing,
+            hide_original,
+            depth: editor.context.len(),
+            open,
+            active: editor.context.iter().copied().chain(editor.open_part).collect(),
+            source_open,
+            swapping,
+            recipe,
+            selecting,
+            toggle,
+            dropped,
+            hide_rest_of_model: display.hide_rest_of_model,
+            hide_rest_of_part: display.hide_rest_of_part,
+            opened_source: editor.generator_edit.as_ref().map(|e| e.source.clone()),
+            show_hidden: display.show_hidden,
+            hidden_deep: preview.hides_deep.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect()).collect(),
+            erasing: preview.erasing.iter().copied().collect(),
+            erasing_deep: preview.erasing_paths.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect()).collect(),
+            index: std::cell::OnceCell::new(),
+        }
+    }
+
+    /// Of [`SelectionDrawing`]'s `len` marks or boxes (`range` an owner's), those kept: all but
+    /// the dropped's.
+    fn kept(&self, len: usize, range: fn(&SelectionOwner) -> std::ops::Range<usize>) -> Vec<bool> {
+        let mut keep = vec![true; len];
+        self.dropped.iter().for_each(|o| keep[range(o)].fill(false));
+        keep
+    }
+
+    /// The occurrence `p` stretched or moved by the tool's preview: the mesh it is drawn from
+    /// and where.
+    fn swap(&self, p: &crate::scene::Placement) -> Option<(Id, DAffine3)> {
+        if !self.swapping {
+            return None;
+        }
+        self.editor.stretch_swaps.get(&p.entity_path()).copied()
+    }
+
+    /// Is `p` outside what is edited: the generator open (all but its source, docs/decisions/0078),
+    /// the part open, else the context?
+    fn outside(&self, p: &crate::scene::Placement) -> bool {
+        match (&self.opened_source, &self.open) {
+            (Some(s), _) => p.entity_path() != *s,
+            (None, Some(o)) => p.entity_path() != *o,
+            (None, None) => !p.path.starts_with(&self.editor.context),
+        }
+    }
+
+    /// Is `p` the part's shape around a composition open? Not drawn, the bodies of the levels
+    /// above drawn faded instead (docs/model/bodies.md#edit-levels) — it holds the
+    /// composition's result, which would show over its bodies.
+    fn around_composition(&self, p: &crate::scene::Placement) -> bool {
+        self.open.as_ref().is_some_and(|o| !o.composition.is_empty() && p.entity_path() == o.part_path())
+    }
+
+    /// Is `p`, hidden, shown by the tool? A tool may show some hidden and hide some shown (a
+    /// generator edited, its source).
+    fn shown_now(&self, p: &crate::scene::Placement) -> bool {
+        !self.preview.shows.is_empty() && self.preview.shows.contains(&p.entity_path())
+    }
+
+    /// Is `p` hidden by the tool?
+    fn hidden_now(&self, p: &crate::scene::Placement) -> bool {
+        let preview = self.preview;
+        if p.stand_in { preview.hide_stand_in } else { !preview.hides.is_empty() && preview.hides.contains(&p.entity_path()) }
+    }
+
+    /// Is `p` left out of the drawing?
+    fn hidden(&self, p: &crate::scene::Placement) -> bool {
+        let (context, depth, selected) = (&self.editor.context, self.depth, &self.drawing.set);
+        (self.hide_rest_of_model && self.outside(p))
+            || (p.hidden && !self.show_hidden && !self.shown_now(p))
+            || self.hidden_now(p)
+            || under_any(&self.hidden_deep, &p.path, 0)
+            || (self.hide_original && p.path.starts_with(context) && p.path.get(depth).is_some_and(|id| selected.contains(id)))
+            || (self.hide_original && under_any(&self.drawing.deep, &p.path, depth))
+            || (self.recipe.is_some() && self.open.as_ref().is_some_and(|o| p.entity_path() == *o))
+            || ((self.recipe.is_some() || self.source_open) && self.around_composition(p))
+    }
+
+    /// Would the eraser take `p`?
+    fn erased(&self, p: &crate::scene::Placement) -> bool {
+        (!self.erasing.is_empty()
+            && self.open.is_none()
+            && p.path.starts_with(&self.editor.context)
+            && p.path.get(self.depth).is_some_and(|id| self.erasing.contains(id)))
+            || under_any(&self.erasing_deep, &p.path, self.depth)
+    }
+
+    /// The open part's machining `id` while its machinings show: its mesh, where it is drawn,
+    /// whether see-through.
+    fn tool_at(&self, id: Id) -> Option<(Id, DAffine3, bool)> {
+        let r = self.recipe?;
+        let t = self.doc.resolve_container(self.open.as_ref()?).ok()?.2;
+        r.body(id).map(|tool| (tool.key, t * tool.placement, self.editor.xray() || r.is_ghost(id)))
+    }
+
+    /// Marks `m` in `out`, moved by `extra`, the solids under the occurrence `id` of the context
+    /// `ctx`: while an open part's machinings show, the selection and hover are its machinings,
+    /// `id` one of them.
+    fn mark(&self, out: &mut Vec<ViewHighlight>, ctx: &[Id], id: Id, m: Mark, extra: DAffine3) {
+        if self.recipe.is_some() {
+            if let Some((key, t, ghost)) = self.tool_at(id) {
+                out.push(ViewHighlight {
+                    definition: key,
+                    solid: key,
+                    transform: extra * t,
+                    mark: m,
+                    material: Seen::NONE,
+                    ghost,
+                    face: None,
+                });
+            }
+            return;
+        }
+        let under = if ctx == self.editor.context.as_slice() {
+            self.index.get_or_init(|| ContextIndex::new(self.doc, &self.editor.context)).as_ref().map(|i| i.solids_under(id))
+        } else {
+            ContextIndex::new(self.doc, ctx).map(|i| i.solids_under(id))
+        };
+        for u in under.into_iter().flatten() {
+            out.push(ViewHighlight {
+                definition: u.part,
+                solid: u.part,
+                transform: extra * u.transform,
+                mark: m,
+                material: u.material,
+                ghost: self.editor.xray(),
+                face: None,
+            });
+        }
+    }
+}
+
+/// Around a composition open: the bodies of the levels above in the recipe `r`, faded ghosts
+/// in their sign's hue, each where it is (`t`, the part's place), a blank in the part's
+/// `material` (docs/model/bodies.md#edit-levels).
+fn push_around_bodies(r: &crate::scene::RecipeMeshes, t: DAffine3, material: Seen, v: &mut View) {
+    let part_to_world = t * r.within.inverse();
+    for a in &r.around {
+        let look = match a.sign {
+            skraft_model::Sign::Positive => Look::Blank,
+            skraft_model::Sign::Negative => Look::Tool,
+            skraft_model::Sign::Intersect => Look::Intersect,
+        };
+        let material = if look == Look::Blank { material } else { Seen::NONE };
+        let transform = part_to_world * a.placement;
+        let p = ViewPlacement { transform, faded: true, material, look, ghost: true, faint_edges: false, over: false };
+        v.batches.push((a.key, vec![p]));
+    }
+}
+
+/// The selection where a move or a copy tool would put it, marked as its ghost: the selection
+/// alone moves, not the other copies of its bodies' definitions (`Related`).
+fn mark_ghosts(f: &ViewFrame<'_>, v: &mut View) {
+    for g in f.preview.ghost.iter().chain(&f.preview.copies) {
+        let selection = f.drawing.marks.iter().filter(|h| h.mark == Mark::Selected);
+        v.highlights.extend(selection.map(|h| ViewHighlight { transform: *g * h.transform, mark: Mark::Ghost, ..*h }));
+    }
+}
+
+/// What is drawn stretched or moved (`moved`, from [`Editor::view`]'s placements) is marked so:
+/// the selection's mark would draw it as it was.
+fn follow_moved(moved: &[(Id, DAffine3, Id, DAffine3)], v: &mut View) {
+    for h in v.highlights.iter_mut() {
+        if let Some((_, _, key, t)) = moved.iter().find(|(def, at, _, _)| *def == h.definition && at.abs_diff_eq(h.transform, 1e-9)) {
+            (h.definition, h.solid, h.transform) = (*key, *key, *t);
         }
     }
 }

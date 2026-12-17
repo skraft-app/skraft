@@ -10,6 +10,8 @@
 //!
 //! Nothing is cached: egui draws every frame, so [`set_locale`] changes the app at once.
 
+use std::borrow::Cow;
+use std::ops::Range;
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
@@ -50,9 +52,15 @@ macro_rules! tp {
 /// Behind [`t!`]. A missing key shows as itself (the tests make sure none is).
 #[doc(hidden)]
 pub fn translate(key: &str, args: &[(&str, String)]) -> String {
-    let locale = locale();
-    let text = _rust_i18n_try_translate(&locale, key).map(|t| t.into_owned()).unwrap_or_else(|| key.to_owned());
-    fill(&resolve(&locale, &text), args)
+    with_locale(|locale| translate_in(locale, key, None, args))
+}
+
+/// The text of `key` in `locale`, its references resolved and its placeholders filled by
+/// `first` then `args`: borrowed from the catalog until the one `String` returned, built once.
+fn translate_in(locale: &str, key: &str, first: Option<(&str, &str)>, args: &[(&str, String)]) -> String {
+    let text = _rust_i18n_try_translate(locale, key).unwrap_or(Cow::Borrowed(key));
+    let text = resolve_at(locale, &text, 0);
+    fill(text, first.into_iter().chain(args.iter().map(|(n, v)| (*n, v.as_str()))))
 }
 
 /// Opens a reference to another text.
@@ -77,57 +85,62 @@ pub fn texts(locale: &str) -> std::collections::BTreeMap<String, String> {
 /// `"$t(common.undo) %{op}"` → `"Annuler %{op}"`. The placeholders are left for the caller to
 /// fill, those of the texts taken in included. An unknown key is left as written.
 pub fn resolve(locale: &str, text: &str) -> String {
-    resolve_at(locale, text, 0)
+    resolve_at(locale, text, 0).into_owned()
 }
 
-fn resolve_at(locale: &str, text: &str, depth: usize) -> String {
-    if depth >= MAX_DEPTH || !text.contains(REFERENCE) {
-        return text.to_owned();
+/// [`resolve`], `text` itself when it refers to nothing (or too deep).
+fn resolve_at<'a>(locale: &str, text: &'a str, depth: usize) -> Cow<'a, str> {
+    let mut found = reference_spans(text).peekable();
+    if depth >= MAX_DEPTH || found.peek().is_none() {
+        return Cow::Borrowed(text);
     }
     let mut out = String::with_capacity(text.len());
-    let mut rest = text;
-    while let Some(i) = rest.find(REFERENCE) {
-        let after = &rest[i + REFERENCE.len()..];
-        let Some(end) = after.find(')') else { break };
-        out.push_str(&rest[..i]);
-        match _rust_i18n_try_translate(locale, &after[..end]) {
+    let mut done = 0;
+    for (span, key) in found {
+        out.push_str(&text[done..span.start]);
+        match _rust_i18n_try_translate(locale, key) {
             Some(t) => out.push_str(&resolve_at(locale, &t, depth + 1)),
-            None => out.push_str(&rest[i..i + REFERENCE.len() + end + 1]),
+            None => out.push_str(&text[span.clone()]),
         }
-        rest = &after[end + 1..];
+        done = span.end;
     }
-    out.push_str(rest);
-    out
+    out.push_str(&text[done..]);
+    Cow::Owned(out)
 }
 
 /// The keys `text` refers to (`$t(key)`), in order.
 pub fn references(text: &str) -> Vec<&str> {
-    let mut keys = Vec::new();
-    let mut rest = text;
-    while let Some(i) = rest.find(REFERENCE) {
-        let after = &rest[i + REFERENCE.len()..];
-        let Some(end) = after.find(')') else { break };
-        keys.push(&after[..end]);
-        rest = &after[end + 1..];
-    }
-    keys
+    reference_spans(text).map(|(_, key)| key).collect()
+}
+
+/// Each `$t(key)` of `text`, in order: where it is written, its key. A `$t(` never closed ends
+/// them.
+fn reference_spans(text: &str) -> impl Iterator<Item = (Range<usize>, &str)> {
+    let mut from = 0;
+    std::iter::from_fn(move || {
+        let start = from + text.get(from..)?.find(REFERENCE)?;
+        let key = start + REFERENCE.len();
+        let end = key + text[key..].find(')')?;
+        from = end + 1;
+        Some((start..end + 1, &text[key..end]))
+    })
 }
 
 /// Behind [`tp!`].
 #[doc(hidden)]
 pub fn translate_count(one: &str, many: &str, count: usize, args: &[(&str, String)]) -> String {
-    let mut all = vec![("count", count.to_string())];
-    all.extend(args.iter().cloned());
-    translate(if is_plural(&locale(), count) { many } else { one }, &all)
+    let n = count.to_string();
+    with_locale(|locale| translate_in(locale, if is_plural(locale, count) { many } else { one }, Some(("count", &n)), args))
 }
 
-fn fill(text: &str, args: &[(&str, String)]) -> String {
-    if args.is_empty() {
-        return text.to_owned();
+/// `text` with its `%{name}` placeholders filled by `args`.
+fn fill<'a>(text: Cow<str>, args: impl Iterator<Item = (&'a str, &'a str)>) -> String {
+    let (names, values): (Vec<&str>, Vec<Cow<str>>) = args.map(|(n, v)| (n, Cow::Borrowed(v))).unzip();
+    if names.is_empty() {
+        return text.into_owned();
     }
-    let names: Vec<&str> = args.iter().map(|(n, _)| *n).collect();
-    let values: Vec<String> = args.iter().map(|(_, v)| v.clone()).collect();
-    rust_i18n::replace_patterns(text, &names, &values)
+    // rust-i18n's filling for borrowed values (what its own macro calls): no copy of each.
+    rust_i18n::replace_patterns_cow(&text, &names, &values)
 }
 
 /// Does `count` take the plural in `locale`? French: from 2 on (0 and 1 are singular);
@@ -155,8 +168,13 @@ static LOCALE: RwLock<String> = RwLock::new(String::new());
 
 /// The current locale, among the available ones ([`DEFAULT_LOCALE`] until one is set).
 pub fn locale() -> String {
+    with_locale(str::to_owned)
+}
+
+/// `f` given the current locale, read in place: no copy of it for each text.
+fn with_locale<R>(f: impl FnOnce(&str) -> R) -> R {
     let current = LOCALE.read().unwrap_or_else(|e| e.into_inner());
-    if current.is_empty() { DEFAULT_LOCALE.to_owned() } else { current.clone() }
+    f(if current.is_empty() { DEFAULT_LOCALE } else { &current })
 }
 
 /// Changes the language of every text from now on. An unknown locale falls back to

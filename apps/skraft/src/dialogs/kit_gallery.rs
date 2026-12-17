@@ -14,14 +14,14 @@ use crate::commands::CommandView;
 use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
 use crate::kit::widgets::color::{Rgb, color_box, paint_swatch};
 use crate::kit::widgets::{
-    ActionBox, AttrEvent, AttrRow, AttrTexts, BlockLook, BoxAnswer, ChoiceList, Corners, Face, Field, FieldLook, Fold, FormField,
-    FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu,
-    RENAMING, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts, StdKey, TabStrip, TabsAlign, TabsGround, TextButton,
-    Tick, TreeLine, badge, badge_button, band_block, bar_menu, card_slide, card_slides, card_title, choice_bar, choice_field, choice_item,
-    command_item, confirm_buttons, count_badge, cut_label, drop_up, form, form_columns, framed_field, info_mark, info_separator,
-    key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area, live_field, live_link, option_button, picture_badge, pin_list,
-    pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list, start_rename, std_attributes, tick, tile_outline,
-    tree_line, tree_row, unpin_menu, warning, warning_box, warning_flag,
+    ActionBox, AttrEvent, AttrRow, AttrTexts, BlockLook, BoxAnswer, ChoiceList, CommandRow, Corners, Face, Field, FieldLook, Fold,
+    FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts,
+    PresetMenu, RENAMING, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts, StdKey, TabStrip, TabsAlign, TabsGround,
+    TextButton, Tick, TreeLine, badge, badge_button, band_block, bar_menu, card_slide, card_slides, card_title, choice_bar, choice_field,
+    choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label, drop_up, form, form_columns, framed_field,
+    info_mark, info_separator, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area, live_field, live_link, option_button,
+    picture_badge, pill, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list, start_rename,
+    std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, warning, warning_box, warning_flag,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -526,7 +526,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
     entry(ui, "framed_field", |ui| {
         row(ui, |ui| {
             let right = egui::Align2::RIGHT_CENTER;
-            let x = ("X", crate::workspaces::common::viewport::color(skraft_theme::AXIS_X));
+            let x = ("X", crate::kit::style::color(skraft_theme::AXIS_X));
             let value = g.framed.clone();
             let a = specimen(ui, 2, "align: RIGHT_CENTER", |ui| {
                 framed_field(ui, window_id().with(1), &value, &value, field(right, false, None))
@@ -804,6 +804,19 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
                         g.drop_up = None;
                     }
                 }
+            });
+        });
+    });
+    entry(ui, "CommandRow · command_header", |ui| {
+        row(ui, |ui| {
+            specimen(ui, 3, "command_header · new · .shortcut · .chosen · .icon · .waiting · .inert", |ui| {
+                block(ui, 3, |ui| {
+                    command_header(ui, &t!("gallery.sample.menu"));
+                    CommandRow::new(&item).shortcut(Some("⌘E")).handle("gallery:command_row").show(ui);
+                    CommandRow::new(&item).shortcut(Some("⌘E")).chosen(true).show(ui);
+                    CommandRow::new(&item).icon(Some(icons::VIEW_TOP)).waiting(true).show(ui);
+                    CommandRow::new(&item).icon(None).inert(true).show(ui);
+                })
             });
         });
     });
@@ -1164,6 +1177,23 @@ fn marks(ui: &mut egui::Ui, doc: Option<&Document>) {
             });
         });
     });
+    entry(ui, "pill", |ui| {
+        row(ui, |ui| {
+            specimen(ui, 1, "pill(…, [fill, hovered], ink, click)", |ui| {
+                let accent = ui.visuals().selection.bg_fill;
+                pill(ui, t!("gallery.sample.item"), [accent, accent.gamma_multiply(0.8)], egui::Color32::WHITE, egui::Sense::click())
+            });
+            specimen(ui, 1, "pill(…, [fill; 2], ink, hover)", |ui| {
+                pill(
+                    ui,
+                    t!("gallery.sample.item"),
+                    [egui::Color32::from_rgb(120, 200, 160); 2],
+                    egui::Color32::from_gray(24),
+                    egui::Sense::hover(),
+                )
+            });
+        });
+    });
     entry(ui, "tile_outline · count_badge", |ui| {
         row(ui, |ui| {
             let tile = |ui: &mut egui::Ui| {
@@ -1408,7 +1438,7 @@ fn overlays(ui: &mut egui::Ui, theme: &Theme) {
     entry(ui, "overlay::marker", |ui| {
         use overlay::Marker;
         use skraft_theme::{AXIS_X, AXIS_Y};
-        let c = crate::workspaces::common::viewport::color;
+        let c = crate::kit::style::color;
         // Each marker at its size, over the window and over a face, as in the 3D view.
         let markers = [
             (Marker::Point(c(theme.endpoint)), "Point endpoint"),
@@ -1443,7 +1473,7 @@ fn overlays(ui: &mut egui::Ui, theme: &Theme) {
     entry(ui, "overlay::grip", |ui| {
         use overlay::Grip;
         use skraft_theme::{AXIS_X, FREE_LINE, GUIDE_INK};
-        let c = |rgba| crate::workspaces::common::viewport::color(theme.ink(rgba));
+        let c = |rgba| crate::kit::style::color(theme.ink(rgba));
         let (white, grey) = (egui::Color32::WHITE, egui::Color32::from_gray(115));
         let ring = |rgba| egui::Stroke::new(1.5, c(rgba));
         // Each grip as a tool draws it: its radius, its fill, its ring.

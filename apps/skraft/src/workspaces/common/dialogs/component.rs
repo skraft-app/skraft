@@ -7,12 +7,14 @@
 //! share shown, the others « Plusieurs valeurs », a change applied to each; no name nor view.
 
 use skraft_i18n::t;
-use skraft_model::{Component, ComponentKind, Document, Family, Id, Operation, Prepared, PropTarget, Source};
+use skraft_model::{Component, ComponentKind, Document, Family, Id, Operation, PropTarget, Source};
 
+pub use super::draft::Answer;
+use super::draft::DraftOps;
 use crate::commands::Action;
 use crate::docs::DocId;
 use crate::kit::style::Tip;
-use crate::kit::widgets::{Confirm, FieldLook, ModalBox, confirm_buttons, form, live_area, live_field, live_link};
+use crate::kit::widgets::{FieldLook, ModalBox, confirm_buttons, form, live_area, live_field, live_link};
 use crate::workspaces::common::cards::{material_choice, material_choice_mixed, props};
 
 /// The description's height, in lines.
@@ -47,10 +49,8 @@ pub struct Dialog {
     others: Vec<Id>,
     /// The description and URL as the box opened: left so, each component keeps its own.
     notes: (String, String),
-    /// The document as the box has changed it.
-    draft: Document,
-    /// What was applied to the draft, in order.
-    ops: Vec<Operation>,
+    /// The document as the box has changed it, and how.
+    draft: DraftOps,
     texts: Texts,
     page: Page,
     /// The name's field has been given the focus (once, as the box opens).
@@ -95,14 +95,6 @@ enum View {
     Right,
 }
 
-/// What the user did in the box this frame.
-pub enum Answer {
-    Open,
-    Cancel,
-    /// Apply what was done.
-    Validate,
-}
-
 /// A page of the box, OpenCutList's tabs.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
@@ -132,8 +124,7 @@ impl Dialog {
             component,
             others: Vec::new(),
             notes: (texts.description.clone(), texts.url.clone()),
-            draft: document.clone(),
-            ops: Vec::new(),
+            draft: DraftOps::new(document.clone(), Vec::new()),
             texts,
             page: Page::General,
             focused: false,
@@ -176,10 +167,6 @@ impl Dialog {
     /// Applies `op` to the draft and keeps it, unless refused. Changes in a row to the same
     /// values of the same component are one: the last replaces the one before.
     pub fn apply(&mut self, op: Operation) {
-        // Its operations need no kernel.
-        let Ok(Prepared::Done(applied)) = self.draft.prepare(&op) else { return };
-        self.draft = applied.document;
-        self.edits += 1;
         let same = |a: &Operation, b: &Operation| match (a, b) {
             (Operation::RenameComponent { .. }, Operation::RenameComponent { .. })
             | (Operation::SetComponentNotes { .. }, Operation::SetComponentNotes { .. })
@@ -198,19 +185,14 @@ impl Dialog {
             _ => None,
         };
         let same = |a: &Operation, b: &Operation| same(a, b) && target(a) == target(b);
-        if self.ops.last().is_some_and(|last| same(last, &op)) {
-            self.ops.pop();
+        if self.draft.apply(op, same) {
+            self.edits += 1;
         }
-        self.ops.push(op);
     }
 
     /// What validating applies to the document, in one step: none when nothing was done.
     pub fn operation(&mut self) -> Option<Operation> {
-        match self.ops.len() {
-            0 => None,
-            1 => self.ops.pop(),
-            _ => Some(Operation::Batch(std::mem::take(&mut self.ops))),
-        }
+        self.draft.operation()
     }
 
     /// Its name, unless empty or another component's.
@@ -219,7 +201,7 @@ impl Dialog {
             return false;
         }
         let name = self.texts.name.trim();
-        name.is_empty() || self.draft.components().any(|c| c.id != self.component && c.name == name)
+        name.is_empty() || self.draft.document().components().any(|c| c.id != self.component && c.name == name)
     }
 
     /// Draws the box: what was answered, and what its rows asked (applied to the draft by the
@@ -231,9 +213,9 @@ impl Dialog {
         editor: &skraft_tools::Editor,
         nav: &crate::prefs::Navigation,
     ) -> (Answer, Vec<Action>) {
-        let mut answer = Answer::Open;
+        let mut clicked = None;
         let mut actions = Vec::new();
-        let Ok(c) = self.draft.component(self.component) else { return (Answer::Cancel, actions) };
+        let Ok(c) = self.draft.document().component(self.component) else { return (Answer::Cancel, actions) };
         let kind = if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_module") };
         let many = 1 + self.others.len();
         let title = if many > 1 {
@@ -243,8 +225,11 @@ impl Dialog {
         };
         let target = PropTarget::Component(self.component);
         // The properties are each component's own: not edited at once.
-        let pages: Vec<Page> =
-            if many == 1 && props::any(&self.draft, &target) { vec![Page::General, Page::Properties] } else { vec![Page::General] };
+        let pages: Vec<Page> = if many == 1 && props::any(self.draft.document(), &target) {
+            vec![Page::General, Page::Properties]
+        } else {
+            vec![Page::General]
+        };
         if !pages.contains(&self.page) {
             self.page = Page::General;
         }
@@ -270,24 +255,15 @@ impl Dialog {
                     ui.add_space(12.0);
                     self.general(ui, &mut actions);
                 }),
-                Page::Properties => parts.body(|ui| props::section(ui, &self.draft, &target, String::new(), &mut actions)),
+                Page::Properties => parts.body(|ui| props::section(ui, self.draft.document(), &target, String::new(), &mut actions)),
             }
             parts.message(bad.then(|| t!("component_box.bad_name")).as_deref());
-            parts.foot(|ui| match confirm_buttons(ui, ID, t!("material_box.ok"), !bad, t!("material_box.cancel")) {
-                Some(Confirm::Ok) => answer = Answer::Validate,
-                Some(Confirm::Cancel) => answer = Answer::Cancel,
-                None => {}
-            });
+            parts.foot(|ui| clicked = confirm_buttons(ui, ID, t!("material_box.ok"), !bad, t!("material_box.cancel")));
         });
         if let Some(k) = picked {
             self.page = pages[k];
         }
-        if matches!(answer, Answer::Open) && !bad && modal.entered() {
-            answer = Answer::Validate;
-        }
-        if matches!(answer, Answer::Open) && modal.cancelled() {
-            answer = Answer::Cancel;
-        }
+        let answer = Answer::of(clicked, &modal, bad);
         self.read();
         (answer, actions)
     }
@@ -311,7 +287,7 @@ impl Dialog {
         let content = match &self.content {
             Some((at, c)) if *at == self.edits => c.clone(),
             _ => {
-                let c = std::rc::Rc::new(crate::system::thumbnails::Content::of(&self.draft, self.component));
+                let c = std::rc::Rc::new(crate::system::thumbnails::Content::of(self.draft.document(), self.component));
                 self.content = Some((self.edits, c.clone()));
                 c
             }
@@ -437,9 +413,9 @@ impl Dialog {
     /// « Générales »: its name (focused, as the box opens), a part's material and finish, where
     /// it comes from, its description and URL.
     fn general(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        let Ok(c) = self.draft.component(self.component) else { return };
+        let Ok(c) = self.draft.document().component(self.component) else { return };
         let bad_name = self.bad_name();
-        let doc = &self.draft;
+        let doc = self.draft.document();
         let texts = &mut self.texts;
         let focused = &mut self.focused;
         let id = self.component;
@@ -488,7 +464,7 @@ impl Dialog {
     /// value picked set on each. Their materials and finishes when all are parts.
     fn general_many(&mut self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
         let ids = self.all();
-        let doc = &self.draft;
+        let doc = self.draft.document();
         let all: Vec<&Component> = ids.iter().filter_map(|id| doc.component(*id).ok()).collect();
         let parts: Vec<(Id, &skraft_model::Part)> = all
             .iter()
@@ -572,7 +548,7 @@ impl Dialog {
             let typed = (description != self.notes.0.trim(), url != self.notes.1.trim());
             let mut ops = Vec::new();
             for id in self.all() {
-                let Ok(c) = self.draft.component(id) else { continue };
+                let Ok(c) = self.draft.document().component(id) else { continue };
                 let d = if typed.0 { description.clone() } else { c.description.clone() };
                 let u = if typed.1 { url.clone() } else { c.url.clone() };
                 if d != c.description || u != c.url {
@@ -584,7 +560,7 @@ impl Dialog {
             }
             return;
         }
-        let Ok(c) = self.draft.component(self.component) else { return };
+        let Ok(c) = self.draft.document().component(self.component) else { return };
         let mut ops = Vec::new();
         let name = self.texts.name.trim();
         if !self.bad_name() && name != c.name {

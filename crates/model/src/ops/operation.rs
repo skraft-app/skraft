@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 use crate::clipboard::BodyFragment;
 use crate::document::{
     Behavior, BlendMode, Document, EntityPath, Family, GuideShape, Id, MaterialKind, Rates, Sign, Source, StdDim, Texture, TypeSpec,
-    is_identity,
+    identity, is_identity,
 };
 use crate::drawing::{Border, Container, ElementKind, FieldOn, Paper, Projection};
 use crate::io::assets::Asset;
@@ -51,10 +51,6 @@ impl From<Boolean> for BooleanOp {
 
 fn is_false(b: &bool) -> bool {
     !*b
-}
-
-fn identity() -> DAffine3 {
-    DAffine3::IDENTITY
 }
 
 /// Every change to a document. `context` is always the id of the module being edited, and

@@ -148,9 +148,8 @@ pub(in crate::tools) fn segment_at(scene: &DisplayScene, inf: &Inference) -> Opt
     let p = inf.point;
     let on = |t: &DAffine3, a: DVec3, b: DVec3| {
         let (a, b) = (t.transform_point3(a), t.transform_point3(b));
-        let d = b - a;
-        let k = ((p - a).dot(d) / d.length_squared()).clamp(0.0, 1.0);
-        (p.distance(a + d * k) < SAME).then_some((a, b))
+        // An edge of no length is no straight edge.
+        (a != b && crate::segment::nearest_3d(p, a, b).1 < SAME).then_some((a, b))
     };
     scene.inferable_of(path).into_iter().find_map(|(place, part, _)| {
         part.snaps.edges.iter().find_map(|e| match e.curve {

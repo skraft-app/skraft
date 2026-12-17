@@ -51,10 +51,14 @@ pub fn all() -> Vec<Template> {
 }
 
 /// A template file put in the library as `name` (its characters a file name refuses
-/// replaced); where it went.
+/// replaced); where it went. Refused, what the user is told, whatever asked for it (the
+/// command, a template file opened or dropped).
 #[cfg(not(target_arch = "wasm32"))]
-pub fn install(name: &str, bytes: &[u8]) -> Result<std::path::PathBuf, String> {
-    install_in(&folder().ok_or_else(|| "no configuration folder".to_string())?, name, bytes)
+pub fn install(name: &str, bytes: &[u8]) -> Result<std::path::PathBuf, crate::window::toasts::Note> {
+    folder()
+        .ok_or_else(|| "no configuration folder".to_string())
+        .and_then(|dir| install_in(&dir, name, bytes))
+        .map_err(|e| crate::window::toasts::Note::error(skraft_i18n::t!("toast.template_failed"), e))
 }
 
 /// [`install`] in `dir`: a template of that name is never written over — the same one is left

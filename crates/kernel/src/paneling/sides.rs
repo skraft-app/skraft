@@ -230,6 +230,103 @@ impl Context<'_, '_> {
     fn on_level(&self, p: DVec3) -> bool {
         [0.0, self.thickness].iter().any(|l| (self.height(p) - l).abs() < NIL)
     }
+
+    /// Pairs each section edge on `plane` at the ground level with the one facing it at the up
+    /// level, the first whose side crosses the mid level along one edge, and pushes the sides
+    /// made to `sides`. The edges left alone: the ground's, then the up's.
+    fn pair(&mut self, plane: &Plane, others: &[Plane], sides: &mut Vec<(Plane, Vec<DVec3>)>) -> Vec<Segment> {
+        let gd_segments = segments(self.gd, plane);
+        let up_segments = segments(self.up, plane);
+        let mut alone: Vec<Segment> = Vec::new();
+        let mut used: Vec<usize> = Vec::new();
+        for gd_segment in &gd_segments {
+            let mut found: Option<(usize, Vec<DVec3>)> = None;
+            for (k, segment) in up_segments.iter().enumerate() {
+                if used.iter().any(|&u| same_segment_exact(&up_segments[u], segment)) {
+                    continue;
+                }
+                let Some(side_apexes) = self.links(plane, others, gd_segment, segment) else { continue };
+                let points: Vec<DVec3> = gd_segment.iter().chain(segment.iter()).chain(side_apexes.iter()).copied().collect();
+                if self.on_md_section(plane, &points) {
+                    found = Some((k, side_apexes));
+                    break;
+                }
+            }
+            match found {
+                None => alone.push(*gd_segment),
+                Some((k, side_apexes)) => {
+                    used.push(k);
+                    let s = up_segments[k];
+                    sides.push((*plane, gd_segment.iter().chain(s.iter()).chain(side_apexes.iter()).copied().collect()));
+                }
+            }
+        }
+        alone.extend(up_segments.iter().enumerate().filter(|(k, _)| !used.contains(k)).map(|(_, s)| *s));
+        alone
+    }
+
+    /// Each corner of ground edge `gd` to the corner of up edge `up` it links to most directly:
+    /// the apexes on the way (none when direct), or None when a corner links to neither.
+    fn links(&mut self, plane: &Plane, others: &[Plane], gd: &Segment, up: &Segment) -> Option<Vec<DVec3>> {
+        let mut links: Vec<Option<Vec<DVec3>>> = Vec::new();
+        for &gd_point in gd {
+            let mut best: Option<Vec<DVec3>> = None;
+            for &up_point in up {
+                if let Some(l) = self.link(plane, others, gd_point, up_point)
+                    && best.as_ref().is_none_or(|b| l.len() < b.len())
+                {
+                    best = Some(l);
+                }
+            }
+            links.push(best);
+        }
+        if links.iter().any(Option::is_none) {
+            return None;
+        }
+        Some(links.into_iter().flatten().flatten().collect())
+    }
+
+    /// Pushes the sides tapering to apexes, `tapers` (each plane's edges left alone, and their
+    /// apexes), to `sides`; their apexes, each with its edge. A section edge borders one side
+    /// only: when it lies on two planes (a mitre and the level of the panel it bisects with),
+    /// keep the side tapering to an apex strictly between the levels.
+    fn keep_tapers(&self, mut tapers: Vec<(Plane, Segment, Vec<DVec3>)>, sides: &mut Vec<(Plane, Vec<DVec3>)>) -> Vec<(DVec3, Segment)> {
+        tapers.sort_by_key(|(_, _, t)| if t.iter().any(|a| self.on_level(*a)) { 1 } else { 0 });
+        let mut apexes: Vec<(DVec3, Segment)> = Vec::new();
+        let mut taper_segments: Vec<Segment> = Vec::new();
+        for (plane, segment, taper) in tapers {
+            if taper_segments.iter().any(|o| same_segment(o, &segment)) {
+                continue;
+            }
+            taper_segments.push(segment);
+            for &apex in &taper {
+                apexes.push((apex, segment));
+            }
+            sides.push((plane, segment.iter().chain(taper.iter()).copied().collect()));
+        }
+        apexes
+    }
+
+    /// An apex ON a level splits the section edge it lies on: the sides on either side of it
+    /// need that corner. Inserts each in its edge; whether one was.
+    fn insert_level_apexes(&mut self, apexes: &[(DVec3, Segment)]) -> bool {
+        let mut inserted = false;
+        for (apex, _) in apexes {
+            for level in [0.0, self.thickness] {
+                if (self.height(*apex) - level).abs() >= NIL {
+                    continue;
+                }
+                let polygons: &mut Vec<Vec<DVec3>> = if level == 0.0 { &mut *self.gd } else { &mut *self.up };
+                for polygon in polygons.iter_mut() {
+                    if let Some(i) = edge_holding(polygon, *apex) {
+                        polygon.insert(i + 1, *apex);
+                        inserted = true;
+                    }
+                }
+            }
+        }
+        inserted
+    }
 }
 
 /// The side faces of the panel, as corner lists.
@@ -246,146 +343,78 @@ pub(super) fn sides_points<'b>(
     let mut sides: Vec<(Plane, Vec<DVec3>)> = Vec::new();
     for _ in 0..3 {
         sides = Vec::new();
-        let mut apexes: Vec<(DVec3, Segment)> = Vec::new();
         let mut tapers: Vec<(Plane, Segment, Vec<DVec3>)> = Vec::new();
         for plane in side_planes {
             let others: Vec<Plane> = side_planes.iter().copied().filter(|o| !same_plane(o, plane)).collect();
-            let gd_segments = segments(cx.gd, plane);
-            let up_segments = segments(cx.up, plane);
-            let mut alone: Vec<Segment> = Vec::new();
-            let mut used: Vec<usize> = Vec::new();
-            for gd_segment in &gd_segments {
-                let mut found: Option<(usize, Vec<DVec3>)> = None;
-                for (k, segment) in up_segments.iter().enumerate() {
-                    if used.iter().any(|&u| same_segment_exact(&up_segments[u], segment)) {
-                        continue;
-                    }
-                    // Each ground corner to the up corner it links to most directly
-                    let mut links: Vec<Option<Vec<DVec3>>> = Vec::new();
-                    for &gd_point in gd_segment {
-                        let mut best: Option<Vec<DVec3>> = None;
-                        for &up_point in segment {
-                            if let Some(l) = cx.link(plane, &others, gd_point, up_point)
-                                && best.as_ref().is_none_or(|b| l.len() < b.len())
-                            {
-                                best = Some(l);
-                            }
-                        }
-                        links.push(best);
-                    }
-                    if links.iter().any(Option::is_none) {
-                        continue;
-                    }
-                    let side_apexes: Vec<DVec3> = links.into_iter().flatten().flatten().collect();
-                    let points: Vec<DVec3> = gd_segment.iter().chain(segment.iter()).chain(side_apexes.iter()).copied().collect();
-                    if cx.on_md_section(plane, &points) {
-                        found = Some((k, side_apexes));
-                        break;
-                    }
-                }
-                match found {
-                    None => alone.push(*gd_segment),
-                    Some((k, side_apexes)) => {
-                        used.push(k);
-                        let s = up_segments[k];
-                        sides.push((*plane, gd_segment.iter().chain(s.iter()).chain(side_apexes.iter()).copied().collect()));
-                    }
-                }
-            }
-            alone.extend(up_segments.iter().enumerate().filter(|(k, _)| !used.contains(k)).map(|(_, s)| *s));
-            for segment in alone {
+            for segment in cx.pair(plane, &others, &mut sides) {
                 if let Some(taper) = cx.apex(plane, &others, segment[0], segment[1], false) {
                     tapers.push((*plane, segment, taper));
                 }
             }
         }
-
-        // A section edge borders one side only: when it lies on two planes (a mitre and the
-        // level of the panel it bisects with), keep the side tapering to an apex strictly
-        // between the levels
-        tapers.sort_by_key(|(_, _, t)| if t.iter().any(|a| cx.on_level(*a)) { 1 } else { 0 });
-        let mut taper_segments: Vec<Segment> = Vec::new();
-        for (plane, segment, taper) in tapers {
-            if taper_segments.iter().any(|o| same_segment(o, &segment)) {
-                continue;
-            }
-            taper_segments.push(segment);
-            for &apex in &taper {
-                apexes.push((apex, segment));
-            }
-            sides.push((plane, segment.iter().chain(taper.iter()).copied().collect()));
-        }
-
-        // Adjacent sides share the apex
-        for (apex, segment) in &apexes {
-            for (plane, points) in sides.iter_mut() {
-                if points.iter().any(|p| same(*p, *apex)) {
-                    continue;
-                }
-                if geom::on_plane(*apex, plane) && segment.iter().any(|e| points.iter().any(|p| same(*p, *e))) {
-                    points.push(*apex);
-                }
-            }
-        }
-
-        // An apex ON a level splits the section edge it lies on: the sides on either side of
-        // it need that corner
-        let mut inserted = false;
-        for (apex, _) in &apexes {
-            for level in [0.0, thickness] {
-                if (cx.height(*apex) - level).abs() >= NIL {
-                    continue;
-                }
-                let polygons: &mut Vec<Vec<DVec3>> = if level == 0.0 { &mut *cx.gd } else { &mut *cx.up };
-                for polygon in polygons.iter_mut() {
-                    if let Some(i) = edge_holding(polygon, *apex) {
-                        polygon.insert(i + 1, *apex);
-                        inserted = true;
-                    }
-                }
-            }
-        }
-        if !inserted {
+        let apexes = cx.keep_tapers(tapers, &mut sides);
+        share_apexes(&apexes, &mut sides);
+        if !cx.insert_level_apexes(&apexes) {
             break;
         }
     }
+    let mut sides: Vec<Vec<DVec3>> = sides.into_iter().filter_map(|(plane, points)| sorted_side(&plane, points)).collect();
+    drop_redundant(&mut sides, cx.gd, cx.up);
+    close_shell(&mut sides, cx.gd, cx.up);
+    sides
+}
 
-    let mut sides: Vec<Vec<DVec3>> = sides
-        .into_iter()
-        .filter_map(|(plane, points)| {
-            let mut unique: Vec<DVec3> = Vec::new();
-            for p in points {
-                if !unique.iter().any(|o| same(*o, p)) {
-                    unique.push(p);
-                }
+/// Adjacent sides share the apex: each apex, with the edge of its side, goes to the other
+/// sides on its plane holding a corner of that edge.
+fn share_apexes(apexes: &[(DVec3, Segment)], sides: &mut [(Plane, Vec<DVec3>)]) {
+    for (apex, segment) in apexes {
+        for (plane, points) in sides.iter_mut() {
+            if points.iter().any(|p| same(*p, *apex)) {
+                continue;
             }
-            if unique.len() < 3 {
-                return None;
+            if geom::on_plane(*apex, plane) && segment.iter().any(|e| points.iter().any(|p| same(*p, *e))) {
+                points.push(*apex);
             }
-            let centroid = center(&unique);
-            let x_axis = unique[0] - centroid;
-            if !geom::valid(x_axis) {
-                return None;
-            }
-            let x_axis = x_axis.normalize();
-            let y_axis = plane.normal.cross(x_axis);
-            if !geom::valid(y_axis) {
-                return None;
-            }
-            let y_axis = y_axis.normalize();
-            let angle = |p: &DVec3| {
-                let v = *p - centroid;
-                v.dot(y_axis).atan2(v.dot(x_axis))
-            };
-            unique.sort_by(|a, b| angle(a).total_cmp(&angle(b)));
-            Some(unique)
-        })
-        .collect();
+        }
+    }
+}
 
-    // A section edge borders one side only: a side whose every section edge another side
-    // already borders is redundant (paired on a plane that only grazes the panel along these
-    // edges, a zone bisector)
-    let level_segments: Vec<Segment> = cx.gd.iter().chain(cx.up.iter()).flat_map(|p| segments_of(p)).collect();
+/// A side on `plane` through `points`: its corners, each once, sorted around their centroid;
+/// None when they make no polygon.
+fn sorted_side(plane: &Plane, points: Vec<DVec3>) -> Option<Vec<DVec3>> {
+    let mut unique: Vec<DVec3> = Vec::new();
+    for p in points {
+        if !unique.iter().any(|o| same(*o, p)) {
+            unique.push(p);
+        }
+    }
+    if unique.len() < 3 {
+        return None;
+    }
+    let centroid = center(&unique);
+    let x_axis = unique[0] - centroid;
+    if !geom::valid(x_axis) {
+        return None;
+    }
+    let x_axis = x_axis.normalize();
+    let y_axis = plane.normal.cross(x_axis);
+    if !geom::valid(y_axis) {
+        return None;
+    }
+    let y_axis = y_axis.normalize();
+    let angle = |p: &DVec3| {
+        let v = *p - centroid;
+        v.dot(y_axis).atan2(v.dot(x_axis))
+    };
+    unique.sort_by(|a, b| angle(a).total_cmp(&angle(b)));
+    Some(unique)
+}
+
+/// A section edge borders one side only: drops a side whose every section edge (of the
+/// levels `gd` and `up`) another side already borders, redundant (paired on a plane that only
+/// grazes the panel along these edges, a zone bisector).
+fn drop_redundant(sides: &mut Vec<Vec<DVec3>>, gd: &[Vec<DVec3>], up: &[Vec<DVec3>]) {
+    let level_segments: Vec<Segment> = gd.iter().chain(up.iter()).flat_map(|p| segments_of(p)).collect();
     let mut sides_level_segments: Vec<Vec<Segment>> = sides
         .iter()
         .map(|points| segments_of(points).into_iter().filter(|s| level_segments.iter().any(|o| same_segment(o, s))).collect())
@@ -399,11 +428,31 @@ pub(super) fn sides_points<'b>(
         sides.remove(i);
         sides_level_segments.remove(i);
     }
+}
 
-    // Close the shell: a side touching no level by a whole edge (a zone face between apexes)
-    // is a loop of the edges bordered once
+/// Closes the shell: a side touching no level by a whole edge (a zone face between apexes) is
+/// a loop of the edges bordered once, by the levels `gd` and `up` and the `sides`. Pushes each
+/// flat loop to `sides`.
+fn close_shell(sides: &mut Vec<Vec<DVec3>>, gd: &[Vec<DVec3>], up: &[Vec<DVec3>]) {
+    let mut open = bordered_once(gd.iter().chain(up.iter()).chain(sides.iter()));
+    while !open.is_empty() {
+        let ring = take_ring(&mut open);
+        if ring.len() < 3 {
+            continue;
+        }
+        let Some(normal) = ring_normal(&ring) else { continue };
+        let plane = Plane::new(ring[0], normal);
+        if !ring.iter().all(|p| geom::on_plane(*p, &plane)) {
+            continue;
+        }
+        sides.push(ring);
+    }
+}
+
+/// The edges of `polygons` that only one of them borders.
+fn bordered_once<'p>(polygons: impl Iterator<Item = &'p Vec<DVec3>>) -> Vec<Segment> {
     let mut edges: Vec<(DVec3, DVec3, usize)> = Vec::new();
-    for points in cx.gd.iter().chain(cx.up.iter()).chain(sides.iter()) {
+    for points in polygons {
         for i in 0..points.len() {
             let (p1, p2) = (points[i], points[(i + 1) % points.len()]);
             if same(p1, p2) {
@@ -415,43 +464,41 @@ pub(super) fn sides_points<'b>(
             }
         }
     }
-    let mut open: Vec<Segment> = edges.into_iter().filter(|e| e.2 == 1).map(|(a, b, _)| [a, b]).collect();
-    while !open.is_empty() {
-        let first = open.remove(0);
-        let mut ring: Vec<DVec3> = first.to_vec();
-        loop {
-            let last = ring[ring.len() - 1];
-            let Some(index) = open.iter().position(|[a, b]| same(*a, last) || same(*b, last)) else { break };
-            let [a, b] = open.remove(index);
-            let next = if same(a, last) { b } else { a };
-            if same(next, ring[0]) {
-                break;
-            }
-            ring.push(next);
+    edges.into_iter().filter(|e| e.2 == 1).map(|(a, b, _)| [a, b]).collect()
+}
+
+/// Takes from `open` (not empty) its first edge and those chained to it, end to end, until
+/// the chain closes or breaks: the chain's corners.
+fn take_ring(open: &mut Vec<Segment>) -> Vec<DVec3> {
+    let first = open.remove(0);
+    let mut ring: Vec<DVec3> = first.to_vec();
+    loop {
+        let last = ring[ring.len() - 1];
+        let Some(index) = open.iter().position(|[a, b]| same(*a, last) || same(*b, last)) else { break };
+        let [a, b] = open.remove(index);
+        let next = if same(a, last) { b } else { a };
+        if same(next, ring[0]) {
+            break;
         }
-        if ring.len() < 3 {
-            continue;
-        }
-        let mut normal = None;
-        'search: for i in 0..ring.len() {
-            for j in i + 1..ring.len() {
-                for k in j + 1..ring.len() {
-                    let n = (ring[j] - ring[i]).cross(ring[k] - ring[i]);
-                    if geom::valid(n) && n.length() > AREA_NIL {
-                        normal = Some(n);
-                        break 'search;
-                    }
+        ring.push(next);
+    }
+    ring
+}
+
+/// The normal of the first three corners of `ring` (in order) making a triangle of some area,
+/// or None.
+fn ring_normal(ring: &[DVec3]) -> Option<DVec3> {
+    for i in 0..ring.len() {
+        for j in i + 1..ring.len() {
+            for k in j + 1..ring.len() {
+                let n = (ring[j] - ring[i]).cross(ring[k] - ring[i]);
+                if geom::valid(n) && n.length() > AREA_NIL {
+                    return Some(n);
                 }
             }
         }
-        let Some(normal) = normal else { continue };
-        let plane = Plane::new(ring[0], normal);
-        if !ring.iter().all(|p| geom::on_plane(*p, &plane)) {
-            continue;
-        }
-        sides.push(ring);
     }
-    sides
+    None
 }
 
 /// Ruby's `Array#include?` on two segments: their points `==`, in order.

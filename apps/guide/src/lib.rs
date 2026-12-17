@@ -14,13 +14,9 @@ pub mod segments;
 
 pub use app::App;
 pub use scenario::{ClipFrame, Headless, Mark, Pointer, Press, Scenario, Step, Target, UiShot, play};
+pub use skraft_guide_files::guide_dir;
 
 use std::path::PathBuf;
-
-/// The guide's folder, `guide/` at the repository's root.
-pub fn guide_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../guide")
-}
 
 /// Every scenario of `guide/scenarios`, by name.
 pub fn scenarios() -> Result<Vec<Scenario>, String> {

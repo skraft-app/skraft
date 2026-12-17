@@ -3,6 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::segments::{Status, status};
+
 /// A page of `guide/<language>/`: its file's name and its text.
 pub struct Page {
     pub name: String,
@@ -27,28 +29,60 @@ fn read(path: &Path) -> Result<Page, String> {
     Ok(Page { name, text })
 }
 
+/// A page of a translation against its French page (docs/guide.md#translations).
+pub struct TranslatedPage {
+    pub name: String,
+    /// Its segments against the French ones: all missing when it is not translated yet.
+    pub status: Status,
+    /// Not translated yet: no page of that name in the language.
+    pub untranslated: bool,
+    /// No French page of that name any more.
+    pub orphan: bool,
+}
+
+impl TranslatedPage {
+    pub fn is_clean(&self) -> bool {
+        !self.untranslated && !self.orphan && self.status.is_clean()
+    }
+}
+
+/// The pages of the translation into `language` against the French: each French page, then the
+/// translation's pages whose French is gone. A language not started yet (no folder) has every
+/// page to translate.
+pub fn translation(language: &str) -> Result<Vec<TranslatedPage>, String> {
+    let french = pages("fr")?;
+    let translated = if crate::guide_dir().join(language).is_dir() { pages(language)? } else { Vec::new() };
+    let mut found: Vec<TranslatedPage> = french
+        .iter()
+        .map(|fr| {
+            let tr = translated.iter().find(|t| t.name == fr.name);
+            TranslatedPage {
+                name: fr.name.clone(),
+                status: status(&fr.text, tr.map_or("", |t| t.text.as_str())),
+                untranslated: tr.is_none(),
+                orphan: false,
+            }
+        })
+        .collect();
+    found.extend(translated.iter().filter(|t| !french.iter().any(|f| f.name == t.name)).map(|t| TranslatedPage {
+        name: t.name.clone(),
+        status: Status::default(),
+        untranslated: false,
+        orphan: true,
+    }));
+    Ok(found)
+}
+
 /// The quotes a page of `language` puts the interface's words between: « » in French,
 /// “ ” in the others.
 pub fn quotes(language: &str) -> (char, char) {
     if language == "fr" { ('«', '»') } else { ('“', '”') }
 }
 
-/// The languages of the guide: French, then those translated (the folders of `guide/` but
-/// `images` and `scenarios`), sorted.
+/// The languages of the guide: French, then those translated, sorted; French alone when its
+/// folder cannot be read.
 pub fn languages() -> Vec<String> {
-    let mut found: Vec<String> = std::fs::read_dir(crate::guide_dir())
-        .map(|entries| {
-            entries
-                .filter_map(|e| e.ok())
-                .filter(|e| e.path().is_dir())
-                .filter_map(|e| e.file_name().to_str().map(str::to_string))
-                .filter(|n| !["fr", "images", "scenarios"].contains(&n.as_str()))
-                .collect()
-        })
-        .unwrap_or_default();
-    found.sort();
-    found.insert(0, "fr".into());
-    found
+    skraft_guide_files::languages(&crate::guide_dir()).unwrap_or_else(|_| vec!["fr".into()])
 }
 
 /// Whether the translations are held too (docs/guide.md#translations): `SKRAFT_GUIDE_STRICT`

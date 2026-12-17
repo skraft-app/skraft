@@ -210,6 +210,24 @@ impl PdfCanvas<'_, '_> {
         }
     }
 
+    /// `path` filled with `fill` (none when clear), then outlined with `stroke` (none when
+    /// clear or of no width); the surface left filling in the default, as it was.
+    fn draw(&mut self, path: &krilla::geom::Path, fill: Color32, stroke: Stroke) {
+        if fill.a() > 0 {
+            let (paint, opacity) = paint(fill);
+            self.surface.set_stroke(None);
+            self.surface.set_fill(Some(Fill { paint, opacity, ..Fill::default() }));
+            self.surface.draw_path(path);
+        }
+        if stroke.width > 0.0 && stroke.color.a() > 0 {
+            self.surface.set_fill(None);
+            self.surface.set_stroke(Some(Self::stroke(stroke, None)));
+            self.surface.draw_path(path);
+            self.surface.set_stroke(None);
+        }
+        self.surface.set_fill(Some(Fill::default()));
+    }
+
     fn polyline(&mut self, points: &[Pos2], stroke: krilla::paint::Stroke) {
         let Some((first, rest)) = points.split_first() else { return };
         let mut pb = PathBuilder::new();
@@ -235,19 +253,7 @@ impl Canvas for PdfCanvas<'_, '_> {
         let mut pb = PathBuilder::new();
         pb.push_rect(rect);
         let Some(path) = pb.finish() else { return };
-        if fill.a() > 0 {
-            let (paint, opacity) = paint(fill);
-            self.surface.set_stroke(None);
-            self.surface.set_fill(Some(Fill { paint, opacity, ..Fill::default() }));
-            self.surface.draw_path(&path);
-        }
-        if stroke.width > 0.0 && stroke.color.a() > 0 {
-            self.surface.set_fill(None);
-            self.surface.set_stroke(Some(Self::stroke(stroke, None)));
-            self.surface.draw_path(&path);
-            self.surface.set_stroke(None);
-        }
-        self.surface.set_fill(Some(Fill::default()));
+        self.draw(&path, fill, stroke);
     }
 
     fn circle(&mut self, center: Pos2, radius: f32, fill: Color32, stroke: Stroke) {
@@ -262,19 +268,7 @@ impl Canvas for PdfCanvas<'_, '_> {
         pb.cubic_to(x + k, y - r, x + r, y - k, x + r, y);
         pb.close();
         let Some(path) = pb.finish() else { return };
-        if fill.a() > 0 {
-            let (paint, opacity) = paint(fill);
-            self.surface.set_stroke(None);
-            self.surface.set_fill(Some(Fill { paint, opacity, ..Fill::default() }));
-            self.surface.draw_path(&path);
-        }
-        if stroke.width > 0.0 && stroke.color.a() > 0 {
-            self.surface.set_fill(None);
-            self.surface.set_stroke(Some(Self::stroke(stroke, None)));
-            self.surface.draw_path(&path);
-            self.surface.set_stroke(None);
-        }
-        self.surface.set_fill(Some(Fill::default()));
+        self.draw(&path, fill, stroke);
     }
 
     fn line(&mut self, points: &[Pos2], stroke: Stroke) {
@@ -437,9 +431,48 @@ pub fn runs(c: &mut dyn Canvas, pos: Pos2, align: egui::Align2, runs: &[Run], ba
     r
 }
 
+/// What a printed document's pages name: its title (« Liste des pièces »), the document, the
+/// date, the document's unit (« Millimètres »).
+pub struct Heading {
+    pub title: String,
+    pub document: String,
+    pub date: String,
+    pub unit: String,
+}
+
+/// `pages` as [`Pages`] laid them out (each block's top and what it is), printed as a PDF of
+/// pages `page` large: the first under its [`heading`] (`head`'s title; its document, date and
+/// unit), every one over its [`footer`] (its document, title and date; its number), each block
+/// drawn by `block` from its top left in the page's [`content`], as wide as it.
+pub fn print<T>(
+    egui_ctx: &egui::Context,
+    page: egui::Vec2,
+    head: &Heading,
+    pages: &[Vec<(f32, T)>],
+    mut block: impl FnMut(&mut PdfCanvas, Pos2, f32, &T),
+) -> Result<Vec<u8>, String> {
+    let meta = [head.document.clone(), head.date.clone(), head.unit.clone()];
+    let foot = [head.document.clone(), head.title.clone(), head.date.clone()];
+    let mut doc = PdfDocument::new(egui_ctx)?;
+    let count = pages.len();
+    for (n, items) in pages.iter().enumerate() {
+        doc.page(page, |c| {
+            if n == 0 {
+                heading(c, page, &head.title, &meta);
+            }
+            footer(c, page, &foot, n + 1, count);
+            let content = content(page, n == 0);
+            for (y, item) in items {
+                block(c, pos2(content.left(), *y), content.width(), item);
+            }
+        })?;
+    }
+    doc.finish()
+}
+
 /// A page's heading, on the first page only: `title` at the left; `meta` (the document, the
 /// date, the unit) at the right, the first in bold.
-pub fn heading(c: &mut dyn Canvas, page: egui::Vec2, title: &str, meta: &[String]) {
+fn heading(c: &mut dyn Canvas, page: egui::Vec2, title: &str, meta: &[String]) {
     let ink = Inks::PAPER;
     let t = runs(c, pos2(MARGIN, MARGIN), egui::Align2::LEFT_TOP, &[Run::new(title, crate::kit::style::semibold(14.0), ink.ink)], ink.rule);
     let mut parts = Vec::new();
@@ -455,7 +488,7 @@ pub fn heading(c: &mut dyn Canvas, page: egui::Vec2, title: &str, meta: &[String
 
 /// A page's foot, on every page: `parts` (the document, the title, the date) at the left, its
 /// number at the right (« 2 / 3 »).
-pub fn footer(c: &mut dyn Canvas, page: egui::Vec2, parts: &[String], n: usize, count: usize) {
+fn footer(c: &mut dyn Canvas, page: egui::Vec2, parts: &[String], n: usize, count: usize) {
     let ink = Inks::PAPER;
     let font = FontId::proportional(7.0);
     let y = page.y - MARGIN;

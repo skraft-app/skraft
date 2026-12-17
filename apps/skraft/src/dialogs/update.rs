@@ -307,12 +307,12 @@ fn available(m: &mut ModalParts, release: &Release, prefs: &mut Prefs, enter: bo
         }
         match crate::kit::widgets::confirm_buttons(ui, "update", t!("update.download"), true, t!("update.later")) {
             Some(crate::kit::widgets::Confirm::Ok) => {
-                crate::app::open_url(ui.ctx(), download_url(release, &platform()));
+                crate::system::open::url(ui.ctx(), download_url(release, &platform()));
                 done = true;
             }
             Some(crate::kit::widgets::Confirm::Cancel) => done = true,
             None if enter && !done => {
-                crate::app::open_url(ui.ctx(), download_url(release, &platform()));
+                crate::system::open::url(ui.ctx(), download_url(release, &platform()));
                 done = true;
             }
             None => {}

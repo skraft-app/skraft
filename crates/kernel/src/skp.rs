@@ -129,6 +129,7 @@ pub(crate) mod read {
     use super::{SkpChild, SkpDefinition, SkpImport, SkpMaterial, SkpNode, SkpPart, SkpTexture};
     use solidcore_record::brep::Loop;
 
+    use crate::disjoint::DisjointSets;
     use crate::polyhedron::untangled;
     use crate::{Error, PolyFace, Polyhedron, Progress, Result, Solid};
 
@@ -321,37 +322,28 @@ pub(crate) mod read {
     fn faces_of(model: &Model, r: usize, material: &mut dyn FnMut(u16) -> Option<usize>) -> Entities {
         let visible_layer = |slot: u16| model.layer_of(slot).is_none_or(|l| l.visible);
         let mesh = &model.geometry[r].mesh;
-        // The faces joined by their edges (a union-find), and the sets with a face shown.
-        fn find(parent: &mut [usize], mut i: usize) -> usize {
-            while parent[i] != i {
-                parent[i] = parent[parent[i]];
-                i = parent[i];
-            }
-            i
-        }
-        let mut parent: Vec<usize> = (0..mesh.faces.len()).collect();
+        // The faces joined by their edges, and the sets with a face shown.
+        let mut sets = DisjointSets::new(mesh.faces.len());
         let mut by_edge: HashMap<(u32, u32), usize> = HashMap::new();
         for (i, f) in mesh.faces.iter().enumerate() {
             for l in std::iter::once(&f.outer).chain(&f.holes) {
                 for (k, &a) in l.iter().enumerate() {
                     let b = l[(k + 1) % l.len()];
                     let other = *by_edge.entry((a.min(b), a.max(b))).or_insert(i);
-                    let (x, y) = (find(&mut parent, other), find(&mut parent, i));
-                    parent[x] = y;
+                    sets.union(other, i);
                 }
             }
         }
         let mut shown = vec![false; mesh.faces.len()];
         for (i, f) in mesh.faces.iter().enumerate() {
             if !f.hidden && visible_layer(f.layer) {
-                let root = find(&mut parent, i);
-                shown[root] = true;
+                shown[sets.find(i)] = true;
             }
         }
         let mut e = Entities::default();
         let mut at: HashMap<u32, u32> = HashMap::new();
         for (i, f) in mesh.faces.iter().enumerate() {
-            if !shown[find(&mut parent, i)] {
+            if !shown[sets.find(i)] {
                 continue;
             }
             let mut ix = |v: u32| {

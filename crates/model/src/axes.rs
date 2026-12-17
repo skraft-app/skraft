@@ -242,9 +242,7 @@ pub(crate) fn oriented(primitive: &Primitive) -> Born {
 /// kernel): on its largest faces and longest edges; a round shape's length along its height only
 /// when it exceeds its diameter. None for a shape with no straight edge to go by.
 fn drawn_axes(p: &Primitive) -> Option<DMat3> {
-    let corners = |(lo, hi): (DVec3, DVec3)| -> Vec<DVec3> {
-        (0..8).map(|k| DVec3::new([lo.x, hi.x][k & 1], [lo.y, hi.y][(k >> 1) & 1], [lo.z, hi.z][(k >> 2) & 1])).collect()
-    };
+    let corners = |(lo, hi): (DVec3, DVec3)| skraft_kernel::box_corners(lo, hi);
     match p {
         Primitive::Box { size: s, .. } => {
             let faces = [(DVec3::Z, 2.0 * s.x * s.y), (DVec3::Y, 2.0 * s.x * s.z), (DVec3::X, 2.0 * s.y * s.z)];

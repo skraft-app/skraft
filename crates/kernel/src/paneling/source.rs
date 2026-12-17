@@ -11,6 +11,7 @@ use super::PanelMesh;
 use super::geom::TOLERANCE;
 use super::mesh::loop_normal;
 use crate::Mesh;
+use crate::snaps::is_planar;
 
 /// Why a solid is no source the paneling reads (yet).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -21,10 +22,6 @@ pub enum SourceError {
     Curved(u32),
     /// A face with an edge that is not straight, by record index.
     CurvedEdge(u32),
-}
-
-fn planar(s: &Surface) -> bool {
-    matches!(s, Surface::Plane { .. } | Surface::PlaneThrough { .. })
 }
 
 fn straight(c: &Curve) -> bool {
@@ -50,7 +47,7 @@ impl PanelMesh {
                     continue;
                 }
                 let face = &r.faces[of.face as usize];
-                if face.nurbs.is_some() || !planar(&face.surface) {
+                if face.nurbs.is_some() || !is_planar(&face.surface) {
                     return Err(SourceError::Curved(of.face));
                 }
                 // The loops as vertex rings, each run as stored: about the surface's natural normal.
@@ -217,7 +214,7 @@ impl PanelMesh {
                     continue;
                 }
                 let face = &r.faces[of.face as usize];
-                if face.nurbs.is_none() && planar(&face.surface) {
+                if face.nurbs.is_none() && is_planar(&face.surface) {
                     let mut rings: Vec<Vec<usize>> = Vec::new();
                     for l in &face.loops {
                         let Loop::Edges { edges } = l else { continue };

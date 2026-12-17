@@ -26,8 +26,8 @@ use crate::window::tabs::{MenuRow, Tab, TabAction};
 use crate::window::titlebar;
 use crate::window::toasts::{Act, Note, Toasts};
 use crate::workspaces::common::cards;
+use crate::workspaces::common::viewport::Viewport;
 use crate::workspaces::common::viewport::options;
-use crate::workspaces::common::viewport::{self, Viewport};
 use crate::workspaces::{self, Stage, Workspace};
 
 pub struct SkraftApp {
@@ -481,7 +481,7 @@ impl SkraftApp {
         #[cfg(target_arch = "wasm32")]
         {
             let visuals = &ctx.global_style().visuals;
-            let colors = (viewport::color(self.theme.ui.title_bar.ground), visuals.panel_fill, visuals.strong_text_color());
+            let colors = (crate::kit::style::color(self.theme.ui.title_bar.ground), visuals.panel_fill, visuals.strong_text_color());
             if self.page_colors != Some(colors) {
                 crate::system::web::set_page_colors(colors.0, colors.1, colors.2);
                 self.page_colors = Some(colors);
@@ -556,9 +556,9 @@ impl eframe::App for SkraftApp {
         // a frame comes while a finger is down though nothing moves, to see it.
         if self.probe.coarse {
             ctx.options_mut(|o| {
-                o.input_options.max_click_duration = crate::window::form::LONG_PRESS;
-                o.input_options.max_click_dist = crate::window::form::TAP_SLOP;
-                o.input_options.max_double_click_delay = crate::window::form::DOUBLE_TAP;
+                o.input_options.max_click_duration = crate::kit::touch::LONG_PRESS;
+                o.input_options.max_click_dist = crate::kit::touch::TAP_SLOP;
+                o.input_options.max_double_click_delay = crate::kit::touch::DOUBLE_TAP;
             });
         }
         if matches!(self.driving.origin(), skraft_tools::journal::Origin::User) {
@@ -735,60 +735,6 @@ impl SkraftApp {
 /// Was `key` pressed this frame?
 fn ui_key(ctx: &egui::Context, key: egui::Key) -> bool {
     ctx.input(|i| i.key_pressed(key))
-}
-
-/// Shows the file at `path` in the Finder, the Explorer or the file manager.
-#[cfg(not(target_arch = "wasm32"))]
-fn reveal(path: &str) {
-    let result = if cfg!(target_os = "macos") {
-        std::process::Command::new("open").arg("-R").arg(path).spawn()
-    } else if cfg!(windows) {
-        std::process::Command::new("explorer").arg(format!("/select,{path}")).spawn()
-    } else {
-        let folder = std::path::Path::new(path).parent().map_or_else(|| ".".into(), |p| p.to_path_buf());
-        std::process::Command::new("xdg-open").arg(folder).spawn()
-    };
-    if let Err(e) = result {
-        log::warn!("cannot show {path}: {e}");
-    }
-}
-
-/// Opens the file at `path` with the system's application for its kind.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn open_file(path: &str) {
-    let result = if cfg!(target_os = "macos") {
-        std::process::Command::new("open").arg(path).spawn()
-    } else if cfg!(windows) {
-        std::process::Command::new("explorer").arg(path).spawn()
-    } else {
-        std::process::Command::new("xdg-open").arg(path).spawn()
-    };
-    if let Err(e) = result {
-        log::warn!("cannot open {path}: {e}");
-    }
-}
-
-/// Opens `url` in the system's browser, by its own command: egui's `open_url` needs eframe's
-/// `links` feature on the desktop, and the 22 crates it brings. On Windows, no `cmd /c start`,
-/// whose shell would read the `&` of a URL.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn open_url(_ctx: &egui::Context, url: String) {
-    let result = if cfg!(target_os = "macos") {
-        std::process::Command::new("open").arg(&url).spawn()
-    } else if cfg!(windows) {
-        std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn()
-    } else {
-        std::process::Command::new("xdg-open").arg(&url).spawn()
-    };
-    if let Err(e) = result {
-        log::warn!("cannot open {url}: {e}");
-    }
-}
-
-/// Opens `url` in a new tab: the page holds the unsaved work.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn open_url(ctx: &egui::Context, url: String) {
-    ctx.open_url(egui::OpenUrl::new_tab(url));
 }
 
 #[cfg(test)]

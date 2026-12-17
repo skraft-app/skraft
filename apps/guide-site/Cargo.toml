@@ -13,5 +13,8 @@ path = "src/main.rs"
 [dependencies]
 # The site's own words (its title, its contents, the way back to the app), from the catalogs.
 skraft-i18n.workspace = true
+# The guide's folder, its languages, its images' densities, shared with apps/guide without its
+# dependencies (the app's editor).
+skraft-guide-files.workspace = true
 # Markdown to HTML; only its HTML writer, no command line.
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }

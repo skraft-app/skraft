@@ -58,7 +58,7 @@ impl ViewData {
         if let Some((_, v)) = kept.as_ref().filter(|(l, _)| Arc::ptr_eq(l, lines)) {
             return Some(v.clone());
         }
-        let v = Arc::new(Visible::of(lines, &crate::workspaces::drawing::dims::Sight::of(r, centre)));
+        let v = Arc::new(Visible::of(lines, &skraft_model::drawing::dims::Sight::of(r, centre)));
         *kept = Some((lines.clone(), v.clone()));
         Some(v)
     }
@@ -68,7 +68,7 @@ impl ViewData {
         self.snaps.get_or_init(|| {
             let Some(centre) = self.centre() else { return Snaps::default() };
             // Behind a perspective's eye, nothing.
-            let sight = crate::workspaces::drawing::dims::Sight::of(r, centre);
+            let sight = skraft_model::drawing::dims::Sight::of(r, centre);
             let on_sheet = |p: DVec3| sight.on_sheet(p);
             let mut s = Snaps::default();
             for (k, p) in self.placed.iter().enumerate() {
@@ -207,12 +207,7 @@ pub(super) fn box_of(e: &Editor, r: &Resolved<'_>, placed: &[skraft_model::Place
     let mut b: Option<(DVec3, DVec3)> = None;
     for p in placed {
         let Some((lo, hi)) = e.scene().bounds_of(&p.shape) else { continue };
-        for i in 0..8 {
-            let c = DVec3::new(
-                if i & 1 == 0 { lo.x } else { hi.x },
-                if i & 2 == 0 { lo.y } else { hi.y },
-                if i & 4 == 0 { lo.z } else { hi.z },
-            );
+        for c in skraft_model::kernel::box_corners(lo, hi) {
             let q = r.frame.project(p.transform.transform_point3(c));
             b = Some(b.map_or((q, q), |(a, z)| (a.min(q), z.max(q))));
         }

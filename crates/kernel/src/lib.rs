@@ -20,7 +20,9 @@ use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 use solidcore_record::brep::Brep as Record;
 
+mod bounds;
 mod congruent;
+mod disjoint;
 
 /// How far a solid's reference display mesh may stand off its exact surfaces, mm: the same for
 /// every solid, whatever its size, so a body drawn alone (a combined part's body being edited)
@@ -34,6 +36,12 @@ pub const DISPLAY_TIERS: u8 = 4;
 /// The chord of display tier `k` (0: the reference mesh's, [`DISPLAY_CHORD`]), mm.
 pub fn tier_chord(k: u8) -> f64 {
     DISPLAY_CHORD / f64::from(1u32 << k.min(DISPLAY_TIERS))
+}
+
+/// Whether a placement leaves a body where it is (to 10⁻¹²): no move to ask the kernel for,
+/// none to write in a file.
+pub fn is_identity(t: &glam::DAffine3) -> bool {
+    t.abs_diff_eq(glam::DAffine3::IDENTITY, 1e-12)
 }
 #[cfg(feature = "engine")]
 pub mod drawing;
@@ -64,11 +72,12 @@ mod weight;
 #[cfg(all(feature = "engine", not(target_arch = "wasm32")))]
 pub use engine::Pool;
 #[cfg(feature = "engine")]
-pub use engine::{Context, Inline, parallel_map, run, run_with};
+pub use engine::{Context, Held, Inline, parallel_map, run, run_with};
 
 /// The stack every thread running SolidCore gets: it recurses legitimately, and a stack
 /// overflow aborts (it is no panic).
 pub const KERNEL_STACK: usize = 256 << 20;
+pub use bounds::{box_corners, placed_bounds};
 pub use export::{ExportBody, ExportProduct, Facets, MIRROR, Paint, PaintTexture};
 pub use imprint::Clearance;
 pub use job::{Display, EARLIER, Job, JobId, JobResult, KernelService, Output, Progress, Quality, Task, Waker, decode, encode};
@@ -234,16 +243,43 @@ impl Primitive {
 }
 
 /// An exact solid: a SolidCore B-rep record. Serialises as the record itself.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Solid {
     record: Record,
+    /// What the kernel measured on it, kept: the record never changes.
+    #[serde(skip)]
+    #[cfg_attr(not(feature = "engine"), allow(dead_code))]
+    measured: Measured,
+}
+
+/// A solid's measures, each taken once (engine): its volume, its exact box. **Why:** the
+/// control protocol's `model.geometry` asks them again at every call, on the thread that
+/// answers it (docs/control-protocol.md#methods).
+#[derive(Clone, Default)]
+#[cfg_attr(not(feature = "engine"), allow(dead_code))]
+struct Measured {
+    volume: std::sync::OnceLock<f64>,
+    bounds: std::sync::OnceLock<(DVec3, DVec3)>,
+}
+
+/// The record alone: what is measured on it follows from it.
+impl PartialEq for Solid {
+    fn eq(&self, other: &Self) -> bool {
+        self.record == other.record
+    }
+}
+
+impl std::fmt::Debug for Solid {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Solid").field("record", &self.record).finish()
+    }
 }
 
 impl Solid {
     /// Wraps a record (e.g. read from a file). It is validated when first used by the kernel.
     pub fn from_record(record: Record) -> Self {
-        Solid { record }
+        Solid { record, measured: Measured::default() }
     }
 
     /// A body with nothing in it: a stand-in while the kernel has not answered, or what is left
@@ -259,6 +295,7 @@ impl Solid {
                 edges: Vec::new(),
                 vertices: Vec::new(),
             },
+            measured: Measured::default(),
         }
     }
 
@@ -339,15 +376,7 @@ impl Mesh {
     /// on its way (docs/model/kernel.md).
     pub fn outline(lo: DVec3, hi: DVec3) -> Self {
         let origin = (lo + hi) * 0.5;
-        let corner = |i: usize| {
-            let c = DVec3::new(
-                if i & 1 == 0 { lo.x } else { hi.x },
-                if i & 2 == 0 { lo.y } else { hi.y },
-                if i & 4 == 0 { lo.z } else { hi.z },
-            );
-            (c - origin).as_vec3().to_array()
-        };
-        let positions: Vec<[f32; 3]> = (0..8).map(corner).collect();
+        let positions: Vec<[f32; 3]> = box_corners(lo, hi).iter().map(|c| (*c - origin).as_vec3().to_array()).collect();
         // Corners differing by one bit are joined.
         let edges: Vec<Vec<[f32; 3]>> = (0..8)
             .flat_map(|i| [1, 2, 4].into_iter().filter(move |b| i & b == 0).map(move |b| (i, i | b)))

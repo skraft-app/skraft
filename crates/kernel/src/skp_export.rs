@@ -75,9 +75,11 @@ pub(crate) mod write {
 
     use glam::{DAffine3, DVec3};
     use skpwright::{Definition, GeometryRun, Material, Mesh, MeshEdge, MeshFace, Model, PlacedInstance};
-    use solidcore_record::brep::Surface;
 
     use super::{SkpExport, SkpRelease, SkpUnit, SkpUnits};
+    use crate::disjoint::DisjointSets;
+    use crate::export::triangles;
+    use crate::snaps::is_planar;
     use crate::{Error, ExportBody, Facets, Paint, Result, Solid};
 
     const MM_PER_INCH: f64 = 25.4;
@@ -314,35 +316,14 @@ pub(crate) mod write {
         if record.faces.is_empty() {
             return Ok(Mesh::default());
         }
-        let size = solid.vertex_bounds().map(|(lo, hi)| (hi - lo).length()).filter(|s| *s > 1e-6).unwrap_or(100.0);
-        let tess = crate::engine::guarded("mesh", || {
-            let (plan, _) = solidcore_tess::plan(record, &facets.tolerance(), size).map_err(|e| Error::Mesh(e.to_string()))?;
-            Ok(plan.evaluate().0)
-        })?;
-
-        // The facets' corners welded: each face's own copies of its boundary points made one.
-        let mut weld: HashMap<[i64; 3], u32> = HashMap::new();
-        let mut vertices: Vec<[f64; 3]> = Vec::new();
-        let ids: Vec<u32> = tess
-            .positions
-            .iter()
-            .map(|p| {
-                let key = [p.x, p.y, p.z].map(|c| (c * 1e6).round() as i64);
-                *weld.entry(key).or_insert_with(|| {
-                    vertices.push([p.x / 1000.0, p.y / 1000.0, p.z / 1000.0]);
-                    (vertices.len() - 1) as u32
-                })
-            })
-            .collect();
+        // The facets' corners welded (each face's own copies of its boundary points made one), in
+        // metres; the triangles by record face.
+        let tris = triangles(solid, facets, false)?;
+        let vertices: Vec<[f64; 3]> = tris.vertices.iter().map(|p| [p.x / 1000.0, p.y / 1000.0, p.z / 1000.0]).collect();
         let point = |v: u32| DVec3::from_array(vertices[v as usize]);
-
-        // Triangles by record face, degenerate ones left out.
         let mut by_face: HashMap<u32, Vec<[u32; 3]>> = HashMap::new();
-        for (t, f) in tess.triangles.iter().zip(&tess.tri_face) {
-            let t = t.map(|i| ids[i as usize]);
-            if t[0] != t[1] && t[1] != t[2] && t[0] != t[2] {
-                by_face.entry(*f).or_default().push(t);
-            }
+        for (t, f) in tris.triangles.iter().zip(&tris.faces) {
+            by_face.entry(*f).or_default().push(*t);
         }
         let mut faces: Vec<MeshFace> = Vec::new();
         // Per face of the mesh: its record face, and whether that one is curved.
@@ -351,8 +332,7 @@ pub(crate) mod write {
         order.sort_unstable();
         for f in order {
             let tris = &by_face[&f];
-            let planar =
-                record.faces.get(f as usize).is_some_and(|x| matches!(x.surface, Surface::Plane { .. } | Surface::PlaneThrough { .. }));
+            let planar = record.faces.get(f as usize).is_some_and(|x| is_planar(&x.surface));
             if planar && let Some(face) = polygon(tris, &point) {
                 faces.push(MeshFace { pid: f, ..face });
                 owner.push((f, false));
@@ -474,15 +454,7 @@ pub(crate) mod write {
                 by_edge.entry((a.min(b), a.max(b))).or_default().push(k);
             }
         }
-        // Union-find over the facets.
-        let mut parent: Vec<usize> = (0..tris.len()).collect();
-        fn find(parent: &mut [usize], mut k: usize) -> usize {
-            while parent[k] != k {
-                parent[k] = parent[parent[k]];
-                k = parent[k];
-            }
-            k
-        }
+        let mut sets = DisjointSets::new(tris.len());
         for users in by_edge.values() {
             let &[a, b] = users.as_slice() else { continue };
             let (na, nb) = (normals[a], normals[b]);
@@ -492,18 +464,10 @@ pub(crate) mod write {
             // The corner of `b` off the shared edge, against `a`'s plane (metres).
             let far = tris[b].iter().find(|v| !tris[a].contains(v)).copied();
             if far.is_some_and(|v| na.dot(point(v) - point(tris[a][0])).abs() < 1e-9) {
-                let (ra, rb) = (find(&mut parent, a), find(&mut parent, b));
-                parent[ra] = rb;
+                sets.union(a, b);
             }
         }
-        let mut groups: HashMap<usize, Vec<usize>> = HashMap::new();
-        for k in 0..tris.len() {
-            let r = find(&mut parent, k);
-            groups.entry(r).or_default().push(k);
-        }
-        let mut out: Vec<Vec<usize>> = groups.into_values().collect();
-        out.sort_unstable();
-        out
+        sets.groups()
     }
 
     /// A planar face's triangles as one polygon: its boundary (the edges one triangle uses)

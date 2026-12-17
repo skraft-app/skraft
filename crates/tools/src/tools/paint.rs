@@ -16,7 +16,7 @@ use super::DragClicks;
 use skraft_i18n::t;
 use skraft_model::{EntityPath, Family, Operation, Scope};
 
-use super::select::{marquee_hits, marquee_parts};
+use super::kit::marquee::{marquee_hits, marquee_parts};
 use super::{
     Command, Cx, Marquee, OptionChoice, OptionValue, PaintPreview, PaintTarget, Preview, Tool, ToolInput, ToolKind, ToolOption, alt_key,
 };

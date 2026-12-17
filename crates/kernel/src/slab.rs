@@ -128,21 +128,13 @@ mod engine {
             };
             if along_axes {
                 let (lo, hi) = self.bounds()?;
-                let corners = (0..8).map(|i| DVec3::new([lo.x, hi.x][i & 1], [lo.y, hi.y][(i >> 1) & 1], [lo.z, hi.z][(i >> 2) & 1]));
-                return Ok(span(&mut corners.map(|c| to.transform_point3(c))));
+                return Ok(crate::placed_bounds(&to, lo, hi));
             }
             let r = self.record();
             if self.planes().count() == r.faces.len() {
                 return Ok(span(&mut r.vertices.iter().map(|v| to.transform_point3(DVec3::from_array(v.point)))));
             }
             self.transformed(&to)?.bounds()
-        }
-
-        /// Its exact extent along the Z of `frame` (the frame's axes in its own): what the
-        /// bounds of a slab are resolved against ([`Bound::resolve`]).
-        pub fn extent_along_z(&self, frame: &DAffine3) -> Result<(f64, f64)> {
-            let (min, max) = self.bounds_in(frame)?;
-            Ok((min.z, max.z))
         }
 
         fn slab_cut(&self, frame: &DAffine3, lower: Bound, upper: Bound) -> Result<Cut> {

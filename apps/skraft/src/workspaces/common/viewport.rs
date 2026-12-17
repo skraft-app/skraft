@@ -3,23 +3,21 @@
 
 use std::collections::HashMap;
 
-use glam::{DMat4, DVec2, DVec3};
+use glam::{DMat4, DVec2};
 use skraft_i18n::t;
 use skraft_model::{Coat, Seen, compose};
 use skraft_render as render;
 use skraft_theme::{Rgba, Theme};
 use skraft_tools::draw;
 use skraft_tools::navigation::{Button, Mods, NavAction, Trigger};
-use skraft_tools::{Editor, InferKind, Look, Mark, Modifiers, PointMarker, PointShape, ToolInput};
+use skraft_tools::{Editor, Look, Mark, Modifiers, ToolInput};
 
-use crate::kit::overlay::{self, Grip, Marker};
+use crate::kit::keys::modifiers;
+use crate::kit::overlay;
+use crate::kit::style::color;
 use crate::prefs::Navigation;
-
-/// A token as an egui colour (sRGB, unmultiplied alpha).
-pub fn color(c: Rgba) -> egui::Color32 {
-    let [r, g, b, a] = skraft_theme::to_srgba8(c);
-    egui::Color32::from_rgba_unmultiplied(r, g, b, a)
-}
+use marks::{CURSOR_CLEAR, paint_inference, paint_labels, paint_marks, paint_overlay_points, paint_tool_markers};
+use sheet_pictures::SheetPicture;
 
 /// How long without trackpad scrolling ends a trackpad gesture (seconds): the next one picks
 /// a new orbit pivot.
@@ -173,16 +171,6 @@ pub struct Viewport {
     sheet_busy: bool,
 }
 
-/// A view's picture on a sheet, drawn for `stamp` with `images` of its textures ready, last asked
-/// for at frame `seen`.
-struct SheetPicture {
-    picture: render::Picture,
-    texture: egui::TextureId,
-    stamp: u64,
-    images: usize,
-    seen: u64,
-}
-
 /// Measured on every frame, for the render statistics overlay.
 #[derive(Default)]
 struct Timing {
@@ -219,12 +207,6 @@ fn open_part_texture(editor: &Editor) -> Option<(std::collections::HashSet<u64>,
     let origin = scene.definition_mesh(recipe.part).and_then(|d| d.parts.first()).map_or(glam::DVec3::ZERO, |p| p.mesh.origin);
     let keys = recipe.blanks.iter().chain(&recipe.tools).map(|b| b.key.0).collect();
     Some((keys, DMat4::from_translation(-origin) * DMat4::from(to_world.inverse())))
-}
-
-/// What the copy modifier is on this platform (SketchUp: Option on macOS, Ctrl elsewhere).
-pub fn modifiers(ctx: &egui::Context, m: egui::Modifiers) -> Modifiers {
-    let mac = ctx.os() == egui::os::OperatingSystem::Mac;
-    Modifiers { toggle: m.shift, copy: if mac { m.alt } else { m.ctrl } }
 }
 
 impl Viewport {
@@ -275,145 +257,6 @@ impl Viewport {
                 self.sheet_freed.push(p.texture);
             }
         }
-    }
-
-    /// The views' pictures of document `doc` drawn so far, by view slot.
-    pub fn sheet_textures(&self, doc: u64) -> HashMap<crate::workspaces::drawing::sheet::ViewSlot, egui::TextureId> {
-        self.sheet.iter().filter(|((d, _), _)| *d == doc).map(|((_, v), p)| (*v, p.texture)).collect()
-    }
-
-    /// Draws the views' pictures a sheet of document `doc` asks for (docs/ui/drawing.md#rendered-views),
-    /// those whose stamp changed, within [`SHEET_BUDGET_MS`] (the others the next frame), in the
-    /// order asked; those no longer asked for kept within [`SHEET_KEPT_BYTES`], so that panning
-    /// back redraws nothing. The paper's white behind them.
-    pub fn sheet_pictures(
-        &mut self,
-        ctx: &egui::Context,
-        frame: &eframe::Frame,
-        doc: u64,
-        editor: &Editor,
-        theme: &Theme,
-        wanted: &[crate::workspaces::drawing::sheet::Wanted],
-    ) {
-        let Some(state) = frame.wgpu_render_state() else { return };
-        self.show_document(doc);
-        self.sheet_frame += 1;
-        let now = self.sheet_frame;
-        for w in wanted {
-            if let Some(p) = self.sheet.get_mut(&(doc, w.slot)) {
-                p.seen = now;
-            }
-        }
-        let sizes = self.sheet.iter().map(|(k, p)| {
-            let [w, h] = p.picture.size();
-            (*k, w as u64 * h as u64 * 4, p.seen)
-        });
-        for k in crate::workspaces::drawing::sheet::over_budget(sizes, now, SHEET_KEPT_BYTES) {
-            if let Some(p) = self.sheet.remove(&k) {
-                self.sheet_freed.push(p.texture);
-            }
-        }
-        if !self.sheet_freed.is_empty() {
-            let mut egui_renderer = state.renderer.write();
-            for t in self.sheet_freed.drain(..) {
-                egui_renderer.free_texture(&t);
-            }
-        }
-        // The thumbnails of the dialog choosing a view's content: no 3D view draws them here.
-        if self.thumbnails.pending() {
-            let _ = self.sync(state, editor, theme);
-            self.render_thumbnails(ctx, state, ctx.pixels_per_point(), editor, theme);
-        }
-        let todo: Vec<&crate::workspaces::drawing::sheet::Wanted> = wanted
-            .iter()
-            .filter(|w| self.sheet.get(&(doc, w.slot)).is_none_or(|p| p.stamp != w.stamp || p.images != images_ready(&self.images, w)))
-            .collect();
-        self.sheet_busy = !todo.is_empty();
-        if todo.is_empty() {
-            return;
-        }
-        let colours = self.sync(state, editor, theme);
-        let Some(renderer) = self.renderer.as_mut() else {
-            // None will be drawn (`app.wait` `idle` does not wait for them).
-            self.sheet_busy = false;
-            return;
-        };
-        let scene = editor.scene();
-        let start = web_time::Instant::now();
-        let ppp = ctx.pixels_per_point();
-        let mut more = false;
-        for w in todo {
-            if start.elapsed().as_secs_f64() * 1e3 > SHEET_BUDGET_MS {
-                more = true;
-                break;
-            }
-            let device = &state.device;
-            let key = (doc, w.slot);
-            let images = images_ready(&self.images, w);
-            let look = SheetLook {
-                theme,
-                palette: &colours.palette,
-                textures: &colours.textures,
-                overlays: &colours.overlays,
-                slots: &self.slots,
-                ppp,
-            };
-            match self.sheet.get_mut(&key) {
-                Some(p) if p.picture.size() == w.size => {
-                    draw_sheet_picture(renderer, state, scene, &look, w, &p.picture);
-                    p.stamp = w.stamp;
-                    p.images = images;
-                }
-                _ => {
-                    let picture = renderer.new_picture(device, w.size);
-                    draw_sheet_picture(renderer, state, scene, &look, w, &picture);
-                    let texture = state.renderer.write().register_native_texture(device, picture.display_view(), wgpu::FilterMode::Linear);
-                    if let Some(old) = self.sheet.insert(key, SheetPicture { picture, texture, stamp: w.stamp, images, seen: now }) {
-                        self.sheet_freed.push(old.texture);
-                    }
-                }
-            }
-        }
-        // Drawn now, shown at the next frame.
-        ctx.request_repaint();
-        let _ = more;
-    }
-
-    /// Were a sheet's pictures still to draw at the last frame?
-    pub fn sheet_busy(&self) -> bool {
-        self.sheet_busy
-    }
-
-    /// A sheet view's picture `w` drawn now and read back (RGBA, rows top first, colours
-    /// straight): the PDF's (docs/ui/drawing.md#pdf). `ppp`: the picture's pixels per point (its lines' widths).
-    pub fn picture_rgba(
-        &mut self,
-        frame: &eframe::Frame,
-        doc: u64,
-        editor: &Editor,
-        theme: &Theme,
-        w: &crate::workspaces::drawing::sheet::Wanted,
-        ppp: f32,
-    ) -> Option<(u32, u32, Vec<u8>)> {
-        let state = frame.wgpu_render_state()?;
-        self.show_document(doc);
-        let colours = self.sync(state, editor, theme);
-        let renderer = self.renderer.as_mut()?;
-        let look = SheetLook {
-            theme,
-            palette: &colours.palette,
-            textures: &colours.textures,
-            overlays: &colours.overlays,
-            slots: &self.slots,
-            ppp,
-        };
-        let picture = renderer.new_picture(&state.device, w.size);
-        draw_sheet_picture(renderer, state, editor.scene(), &look, w, &picture);
-        let (pw, ph, mut px) = read_texture(state, picture.texture())?;
-        if w.clear {
-            unpremultiply(&mut px);
-        }
-        Some((pw, ph, px))
     }
 
     /// Draws document `doc`, edited by `editor`, and feeds it the view's input; `typed` is the
@@ -912,7 +755,7 @@ impl Viewport {
         }
         if let Some(from) = self.touch.long_press {
             match at.filter(|_| down) {
-                Some(at) if at.distance(from) > crate::window::form::TAP_SLOP => {
+                Some(at) if at.distance(from) > crate::kit::touch::TAP_SLOP => {
                     self.touch.long_press = None;
                     if editor.tool_kind() == skraft_tools::ToolKind::Select {
                         self.touch.marquee = Some(from);
@@ -1187,9 +1030,7 @@ impl Viewport {
         if let Some((target, generation)) = renderer.target() {
             let mut egui_renderer = state.renderer.write();
             match self.texture {
-                Some((id, g)) if g == generation => {
-                    let _ = id;
-                }
+                Some((_, g)) if g == generation => {}
                 Some((id, _)) => {
                     egui_renderer.update_egui_texture_from_wgpu_texture(device, target, wgpu::FilterMode::Linear, id);
                     self.texture = Some((id, generation));
@@ -1389,140 +1230,9 @@ impl Viewport {
     }
 }
 
-impl Viewport {
-    /// Draws the thumbnails the library asked for (docs/ui/components-library.md#thumbnails),
-    /// the shown document's, within [`THUMBNAIL_BUDGET_MS`]: the others the next frame. Each a
-    /// parallel iso view of the component's meshes framed on their box, in the view's colours
-    /// and with its palette, registered as an egui texture; those evicted freed.
-    fn render_thumbnails(&mut self, ctx: &egui::Context, state: &egui_wgpu::RenderState, ppp: f32, editor: &Editor, theme: &Theme) {
-        let freed = self.thumbnails.evict();
-        if !freed.is_empty() {
-            let mut egui_renderer = state.renderer.write();
-            for t in freed {
-                egui_renderer.free_texture(&t);
-            }
-        }
-        if !self.thumbnails.pending() {
-            return;
-        }
-        let Some(renderer) = self.renderer.as_mut() else { return };
-        let side = ((crate::system::thumbnails::TILE * ppp).round() as u32).clamp(16, 512);
-        let size = [side, side];
-        let scene = editor.scene();
-        let start = web_time::Instant::now();
-        let mut rest = Vec::new();
-        for w in self.thumbnails.take_wanted() {
-            if w.doc != self.document {
-                continue;
-            }
-            if start.elapsed().as_secs_f64() * 1e3 > THUMBNAIL_BUDGET_MS {
-                rest.push(w);
-                continue;
-            }
-            let Some((bounds, batches)) = content_batches(renderer, &self.slots, scene, &w.content) else { continue };
-            let (view, proj) = framed_camera(bounds, 1.0, ISO_EYE, ISO_EYE, 1.0, glam::DVec2::ZERO);
-            let colours = (&self.palette[..], &self.textures[..], &self.overlays[..]);
-            // Edges and silhouettes finer than the view's, at the thumbnail's small scale.
-            let frame = still_frame(theme, colours, view, proj, &batches, ppp * THUMBNAIL_EDGE_SCALE);
-            let device = &state.device;
-            if let Some(picture) = self.thumbnails.picture_for(&w, size) {
-                renderer.render_picture(device, &state.queue, &frame, picture);
-                self.thumbnails.redrawn(&w);
-            } else {
-                let picture = renderer.new_picture(device, size);
-                renderer.render_picture(device, &state.queue, &frame, &picture);
-                let mut egui_renderer = state.renderer.write();
-                let texture = egui_renderer.register_native_texture(device, picture.display_view(), wgpu::FilterMode::Linear);
-                if let Some(old) = self.thumbnails.drawn(&w, picture, texture) {
-                    egui_renderer.free_texture(&old);
-                }
-            }
-        }
-        let more = !rest.is_empty();
-        self.thumbnails.defer(rest);
-        // The view of a component's box (decision 0069), at the view's scale.
-        if let Some(w) = self.thumbnails.take_preview()
-            && let Some((bounds, batches)) = content_batches(renderer, &self.slots, scene, &w.content)
-        {
-            let aspect = f64::from(w.size[0]) / f64::from(w.size[1].max(1));
-            let (view, proj) = framed_camera(bounds, aspect, w.eye, w.framed, w.zoom, w.pan);
-            let colours = (&self.palette[..], &self.textures[..], &self.overlays[..]);
-            let mut frame = still_frame(theme, colours, view, proj, &batches, ppp);
-            // On the box's ground: no frame of its own.
-            frame.background = w.ground;
-            let device = &state.device;
-            if let Some(picture) = self.thumbnails.preview_picture(w.size) {
-                renderer.render_picture(device, &state.queue, &frame, picture);
-                self.thumbnails.preview_drawn(&w, None);
-            } else {
-                let picture = renderer.new_picture(device, w.size);
-                renderer.render_picture(device, &state.queue, &frame, &picture);
-                let mut egui_renderer = state.renderer.write();
-                let texture = egui_renderer.register_native_texture(device, picture.display_view(), wgpu::FilterMode::Linear);
-                if let Some(old) = self.thumbnails.preview_drawn(&w, Some((picture, texture))) {
-                    egui_renderer.free_texture(&old);
-                }
-                ctx.request_repaint();
-            }
-        }
-        if more {
-            ctx.request_repaint();
-        }
-    }
-}
-
-/// The batches drawing `content` (the part meshes the renderer holds, at their placements, each
-/// with its material's slot) and their box, in its axes: its meshes' boxes at their
-/// placements. None when there is nothing to draw.
-fn content_batches(
-    renderer: &render::Renderer,
-    slots: &HashMap<Seen, u32>,
-    scene: &skraft_tools::DisplayScene,
-    content: &crate::system::thumbnails::Content,
-) -> Option<((DVec3, DVec3), Vec<render::Batch>)> {
-    let mut bounds: Option<(DVec3, DVec3)> = None;
-    for (p, places) in &content.parts {
-        let Some(dm) = scene.definition_mesh(*p) else { continue };
-        for pm in &dm.parts {
-            let Some((lo, hi)) = pm.bounds else { continue };
-            for (t, _) in places {
-                for i in 0..8 {
-                    let c = DVec3::new(
-                        if i & 1 == 0 { lo.x } else { hi.x },
-                        if i & 2 == 0 { lo.y } else { hi.y },
-                        if i & 4 == 0 { lo.z } else { hi.z },
-                    );
-                    let c = t.transform_point3(c);
-                    bounds = Some(bounds.map_or((c, c), |(a, b)| (a.min(c), b.max(c))));
-                }
-            }
-        }
-    }
-    let bounds = bounds?;
-    let slot = |m: Seen| slot_of(slots, m);
-    let batches: Vec<render::Batch> = content
-        .parts
-        .iter()
-        .filter(|(p, _)| renderer.has_mesh(p.0, scene.definition_mesh(*p).map_or(u64::MAX, |d| d.revision)))
-        .map(|(p, places)| {
-            let placements =
-                places.iter().map(|(t, m)| render::Placement { material: slot(*m), ..render::Placement::new(DMat4::from(*t)) }).collect();
-            render::Batch::new(p.0, placements)
-        })
-        .collect();
-    (!batches.is_empty()).then_some((bounds, batches))
-}
-
 fn rgb(c: Rgba) -> [f32; 3] {
     [c[0], c[1], c[2]]
 }
-
-/// A file's picture of its model, in pixels (the start page's cards, at twice their size), and
-/// how wide its edges are (`render::EDGE_WIDTH` times this).
-#[cfg(not(target_arch = "wasm32"))]
-const FILE_PICTURE: [u32; 2] = [480, 270];
-#[cfg(not(target_arch = "wasm32"))]
-const FILE_PICTURE_EDGES: f32 = 1.0;
 
 /// A picture on a clear ground from the same one drawn on black and on white (sRGB RGBA
 /// rows): where they differ, the ground showed through. Each pixel's coverage is one less
@@ -1547,20 +1257,6 @@ fn unblend(black: &[u8], white: &[u8]) -> Vec<u8> {
     out
 }
 
-/// How much finer a thumbnail's edges are than the view's (`render::EDGE_WIDTH` times this).
-const THUMBNAIL_EDGE_SCALE: f32 = 0.5;
-
-/// What a sheet view's picture is drawn with: the theme, the palette, its textures and
-/// finishes, what is seen's entries, its points' pixels.
-struct SheetLook<'a> {
-    theme: &'a Theme,
-    palette: &'a [[f32; 4]],
-    textures: &'a [[f32; 4]],
-    overlays: &'a [[f32; 4]],
-    slots: &'a HashMap<Seen, u32>,
-    ppp: f32,
-}
-
 /// The palette of a picture and what goes with it ([`Viewport::colours`]).
 struct Colours {
     palette: Vec<[f32; 4]>,
@@ -1572,245 +1268,30 @@ struct Colours {
     layers: Vec<String>,
 }
 
-/// The palette entry of `seen` among `slots`, none when it has none.
-fn slot_of(slots: &HashMap<Seen, u32>, seen: Seen) -> u32 {
-    slots.get(&seen).copied().unwrap_or(render::NO_MATERIAL)
-}
-
-/// A sheet view's picture `w` drawn into `picture` (docs/ui/drawing.md#rendered-views): its
-/// parts, its lines over them, on the paper's white.
-/// How many of the texture images picture `w` shows are ready (they stay so once they are).
-fn images_ready(images: &crate::system::images::TextureImages, w: &crate::workspaces::drawing::sheet::Wanted) -> usize {
-    w.images.iter().filter(|id| images.get(id).is_some()).count()
-}
-
-fn draw_sheet_picture(
-    renderer: &mut render::Renderer,
-    state: &egui_wgpu::RenderState,
+/// The batches drawing `parts` (part meshes, each at its placements with its material) whose
+/// meshes the renderer holds as the scene has them now: a still picture's, a sheet view's.
+fn batches_of(
+    renderer: &render::Renderer,
+    slots: &HashMap<Seen, u32>,
     scene: &skraft_tools::DisplayScene,
-    look: &SheetLook<'_>,
-    w: &crate::workspaces::drawing::sheet::Wanted,
-    picture: &render::Picture,
-) {
-    let (theme, palette, textures, overlays, ppp) = (look.theme, look.palette, look.textures, look.overlays, look.ppp);
-    let slot = |m: Seen| slot_of(look.slots, m);
-    let rgb = |c: Rgba| [c[0], c[1], c[2]];
-    let batches: Vec<render::Batch> = w
-        .parts
+    parts: &[crate::system::thumbnails::PartPlaces],
+) -> Vec<render::Batch> {
+    parts
         .iter()
         .filter(|(p, _)| renderer.has_mesh(p.0, scene.definition_mesh(*p).map_or(u64::MAX, |d| d.revision)))
         .map(|(p, places)| {
-            let placements =
-                places.iter().map(|(t, m)| render::Placement { material: slot(*m), ..render::Placement::new(DMat4::from(*t)) }).collect();
+            let placements = places
+                .iter()
+                .map(|(t, m)| render::Placement { material: slot_of(slots, *m), ..render::Placement::new(DMat4::from(*t)) })
+                .collect();
             render::Batch::new(p.0, placements)
         })
-        .collect();
-    // Its lines over everything: the visible ones dark, the hidden ones grey and dashed.
-    let mut overlay = Vec::new();
-    if let Some(pl) = &w.lines {
-        let [right, up, forward] = pl.axes;
-        let at = |p: glam::DVec2| match pl.eye {
-            Some(eye) => eye + (right * p.x + up * p.y + forward) * pl.depth,
-            None => right * p.x + up * p.y + forward * pl.depth,
-        };
-        if pl.hidden {
-            let dash = Some(render::Dash { pattern: [pl.dash[0], pl.dash[1], 0.0, 0.0], lay: render::Lay::Screen(0.0) });
-            for poly in &pl.lines.hidden {
-                for s in poly.windows(2) {
-                    overlay.push(render::Line { a: at(s[0]), b: at(s[1]), color: [0.25, 0.25, 0.25, 1.0], dash, width: pl.hidden_width });
-                }
-            }
-        }
-        for poly in &pl.lines.visible {
-            for s in poly.windows(2) {
-                overlay.push(render::Line { a: at(s[0]), b: at(s[1]), color: [0.01, 0.01, 0.01, 1.0], dash: None, width: pl.width });
-            }
-        }
-    }
-    let frame = render::Frame {
-        view: w.camera.0,
-        proj: w.camera.1,
-        // The paper's.
-        background: [1.0, 1.0, 1.0],
-        style: render::Style {
-            face_front: rgb(theme.face_front),
-            face_back: rgb(theme.face_back),
-            edge: rgb(theme.edge),
-            grid: rgb(theme.grid),
-            palette,
-            textures,
-            overlays,
-            edges: w.edges,
-            silhouettes: true,
-            section: None,
-            ..render::Style::default()
-        },
-        batches: &batches,
-        highlights: &[],
-        lines: &[],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &overlay,
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: ppp,
-        model_per_point: 1.0,
-    };
-    if w.clear {
-        renderer.render_picture_clear(&state.device, &state.queue, &frame, picture);
-    } else {
-        renderer.render_picture(&state.device, &state.queue, &frame, picture);
-    }
+        .collect()
 }
 
-/// A picture drawn on a clear ground ([`render::Renderer::render_picture_clear`]: sRGB-encoded
-/// colours premultiplied in linear light) with its colours straight, as images take them.
-fn unpremultiply(px: &mut [u8]) {
-    use skraft_theme::{linear, srgb_byte};
-    for p in px.chunks_exact_mut(4) {
-        let alpha = p[3] as f32 / 255.0;
-        if alpha <= 0.0 {
-            p[..3].fill(0);
-        } else if alpha < 1.0 {
-            for c in &mut p[..3] {
-                *c = srgb_byte((linear(*c) / alpha).min(1.0));
-            }
-        }
-    }
-}
-
-/// The pixels of `texture` (RGBA, rows top first), read back from the GPU.
-fn read_texture(state: &egui_wgpu::RenderState, texture: &wgpu::Texture) -> Option<(u32, u32, Vec<u8>)> {
-    let [w, h] = [texture.width(), texture.height()];
-    let (device, queue) = (&state.device, &state.queue);
-    let row = (w * 4).div_ceil(256) * 256;
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("read back"),
-        size: (row * h) as u64,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    let mut enc = device.create_command_encoder(&Default::default());
-    enc.copy_texture_to_buffer(
-        texture.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None },
-        },
-        wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
-    );
-    queue.submit([enc.finish()]);
-    buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
-    let data = buffer.slice(..).get_mapped_range().ok()?;
-    let mut px = Vec::with_capacity((w * h * 4) as usize);
-    for y in 0..h {
-        let s = (y * row) as usize;
-        px.extend_from_slice(&data[s..s + (w * 4) as usize]);
-    }
-    Some((w, h, px))
-}
-
-/// The time the views' pictures of a sheet may take per frame (milliseconds): the others wait
-/// for the next.
-const SHEET_BUDGET_MS: f64 = 40.0;
-
-/// What the views' pictures may keep in memory, those on screen always kept (bytes).
-const SHEET_KEPT_BYTES: u64 = if cfg!(target_arch = "wasm32") { 64 << 20 } else { 256 << 20 };
-
-/// The time the thumbnails may take per frame (milliseconds): the others wait for the next.
-const THUMBNAIL_BUDGET_MS: f64 = 6.0;
-
-/// Where a thumbnail looks from: the front, right and above (an iso view).
-pub const ISO_EYE: DVec3 = DVec3::new(1.0, -1.0, 1.0);
-
-/// The palette's colours, their textures and overlays, as [`render::Style`] takes them.
-type StillColours<'a> = (&'a [[f32; 4]], &'a [[f32; 4]], &'a [[f32; 4]]);
-
-/// A still picture's frame (a thumbnail, a box's view): the view's colours and palette, its
-/// meshes `batches` alone, its edges at `pixels_per_point`.
-fn still_frame<'a>(
-    theme: &Theme,
-    (palette, textures, overlays): StillColours<'a>,
-    view: DMat4,
-    proj: glam::Mat4,
-    batches: &'a [render::Batch],
-    pixels_per_point: f32,
-) -> render::Frame<'a> {
-    let [r, g, b, _] = theme.ui.view;
-    render::Frame {
-        view,
-        proj,
-        background: [r, g, b],
-        style: render::Style {
-            face_front: rgb(theme.face_front),
-            face_back: rgb(theme.face_back),
-            edge: rgb(theme.edge),
-            grid: rgb(theme.grid),
-            palette,
-            textures,
-            overlays,
-            silhouettes: true,
-            section: None,
-            ..render::Style::default()
-        },
-        batches,
-        highlights: &[],
-        lines: &[],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &[],
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point,
-        model_per_point: 1.0,
-    }
-}
-
-/// A still picture's camera: a parallel view looking from the direction `eye` (from `bounds`'
-/// centre), its scale the one framing `bounds` tight as seen from `framed` (their corners'
-/// extent across that view, a margin around) at `zoom` 1, closer above — turned about them, a
-/// box's view keeps its scale —, moved across the picture by `pan` (in its widths and heights,
-/// down positive); `aspect` (width over height) the picture's. Seen from straight
-/// above or below, the up of the picture is the model's Y.
-fn framed_camera((lo, hi): (DVec3, DVec3), aspect: f64, eye: DVec3, framed: DVec3, zoom: f64, pan: glam::DVec2) -> (DMat4, glam::Mat4) {
-    let basis = |eye: DVec3| {
-        let forward = -eye.normalize();
-        let right = if forward.cross(DVec3::Z).length() < 1e-6 { DVec3::X } else { forward.cross(DVec3::Z).normalize() };
-        (forward, right, right.cross(forward))
-    };
-    let (forward, right, up) = basis(eye);
-    let (_, fit_right, fit_up) = basis(framed);
-    let center = (lo + hi) * 0.5;
-    let (mut w, mut h, mut d) = (0.0f64, 0.0f64, 0.0f64);
-    for i in 0..8 {
-        let c =
-            DVec3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z })
-                - center;
-        w = w.max(c.dot(fit_right).abs());
-        h = h.max(c.dot(fit_up).abs());
-        d = d.max(c.dot(forward).abs());
-    }
-    let half = (w.max(h * aspect) * 1.12 / zoom.max(1e-3)).max(1e-3);
-    let half_h = half / aspect;
-    // Panned: what it looks at moved across the picture by `pan`, in its widths and heights.
-    let center = center - right * (pan.x * 2.0 * half) + up * (pan.y * 2.0 * half_h);
-    let eye = center - forward * (2.0 * d + half + 1.0);
-    let view = glam::dcamera::rh::view::look_to_mat4(eye, forward, up);
-    let dist = (center - eye).dot(forward);
-    let (near, far) = ((dist - d * 1.1 - 1.0).max(1e-3), dist + d * 1.1 + 1.0);
-    // Reversed depth: near → 1, far → 0.
-    let proj =
-        glam::camera::rh::proj::directx::orthographic(-half as f32, half as f32, -half_h as f32, half_h as f32, far as f32, near as f32);
-    (view, proj)
+/// The palette entry of `seen` among `slots`, none when it has none.
+fn slot_of(slots: &HashMap<Seen, u32>, seen: Seen) -> u32 {
+    slots.get(&seen).copied().unwrap_or(render::NO_MATERIAL)
 }
 
 /// How a highlight's mark colours its faces and edges (`fade`: the tint of what lies outside
@@ -1956,318 +1437,6 @@ pub(crate) fn bytes(n: u64) -> String {
     }
 }
 
-/// The points a tool draws over everything (grips).
-fn paint_overlay_points(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, theme: &Theme) {
-    let color = |c: Rgba| color(theme.ink(c));
-    let size = editor.viewport_size();
-    let screen = |p: DVec3| editor.camera.project(p, size).map(|at| rect.min + egui::vec2(at.x as f32, at.y as f32));
-    for p in editor.overlay_points() {
-        let Some(at) = screen(p.at) else { continue };
-        let fill = p.fill.map_or(egui::Color32::TRANSPARENT, color);
-        let stroke = p.stroke.map_or(egui::Stroke::NONE, |c| egui::Stroke::new(1.5, color(c)));
-        let grip = match p.shape {
-            PointShape::Round => Grip::Round,
-            PointShape::Half => Grip::Half,
-            PointShape::Square => Grip::Square,
-            // The direction on the screen: from the point to a little further along.
-            PointShape::Bar { along } => {
-                Grip::Bar { along: screen(p.at + along).map(|b| b - at).and_then(|d| (d.length() > 1e-3).then(|| d.normalized())) }
-            }
-            PointShape::Diamond => Grip::Diamond,
-            PointShape::Padlock => Grip::Padlock,
-            PointShape::Mirror => Grip::Mirror,
-        };
-        overlay::grip(painter, at, grip, p.radius, fill, stroke);
-    }
-}
-
-/// The points a tool marks as the inferences mark theirs (docs/tools/inferences.md#visual-feedback).
-fn paint_tool_markers(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, theme: &Theme) {
-    let size = editor.viewport_size();
-    let screen = |p: DVec3| editor.camera.project(p, size).map(|at| rect.min + egui::vec2(at.x as f32, at.y as f32));
-    for m in editor.tool_markers() {
-        let Some(at) = screen(m.at) else { continue };
-        let marker = match m.marker {
-            PointMarker::Point(c) => Marker::Point(color(theme.ink(c))),
-            PointMarker::Cross(c) => Marker::Cross(color(theme.ink(c))),
-            PointMarker::Tracked { to } => {
-                if let Some(to) = to.and_then(screen) {
-                    tracked_dash(painter, at, to, theme);
-                }
-                Marker::Tracked
-            }
-        };
-        overlay::marker(painter, at, marker, theme);
-    }
-}
-
-/// The dashed violet line of the tracked points from `a` to `b` (screen), stopped at the
-/// rings of the markers on both.
-fn tracked_dash(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2, theme: &Theme) {
-    if a.distance(b) > 14.0 {
-        let u = (b - a).normalized();
-        overlay::dashed(painter, &[a + u * 7.0, b - u * 7.0], egui::Stroke::new(1.0, color(theme.tracked)), overlay::TRACKED);
-    }
-}
-
-/// Half the arm of a cross marking a point (points).
-const MARK_ARM: f32 = 6.0;
-
-/// The points a tool marks (a centre, a start): a `+` on the screen.
-fn paint_marks(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, theme: &Theme) {
-    let stroke = egui::Stroke::new(1.5, color(theme.inks.tool));
-    for p in editor.marks() {
-        let Some(at) = editor.camera.project(p, editor.viewport_size()) else { continue };
-        let at = rect.min + egui::vec2(at.x as f32, at.y as f32);
-        overlay::cross(painter, at, MARK_ARM, stroke);
-    }
-}
-
-/// The square around the system's cursor (points) the lengths and the tooltip keep clear of
-/// (the app's own say where they draw, `cursors::footprint`).
-const CURSOR_CLEAR: f32 = 24.0;
-/// Between the cursor's drawing and its tooltip (points).
-const TIP_GAP: f32 = 4.0;
-/// The widest a tooltip's text runs before it wraps (points).
-const TIP_WIDTH: f32 = 300.0;
-/// The square around a cross or a marker (points) the lengths keep clear of.
-const MARK_CLEAR: f32 = 16.0;
-/// The room (points) a length being typed into leaves for its caret after the text.
-const CARET_ROOM: f32 = 4.0;
-/// A detached piece's hollow dot, crossed, before a length (« Panneauter »'s detached face's, small): its
-/// diameter and the room it takes with the gap after it.
-const DETACHED_DOT: f32 = 10.0;
-const DETACHED_ROOM: f32 = DETACHED_DOT + 4.0;
-/// What a text typed in a length reads as, written after it.
-const RESULT_INK: egui::Color32 = egui::Color32::from_gray(140);
-/// The gap (points) between a length moved off its side and the side.
-const LABEL_GAP: f32 = 4.0;
-
-/// The lengths a tool writes by what it draws, framed in their axis's colour, on white with
-/// square corners: at the middle of their side, else slid along it or off it to keep clear of
-/// `clear` (the cursor, the markers, the tooltip), the crosses and the lengths placed before.
-/// A length whose value is being typed (in `typed`) shows it, framed bolder, with a caret.
-/// Those that stay ([`PreviewLabel::stays`]) keep clear of all but what the cursor draws
-/// (`by_cursor`); one hovered says its tip by the cursor (`pointer`: it, and its drawing).
-#[allow(clippy::too_many_arguments)]
-fn paint_labels(
-    painter: &egui::Painter,
-    rect: egui::Rect,
-    editor: &Editor,
-    typed: &str,
-    mut clear: Vec<egui::Rect>,
-    by_cursor: Vec<egui::Rect>,
-    pointer: Option<(egui::Pos2, egui::Rect)>,
-    theme: &Theme,
-) {
-    use egui::{Stroke, vec2};
-    let size = editor.viewport_size();
-    let screen = |p: DVec3| editor.camera.project(p, size).map(|at| rect.min + vec2(at.x as f32, at.y as f32));
-    let marked = editor.marks().into_iter().chain(editor.tool_markers().into_iter().map(|m| m.at));
-    clear.extend(marked.filter_map(screen).map(|at| egui::Rect::from_center_size(at, vec2(MARK_CLEAR, MARK_CLEAR))));
-    let mut tip = None;
-    for l in editor.labels(typed) {
-        // A side half behind the eye: its middle only.
-        let Some((a, b)) = screen(l.a).zip(screen(l.b)).or_else(|| screen((l.a + l.b) / 2.0).map(|m| (m, m))) else { continue };
-        let ink = color(l.color);
-        let font = egui::FontId::proportional(12.0);
-        let typed = painter.layout_no_wrap(l.text, font.clone(), ink);
-        // What the text typed reads as, greyed after it (and after the caret).
-        let result = l.result.map(|r| {
-            let lead = if typed.size().x > 0.0 { " " } else { "" };
-            painter.layout_no_wrap(format!("{lead}= {r}"), font, RESULT_INK)
-        });
-        let caret = if l.active { CARET_ROOM } else { 0.0 };
-        // Its piece detached: a hollow dot before the text.
-        let lead = if l.detached { DETACHED_ROOM } else { 0.0 };
-        let height = typed.size().y;
-        let size = vec2(lead + typed.size().x + caret + result.as_ref().map_or(0.0, |r| r.size().x), height);
-        let bg = if l.stays {
-            place(size + vec2(10.0, 4.0), a, b, &clear)
-        } else {
-            place(size + vec2(10.0, 4.0), a, b, &[clear.as_slice(), by_cursor.as_slice()].concat())
-        };
-        if let (Some(t), Some((at, _))) = (&l.tip, pointer)
-            && bg.contains(at)
-        {
-            tip = Some(t.clone());
-        }
-        let width = if l.active { 2.0 } else { 1.0 };
-        painter.rect(bg, 0.0, egui::Color32::WHITE, Stroke::new(width, ink), egui::StrokeKind::Inside);
-        let at = bg.center() - size / 2.0;
-        if l.detached {
-            let c = egui::pos2(at.x + DETACHED_DOT / 2.0, at.y + height / 2.0);
-            // A thin ring, a cross within: detached (thick, they blur at this size).
-            painter.circle(c, DETACHED_DOT / 2.0 - 0.6, egui::Color32::WHITE, Stroke::new(1.2, ink));
-            let r = DETACHED_DOT * 0.2;
-            for (dx, dy) in [(r, r), (r, -r)] {
-                painter.line_segment([c - vec2(dx, dy), c + vec2(dx, dy)], Stroke::new(1.2, ink));
-            }
-        }
-        let at = egui::pos2(at.x + lead, at.y);
-        let end = at.x + typed.size().x;
-        painter.galley(at, typed, ink);
-        if l.active {
-            let x = end + CARET_ROOM / 2.0;
-            painter.line_segment([egui::pos2(x, at.y + 1.0), egui::pos2(x, at.y + height - 1.0)], Stroke::new(1.0, ink));
-        }
-        if let Some(r) = result {
-            painter.galley(egui::pos2(end + caret, at.y), r, RESULT_INK);
-        }
-        clear.push(bg);
-    }
-    if let (Some(t), Some((at, footprint))) = (tip, pointer) {
-        cursor_tip(painter, rect, at, footprint, t, skraft_tools::TipKind::Note, theme);
-    }
-}
-
-/// Where a length of `size` (its frame) goes for the side `a`–`b` (screen): the first spot,
-/// in order, that overlaps nothing of `clear` — the middle, then along the side towards either
-/// end, then off it on either side; with none free, the middle.
-fn place(size: egui::Vec2, a: egui::Pos2, b: egui::Pos2, clear: &[egui::Rect]) -> egui::Rect {
-    let at = |p: egui::Pos2| egui::Rect::from_center_size(p, size);
-    let d = b - a;
-    // Off the side: along its normal, far enough for the frame to leave it.
-    let n = if d.length() > 1e-3 { egui::vec2(-d.y, d.x).normalized() } else { egui::vec2(0.0, -1.0) };
-    let off = (n.x.abs() * size.x + n.y.abs() * size.y) / 2.0 + LABEL_GAP;
-    let along = [0.5, 0.3, 0.7, 0.15, 0.85];
-    along
-        .iter()
-        .map(|&t| a + d * t)
-        .chain(along.iter().flat_map(|&t| [a + d * t + n * off, a + d * t - n * off]))
-        .map(at)
-        .find(|r| !clear.iter().any(|c| c.intersects(*r)))
-        .unwrap_or_else(|| at(a + d * 0.5))
-}
-
-/// The inferred point's marker, coloured by kind, and its tooltip by the cursor (docs/tools/inferences.md).
-/// What it draws (screen), for the lengths to keep clear of.
-fn paint_inference(
-    painter: &egui::Painter,
-    rect: egui::Rect,
-    cursor: egui::Pos2,
-    footprint: egui::Rect,
-    editor: &Editor,
-    theme: &Theme,
-) -> Vec<egui::Rect> {
-    use egui::vec2;
-    let mut drawn = Vec::new();
-    let mut mark = |at: egui::Pos2| drawn.push(egui::Rect::from_center_size(at, vec2(MARK_CLEAR, MARK_CLEAR)));
-    let to_screen = |p| editor.camera.project(p, editor.viewport_size()).map(|s| rect.min + vec2(s.x as f32, s.y as f32));
-    let inference = editor.inference();
-    // The middle of the tracked points: a small dot; aimed at, the line it stands on.
-    if let [a, b] = editor.tracked() {
-        if matches!(inference, Some((_, InferKind::TrackedMiddle))) {
-            if let (Some(m), Some(a), Some(b)) = (to_screen((*a + *b) * 0.5), to_screen(*a), to_screen(*b)) {
-                // Stopped at the rings, the marker's and the two points'.
-                for end in [a, b] {
-                    tracked_dash(painter, m, end, theme);
-                }
-            }
-        } else if let Some(at) = to_screen((*a + *b) * 0.5) {
-            overlay::marker(painter, at, Marker::TrackedMiddle { aimed: false }, theme);
-        }
-    }
-    // Tracked points: a ring wide enough to surround the marker of the point hovered there.
-    for p in editor.tracked() {
-        if let Some(at) = to_screen(*p) {
-            overlay::marker(painter, at, Marker::Tracked, theme);
-            mark(at);
-        }
-    }
-    let Some((point, kind)) = inference else {
-        // A tool's tooltip of its own (the pipette's material).
-        if let Some(tip) = editor.inference_tip() {
-            drawn.push(cursor_tip(painter, rect, cursor, footprint, tip, editor.inference_tip_kind(), theme));
-        }
-        return drawn;
-    };
-    let Some(at) = editor.camera.project(point, editor.viewport_size()) else { return drawn };
-    let at = rect.min + vec2(at.x as f32, at.y as f32);
-    if kind != InferKind::OnPlane {
-        mark(at);
-    }
-    // The line's ink (linear, the light mode's), in the mode's inks, to sRGB.
-    let line_color = |k: InferKind| color(theme.ink(skraft_tools::tools::guide_color(k)));
-    let (edge, face, guide) = (color(theme.on_edge), color(theme.on_face), line_color(InferKind::OnGuide));
-    let marker = match kind {
-        InferKind::Endpoint => Some(Marker::Point(color(theme.endpoint))),
-        InferKind::Midpoint => Some(Marker::Point(color(theme.midpoint))),
-        InferKind::Third => Some(Marker::Third(color(theme.third))),
-        InferKind::TrackedMiddle => Some(Marker::TrackedMiddle { aimed: true }),
-        InferKind::BoxCorner => Some(Marker::Point(color(theme.endpoint))),
-        InferKind::Center => Some(Marker::Center(color(theme.center))),
-        InferKind::Origin => Some(Marker::Point(color(theme.origin))),
-        InferKind::GuidePoint => Some(Marker::Point(guide)),
-        // Where two cross: a line's colour when one is there (the first of two, the start
-        // point's), else a guide circle's, else the edges'.
-        InferKind::OnTwoLines(..) | InferKind::OnEdgeAndLine(_) | InferKind::OnGuideAndLine(_) | InferKind::OnFaceAndLine(_) => {
-            Some(Marker::Cross(line_color(kind)))
-        }
-        InferKind::OnGuideAndEdge | InferKind::OnTwoGuides => Some(Marker::Cross(guide)),
-        InferKind::OnTwoEdges | InferKind::OnEdgeAndFace => Some(Marker::Cross(edge)),
-        InferKind::OnEdge => Some(Marker::OnCurve(edge)),
-        InferKind::OnFace => Some(Marker::OnFace(face)),
-        InferKind::OnLine(_) | InferKind::OnGuide => Some(Marker::OnCurve(line_color(kind))),
-        InferKind::OnPlane => None,
-    };
-    if let Some(m) = marker {
-        overlay::marker(painter, at, m, theme);
-    }
-    let label = match (kind.label(), editor.inference_tip()) {
-        (label, None) => label,
-        (label, Some(tip)) if label.is_empty() => tip,
-        (label, Some(tip)) => format!("{label}\n{tip}"),
-    };
-    if label.is_empty() {
-        return drawn;
-    }
-    drawn.push(cursor_tip(painter, rect, cursor, footprint, label, editor.inference_tip_kind(), theme));
-    drawn
-}
-
-/// The tooltip `label` by the cursor, off its drawing (`footprint`, about the pointer), in the
-/// colours of a toast of its `kind` when it warns or says why the tool refuses; its frame
-/// (screen).
-fn cursor_tip(
-    painter: &egui::Painter,
-    view: egui::Rect,
-    cursor: egui::Pos2,
-    footprint: egui::Rect,
-    label: String,
-    kind: skraft_tools::TipKind,
-    theme: &Theme,
-) -> egui::Rect {
-    use crate::window::toasts::Level;
-    use egui::{Stroke, vec2};
-    use skraft_tools::TipKind;
-    const PAD: egui::Vec2 = vec2(5.0, 2.0);
-    let style = painter.ctx().global_style();
-    let toast = |level| crate::window::toasts::colors(&style.visuals, level, style.visuals.dark_mode);
-    let (text, fill, border) = match kind {
-        TipKind::Note => (color(theme.tooltip_text), color(theme.tooltip_fill), color(theme.tooltip_border)),
-        TipKind::Warning => toast(Level::Warning),
-        TipKind::Error => toast(Level::Error),
-    };
-    // A long text wrapped, never one line across the view.
-    let galley = painter.layout(label, egui::FontId::proportional(12.0), text, TIP_WIDTH);
-    let bg = tip_place(view, cursor, footprint, galley.size() + 2.0 * PAD);
-    painter.rect(bg, 3.0, fill, Stroke::new(1.0, border), egui::StrokeKind::Inside);
-    painter.galley(bg.min + PAD, galley, text);
-    bg
-}
-
-/// Where a tooltip of `size` goes by the pointer at `cursor`: under the cursor's drawing
-/// (`footprint`, about the pointer), from a little right of the pointer — above it when the
-/// view's bottom is too near —, moved left to stay in the view.
-fn tip_place(view: egui::Rect, cursor: egui::Pos2, footprint: egui::Rect, size: egui::Vec2) -> egui::Rect {
-    let drawn = footprint.translate(cursor.to_vec2());
-    let below = drawn.bottom() + TIP_GAP;
-    let y = if below + size.y > view.bottom() { drawn.top() - TIP_GAP - size.y } else { below };
-    let x = (cursor.x + 9.0).min(view.right() - size.x).max(view.left());
-    egui::Rect::from_min_size(egui::pos2(x, y), size)
-}
-
 /// A grid whose spacing follows the zoom (powers of ten, 100 lines).
 fn grid_for(focus: f64) -> render::Grid {
     let spacing = 10f64.powf((focus / 20.0).max(1.0).log10().floor());
@@ -2275,159 +1444,23 @@ fn grid_for(focus: f64) -> render::Grid {
 }
 
 impl Viewport {
-    /// The picture of the whole model a file carries for the start page
-    /// (docs/io/file-format.md): a parallel iso view framed on it, [`FILE_PICTURE`] pixels, on
-    /// a clear ground — drawn on black then on white, each pixel's coverage read from their
-    /// difference —, in `theme`'s look. As a PNG; None when `doc` is not the document shown or
-    /// it has nothing drawn yet. Waits for the GPU.
-    #[cfg(not(target_arch = "wasm32"))]
-    pub fn file_picture(&mut self, state: &egui_wgpu::RenderState, doc: u64, editor: &Editor, theme: &Theme) -> Option<Vec<u8>> {
-        if doc != self.document {
-            return None;
-        }
-        let renderer = self.renderer.as_mut()?;
-        let content = crate::system::thumbnails::Content::model(editor.document());
-        let (bounds, batches) = content_batches(renderer, &self.slots, editor.scene(), &content)?;
-        let [w, h] = FILE_PICTURE;
-        let (view, proj) = framed_camera(bounds, f64::from(w) / f64::from(h), ISO_EYE, ISO_EYE, 1.0, glam::DVec2::ZERO);
-        let picture = renderer.new_picture(&state.device, FILE_PICTURE);
-        let mut shot = |background: [f32; 3]| {
-            let frame = render::Frame {
-                view,
-                proj,
-                background,
-                style: render::Style {
-                    face_front: rgb(theme.face_front),
-                    face_back: rgb(theme.face_back),
-                    edge: rgb(theme.edge),
-                    grid: rgb(theme.grid),
-                    palette: &self.palette,
-                    textures: &self.textures,
-                    overlays: &self.overlays,
-                    silhouettes: true,
-                    section: None,
-                    ..render::Style::default()
-                },
-                batches: &batches,
-                highlights: &[],
-                lines: &[],
-                axis_lines: &[],
-                faint_lines: &[],
-                boxes: &[],
-                overlay: &[],
-                hidden_lines: &[],
-                fills: &[],
-                grid: None,
-                axes: false,
-                axes_frame: DMat4::IDENTITY,
-                pixels_per_point: FILE_PICTURE_EDGES,
-                model_per_point: 1.0,
-            };
-            renderer.render_picture(&state.device, &state.queue, &frame, &picture);
-            read_texture(state, picture.texture()).map(|(_, _, px)| px)
-        };
-        let black = shot([0.0; 3])?;
-        let white = shot([1.0; 3])?;
-        crate::system::driving::png(w, h, &unblend(&black, &white)).ok()
-    }
-
     /// The picture last drawn, as RGBA rows (sRGB): the control channel's screenshot. Waits
     /// for the GPU.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn capture(&self, state: &egui_wgpu::RenderState) -> Option<(u32, u32, Vec<u8>)> {
         let texture = self.renderer.as_ref()?.target_texture()?;
-        let [w, h] = [texture.width(), texture.height()];
-        let (device, queue) = (&state.device, &state.queue);
-        let row = (w * 4).div_ceil(256) * 256;
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("screenshot"),
-            size: (row * h) as u64,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let mut enc = device.create_command_encoder(&Default::default());
-        enc.copy_texture_to_buffer(
-            texture.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None },
-            },
-            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
-        );
-        queue.submit([enc.finish()]);
-        buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-        device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
-        let data = buffer.slice(..).get_mapped_range().ok()?;
-        let mut px = Vec::with_capacity((w * h * 4) as usize);
-        for y in 0..h {
-            let s = (y * row) as usize;
-            px.extend_from_slice(&data[s..s + (w * 4) as usize]);
-        }
+        let ([w, h], px) = render::Readback::wait(&state.device, &state.queue, texture)?;
         Some((w, h, px))
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    /// A picture on a clear ground read back for the PDF: its colours straight again.
-    #[test]
-    fn a_clear_picture_is_unpremultiplied() {
-        use skraft_theme::{linear, srgb_byte};
-        // A mid grey half covering: stored premultiplied in linear light.
-        let grey = 128u8;
-        let half = srgb_byte(linear(grey) * 0.5);
-        let mut px = vec![half, half, half, 128, 9, 9, 9, 0, 30, 60, 90, 255];
-        super::unpremultiply(&mut px);
-        assert!(px[..3].iter().all(|c| c.abs_diff(grey) <= 1), "{:?}", &px[..4]);
-        assert_eq!(&px[4..8], &[0, 0, 0, 0], "nothing: no colour");
-        assert_eq!(&px[8..], &[30, 60, 90, 255], "opaque: unchanged");
-    }
-
-    /// A tooltip goes under the cursor's drawing, above it at the view's bottom, and stays in
-    /// the view.
-    #[test]
-    fn a_tooltip_keeps_off_the_cursor() {
-        let view = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
-        // The pipette's drawing: right of the pointer and 26 points below it.
-        let footprint = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(26.0, 26.0));
-        let size = egui::vec2(80.0, 20.0);
-        let at = egui::pos2(100.0, 100.0);
-        let tip = tip_place(view, at, footprint, size);
-        assert!(tip.top() >= 126.0 && !tip.intersects(footprint.translate(at.to_vec2())), "{tip:?}");
-        // Near the bottom: above the drawing.
-        let low = egui::pos2(100.0, 590.0);
-        let tip = tip_place(view, low, footprint, size);
-        assert!(tip.bottom() <= 590.0, "{tip:?}");
-        // Near the right edge: moved left, inside.
-        let tip = tip_place(view, egui::pos2(790.0, 100.0), footprint, size);
-        assert!(tip.right() <= 800.0, "{tip:?}");
-    }
-    use super::{place, tip_place};
-    use egui::{Rect, pos2, vec2};
-
-    #[test]
-    fn a_length_keeps_clear() {
-        let size = vec2(40.0, 16.0);
-        let (a, b) = (pos2(0.0, 100.0), pos2(200.0, 100.0));
-        // Nothing in the way: the middle.
-        assert_eq!(place(size, a, b, &[]).center(), pos2(100.0, 100.0));
-        // The middle taken: along the side.
-        let mid = Rect::from_center_size(pos2(100.0, 100.0), vec2(16.0, 16.0));
-        assert_eq!(place(size, a, b, &[mid]).center(), pos2(60.0, 100.0));
-        // The whole side taken: off it, the frame clear of the side.
-        let side = Rect::from_min_max(pos2(-50.0, 99.0), pos2(250.0, 101.0));
-        let r = place(size, a, b, &[side]);
-        assert!(!r.intersects(side) && r.center().x == 100.0, "{r:?}");
-        // Nowhere free: the middle.
-        let all = Rect::from_min_max(pos2(-500.0, -500.0), pos2(500.0, 500.0));
-        assert_eq!(place(size, a, b, &[all]).center(), pos2(100.0, 100.0));
     }
 }
 
 pub(crate) mod capture;
 pub(crate) mod drop_up;
+mod marks;
 pub(crate) mod node_menu;
 pub(crate) mod options;
 pub(crate) mod pins;
+mod sheet_pictures;
 pub(crate) mod steps;
+mod stills;
 pub(crate) mod view_bar;

@@ -10,7 +10,7 @@ use solidcore::kernel::CancelToken;
 use solidcore_ops::cancel;
 
 use crate::job::{Display, EARLIER, Job, JobId, JobResult, KernelService, Output, Progress, Quality, Task};
-use crate::{BooleanOp, Error, Mesh, Primitive, Result, Snaps, Solid, Stretch};
+use crate::{BooleanOp, Error, Mesh, Primitive, Result, Snaps, Solid, Stretch, is_identity};
 
 impl Primitive {
     pub fn build(&self) -> Result<Solid> {
@@ -216,20 +216,23 @@ impl Solid {
         })
     }
 
-    /// The volume of material it holds (mm³), to a millionth.
+    /// The volume of material it holds (mm³), to a millionth; measured once.
     pub fn volume(&self) -> Result<f64> {
-        guarded("volume", || {
-            let mut k = kernel();
-            let mut b = to_kernel(&mut k, &self.record, "volume")?;
-            solidcore::mass::integrator::properties::brep_volume_default(&k, &mut b, 1e-6).map_err(|e| kernel_err("volume", e))
+        measured(&self.measured.volume, || {
+            guarded("volume", || {
+                let mut k = kernel();
+                let mut b = to_kernel(&mut k, &self.record, "volume")?;
+                solidcore::mass::integrator::properties::brep_volume_default(&k, &mut b, 1e-6).map_err(|e| kernel_err("volume", e))
+            })
         })
     }
 
     /// The solid's exact bounding box, in its own coordinates (the extremes of its faces, not
     /// only of its vertices — a cylinder has a vertex per circle): SolidCore's tight box, its
-    /// loose one (which always holds the solid, larger once turned) should the tight one fail.
+    /// loose one (which always holds the solid, larger once turned) should the tight one fail;
+    /// measured once.
     pub fn bounds(&self) -> Result<(DVec3, DVec3)> {
-        self.box_of(true)
+        measured(&self.measured.bounds, || self.box_of(true))
     }
 
     /// SolidCore's loose box: it always holds the solid, up to a few times larger, for a
@@ -421,8 +424,8 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
         Output::Solid { solid: s, display }
     };
     let mut out = Vec::with_capacity(job.tasks.len());
-    // The paneling's mesh of each source, by its input: made once for all its panels.
-    let mut panel_meshes = std::collections::HashMap::new();
+    // Each source paneled, by its input: its mesh and its panelings made once for all its panels.
+    let mut panel_sources = std::collections::HashMap::new();
     for task in &job.tasks {
         if cx.cancelled() {
             return Err(Error::Cancelled);
@@ -431,7 +434,7 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
         let done = match task {
             Task::Primitive { primitive, placement } => {
                 let mut s = primitive.build()?;
-                if !placement.abs_diff_eq(DAffine3::IDENTITY, 1e-12) {
+                if !is_identity(placement) {
                     s = s.transformed(placement)?;
                 }
                 solid(s)
@@ -482,11 +485,11 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
             Task::Panel { solid: i, names, panel } | Task::PanelMade { solid: i, names, panel } => {
                 let names = slab_input_names(names, &out, *i, input(*i)?)?;
                 let source = input(*i)?;
-                let mesh = panel_meshes.entry(*i).or_insert_with(|| source.panel_mesh());
+                let paneled = panel_sources.entry(*i).or_insert_with(|| source.panel_source());
                 if matches!(task, Task::PanelMade { .. }) {
-                    Output::PanelMade(source.panel_made_on(mesh, &names, panel)?)
+                    Output::PanelMade(source.panel_made_on(paneled, &names, panel)?)
                 } else {
-                    let (shape, faces, made) = source.panel_named_on(mesh, &names, panel)?;
+                    let (shape, faces, made) = source.panel_named_on(paneled, &names, panel)?;
                     let display = shape.display().map_err(|e| e.to_string());
                     Output::Panel { solid: shape, display, faces, made }
                 }
@@ -560,9 +563,7 @@ const BASE: usize = usize::MAX;
 /// `solid` read into the kernel `k`, moved by `t` unless it is the identity.
 fn placed_in(k: &mut Kernel, solid: &Solid, t: &DAffine3, call: &str) -> Result<solidcore::Brep> {
     let mut b = to_kernel(k, &solid.record, call)?;
-    if !t.abs_diff_eq(DAffine3::IDENTITY, 1e-12) {
-        solidcore::topology::brep::mirror::transform_matrix(k, &mut b, &row_major(t), false).map_err(|e| kernel_err(call, e))?;
-    }
+    move_body(k, &mut b, t, call)?;
     Ok(b)
 }
 
@@ -728,7 +729,7 @@ fn recipe_stepwise(
     intersects: &[(&Solid, DAffine3)],
     empty: &[u32],
 ) -> Result<(Solid, Vec<u32>)> {
-    let placed = |s: &Solid, t: &DAffine3| if t.abs_diff_eq(DAffine3::IDENTITY, 1e-12) { Ok(s.clone()) } else { s.transformed(t) };
+    let placed = |s: &Solid, t: &DAffine3| if is_identity(t) { Ok(s.clone()) } else { s.transformed(t) };
     let mut failed = empty.to_vec();
     let mut shape: Option<Solid> = None;
     for (k, (s, t)) in positives.iter().enumerate() {
@@ -788,6 +789,51 @@ impl KernelService for Inline {
 
     fn poll(&mut self) -> Vec<(JobId, JobResult)> {
         std::mem::take(&mut self.ready)
+    }
+}
+
+/// Holds the jobs submitted until [`Held::run`] runs them, on every core: for a test or a bench
+/// that chooses when the kernel answers (and times it). Its clones share the jobs.
+#[derive(Clone, Default)]
+pub struct Held {
+    jobs: std::rc::Rc<std::cell::RefCell<Vec<(JobId, Job)>>>,
+    ready: std::rc::Rc<std::cell::RefCell<Vec<(JobId, JobResult)>>>,
+}
+
+impl Held {
+    /// The jobs held, taken away: to be run as the caller chooses, then [`Held::answer`]ed.
+    pub fn take(&self) -> Vec<(JobId, Job)> {
+        std::mem::take(&mut *self.jobs.borrow_mut())
+    }
+
+    /// Hands `results` out at the next [`KernelService::poll`].
+    pub fn answer(&self, results: impl IntoIterator<Item = (JobId, JobResult)>) {
+        self.ready.borrow_mut().extend(results);
+    }
+
+    /// Runs the jobs held on every core, their results handed out at the next poll; how many ran.
+    pub fn run(&self) -> usize {
+        let jobs = self.take();
+        self.answer(parallel_map(&jobs, |(id, job)| (*id, run(job))));
+        jobs.len()
+    }
+
+    /// Runs the jobs held, then `poll` (an editor's, its answer unread), again while that submits
+    /// more: the kernel settled.
+    pub fn settle<R>(&self, mut poll: impl FnMut() -> R) {
+        while self.run() > 0 {
+            poll();
+        }
+    }
+}
+
+impl KernelService for Held {
+    fn submit(&mut self, id: JobId, job: Job) {
+        self.jobs.borrow_mut().push((id, job));
+    }
+
+    fn poll(&mut self) -> Vec<(JobId, JobResult)> {
+        std::mem::take(&mut *self.ready.borrow_mut())
     }
 }
 
@@ -1073,7 +1119,10 @@ impl Mesh {
 fn fixes() -> solidcore::kernel::UpstreamFixes {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let _ = solidcore_ops::session::set_fixes(solidcore::kernel::UpstreamFixes::NAMES.iter().copied());
+        // Refused, `solidcore-ops`' own calls run without them: a line in the log, no crash.
+        if let Err(e) = solidcore_ops::session::set_fixes(solidcore::kernel::UpstreamFixes::NAMES.iter().copied()) {
+            log::error!("SolidCore's upstream fixes not set for its operations: {e}");
+        }
     });
     solidcore::kernel::UpstreamFixes::all()
 }
@@ -1096,6 +1145,14 @@ fn p3(v: DVec3) -> solidcore::Point3 {
 pub(crate) fn row_major(t: &DAffine3) -> [[f64; 4]; 4] {
     let (x, y, z, w) = (t.matrix3.x_axis, t.matrix3.y_axis, t.matrix3.z_axis, t.translation);
     [[x.x, x.y, x.z, 0.0], [y.x, y.y, y.z, 0.0], [z.x, z.y, z.z, 0.0], [w.x, w.y, w.z, 1.0]]
+}
+
+/// The body `b` of the session `k` moved by `t`, unless `t` is the identity.
+pub(crate) fn move_body(k: &mut Kernel, b: &mut solidcore::Brep, t: &DAffine3, call: &str) -> Result<()> {
+    if !is_identity(t) {
+        solidcore::topology::brep::mirror::transform_matrix(k, b, &row_major(t), false).map_err(|e| kernel_err(call, e))?;
+    }
+    Ok(())
 }
 
 pub(crate) fn kernel_err(call: &str, e: solidcore::SolidError) -> Error {
@@ -1126,6 +1183,16 @@ fn create(call: &'static str, f: impl FnOnce(&mut Kernel) -> solidcore::Result<s
         let mut body = f(&mut k).map_err(|e| kernel_err(call, e))?;
         to_record(&mut k, &mut body, call)
     })
+}
+
+/// The measure kept in `kept`, else `measure`'s, kept when it succeeds (a failure is measured
+/// again next time).
+fn measured<T: Copy>(kept: &std::sync::OnceLock<T>, measure: impl FnOnce() -> Result<T>) -> Result<T> {
+    if let Some(v) = kept.get() {
+        return Ok(*v);
+    }
+    let v = measure()?;
+    Ok(*kept.get_or_init(|| v))
 }
 
 /// Runs `f`, turning a kernel panic into an error where unwinding is available.
@@ -1390,6 +1457,17 @@ mod tests {
         assert!(display.is_ok());
         assert_eq!(solid.pieces(), 1);
         assert!((solid.volume().unwrap() - 1900.0).abs() < 1e-6, "{:?}", solid.volume());
+    }
+
+    #[test]
+    fn a_solid_keeps_what_it_measured_once_unsaved() {
+        let solid = Solid::new_box(DVec3::ZERO, DVec3::new(10.0, 20.0, 30.0)).unwrap();
+        let copy = solid.clone();
+        assert!((solid.volume().unwrap() - 6000.0).abs() < 1e-6);
+        assert_eq!(solid.measured.volume.get(), Some(&solid.volume().unwrap()), "kept");
+        assert!(copy.measured.volume.get().is_none() && solid.bounds().is_ok());
+        assert_eq!(solid, copy, "the same record: equal");
+        assert_eq!(serde_json::to_string(&solid).unwrap(), serde_json::to_string(&copy).unwrap(), "never saved");
     }
 
     #[test]

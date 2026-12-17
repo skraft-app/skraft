@@ -1568,6 +1568,8 @@ toast:
   command_unavailable: "« %{id} » n'est pas disponible maintenant"
   # A toast on one line (the control channel, the logs): its title, then what went wrong.
   with_detail: "%{title} : %{detail}"
+  # The same message shown again: its title and how many times.
+  repeated: "%{title} (×%{count})"
 
 # What the editor tells the app's toasts (crates/tools, `Notice`): an operation failed, a file
 # imported…; the detail (the kernel's words) goes under the title.
@@ -1849,7 +1851,6 @@ tool:
       length: "Longueur"
       height: "$t(common.height)"
     say:
-      radius_too_small: "Rayon trop petit pour ce côté : au moins %{min}"
       too_few: "Il faut au moins trois points pour fermer le contour"
       crossed: "Le contour se croise : impossible de le fermer"
       folded: "Le contour revient sur lui-même en un coin sans angle (un arc tangent à son voisin) : impossible de le fermer"
@@ -2357,8 +2358,7 @@ tool:
     refused: "%{label} — « %{text} » : %{error}"
     count_expected: "taper 5x ou /5"
 
-# The inference tooltips (the point under the cursor). Two lines that cross are joined
-# with « × » by the code: « Arête × axe rouge ».
+# The inference tooltips (the point under the cursor).
 infer:
   endpoint: "Extrémité"
   midpoint: "Milieu"
@@ -2369,28 +2369,49 @@ infer:
   origin: "Origine"
   on_edge: "Sur l'arête"
   on_face: "Sur la face"
-  edge: "Arête"
-  # A face inside a crossing: « Arête × face », « Face × axe rouge ».
-  face: "Face"
-  # A guide circle inside a crossing: « Guide × axe rouge ».
-  guide: "Guide"
   on_guide: "Sur le guide"
   guide_point: "Point guide"
   axis:
     red: "rouge"
     green: "vert"
     blue: "bleu"
-  # A line inside a crossing: « axe rouge × parallèle ».
-  line:
-    axis: "axe %{axis}"
-    tracked_axis: "axe %{axis} depuis le point"
-    parallel: "parallèle"
-    perpendicular: "perpendiculaire"
-    tangent: "tangente"
-    radial: "rayon"
-    guide: "guide"
-    # The line a tool draws itself: the « Tourner » axis.
-    tool: "axe de révolution"
+  # Two things crossing, the first starting the tooltip: « Arête × axe rouge ».
+  crossing: "%{first} × %{second}"
+  # What starts a crossing.
+  first:
+    edge: "Arête"
+    face: "Face"
+    # A guide circle: « Guide × axe rouge ».
+    guide: "Guide"
+    line:
+      axis:
+        red: "Axe rouge"
+        green: "Axe vert"
+        blue: "Axe bleu"
+      tracked_axis:
+        red: "Axe rouge depuis le point"
+        green: "Axe vert depuis le point"
+        blue: "Axe bleu depuis le point"
+      parallel: "Parallèle"
+      perpendicular: "Perpendiculaire"
+      tangent: "Tangente"
+      radial: "Rayon"
+      guide: "Guide"
+      # The line a tool draws itself: the « Tourner » axis.
+      tool: "Axe de révolution"
+  # What the first meets, after « × »: « Axe rouge × parallèle ».
+  second:
+    edge: "arête"
+    face: "face"
+    line:
+      axis: "axe %{axis}"
+      tracked_axis: "axe %{axis} depuis le point"
+      parallel: "parallèle"
+      perpendicular: "perpendiculaire"
+      tangent: "tangente"
+      radial: "rayon"
+      guide: "guide"
+      tool: "axe de révolution"
   # On one line.
   on_line:
     axis: "Sur l'axe %{axis}"

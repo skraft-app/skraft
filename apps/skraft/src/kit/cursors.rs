@@ -271,6 +271,8 @@ mod native {
 mod web {
     use std::cell::{Cell, RefCell};
 
+    use base64::Engine;
+
     use super::{Cursor, rasterise, source};
 
     thread_local! {
@@ -328,24 +330,7 @@ mod web {
             let mut writer = encoder.write_header().expect("cursor PNG");
             writer.write_image_data(&rgba).expect("cursor PNG");
         }
-        format!("\"data:image/png;base64,{}\"", base64(&bytes))
-    }
-
-    fn base64(bytes: &[u8]) -> String {
-        const ABC: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-        let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
-        for chunk in bytes.chunks(3) {
-            let b = [chunk[0], *chunk.get(1).unwrap_or(&0), *chunk.get(2).unwrap_or(&0)];
-            let n = (b[0] as u32) << 16 | (b[1] as u32) << 8 | b[2] as u32;
-            for i in 0..4 {
-                if i <= chunk.len() {
-                    out.push(ABC[(n >> (18 - 6 * i) & 63) as usize] as char);
-                } else {
-                    out.push('=');
-                }
-            }
-        }
-        out
+        format!("\"data:image/png;base64,{}\"", base64::engine::general_purpose::STANDARD.encode(&bytes))
     }
 }
 

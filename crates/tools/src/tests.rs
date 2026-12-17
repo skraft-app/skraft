@@ -66,6 +66,23 @@ fn draw_box(e: &mut Editor, a: DVec3, b: DVec3, h: &str) -> Id {
     id
 }
 
+/// Drills `board` through at (50, 100), Ø8, the drill standing out of its top (z −5 → 25): its
+/// one machining.
+fn drill_board(e: &mut Editor, board: Id) {
+    let root = e.document().root();
+    let drill = e
+        .apply(Operation::AddPrimitive {
+            context: root,
+            primitive: Primitive::Cylinder { origin: DVec3::new(50.0, 100.0, -5.0), radius: 4.0, height: 30.0 },
+            placement: glam::DAffine3::IDENTITY,
+            material: None,
+        })
+        .unwrap()
+        .unwrap()
+        .created[0];
+    e.apply(Operation::boolean(EntityPath::root(board), EntityPath::root(drill), Boolean::Difference, Scope::All)).unwrap();
+}
+
 #[test]
 fn typed_values_show_in_the_bubbles() {
     let mut e = top_editor(Document::new());
@@ -2304,20 +2321,9 @@ fn an_open_part_shows_its_blank_as_a_ghost_and_its_tools() {
     use glam::DAffine3;
     use skraft_model::Scope;
     let mut e = top_editor(Document::new());
-    let root = e.document().root();
     let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(400.0, 200.0, 0.0), "18");
-    let drill = e
-        .apply(Operation::AddPrimitive {
-            context: root,
-            primitive: Primitive::Cylinder { origin: DVec3::new(50.0, 100.0, -5.0), radius: 4.0, height: 30.0 },
-            placement: DAffine3::IDENTITY,
-            material: None,
-        })
-        .unwrap()
-        .unwrap()
-        .created[0];
+    drill_board(&mut e, board);
     let target = EntityPath::root(board);
-    e.apply(Operation::boolean(target.clone(), EntityPath::root(drill), Boolean::Difference, Scope::All)).unwrap();
     let (part, p, _) = e.document().resolve_part(&target).unwrap();
     let hole = p.machinings()[0].id;
     e.apply(Operation::DuplicateBodies {
@@ -2388,19 +2394,8 @@ fn machinings_are_picked_moved_copied_arrayed_and_erased_in_the_open_part() {
         .unwrap()
         .unwrap()
         .created[0];
-    // A drill standing out of the board's top (z 18 → 25).
-    let drill = e
-        .apply(Operation::AddPrimitive {
-            context: root,
-            primitive: Primitive::Cylinder { origin: DVec3::new(50.0, 100.0, -5.0), radius: 4.0, height: 30.0 },
-            placement: DAffine3::IDENTITY,
-            material: None,
-        })
-        .unwrap()
-        .unwrap()
-        .created[0];
+    drill_board(&mut e, board);
     let target = EntityPath::root(board);
-    e.apply(Operation::boolean(target.clone(), EntityPath::root(drill), Boolean::Difference, Scope::All)).unwrap();
     let machinings = |e: &Editor, o: Id| e.document().resolve_part(&EntityPath::root(o)).unwrap().1.machinings().clone();
     let hole = machinings(&e, board)[0].id;
     e.enter(board);
@@ -2476,23 +2471,10 @@ fn machinings_are_picked_moved_copied_arrayed_and_erased_in_the_open_part() {
 
 #[test]
 fn a_machining_moved_stays_drawn_where_it_goes_while_the_kernel_computes() {
-    use glam::DAffine3;
-    use skraft_model::Scope;
     let mut e = top_editor(Document::new());
-    let root = e.document().root();
     let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(400.0, 200.0, 0.0), "18");
-    let drill = e
-        .apply(Operation::AddPrimitive {
-            context: root,
-            primitive: Primitive::Cylinder { origin: DVec3::new(50.0, 100.0, -5.0), radius: 4.0, height: 30.0 },
-            placement: DAffine3::IDENTITY,
-            material: None,
-        })
-        .unwrap()
-        .unwrap()
-        .created[0];
+    drill_board(&mut e, board);
     let target = EntityPath::root(board);
-    e.apply(Operation::boolean(target.clone(), EntityPath::root(drill), Boolean::Difference, Scope::All)).unwrap();
     let (mut e, k) = deferred_editor(e.document().clone());
     let settle = |e: &mut Editor| {
         while k.queued() > 0 {
@@ -2533,23 +2515,9 @@ fn a_machining_moved_stays_drawn_where_it_goes_while_the_kernel_computes() {
 
 #[test]
 fn inferences_see_the_blank_and_the_tools_while_machinings_show() {
-    use glam::DAffine3;
-    use skraft_model::Scope;
     let mut e = top_editor(Document::new());
-    let root = e.document().root();
     let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(400.0, 200.0, 0.0), "18");
-    // A drill standing out of the board's top: its top circle at z 25, in no shape.
-    let drill = e
-        .apply(Operation::AddPrimitive {
-            context: root,
-            primitive: Primitive::Cylinder { origin: DVec3::new(50.0, 100.0, -5.0), radius: 4.0, height: 30.0 },
-            placement: DAffine3::IDENTITY,
-            material: None,
-        })
-        .unwrap()
-        .unwrap()
-        .created[0];
-    e.apply(Operation::boolean(EntityPath::root(board), EntityPath::root(drill), Boolean::Difference, Scope::All)).unwrap();
+    drill_board(&mut e, board);
     let hover = |e: &mut Editor, p: DVec3| {
         let at = px(e, p);
         e.input(ToolInput::Hover { px: at });
@@ -4327,22 +4295,9 @@ fn erase_tool_erases_what_it_is_clicked_or_dragged_over() {
 
 #[test]
 fn erase_tool_erases_the_open_part_s_machinings() {
-    use glam::DAffine3;
-    use skraft_model::Scope;
     let mut e = top_editor(Document::new());
-    let root = e.document().root();
     let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(400.0, 200.0, 0.0), "18");
-    let drill = e
-        .apply(Operation::AddPrimitive {
-            context: root,
-            primitive: Primitive::Cylinder { origin: DVec3::new(50.0, 100.0, -5.0), radius: 4.0, height: 30.0 },
-            placement: DAffine3::IDENTITY,
-            material: None,
-        })
-        .unwrap()
-        .unwrap()
-        .created[0];
-    e.apply(Operation::boolean(EntityPath::root(board), EntityPath::root(drill), Boolean::Difference, Scope::All)).unwrap();
+    drill_board(&mut e, board);
     let machinings = |e: &Editor| e.document().resolve_part(&EntityPath::root(board)).unwrap().1.machinings().len();
     assert_eq!(machinings(&e), 1);
     e.enter(board);
@@ -6664,23 +6619,10 @@ fn shift_plus_minus_step_the_copies_count() {
 
 #[test]
 fn copy_along_a_line_takes_the_bodies_of_the_open_part() {
-    use glam::DAffine3;
-    use skraft_model::Scope;
     let mut e = top_editor(Document::new());
-    let root = e.document().root();
     let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(400.0, 200.0, 0.0), "18");
-    let drill = e
-        .apply(Operation::AddPrimitive {
-            context: root,
-            primitive: Primitive::Cylinder { origin: DVec3::new(50.0, 100.0, -5.0), radius: 4.0, height: 30.0 },
-            placement: DAffine3::IDENTITY,
-            material: None,
-        })
-        .unwrap()
-        .unwrap()
-        .created[0];
+    drill_board(&mut e, board);
     let target = EntityPath::root(board);
-    e.apply(Operation::boolean(target.clone(), EntityPath::root(drill), Boolean::Difference, Scope::All)).unwrap();
     let hole = e.document().resolve_part(&target).unwrap().1.machinings()[0].id;
     e.enter(board);
     e.select(vec![hole]);

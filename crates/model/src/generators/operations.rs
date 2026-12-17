@@ -245,7 +245,7 @@ impl Document {
         let mut outputs = Vec::new();
         for key in kind.keys() {
             let out = self.new_output(&consumed, kind, &base, key)?;
-            occurrences.push(self.placed(out.part));
+            occurrences.push(Occurrence::new(self.fresh_id(), out.part, DAffine3::IDENTITY));
             outputs.push(out);
         }
         let id = self.fresh_id();
@@ -359,7 +359,7 @@ impl Document {
             let mut out = self.new_output(&from, kind, &base, key.clone())?;
             out.frame = first_placement;
             for (module, at) in &beside {
-                let o = Occurrence { transform: *at, ..self.placed(out.part) };
+                let o = Occurrence::new(self.fresh_id(), out.part, *at);
                 created.push(o.id);
                 self.module_mut(*module)?.occurrences_mut().push(o);
             }
@@ -411,19 +411,6 @@ impl Document {
             })
             .flatten()
             .collect()
-    }
-
-    /// An occurrence of `component` at the identity, of a fresh id.
-    fn placed(&mut self, component: Id) -> Occurrence {
-        Occurrence {
-            key: None,
-            id: self.fresh_id(),
-            name: String::new(),
-            component,
-            transform: DAffine3::IDENTITY,
-            hidden: false,
-            props: Default::default(),
-        }
     }
 
     /// « Détacher »: the parts `parts`, made by generators, keep their shape as a body of their
@@ -505,7 +492,14 @@ fn detached_slabs(source: &Part, detached: &[OutputKey], old: &Slice, new: &Slic
     if !old.frame.abs_diff_eq(new.frame, 1e-9) {
         return Vec::new();
     }
-    let Ok((low, high)) = source.shape().extent_along_z(&new.frame) else { return Vec::new() };
+    // The source's extent along the slicing's normal, read from its record's vertices: exact for a
+    // board's flat ends, and the same where the kernel is not at hand (the web's model).
+    let to_frame = new.frame.inverse();
+    let along = source.shape().record().vertices.iter().map(|v| to_frame.transform_point3(DVec3::from_array(v.point)).z);
+    let (low, high) = along.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), z| (lo.min(z), hi.max(z)));
+    if low > high {
+        return Vec::new();
+    }
     let span = |s: &Slice, k: u32| {
         let (lower, upper) = s.bounds(k);
         (lower.resolve(low, high, f64::NEG_INFINITY), upper.resolve(low, high, f64::INFINITY))

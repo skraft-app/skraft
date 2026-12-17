@@ -2,7 +2,7 @@
 //! *Hybrid*): what its visible lines draw (docs/ui/drawing.md#dimensions).
 
 use super::*;
-use crate::workspaces::drawing::dims::Sight;
+use skraft_model::drawing::dims::Sight;
 use skraft_tools::hidden_lines::ViewLines;
 
 /// How near the visible line of an edge a point of it is seen (millimetres of paper): within

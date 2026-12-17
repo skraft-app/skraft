@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use glam::DVec3;
 
 use super::geom::Plane;
+use crate::polyhedron::newell;
 
 /// An edge: its two point indices, the smaller first.
 pub type Edge = (usize, usize);
@@ -43,12 +44,7 @@ pub(super) struct Mesh {
 
 /// Twice the area vector of the loop (Newell), outward for a loop turning counter-clockwise.
 pub(super) fn loop_normal(points: &[DVec3], ring: &[usize]) -> DVec3 {
-    let mut n = DVec3::ZERO;
-    for (i, &a) in ring.iter().enumerate() {
-        let (p1, p2) = (points[a], points[ring[(i + 1) % ring.len()]]);
-        n += DVec3::new((p1.y - p2.y) * (p1.z + p2.z), (p1.z - p2.z) * (p1.x + p2.x), (p1.x - p2.x) * (p1.y + p2.y));
-    }
-    n
+    newell(ring.iter().map(|&i| points[i]))
 }
 
 impl Mesh {

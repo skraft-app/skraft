@@ -45,7 +45,7 @@ impl Document {
                 }],
                 Ok(ComponentKind::Module(_)) => {
                     let mut out = Vec::new();
-                    self.walk(*c, &mut Vec::new(), DAffine3::IDENTITY, None, &mut out, 0);
+                    self.walk(*c, &mut Vec::new(), DAffine3::IDENTITY, None, &mut out, 0, None);
                     out
                 }
                 Err(_) => Vec::new(),

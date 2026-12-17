@@ -61,8 +61,8 @@ use skraft_model::kernel::profile::{self, Corner, Mark, Side};
 use skraft_model::{BodyProfile, EntityPath, Id, Operation};
 
 use super::kit::profile_grips::{
-    SNAP_PX, asked, fillet_dragged, fillet_grip, fillet_grip_drawn, fillet_met, guide_marks, lit_grip, reduced, sagitta_snapped,
-    stop_marker, stop_tip,
+    SNAP_PX, asked, bend_sagitta, bend_way, fillet_dragged, fillet_grip, fillet_grip_drawn, fillet_met, guide_marks, lit_grip, reduced,
+    sagitta_snapped, stop_marker, stop_tip,
 };
 use super::{Bend, Command, Cx, INK, Key, MAGENTA, PointShape, Preview, SELECTION, Tool, ToolInput, ToolKind, copy_key};
 use crate::draw::{Drawer, Drawing, Pen};
@@ -229,20 +229,14 @@ fn inserted(b: &BodyProfile, i: usize, q: DVec2) -> BodyProfile {
 }
 
 /// `base` with its side `i` bent to the sagitta `h`: on the side it bulges to in `now`, a
-/// straight side's outwards (right of a counter-clockwise outline); negative, the other.
+/// straight side's outwards (right of a counter-clockwise outline); negative, the other
+/// ([`bend_way`]). A side of no length stays as it is in `now`.
 fn bent(base: &BodyProfile, now: &BodyProfile, i: usize, h: f64) -> BodyProfile {
     let n = base.profile.len();
     let (a, c) = (base.profile[i].p, base.profile[(i + 1) % n].p);
-    let left = (c - a).normalize().perp();
-    let bulge = now.profile[i].bulge;
-    let side = if bulge != 0.0 {
-        -bulge.signum()
-    } else if profile::signed_area2(&base.profile) > 0.0 {
-        -1.0
-    } else {
-        1.0
-    };
-    let side = if h < 0.0 { -side } else { side };
+    let Some(u) = (c - a).try_normalize() else { return now.clone() };
+    let left = u.perp();
+    let side = bend_way(-now.profile[i].bulge, profile::signed_area2(&base.profile) > 0.0, h);
     let mut b = base.clone();
     b.profile[i].bulge = profile::bulge_through(a, (a + c) / 2.0 + left * h.abs() * side, c);
     b
@@ -260,15 +254,11 @@ fn bend_of(b: &BodyProfile, i: usize) -> Option<Bend> {
 
 /// `base` with its side `i` bent to the radius `r` (the shorter arc on the chord), the sagitta
 /// `h`'s sign telling the side as [`bent`] does with `now`; under half the chord, why not
-/// (said).
+/// (said, [`bend_sagitta`]).
 fn bent_by_radius(cx: &Cx<'_>, base: &BodyProfile, now: &BodyProfile, i: usize, r: f64, h: f64) -> Result<BodyProfile, String> {
     let n = base.profile.len();
     let l = base.profile[i].p.distance(base.profile[(i + 1) % n].p);
-    if r < l / 2.0 - MIN {
-        return Err(t!("tool.profile.say.radius_too_small", min = crate::vcb::format(l / 2.0, cx.units())));
-    }
-    let h = (r - (r * r - l * l / 4.0).max(0.0).sqrt()).copysign(h);
-    Ok(bent(base, now, i, h))
+    Ok(bent(base, now, i, bend_sagitta(cx, r, l)?.copysign(h)))
 }
 
 /// The profile with its corner `i` merged into a neighbour it lies on (a side of no length
@@ -510,9 +500,7 @@ impl ProfileTool {
             let pts = Side::new(b.profile[i].p, b.profile[(i + 1) % n].p, b.profile[i].bulge).points(STEP);
             for w in pts.windows(2) {
                 let (Some(a), Some(c)) = (screen(w[0]), screen(w[1])) else { continue };
-                let ac = c - a;
-                let t = if ac.length_squared() > 0.0 { ((px - a).dot(ac) / ac.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
-                let d = (a + ac * t).distance(px);
+                let (t, d) = crate::segment::nearest(px, a, c);
                 if d <= SIDE_PX && best.is_none_or(|(e, ..)| d < e) {
                     best = Some((d, i, w[0].lerp(w[1], t)));
                 }

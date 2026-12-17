@@ -4,8 +4,9 @@
 
 use std::cell::RefCell;
 
-use glam::{DAffine3, DMat3, DVec2, DVec3};
+use glam::{DAffine3, DMat3, DQuat, DVec2, DVec3};
 use skraft_i18n::t;
+use skraft_kernel::box_corners;
 use skraft_model::{Body, EntityPath, GuidePath, Id, Occurrence, Part};
 
 use crate::draw::{BoxStyle, Drawer, Ends, Pen};
@@ -63,11 +64,6 @@ pub(in crate::tools) fn square(m: &DMat3) -> bool {
     m.to_cols_array().iter().all(|x| x.abs() < 1e-9 || (x.abs() - 1.0).abs() < 1e-9)
 }
 
-/// The corners of the box `lo`–`hi`.
-fn corners(lo: DVec3, hi: DVec3) -> [DVec3; 8] {
-    std::array::from_fn(|i| DVec3::new([lo.x, hi.x][i & 1], [lo.y, hi.y][(i >> 1) & 1], [lo.z, hi.z][(i >> 2) & 1]))
-}
-
 /// A running box.
 struct Bounds(DVec3, DVec3);
 
@@ -112,7 +108,7 @@ pub(crate) fn occurrences_bounds(cx: &Cx<'_>, context: &[Id], occs: &[&Occurrenc
         if let Some(m) = mesh {
             b.add_mesh(m, t);
         } else if let Some((lo, hi)) = shape.and_then(|s| cx.scene.bounds_of(s).or_else(|| s.vertex_bounds())) {
-            corners(lo, hi).into_iter().for_each(|c| b.add(t.transform_point3(c)));
+            box_corners(lo, hi).into_iter().for_each(|c| b.add(t.transform_point3(c)));
         }
     };
     let to_target = in_context.inverse();
@@ -145,7 +141,7 @@ pub(crate) fn bodies_bounds(cx: &Cx<'_>, part: &Part, bodies: &[&Body], in_part:
         if let Some(m) = mesh {
             b.add_mesh(m, t);
         } else if let Some((lo, hi)) = cx.scene.bounds_of(part.solid_of(body)).or_else(|| part.solid_of(body).vertex_bounds()) {
-            corners(lo, hi).into_iter().for_each(|c| b.add(t.transform_point3(c)));
+            box_corners(lo, hi).into_iter().for_each(|c| b.add(t.transform_point3(c)));
         }
     }
     b.get()
@@ -351,6 +347,13 @@ pub(in crate::tools) fn minimums(h: f64, f: f64, measure: Measure) -> (f64, f64)
 pub(in crate::tools) fn leaving_axis(half: DVec3, v: DVec3) -> usize {
     let ratio = |k: usize| v[k].abs() / half[k].max(1e-9);
     (0..3).fold(0, |best, k| if ratio(k) > ratio(best) + 1e-12 { k } else { best })
+}
+
+/// The rotation of `angle` about the line through `center` along `axis` (world).
+pub(in crate::tools) fn rotation_about(center: DVec3, axis: DVec3, angle: f64) -> DAffine3 {
+    DAffine3::from_translation(center)
+        * DAffine3::from_quat(DQuat::from_axis_angle(axis.normalize(), angle))
+        * DAffine3::from_translation(-center)
 }
 
 /// The world reflection across the plane through `at` normal to the unit `n`.
@@ -561,6 +564,15 @@ pub(in crate::tools) fn options(cx: &Cx<'_>, measures: &[Measure], mirror: bool)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rotation_keeps_the_centre() {
+        let c = DVec3::new(10.0, 20.0, 0.0);
+        let r = rotation_about(c, DVec3::Z, 1.0);
+        assert!((r.transform_point3(c) - c).length() < 1e-12);
+        let p = r.transform_point3(c + DVec3::X);
+        assert!((p - (c + DVec3::new(1f64.cos(), 1f64.sin(), 0.0))).length() < 1e-12);
+    }
 
     #[test]
     fn the_half_box_along_a_line_and_the_face_it_leaves_by() {

@@ -219,6 +219,30 @@ pub enum Repeat {
     Divide(u32),
 }
 
+impl Repeat {
+    /// What a tool spreading things inside a way places (Distribute's pieces, Slice's planes):
+    /// `nx` places n, `/n` the n − 1 between n intervals; a divisor under 2 is refused (`Err`:
+    /// the divisor, each tool saying it its way).
+    pub fn inner(self) -> Result<u32, u32> {
+        match self {
+            Repeat::Times(n) => Ok(n),
+            Repeat::Divide(n) if n >= 2 => Ok(n - 1),
+            Repeat::Divide(n) => Err(n),
+        }
+    }
+}
+
+/// The spacings typed ([`VcbValue::Spacings`]) pinning `n` pieces: the first ones, then (unless
+/// all are, after an empty slot) the last ones, read backwards from the far end; `n` at most,
+/// the first ones first.
+pub fn split_spacings(spacings: &[Option<f64>], n: usize) -> (Vec<f64>, Vec<f64>) {
+    let mut heads: Vec<f64> = spacings.iter().map_while(|s| *s).collect();
+    let mut tails: Vec<f64> = if heads.len() == spacings.len() { Vec::new() } else { spacings.iter().rev().map_while(|s| *s).collect() };
+    heads.truncate(n);
+    tails.truncate(n - heads.len());
+    (heads, tails)
+}
+
 /// `n` counts, a list ([`measure::list`]: `5x=` is `5x;5x`; an empty slot: `None`, those
 /// beyond `n` left out), at least one typed, all those taken reading; none for `n` zero.
 pub fn counts(text: &str, n: usize) -> Option<Vec<Option<Repeat>>> {
@@ -268,6 +292,23 @@ mod tests {
     use super::*;
 
     use skraft_model::LengthUnit;
+
+    #[test]
+    fn a_count_spreads_inside_its_way() {
+        assert_eq!(Repeat::Times(5).inner(), Ok(5));
+        assert_eq!(Repeat::Times(0).inner(), Ok(0));
+        assert_eq!(Repeat::Divide(5).inner(), Ok(4));
+        assert_eq!(Repeat::Divide(1).inner(), Err(1));
+    }
+
+    #[test]
+    fn spacings_pin_the_first_pieces_then_the_last() {
+        let s = [Some(1.0), Some(2.0), None, Some(3.0), Some(4.0)];
+        assert_eq!(split_spacings(&s, 5), (vec![1.0, 2.0], vec![4.0, 3.0]));
+        assert_eq!(split_spacings(&s, 3), (vec![1.0, 2.0], vec![4.0]));
+        assert_eq!(split_spacings(&s, 1), (vec![1.0], vec![]));
+        assert_eq!(split_spacings(&[Some(1.0), Some(2.0)], 5), (vec![1.0, 2.0], vec![]));
+    }
 
     #[test]
     fn reads_for_the_tool() {

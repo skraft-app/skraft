@@ -6,12 +6,7 @@ use std::f64::consts::{FRAC_PI_2, PI};
 use glam::{DAffine3, DMat3, DVec3};
 use skraft_kernel::{BooleanOp, Solid, Stretch, StretchError};
 
-/// Volume enclosed by the display mesh, positive when its triangles face outwards.
-fn mesh_volume(s: &Solid) -> f64 {
-    let m = s.mesh().unwrap();
-    let p = |i: u32| DVec3::from_array(m.positions[i as usize].map(f64::from)) + m.origin;
-    m.indices.chunks(3).map(|t| p(t[0]).dot(p(t[1]).cross(p(t[2])))).sum::<f64>() / 6.0
-}
+use crate::common::{board_box, mesh_volume};
 
 /// The record read back by the kernel (and written again): the kernel's own checks.
 fn read_back(s: &Solid) -> Solid {
@@ -34,10 +29,6 @@ fn x_stretch(cuts: &[f64], moves: &[f64]) -> Stretch {
     Stretch::new(DVec3::X, cuts.to_vec(), moves.to_vec()).unwrap()
 }
 
-fn board() -> Solid {
-    Solid::new_box(DVec3::ZERO, DVec3::new(600.0, 300.0, 18.0)).unwrap()
-}
-
 /// A cylinder of radius 8, 50 long, along +X from the origin.
 fn lying_cylinder() -> Solid {
     Solid::new_cylinder(DVec3::ZERO, 8.0, 50.0).unwrap().transformed(&DAffine3::from_rotation_y(FRAC_PI_2)).unwrap()
@@ -46,7 +37,7 @@ fn lying_cylinder() -> Solid {
 #[test]
 fn a_board_stretches_and_compresses() {
     for d in [150.0, -200.0] {
-        let s = read_back(&x_stretch(&[300.0], &[0.0, d]).apply(&board()).unwrap());
+        let s = read_back(&x_stretch(&[300.0], &[0.0, d]).apply(&board_box()).unwrap());
         assert_near(bounds(&s).1, DVec3::new(600.0 + d, 300.0, 18.0));
         assert_close(mesh_volume(&s), (600.0 + d) * 300.0 * 18.0, 1e-9);
         // Still a working solid: a hole near the moved end.
@@ -60,7 +51,7 @@ fn a_mirrored_board_stretches() {
     // The kernel writes a mirrored solid's lines as degree-1 splines: still lines.
     let mirror = DAffine3::from_mat3(DMat3::from_diagonal(DVec3::new(-1.0, 1.0, 1.0)));
     let tilted = DAffine3::from_rotation_x(0.4) * mirror;
-    let board = board().transformed(&tilted).unwrap();
+    let board = board_box().transformed(&tilted).unwrap();
     let s = read_back(&x_stretch(&[-300.0], &[-100.0, 0.0]).apply(&board).unwrap());
     let (lo, hi) = bounds(&s);
     assert_close(hi.x - lo.x, 700.0, 1e-9);
@@ -69,7 +60,7 @@ fn a_mirrored_board_stretches() {
 
 #[test]
 fn several_cuts_move_each_section() {
-    let s = read_back(&x_stretch(&[100.0, 400.0], &[-20.0, 0.0, 50.0]).apply(&board()).unwrap());
+    let s = read_back(&x_stretch(&[100.0, 400.0], &[-20.0, 0.0, 50.0]).apply(&board_box()).unwrap());
     let (lo, hi) = bounds(&s);
     assert_near(lo, DVec3::new(-20.0, 0.0, 0.0));
     assert_near(hi, DVec3::new(650.0, 300.0, 18.0));
@@ -77,7 +68,7 @@ fn several_cuts_move_each_section() {
 
 #[test]
 fn equal_moves_only_translate() {
-    let s = read_back(&x_stretch(&[300.0], &[30.0, 30.0]).apply(&board()).unwrap());
+    let s = read_back(&x_stretch(&[300.0], &[30.0, 30.0]).apply(&board_box()).unwrap());
     let (lo, hi) = bounds(&s);
     assert_near(lo, DVec3::new(30.0, 0.0, 0.0));
     assert_near(hi, DVec3::new(630.0, 300.0, 18.0));
@@ -144,7 +135,7 @@ fn a_cutter_beside_an_arc_is_not_across_it() {
     let rounded = Solid::new_prism(DVec3::ZERO, &with_fillets(&corners, 100.0), 18.0).unwrap(); // arcs over x 500 … 600
     // A concave arc made by a boolean (an edge with a NURBS form): x ≈ 363 … 537, its circle 350 … 550.
     let cylinder = Solid::new_cylinder(DVec3::new(450.0, 360.0, -5.0), 100.0, 30.0).unwrap();
-    let carved = board().boolean(&cylinder, BooleanOp::Difference).unwrap();
+    let carved = board_box().boolean(&cylinder, BooleanOp::Difference).unwrap();
     for (solid, beside, across) in [(rounded, 450.0, 550.0), (carved, 355.0, 450.0)] {
         let s = read_back(&x_stretch(&[beside], &[0.0, 100.0]).apply(&solid).unwrap());
         assert_close(mesh_volume(&s), mesh_volume(&solid) + 100.0 * 300.0 * 18.0, 1e-3);
@@ -206,7 +197,7 @@ fn a_tool_is_stretched_in_its_own_frame() {
 fn a_machined_shape_stretches() {
     // A hole across the board, in the moving section: carried along.
     let hole = Solid::new_cylinder(DVec3::new(450.0, 150.0, -5.0), 10.0, 30.0).unwrap();
-    let drilled = board().boolean(&hole, BooleanOp::Difference).unwrap();
+    let drilled = board_box().boolean(&hole, BooleanOp::Difference).unwrap();
     let s = read_back(&x_stretch(&[300.0], &[0.0, 100.0]).apply(&drilled).unwrap());
     assert_close(mesh_volume(&s), 700.0 * 300.0 * 18.0 - PI * 100.0 * 18.0, 1e-3);
     // The hole moved with its section: a peg at its new place does not touch the board.
@@ -216,7 +207,7 @@ fn a_machined_shape_stretches() {
     // A blind hole along the board, across the cutter: lengthened with it.
     let bore = lying_cylinder().transformed(&DAffine3::from_translation(DVec3::new(-10.0, 150.0, 9.0))).unwrap();
     let bore = x_stretch(&[25.0], &[0.0, 460.0]).apply(&bore).unwrap(); // −10 … 500
-    let bored = board().boolean(&bore, BooleanOp::Difference).unwrap();
+    let bored = board_box().boolean(&bore, BooleanOp::Difference).unwrap();
     let s = read_back(&x_stretch(&[300.0], &[0.0, 100.0]).apply(&bored).unwrap());
     assert_close(mesh_volume(&s), 700.0 * 300.0 * 18.0 - PI * 64.0 * 600.0, 1e-3);
 }
@@ -262,7 +253,7 @@ fn what_crosses_curved_is_scaled() {
     assert_scaled(&Solid::new_sphere(DVec3::ZERO, 10.0).unwrap(), 0.0, -8.0, (-10.0, 10.0));
     // A board slanted in its plane, its corner on the cutter: its two long sides, slanted
     // planes, each its own group from corner to corner; the corners move as their sections.
-    let slanted = board().transformed(&DAffine3::from_rotation_z(0.3)).unwrap();
+    let slanted = board_box().transformed(&DAffine3::from_rotation_z(0.3)).unwrap();
     let s = read_back(&x_stretch(&[0.0], &[0.0, 10.0]).apply(&slanted).unwrap());
     assert_close(s.volume().unwrap(), (600.0 * 300.0 + 10.0 * 300.0 * 0.3f64.cos()) * 18.0, 1e-9);
 }
@@ -344,7 +335,7 @@ fn a_concave_arc_stretched_across_comes_back() {
 fn a_hole_across_a_cutter_goes_oval() {
     // Ø 50 through the board at x = 200: scaled over x 175 … 225, the board lengthened around it.
     let hole = Solid::new_cylinder(DVec3::new(200.0, 150.0, -5.0), 25.0, 30.0).unwrap();
-    let drilled = board().boolean(&hole, BooleanOp::Difference).unwrap();
+    let drilled = board_box().boolean(&hole, BooleanOp::Difference).unwrap();
     for d in [60.0, -20.0] {
         let s = read_back(&x_stretch(&[200.0], &[0.0, d]).apply(&drilled).unwrap());
         let k = (50.0 + d) / 50.0;
@@ -368,7 +359,7 @@ fn a_rounded_end_cut_in_its_bulge_stretches_into_half_an_ellipse() {
 
 #[test]
 fn too_much_compression_is_refused() {
-    assert_eq!(x_stretch(&[300.0], &[0.0, -650.0]).apply(&board()), Err(StretchError::Collapsed));
+    assert_eq!(x_stretch(&[300.0], &[0.0, -650.0]).apply(&board_box()), Err(StretchError::Collapsed));
 }
 
 #[test]
@@ -376,7 +367,7 @@ fn a_compression_past_matter_is_refused() {
     // A hole at x 440 … 460, the cutter at 500: the end may come back to just past the hole, not
     // through it — the hole only moves with its section, the end face would cross it.
     let hole = Solid::new_cylinder(DVec3::new(450.0, 150.0, -5.0), 10.0, 30.0).unwrap();
-    let drilled = board().boolean(&hole, BooleanOp::Difference).unwrap();
+    let drilled = board_box().boolean(&hole, BooleanOp::Difference).unwrap();
     let s = read_back(&x_stretch(&[500.0], &[0.0, -130.0]).apply(&drilled).unwrap());
     assert_close(bounds(&s).1.x, 470.0, 1e-9);
     assert_eq!(x_stretch(&[500.0], &[0.0, -150.0]).apply(&drilled), Err(StretchError::Overlaps));
@@ -387,7 +378,7 @@ fn a_compression_past_matter_is_refused() {
 #[test]
 fn extents_along_the_axis() {
     let x = x_stretch(&[0.0], &[0.0, 0.0]);
-    let (lo, hi) = x.extent(&board()).unwrap();
+    let (lo, hi) = x.extent(&board_box()).unwrap();
     assert_close(lo, 0.0, 1e-9);
     assert_close(hi, 600.0, 1e-9);
     // A standing cylinder: its circles, not its seam's vertices.
@@ -408,7 +399,7 @@ fn malformed_stretches_are_refused() {
 #[test]
 fn a_stretch_crosses_to_the_worker_and_back() {
     use skraft_kernel::{Job, Task, decode, encode};
-    let job = Job { inputs: vec![board().into()], tasks: vec![Task::Stretch { solid: 0, stretch: x_stretch(&[300.0], &[0.0, 10.0]) }] };
+    let job = Job { inputs: vec![board_box().into()], tasks: vec![Task::Stretch { solid: 0, stretch: x_stretch(&[300.0], &[0.0, 10.0]) }] };
     let back: Job = decode(&encode(&job).unwrap()).unwrap();
     assert_eq!(back.tasks, job.tasks);
     // Malformed data is refused when read.
@@ -431,7 +422,7 @@ fn a_stretch_crosses_to_the_worker_and_back() {
 fn the_matter_of_each_section() {
     // A board cut at 100 and 400: the end faces' edges are in the end sections, nothing whole in
     // the middle one.
-    let spans = x_stretch(&[100.0, 400.0], &[0.0, 0.0, 0.0]).section_spans(&board());
+    let spans = x_stretch(&[100.0, 400.0], &[0.0, 0.0, 0.0]).section_spans(&board_box());
     assert_eq!(spans, vec![Some((0.0, 0.0)), None, Some((600.0, 600.0))]);
 }
 

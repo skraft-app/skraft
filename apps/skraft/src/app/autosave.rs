@@ -191,7 +191,7 @@ impl SkraftApp {
                     let send = crate::kit::widgets::TextButton::new(t!("recovery.report")).show(ui);
                     if send.on_hover_text(t!("recovery.report_hint")).clicked() {
                         ui.ctx().copy_text(report.clone());
-                        crate::app::open_url(ui.ctx(), issue_url(report));
+                        crate::system::open::url(ui.ctx(), issue_url(report));
                     }
                 }
                 match crate::kit::widgets::confirm_buttons(ui, "recovery", t!("recovery.recover"), true, t!("recovery.ignore")) {

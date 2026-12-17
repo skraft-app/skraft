@@ -135,7 +135,7 @@ impl Document {
             // A part of its own keeps its frame: the source's axes, but where it took another's
             // place; one split from a shared part, the source's.
             let (solid, frame) = match leader {
-                None if !o.frame.abs_diff_eq(DAffine3::IDENTITY, 1e-12) => (solver.transform(&solid, &o.frame.inverse())?, o.frame),
+                None if !crate::document::is_identity(&o.frame) => (solver.transform(&solid, &o.frame.inverse())?, o.frame),
                 None => (solid, o.frame),
                 Some(_) => (solid, DAffine3::IDENTITY),
             };

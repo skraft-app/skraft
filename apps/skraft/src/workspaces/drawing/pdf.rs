@@ -158,7 +158,7 @@ pub fn drawing_pdf(
                         }
                         // The text about its middle, turned (the page's y down).
                         let size = (s.text_mm * PT) as f32;
-                        let width = (crate::workspaces::drawing::dims::text_width(&s.text, s.text_mm) * PT) as f32;
+                        let width = (skraft_model::drawing::dims::text_width(&s.text, s.text_mm) * PT) as f32;
                         let c = at(s.text_at);
                         surface.push_transform(&Transform::from_row(1.0, 0.0, 0.0, 1.0, c.x, c.y));
                         surface.push_transform(&Transform::from_rotate(-(s.text_angle.to_degrees() as f32)));
@@ -280,51 +280,22 @@ fn circle(surface: &mut krilla::surface::Surface<'_>, c: DVec2, r: f64, at: impl
 
 #[cfg(test)]
 mod tests {
-    use std::cell::RefCell;
-    use std::rc::Rc;
     use std::sync::Arc;
 
     use glam::DVec2;
-    use skraft_model::kernel::{Job, JobId, JobResult, KernelService};
     use skraft_model::{Container, Direction, Document, ElementKind, Look, Operation, Side, Subject, View, ViewKind, ViewStyle};
     use skraft_tools::Editor;
-
-    /// Holds the kernel's jobs; `settle` runs them.
-    #[derive(Clone, Default)]
-    struct Hold {
-        jobs: Rc<RefCell<Vec<(JobId, Job)>>>,
-        ready: Rc<RefCell<Vec<(JobId, JobResult)>>>,
-    }
-    impl KernelService for Hold {
-        fn submit(&mut self, id: JobId, job: Job) {
-            self.jobs.borrow_mut().push((id, job));
-        }
-        fn poll(&mut self) -> Vec<(JobId, JobResult)> {
-            std::mem::take(&mut *self.ready.borrow_mut())
-        }
-    }
-    fn settle(e: &mut Editor, hold: &Hold) {
-        loop {
-            let jobs: Vec<(JobId, Job)> = std::mem::take(&mut *hold.jobs.borrow_mut());
-            if jobs.is_empty() {
-                break;
-            }
-            let results = skraft_kernel::parallel_map(&jobs, |(id, job)| (*id, skraft_kernel::run(job)));
-            hold.ready.borrow_mut().extend(results);
-            e.poll();
-        }
-    }
 
     /// A sheet from the default template, a view of the model from the front and its right and
     /// above projections, all in lines; written as a PDF.
     fn sheet_of(doc: Document) -> (Editor, Vec<u8>) {
-        let hold = Hold::default();
+        let hold = skraft_kernel::Held::default();
         let mut e = Editor::new(doc, Box::new(hold.clone()));
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let template = Arc::new(Document::default_template());
         let sheet =
             e.apply(Operation::AddSheetFrom { template, sheet: None, presentation: None, name: None }).unwrap().unwrap().sheet.unwrap();
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let to = Container::Sheet(sheet);
         let view = |kind| ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Lines, crop: None, transparent: false });
         let base =
@@ -333,7 +304,7 @@ mod tests {
         for (side, distance) in [(Side::Right, 150.0), (Side::Above, 110.0)] {
             e.apply(Operation::AddElement { to, element: view(ViewKind::Projected { base: front, side, distance }) }).unwrap();
         }
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let presentation = e.document().drawing().presentations[0].id;
         let bytes = super::drawing_pdf(&e, "Test.skraft", presentation, |_| None).unwrap();
         (e, bytes)
@@ -376,7 +347,7 @@ mod tests {
 
     #[test]
     fn a_presentation_is_a_pdf_of_its_own_sheets() {
-        let hold = Hold::default();
+        let hold = skraft_kernel::Held::default();
         let mut e = Editor::new(Document::new(), Box::new(hold));
         let add = |e: &mut Editor, paper| e.apply(Operation::AddPresentation { name: None, paper }).unwrap().unwrap().presentation.unwrap();
         let (two, one, none) = (add(&mut e, Some(skraft_model::Paper::A3)), add(&mut e, Some(skraft_model::Paper::A4)), add(&mut e, None));
@@ -399,7 +370,7 @@ mod tests {
     #[test]
     fn the_fields_a_pdf_would_print_unfilled_are_named() {
         use skraft_model::{Container, FieldOn, Value};
-        let mut e = Editor::new(Document::new(), Box::new(Hold::default()));
+        let mut e = Editor::new(Document::new(), Box::new(skraft_kernel::Held::default()));
         let made = e.apply(Operation::AddPresentation { name: None, paper: Some(skraft_model::Paper::A3) }).unwrap().unwrap();
         let (p, s) = (made.presentation.unwrap(), made.sheet.unwrap());
         let text = |t: &str| ElementKind::Text { at: DVec2::ZERO, text: t.into(), size: 3.0 };
@@ -426,9 +397,9 @@ mod tests {
             material: None,
         })
         .unwrap();
-        let hold = Hold::default();
+        let hold = skraft_kernel::Held::default();
         let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let sheet =
             e.apply(Operation::AddPresentation { name: None, paper: Some(skraft_model::Paper::A3) }).unwrap().unwrap().sheet.unwrap();
         let eye = glam::DVec3::new(-700.0, -900.0, 600.0);
@@ -438,7 +409,7 @@ mod tests {
         let kind = ViewKind::Base { subject: Subject::Model, look, scale: 1.0, at };
         let element = ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Lines, crop: None, transparent: false });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let r = e.document().drawing().resolve(id).unwrap();
         let p = crate::workspaces::drawing::sheet::printed(&e, id, ViewStyle::Lines, false, &r, super::DPI).unwrap();
         let lines = p.lines.as_ref().unwrap();

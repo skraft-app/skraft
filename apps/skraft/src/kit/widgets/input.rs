@@ -281,7 +281,7 @@ impl<'a> TextInput<'a> {
                     let r = r.on_hover_text(tip);
                     if r.clicked() {
                         // The app's own command: egui's `open_url` needs eframe's links, off here.
-                        crate::app::open_url(ui.ctx(), url.to_owned());
+                        crate::system::open::url(ui.ctx(), url.to_owned());
                     }
                     tools.push((ToolKind::Link, r));
                 }

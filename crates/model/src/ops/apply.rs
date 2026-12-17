@@ -400,15 +400,7 @@ impl Document {
                 let part = self.insert_component(&t!("default_name.part"), false, ComponentKind::Part(part));
                 let id = self.fresh_id();
                 let transform = *placement * DAffine3::from_translation(at);
-                self.module_mut(*context)?.occurrences_mut().push(Occurrence {
-                    key: None,
-                    id,
-                    name: String::new(),
-                    component: part,
-                    transform,
-                    hidden: false,
-                    props: Props::default(),
-                });
+                self.module_mut(*context)?.occurrences_mut().push(Occurrence::new(id, part, transform));
                 Ok(Outcome { created: vec![id], ..Outcome::default() })
             }
             Operation::DrawPrimitive { context, primitive, placement, material } => {
@@ -616,15 +608,7 @@ impl Document {
                     return Err(Error::Cycle);
                 }
                 let id = self.fresh_id();
-                self.module_mut(*context)?.occurrences_mut().push(Occurrence {
-                    key: None,
-                    id,
-                    name: String::new(),
-                    component: *component,
-                    transform: *transform,
-                    hidden: false,
-                    props: Props::default(),
-                });
+                self.module_mut(*context)?.occurrences_mut().push(Occurrence::new(id, *component, *transform));
                 Ok(Outcome { created: vec![id], ..Outcome::default() })
             }
             Operation::ReplaceOccurrences { context, entities, component } => {
@@ -725,14 +709,14 @@ impl Document {
                 Ok(Outcome::default())
             }
             Operation::MoveBodies { from, bodies, to, copy, scope } => {
-                let bodies = if *copy { bodies.clone() } else { self.editable(self.resolve_part(from)?.0, bodies.clone())? };
+                let bodies = if *copy { bodies.clone() } else { self.editable(self.resolve_part(from)?.0, bodies, false)? };
                 self.move_bodies(from, &bodies, to, *copy, *scope, solver)
             }
             Operation::MoveParts { from, occurrences, to, copy } => self.move_parts(from, occurrences, to, *copy, solver),
             Operation::MoveOccurrences { from, occurrences, to, copy } => self.move_occurrences(from, occurrences, to, *copy),
             Operation::GroupBodies { target, bodies, scope } => {
                 let (part, _, bodies) = self.bodies_of(target, bodies, *scope)?;
-                let bodies = self.editable(part, bodies)?;
+                let bodies = self.editable(part, &bodies, false)?;
                 if bodies.is_empty() {
                     return Err(Error::Invalid(Refusal::NoBodies));
                 }
@@ -756,8 +740,8 @@ impl Document {
                 let level = target
                     .composition
                     .last()
-                    .map(|_| self.resolve_part(&whole).and_then(|(_, p, _)| p.composition_chain(&target.composition)));
-                let level = level.transpose()?.and_then(|(chain, _)| chain.last().copied());
+                    .map(|_| self.resolve_part(&whole).and_then(|(_, p, _)| p.composition_at(&target.composition)));
+                let level = level.transpose()?.map(|(g, _)| g);
                 let moves = self.dissolve_node(part, def, solver)?;
                 let created = moves.get(&level).into_iter().flatten().filter(|(old, _)| old[0] == *body).map(|(_, new)| new[0]).collect();
                 Ok(Outcome { created, ..Outcome::default() })
@@ -810,7 +794,7 @@ impl Document {
             }
             Operation::SetSign { target, bodies, sign, scope } => {
                 let (part, _, bodies) = self.bodies_of(target, bodies, *scope)?;
-                let bodies = self.editable(part, bodies)?;
+                let bodies = self.editable(part, &bodies, false)?;
                 let p = self.part(part)?;
                 let flipped: Vec<Id> = p.bodies.iter().filter(|b| bodies.contains(&b.id) && b.sign != *sign).map(|b| b.id).collect();
                 // The last positive ones too: the part is then empty (docs/model/bodies.md#empty-parts).
@@ -830,7 +814,7 @@ impl Document {
                     return Err(Error::Invalid(Refusal::NotRigid));
                 }
                 let (part, guides, bodies) = self.bodies_of(target, bodies, *scope)?;
-                let bodies = self.editable(part, bodies)?;
+                let bodies = self.editable(part, &bodies, false)?;
                 self.move_guides(part, &guides, transform)?;
                 if !bodies.is_empty() {
                     for b in &mut self.part_mut(part)?.bodies {
@@ -847,7 +831,7 @@ impl Document {
                     return Err(Error::Invalid(Refusal::NotRigid));
                 }
                 let (part, guides, bodies) = self.bodies_of(target, bodies, *scope)?;
-                let bodies = self.editable(part, bodies)?;
+                let bodies = self.editable(part, &bodies, false)?;
                 let mut created = self.copy_bodies(part, &bodies, &[*transform])?;
                 if !created.is_empty() {
                     self.recompute(part, Some(&created), solver)?;
@@ -863,7 +847,7 @@ impl Document {
                     return Err(Error::Invalid(Refusal::NotRigid));
                 }
                 let (part, guides, bodies) = self.bodies_of(target, bodies, *scope)?;
-                let bodies = self.editable(part, bodies)?;
+                let bodies = self.editable(part, &bodies, false)?;
                 let steps: Vec<DAffine3> = std::iter::successors(Some(*step), |at| Some(*step * *at)).take(*count as usize).collect();
                 let mut created = self.copy_bodies(part, &bodies, &steps)?;
                 if !created.is_empty() {
@@ -875,7 +859,7 @@ impl Document {
             Operation::CopyBodies { target, bodies, moved, placements, scope } => {
                 check_copies(moved, placements)?;
                 let (part, guides, bodies) = self.bodies_of(target, bodies, *scope)?;
-                let bodies = self.editable(part, bodies)?;
+                let bodies = self.editable(part, &bodies, false)?;
                 let mut created = self.copy_bodies(part, &bodies, placements)?;
                 let shifted = !is_identity(moved);
                 if shifted {
@@ -922,7 +906,7 @@ impl Document {
                 // In the part's axes.
                 let stretch = stretch.in_frame(&frame.inverse());
                 let (part, guides, ids) = self.bodies_of(target, bodies, *scope)?;
-                let ids = self.editable(part, ids)?;
+                let ids = self.editable(part, &ids, false)?;
                 self.stretch_guides(part, &stretch, Some(&guides))?;
                 if !ids.is_empty() {
                     self.stretch_bodies(part, Some(&ids), &stretch, solver)?;

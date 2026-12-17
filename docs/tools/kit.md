@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
+code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/marquee.rs, crates/tools/src/tools/kit/protractor.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/carried.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
 ---
 
 # The tools' kit
@@ -25,6 +25,10 @@ Prism's fillet grips, until they were shared).
   ([Selection](selection.md#select-first)). Move, Rotate, the copy tools, the Stretch and the
   cut tools; `input_forgetting` for those that copy, what it takes forgetting the copies made
   last.
+- **The rectangle and the toggles** (`marquee.rs`): what a rectangle dragged takes — the
+  entities of the context (`marquee_hits`), at any depth its parts (`marquee_parts`) and guides
+  (`marquee_guides`) —, and a selection toggled by a Shift click or rectangle (`toggled`,
+  `toggled_paths`): Select's, the `Picker`'s, « Peindre »'s.
 - **`PartsPicked`** (`parts_picked.rs`): a set of parts a two-step tool picks, each with the
   point it was taken at, where its step's badge goes — the solid tools' targets and tools,
   « Empreindre »'s ([Solid tools](solid-tools.md)).
@@ -37,7 +41,8 @@ Prism's fillet grips, until they were shared).
 
 - **`handle.rs`**: OpenCutList's Smart Handle — what the copy tools copy, its box in the chosen
   axes (`occurrences_bounds`, `bodies_bounds`: the Stretch's, the quick tools' and the shapes'
-  too), the measure, the mirror, boxes and axes drawn; `Target` and its `Memo`.
+  too), the measure, the mirror, boxes and axes drawn; `Target` and its `Memo`; the world's
+  `reflection` across a plane and `rotation_about` a line (Rotate's, the copies' arrays).
 - **`Copying`** (`copying.rs`): around the handle, what the copy tools share — picked and aimed
   at, the copies last made and the value typed that makes them again, the mirror's key
   ([Copy arrays](copy-array.md)); the `Tool` methods they all answer alike (`copying_tool!`),
@@ -46,6 +51,13 @@ Prism's fillet grips, until they were shared).
 - **`BoxGrips`** (`box_grips.rs`): the box of what Move and Rotate take, its corners inferred on,
   Rotate's four grips on the face under the cursor
   ([Inferences](inferences.md#selection-box)).
+- **The protractor** (`protractor.rs`): SketchUp's, drawn by Rotate and by the box's grips —
+  its radius fixed on screen, its 15° graduations (`SNAP_STEP`), its colour the axis's
+  (`protractor_ink`).
+- **`Carried`** (`carried.rs`): what Move and Rotate carry — taken from their picker, its parts
+  and guides at any depth too; not inferred on while it moves unless copying; then moved, the
+  selection kept, or copied, the copies kept for a count typed after and the selection let go
+  ([Selection](selection.md)).
 
 ## Planes
 
@@ -53,7 +65,9 @@ Prism's fillet grips, until they were shared).
   parts by a plane share, after OpenCutList's `SmartReshapeSliceActionHandler` — the reference
   plane, a plane at a distance, the arrows, the generator open read again, the rest state, and
   their drawings (`draw_planes`, `draw_points`, `draw_reference`; a preview's first steps,
-  `preview_reference`), and the `Tool` methods they answer alike (`cut_tool!`). « Trancher » and
+  `preview_reference`), a cut committed or the tool started again (`committed`, `restarted`:
+  in the generator open, pending and at rest; else applied, the tool afresh, keeping what it
+  keeps, `fresh`), and the `Tool` methods they answer alike (`cut_tool!`). « Trancher » and
   « Rogner »; each keeps its steps past the plane, its texts and what it makes
   ([Slice](slice.md), [Trim](trim.md)).
 
@@ -86,7 +100,9 @@ Prism's fillet grips, until they were shared).
 - **`BlendPreview`** (`node_tool.rs`): a node tool's preview computed by the kernel, and what it
   is drawn instead of (`in_node`: the node open's first child). **`NodeTarget`**: where a new
   node goes from the first pick — a body of the open part, in the part's axes, or a closed
-  part's shape, all its bodies, in its own.
+  part's shape, all its bodies, in its own. **`NodeEdit`**: the node open a tool edits again —
+  its picks loaded when it opens or its children's result comes, let go when it closes, changed
+  since or not (what Enter waits for, what going back undoes).
 
 ## Profile grips
 
@@ -102,6 +118,9 @@ In `profile_grips.rs`, the Profile tool's and the Prism's ([Prism and profiles](
   **`stop_marker`**, **`stop_tip`**, on the guides **`guide_marks`** brings onto the plane).
 - **`sagitta_snapped`**: a side's bulge dragged, snapped straight or to the half circle within
   `SNAP_PX`.
+- **`bend_way`**, **`bend_sagitta`**: a side's bend typed — the way it bulges (as now, a
+  straight side's outwards, a negative value the other way), the sagitta a radius gives (the
+  shorter arc), a radius under half the chord refused.
 - **`asked`**: a fillet's radius measured, the one asked too when made smaller.
 
 ## Commands, inks, texts
@@ -109,6 +128,6 @@ In `profile_grips.rs`, the Profile tool's and the Prism's ([Prism and profiles](
 In `tools/mod.rs`: **`refuse`**, **`warn`**, **`inform`** (a tool's message, by its weight);
 **`copy_key`**, **`alt_key`**, **`list_separator`** (keys and lists as the platform writes
 them); **`axis_ink`**, **`ink_along`**, **`guide_color`** (an axis's colour, a direction's,
-an inference's); **`PointShape`**, **`PointMarker`**, **`PreviewLabel`** (what a preview
+an inference's), **`translucent`** (a colour seen through); **`PointShape`**, **`PointMarker`**, **`PreviewLabel`** (what a preview
 draws). Everything drawn goes through the **`Drawer`** (`draw.rs`,
 [Drawing helpers](../render/drawer.md)).

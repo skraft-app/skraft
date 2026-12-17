@@ -12,6 +12,7 @@ doctest = false
 
 [dependencies]
 skraft-kernel.workspace = true
+skraft-theme.workspace = true
 wgpu.workspace = true
 glam.workspace = true
 bytemuck.workspace = true

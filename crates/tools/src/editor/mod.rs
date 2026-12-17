@@ -565,7 +565,7 @@ impl Editor {
 
     /// The path of the open part's occurrence, into its composition open (docs/model/bodies.md#compositions).
     pub fn open_part_path(&self) -> Option<EntityPath> {
-        self.open_part.map(|id| EntityPath::new(self.context.clone(), id).in_composition(self.open_composition.clone()))
+        crate::tools::open_part_path(&self.context, self.open_part, &self.open_composition)
     }
 
     /// How many occurrences of the open part the scene shows (through copies of modules

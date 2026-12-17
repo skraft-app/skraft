@@ -6,6 +6,15 @@
 //! Lists under a finger (docs/ui/touch.md#lists): a finger dragged scrolls them, and what they
 //! hold is picked up by a long press, then moved.
 
+/// Under a finger, a press held this long (s) is a long press — the right click, or with the select
+/// tool the start of a selection rectangle — and no more a click (egui's 0.8 s; iOS's 0.5).
+pub const LONG_PRESS: f64 = 0.5;
+
+/// Under a finger, a tap may move this much (points) and still be one (egui's 6, a mouse's), and
+/// two taps this far apart (s) make a double tap (egui's 0.3): a finger is less still and slower.
+pub const TAP_SLOP: f32 = 12.0;
+pub const DOUBLE_TAP: f64 = 0.4;
+
 /// This frame's two-finger gesture.
 #[derive(Clone, Copy, Debug)]
 pub struct Pinch {
@@ -129,7 +138,7 @@ pub fn drag_source(ui: &egui::Ui, response: egui::Response) -> (egui::Response, 
         }
         return (response, false);
     };
-    let moved = pos.is_some_and(|p| p.distance(pressed.at) > crate::window::form::TAP_SLOP);
+    let moved = pos.is_some_and(|p| p.distance(pressed.at) > TAP_SLOP);
     if moved {
         ctx.data_mut(|d| d.remove::<Pressed>(key));
         egui::Popup::close_all(ctx);

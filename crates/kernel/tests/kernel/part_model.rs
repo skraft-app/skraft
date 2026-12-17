@@ -7,12 +7,7 @@ use std::time::Instant;
 use glam::{DAffine3, DMat3, DQuat, DVec3};
 use skraft_kernel::{BooleanOp, Error, Solid};
 
-/// Volume enclosed by the display mesh, positive when its triangles face outwards.
-fn mesh_volume(s: &Solid) -> f64 {
-    let m = s.mesh().unwrap();
-    let p = |i: u32| DVec3::from_array(m.positions[i as usize].map(f64::from));
-    m.indices.chunks(3).map(|t| p(t[0]).dot(p(t[1]).cross(p(t[2])))).sum::<f64>() / 6.0
-}
+use crate::common::{board_box, mesh_volume};
 
 fn mirror_x() -> DAffine3 {
     DAffine3::from_mat3(DMat3::from_diagonal(DVec3::new(-1.0, 1.0, 1.0)))
@@ -23,10 +18,6 @@ fn skew_mirror() -> DAffine3 {
     DAffine3::from_translation(DVec3::new(300.0, -40.0, 12.0))
         * DAffine3::from_quat(DQuat::from_axis_angle(DVec3::new(1.0, 2.0, 3.0).normalize(), 0.7))
         * mirror_x()
-}
-
-fn board() -> Solid {
-    Solid::new_box(DVec3::ZERO, DVec3::new(600.0, 300.0, 18.0)).unwrap()
 }
 
 /// Every kind of geometry a part may hold: planes, cylinders, spheres, cones, tori, and the
@@ -80,9 +71,12 @@ fn mirrored_placements_keep_solids_valid() {
 fn mirrored_tool_cuts_like_the_mirrored_part() {
     // Cutting a mirrored copy = mirroring the cut copy: left and right stay the same part.
     let groove = Solid::new_box(DVec3::new(50.0, -1.0, 10.0), DVec3::new(20.0, 302.0, 9.0)).unwrap();
-    let cut_then_mirror = board().boolean(&groove, BooleanOp::Difference).unwrap().transformed(&skew_mirror()).unwrap();
-    let mirror_then_cut =
-        board().transformed(&skew_mirror()).unwrap().boolean(&groove.transformed(&skew_mirror()).unwrap(), BooleanOp::Difference).unwrap();
+    let cut_then_mirror = board_box().boolean(&groove, BooleanOp::Difference).unwrap().transformed(&skew_mirror()).unwrap();
+    let mirror_then_cut = board_box()
+        .transformed(&skew_mirror())
+        .unwrap()
+        .boolean(&groove.transformed(&skew_mirror()).unwrap(), BooleanOp::Difference)
+        .unwrap();
     assert_eq!(cut_then_mirror.topology_counts(), mirror_then_cut.topology_counts());
     let (a, b) = (mesh_volume(&cut_then_mirror), mesh_volume(&mirror_then_cut));
     assert!((a - b).abs() < 1e-6 * a, "{a} {b}");
@@ -122,7 +116,7 @@ fn cut_many(counts: &[usize]) {
         let expected = 600.0 * 300.0 * 18.0 - n as f64 * hole_volume;
 
         let t = Instant::now();
-        let mut seq = board();
+        let mut seq = board_box();
         for tool in &tools {
             seq = seq.boolean(tool, BooleanOp::Difference).unwrap();
         }
@@ -134,7 +128,7 @@ fn cut_many(counts: &[usize]) {
             union = union.boolean(tool, BooleanOp::Union).unwrap();
         }
         let tools_union = t.elapsed();
-        let once = board().boolean(&union, BooleanOp::Difference).unwrap();
+        let once = board_box().boolean(&union, BooleanOp::Difference).unwrap();
         let union_then_cut = t.elapsed();
 
         for (how, s) in [("sequential", &seq), ("union then cut", &once)] {
@@ -154,7 +148,7 @@ fn cut_many(counts: &[usize]) {
 
 #[test]
 fn how_bad_machinings_fail() {
-    let b = board();
+    let b = board_box();
     let cases: Vec<(&str, Solid)> = vec![
         ("tool beside the blank", Solid::new_box(DVec3::new(1000.0, 0.0, 0.0), DVec3::splat(10.0)).unwrap()),
         ("tool swallowing the blank", Solid::new_box(DVec3::splat(-10.0), DVec3::new(700.0, 400.0, 50.0)).unwrap()),

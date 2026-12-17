@@ -35,7 +35,7 @@ fn notices_path() -> Option<std::path::PathBuf> {
 /// A link opening `url` in the browser.
 fn link(ui: &mut egui::Ui, label: String, url: String) {
     if ui.link(label).clicked() {
-        crate::app::open_url(ui.ctx(), url);
+        crate::system::open::url(ui.ctx(), url);
     }
 }
 
@@ -109,8 +109,8 @@ fn links_row(ui: &mut egui::Ui) {
         #[cfg(not(target_arch = "wasm32"))]
         if ui.link(notices).clicked() {
             match notices_path() {
-                Some(path) => crate::app::open_file(&path.display().to_string()),
-                None => crate::app::open_url(ui.ctx(), notices_url()),
+                Some(path) => crate::system::open::file(&path.display().to_string()),
+                None => crate::system::open::url(ui.ctx(), notices_url()),
             }
         }
         if !narrow {

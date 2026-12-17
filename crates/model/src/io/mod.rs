@@ -6,5 +6,9 @@ pub(crate) mod assets;
 pub mod catch_up;
 pub(crate) mod export;
 pub(crate) mod file;
+pub(crate) mod import;
 pub(crate) mod skp;
 pub(crate) mod step;
+
+/// The program a file written names as its maker: « Skraft » and its version.
+pub(crate) const PROGRAM: &str = concat!("Skraft ", env!("CARGO_PKG_VERSION"));

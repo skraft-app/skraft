@@ -77,10 +77,10 @@ pub(super) struct Aids {
 impl Aids {
     pub(super) fn of(theme: &Theme) -> Self {
         Aids {
-            board: viewport::color(theme.ui.accent),
-            on_board: viewport::color(theme.ui.panel),
-            text: viewport::color(theme.ui.view_text),
-            paper: viewport::color(theme.ui.paper_accent),
+            board: crate::kit::style::color(theme.ui.accent),
+            on_board: crate::kit::style::color(theme.ui.panel),
+            text: crate::kit::style::color(theme.ui.view_text),
+            paper: crate::kit::style::color(theme.ui.paper_accent),
         }
     }
 }
@@ -453,7 +453,7 @@ fn draw_view(
         wanted.push(w);
     }
     if let (true, Some(l), Some(centre)) = (on_screen && v.style != ViewStyle::Rendered, &got, data.centre()) {
-        let sight = crate::workspaces::drawing::dims::Sight::of(&r, centre);
+        let sight = skraft_model::drawing::dims::Sight::of(&r, centre);
         draw_lines(painter, pv, &sight, (lo, hi), l, v.style == ViewStyle::Lines);
     }
     if !level.printed {
@@ -481,7 +481,7 @@ fn draw_view(
 fn draw_lines(
     painter: &egui::Painter,
     pv: &Paperview,
-    sight: &crate::workspaces::drawing::dims::Sight,
+    sight: &skraft_model::drawing::dims::Sight,
     (lo, hi): (DVec2, DVec2),
     lines: &skraft_tools::hidden_lines::ViewLines,
     hidden: bool,
@@ -572,7 +572,7 @@ fn draw_dimension(
     let el = shown.element;
     let r = d.resolve_as(dim.view, shown.projection)?;
     let centre = views.get(e, dim.view, &r).centre()?;
-    let shape = crate::workspaces::drawing::dims::shape(e.document(), &r, centre, dim);
+    let shape = skraft_model::drawing::dims::shape(e.document(), &r, centre, dim);
     if shape.unseen {
         return None;
     }

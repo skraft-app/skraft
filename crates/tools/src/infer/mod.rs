@@ -83,6 +83,12 @@ fn axis_name(k: usize) -> String {
     }
 }
 
+/// The tooltip of two things crossing: `first` starts it, `second` follows, each language
+/// writing them its way.
+fn crossing_label(first: String, second: String) -> String {
+    t!("infer.crossing", first = first, second = second)
+}
+
 impl LineKind {
     /// A line of the scene itself — a guide, an axis as drawn —, not one a tool's point
     /// gives: it is drawn depth-tested (not inferred where hidden), and it is an edge to refer
@@ -91,18 +97,39 @@ impl LineKind {
         matches!(self, LineKind::Guide | LineKind::ModelAxis(_) | LineKind::Tool)
     }
 
-    /// The line's name inside a crossing.
-    fn name(self) -> String {
+    /// The line's name starting a crossing.
+    fn first_name(self) -> String {
         match self {
-            LineKind::Axis(k) => t!("infer.line.axis", axis = axis_name(k)),
-            LineKind::TrackedAxis(k) => t!("infer.line.tracked_axis", axis = axis_name(k)),
-            LineKind::Parallel => t!("infer.line.parallel"),
-            LineKind::Perpendicular => t!("infer.line.perpendicular"),
-            LineKind::Tangent => t!("infer.line.tangent"),
-            LineKind::Radial => t!("infer.line.radial"),
-            LineKind::Guide => t!("infer.line.guide"),
-            LineKind::ModelAxis(k) => t!("infer.line.axis", axis = axis_name(k)),
-            LineKind::Tool => t!("infer.line.tool"),
+            LineKind::Axis(k) | LineKind::ModelAxis(k) => match k {
+                0 => t!("infer.first.line.axis.red"),
+                1 => t!("infer.first.line.axis.green"),
+                _ => t!("infer.first.line.axis.blue"),
+            },
+            LineKind::TrackedAxis(k) => match k {
+                0 => t!("infer.first.line.tracked_axis.red"),
+                1 => t!("infer.first.line.tracked_axis.green"),
+                _ => t!("infer.first.line.tracked_axis.blue"),
+            },
+            LineKind::Parallel => t!("infer.first.line.parallel"),
+            LineKind::Perpendicular => t!("infer.first.line.perpendicular"),
+            LineKind::Tangent => t!("infer.first.line.tangent"),
+            LineKind::Radial => t!("infer.first.line.radial"),
+            LineKind::Guide => t!("infer.first.line.guide"),
+            LineKind::Tool => t!("infer.first.line.tool"),
+        }
+    }
+
+    /// The line's name after a crossing's first.
+    fn second_name(self) -> String {
+        match self {
+            LineKind::Axis(k) | LineKind::ModelAxis(k) => t!("infer.second.line.axis", axis = axis_name(k)),
+            LineKind::TrackedAxis(k) => t!("infer.second.line.tracked_axis", axis = axis_name(k)),
+            LineKind::Parallel => t!("infer.second.line.parallel"),
+            LineKind::Perpendicular => t!("infer.second.line.perpendicular"),
+            LineKind::Tangent => t!("infer.second.line.tangent"),
+            LineKind::Radial => t!("infer.second.line.radial"),
+            LineKind::Guide => t!("infer.second.line.guide"),
+            LineKind::Tool => t!("infer.second.line.tool"),
         }
     }
 
@@ -259,18 +286,14 @@ impl InferKind {
             InferKind::BoxCorner => t!("infer.box_corner"),
             InferKind::Center => t!("infer.center"),
             InferKind::Origin => t!("infer.origin"),
-            InferKind::OnEdgeAndLine(l) => format!("{} × {}", t!("infer.edge"), l.name()),
-            InferKind::OnTwoLines(a, b) => {
-                let s = format!("{} × {}", a.name(), b.name());
-                let mut c = s.chars();
-                c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
-            }
-            InferKind::OnGuideAndLine(l) => format!("{} × {}", t!("infer.guide"), l.name()),
-            InferKind::OnGuideAndEdge => format!("{} × {}", t!("infer.guide"), t!("infer.edge").to_lowercase()),
-            InferKind::OnTwoGuides => format!("{} × {}", t!("infer.guide"), t!("infer.line.guide")),
-            InferKind::OnTwoEdges => format!("{} × {}", t!("infer.edge"), t!("infer.edge").to_lowercase()),
-            InferKind::OnEdgeAndFace => format!("{} × {}", t!("infer.edge"), t!("infer.face").to_lowercase()),
-            InferKind::OnFaceAndLine(l) => format!("{} × {}", t!("infer.face"), l.name()),
+            InferKind::OnEdgeAndLine(l) => crossing_label(t!("infer.first.edge"), l.second_name()),
+            InferKind::OnTwoLines(a, b) => crossing_label(a.first_name(), b.second_name()),
+            InferKind::OnGuideAndLine(l) => crossing_label(t!("infer.first.guide"), l.second_name()),
+            InferKind::OnGuideAndEdge => crossing_label(t!("infer.first.guide"), t!("infer.second.edge")),
+            InferKind::OnTwoGuides => crossing_label(t!("infer.first.guide"), LineKind::Guide.second_name()),
+            InferKind::OnTwoEdges => crossing_label(t!("infer.first.edge"), t!("infer.second.edge")),
+            InferKind::OnEdgeAndFace => crossing_label(t!("infer.first.edge"), t!("infer.second.face")),
+            InferKind::OnFaceAndLine(l) => crossing_label(t!("infer.first.face"), l.second_name()),
             InferKind::OnLine(l) => l.on_label(),
             InferKind::OnGuide => t!("infer.on_guide"),
             InferKind::OnEdge => t!("infer.on_edge"),
@@ -537,16 +560,7 @@ fn on_face_and_line(p: DVec3, l: &Line, hit: Option<Hit>) -> Inference {
 /// Can the bounds `b` (world) hold a feature within the aperture of the ray?
 fn near_ray(camera: &Camera, size: DVec2, ray: &Ray, (lo, hi): (DVec3, DVec3)) -> bool {
     // A pixel's size grows with depth: take it at the farthest corner.
-    let wpp = (0..8)
-        .map(|i| {
-            let c = DVec3::new(
-                if i & 1 == 0 { lo.x } else { hi.x },
-                if i & 2 == 0 { lo.y } else { hi.y },
-                if i & 4 == 0 { lo.z } else { hi.z },
-            );
-            camera.world_per_pixel(size, c)
-        })
-        .fold(0.0, f64::max);
+    let wpp = skraft_kernel::box_corners(lo, hi).into_iter().map(|c| camera.world_per_pixel(size, c)).fold(0.0, f64::max);
     let pad = DVec3::splat(wpp * APERTURE_PX * 1.5);
     ray_box(ray.origin, ray.dir, (lo - pad, hi + pad), ray.t_min)
 }

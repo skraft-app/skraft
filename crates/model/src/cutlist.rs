@@ -295,7 +295,7 @@ pub fn groups(doc: &Document, rows: Vec<Row>, tolerance: f64) -> Vec<Group> {
         // An off-standard dimension at the precision shown: 17.02 and 16.98 one group.
         let same = |a: &GroupKind| match (a, &kind) {
             (GroupKind::Material { material: m, dim: d, fit: f, .. }, GroupKind::Material { material: n, dim: e, fit: g, .. }) => {
-                m == n && f == g && same_dim(*d, *e, tolerance)
+                m == n && f == g && d.close(e, tolerance)
             }
             (a, b) => a == b,
         };
@@ -328,15 +328,6 @@ fn category_of(spec: Option<&Spec>, article: bool) -> (Category, Option<[f64; 2]
         Some(Spec::Material { kind: MaterialSpec::Sheet { allowances: a, .. }, .. }) => (Category::Sheet, given(a.length, a.width)),
         Some(Spec::Material { kind: MaterialSpec::Profile { allowance, .. }, .. }) => (Category::Profile, given(*allowance, 0.0)),
         _ => (Category::Generic, None),
-    }
-}
-
-fn same_dim(a: StdDim, b: StdDim, tolerance: f64) -> bool {
-    match (a, b) {
-        (StdDim::None, StdDim::None) => true,
-        (StdDim::Thickness(x), StdDim::Thickness(y)) => (x - y).abs() <= tolerance,
-        (StdDim::Section([a, b]), StdDim::Section([c, d])) => (a - c).abs() <= tolerance && (b - d).abs() <= tolerance,
-        _ => false,
     }
 }
 
@@ -423,12 +414,8 @@ fn module_bounds(doc: &Document, module: Id, bounds: impl Fn(&Arc<Solid>) -> Opt
     let (mut lo, mut hi) = (DVec3::INFINITY, DVec3::NEG_INFINITY);
     for pp in doc.parts_below(module) {
         let (a, b) = bounds(&pp.shape)?;
-        for k in 0..8 {
-            let corner =
-                DVec3::new(if k & 1 == 0 { a.x } else { b.x }, if k & 2 == 0 { a.y } else { b.y }, if k & 4 == 0 { a.z } else { b.z });
-            let p = pp.transform.transform_point3(corner);
-            (lo, hi) = (lo.min(p), hi.max(p));
-        }
+        let (a, b) = skraft_kernel::placed_bounds(&pp.transform, a, b);
+        (lo, hi) = (lo.min(a), hi.max(b));
     }
     Some(if lo.x.is_finite() { (lo, hi) } else { (DVec3::ZERO, DVec3::ZERO) })
 }
