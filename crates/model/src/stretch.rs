@@ -75,6 +75,21 @@ pub(crate) fn relative(s: &Stretch, m: f64) -> Stretch {
     Stretch::new(s.axis(), s.cuts().to_vec(), s.moves().iter().map(|x| x - m).collect()).unwrap_or_else(|_| s.clone())
 }
 
+/// What the stretch `s` does to something up to a move along its axis (docs/model/twins.md):
+/// `pieces` adds the move of each of its pieces under `s` turned the canonical way; the numbers
+/// keying the change — that axis, each move less the first, to a millionth —, the axis, and the
+/// first move. A component's, a part's bodies' and a generator's source's changes are keyed so.
+pub(crate) fn change_numbers(s: &Stretch, pieces: impl FnOnce(&Stretch, &mut Vec<f64>)) -> (Vec<i64>, DVec3, f64) {
+    let s = &s.canonical();
+    let mut moves = Vec::new();
+    pieces(s, &mut moves);
+    let first = moves.first().copied().unwrap_or(0.0);
+    let round = |x: f64| (x * 1e6).round() as i64;
+    let axis = s.axis();
+    let numbers = [axis.x, axis.y, axis.z].into_iter().chain(moves.iter().map(|m| m - first)).map(round).collect();
+    (numbers, axis, first)
+}
+
 /// The move of the anchor of something spanning `lo..=hi` along `s`'s axis, `0` its origin:
 /// the move of the section holding the end nearest the origin (OCL's `section_def` of a split
 /// container). The origin follows it.
@@ -399,14 +414,7 @@ impl Document {
     /// and the first piece's move along it: what the stretch adds to the key's own — a move
     /// along that axis.
     fn signature(&self, c: Id, s: &Stretch, depth: usize) -> (Key, DVec3, f64) {
-        // Along the axis pointing the canonical way: the same stretch, turned over.
-        let s = &s.canonical();
-        let mut moves = Vec::new();
-        self.piece_moves(c, s, &mut moves, depth);
-        let first = moves.first().copied().unwrap_or(0.0);
-        let round = |x: f64| (x * 1e6).round() as i64;
-        let axis = s.axis();
-        let numbers = [axis.x, axis.y, axis.z].into_iter().chain(moves.iter().map(|m| m - first)).map(round).collect();
+        let (numbers, axis, first) = change_numbers(s, |s, out| self.piece_moves(c, s, out, depth));
         (Key { component: c, numbers }, axis, first)
     }
 
@@ -419,12 +427,7 @@ impl Document {
             return;
         }
         match &component.kind {
-            ComponentKind::Part(p) => {
-                // A linked body is its source's: never stretched (docs/model/bodies.md#links).
-                for b in p.bodies.iter().filter(|b| !p.def_of(b).source.follows()) {
-                    out.extend(s.in_frame(&b.placement).piece_moves(p.solid_of(b)));
-                }
-            }
+            ComponentKind::Part(p) => p.piece_moves(s, out),
             ComponentKind::Module(a) => {
                 // Each as the plan finds it ([`Document::reach`]), along the canonical axis.
                 for o in a.occurrences() {
@@ -681,8 +684,8 @@ pub struct DefChange {
     pub def: Id,
     pub local: Stretch,
     pub bodies: Vec<Id>,
-    /// Of its bodies, those the change also shifts along its axis: their new placements
-    /// ([`Stretch::reach`]).
+    /// Of its bodies, those the change also moves along its axis — their first piece moving
+    /// further than the first body's ([`change_numbers`]): their new placements.
     pub placed: Vec<(Id, DAffine3)>,
     pub in_place: bool,
 }
@@ -695,6 +698,15 @@ impl DefChange {
 }
 
 impl crate::Part {
+    /// Adds to `out` what the stretch `s` (in the part's axes) does to each piece of its bodies,
+    /// as moves along its axis ([`Stretch::piece_moves`]).
+    pub(crate) fn piece_moves(&self, s: &Stretch, out: &mut Vec<f64>) {
+        // A linked body is its source's: never stretched (docs/model/bodies.md#links).
+        for b in self.bodies.iter().filter(|b| !self.def_of(b).source.follows()) {
+            out.extend(s.in_frame(&b.placement).piece_moves(self.solid_of(b)));
+        }
+    }
+
     /// How `stretch` (in the part's axes) splits the bodies `ids` (all: `None`): a body lying
     /// in one section is moved; one across a cutter changes its definition, the stretch taken
     /// in its own axes. Bodies of one definition stretched alike share the change; the one most
@@ -753,7 +765,8 @@ impl crate::Part {
 pub(crate) fn bodies_stretch(defs: &[crate::BodyDef], bodies: &[crate::Body], ids: Option<&[Id]>, stretch: &Stretch) -> BodyStretch {
     let solid_of = |b: &crate::Body| defs.iter().find(|d| d.id == b.def).map(|d| d.solid.clone());
     let mut out = BodyStretch::default();
-    let mut keys: Vec<Vec<i64>> = Vec::new();
+    // Per change, its key and the first piece's move of the body it was made for.
+    let mut keys: Vec<(Vec<i64>, f64)> = Vec::new();
     let mut kept: FastSet<Id> = FastSet::default();
     for b in bodies.iter().filter(|b| ids.is_none_or(|ids| ids.contains(&b.id))) {
         // A linked body is its source's: never stretched (docs/model/bodies.md#links).
@@ -768,27 +781,22 @@ pub(crate) fn bodies_stretch(defs: &[crate::BodyDef], bodies: &[crate::Body], id
             kept.insert(b.def);
             continue;
         }
-        let Some((lo, hi)) = extent else { continue };
-        // What the stretch does to it, up to a shift and to the way the axis points: a copy
-        // turned half round, or further along the axis widened alike by a cutter of its own,
-        // takes the same change, shifted (docs/model/twins.md).
-        let (reach, shift) = local.reach(lo, hi);
-        let placed = (shift != 0.0).then(|| (b.id, b.placement * DAffine3::from_translation(reach.axis() * shift)));
-        let k = reach.key();
-        match out.changes.iter().zip(&keys).position(|(c, ck)| c.def == b.def && *ck == k) {
+        // What the stretch does to its pieces, up to a move along the axis turned the canonical
+        // way, as a component's change: a copy turned half round, or further along widened
+        // alike by a cutter of its own, takes the same change, moved by how far its first
+        // piece moves past the first body's (docs/model/twins.md).
+        let (k, axis, first) = change_numbers(&local, |s, out| out.extend(s.piece_moves(&solid)));
+        match out.changes.iter().zip(&keys).position(|(c, (ck, _))| c.def == b.def && *ck == k) {
             Some(i) => {
                 out.changes[i].bodies.push(b.id);
-                out.changes[i].placed.extend(placed);
+                let by = first - keys[i].1;
+                if by.abs() > 1e-12 {
+                    out.changes[i].placed.push((b.id, b.placement * DAffine3::from_translation(axis * by)));
+                }
             }
             None => {
-                out.changes.push(DefChange {
-                    def: b.def,
-                    local: reach,
-                    bodies: vec![b.id],
-                    placed: placed.into_iter().collect(),
-                    in_place: false,
-                });
-                keys.push(k);
+                out.changes.push(DefChange { def: b.def, local, bodies: vec![b.id], placed: Vec::new(), in_place: false });
+                keys.push((k, first));
             }
         }
     }

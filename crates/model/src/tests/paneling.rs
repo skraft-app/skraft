@@ -826,6 +826,42 @@ fn a_paneling_copy_stretched_alone_gets_its_own_generator() {
     assert_ne!(d.module_generator(module(o)), d.module_generator(module(o2)));
 }
 
+/// Two copies of a paneled carcass side by side, each widened by a cutter of its own: one
+/// change of their source, the second only pushed along by the first's widening — one
+/// generator still, both carcasses 100 wider, the second 100 further (docs/model/twins.md).
+#[test]
+fn paneled_copies_widened_alike_by_two_cutters_share_their_generator() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let p = open_carcass(&h, part);
+    panel(&mut h, o, p).unwrap();
+    let root = h.document().root();
+    let t = DAffine3::from_translation(DVec3::X * 1000.0);
+    let o2 = h.apply(Operation::Duplicate { context: root, entities: vec![o], transform: t }).unwrap().created[0];
+    h.apply(Operation::Stretch {
+        context: Vec::new(),
+        occurrences: vec![o, o2],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::X,
+        cuts: vec![300.0, 1300.0],
+        moves: vec![0.0, 100.0, 200.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    let span = |occ: Id| {
+        let boxes = panels(&h, occ);
+        let lo = boxes.iter().map(|(_, b)| b.0.x).fold(f64::MAX, f64::min);
+        let hi = boxes.iter().map(|(_, b)| b.1.x).fold(f64::MIN, f64::max);
+        (lo, hi)
+    };
+    let (a, b) = (span(o), span(o2));
+    assert!((a.0 - 0.0).abs() < 1e-6 && (a.1 - 700.0).abs() < 1e-6, "{a:?}");
+    assert!((b.0 - 1100.0).abs() < 1e-6 && (b.1 - 1800.0).abs() < 1e-6, "{b:?}");
+    assert_eq!(h.document().generators().len(), 1, "one generator still");
+}
+
 /// The world box of the body `body` of the part `path` leads to.
 fn body_box(h: &History, path: &EntityPath, body: Id) -> (DVec3, DVec3) {
     let d = h.document();
