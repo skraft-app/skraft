@@ -295,7 +295,7 @@ pub fn groups(doc: &Document, rows: Vec<Row>, tolerance: f64) -> Vec<Group> {
         // An off-standard dimension at the precision shown: 17.02 and 16.98 one group.
         let same = |a: &GroupKind| match (a, &kind) {
             (GroupKind::Material { material: m, dim: d, fit: f, .. }, GroupKind::Material { material: n, dim: e, fit: g, .. }) => {
-                m == n && f == g && same_dim(*d, *e, tolerance)
+                m == n && f == g && d.close(e, tolerance)
             }
             (a, b) => a == b,
         };
@@ -328,15 +328,6 @@ fn category_of(spec: Option<&Spec>, article: bool) -> (Category, Option<[f64; 2]
         Some(Spec::Material { kind: MaterialSpec::Sheet { allowances: a, .. }, .. }) => (Category::Sheet, given(a.length, a.width)),
         Some(Spec::Material { kind: MaterialSpec::Profile { allowance, .. }, .. }) => (Category::Profile, given(*allowance, 0.0)),
         _ => (Category::Generic, None),
-    }
-}
-
-fn same_dim(a: StdDim, b: StdDim, tolerance: f64) -> bool {
-    match (a, b) {
-        (StdDim::None, StdDim::None) => true,
-        (StdDim::Thickness(x), StdDim::Thickness(y)) => (x - y).abs() <= tolerance,
-        (StdDim::Section([a, b]), StdDim::Section([c, d])) => (a - c).abs() <= tolerance && (b - d).abs() <= tolerance,
-        _ => false,
     }
 }
 

@@ -579,6 +579,19 @@ pub enum StdDim {
     Section([f64; 2]),
 }
 
+impl StdDim {
+    /// Is it `other`, each measure `tol` near at most (mm)?
+    pub fn close(&self, other: &StdDim, tol: f64) -> bool {
+        let near = |x: f64, y: f64| (x - y).abs() <= tol;
+        match (*self, *other) {
+            (StdDim::None, StdDim::None) => true,
+            (StdDim::Thickness(x), StdDim::Thickness(y)) => near(x, y),
+            (StdDim::Section([a, b]), StdDim::Section([c, d])) => near(a, c) && near(b, d),
+            _ => false,
+        }
+    }
+}
+
 /// How a part's dimension fits its material's standards.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Fit {

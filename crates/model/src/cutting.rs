@@ -229,6 +229,9 @@ impl CuttingSettings {
     }
 }
 
+/// How near a group's dimension its settings are kept for (mm): the same dimension.
+const SAME_DIM: f64 = 1e-6;
+
 /// A group's settings in the document: its material and standard dimension.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GroupCutting {
@@ -237,25 +240,15 @@ pub struct GroupCutting {
     pub settings: CuttingSettings,
 }
 
-fn same(a: StdDim, b: StdDim) -> bool {
-    let close = |x: f64, y: f64| (x - y).abs() < 1e-6;
-    match (a, b) {
-        (StdDim::None, StdDim::None) => true,
-        (StdDim::Thickness(x), StdDim::Thickness(y)) => close(x, y),
-        (StdDim::Section([a, b]), StdDim::Section([c, d])) => close(a, c) && close(b, d),
-        _ => false,
-    }
-}
-
 impl Document {
     /// The diagram settings of the group of `material` at `dim`, when set.
     pub fn cutting(&self, material: Id, dim: StdDim) -> Option<&CuttingSettings> {
-        self.cutting.iter().find(|c| c.material == material && same(c.dim, dim)).map(|c| &c.settings)
+        self.cutting.iter().find(|c| c.material == material && c.dim.close(&dim, SAME_DIM)).map(|c| &c.settings)
     }
 
     /// Sets them, or takes them off (`None`).
     pub(crate) fn set_cutting(&mut self, material: Id, dim: StdDim, settings: Option<CuttingSettings>) {
-        self.cutting.retain(|c| !(c.material == material && same(c.dim, dim)));
+        self.cutting.retain(|c| !(c.material == material && c.dim.close(&dim, SAME_DIM)));
         if let Some(settings) = settings {
             self.cutting.push(GroupCutting { material, dim, settings });
         }
