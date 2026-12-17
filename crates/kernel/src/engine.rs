@@ -431,7 +431,7 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
         let done = match task {
             Task::Primitive { primitive, placement } => {
                 let mut s = primitive.build()?;
-                if !placement.abs_diff_eq(DAffine3::IDENTITY, 1e-12) {
+                if !is_identity(placement) {
                     s = s.transformed(placement)?;
                 }
                 solid(s)
@@ -560,9 +560,7 @@ const BASE: usize = usize::MAX;
 /// `solid` read into the kernel `k`, moved by `t` unless it is the identity.
 fn placed_in(k: &mut Kernel, solid: &Solid, t: &DAffine3, call: &str) -> Result<solidcore::Brep> {
     let mut b = to_kernel(k, &solid.record, call)?;
-    if !t.abs_diff_eq(DAffine3::IDENTITY, 1e-12) {
-        solidcore::topology::brep::mirror::transform_matrix(k, &mut b, &row_major(t), false).map_err(|e| kernel_err(call, e))?;
-    }
+    move_body(k, &mut b, t, call)?;
     Ok(b)
 }
 
@@ -728,7 +726,7 @@ fn recipe_stepwise(
     intersects: &[(&Solid, DAffine3)],
     empty: &[u32],
 ) -> Result<(Solid, Vec<u32>)> {
-    let placed = |s: &Solid, t: &DAffine3| if t.abs_diff_eq(DAffine3::IDENTITY, 1e-12) { Ok(s.clone()) } else { s.transformed(t) };
+    let placed = |s: &Solid, t: &DAffine3| if is_identity(t) { Ok(s.clone()) } else { s.transformed(t) };
     let mut failed = empty.to_vec();
     let mut shape: Option<Solid> = None;
     for (k, (s, t)) in positives.iter().enumerate() {
@@ -1096,6 +1094,19 @@ fn p3(v: DVec3) -> solidcore::Point3 {
 pub(crate) fn row_major(t: &DAffine3) -> [[f64; 4]; 4] {
     let (x, y, z, w) = (t.matrix3.x_axis, t.matrix3.y_axis, t.matrix3.z_axis, t.translation);
     [[x.x, x.y, x.z, 0.0], [y.x, y.y, y.z, 0.0], [z.x, z.y, z.z, 0.0], [w.x, w.y, w.z, 1.0]]
+}
+
+/// Whether a placement leaves a body where it is (to 10⁻¹²): no move to ask the kernel for.
+pub(crate) fn is_identity(t: &DAffine3) -> bool {
+    t.abs_diff_eq(DAffine3::IDENTITY, 1e-12)
+}
+
+/// The body `b` of the session `k` moved by `t`, unless `t` is the identity.
+pub(crate) fn move_body(k: &mut Kernel, b: &mut solidcore::Brep, t: &DAffine3, call: &str) -> Result<()> {
+    if !is_identity(t) {
+        solidcore::topology::brep::mirror::transform_matrix(k, b, &row_major(t), false).map_err(|e| kernel_err(call, e))?;
+    }
+    Ok(())
 }
 
 pub(crate) fn kernel_err(call: &str, e: solidcore::SolidError) -> Error {

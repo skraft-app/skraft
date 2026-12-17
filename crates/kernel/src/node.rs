@@ -14,7 +14,7 @@ use solidcore::topology::brep::p1::num_faces;
 use solidcore::{Brep, EntityRef, Kernel};
 use solidcore_record::brep::{Brep as Record, Loop};
 
-use crate::engine::{guarded, kernel, kernel_err, row_major, to_record_ordered};
+use crate::engine::{guarded, kernel, kernel_err, move_body, to_record_ordered};
 use crate::names::{
     Blend, BlendOp, EdgeName, FaceMap, FaceName, FaceTag, InputNames, NodeEdges, NodeOp, NodeRefusal, TaperOp, TreeBody, TreeNode,
     leaf_names, under,
@@ -188,9 +188,8 @@ fn group(k: &mut Kernel, children: &[TreeBody], path: &[u64], cx: &mut Session) 
             }
             continue;
         };
-        if !c.placement.abs_diff_eq(DAffine3::IDENTITY, 1e-12) && !matches!(c.node, TreeNode::Base { .. }) {
-            solidcore::topology::brep::mirror::transform_matrix(k, &mut body, &row_major(&c.placement), false)
-                .map_err(|e| kernel_err(call, e))?;
+        if !matches!(c.node, TreeNode::Base { .. }) {
+            move_body(k, &mut body, &c.placement, call)?;
         }
         let adds = !c.negative && !c.intersect;
         shape = Some(match (shape.take(), adds) {
@@ -248,9 +247,7 @@ fn tagged(k: &mut Kernel, s: &Solid, path: &[u64], names: &InputNames, call: &st
 /// [`tagged`], then placed by `t`: a recipe's input (`engine::recipe_session`).
 pub(crate) fn tagged_placed(k: &mut Kernel, s: &Solid, t: &DAffine3, path: &[u64], names: &InputNames, call: &str) -> Result<Brep> {
     let mut b = tagged(k, s, path, names, call)?.ok_or_else(|| Error::Convert { call: call.into(), message: "an empty input".into() })?;
-    if !t.abs_diff_eq(DAffine3::IDENTITY, 1e-12) {
-        solidcore::topology::brep::mirror::transform_matrix(k, &mut b, &row_major(t), false).map_err(|e| kernel_err(call, e))?;
-    }
+    move_body(k, &mut b, t, call)?;
     Ok(b)
 }
 
