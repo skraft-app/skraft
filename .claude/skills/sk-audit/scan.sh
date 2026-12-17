@@ -94,14 +94,19 @@ if command -v jscpd >/dev/null; then
     --ignore '**/target/**' crates apps >/dev/null 2>&1 || true
   if [ -f "$out/jscpd/jscpd-report.json" ]; then
     python3 - "$out/jscpd/jscpd-report.json" "$out/scope.txt" <<'PY' | tee "$out/copies.txt"
-import json, sys
+import json, os, sys
 scope = set(open(sys.argv[2]).read().split())
 dups = json.load(open(sys.argv[1])).get("duplicates", [])
+# jscpd names a file from below the roots it was given (`tools/src/…`): back to the
+# repository's path.
+def path(name):
+    return next((f"{root}/{name}" for root in ("crates", "apps") if os.path.exists(f"{root}/{name}")), name)
 rows = []
 for d in dups:
     a, b = d["firstFile"], d["secondFile"]
-    if a["name"] in scope or b["name"] in scope:
-        rows.append((d["lines"], f'{a["name"]}:{a["start"]}-{a["end"]} = {b["name"]}:{b["start"]}-{b["end"]}'))
+    pa, pb = path(a["name"]), path(b["name"])
+    if pa in scope or pb in scope:
+        rows.append((d["lines"], f'{pa}:{a["start"]}-{a["end"]} = {pb}:{b["start"]}-{b["end"]}'))
 for lines, row in sorted(rows, reverse=True)[:40]:
     print(f"{lines:4} lines  {row}")
 print(f"({len(rows)} copies touching the scope)")
