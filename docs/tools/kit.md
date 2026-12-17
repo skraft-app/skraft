@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/pick.rs, crates/tools/src/tools/parts_picked.rs, crates/tools/src/tools/handle.rs, crates/tools/src/tools/copying.rs, crates/tools/src/tools/box_grips.rs, crates/tools/src/tools/cut_plane.rs, crates/tools/src/tools/generator.rs, crates/tools/src/tools/scope.rs, crates/tools/src/tools/face.rs, crates/tools/src/tools/body_ghost.rs, crates/tools/src/tools/blend.rs, crates/tools/src/tools/profile.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
+code: [crates/tools/src/tools/pick.rs, crates/tools/src/tools/parts_picked.rs, crates/tools/src/tools/handle.rs, crates/tools/src/tools/copying.rs, crates/tools/src/tools/box_grips.rs, crates/tools/src/tools/cut_plane.rs, crates/tools/src/tools/generator.rs, crates/tools/src/tools/scope.rs, crates/tools/src/tools/face.rs, crates/tools/src/tools/body_ghost.rs, crates/tools/src/tools/blend.rs, crates/tools/src/tools/node_tool.rs, crates/tools/src/tools/profile.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
 ---
 
 # The tools' kit
@@ -66,6 +66,15 @@ Prism's fillet grips, until they were shared).
   ([Bodies](../model/bodies.md#the-interface-of-bodies)).
 - **`BlendPreview`** (`blend.rs`): a round's or a chamfer's preview computed by the kernel and
   what it is drawn instead of — the Taper's too ([Rounds](rounds.md), [Tapers](taper.md)).
+
+## Body nodes
+
+- **`node_tool.rs`**: what the tools making a body node share — « Arrondir », « Chanfreiner »,
+  « Effiler » ([Rounds](rounds.md), [Tapers](taper.md)): what they pick on (`keeps`: a body of
+  the open part, else a closed part's shape), the linked bodies they leave (`linked`), the node
+  open they edit again (`open_node`, its operation read by the tool), their preview's result and
+  refusal (`previewed`), and Enter applying then closing the node (`validated`, a node dissolved
+  closed first).
 
 ## Profile grips
 
