@@ -33,7 +33,7 @@ once (through every occurrence above). Then, for each component:
   canonical way, from the first piece's move (`stretch::change_numbers`): a copy turned half
   round or mirrored stretched alike, or one further along widened alike by a cutter of its own,
   takes the same change, moved by how far its first piece moves past the first one's. A
-  component's and a part's bodies' changes are keyed so
+  component's, a part's bodies' and a generator's source's changes are keyed so
   ([What a component becomes](../tools/stretch.md#what-a-component-becomes)).
 - **A generator** (`GeneratorKind::twin_key`): its parameters in the part's axes. Slice's, its
   planes and the slabs kept, its normal turned the canonical way (its first component not

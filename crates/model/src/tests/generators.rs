@@ -417,6 +417,51 @@ fn a_stretch_reaching_parts_made_stretches_their_source() {
     assert!(close(l[0], 550.0) && close(l[1], 550.0), "{l:?}");
 }
 
+/// Two sets of a board's slabs side by side, each widened by a cutter of its own in its
+/// second slab: one change of their source, the second set only pushed along by the first's
+/// widening — one generator still, the second set's slabs moved by it (docs/model/twins.md).
+#[test]
+fn slabs_side_by_side_widened_alike_by_two_cutters_share_their_generator() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
+    let root = h.document().root();
+    let t = DAffine3::from_translation(DVec3::X * 2000.0);
+    let o2 = h.apply(Operation::Duplicate { context: root, entities: vec![o], transform: t }).unwrap().created[0];
+    // Both sets of slabs placed at the root, beside each other.
+    h.apply(Operation::Ungroup { context: root, occurrence: o }).unwrap();
+    h.apply(Operation::Ungroup { context: root, occurrence: o2 }).unwrap();
+    let slabs: Vec<Id> = h.document().module(root).unwrap().occurrences().iter().map(|x| x.id).collect();
+    assert_eq!(slabs.len(), 4);
+    h.apply(Operation::Stretch {
+        context: Vec::new(),
+        occurrences: slabs.clone(),
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::X,
+        cuts: vec![600.0, 2600.0],
+        moves: vec![0.0, 100.0, 200.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    let d = h.document();
+    let mut spans: Vec<(f64, f64)> = d
+        .module(root)
+        .unwrap()
+        .occurrences()
+        .iter()
+        .map(|x| {
+            let (lo, hi) = d.part(x.component).unwrap().shape().vertex_bounds().unwrap();
+            let (a, b) = (x.transform.transform_point3(lo).x, x.transform.transform_point3(hi).x);
+            (a.min(b), a.max(b))
+        })
+        .collect();
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let want = [(0.0, 300.0), (300.0, 1100.0), (2100.0, 2400.0), (2400.0, 3200.0)];
+    assert!(spans.iter().zip(want).all(|(a, b)| close(a.0, b.0) && close(a.1, b.1)), "{spans:?}");
+    assert_eq!(d.generators().len(), 1, "one generator still");
+}
+
 #[test]
 fn ungrouping_the_module_keeps_the_generator() {
     let mut h = History::new(Document::new());

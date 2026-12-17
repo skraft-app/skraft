@@ -233,7 +233,11 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   the module would move its panels twice; and a part placed away from its source (copies of a
   trimmed leg) passed by would stay behind its section.
 - **One source per change, as a component's**: the images taking the same change of the
-  source (the same stretch in its axes, the axis taken the canonical way) share one; where
+  source (what the stretch does to its pieces, up to a move: [Twins](twins.md#what-makes-two-changes-the-same))
+  share one, stretched relative to its anchor as a component is, each image's parts moved by
+  its anchor's move and by how far its first piece moves past the first image's (two sets of
+  slabs side by side, each widened by a cutter of its own: one source; a source moved within
+  its axes would leave its planes behind); where
   each change goes is the rule of [Twins](twins.md), at the generator: under « all
   occurrences » the change most images take is made in place, the others on copies of the
   generator — every change on a copy when an image is only moved, which keeps the source as

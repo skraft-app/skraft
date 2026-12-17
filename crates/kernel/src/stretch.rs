@@ -165,14 +165,6 @@ impl Stretch {
         Stretch { axis: -self.axis, cuts, moves }
     }
 
-    /// What tells this stretch apart: its canonical form ([`Stretch::canonical`]), its axis, cuts
-    /// and moves to a millionth. Two stretches with one key deform a solid alike.
-    pub fn key(&self) -> Vec<i64> {
-        let s = self.canonical();
-        let round = |x: f64| (x * 1e6).round() as i64;
-        [s.axis.x, s.axis.y, s.axis.z].into_iter().chain(s.cuts.iter().copied()).chain(s.moves.iter().copied()).map(round).collect()
-    }
-
     /// The section of a position along the axis: one on a cutter is in the section below it.
     pub fn section(&self, x: f64) -> usize {
         self.cuts.iter().take_while(|&&c| x > c + EPS).count()
