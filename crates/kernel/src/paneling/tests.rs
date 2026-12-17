@@ -1244,8 +1244,9 @@ fn a_pie_s_thin_top_builds_in_any_order() {
 
 /// Timings of the jobs generators send (ignored; run with `cargo nextest run --workspace
 /// bench_generator_jobs --run-ignored only --no-capture`): a paneling's panels, one task each,
-/// the keys before as candidates (« Réutiliser les pièces »); a slicing's slabs, each compared
-/// with those before (docs/model/generators.md#recomputing).
+/// the keys before as candidates (« Réutiliser les pièces »), built or only told of
+/// ([`Task::PanelMade`], the best of three runs each); a slicing's slabs, each compared with
+/// those before (docs/model/generators.md#recomputing).
 #[cfg(feature = "engine")]
 #[test]
 #[ignore]
@@ -1257,6 +1258,15 @@ fn bench_generator_jobs() {
     use crate::profile::Corner;
     use crate::{Bound, Job, SlabNames, Task};
     let ms = |t: Instant| t.elapsed().as_secs_f64() * 1e3;
+    let best_of_3 = |job: &Job| {
+        (0..3)
+            .map(|_| {
+                let t = Instant::now();
+                crate::run(job).expect("the panels");
+                ms(t)
+            })
+            .fold(f64::INFINITY, f64::min)
+    };
     let polygon = |n: u32, fillet: f64| -> Vec<Corner> {
         (0..n)
             .map(|k| {
@@ -1276,24 +1286,24 @@ fn bench_generator_jobs() {
         let (mesh, records) = solid.panel_mesh().expect("a source");
         let order: Vec<_> =
             (0..mesh.faces.len()).filter(|&f| !mesh.is_facet(f)).filter_map(|f| tags[records[f] as usize].first().cloned()).collect();
-        let tasks = (0..order.len())
-            .map(|k| {
-                let panel = PanelTask {
-                    faces: order.clone(),
-                    thickness: -18.0,
-                    joint: Joint::Flat,
-                    joints: Vec::new(),
-                    key: order[k].clone(),
-                    candidates: order[..k].to_vec(),
-                    mirrored: true,
-                };
-                Task::Panel { solid: 0, names: SlabNames::Given(names.clone()), panel: Box::new(panel) }
+        let panels = (0..order.len()).map(|k| {
+            Box::new(PanelTask {
+                faces: order.clone(),
+                thickness: -18.0,
+                joint: Joint::Flat,
+                joints: Vec::new(),
+                key: order[k].clone(),
+                candidates: order[..k].to_vec(),
+                mirrored: true,
             })
-            .collect();
-        let job = Job { inputs: vec![Arc::new(solid)], tasks };
-        let t = Instant::now();
-        crate::run(&job).expect("the panels");
-        eprintln!("panels  {name:<24} {:>3} panels  {:>8.1} ms", order.len(), ms(t));
+        });
+        let given = || SlabNames::Given(names.clone());
+        let built = panels.clone().map(|panel| Task::Panel { solid: 0, names: given(), panel }).collect();
+        let made = panels.map(|panel| Task::PanelMade { solid: 0, names: given(), panel }).collect();
+        let solid = Arc::new(solid);
+        let built = best_of_3(&Job { inputs: vec![solid.clone()], tasks: built });
+        let made = best_of_3(&Job { inputs: vec![solid], tasks: made });
+        eprintln!("panels  {name:<24} {:>3} panels  {built:>8.1} ms, made {made:>8.1} ms", order.len());
     }
     // A board sliced in n equal slabs: each slab, then each compared with those before.
     for n in [8u32, 24] {
