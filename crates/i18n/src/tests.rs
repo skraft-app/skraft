@@ -286,7 +286,7 @@ fn plurals() {
 #[test]
 fn texts_numbers_and_the_locale() {
     assert_eq!(locale(), DEFAULT_LOCALE);
-    assert_eq!(fill("%{a} et %{b}", &[("a", "1".into()), ("b", "2".into())]), "1 et 2");
+    assert_eq!(fill("%{a} et %{b}".into(), [("a", "1"), ("b", "2")].into_iter()), "1 et 2");
     assert_eq!(translate("no.such.key", &[]), "no.such.key");
     assert_eq!(locale_name("fr"), "Français");
     assert_eq!(number("-12.5"), "-12,5");
