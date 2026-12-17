@@ -102,14 +102,7 @@ pub fn open(e: &Editor, st: &mut SheetState, id: Id) -> Result<(), String> {
     let mut corners = Vec::new();
     for p in e.document().subject_parts(subject) {
         if let Some((lo, hi)) = e.scene().bounds_of(&p.shape) {
-            corners.extend((0..8).map(|i| {
-                let c = DVec3::new(
-                    if i & 1 == 0 { lo.x } else { hi.x },
-                    if i & 2 == 0 { lo.y } else { hi.y },
-                    if i & 4 == 0 { lo.z } else { hi.z },
-                );
-                p.transform.transform_point3(c)
-            }));
+            corners.extend(skraft_kernel::box_corners(lo, hi).map(|c| p.transform.transform_point3(c)));
         }
         by_part.entry(p.part).or_default().push((p.transform, p.shown()));
     }
@@ -361,16 +354,7 @@ impl ViewFramer {
                 let m = &pm.mesh;
                 for (place, _) in places {
                     if let Some((lo, hi)) = pm.bounds {
-                        let (mut a, mut z) = (DVec3::INFINITY, DVec3::NEG_INFINITY);
-                        for i in 0..8 {
-                            let c = DVec3::new(
-                                if i & 1 == 0 { lo.x } else { hi.x },
-                                if i & 2 == 0 { lo.y } else { hi.y },
-                                if i & 4 == 0 { lo.z } else { hi.z },
-                            );
-                            let c = place.transform_point3(c);
-                            (a, z) = (a.min(c), z.max(c));
-                        }
+                        let (a, z) = skraft_kernel::placed_bounds(place, lo, hi);
                         if !hits_box(o, dir, a, z) {
                             continue;
                         }

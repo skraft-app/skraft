@@ -128,8 +128,7 @@ mod engine {
             };
             if along_axes {
                 let (lo, hi) = self.bounds()?;
-                let corners = (0..8).map(|i| DVec3::new([lo.x, hi.x][i & 1], [lo.y, hi.y][(i >> 1) & 1], [lo.z, hi.z][(i >> 2) & 1]));
-                return Ok(span(&mut corners.map(|c| to.transform_point3(c))));
+                return Ok(crate::placed_bounds(&to, lo, hi));
             }
             let r = self.record();
             if self.planes().count() == r.faces.len() {

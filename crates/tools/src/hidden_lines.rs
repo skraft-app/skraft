@@ -645,13 +645,8 @@ mod tests {
 
     /// A box `lo`–`hi` as a mesh: 12 triangles (counterclockwise from outside), its 12 edges.
     fn cube(lo: DVec3, hi: DVec3) -> Arc<Mesh> {
-        let c = |i: usize| {
-            [
-                if i & 1 == 0 { lo.x } else { hi.x } as f32,
-                if i & 2 == 0 { lo.y } else { hi.y } as f32,
-                if i & 4 == 0 { lo.z } else { hi.z } as f32,
-            ]
-        };
+        let corners = skraft_kernel::box_corners(lo, hi).map(|p| p.as_vec3().to_array());
+        let c = |i: usize| corners[i];
         let positions: Vec<[f32; 3]> = (0..8).map(c).collect();
         // Faces: -z, +z, -y, +y, -x, +x, each as two triangles, outward.
         let quads: [[u32; 4]; 6] = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];

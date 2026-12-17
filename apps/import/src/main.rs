@@ -240,14 +240,7 @@ fn step(input: &std::path::Path, output: &std::path::Path) -> ExitCode {
     println!("  placed parts (world box, mm):");
     for p in doc.placed_parts().iter().take(20) {
         let Ok((lo, hi)) = p.shape.bounds() else { continue };
-        let corners = (0..8).map(|i| {
-            p.transform.transform_point3(glam::DVec3::new(
-                if i & 1 == 0 { lo.x } else { hi.x },
-                if i & 2 == 0 { lo.y } else { hi.y },
-                if i & 4 == 0 { lo.z } else { hi.z },
-            ))
-        });
-        let (wlo, whi) = corners.fold((glam::DVec3::INFINITY, glam::DVec3::NEG_INFINITY), |(a, b), c| (a.min(c), b.max(c)));
+        let (wlo, whi) = skraft_kernel::placed_bounds(&p.transform, lo, hi);
         let name = doc.component(p.part).map_or("?", |c| c.name.as_str());
         println!("    {name:<32} {:>8.1} {:>8.1} {:>8.1}  →  {:>8.1} {:>8.1} {:>8.1}", wlo.x, wlo.y, wlo.z, whi.x, whi.y, whi.z);
     }

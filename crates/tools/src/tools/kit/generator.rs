@@ -75,8 +75,7 @@ impl TakenPart {
     /// Its extent along the unit world direction `n`, from the origin.
     pub fn extent(&self, n: DVec3) -> (f64, f64) {
         let mut out = (f64::INFINITY, f64::NEG_INFINITY);
-        for i in 0..8 {
-            let c = DVec3::new([self.lo.x, self.hi.x][i & 1], [self.lo.y, self.hi.y][(i >> 1) & 1], [self.lo.z, self.hi.z][(i >> 2) & 1]);
+        for c in skraft_kernel::box_corners(self.lo, self.hi) {
             let z = self.to_world.transform_point3(c).dot(n);
             out = (out.0.min(z), out.1.max(z));
         }

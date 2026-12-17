@@ -603,14 +603,7 @@ const IN_VIEW_MARGIN_PX: f64 = 8.0;
 /// of the view: conservative, a box across a corner of the view is kept. Each test is linear in
 /// the corner, so a corner behind the eye (`w` < 0) is judged right too.
 fn in_view(clip: &DMat4, (lo, hi): (Vec3, Vec3), [mx, my]: [f64; 2]) -> bool {
-    let corners: [glam::DVec4; 8] = std::array::from_fn(|i| {
-        let p = glam::DVec3::new(
-            f64::from(if i & 1 == 0 { lo.x } else { hi.x }),
-            f64::from(if i & 2 == 0 { lo.y } else { hi.y }),
-            f64::from(if i & 4 == 0 { lo.z } else { hi.z }),
-        );
-        *clip * p.extend(1.0)
-    });
+    let corners = skraft_kernel::box_corners(lo.as_dvec3(), hi.as_dvec3()).map(|p| *clip * p.extend(1.0));
     let outside = |f: &dyn Fn(&glam::DVec4) -> bool| corners.iter().all(f);
     !(outside(&|c| c.x < -c.w * (1.0 + mx))
         || outside(&|c| c.x > c.w * (1.0 + mx))

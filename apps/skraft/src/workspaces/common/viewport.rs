@@ -1486,15 +1486,8 @@ fn content_batches(
         for pm in &dm.parts {
             let Some((lo, hi)) = pm.bounds else { continue };
             for (t, _) in places {
-                for i in 0..8 {
-                    let c = DVec3::new(
-                        if i & 1 == 0 { lo.x } else { hi.x },
-                        if i & 2 == 0 { lo.y } else { hi.y },
-                        if i & 4 == 0 { lo.z } else { hi.z },
-                    );
-                    let c = t.transform_point3(c);
-                    bounds = Some(bounds.map_or((c, c), |(a, b)| (a.min(c), b.max(c))));
-                }
+                let (c, d) = skraft_kernel::placed_bounds(t, lo, hi);
+                bounds = Some(bounds.map_or((c, d), |(a, b)| (a.min(c), b.max(d))));
             }
         }
     }
@@ -1791,10 +1784,8 @@ fn framed_camera((lo, hi): (DVec3, DVec3), aspect: f64, eye: DVec3, framed: DVec
     let (_, fit_right, fit_up) = basis(framed);
     let center = (lo + hi) * 0.5;
     let (mut w, mut h, mut d) = (0.0f64, 0.0f64, 0.0f64);
-    for i in 0..8 {
-        let c =
-            DVec3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z })
-                - center;
+    for c in skraft_kernel::box_corners(lo, hi) {
+        let c = c - center;
         w = w.max(c.dot(fit_right).abs());
         h = h.max(c.dot(fit_up).abs());
         d = d.max(c.dot(forward).abs());

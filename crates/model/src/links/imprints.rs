@@ -127,16 +127,6 @@ pub(crate) fn reaches(solid: &Solid, pose: &DAffine3, lo: DVec3, hi: DVec3) -> b
     })
 }
 
-/// The box of `lo..hi` placed by `t`.
-pub(crate) fn placed_box(t: &DAffine3, (lo, hi): (DVec3, DVec3)) -> (DVec3, DVec3) {
-    (0..8).fold((DVec3::INFINITY, DVec3::NEG_INFINITY), |(a, b), i| {
-        let c =
-            DVec3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z });
-        let p = t.transform_point3(c);
-        (a.min(p), b.max(p))
-    })
-}
-
 pub(crate) fn boxes_meet(a: &(DVec3, DVec3), b: &(DVec3, DVec3)) -> bool {
     (0..3).all(|k| a.0[k] < b.1[k] && a.1[k] > b.0[k])
 }
@@ -203,7 +193,8 @@ impl Document {
         let boxed = |path: &[Id]| {
             let (part, t) = self.through(root, path).ok()?;
             self.part(part).ok()?;
-            Some(placed_box(&t, self.component_bounds(part)?))
+            let (lo, hi) = self.component_bounds(part)?;
+            Some(skraft_kernel::placed_bounds(&t, lo, hi))
         };
         source != receiver && boxed(source).zip(boxed(receiver)).is_some_and(|(a, b)| boxes_meet(&a, &b))
     }

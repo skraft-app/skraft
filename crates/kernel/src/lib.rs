@@ -20,6 +20,7 @@ use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 use solidcore_record::brep::Brep as Record;
 
+mod bounds;
 mod congruent;
 
 /// How far a solid's reference display mesh may stand off its exact surfaces, mm: the same for
@@ -69,6 +70,7 @@ pub use engine::{Context, Inline, parallel_map, run, run_with};
 /// The stack every thread running SolidCore gets: it recurses legitimately, and a stack
 /// overflow aborts (it is no panic).
 pub const KERNEL_STACK: usize = 256 << 20;
+pub use bounds::{box_corners, placed_bounds};
 pub use export::{ExportBody, ExportProduct, Facets, MIRROR, Paint, PaintTexture};
 pub use imprint::Clearance;
 pub use job::{Display, EARLIER, Job, JobId, JobResult, KernelService, Output, Progress, Quality, Task, Waker, decode, encode};
@@ -339,15 +341,7 @@ impl Mesh {
     /// on its way (docs/model/kernel.md).
     pub fn outline(lo: DVec3, hi: DVec3) -> Self {
         let origin = (lo + hi) * 0.5;
-        let corner = |i: usize| {
-            let c = DVec3::new(
-                if i & 1 == 0 { lo.x } else { hi.x },
-                if i & 2 == 0 { lo.y } else { hi.y },
-                if i & 4 == 0 { lo.z } else { hi.z },
-            );
-            (c - origin).as_vec3().to_array()
-        };
-        let positions: Vec<[f32; 3]> = (0..8).map(corner).collect();
+        let positions: Vec<[f32; 3]> = box_corners(lo, hi).iter().map(|c| (*c - origin).as_vec3().to_array()).collect();
         // Corners differing by one bit are joined.
         let edges: Vec<Vec<[f32; 3]>> = (0..8)
             .flat_map(|i| [1, 2, 4].into_iter().filter(move |b| i & b == 0).map(move |b| (i, i | b)))

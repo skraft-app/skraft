@@ -559,14 +559,7 @@ fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams, volumes: &mut HashMap<u
     out["topology"] = json!({ "faces": faces, "edges": edges, "vertices": vertices });
     if let Some(((lo, hi), source)) = local_bounds(e, pp) {
         let size = hi - lo;
-        let corners = (0..8).map(|i| {
-            pp.transform.transform_point3(DVec3::new(
-                if i & 1 == 0 { lo.x } else { hi.x },
-                if i & 2 == 0 { lo.y } else { hi.y },
-                if i & 4 == 0 { lo.z } else { hi.z },
-            ))
-        });
-        let world = corners.fold((DVec3::INFINITY, DVec3::NEG_INFINITY), |(a, b), c| (a.min(c), b.max(c)));
+        let world = skraft_kernel::placed_bounds(&pp.transform, lo, hi);
         out["bounds"] = json!({ "local": json::bounds((lo, hi)), "world": json::bounds(world), "source": source });
         out["size"] = v3(size);
         // Length, width, thickness: the part's box along its red, green and blue axes.

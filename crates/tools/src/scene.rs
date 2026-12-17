@@ -1640,15 +1640,9 @@ pub(crate) fn placed_bounds(t: &DAffine3, m: &PartMesh) -> Option<(DVec3, DVec3)
     Some(it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p))))
 }
 
+/// The box `lo..hi`, given as one value, placed by `t` ([`skraft_kernel::placed_bounds`]).
 pub(crate) fn transform_bounds(t: &DAffine3, (lo, hi): (DVec3, DVec3)) -> (DVec3, DVec3) {
-    let mut out: Option<(DVec3, DVec3)> = None;
-    for i in 0..8 {
-        let c =
-            DVec3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z });
-        let p = t.transform_point3(c);
-        out = Some(union(out, (p, p)));
-    }
-    out.unwrap_or((lo, hi))
+    skraft_kernel::placed_bounds(t, lo, hi)
 }
 
 /// Does the ray `o + t·d` (t ≥ t_min) cross the box (slab test, slightly padded)?

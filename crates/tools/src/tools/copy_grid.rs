@@ -57,14 +57,7 @@ struct GridDef {
 
 /// The grid's axes `h` to the target's, and the target's box in them.
 fn handle_box(t: &Target, h: &DMat3) -> (DVec3, DVec3) {
-    let inv = h.transpose();
-    let (mut lo, mut hi) = (DVec3::INFINITY, DVec3::NEG_INFINITY);
-    for i in 0..8 {
-        let c = DVec3::new([t.lo.x, t.hi.x][i & 1], [t.lo.y, t.hi.y][(i >> 1) & 1], [t.lo.z, t.hi.z][(i >> 2) & 1]);
-        let p = inv * c;
-        (lo, hi) = (lo.min(p), hi.max(p));
-    }
-    (lo, hi)
+    skraft_kernel::placed_bounds(&DAffine3::from_mat3(h.transpose()), t.lo, t.hi)
 }
 
 fn factor(r: Repeat) -> f64 {

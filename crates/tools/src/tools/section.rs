@@ -59,9 +59,8 @@ fn along(cx: &Cx<'_>, px: DVec2, origin: DVec3, dir: DVec3) -> f64 {
 /// The polygon where the plane through `origin` (unit `normal`) crosses the box `lo`–`hi`, its
 /// corners in order around it; empty when the plane misses the box.
 fn plane_in_box(origin: DVec3, normal: DVec3, lo: DVec3, hi: DVec3) -> Vec<DVec3> {
-    let corner = |i: usize| {
-        DVec3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z })
-    };
+    let corners = skraft_kernel::box_corners(lo, hi);
+    let corner = |i: usize| corners[i];
     let side = |p: DVec3| (p - origin).dot(normal);
     // The 12 edges: corners differing by one bit.
     let mut points: Vec<DVec3> = Vec::new();

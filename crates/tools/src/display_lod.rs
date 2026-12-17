@@ -187,15 +187,7 @@ impl DisplayLod {
 /// its axes) placed by `t`: its chord in pixels where the box comes nearest the eye; 0 when the
 /// box is smaller than [`MIN_PX`] on screen; none when it is off it.
 fn error_px(camera: &Camera, size: DVec2, ppp: f64, (lo, hi): (DVec3, DVec3), t: &DAffine3) -> Option<f64> {
-    let corners: Vec<DVec3> = (0..8)
-        .map(|i| {
-            t.transform_point3(DVec3::new(
-                if i & 1 == 0 { lo.x } else { hi.x },
-                if i & 2 == 0 { lo.y } else { hi.y },
-                if i & 4 == 0 { lo.z } else { hi.z },
-            ))
-        })
-        .collect();
+    let corners = skraft_kernel::box_corners(lo, hi).map(|c| t.transform_point3(c));
     let forward = camera.forward();
     let depths: Vec<f64> = corners.iter().map(|p| (*p - camera.eye).dot(forward)).collect();
     let perspective = matches!(camera.projection, Projection::Perspective { .. });

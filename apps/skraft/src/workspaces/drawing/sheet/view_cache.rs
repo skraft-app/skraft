@@ -207,12 +207,7 @@ pub(super) fn box_of(e: &Editor, r: &Resolved<'_>, placed: &[skraft_model::Place
     let mut b: Option<(DVec3, DVec3)> = None;
     for p in placed {
         let Some((lo, hi)) = e.scene().bounds_of(&p.shape) else { continue };
-        for i in 0..8 {
-            let c = DVec3::new(
-                if i & 1 == 0 { lo.x } else { hi.x },
-                if i & 2 == 0 { lo.y } else { hi.y },
-                if i & 4 == 0 { lo.z } else { hi.z },
-            );
+        for c in skraft_kernel::box_corners(lo, hi) {
             let q = r.frame.project(p.transform.transform_point3(c));
             b = Some(b.map_or((q, q), |(a, z)| (a.min(q), z.max(q))));
         }

@@ -9,7 +9,7 @@ use std::sync::Arc;
 use glam::{DAffine3, DVec3};
 use skraft_kernel::{Job, Output, Solid};
 
-use super::imprints::{boxes_meet, placed_box};
+use super::imprints::boxes_meet;
 use crate::document::{Document, Id, MAX_DEPTH};
 use crate::links::{LinkSource, LinkState};
 use crate::ops::Recorder;
@@ -153,7 +153,7 @@ impl Document {
                 for b in &list[i + 1..] {
                     let mut bounds_of = |e: &Entering| *bounds.entry(e.part).or_insert_with(|| self.component_bounds(e.part));
                     let (Some(x), Some(y)) = (bounds_of(a), bounds_of(b)) else { continue };
-                    if !boxes_meet(&placed_box(&a.t, x), &placed_box(&b.t, y)) {
+                    if !boxes_meet(&skraft_kernel::placed_bounds(&a.t, x.0, x.1), &skraft_kernel::placed_bounds(&b.t, y.0, y.1)) {
                         continue;
                     }
                     let (Ok(p), Ok(q)) = (self.part(a.part), self.part(b.part)) else { continue };

@@ -6,6 +6,7 @@ use std::cell::RefCell;
 
 use glam::{DAffine3, DMat3, DVec2, DVec3};
 use skraft_i18n::t;
+use skraft_kernel::box_corners;
 use skraft_model::{Body, EntityPath, GuidePath, Id, Occurrence, Part};
 
 use crate::draw::{BoxStyle, Drawer, Ends, Pen};
@@ -63,11 +64,6 @@ pub(in crate::tools) fn square(m: &DMat3) -> bool {
     m.to_cols_array().iter().all(|x| x.abs() < 1e-9 || (x.abs() - 1.0).abs() < 1e-9)
 }
 
-/// The corners of the box `lo`–`hi`.
-fn corners(lo: DVec3, hi: DVec3) -> [DVec3; 8] {
-    std::array::from_fn(|i| DVec3::new([lo.x, hi.x][i & 1], [lo.y, hi.y][(i >> 1) & 1], [lo.z, hi.z][(i >> 2) & 1]))
-}
-
 /// A running box.
 struct Bounds(DVec3, DVec3);
 
@@ -112,7 +108,7 @@ pub(crate) fn occurrences_bounds(cx: &Cx<'_>, context: &[Id], occs: &[&Occurrenc
         if let Some(m) = mesh {
             b.add_mesh(m, t);
         } else if let Some((lo, hi)) = shape.and_then(|s| cx.scene.bounds_of(s).or_else(|| s.vertex_bounds())) {
-            corners(lo, hi).into_iter().for_each(|c| b.add(t.transform_point3(c)));
+            box_corners(lo, hi).into_iter().for_each(|c| b.add(t.transform_point3(c)));
         }
     };
     let to_target = in_context.inverse();
@@ -145,7 +141,7 @@ pub(crate) fn bodies_bounds(cx: &Cx<'_>, part: &Part, bodies: &[&Body], in_part:
         if let Some(m) = mesh {
             b.add_mesh(m, t);
         } else if let Some((lo, hi)) = cx.scene.bounds_of(part.solid_of(body)).or_else(|| part.solid_of(body).vertex_bounds()) {
-            corners(lo, hi).into_iter().for_each(|c| b.add(t.transform_point3(c)));
+            box_corners(lo, hi).into_iter().for_each(|c| b.add(t.transform_point3(c)));
         }
     }
     b.get()

@@ -537,16 +537,7 @@ fn on_face_and_line(p: DVec3, l: &Line, hit: Option<Hit>) -> Inference {
 /// Can the bounds `b` (world) hold a feature within the aperture of the ray?
 fn near_ray(camera: &Camera, size: DVec2, ray: &Ray, (lo, hi): (DVec3, DVec3)) -> bool {
     // A pixel's size grows with depth: take it at the farthest corner.
-    let wpp = (0..8)
-        .map(|i| {
-            let c = DVec3::new(
-                if i & 1 == 0 { lo.x } else { hi.x },
-                if i & 2 == 0 { lo.y } else { hi.y },
-                if i & 4 == 0 { lo.z } else { hi.z },
-            );
-            camera.world_per_pixel(size, c)
-        })
-        .fold(0.0, f64::max);
+    let wpp = skraft_kernel::box_corners(lo, hi).into_iter().map(|c| camera.world_per_pixel(size, c)).fold(0.0, f64::max);
     let pad = DVec3::splat(wpp * APERTURE_PX * 1.5);
     ray_box(ray.origin, ray.dir, (lo - pad, hi + pad), ray.t_min)
 }

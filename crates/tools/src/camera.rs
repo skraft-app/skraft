@@ -262,12 +262,7 @@ impl Camera {
                 if let Some((lo, hi)) = bounds {
                     let f = self.forward();
                     let (mut a, mut b) = (f64::MAX, f64::MIN);
-                    for i in 0..8 {
-                        let c = DVec3::new(
-                            if i & 1 == 0 { lo.x } else { hi.x },
-                            if i & 2 == 0 { lo.y } else { hi.y },
-                            if i & 4 == 0 { lo.z } else { hi.z },
-                        );
+                    for c in skraft_kernel::box_corners(lo, hi) {
                         let d = (c - self.eye).dot(f);
                         a = a.min(d);
                         b = b.max(d);

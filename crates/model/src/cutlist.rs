@@ -423,12 +423,8 @@ fn module_bounds(doc: &Document, module: Id, bounds: impl Fn(&Arc<Solid>) -> Opt
     let (mut lo, mut hi) = (DVec3::INFINITY, DVec3::NEG_INFINITY);
     for pp in doc.parts_below(module) {
         let (a, b) = bounds(&pp.shape)?;
-        for k in 0..8 {
-            let corner =
-                DVec3::new(if k & 1 == 0 { a.x } else { b.x }, if k & 2 == 0 { a.y } else { b.y }, if k & 4 == 0 { a.z } else { b.z });
-            let p = pp.transform.transform_point3(corner);
-            (lo, hi) = (lo.min(p), hi.max(p));
-        }
+        let (a, b) = skraft_kernel::placed_bounds(&pp.transform, a, b);
+        (lo, hi) = (lo.min(a), hi.max(b));
     }
     Some(if lo.x.is_finite() { (lo, hi) } else { (DVec3::ZERO, DVec3::ZERO) })
 }

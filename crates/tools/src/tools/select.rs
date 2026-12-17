@@ -316,9 +316,7 @@ pub(crate) fn toggled_paths<T: Clone + PartialEq>(selection: &[T], paths: &[T]) 
 /// The screen rectangle the box `b` (world) covers; none when a corner is behind the eye.
 fn screen_box(proj: &Projector, (lo, hi): &(DVec3, DVec3)) -> Option<(DVec2, DVec2)> {
     let mut out: Option<(DVec2, DVec2)> = None;
-    for i in 0..8 {
-        let c =
-            DVec3::new(if i & 1 == 0 { lo.x } else { hi.x }, if i & 2 == 0 { lo.y } else { hi.y }, if i & 4 == 0 { lo.z } else { hi.z });
+    for c in skraft_kernel::box_corners(*lo, *hi) {
         let s = proj.project(c)?;
         out = Some(out.map_or((s, s), |(a, b)| (a.min(s), b.max(s))));
     }
