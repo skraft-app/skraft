@@ -19,7 +19,8 @@ use crate::names::{
     Blend, BlendOp, EdgeName, FaceMap, FaceName, FaceTag, InputNames, NodeEdges, NodeOp, NodeRefusal, TaperOp, TreeBody, TreeNode,
     leaf_names, under,
 };
-use crate::{Error, Result, Solid};
+use crate::snaps::plane_of;
+use crate::{Error, Plane, Result, Solid};
 
 /// The attribute the tags are stored under, among the application's ids.
 const TAG: u64 = ids::USER_1 + 42;
@@ -395,23 +396,15 @@ fn apply_taper(
     // The neutral plane, its normal along the pull.
     let r = &before.record;
     let v = DVec3::from_array;
-    let plane = |s: &Surface| match *s {
-        Surface::Plane { origin, u_axis, v_axis } => Some((v(origin), v(u_axis).cross(v(v_axis)))),
-        Surface::PlaneThrough { origin, u_point, v_point } => Some((v(origin), (v(u_point) - v(origin)).cross(v(v_point) - v(origin)))),
-        _ => None,
-    };
     let pull = v(op.pull).normalize_or_zero();
-    let Some((origin, normal)) = plane(&r.faces[fixed].surface).filter(|(_, n)| n.length() > 0.0 && pull != DVec3::ZERO) else {
+    let Some(Plane { point: origin, normal }) = plane_of(&r.faces[fixed].surface).filter(|_| pull != DVec3::ZERO) else {
         return refused(body, named, NodeRefusal::NotFlat);
     };
-    let normal = normal.normalize();
     let pull = if normal.dot(pull) >= 0.0 { normal } else { -normal };
     // Each face runs along the pull: a plane square to the fixed one, a cylinder about it.
     const ALONG: f64 = 1e-6;
     let upright = faces.iter().all(|&i| match &r.faces[i].surface {
-        s @ (Surface::Plane { .. } | Surface::PlaneThrough { .. }) => {
-            plane(s).is_some_and(|(_, m)| m.normalize_or_zero().dot(pull).abs() < ALONG)
-        }
+        s @ (Surface::Plane { .. } | Surface::PlaneThrough { .. }) => plane_of(s).is_none_or(|p| p.normal.dot(pull).abs() < ALONG),
         Surface::Cylinder { frame, .. } => v(frame.x_axis).cross(v(frame.y_axis)).normalize_or_zero().cross(pull).length() < ALONG,
         Surface::Cone { .. } => false,
         _ => true,

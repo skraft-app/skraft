@@ -34,6 +34,7 @@ use solidcore_record::brep::sweep::SweepMotion;
 use solidcore_record::brep::{Brep as Record, Curve, Curve2, Edge, Face, Frame, Loop, Surface, check_interval, knot_domain};
 
 use crate::Solid;
+use crate::snaps::plane_axes;
 
 /// Positions closer than this to a cutter (mm) belong to the section below it; moves closer than
 /// this are equal.
@@ -758,15 +759,9 @@ fn scale_face(f: &mut Face, s: &Scale, a: DVec3) -> Result<(), ()> {
         f.surface = n;
         return Ok(());
     }
-    match f.surface {
-        Surface::Plane { origin, u_axis, v_axis } => {
-            square_plane(f, s.point(a, v3(origin)), s.vector(a, v3(u_axis)), s.vector(a, v3(v_axis)))
-        }
-        Surface::PlaneThrough { origin, u_point, v_point } => {
-            let o = v3(origin);
-            square_plane(f, s.point(a, o), s.vector(a, v3(u_point) - o), s.vector(a, v3(v_point) - o))
-        }
-        _ => scale_surface(&mut f.surface, s, a),
+    match plane_axes(&f.surface) {
+        Some((o, u, v)) => square_plane(f, s.point(a, o), s.vector(a, u), s.vector(a, v)),
+        None => scale_surface(&mut f.surface, s, a),
     }
 }
 
@@ -883,22 +878,17 @@ impl FaceMap {
     fn of(f: &Face, a: DVec3, fi: u32) -> Result<FaceMap, StretchError> {
         let across = StretchError::FaceAcross(fi);
         let unsupported = StretchError::Unsupported(fi);
-        match &f.surface {
-            Surface::Plane { u_axis, v_axis, .. } | Surface::PlaneThrough { u_point: u_axis, v_point: v_axis, .. } => {
-                let (origin, u, v) = match &f.surface {
-                    Surface::PlaneThrough { origin, .. } => (v3(*origin), v3(*u_axis) - v3(*origin), v3(*v_axis) - v3(*origin)),
-                    Surface::Plane { origin, .. } => (v3(*origin), v3(*u_axis), v3(*v_axis)),
-                    _ => unreachable!(),
-                };
-                let n = u.cross(v).try_normalize().ok_or(unsupported.clone())?;
-                if n.dot(a).abs() > PARALLEL {
-                    return Err(across);
-                }
-                if f.nurbs.is_some() {
-                    return Err(unsupported);
-                }
-                Ok(FaceMap::Plane { origin, u, v, a })
+        if let Some((origin, u, v)) = plane_axes(&f.surface) {
+            let n = u.cross(v).try_normalize().ok_or(unsupported.clone())?;
+            if n.dot(a).abs() > PARALLEL {
+                return Err(across);
             }
+            if f.nurbs.is_some() {
+                return Err(unsupported);
+            }
+            return Ok(FaceMap::Plane { origin, u, v, a });
+        }
+        match &f.surface {
             // A mirrored cylinder comes back from the kernel as a cone of half angle 0.
             Surface::Cylinder { frame, .. } | Surface::Cone { frame, half_angle: 0.0, .. } => {
                 let z = v3(frame.x_axis).cross(v3(frame.y_axis)).normalize();

@@ -14,6 +14,7 @@ use solidcore_record::brep::{Brep as Record, Loop, Surface};
 
 use crate::Primitive;
 use crate::profile::{self, SideName};
+use crate::snaps::is_planar;
 
 /// A face of a leaf as its recipe names it, or a face a node made.
 #[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -402,10 +403,6 @@ fn sample(r: &Record, i: usize, inside: bool) -> DVec3 {
     if n > 0 { sum / n as f64 } else { DVec3::ZERO }
 }
 
-fn is_plane(s: &Surface) -> bool {
-    matches!(s, Surface::Plane { .. } | Surface::PlaneThrough { .. })
-}
-
 /// The names of `r`'s faces (by record index), from the recipe it was built from: a profile's
 /// caps and sides, else their record index.
 ///
@@ -461,7 +458,7 @@ pub fn leaf_names(r: &Record, recipe: Option<&Primitive>) -> Vec<Vec<FaceName>> 
     };
     let named: Vec<(FaceName, Vec<FaceName>)> = (0..r.faces.len())
         .map(|i| {
-            let plane = is_plane(&r.faces[i].surface);
+            let plane = is_planar(&r.faces[i].surface);
             let vertices: Vec<DVec3> = vertices_of(r, i).collect();
             if let Some((z0, h)) = sweep
                 && plane

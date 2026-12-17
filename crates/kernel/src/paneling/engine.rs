@@ -6,12 +6,13 @@
 use std::collections::HashMap;
 
 use glam::{DAffine3, DVec2, DVec3};
-use solidcore_record::brep::{Brep as Record, Loop, Surface};
+use solidcore_record::brep::{Brep as Record, Loop};
 
 use super::named::{PANEL_LEVEL, PANEL_SOURCE, PANEL_ZONE, PanelMade, PanelTask, source_tags};
 use super::{ArcCut, PanelFace, PanelMesh, panels};
 use crate::names::{FaceMap, FaceName, FaceTag, InputNames, under};
-use crate::{BooleanOp, Error, PolyFace, Polyhedron, Result, Solid};
+use crate::snaps::plane_of;
+use crate::{BooleanOp, Error, Plane, PolyFace, Polyhedron, Result, Solid};
 
 /// The corners of record face `i`.
 fn corners(r: &Record, i: usize) -> Vec<DVec3> {
@@ -25,20 +26,6 @@ fn corners(r: &Record, i: usize) -> Vec<DVec3> {
         }
     }
     out
-}
-
-/// The point and unit normal of a planar surface.
-pub(super) fn plane_of(s: &Surface) -> Option<(DVec3, DVec3)> {
-    let (o, u, v) = match s {
-        Surface::Plane { origin, u_axis, v_axis } => (DVec3::from_array(*origin), DVec3::from_array(*u_axis), DVec3::from_array(*v_axis)),
-        Surface::PlaneThrough { origin, u_point, v_point } => {
-            let o = DVec3::from_array(*origin);
-            (o, DVec3::from_array(*u_point) - o, DVec3::from_array(*v_point) - o)
-        }
-        _ => return None,
-    };
-    let n = u.cross(v).normalize_or_zero();
-    (n != DVec3::ZERO).then_some((o, n))
 }
 
 /// What `cut` takes off, a little past both levels: beyond its edge, between the rays through
@@ -427,7 +414,7 @@ impl Solid {
                 // Cut, its planar faces are the polyhedron's by their planes, a ray's a zone; its
                 // curved ones an arc's edge, named by the curved face across it.
                 match plane_of(&r.faces[i].surface) {
-                    Some((o, n)) => {
+                    Some(Plane { point: o, normal: n }) => {
                         let found = poly.faces.iter().position(|f| {
                             let m = f.normal.normalize_or_zero();
                             let v = poly.vertices[f.loops[0][0] as usize];

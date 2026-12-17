@@ -933,7 +933,7 @@ fn a_round_s_edge_is_named_by_the_source_s_round() {
         let r = panel.record();
         assert_eq!(map.len(), r.faces.len());
         assert!(map.iter().all(|t| t.len() == 1), "{thickness}: a face unnamed or twice: {map:?}");
-        let curved: Vec<_> = (0..r.faces.len()).filter(|&i| super::engine::plane_of(&r.faces[i].surface).is_none()).collect();
+        let curved: Vec<_> = (0..r.faces.len()).filter(|&i| crate::snaps::plane_of(&r.faces[i].surface).is_none()).collect();
         assert_eq!(curved.len(), 4, "{thickness}");
         let mut seen = Vec::new();
         for &i in &curved {

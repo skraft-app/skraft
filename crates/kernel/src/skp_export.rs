@@ -75,9 +75,9 @@ pub(crate) mod write {
 
     use glam::{DAffine3, DVec3};
     use skpwright::{Definition, GeometryRun, Material, Mesh, MeshEdge, MeshFace, Model, PlacedInstance};
-    use solidcore_record::brep::Surface;
 
     use super::{SkpExport, SkpRelease, SkpUnit, SkpUnits};
+    use crate::snaps::is_planar;
     use crate::{Error, ExportBody, Facets, Paint, Result, Solid};
 
     const MM_PER_INCH: f64 = 25.4;
@@ -351,8 +351,7 @@ pub(crate) mod write {
         order.sort_unstable();
         for f in order {
             let tris = &by_face[&f];
-            let planar =
-                record.faces.get(f as usize).is_some_and(|x| matches!(x.surface, Surface::Plane { .. } | Surface::PlaneThrough { .. }));
+            let planar = record.faces.get(f as usize).is_some_and(|x| is_planar(&x.surface));
             if planar && let Some(face) = polygon(tris, &point) {
                 faces.push(MeshFace { pid: f, ..face });
                 owner.push((f, false));

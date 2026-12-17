@@ -236,14 +236,27 @@ fn arc(center: DVec3, n: DVec3, radius: f64, start: DVec3, poly: &[DVec3], close
     (sweep > 1e-9).then_some(SnapCurve::Arc { center, x, y, radius, sweep: sweep.min(TAU) })
 }
 
-pub(crate) fn plane_of(s: &Surface) -> Option<Plane> {
-    let (point, normal) = match s {
-        Surface::Plane { origin, u_axis, v_axis } => (v3(*origin), v3(*u_axis).cross(v3(*v_axis))),
+/// A planar surface's parametrisation `origin + u U + v V`: its origin and its two axes (neither
+/// unit nor square for a plane through three points); `None` for a curved surface.
+pub(crate) fn plane_axes(s: &Surface) -> Option<(DVec3, DVec3, DVec3)> {
+    match s {
+        Surface::Plane { origin, u_axis, v_axis } => Some((v3(*origin), v3(*u_axis), v3(*v_axis))),
         Surface::PlaneThrough { origin, u_point, v_point } => {
             let o = v3(*origin);
-            (o, (v3(*u_point) - o).cross(v3(*v_point) - o))
+            Some((o, v3(*u_point) - o, v3(*v_point) - o))
         }
-        _ => return None,
-    };
-    normal.try_normalize().map(|normal| Plane { point, normal })
+        _ => None,
+    }
+}
+
+/// Whether a surface is a plane (its axes may still be degenerate).
+pub(crate) fn is_planar(s: &Surface) -> bool {
+    plane_axes(s).is_some()
+}
+
+/// A planar surface's plane: its origin, its unit normal `U × V`; `None` for a curved surface or
+/// degenerate axes.
+pub(crate) fn plane_of(s: &Surface) -> Option<Plane> {
+    let (point, u, v) = plane_axes(s)?;
+    u.cross(v).try_normalize().map(|normal| Plane { point, normal })
 }

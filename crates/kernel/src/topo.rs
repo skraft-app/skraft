@@ -6,6 +6,7 @@ use glam::DVec3;
 use solidcore_record::brep::{Curve, Surface};
 
 use crate::Solid;
+use crate::snaps::plane_of;
 
 /// An edge's shape, in the solid's axes.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -49,17 +50,6 @@ impl ChamferSize {
         let c = (a * a + b * b - 2.0 * a * b * self.corner.cos()).sqrt();
         if c < 1e-12 { 0.0 } else { (a * self.corner.sin() / c).clamp(-1.0, 1.0).asin() }
     }
-}
-
-/// A unit normal of a planar surface, its side whichever.
-fn plane_normal(s: &Surface) -> Option<DVec3> {
-    let n = match s {
-        Surface::Plane { u_axis, v_axis, .. } => v3(*u_axis).cross(v3(*v_axis)),
-        Surface::PlaneThrough { origin, u_point, v_point } => (v3(*u_point) - v3(*origin)).cross(v3(*v_point) - v3(*origin)),
-        _ => return None,
-    };
-    let n = n.normalize_or_zero();
-    (n != DVec3::ZERO).then_some(n)
 }
 
 /// How far two unit directions may be off parallel (the sine of the angle between them).
@@ -129,14 +119,14 @@ impl Solid {
 
     /// Face `f` as a chamfer: its width and size.
     fn face_chamfer(&self, f: u32) -> Option<(f64, ChamferSize)> {
-        let nf = plane_normal(&self.record.faces.get(f as usize)?.surface)?;
+        let nf = plane_of(&self.record.faces.get(f as usize)?.surface)?.normal;
         // Its straight edges, each with the plane on its other side.
         let sides: Vec<(DVec3, DVec3, DVec3)> = (0..self.edge_count() as u32)
             .filter(|&e| self.edge_faces(e).contains(&f))
             .filter_map(|e| {
                 let EdgeShape::Line { a, b } = self.edge_shape(e)? else { return None };
                 let other = self.edge_faces(e).into_iter().find(|&g| g != f)?;
-                let n = plane_normal(&self.record.faces.get(other as usize)?.surface)?;
+                let n = plane_of(&self.record.faces.get(other as usize)?.surface)?.normal;
                 Some((a, (b - a).normalize_or_zero(), n))
             })
             // Slanting to the face: neither square to it nor in its plane.
