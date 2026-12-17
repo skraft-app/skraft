@@ -13,10 +13,12 @@
 use std::f64::consts::{FRAC_PI_2, PI};
 use std::sync::Arc;
 
-use glam::{DAffine3, DMat3, DQuat, DVec2, DVec3};
+use glam::{DAffine3, DMat3, DQuat, DVec3};
 use skraft_kernel::names::{Blend, NodeOp, TreeBody, TreeNode};
 use skraft_kernel::profile::{self, Corner};
-use skraft_kernel::{BooleanOp, Job, Output, Primitive, Solid, Stretch, StretchError, Task, run};
+use skraft_kernel::{BooleanOp, Job, Output, Solid, Stretch, StretchError, Task, run};
+
+use crate::common::{mesh_volume, rectangle};
 
 /// Cases of a plain `cargo test`; a few seconds.
 const CASES: u64 = 120;
@@ -48,22 +50,9 @@ impl Rng {
     }
 }
 
-/// Volume enclosed by the display mesh.
-fn mesh_volume(s: &Solid) -> f64 {
-    let m = s.mesh().unwrap();
-    let p = |i: u32| DVec3::from_array(m.positions[i as usize].map(f64::from)) + m.origin;
-    m.indices.chunks(3).map(|t| p(t[0]).dot(p(t[1]).cross(p(t[2])))).sum::<f64>() / 6.0
-}
-
-fn rectangle(l: f64, w: f64) -> Vec<Corner> {
-    profile::polygon(&[DVec2::ZERO, DVec2::new(l, 0.0), DVec2::new(l, w), DVec2::new(0.0, w)])
-}
-
 /// The board `l × w × t` with some of its top edges blended as the app's body node does.
 fn blended(l: f64, w: f64, t: f64, blend: Blend, size: f64, picks: Vec<[f64; 3]>) -> Option<Solid> {
-    let mut p = rectangle(l, w);
-    profile::settle_ids(&mut p);
-    let b = Primitive::Prism { origin: DVec3::ZERO, profile: p, height: t };
+    let b = crate::common::board(l, w, t);
     let solid = Arc::new(b.build().ok()?);
     let leaf = TreeBody {
         id: 1,

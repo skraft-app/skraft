@@ -8,13 +8,7 @@ use skraft_kernel::names::{FaceName, NodeOp, NodeRefusal, TreeBody, TreeNode};
 use skraft_kernel::profile;
 use skraft_kernel::{Job, Output, Primitive, Solid, Task, run};
 
-/// A rectangle's prism `l × w × t`, its sides' ids 1..4 from its corner at the origin: 1 along
-/// y = 0, 2 along x = l, 3 along y = w, 4 along x = 0.
-fn board(l: f64, w: f64, t: f64) -> Primitive {
-    let mut p = profile::polygon(&[DVec2::ZERO, DVec2::new(l, 0.0), DVec2::new(l, w), DVec2::new(0.0, w)]);
-    profile::settle_ids(&mut p);
-    Primitive::Prism { origin: DVec3::ZERO, profile: p, height: t }
-}
+use crate::common::board;
 
 struct Ran {
     solid: Solid,

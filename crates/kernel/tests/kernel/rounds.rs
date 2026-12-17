@@ -6,17 +6,11 @@
 
 use std::sync::Arc;
 
-use glam::{DAffine3, DVec2, DVec3};
+use glam::{DAffine3, DVec3};
 use skraft_kernel::names::{Blend, NodeOp, TreeBody, TreeNode};
-use skraft_kernel::profile;
 use skraft_kernel::{BooleanOp, Job, Output, Primitive, Solid, Task, run};
 
-/// A rectangle's prism from the origin.
-fn board(l: f64, w: f64, t: f64) -> Primitive {
-    let mut p = profile::polygon(&[DVec2::ZERO, DVec2::new(l, 0.0), DVec2::new(l, w), DVec2::new(0.0, w)]);
-    profile::settle_ids(&mut p);
-    Primitive::Prism { origin: DVec3::ZERO, profile: p, height: t }
-}
+use crate::common::{board, mesh_volume};
 
 fn leaf(id: u64, at: DVec3, solid: u32, recipe: Option<Primitive>) -> TreeBody {
     TreeBody { id, negative: false, intersect: false, placement: DAffine3::from_translation(at), node: TreeNode::Leaf { solid, recipe } }
@@ -72,13 +66,6 @@ fn recipe(positives: &[(&Solid, DVec3)], negatives: &[(&Solid, DVec3)]) -> Solid
         }
         o => panic!("the recipe: {o:?}"),
     }
-}
-
-/// Volume enclosed by the display mesh, positive when its triangles face outwards.
-fn mesh_volume(s: &Solid) -> f64 {
-    let m = s.mesh().unwrap();
-    let p = |i: u32| DVec3::from_array(m.positions[i as usize].map(f64::from)) + m.origin;
-    m.indices.chunks(3).map(|t| p(t[0]).dot(p(t[1]).cross(p(t[2])))).sum::<f64>() / 6.0
 }
 
 /// `s` is a sound solid: read back, its volume `expected` (when given), its mesh closed and
