@@ -1906,6 +1906,45 @@ impl Renderer {
             return false;
         }
 
+        let section_on = self.write_globals(queue, frame, size);
+        if !self.write_style(device, queue, &frame.style) {
+            return false;
+        }
+        let up = self.upload(device, queue, frame, size);
+
+        let (Some(target), Some(bind_group)) = (&self.target, &self.bind_group) else { return false };
+        let mut pass = Counted { pass: self.begin_pass(encoder, target, frame.background), calls: 0, vertices: 0 };
+        pass.set_bind_group(0, bind_group, &[]);
+
+        if let Some(inst) = &self.instances.buffer {
+            pass.set_pipeline(if section_on { &self.faces.faces_cut } else { &self.faces.faces });
+            pass.set_vertex_buffer(1, inst.slice(..));
+            self.draw_opaque_faces(&mut pass, frame, &up);
+            if section_on {
+                self.draw_caps(&mut pass, frame, &up);
+            }
+            self.draw_edges(&mut pass, frame, &up);
+        }
+        self.draw_ghost_faces(&mut pass, frame, &up);
+        self.draw_over_faces(&mut pass, frame, &up);
+        self.draw_faint_edges(&mut pass, frame, &up);
+        self.draw_lines_and_fills(&mut pass, &up);
+        self.stats = Stats {
+            draw_calls: pass.calls,
+            triangles: pass.vertices / 3,
+            instances: up.instances,
+            culled: up.culled,
+            lines: up.lines.count,
+            boxes: up.boxes,
+            upload_bytes: up.bytes,
+        };
+        drop(pass);
+        self.drawn = Some(print);
+        true
+    }
+
+    /// Writes the frame's globals (camera, light, colours, section): whether a section is on.
+    fn write_globals(&self, queue: &wgpu::Queue, frame: &Frame<'_>, size: [u32; 2]) -> bool {
         let bg = frame.background;
         let style = &frame.style;
         let dir = |v: DVec3| {
@@ -1950,6 +1989,12 @@ impl Renderer {
                 hatch: [HATCH_SPACING * ppp, HATCH_WIDTH * ppp / 2.0, style.hatch_opacity, 0.0],
             }),
         );
+        section_on > 0.0
+    }
+
+    /// Writes the palette, its textures and its finishes, and binds them anew when a buffer
+    /// changed: false when one is missing (nothing can be drawn).
+    fn write_style(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, style: &Style) -> bool {
         // The palette and its textures: never empty (a binding needs a buffer).
         let palette: Vec<[f32; 4]> = if style.palette.is_empty() { vec![[0.0; 4]] } else { style.palette.to_vec() };
         // One per palette entry: the buffer is larger than what is written, and what lies past
@@ -1982,18 +2027,40 @@ impl Renderer {
                 ],
             }));
         }
+        true
+    }
 
+    /// Uploads what `frame` draws besides the meshes: its instances, lines, boxes and fills.
+    fn upload(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame<'_>, size: [u32; 2]) -> Uploaded {
+        let (instances, instance_bytes) = self.write_instances(device, queue, frame, size);
+        let (lines, line_bytes) = self.write_lines(device, queue, frame);
+        let (boxes, box_fronts, box_bytes) = self.write_boxes(device, queue, frame);
+        let (fills, fill_bytes) = self.write_fills(device, queue, frame);
+        Uploaded {
+            instances: instances.count,
+            culled: instances.culled,
+            batches: instances.batches,
+            runs: instances.runs,
+            lines,
+            boxes,
+            box_fronts,
+            fills,
+            bytes: instance_bytes + line_bytes + box_bytes + fill_bytes,
+        }
+    }
+
+    /// Writes the instances: every batch's placements in view, then two per highlight (faces,
+    /// edges); and the bytes written. A placement whose mesh's box lies off the view, past its
+    /// edges' width, is left out: most of a large model's when seen closely
+    /// (docs/render/display.md#in-view).
+    fn write_instances(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame<'_>, size: [u32; 2]) -> (Instances, u64) {
         let origin = |key: u64| self.meshes.get(&key).map_or(DVec3::ZERO, |m| m.origin);
         let model_view = |t: &DMat4, key: u64| frame.view * *t * DMat4::from_translation(origin(key));
-
-        // Instances: every batch's placements in view, then two per highlight (faces, edges).
-        // A placement whose mesh's box lies off the view, past its edges' width, is left out:
-        // most of a large model's when seen closely (docs/render/display.md#in-view).
         let proj = frame.proj.as_dmat4();
         let margin = [IN_VIEW_MARGIN_PX * 2.0 / f64::from(size[0]), IN_VIEW_MARGIN_PX * 2.0 / f64::from(size[1])];
         let mut culled = 0u32;
         let mut raw = Vec::new();
-        let mut batch_ranges = Vec::with_capacity(frame.batches.len());
+        let mut batches = Vec::with_capacity(frame.batches.len());
         for b in frame.batches {
             let start = raw.len() as u32;
             // The batch's mesh, looked up once; each placement's model-view once, for the test
@@ -2009,7 +2076,7 @@ impl Renderer {
                 }
                 raw.push(InstanceRaw::new(&mv, p.tint, p.material, p.opacity, b.key, texture_axes(p.texture.as_ref(), origin)));
             }
-            batch_ranges.push(start..raw.len() as u32);
+            batches.push(start..raw.len() as u32);
         }
         // Highlights by runs of the same part, each run drawn in one call (a selection can
         // hold tens of thousands): its face instances, then its edge instances. Runs keep the
@@ -2045,9 +2112,13 @@ impl Renderer {
             });
         }
         self.instances.write(device, queue, bytemuck::cast_slice(&raw));
+        (Instances { batches, runs, count: raw.len() as u32, culled }, std::mem::size_of_val(raw.as_slice()) as u64)
+    }
 
-        // Lines: the grid, depth-tested lines, the axes, the faint lines, the hidden lines, then
-        // the overlay.
+    /// Writes the lines: the grid, depth-tested lines, the axes, the faint lines, the hidden
+    /// lines, then the overlay; and the bytes written.
+    fn write_lines(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame<'_>) -> (LineRanges, u64) {
+        let ppp = frame.pixels_per_point;
         let mut lv = Vec::new();
         push_scene_lines(&mut lv, frame);
         let tested = lv.len() as u32;
@@ -2070,12 +2141,24 @@ impl Renderer {
         // the device lost.
         let max_lines = device.limits().max_buffer_size as usize / std::mem::size_of::<LineVertex>() / QUAD.len();
         lv.truncate(max_lines * QUAD.len());
-        let tested = tested.min(lv.len() as u32);
-        let axes = axes.min(lv.len() as u32);
-        let faint = faint.min(lv.len() as u32);
-        let hidden = hidden.min(lv.len() as u32);
+        let total = lv.len() as u32;
+        let [tested, axes, faint, hidden] = [tested, axes, faint, hidden].map(|n| n.min(total));
         self.line_vertices.write(device, queue, bytemuck::cast_slice(&lv));
-        // Box outlines: one instance each.
+        let ranges = LineRanges {
+            tested: 0..tested,
+            axes: tested..axes,
+            faint: axes..faint,
+            hidden: faint..hidden,
+            overlay: hidden..total,
+            count: (lv.len() / QUAD.len()) as u32,
+        };
+        (ranges, std::mem::size_of_val(lv.as_slice()) as u64)
+    }
+
+    /// Writes the box outlines, one instance each: their count, whether one is drawn over the
+    /// scene, and the bytes written.
+    fn write_boxes(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame<'_>) -> (u32, bool, u64) {
+        let ppp = frame.pixels_per_point;
         let mut bx: Vec<BoxRaw> = frame
             .boxes
             .iter()
@@ -2095,8 +2178,13 @@ impl Renderer {
         let fronts = frame.boxes.iter().any(|b| b.shell_on_top || b.over);
         bx.truncate(device.limits().max_buffer_size as usize / std::mem::size_of::<BoxRaw>());
         self.box_instances.write(device, queue, bytemuck::cast_slice(&bx));
-        // Fills by group (each drawn by its pipeline), in their order within it: a polygon as a
-        // fan of triangles, triangles as they are.
+        (bx.len() as u32, fronts, std::mem::size_of_val(bx.as_slice()) as u64)
+    }
+
+    /// Writes the fills by group (each drawn by its pipeline), in their order within it: a
+    /// polygon as a fan of triangles, triangles as they are. Each group's vertices, and the
+    /// bytes written.
+    fn write_fills(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame<'_>) -> ([Range<u32>; 4], u64) {
         let mut fv = Vec::new();
         let mut fill_ranges: [Range<u32>; 4] = Default::default();
         for (k, group) in FillGroup::ALL.into_iter().enumerate() {
@@ -2117,317 +2205,256 @@ impl Renderer {
         fv.truncate(max_triangles * 3);
         let fill_ranges = fill_ranges.map(|r| r.start.min(fv.len() as u32)..r.end.min(fv.len() as u32));
         self.fill_vertices.write(device, queue, bytemuck::cast_slice(&fv));
+        (fill_ranges, std::mem::size_of_val(fv.as_slice()) as u64)
+    }
 
-        let (Some(target), Some(bind_group)) = (&self.target, &self.bind_group) else { return false };
-        let mut pass = Counted {
-            pass: encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("viewport"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target.msaa.as_ref().unwrap_or(&target.resolved_view),
-                    depth_slice: None,
-                    resolve_target: target.msaa.as_ref().map(|_| &target.resolved_view),
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(if self.clear_ground {
-                            wgpu::Color::TRANSPARENT
-                        } else {
-                            wgpu::Color { r: bg[0] as f64, g: bg[1] as f64, b: bg[2] as f64, a: 1.0 }
-                        }),
-                        // The multisampled picture goes once resolved; drawn straight into
-                        // the resolved one, it is the picture.
-                        store: if target.msaa.is_some() { wgpu::StoreOp::Discard } else { wgpu::StoreOp::Store },
-                    },
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &target.depth,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Discard }),
-                    stencil_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0), store: wgpu::StoreOp::Discard }),
-                }),
-                timestamp_writes: None,
-                occlusion_query_set: None,
-                multiview_mask: None,
+    /// The viewport's pass into `target`, cleared to `background` (or clear, for a picture
+    /// drawn clear).
+    fn begin_pass<'e>(&self, encoder: &'e mut wgpu::CommandEncoder, target: &Target, background: [f32; 3]) -> wgpu::RenderPass<'e> {
+        let bg = background;
+        encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("viewport"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: target.msaa.as_ref().unwrap_or(&target.resolved_view),
+                depth_slice: None,
+                resolve_target: target.msaa.as_ref().map(|_| &target.resolved_view),
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(if self.clear_ground {
+                        wgpu::Color::TRANSPARENT
+                    } else {
+                        wgpu::Color { r: bg[0] as f64, g: bg[1] as f64, b: bg[2] as f64, a: 1.0 }
+                    }),
+                    // The multisampled picture goes once resolved; drawn straight into
+                    // the resolved one, it is the picture.
+                    store: if target.msaa.is_some() { wgpu::StoreOp::Discard } else { wgpu::StoreOp::Store },
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &target.depth,
+                depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0.0), store: wgpu::StoreOp::Discard }),
+                stencil_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Clear(0), store: wgpu::StoreOp::Discard }),
             }),
-            calls: 0,
-            vertices: 0,
-        };
-        pass.set_bind_group(0, bind_group, &[]);
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        })
+    }
 
-        if let Some(inst) = &self.instances.buffer {
-            // Faces.
-            let faces = &self.faces;
-            pass.set_pipeline(if section_on > 0.0 { &faces.faces_cut } else { &faces.faces });
-            pass.set_vertex_buffer(1, inst.slice(..));
-            for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| !b.ghost && !b.over) {
-                let Some(m) = self.meshes.get(&b.key) else { continue };
-                if let (Some(v), Some(i)) = (&m.vertices, &m.indices) {
-                    pass.set_vertex_buffer(0, v.slice(..));
-                    pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..m.index_count, 0, r.clone());
-                }
-            }
-            for run in runs.iter().filter(|r| !r.ghost) {
-                let Some((m, part)) = part_of(&self.meshes, run.key, run.part) else { continue };
-                if let (Some(v), Some(i)) = (&m.vertices, &m.indices) {
-                    pass.set_vertex_buffer(0, v.slice(..));
-                    pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
-                    for r in run.indices(part) {
-                        pass.draw_indexed(r, 0, run.faces.clone());
-                    }
-                }
-            }
-            if section_on > 0.0 {
-                // The caps: where the faces left along the ray are odd in number, the ray
-                // meets the plane inside a part; there, the back faces drawn again just behind
-                // the plane, so that the cut part's wins over another part's front face lying
-                // on it (parts in contact, a dowel in its hole) and what lies behind the cap
-                // stays hidden.
-                pass.set_stencil_reference(1);
-                pass.set_pipeline(&self.cap_mark);
-                for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| !b.ghost && !b.over) {
-                    let Some(m) = self.meshes.get(&b.key) else { continue };
-                    if let (Some(v), Some(i)) = (&m.vertices, &m.indices) {
-                        pass.set_vertex_buffer(0, v.slice(..));
-                        pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
-                        pass.draw_indexed(0..m.index_count, 0, r.clone());
-                    }
-                }
-                pass.set_pipeline(&self.caps);
-                for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| !b.ghost && !b.over) {
-                    let Some(m) = self.meshes.get(&b.key) else { continue };
-                    if let (Some(v), Some(i)) = (&m.vertices, &m.indices) {
-                        pass.set_vertex_buffer(0, v.slice(..));
-                        pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
-                        pass.draw_indexed(0..m.index_count, 0, r.clone());
-                    }
-                }
-                // The highlighted ones over them, tinted (at the same depth).
-                for run in runs.iter().filter(|r| !r.ghost) {
-                    let Some((m, part)) = part_of(&self.meshes, run.key, run.part) else { continue };
-                    if let (Some(v), Some(i)) = (&m.vertices, &m.indices) {
-                        pass.set_vertex_buffer(0, v.slice(..));
-                        pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
-                        for r in run.indices(part) {
-                            pass.draw_indexed(r, 0, run.faces.clone());
-                        }
-                    }
-                }
-            }
-            // Edges, then silhouettes (same ink, same instances), their segments' indices.
-            // A ghost's edges all (seen through it), an opaque part's those it does not hide.
-            if style.edges
-                && let Some(ei) = &self.segment_indices.buffer
-            {
-                pass.set_index_buffer(ei.slice(..), wgpu::IndexFormat::Uint32);
-                for ghost in [false, true] {
-                    for dashed in [false, true] {
-                        pass.set_pipeline(match (dashed, ghost) {
-                            (true, _) => &self.edges_dashed,
-                            (false, true) => &self.edges_all,
-                            (false, false) => &self.edges,
-                        });
-                        let drawn = |b: &&Batch| !b.faces_only && !b.faint_edges && !b.over && b.ghost == ghost && b.dashed_edges == dashed;
-                        for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| drawn(b)) {
-                            let Some(m) = self.meshes.get(&b.key) else { continue };
-                            if let Some(e) = &m.edges {
-                                pass.set_bind_group(1, &e.group, &[]);
-                                pass.draw_indexed(self.segment_indices.of(0..e.count), 0, r.clone());
-                            }
-                        }
-                    }
-                    pass.set_pipeline(if ghost { &self.edges_all } else { &self.edges });
-                    for run in runs.iter().filter(|r| r.face.is_none() && r.ghost == ghost) {
-                        let Some((m, part)) = part_of(&self.meshes, run.key, run.part) else { continue };
-                        if let Some(e) = &m.edges {
-                            pass.set_bind_group(1, &e.group, &[]);
-                            pass.draw_indexed(self.segment_indices.of(part.edges.clone()), 0, run.edges.clone());
-                        }
-                    }
-                }
-            }
-            if style.edges
-                && style.silhouettes
-                && let Some(oi) = &self.segment_indices.buffer
-            {
-                pass.set_index_buffer(oi.slice(..), wgpu::IndexFormat::Uint32);
+    /// The opaque batches' faces, then the opaque highlights' (the pipeline and the instances
+    /// bound).
+    fn draw_opaque_faces(&self, pass: &mut Counted<'_>, frame: &Frame<'_>, up: &Uploaded) {
+        self.draw_batch_faces(pass, frame, up, |b| !b.ghost && !b.over);
+        self.draw_run_faces(pass, up, |r| !r.ghost);
+    }
+
+    /// The caps: where the faces left along the ray are odd in number, the ray meets the plane
+    /// inside a part; there, the back faces drawn again just behind the plane, so that the cut
+    /// part's wins over another part's front face lying on it (parts in contact, a dowel in
+    /// its hole) and what lies behind the cap stays hidden.
+    fn draw_caps(&self, pass: &mut Counted<'_>, frame: &Frame<'_>, up: &Uploaded) {
+        let opaque = |b: &Batch| !b.ghost && !b.over;
+        pass.set_stencil_reference(1);
+        pass.set_pipeline(&self.cap_mark);
+        self.draw_batch_faces(pass, frame, up, opaque);
+        pass.set_pipeline(&self.caps);
+        self.draw_batch_faces(pass, frame, up, opaque);
+        // The highlighted ones over them, tinted (at the same depth).
+        self.draw_run_faces(pass, up, |r| !r.ghost);
+    }
+
+    /// Edges, then silhouettes (same ink, same instances), their segments' indices. A ghost's
+    /// edges all (seen through it), an opaque part's those it does not hide.
+    fn draw_edges(&self, pass: &mut Counted<'_>, frame: &Frame<'_>, up: &Uploaded) {
+        let style = &frame.style;
+        if style.edges && self.bind_segment_indices(pass) {
+            for ghost in [false, true] {
                 for dashed in [false, true] {
-                    pass.set_pipeline(if dashed { &self.silhouettes_dashed } else { &self.silhouettes });
-                    for (b, r) in frame
-                        .batches
-                        .iter()
-                        .zip(&batch_ranges)
-                        .filter(|(b, _)| !b.faces_only && !b.faint_edges && !b.over && b.dashed_edges == dashed)
-                    {
-                        let Some(m) = self.meshes.get(&b.key) else { continue };
-                        if let Some(s) = &m.silhouettes {
-                            pass.set_bind_group(1, &s.group, &[]);
-                            pass.draw_indexed(self.segment_indices.of(0..s.count), 0, r.clone());
-                        }
-                    }
+                    pass.set_pipeline(match (dashed, ghost) {
+                        (true, _) => &self.edges_dashed,
+                        (false, true) => &self.edges_all,
+                        (false, false) => &self.edges,
+                    });
+                    let drawn = |b: &Batch| !b.faces_only && !b.faint_edges && !b.over && b.ghost == ghost && b.dashed_edges == dashed;
+                    self.draw_batch_segments(pass, frame, up, SegmentSet::Edges, drawn);
                 }
-                pass.set_pipeline(&self.silhouettes);
-                for run in runs.iter().filter(|r| r.face.is_none()) {
-                    let Some((m, part)) = part_of(&self.meshes, run.key, run.part) else { continue };
-                    if let Some(s) = &m.silhouettes {
-                        pass.set_bind_group(1, &s.group, &[]);
-                        pass.draw_indexed(self.segment_indices.of(part.silhouettes.clone()), 0, run.edges.clone());
-                    }
-                }
+                pass.set_pipeline(if ghost { &self.edges_all } else { &self.edges });
+                self.draw_run_segments(pass, up, SegmentSet::Edges, |r| r.face.is_none() && r.ghost == ghost);
             }
         }
-        // Ghosts' faces, over everything opaque.
-        if let Some(inst) = &self.instances.buffer
-            && (frame.batches.iter().any(|b| b.ghost) || runs.iter().any(|r| r.ghost))
-        {
-            pass.set_pipeline(&self.faces.faces_ghost);
-            pass.set_vertex_buffer(1, inst.slice(..));
-            for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| b.ghost && !b.over) {
-                let Some(m) = self.meshes.get(&b.key) else { continue };
-                if let (Some(v), Some(i)) = (&m.vertices, &m.indices) {
-                    pass.set_vertex_buffer(0, v.slice(..));
-                    pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..m.index_count, 0, r.clone());
-                }
+        if style.edges && style.silhouettes && self.bind_segment_indices(pass) {
+            for dashed in [false, true] {
+                pass.set_pipeline(if dashed { &self.silhouettes_dashed } else { &self.silhouettes });
+                let drawn = |b: &Batch| !b.faces_only && !b.faint_edges && !b.over && b.dashed_edges == dashed;
+                self.draw_batch_segments(pass, frame, up, SegmentSet::Silhouettes, drawn);
             }
-            // Ghosts highlighted: a wash of their tint, over the ghost's own faces.
-            pass.set_pipeline(&self.faces.faces_ghost_mark);
-            for run in runs.iter().filter(|r| r.ghost) {
-                let Some((m, part)) = part_of(&self.meshes, run.key, run.part) else { continue };
-                if let (Some(v), Some(i)) = (&m.vertices, &m.indices) {
-                    pass.set_vertex_buffer(0, v.slice(..));
-                    pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
-                    for r in run.indices(part) {
-                        pass.draw_indexed(r, 0, run.faces.clone());
-                    }
-                }
+            pass.set_pipeline(&self.silhouettes);
+            self.draw_run_segments(pass, up, SegmentSet::Silhouettes, |r| r.face.is_none());
+        }
+    }
+
+    /// Ghosts' faces, over everything opaque; then the ghosts highlighted: a wash of their
+    /// tint, over the ghost's own faces.
+    fn draw_ghost_faces(&self, pass: &mut Counted<'_>, frame: &Frame<'_>, up: &Uploaded) {
+        let Some(inst) = &self.instances.buffer else { return };
+        if !(frame.batches.iter().any(|b| b.ghost) || up.runs.iter().any(|r| r.ghost)) {
+            return;
+        }
+        pass.set_pipeline(&self.faces.faces_ghost);
+        pass.set_vertex_buffer(1, inst.slice(..));
+        self.draw_batch_faces(pass, frame, up, |b| b.ghost && !b.over);
+        pass.set_pipeline(&self.faces.faces_ghost_mark);
+        self.draw_run_faces(pass, up, |r| r.ghost);
+    }
+
+    /// The faces of the batches drawn over, over everything drawn so far — under the lines
+    /// drawn next, which they would wash out.
+    fn draw_over_faces(&self, pass: &mut Counted<'_>, frame: &Frame<'_>, up: &Uploaded) {
+        let Some(inst) = &self.instances.buffer else { return };
+        if !frame.batches.iter().any(|b| b.over) {
+            return;
+        }
+        pass.set_vertex_buffer(1, inst.slice(..));
+        pass.set_pipeline(&self.faces.faces_over);
+        self.draw_batch_faces(pass, frame, up, |b| b.over);
+    }
+
+    /// Faint edges and silhouettes, over the ghosts' faces.
+    fn draw_faint_edges(&self, pass: &mut Counted<'_>, frame: &Frame<'_>, up: &Uploaded) {
+        let style = &frame.style;
+        let Some(inst) = &self.instances.buffer else { return };
+        if !(style.edges && frame.batches.iter().any(|b| b.faint_edges)) {
+            return;
+        }
+        pass.set_vertex_buffer(1, inst.slice(..));
+        let faint = |b: &Batch| b.faint_edges && !b.faces_only;
+        if self.bind_segment_indices(pass) {
+            pass.set_pipeline(&self.edges_faint);
+            self.draw_batch_segments(pass, frame, up, SegmentSet::Edges, faint);
+        }
+        if style.silhouettes && self.bind_segment_indices(pass) {
+            pass.set_pipeline(&self.silhouettes_faint);
+            self.draw_batch_segments(pass, frame, up, SegmentSet::Silhouettes, faint);
+        }
+    }
+
+    /// The lines, the boxes and the fills, each kind in its turn: the depth-tested lines, the
+    /// boxes, the axes over what is drawn (blended), the faint lines over it (opaque, blended),
+    /// the fills in the scene over the depth-tested lines (which they tint), the hidden lines;
+    /// then over everything: the boxes' fronts, the fills, the overlay's lines.
+    fn draw_lines_and_fills(&self, pass: &mut Counted<'_>, up: &Uploaded) {
+        let lines = &up.lines;
+        self.draw_lines(pass, &self.lines, &lines.tested);
+        if up.boxes > 0 {
+            self.draw_boxes(pass, &self.boxes, up.boxes);
+        }
+        self.draw_lines(pass, &self.axis_lines, &lines.axes);
+        self.draw_lines(pass, &self.faint_lines, &lines.faint);
+        self.draw_fills(pass, &up.fills, false);
+        self.draw_lines(pass, &self.hidden, &lines.hidden);
+        if up.box_fronts {
+            self.draw_boxes(pass, &self.boxes_front, up.boxes);
+        }
+        self.draw_fills(pass, &up.fills, true);
+        self.draw_lines(pass, &self.overlay, &lines.overlay);
+    }
+
+    /// The faces of the batches `drawn` keeps, each with its placements' instances (bound in
+    /// slot 1).
+    fn draw_batch_faces(&self, pass: &mut Counted<'_>, frame: &Frame<'_>, up: &Uploaded, drawn: impl Fn(&Batch) -> bool) {
+        for (b, r) in frame.batches.iter().zip(&up.batches).filter(|(b, _)| drawn(b)) {
+            let Some(m) = self.meshes.get(&b.key) else { continue };
+            if let (Some(v), Some(i)) = (&m.vertices, &m.indices) {
+                pass.set_vertex_buffer(0, v.slice(..));
+                pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..m.index_count, 0, r.clone());
             }
         }
-        // The faces of the batches drawn over, over everything drawn so far — under the lines
-        // drawn next, which they would wash out.
-        if let Some(inst) = &self.instances.buffer
-            && frame.batches.iter().any(|b| b.over)
-        {
-            pass.set_vertex_buffer(1, inst.slice(..));
-            pass.set_pipeline(&self.faces.faces_over);
-            for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| b.over) {
-                let Some(m) = self.meshes.get(&b.key) else { continue };
-                if let (Some(v), Some(i)) = (&m.vertices, &m.indices) {
-                    pass.set_vertex_buffer(0, v.slice(..));
-                    pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..m.index_count, 0, r.clone());
-                }
-            }
-        }
-        // Faint edges and silhouettes, over the ghosts' faces.
-        if let Some(inst) = &self.instances.buffer
-            && style.edges
-            && frame.batches.iter().any(|b| b.faint_edges)
-        {
-            pass.set_vertex_buffer(1, inst.slice(..));
-            if let Some(ei) = &self.segment_indices.buffer {
-                pass.set_index_buffer(ei.slice(..), wgpu::IndexFormat::Uint32);
-                pass.set_pipeline(&self.edges_faint);
-                for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| b.faint_edges && !b.faces_only) {
-                    let Some(m) = self.meshes.get(&b.key) else { continue };
-                    if let Some(e) = &m.edges {
-                        pass.set_bind_group(1, &e.group, &[]);
-                        pass.draw_indexed(self.segment_indices.of(0..e.count), 0, r.clone());
-                    }
-                }
-            }
-            if style.silhouettes
-                && let Some(oi) = &self.segment_indices.buffer
-            {
-                pass.set_index_buffer(oi.slice(..), wgpu::IndexFormat::Uint32);
-                pass.set_pipeline(&self.silhouettes_faint);
-                for (b, r) in frame.batches.iter().zip(&batch_ranges).filter(|(b, _)| b.faint_edges && !b.faces_only) {
-                    let Some(m) = self.meshes.get(&b.key) else { continue };
-                    if let Some(s) = &m.silhouettes {
-                        pass.set_bind_group(1, &s.group, &[]);
-                        pass.draw_indexed(self.segment_indices.of(0..s.count), 0, r.clone());
-                    }
-                }
-            }
-        }
-        if let Some(lb) = &self.line_vertices.buffer {
-            pass.set_vertex_buffer(0, lb.slice(..));
-            if tested > 0 {
-                pass.set_pipeline(&self.lines);
-                pass.draw(0..tested, 0..1);
-            }
-        }
-        if let Some(bb) = &self.box_instances.buffer
-            && !bx.is_empty()
-        {
-            pass.set_pipeline(&self.boxes);
-            pass.set_vertex_buffer(0, bb.slice(..));
-            pass.draw(0..BOX_VERTICES, 0..bx.len() as u32);
-        }
-        // The axes over what is drawn, blended.
-        if let Some(lb) = &self.line_vertices.buffer
-            && axes > tested
-        {
-            pass.set_pipeline(&self.axis_lines);
-            pass.set_vertex_buffer(0, lb.slice(..));
-            pass.draw(tested..axes, 0..1);
-        }
-        // Faint lines over what is drawn (opaque), blended.
-        if let Some(lb) = &self.line_vertices.buffer
-            && faint > axes
-        {
-            pass.set_pipeline(&self.faint_lines);
-            pass.set_vertex_buffer(0, lb.slice(..));
-            pass.draw(axes..faint, 0..1);
-        }
-        // Fills in the scene over the depth-tested lines (which they tint).
-        let draw_fills = |pass: &mut Counted<'_>, over: bool| {
-            let Some(fb) = &self.fill_vertices.buffer else { return };
-            for (g, r) in FillGroup::ALL.iter().zip(&fill_ranges) {
-                if g.over() == over && !r.is_empty() {
-                    pass.set_pipeline(&self.fills[*g as usize]);
-                    pass.set_vertex_buffer(0, fb.slice(..));
-                    pass.draw(r.clone(), 0..1);
+    }
+
+    /// The faces of the highlight runs `drawn` keeps, with their face instances (bound in
+    /// slot 1).
+    fn draw_run_faces(&self, pass: &mut Counted<'_>, up: &Uploaded, drawn: impl Fn(&HighlightRun) -> bool) {
+        for run in up.runs.iter().filter(|r| drawn(r)) {
+            let Some((m, part)) = part_of(&self.meshes, run.key, run.part) else { continue };
+            if let (Some(v), Some(i)) = (&m.vertices, &m.indices) {
+                pass.set_vertex_buffer(0, v.slice(..));
+                pass.set_index_buffer(i.slice(..), wgpu::IndexFormat::Uint32);
+                for r in run.indices(part) {
+                    pass.draw_indexed(r, 0, run.faces.clone());
                 }
             }
-        };
-        draw_fills(&mut pass, false);
-        if let Some(lb) = &self.line_vertices.buffer
-            && hidden > faint
-        {
-            pass.set_vertex_buffer(0, lb.slice(..));
-            pass.set_pipeline(&self.hidden);
-            pass.draw(faint..hidden, 0..1);
         }
-        // Then over everything: the boxes' fronts, the fills, the overlay's lines.
-        if let Some(bb) = &self.box_instances.buffer
-            && fronts
-        {
-            pass.set_pipeline(&self.boxes_front);
-            pass.set_vertex_buffer(0, bb.slice(..));
-            pass.draw(0..BOX_VERTICES, 0..bx.len() as u32);
-        }
-        draw_fills(&mut pass, true);
-        if let Some(lb) = &self.line_vertices.buffer {
-            let total = lv.len() as u32;
-            if total > hidden {
-                pass.set_vertex_buffer(0, lb.slice(..));
-                pass.set_pipeline(&self.overlay);
-                pass.draw(hidden..total, 0..1);
-            }
-        }
-        self.stats = Stats {
-            draw_calls: pass.calls,
-            triangles: pass.vertices / 3,
-            instances: raw.len() as u32,
-            culled,
-            lines: (lv.len() / QUAD.len()) as u32,
-            boxes: bx.len() as u32,
-            upload_bytes: (std::mem::size_of_val(raw.as_slice())
-                + std::mem::size_of_val(lv.as_slice())
-                + std::mem::size_of_val(bx.as_slice())
-                + std::mem::size_of_val(fv.as_slice())) as u64,
-        };
-        drop(pass);
-        self.drawn = Some(print);
+    }
+
+    /// Binds the segments' indices: false when there are none yet.
+    fn bind_segment_indices(&self, pass: &mut Counted<'_>) -> bool {
+        let Some(si) = &self.segment_indices.buffer else { return false };
+        pass.set_index_buffer(si.slice(..), wgpu::IndexFormat::Uint32);
         true
+    }
+
+    /// The segments `set` of the batches `drawn` keeps, each with its placements' instances
+    /// (the segments' indices bound).
+    fn draw_batch_segments(
+        &self,
+        pass: &mut Counted<'_>,
+        frame: &Frame<'_>,
+        up: &Uploaded,
+        set: SegmentSet,
+        drawn: impl Fn(&Batch) -> bool,
+    ) {
+        for (b, r) in frame.batches.iter().zip(&up.batches).filter(|(b, _)| drawn(b)) {
+            let Some(m) = self.meshes.get(&b.key) else { continue };
+            if let Some(s) = set.of(m) {
+                pass.set_bind_group(1, &s.group, &[]);
+                pass.draw_indexed(self.segment_indices.of(0..s.count), 0, r.clone());
+            }
+        }
+    }
+
+    /// The segments `set` of the highlight runs `drawn` keeps, their part's only, with their
+    /// edge instances (the segments' indices bound).
+    fn draw_run_segments(&self, pass: &mut Counted<'_>, up: &Uploaded, set: SegmentSet, drawn: impl Fn(&HighlightRun) -> bool) {
+        for run in up.runs.iter().filter(|r| drawn(r)) {
+            let Some((m, part)) = part_of(&self.meshes, run.key, run.part) else { continue };
+            if let Some(s) = set.of(m) {
+                pass.set_bind_group(1, &s.group, &[]);
+                pass.draw_indexed(self.segment_indices.of(set.in_part(part)), 0, run.edges.clone());
+            }
+        }
+    }
+
+    /// The lines `range` of the uploaded ones with `pipeline`, when there are some.
+    fn draw_lines(&self, pass: &mut Counted<'_>, pipeline: &wgpu::RenderPipeline, range: &Range<u32>) {
+        if let Some(lb) = &self.line_vertices.buffer
+            && !range.is_empty()
+        {
+            pass.set_pipeline(pipeline);
+            pass.set_vertex_buffer(0, lb.slice(..));
+            pass.draw(range.clone(), 0..1);
+        }
+    }
+
+    /// The `count` box outlines uploaded with `pipeline`.
+    fn draw_boxes(&self, pass: &mut Counted<'_>, pipeline: &wgpu::RenderPipeline, count: u32) {
+        if let Some(bb) = &self.box_instances.buffer {
+            pass.set_pipeline(pipeline);
+            pass.set_vertex_buffer(0, bb.slice(..));
+            pass.draw(0..BOX_VERTICES, 0..count);
+        }
+    }
+
+    /// The fills of the groups drawn over the scene (`over`) or in it, `ranges` of the uploaded
+    /// ones.
+    fn draw_fills(&self, pass: &mut Counted<'_>, ranges: &[Range<u32>; 4], over: bool) {
+        let Some(fb) = &self.fill_vertices.buffer else { return };
+        for (g, r) in FillGroup::ALL.iter().zip(ranges) {
+            if g.over() == over && !r.is_empty() {
+                pass.set_pipeline(&self.fills[*g as usize]);
+                pass.set_vertex_buffer(0, fb.slice(..));
+                pass.draw(r.clone(), 0..1);
+            }
+        }
     }
 
     /// What the picture in the target cost.
@@ -2621,6 +2648,69 @@ impl HighlightRun {
                 let from = part.faces.partition_point(|(f, _)| *f < face);
                 Box::new(part.faces[from..].iter().take_while(move |(f, _)| *f == face).map(|(_, r)| r.clone()))
             }
+        }
+    }
+}
+
+/// The instances of a frame ([`Renderer::render`]): each batch's placements in view, then each
+/// highlight run's.
+struct Instances {
+    batches: Vec<Range<u32>>,
+    runs: Vec<HighlightRun>,
+    count: u32,
+    /// Placements left out, off the view.
+    culled: u32,
+}
+
+/// The uploaded lines of a frame, by kind, in the order they are uploaded and drawn.
+struct LineRanges {
+    tested: Range<u32>,
+    axes: Range<u32>,
+    faint: Range<u32>,
+    hidden: Range<u32>,
+    overlay: Range<u32>,
+    /// The lines uploaded (their quads).
+    count: u32,
+}
+
+/// What a frame uploaded besides the meshes, for its pass to draw ([`Renderer::render`]).
+struct Uploaded {
+    /// Instances: each batch's placements in view, then each highlight run's.
+    batches: Vec<Range<u32>>,
+    runs: Vec<HighlightRun>,
+    instances: u32,
+    culled: u32,
+    lines: LineRanges,
+    boxes: u32,
+    /// Some box drawn over the scene ([`BoxOutline::shell_on_top`], `over`).
+    box_fronts: bool,
+    /// The fills by [`FillGroup`].
+    fills: [Range<u32>; 4],
+    /// Bytes written (instances, lines, boxes, fills).
+    bytes: u64,
+}
+
+/// A mesh's two sets of segments, drawn alike: its edges, its silhouettes.
+#[derive(Clone, Copy)]
+enum SegmentSet {
+    Edges,
+    Silhouettes,
+}
+
+impl SegmentSet {
+    /// The set of mesh `m`.
+    fn of(self, m: &GpuMesh) -> Option<&Segments> {
+        match self {
+            SegmentSet::Edges => m.edges.as_ref(),
+            SegmentSet::Silhouettes => m.silhouettes.as_ref(),
+        }
+    }
+
+    /// The set's segments of `part`.
+    fn in_part(self, part: &PartRange) -> Range<u32> {
+        match self {
+            SegmentSet::Edges => part.edges.clone(),
+            SegmentSet::Silhouettes => part.silhouettes.clone(),
         }
     }
 }
