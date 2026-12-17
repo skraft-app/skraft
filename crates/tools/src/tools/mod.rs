@@ -977,9 +977,9 @@ impl Cx<'_> {
         Some(self.scene.stand_in_at(&chain).unwrap_or(part.shape()))
     }
 
-    /// The open part's occurrence path.
+    /// The open part's occurrence path ([`open_part_path`]).
     pub fn open_part_path(&self) -> Option<EntityPath> {
-        self.open_part.map(|id| EntityPath::new(self.context.to_vec(), id).in_composition(self.open_composition.to_vec()))
+        open_part_path(self.context, self.open_part, self.open_composition)
     }
 
     /// Are the open part's blanks and machinings shown (the selection being its bodies)?
@@ -1579,6 +1579,12 @@ pub fn guide_color(kind: InferKind) -> [f32; 4] {
         Some(None) => MAGENTA,
         None => INK,
     }
+}
+
+/// The path of the part `open_part` open in `context`, into its composition open `composition`
+/// (docs/model/bodies.md#compositions): the tools' and the editor's.
+pub(crate) fn open_part_path(context: &[Id], open_part: Option<Id>, composition: &[Id]) -> Option<EntityPath> {
+    open_part.map(|id| EntityPath::new(context.to_vec(), id).in_composition(composition.to_vec()))
 }
 
 /// `c` at opacity `a`: a fill seen through (a face picked, a plane, an arrow).
