@@ -102,7 +102,7 @@ pub fn open(e: &Editor, st: &mut SheetState, id: Id) -> Result<(), String> {
     let mut corners = Vec::new();
     for p in e.document().subject_parts(subject) {
         if let Some((lo, hi)) = e.scene().bounds_of(&p.shape) {
-            corners.extend(skraft_kernel::box_corners(lo, hi).map(|c| p.transform.transform_point3(c)));
+            corners.extend(skraft_model::kernel::box_corners(lo, hi).map(|c| p.transform.transform_point3(c)));
         }
         by_part.entry(p.part).or_default().push((p.transform, p.shown()));
     }
@@ -354,7 +354,7 @@ impl ViewFramer {
                 let m = &pm.mesh;
                 for (place, _) in places {
                     if let Some((lo, hi)) = pm.bounds {
-                        let (a, z) = skraft_kernel::placed_bounds(place, lo, hi);
+                        let (a, z) = skraft_model::kernel::placed_bounds(place, lo, hi);
                         if !hits_box(o, dir, a, z) {
                             continue;
                         }

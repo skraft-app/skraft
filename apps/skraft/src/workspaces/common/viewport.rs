@@ -1476,7 +1476,7 @@ fn content_batches(
         for pm in &dm.parts {
             let Some((lo, hi)) = pm.bounds else { continue };
             for (t, _) in places {
-                let (c, d) = skraft_kernel::placed_bounds(t, lo, hi);
+                let (c, d) = skraft_model::kernel::placed_bounds(t, lo, hi);
                 bounds = Some(bounds.map_or((c, d), |(a, b)| (a.min(c), b.max(d))));
             }
         }
@@ -1774,7 +1774,7 @@ fn framed_camera((lo, hi): (DVec3, DVec3), aspect: f64, eye: DVec3, framed: DVec
     let (_, fit_right, fit_up) = basis(framed);
     let center = (lo + hi) * 0.5;
     let (mut w, mut h, mut d) = (0.0f64, 0.0f64, 0.0f64);
-    for c in skraft_kernel::box_corners(lo, hi) {
+    for c in skraft_model::kernel::box_corners(lo, hi) {
         let c = c - center;
         w = w.max(c.dot(fit_right).abs());
         h = h.max(c.dot(fit_up).abs());
