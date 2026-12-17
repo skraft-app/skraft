@@ -3,6 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::segments::{Status, status};
+
 /// A page of `guide/<language>/`: its file's name and its text.
 pub struct Page {
     pub name: String,
@@ -25,6 +27,50 @@ fn read(path: &Path) -> Result<Page, String> {
     let name = path.file_name().and_then(|s| s.to_str()).unwrap_or_default().to_string();
     let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(Page { name, text })
+}
+
+/// A page of a translation against its French page (docs/guide.md#translations).
+pub struct TranslatedPage {
+    pub name: String,
+    /// Its segments against the French ones: all missing when it is not translated yet.
+    pub status: Status,
+    /// Not translated yet: no page of that name in the language.
+    pub untranslated: bool,
+    /// No French page of that name any more.
+    pub orphan: bool,
+}
+
+impl TranslatedPage {
+    pub fn is_clean(&self) -> bool {
+        !self.untranslated && !self.orphan && self.status.is_clean()
+    }
+}
+
+/// The pages of the translation into `language` against the French: each French page, then the
+/// translation's pages whose French is gone. A language not started yet (no folder) has every
+/// page to translate.
+pub fn translation(language: &str) -> Result<Vec<TranslatedPage>, String> {
+    let french = pages("fr")?;
+    let translated = if crate::guide_dir().join(language).is_dir() { pages(language)? } else { Vec::new() };
+    let mut found: Vec<TranslatedPage> = french
+        .iter()
+        .map(|fr| {
+            let tr = translated.iter().find(|t| t.name == fr.name);
+            TranslatedPage {
+                name: fr.name.clone(),
+                status: status(&fr.text, tr.map_or("", |t| t.text.as_str())),
+                untranslated: tr.is_none(),
+                orphan: false,
+            }
+        })
+        .collect();
+    found.extend(translated.iter().filter(|t| !french.iter().any(|f| f.name == t.name)).map(|t| TranslatedPage {
+        name: t.name.clone(),
+        status: Status::default(),
+        untranslated: false,
+        orphan: true,
+    }));
+    Ok(found)
 }
 
 /// The quotes a page of `language` puts the interface's words between: « » in French,

@@ -131,26 +131,28 @@ fn chosen(names: &[String]) -> Result<Vec<Scenario>, String> {
 }
 
 /// `status <language>`: page by page, the French segments its translation lacks (with the
-/// mark to put before their translation) and its segments gone stale; whether it is whole.
+/// mark to put before their translation), its segments gone stale, its pages whose French is
+/// gone (`pages::translation`, what the translations test holds); whether it is whole.
 fn translation_status(language: &str) -> Result<bool, String> {
-    use skraft_guide::pages::pages;
-    use skraft_guide::segments::{mark, status};
+    use skraft_guide::segments::mark;
     if language == "fr" {
         return Err("French is the reference: status <a translated language>".into());
     }
-    let translated = pages(language).unwrap_or_default();
     let mut whole = true;
-    for fr in pages("fr")? {
-        let tr = translated.iter().find(|t| t.name == fr.name).map_or("", |t| t.text.as_str());
-        let st = status(&fr.text, tr);
-        if st.is_clean() {
-            println!("ok    guide/{language}/{}", fr.name);
+    for page in skraft_guide::pages::translation(language)? {
+        let name = &page.name;
+        if page.is_clean() {
+            println!("ok    guide/{language}/{name}");
             continue;
         }
         whole = false;
-        println!("TODO  guide/{language}/{}", fr.name);
+        println!("TODO  guide/{language}/{name}");
+        if page.orphan {
+            println!("  no French page of that name any more: to remove");
+        }
+        let st = &page.status;
         for s in &st.missing {
-            println!("  to translate (guide/fr/{}:{}):\n    {}\n    {}", fr.name, s.line, mark(&s.hash), s.text.replace('\n', "\n    "));
+            println!("  to translate (guide/fr/{name}:{}):\n    {}\n    {}", s.line, mark(&s.hash), s.text.replace('\n', "\n    "));
         }
         for (h, s) in &st.stale {
             println!("  stale (line {}, its French {h} changed or went):\n    {}", s.line, s.text.replace('\n', "\n    "));

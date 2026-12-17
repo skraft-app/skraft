@@ -5,29 +5,26 @@
 //! between two versions a translation may lag behind the French.
 //! `cargo run --bin skraft-guide -- status <language>` says the same, with the texts to translate.
 
-use skraft_guide::pages::{checked_languages, pages};
-use skraft_guide::segments::status;
+use skraft_guide::pages::{checked_languages, translation};
 
 #[test]
 fn translations_are_whole_and_up_to_date() {
-    let french = pages("fr").unwrap();
     let mut problems = Vec::new();
     for language in checked_languages().into_iter().filter(|l| l != "fr") {
-        let translated = pages(&language).unwrap();
-        for page in &translated {
-            if !french.iter().any(|f| f.name == page.name) {
-                problems.push(format!("guide/{language}/{}: no French page of that name any more", page.name));
-            }
-        }
-        for fr in &french {
-            let Some(tr) = translated.iter().find(|t| t.name == fr.name) else {
-                problems.push(format!("guide/{language}/{}: not translated", fr.name));
+        for page in translation(&language).unwrap() {
+            let name = &page.name;
+            if page.orphan {
+                problems.push(format!("guide/{language}/{name}: no French page of that name any more"));
                 continue;
-            };
-            let st = status(&fr.text, &tr.text);
-            let at = |line: usize| format!("guide/{language}/{}:{line}", fr.name);
+            }
+            if page.untranslated {
+                problems.push(format!("guide/{language}/{name}: not translated"));
+                continue;
+            }
+            let st = &page.status;
+            let at = |line: usize| format!("guide/{language}/{name}:{line}");
             for s in &st.missing {
-                problems.push(format!("guide/fr/{}:{}: segment not translated into {language}", fr.name, s.line));
+                problems.push(format!("guide/fr/{name}:{}: segment not translated into {language}", s.line));
             }
             for (_, s) in &st.stale {
                 problems.push(format!("{}: its French changed or went: translate again", at(s.line)));
@@ -36,7 +33,7 @@ fn translations_are_whole_and_up_to_date() {
                 problems.push(format!("{}: a segment with no <!-- src: … --> mark", at(s.line)));
             }
             if st.out_of_order {
-                problems.push(format!("guide/{language}/{}: segments not in the French order", fr.name));
+                problems.push(format!("guide/{language}/{name}: segments not in the French order"));
             }
         }
     }
