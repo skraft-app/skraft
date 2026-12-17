@@ -95,12 +95,24 @@ impl Error {
 
 pub type Outcome = Result<Answer, Error>;
 
+/// What a method does to the app.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Effect {
+    /// It only reads: the document, the view and the interface stay as they are.
+    Reads,
+    /// It changes something.
+    Changes,
+}
+
 /// A method of the protocol, as `app.methods` describes it.
 pub struct Method {
     pub name: &'static str,
     pub summary: &'static str,
     /// Answered without a window (a headless session).
     pub headless: bool,
+    /// Whether it only reads (MCP's `readOnlyHint`, docs/control-protocol.md), said by each
+    /// method where it is listed.
+    pub effect: Effect,
     /// Its parameters' JSON Schema.
     pub params: fn() -> schemars::Schema,
 }
@@ -112,216 +124,266 @@ fn schema<T: schemars::JsonSchema>() -> schemars::Schema {
 /// Every method, in the order `app.methods` lists them.
 pub fn methods() -> Vec<Method> {
     use params::*;
-    let m = |name, summary, headless, params| Method { name, summary, headless, params };
+    let m = |name, summary, headless, effect, params| Method { name, summary, headless, effect, params };
     vec![
-        m("app.ping", "Is the app there?", true, schema::<NoParams>),
-        m("app.methods", "The methods, with their parameters' JSON Schemas.", true, schema::<NoParams>),
+        m("app.ping", "Is the app there?", true, Effect::Reads, schema::<NoParams>),
+        m("app.methods", "The methods, with their parameters' JSON Schemas.", true, Effect::Reads, schema::<NoParams>),
         m(
             "app.state",
             "The active document: tool, the level open (`context`, `open_part`, `open_composition`), selection, the sign of the bodies drawn (`body_sign`), status, revision, busy, modified, path; and which app answers (`instance`: its build, worktree, pid, who launched it).",
             true,
+            Effect::Reads,
             schema::<NoParams>,
         ),
         m(
             "app.instances",
             "The Skraft apps running on this computer: pid, port of their control channel (if on), build (worktree, branch, commit), who launched them (a Claude Code session).",
             true,
+            Effect::Reads,
             schema::<NoParams>,
         ),
         m(
             "app.wait",
             "Returns once the active document's revision differs from `revision` and/or the editor is idle (no kernel job, no load): never guess a delay.",
             true,
+            Effect::Reads,
             schema::<WaitParams>,
         ),
-        m("app.commands", "The command registry: id, label, enabled, checked, shortcut.", false, schema::<NoParams>),
+        m("app.commands", "The command registry: id, label, enabled, checked, shortcut.", false, Effect::Reads, schema::<NoParams>),
         m(
             "app.save",
             "Saves the active document: to its own file, or to `path` (absolute, `.skraft` added if missing), which becomes its file, as « Save as »; another file already there is refused unless `force`.",
             true,
+            Effect::Changes,
             schema::<SaveParams>,
         ),
-        m("app.run", "Runs a command of the registry by its id.", false, schema::<RunParams>),
-        m("app.docs", "The open documents (list), or a new one, another shown, one closed.", false, schema::<DocsParams>),
+        m("app.run", "Runs a command of the registry by its id.", false, Effect::Changes, schema::<RunParams>),
+        m("app.docs", "The open documents (list), or a new one, another shown, one closed.", false, Effect::Changes, schema::<DocsParams>),
         m(
             "app.workspace",
             "The workspaces this build lists (id, label, under way, stage) and the active document's; with `id`, shows the document in that one (the running tool cancelled, the selection kept; not a change of the document).",
             false,
+            Effect::Changes,
             schema::<WorkspaceParams>,
         ),
         m(
             "app.screenshot",
             "The viewport, as a PNG: as drawn, or rendered again at a size and framed (`size`).",
             false,
+            Effect::Reads,
             schema::<ScreenshotParams>,
         ),
         m(
             "context.open",
             "Opens, in turn, each of `ids` from the level open, as a double-click: an occurrence of the module edited (edited), of a part (opened), a group or a body node of the part or group open (opened). Refused at the first that cannot be.",
             true,
+            Effect::Changes,
             schema::<OpenParams>,
         ),
         m(
             "context.close",
             "Leaves one level open (or `levels`, or `all`), as Esc: a body open, a group or node, the part, a module; what was left is selected.",
             true,
+            Effect::Changes,
             schema::<CloseParams>,
         ),
         m(
             "context.select",
             "Selects entities of the level open by id (`add`: added): occurrences of the module edited, bodies of the part or group open, guides. Refused, nothing changed, naming one that is not there.",
             true,
+            Effect::Changes,
             schema::<SelectParams>,
         ),
         m(
             "context.sign",
             "The sign of the bodies the drawing tools add to an open part (its « Solide »): `positive` adds material, `negative` is a machining.",
             true,
+            Effect::Changes,
             schema::<SignParams>,
         ),
         m(
             "model.document",
             "The document's recipe, as its file holds it (not saved); solids summed up unless `brep`.",
             true,
+            Effect::Reads,
             schema::<DocumentParams>,
         ),
         m(
             "model.geometry",
             "Every placed part (filtered by `ids` or the selection): world transform, bounds, sizes, volume, pieces, topology, bodies (each its nature, a group's children, a body node's operation and refusal); optionally its B-rep and display mesh.",
             true,
+            Effect::Reads,
             schema::<GeometryParams>,
         ),
         m(
             "model.components",
             "The document's components library (docs/ui/components-library.md): every part and module with its name, kind, whether named, its count in the model (occurrences at any depth) and whether unused (placed nowhere); the one chosen.",
             true,
+            Effect::Reads,
             schema::<NoParams>,
         ),
         m(
             "components.place",
             "Carries one more occurrence of a component at the cursor, held by the origin of its axes, as a paste: put it down with a tool.input click, Escape gives it up.",
             true,
+            Effect::Changes,
             schema::<ComponentParams>,
         ),
         m(
             "components.select",
             "Selects the occurrences of a component under the active context (as paths under the « Parts » scope when deeper than its children).",
             true,
+            Effect::Changes,
             schema::<ComponentParams>,
         ),
         m(
             "components.replace",
             "Replaces the selected occurrences by occurrences of a component, each keeping its placement, name and visibility.",
             true,
+            Effect::Changes,
             schema::<ComponentParams>,
         ),
-        m("components.delete", "Deletes a component and all its occurrences, at any depth.", true, schema::<ComponentParams>),
-        m("components.purge", "Deletes every component not in the model (the unused ones).", true, schema::<NoParams>),
+        m(
+            "components.delete",
+            "Deletes a component and all its occurrences, at any depth.",
+            true,
+            Effect::Changes,
+            schema::<ComponentParams>,
+        ),
+        m("components.purge", "Deletes every component not in the model (the unused ones).", true, Effect::Changes, schema::<NoParams>),
         m(
             "model.materials",
             "The document's catalog (docs/ui/catalog.md): every material, covering and finish with its id, name, family, kind, colour, texture (image, real size, rotation), description, URL and how many placed parts show it; the one « Peindre » lays (`chosen`).",
             true,
+            Effect::Reads,
             schema::<NoParams>,
         ),
         m(
             "materials.add",
             "Adds an item to the catalog: a name, a type (`kind`, which says its family; default `generic`, a material) and a colour (default a wood's). Answers its id.",
             true,
+            Effect::Changes,
             schema::<MaterialAddParams>,
         ),
         m(
             "materials.edit",
             "Changes an item of the catalog, in one undo: name, colour (not while textured), type within its family, description, URL, texture — an image from a file (`path`) or base64 (`data`), its real size in mm and rotation; `texture: null` takes it off.",
             true,
+            Effect::Changes,
             schema::<MaterialEditParams>,
         ),
         m(
             "materials.choose",
             "Chooses the item « Peindre » lays, as a click on its thumbnail; none: « Aucune ».",
             true,
+            Effect::Changes,
             schema::<MaterialChooseParams>,
         ),
-        m("materials.delete", "Deletes an item of the catalog: what was painted with it is not any more.", true, schema::<MaterialParams>),
-        m("materials.purge", "Deletes the items of the catalog nothing refers to.", true, schema::<NoParams>),
+        m(
+            "materials.delete",
+            "Deletes an item of the catalog: what was painted with it is not any more.",
+            true,
+            Effect::Changes,
+            schema::<MaterialParams>,
+        ),
+        m("materials.purge", "Deletes the items of the catalog nothing refers to.", true, Effect::Changes, schema::<NoParams>),
         m(
             "tool.state",
             "The active tool: status, measurements box, options, axis lock, its preview as data, the inference under the cursor.",
             true,
+            Effect::Reads,
             schema::<NoParams>,
         ),
         m(
             "tool.input",
             "Inputs for the active tool as the viewport gives them — hover, click, double click, drag, keys, typed values, another tool, an option of its bar set — at world points (`at`) or pixels (`px`); answers as tool.state, with the pixel of each input.",
             true,
+            Effect::Changes,
             schema::<ToolInputParams>,
         ),
         m(
             "view.camera",
             "The camera (eye, target, axes, projection, viewport); with parameters, sets it first: projection, standard view, eye and target, field of view or height, fit.",
             true,
+            Effect::Changes,
             schema::<CameraParams>,
         ),
         m(
             "view.project",
             "World points to pixels of the viewport (points, origin top left), and whether each is in view.",
             true,
+            Effect::Reads,
             schema::<ProjectParams>,
         ),
         m(
             "view.pick",
             "What the eye sees at pixels (or at the pixels world points project to): part, path, B-rep face, point, normal.",
             true,
+            Effect::Reads,
             schema::<PickParams>,
         ),
         m(
             "journal.log",
             "What the editor went through: inputs (hovers in a row as one), tools, options, operations applied or failed, kernel jobs (time, error), undo, redo — numbered, `since` one.",
             true,
+            Effect::Reads,
             schema::<LogParams>,
         ),
         m(
             "journal.failures",
             "The kernel's last failures (an operation's job failed or skipped bodies of a recipe, a mesh refused); with `seq`, one in full: its job (input solids, tasks), which skraft_kernel::run runs again.",
             true,
+            Effect::Reads,
             schema::<FailuresParams>,
         ),
         m(
             "journal.record",
             "Records the inputs from the document and the view as they are (`start`), then writes them as a test of crates/tools/tests (`stop`): the test's file and the document's.",
             true,
+            Effect::Changes,
             schema::<RecordParams>,
         ),
         m(
             "ui.handles",
             "Where named widgets were drawn last frame (window points): ribbon:<command>, titlebar:<command>, menu:<command>, option:<key>[:<value>], tab:<i>, tab_close:<i>, tab_new, quick:<command>, vcb, viewport.",
             false,
+            Effect::Reads,
             schema::<UiHandlesParams>,
         ),
         m(
             "ui.click",
             "A real click (egui events, one per frame) at a point, a handle or a world point; answered once the interface has taken it.",
             false,
+            Effect::Changes,
             schema::<UiPointerParams>,
         ),
-        m("ui.move", "The real pointer moved to a point, a handle or a world point.", false, schema::<UiPointerParams>),
-        m("ui.drag", "A real drag: pressed, moved in steps, let go.", false, schema::<UiDragParams>),
+        m("ui.move", "The real pointer moved to a point, a handle or a world point.", false, Effect::Changes, schema::<UiPointerParams>),
+        m("ui.drag", "A real drag: pressed, moved in steps, let go.", false, Effect::Changes, schema::<UiDragParams>),
         m(
             "ui.touch",
             "Real fingers on a touch screen: each down at `from`, moved to `to` in steps, lifted (two: pan and pinch).",
             false,
+            Effect::Changes,
             schema::<UiTouchParams>,
         ),
-        m("ui.key", "A real key pressed and let go (egui's names), with modifiers.", false, schema::<UiKeyParams>),
-        m("ui.text", "Real text typed, in the field with the focus.", false, schema::<UiTextParams>),
+        m("ui.key", "A real key pressed and let go (egui's names), with modifiers.", false, Effect::Changes, schema::<UiKeyParams>),
+        m("ui.text", "Real text typed, in the field with the focus.", false, Effect::Changes, schema::<UiTextParams>),
         m(
             "ui.drop",
             "Real files carried over the window from outside, then dropped (`drop: false`: left hovering; no path: taken away), as the system's drag and drop; desktop.",
             false,
+            Effect::Changes,
             schema::<UiDropParams>,
         ),
-        m("ui.scroll", "The real wheel at a place (zooms the view).", false, schema::<UiScrollParams>),
-        m("ui.screenshot", "The whole window as a PNG (panels and bars included).", false, schema::<NoParams>),
-        m("ui.messages", "The status bar's messages of this run, oldest first (the last 200).", false, schema::<UiMessagesParams>),
+        m("ui.scroll", "The real wheel at a place (zooms the view).", false, Effect::Changes, schema::<UiScrollParams>),
+        m("ui.screenshot", "The whole window as a PNG (panels and bars included).", false, Effect::Reads, schema::<NoParams>),
+        m(
+            "ui.messages",
+            "The status bar's messages of this run, oldest first (the last 200).",
+            false,
+            Effect::Reads,
+            schema::<UiMessagesParams>,
+        ),
     ]
 }
 
