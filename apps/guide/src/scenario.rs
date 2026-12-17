@@ -431,8 +431,12 @@ pub fn play(scenario: &Scenario, target: &mut dyn Target) -> Result<(), String> 
                     let next = if input { Pointer::last_of(&f.params).or(pointer.clone()) } else { pointer.clone() };
                     // What the hand does before the app answers: the keys typed one by one (Enter, the
                     // call, takes them away), the button going down.
+                    let keys = if input { pressed(&f.params) } else { None };
                     let before = match (&typed, press) {
                         (Some(text), _) => typing(pointer.clone(), text),
+                        (None, _) if keys.is_some() => {
+                            vec![(Mark { pointer: pointer.clone(), keys, ..Mark::default() }, KEY_NAMED)]
+                        }
                         (None, Press::Click) => pressing(next.clone()),
                         _ => Vec::new(),
                     };
@@ -486,6 +490,8 @@ const RELEASE: [(f32, f32); 3] = [(0.33, 0.05), (0.66, 0.05), (1.0, 0.05)];
 const KEY_NEXT: f32 = 0.18;
 const KEY_PAUSE: f32 = 0.45;
 const KEY_LAST: f32 = 0.6;
+/// A named key pressed (→, esc): its cap, a glance.
+const KEY_NAMED: f32 = 0.5;
 
 /// The frames of the button going down at `pointer`, before the click is given.
 fn pressing(pointer: Option<Pointer>) -> Vec<(Mark, f32)> {
@@ -522,6 +528,28 @@ fn typed(params: &Value) -> Option<String> {
     let inputs = params["inputs"].as_array()?;
     let texts: Option<Vec<&str>> = inputs.iter().map(|i| i.get("vcb")?.as_str()).collect();
     texts.filter(|t| !t.is_empty()).map(|t| t.join(";"))
+}
+
+/// What a `tool.input` call's `params` press, when they only press named keys (`key`): their
+/// labels on a key cap (`→`, `esc`); Enter is not shown, as it is not in the project's videos: it
+/// takes the keys typed away.
+fn pressed(params: &Value) -> Option<String> {
+    let inputs = params["inputs"].as_array()?;
+    let names: Option<Vec<&str>> = inputs.iter().map(|i| i.get("key")?.get("name")?.as_str()).collect();
+    let labels: Vec<&str> = names?
+        .into_iter()
+        .filter(|n| *n != "enter")
+        .map(|n| match n {
+            "right" => "→",
+            "left" => "←",
+            "up" => "↑",
+            "down" => "↓",
+            "escape" => "esc",
+            "tab" => "⇥",
+            other => other,
+        })
+        .collect();
+    (!labels.is_empty()).then(|| labels.join(" "))
 }
 
 /// Calls `method` with `params` on `target`, then checks `expect` in its answer.
@@ -651,6 +679,9 @@ mod tests {
         assert_eq!(Press::last_of(&frames[0].params), Press::Click);
         assert_eq!(Press::last_of(&frames[1].params), Press::None);
         assert_eq!(typed(&json!({ "inputs": [{ "vcb": "800" }] })).as_deref(), Some("800"));
+        assert_eq!(pressed(&json!({ "inputs": [{ "key": { "name": "right" } }] })).as_deref(), Some("→"));
+        assert_eq!(pressed(&json!({ "inputs": [{ "key": { "name": "enter" } }] })), None);
+        assert_eq!(pressed(&json!({ "inputs": [{ "key": { "name": "right" } }, { "hover": { "px": [0, 0] } }] })), None);
         let keys = typing(None, "60;8");
         assert_eq!(keys.iter().map(|(m, _)| m.keys.clone().unwrap()).collect::<Vec<_>>(), ["6", "60", "60;", "60;8"]);
         assert_eq!(keys.iter().map(|(_, s)| *s).collect::<Vec<_>>(), [KEY_NEXT, KEY_PAUSE, KEY_PAUSE, KEY_LAST]);

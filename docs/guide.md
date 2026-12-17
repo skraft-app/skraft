@@ -92,7 +92,9 @@ point, moved by its `offset_px`), the system's white arrow edged in black
   pointer, growing a character at a time as a hand types — the characters of a number 0.18 s
   apart, 0.45 s around a `;`, the last held 0.6 s (Plex Mono, `ab_glyph`); Enter, the call,
   takes it away, as in the project's videos. The measurements' field is out of the region
-  filmed.
+  filmed;
+- **named keys** (a call of `key` inputs only): their cap, 0.5 s, before the call — `→`, `esc`;
+  Enter is not shown.
 
 `fit` (world points) cuts the region down to their box as the camera shows it, with a margin,
 the same for all the frames: the part filmed, not the empty view around it. `camera`

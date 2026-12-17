@@ -74,7 +74,7 @@ A JSON file of `scenarios/`, played from an empty document:
   how long its frame stays (s, 1/12 by default), on the clip its last frame's (1.5 s). The
   pointer is drawn where the last input put it, a click as a halo that grows then fades under
   it, a `drag` with the halo held, values typed (`vcb`) on a key cap under it, a key at a
-  time. `fit` (world points): the region cut down to their
+  time, a named key (`key`: →, esc) on its cap — Enter not shown. `fit` (world points): the region cut down to their
   box, the part rather than the empty view; `camera` (`view.camera`'s params): the clip's own,
   closer, the camera before it set again after. Keep it short: 60 frames at most, 400 KB at
   most (`guide-shots.sh` fails past it); its first frame is what a reader that does not
