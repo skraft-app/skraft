@@ -15,6 +15,19 @@ pub(crate) fn tile_outline(ui: &egui::Ui, rect: egui::Rect, selected: bool, hove
     ui.painter().rect_stroke(rect, 4.0, stroke, egui::StrokeKind::Inside);
 }
 
+/// A pill of `text`, small, in `ink`, laid out in a row (the title bar's badges: a newer
+/// version, a dev build): on `fill[0]`, `fill[1]` while hovered — the same for one only hovered
+/// for its tip.
+pub(crate) fn pill(ui: &mut egui::Ui, text: String, fill: [egui::Color32; 2], ink: egui::Color32, sense: egui::Sense) -> egui::Response {
+    let font = egui::TextStyle::Small.resolve(ui.style());
+    let galley = ui.painter().layout_no_wrap(text, font, ink);
+    let pad = egui::vec2(6.0, 2.0);
+    let (rect, r) = ui.allocate_exact_size(galley.size() + 2.0 * pad, sense);
+    ui.painter().rect_filled(rect, 4.0, fill[usize::from(r.hovered())]);
+    ui.painter().galley(rect.min + pad, galley, ink);
+    r
+}
+
 /// « ×n » over a tile's top right corner, on a pill of the card's colour, in `ink`.
 pub(crate) fn count_badge(ui: &egui::Ui, rect: egui::Rect, n: u64, ink: egui::Color32) {
     let font = egui::TextStyle::Small.resolve(ui.style());

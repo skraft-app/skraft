@@ -20,7 +20,7 @@ use crate::kit::widgets::{
     TextButton, Tick, TreeLine, badge, badge_button, band_block, bar_menu, card_slide, card_slides, card_title, choice_bar, choice_field,
     choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label, drop_up, form, form_columns, framed_field,
     info_mark, info_separator, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area, live_field, live_link, option_button,
-    picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list, start_rename,
+    picture_badge, pill, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list, start_rename,
     std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, warning, warning_box, warning_flag,
 };
 use crate::kit::{icons, overlay, search};
@@ -1174,6 +1174,23 @@ fn marks(ui: &mut egui::Ui, doc: Option<&Document>) {
                 let rect = picture(ui);
                 badge_button(ui, rect, egui::Align2::RIGHT_TOP, icons::CLOSE, 8.0, window_id().with("close"));
                 badge_button(ui, rect, egui::Align2::RIGHT_BOTTOM, icons::ROTATE, 10.0, window_id().with("turn"));
+            });
+        });
+    });
+    entry(ui, "pill", |ui| {
+        row(ui, |ui| {
+            specimen(ui, 1, "pill(…, [fill, hovered], ink, click)", |ui| {
+                let accent = ui.visuals().selection.bg_fill;
+                pill(ui, t!("gallery.sample.item"), [accent, accent.gamma_multiply(0.8)], egui::Color32::WHITE, egui::Sense::click())
+            });
+            specimen(ui, 1, "pill(…, [fill; 2], ink, hover)", |ui| {
+                pill(
+                    ui,
+                    t!("gallery.sample.item"),
+                    [egui::Color32::from_rgb(120, 200, 160); 2],
+                    egui::Color32::from_gray(24),
+                    egui::Sense::hover(),
+                )
             });
         });
     });
