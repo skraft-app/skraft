@@ -1268,6 +1268,27 @@ struct Colours {
     layers: Vec<String>,
 }
 
+/// The batches drawing `parts` (part meshes, each at its placements with its material) whose
+/// meshes the renderer holds as the scene has them now: a still picture's, a sheet view's.
+fn batches_of(
+    renderer: &render::Renderer,
+    slots: &HashMap<Seen, u32>,
+    scene: &skraft_tools::DisplayScene,
+    parts: &[crate::system::thumbnails::PartPlaces],
+) -> Vec<render::Batch> {
+    parts
+        .iter()
+        .filter(|(p, _)| renderer.has_mesh(p.0, scene.definition_mesh(*p).map_or(u64::MAX, |d| d.revision)))
+        .map(|(p, places)| {
+            let placements = places
+                .iter()
+                .map(|(t, m)| render::Placement { material: slot_of(slots, *m), ..render::Placement::new(DMat4::from(*t)) })
+                .collect();
+            render::Batch::new(p.0, placements)
+        })
+        .collect()
+}
+
 /// The palette entry of `seen` among `slots`, none when it has none.
 fn slot_of(slots: &HashMap<Seen, u32>, seen: Seen) -> u32 {
     slots.get(&seen).copied().unwrap_or(render::NO_MATERIAL)

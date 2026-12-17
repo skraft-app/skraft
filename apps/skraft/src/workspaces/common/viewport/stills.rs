@@ -10,7 +10,7 @@ use skraft_render as render;
 use skraft_theme::Theme;
 use skraft_tools::Editor;
 
-use super::{Viewport, rgb, slot_of};
+use super::{Viewport, batches_of, rgb};
 
 impl Viewport {
     /// Draws the thumbnails the library asked for (docs/ui/components-library.md#thumbnails),
@@ -149,17 +149,7 @@ fn content_batches(
         }
     }
     let bounds = bounds?;
-    let slot = |m: Seen| slot_of(slots, m);
-    let batches: Vec<render::Batch> = content
-        .parts
-        .iter()
-        .filter(|(p, _)| renderer.has_mesh(p.0, scene.definition_mesh(*p).map_or(u64::MAX, |d| d.revision)))
-        .map(|(p, places)| {
-            let placements =
-                places.iter().map(|(t, m)| render::Placement { material: slot(*m), ..render::Placement::new(DMat4::from(*t)) }).collect();
-            render::Batch::new(p.0, placements)
-        })
-        .collect();
+    let batches = batches_of(renderer, slots, scene, &content.parts);
     (!batches.is_empty()).then_some((bounds, batches))
 }
 

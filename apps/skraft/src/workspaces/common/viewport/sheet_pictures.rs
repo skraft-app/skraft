@@ -6,10 +6,10 @@ use std::collections::HashMap;
 use glam::DMat4;
 use skraft_model::Seen;
 use skraft_render as render;
-use skraft_theme::{Rgba, Theme};
+use skraft_theme::Theme;
 use skraft_tools::Editor;
 
-use super::{Viewport, slot_of};
+use super::{Viewport, batches_of, rgb};
 
 /// A view's picture on a sheet, drawn for `stamp` with `images` of its textures ready, last asked
 /// for at frame `seen`.
@@ -186,18 +186,7 @@ fn draw_sheet_picture(
     picture: &render::Picture,
 ) {
     let (theme, palette, textures, overlays, ppp) = (look.theme, look.palette, look.textures, look.overlays, look.ppp);
-    let slot = |m: Seen| slot_of(look.slots, m);
-    let rgb = |c: Rgba| [c[0], c[1], c[2]];
-    let batches: Vec<render::Batch> = w
-        .parts
-        .iter()
-        .filter(|(p, _)| renderer.has_mesh(p.0, scene.definition_mesh(*p).map_or(u64::MAX, |d| d.revision)))
-        .map(|(p, places)| {
-            let placements =
-                places.iter().map(|(t, m)| render::Placement { material: slot(*m), ..render::Placement::new(DMat4::from(*t)) }).collect();
-            render::Batch::new(p.0, placements)
-        })
-        .collect();
+    let batches = batches_of(renderer, look.slots, scene, &w.parts);
     // Its lines over everything: the visible ones dark, the hidden ones grey and dashed.
     let mut overlay = Vec::new();
     if let Some(pl) = &w.lines {
