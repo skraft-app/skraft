@@ -236,9 +236,7 @@ impl Target for App {
             }
             Some(ui) => {
                 let (image, _) = self.ui_image_retried(ui, crate::frame::DENSITY, None)?;
-                let mut bytes = Vec::new();
-                image.write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).map_err(|e| e.to_string())?;
-                bytes
+                crate::frame::png(&image)?
             }
         };
         std::fs::create_dir_all(&self.out).map_err(|e| format!("{}: {e}", self.out.display()))?;

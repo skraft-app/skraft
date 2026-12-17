@@ -132,7 +132,7 @@ window (`ui.screenshot`), not the 3D view. `around` names the handles of the app
 on — their union, with 10 points of margin; `window`: the whole window —; `mark` the handles
 ringed in the accent's colour, what to click; `number` the handles numbered 1, 2… on their
 top left corner, the regions a page names, a small one's disc above it (below at the window's
-top) (`frame::frame`). The image is made at 2 pixels per
+top) (`frame::framed`). The image is made at 2 pixels per
 point whatever the screen's density (resampled otherwise).
 
 ```json

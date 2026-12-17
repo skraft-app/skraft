@@ -51,17 +51,17 @@ fn accent() -> [u8; 4] {
     skraft_theme::to_srgba8(tokens.accent)
 }
 
-/// The image `ui` asks for, from the window's capture `png` at `ppp` pixels per point, the
-/// handles found by `find` (their rects in points).
-pub fn frame(png: &[u8], ppp: f32, ui: &UiShot, find: impl Fn(&str) -> Option<Rect>) -> Result<Vec<u8>, String> {
-    let (out, _) = framed(png, ppp, ui, find, DENSITY)?;
+/// An image as a PNG file's bytes.
+pub fn png(img: &RgbaImage) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
-    out.write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).map_err(|e| e.to_string())?;
+    img.write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).map_err(|e| e.to_string())?;
     Ok(bytes)
 }
 
-/// [`frame`]'s image, at `density` pixels per point, and its region in the window's points: a
-/// clip's frame (docs/guide.md#clips), the pointer drawn on it then ([`draw_cursor`]).
+/// The image `ui` asks for, from the window's capture `png` at `ppp` pixels per point, the
+/// handles found by `find` (their rects in points), at `density` pixels per point ([`DENSITY`]
+/// for an image, a clip's frame at its own, docs/guide.md#clips), and its region in the window's
+/// points: a clip's pointer is drawn on it then ([`draw_cursor`]).
 pub fn framed(png: &[u8], ppp: f32, ui: &UiShot, find: impl Fn(&str) -> Option<Rect>, density: f32) -> Result<(RgbaImage, Rect), String> {
     let mut img = image::load_from_memory(png).map_err(|e| format!("the window's capture: {e}"))?.to_rgba8();
     let window = Rect { min: [0.0, 0.0], max: [img.width() as f32 / ppp, img.height() as f32 / ppp] };
@@ -334,12 +334,7 @@ const DIGITS: [[u8; 7]; 10] = [
 /// A disc at `centre` (points) with `n` written in white.
 fn badge(img: &mut RgbaImage, centre: [f32; 2], ppp: f32, n: usize, colour: [u8; 4]) {
     let (cx, cy, radius) = (centre[0] * ppp, centre[1] * ppp, BADGE_RADIUS * ppp);
-    for y in (cy - radius - 1.0).floor() as i64..=(cy + radius + 1.0).ceil() as i64 {
-        for x in (cx - radius - 1.0).floor() as i64..=(cx + radius + 1.0).ceil() as i64 {
-            let d = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
-            blend(img, x, y, colour, radius + 0.5 - d);
-        }
-    }
+    disc(img, centre, radius, ppp, colour);
     let digits: Vec<usize> = n.to_string().bytes().map(|b| usize::from(b - b'0')).collect();
     // Cells of a digit: 7 rows filling 55 % of the disc's height.
     let cell = (radius * 1.1 / 7.0).max(1.0);
@@ -368,10 +363,7 @@ mod tests {
     use super::*;
 
     fn white(w: u32, h: u32) -> Vec<u8> {
-        let img = RgbaImage::from_pixel(w, h, image::Rgba([255, 255, 255, 255]));
-        let mut bytes = Vec::new();
-        img.write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).unwrap();
-        bytes
+        png(&RgbaImage::from_pixel(w, h, image::Rgba([255, 255, 255, 255]))).unwrap()
     }
 
     #[test]
@@ -379,14 +371,13 @@ mod tests {
         let button = Rect { min: [100.0, 50.0], max: [134.0, 84.0] };
         let ui = UiShot { around: vec!["ribbon:tool.cuboid".into()], mark: vec!["ribbon:tool.cuboid".into()], number: vec![] };
         // A screen of density 1: scaled to 2.
-        let png = frame(&white(400, 300), 1.0, &ui, |n| (n == "ribbon:tool.cuboid").then_some(button)).unwrap();
-        let out = image::load_from_memory(&png).unwrap().to_rgba8();
+        let (out, _) = framed(&white(400, 300), 1.0, &ui, |n| (n == "ribbon:tool.cuboid").then_some(button), DENSITY).unwrap();
         assert_eq!((out.width(), out.height()), (108, 108));
         // The ring drawn, in the accent's colour, around the button's top edge.
         let p = out.get_pixel(54, 2 * (10 - 3) as u32);
         assert_ne!(p.0, [255, 255, 255, 255]);
         // A handle missing: said.
         let missing = UiShot { around: vec!["ribbon".into()], mark: vec![], number: vec![] };
-        assert!(frame(&white(10, 10), 2.0, &missing, |_| None).unwrap_err().contains("ribbon"));
+        assert!(framed(&white(10, 10), 2.0, &missing, |_| None, DENSITY).unwrap_err().contains("ribbon"));
     }
 }
