@@ -322,6 +322,15 @@ In `apps/skraft/src/kit/widgets.rs`:
   enabled or not, its icon, shortcut, handle (`navigator:menu:rename`) and tip when it has
   them; `refused(why)` disables it, why in a tip beside it (`Tip::tip_off`). A menu never adds egui's
   `ui.button`.
+- **`CommandRow`**, a row of a list of commands as wide as the list (the command palette, the
+  Raccourcis tab), under its section's **`command_header`** (a menu's name in small capitals):
+  an icon's column when the list has icons, kept when a command has none; the label, truncated;
+  at the right the shortcut dimmed, or what the screen draws there (`show_with`: the tab's key
+  caps, ⚠ and ↺). Filled when hovered; **chosen**, the row Enter runs (the palette's, moved by
+  the arrows), in the selection's colour, its texts in its ink; **waiting**, the row a key is
+  typed for (the tab's), half that fill, its texts their own so that its lit key caps, in the
+  selection's ink, still read; **inert**, a key that cannot be changed, never filled nor
+  clicked. Handle: its `handle` (`prefs.shortcut:<command>`).
 - **`drop_up`**, a menu opened at a point of the view rather than under a button (OCL's tree
   drop-up, a body node's menu, an object's right-click menu): a corner on the cursor, kept
   inside the view, above its floating cards (the quick tools'), in the menus' frame and style,

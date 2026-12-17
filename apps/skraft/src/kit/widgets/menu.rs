@@ -357,3 +357,135 @@ fn pin_row(ui: &mut egui::Ui, row: &PinItem, checks: bool, texts: &PinTexts, wid
     })
     .inner
 }
+
+/// A section's title in a list of commands (the command palette, the Raccourcis tab): a menu's
+/// name, or the shortcut a search typed, in small capitals, dimmed. Where it went.
+pub(crate) fn command_header(ui: &mut egui::Ui, title: &str) -> egui::Rect {
+    let mut font = egui::TextStyle::Small.resolve(ui.style());
+    font.size = font.size.max(11.0);
+    let weak = ui.visuals().weak_text_color();
+    let g = ui.painter().layout_no_wrap(title.to_uppercase(), font, weak);
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), g.size().y + 8.0), egui::Sense::hover());
+    ui.painter().galley(egui::pos2(rect.left() + COMMAND_PAD, rect.bottom() - g.size().y - 2.0), g, weak);
+    rect
+}
+
+/// A command row's height, its margins, its icon's side (points).
+const COMMAND_ROW: f32 = 30.0;
+const COMMAND_PAD: f32 = 8.0;
+const COMMAND_ICON: f32 = 16.0;
+
+/// A row of a list of commands, as wide as the list (the command palette, the Raccourcis tab):
+/// an icon's column if it has one, the command's label, truncated, on the left; at the right its
+/// shortcut dimmed, or what the screen draws there. Filled when hovered; **chosen** (the row
+/// Enter runs: the palette's, moved by the arrows), filled in the selection's colour, its texts
+/// in its ink; **waiting** (for the key typed: the Raccourcis tab's), half that fill, its texts
+/// their own, so that the lit key caps in the selection's ink still read. Inert (a key that
+/// cannot be changed), neither clicked nor filled.
+pub(crate) struct CommandRow<'a> {
+    label: &'a str,
+    /// An icon's column, kept when the command has none so that the labels line up.
+    icon: Option<Option<egui::ImageSource<'static>>>,
+    shortcut: Option<&'a str>,
+    chosen: bool,
+    waiting: bool,
+    inert: bool,
+    handle: Option<String>,
+}
+
+impl<'a> CommandRow<'a> {
+    pub(crate) fn new(label: &'a str) -> Self {
+        CommandRow { label, icon: None, shortcut: None, chosen: false, waiting: false, inert: false, handle: None }
+    }
+
+    /// An icon before its label, in a column kept when it is none.
+    pub(crate) fn icon(mut self, icon: Option<egui::ImageSource<'static>>) -> Self {
+        self.icon = Some(icon);
+        self
+    }
+
+    /// Its shortcut, dimmed at the right end.
+    pub(crate) fn shortcut(mut self, shortcut: Option<&'a str>) -> Self {
+        self.shortcut = shortcut;
+        self
+    }
+
+    pub(crate) fn chosen(mut self, chosen: bool) -> Self {
+        self.chosen = chosen;
+        self
+    }
+
+    pub(crate) fn waiting(mut self, waiting: bool) -> Self {
+        self.waiting = waiting;
+        self
+    }
+
+    /// Neither clicked nor filled when hovered: hovered for its tip only.
+    pub(crate) fn inert(mut self, inert: bool) -> Self {
+        self.inert = inert;
+        self
+    }
+
+    /// Its handle for the control protocol (`prefs.shortcut:<command>`).
+    pub(crate) fn handle(mut self, handle: impl Into<String>) -> Self {
+        self.handle = Some(handle.into());
+        self
+    }
+
+    /// Laid out in `ui`: its response (the pointing hand over it unless inert).
+    pub(crate) fn show(self, ui: &mut egui::Ui) -> egui::Response {
+        self.show_with(ui, |_, _, right, _| right)
+    }
+
+    /// [`Self::show`], with `right` drawing what goes at the row's right end after its shortcut,
+    /// from right to left: given the row's response, the x it may end at and its middle's y,
+    /// the x the label must stop at.
+    pub(crate) fn show_with(
+        self,
+        ui: &mut egui::Ui,
+        right: impl FnOnce(&mut egui::Ui, &egui::Response, f32, f32) -> f32,
+    ) -> egui::Response {
+        let sense = if self.inert { egui::Sense::hover() } else { egui::Sense::click() };
+        let (rect, r) = ui.allocate_exact_size(egui::vec2(ui.available_width(), COMMAND_ROW), sense);
+        if let Some(handle) = self.handle {
+            crate::kit::handles::publish(|| handle, rect);
+        }
+        let visuals = ui.visuals().clone();
+        let fill = if self.chosen {
+            Some(visuals.selection.bg_fill)
+        } else if self.waiting {
+            Some(visuals.selection.bg_fill.gamma_multiply(0.5))
+        } else if r.hovered() && !self.inert {
+            Some(visuals.widgets.hovered.weak_bg_fill)
+        } else {
+            None
+        };
+        if let Some(fill) = fill {
+            ui.painter().rect_filled(rect, visuals.widgets.hovered.corner_radius, fill);
+        }
+        let ink = if self.chosen { visuals.selection.stroke.color } else { visuals.text_color() };
+        let weak = if self.chosen { ink } else { visuals.weak_text_color() };
+        let font = egui::TextStyle::Body.resolve(ui.style());
+        let y = rect.center().y;
+        let mut end = rect.right() - COMMAND_PAD;
+        if let Some(s) = self.shortcut {
+            let g = ui.painter().layout_no_wrap(s.to_owned(), font.clone(), weak);
+            end -= g.size().x;
+            ui.painter().galley(egui::pos2(end, y - g.size().y / 2.0), g, weak);
+            end -= 2.0 * COMMAND_PAD;
+        }
+        let end = right(ui, &r, end, y);
+        let mut left = rect.left() + COMMAND_PAD;
+        if let Some(icon) = self.icon {
+            if let Some(icon) = icon {
+                let at = egui::Rect::from_center_size(egui::pos2(left + COMMAND_ICON / 2.0, y), egui::Vec2::splat(COMMAND_ICON));
+                egui::Image::new(icon).tint(weak).paint_at(ui, at);
+            }
+            left += COMMAND_ICON + COMMAND_PAD;
+        }
+        let label =
+            egui::WidgetText::from(self.label).color(ink).into_galley(ui, Some(egui::TextWrapMode::Truncate), (end - left).max(0.0), font);
+        ui.painter().galley(egui::pos2(left, y - label.size().y / 2.0), label, ink);
+        if self.inert { r } else { r.on_hover_cursor(egui::CursorIcon::PointingHand) }
+    }
+}

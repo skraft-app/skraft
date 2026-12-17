@@ -14,14 +14,14 @@ use crate::commands::CommandView;
 use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
 use crate::kit::widgets::color::{Rgb, color_box, paint_swatch};
 use crate::kit::widgets::{
-    ActionBox, AttrEvent, AttrRow, AttrTexts, BlockLook, BoxAnswer, ChoiceList, Corners, Face, Field, FieldLook, Fold, FormField,
-    FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts, PresetMenu,
-    RENAMING, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts, StdKey, TabStrip, TabsAlign, TabsGround, TextButton,
-    Tick, TreeLine, badge, badge_button, band_block, bar_menu, card_slide, card_slides, card_title, choice_bar, choice_field, choice_item,
-    command_item, confirm_buttons, count_badge, cut_label, drop_up, form, form_columns, framed_field, info_mark, info_separator,
-    key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area, live_field, live_link, option_button, picture_badge, pin_list,
-    pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list, start_rename, std_attributes, tick, tile_outline,
-    tree_line, tree_row, unpin_menu, warning, warning_box, warning_flag,
+    ActionBox, AttrEvent, AttrRow, AttrTexts, BlockLook, BoxAnswer, ChoiceList, CommandRow, Corners, Face, Field, FieldLook, Fold,
+    FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts,
+    PresetMenu, RENAMING, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts, StdKey, TabStrip, TabsAlign, TabsGround,
+    TextButton, Tick, TreeLine, badge, badge_button, band_block, bar_menu, card_slide, card_slides, card_title, choice_bar, choice_field,
+    choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label, drop_up, form, form_columns, framed_field,
+    info_mark, info_separator, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area, live_field, live_link, option_button,
+    picture_badge, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list, start_rename,
+    std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, warning, warning_box, warning_flag,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -804,6 +804,19 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
                         g.drop_up = None;
                     }
                 }
+            });
+        });
+    });
+    entry(ui, "CommandRow · command_header", |ui| {
+        row(ui, |ui| {
+            specimen(ui, 3, "command_header · new · .shortcut · .chosen · .icon · .waiting · .inert", |ui| {
+                block(ui, 3, |ui| {
+                    command_header(ui, &t!("gallery.sample.menu"));
+                    CommandRow::new(&item).shortcut(Some("⌘E")).handle("gallery:command_row").show(ui);
+                    CommandRow::new(&item).shortcut(Some("⌘E")).chosen(true).show(ui);
+                    CommandRow::new(&item).icon(Some(icons::VIEW_TOP)).waiting(true).show(ui);
+                    CommandRow::new(&item).icon(None).inert(true).show(ui);
+                })
             });
         });
     });
