@@ -386,6 +386,7 @@ pub fn call(port: u16, token: &str, call: &Call) -> Outcome {
     let message = v["error"].as_str().unwrap_or("refused").to_owned();
     Err(match status {
         400 => Error::BadParams(message),
+        404 => Error::UnknownMethod(call.method.clone()),
         503 => Error::Unavailable(message),
         _ => Error::Failed(message),
     })
@@ -428,7 +429,7 @@ mod tests {
         // The "UI": answers what comes, as a frame would.
         let ui = std::thread::spawn(move || {
             let mut answered = 0;
-            while answered < 2 {
+            while answered < 3 {
                 for p in control.take() {
                     let outcome = match p.call.method.as_str() {
                         "app.run" => Ok(Answer::Json(json!({ "ran": p.call.params["id"], "client": p.call.client }))),
@@ -467,6 +468,8 @@ mod tests {
         assert!(run.contains("\"ran\":\"tool.move\"") && run.contains("\"client\":\"mcp · test\""), "{run}");
         let unknown = post(port, &token, "/call", "{\"method\":\"tool.nope\"}");
         assert!(unknown.starts_with("HTTP/1.1 404") && unknown.contains("tool.nope"), "{unknown}");
+        // The client reads it back as such.
+        assert_eq!(call(port, &token, &Call::new("tool.nope", Value::Null)), Err(Error::UnknownMethod("tool.nope".into())));
         // Refused before the UI.
         let not_json = post(port, &token, "/call", "tool.move");
         assert!(not_json.starts_with("HTTP/1.1 400"), "{not_json}");
