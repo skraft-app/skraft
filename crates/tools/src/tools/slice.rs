@@ -20,7 +20,7 @@ use skraft_i18n::t;
 use skraft_kernel::Bound;
 use skraft_model::{GeneratorKind, Operation, Slice, frame_across};
 
-use super::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, opened, rest_planes, rest_reference};
+use super::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, cut_tool, opened, rest_planes, rest_reference};
 use super::generator::TakenPart;
 use super::handle::count_step;
 use super::{Command, Cursor, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
@@ -344,20 +344,8 @@ impl Tool for SliceTool {
         let Some(parts) = self.plane.preview_start(cx, &mut p) else { return p };
         let rest = self.plane.stage == Stage::Rest;
         let draw = &mut cx.drawer(&mut p.drawing);
-        // The reference: under the cursor, or chosen; none at rest.
-        let shown = match self.plane.stage {
-            Stage::Reference if self.plane.by_points => None,
-            Stage::Reference => self.plane.hover.as_ref(),
-            Stage::Plane => self.plane.reference.as_ref(),
-            Stage::Rest => None,
-        };
-        self.plane.draw_reference(cx, draw, &parts, shown);
-        if self.plane.stage == Stage::Reference {
-            p.inference = self.plane.draw_points(cx, draw);
+        if self.plane.preview_reference(cx, draw, &parts, true, self.placing(), &mut p.inference) {
             return p;
-        }
-        if self.placing() {
-            p.inference = self.plane.snap.clone();
         }
         let rest_ref = if rest { rest_reference(cx) } else { None };
         let Some(r) = rest_ref.as_ref().or(self.plane.reference.as_ref()) else { return p };
@@ -400,25 +388,7 @@ impl Tool for SliceTool {
         }
     }
 
-    fn busy(&self) -> bool {
-        self.plane.busy()
-    }
-
-    fn picks_first(&self) -> bool {
-        true
-    }
-
-    fn picking(&self) -> bool {
-        false
-    }
-
-    fn picks_parts(&self) -> bool {
-        true
-    }
-
-    fn takes_arrows(&self) -> bool {
-        true
-    }
+    cut_tool!();
 
     fn takes_counts(&self) -> bool {
         matches!(self.plane.stage, Stage::Plane | Stage::Rest)
@@ -466,18 +436,6 @@ impl Tool for SliceTool {
             }
             _ => Vec::new(),
         }
-    }
-
-    /// The options and the selection read at once: the steps bar shows the right step.
-    fn started(&mut self, cx: &Cx<'_>) {
-        self.plane.started(cx);
-        if self.plane.editing {
-            self.read_open(cx);
-        }
-    }
-
-    fn leave(&mut self) {
-        self.plane.leave();
     }
 
     fn back(&mut self) {

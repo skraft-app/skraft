@@ -659,6 +659,46 @@ pub(super) trait CutTool: Tool {
     }
 }
 
+/// The [`Tool`] methods every cut tool answers alike from its [`CutPlane`] (`self.plane`),
+/// written once: it picks parts first, as the copy tools do; Tab turns its plane; started, the
+/// options and the selection are read at once, the generator open read back
+/// (`self.read_open`), so the steps bar shows the right step.
+macro_rules! cut_tool {
+    () => {
+        fn busy(&self) -> bool {
+            self.plane.busy()
+        }
+
+        fn picks_first(&self) -> bool {
+            true
+        }
+
+        fn picking(&self) -> bool {
+            false
+        }
+
+        fn picks_parts(&self) -> bool {
+            true
+        }
+
+        fn takes_arrows(&self) -> bool {
+            true
+        }
+
+        fn started(&mut self, cx: &Cx<'_>) {
+            self.plane.started(cx);
+            if self.plane.editing {
+                self.read_open(cx);
+            }
+        }
+
+        fn leave(&mut self) {
+            self.plane.leave();
+        }
+    };
+}
+pub(super) use cut_tool;
+
 /// What [`CutPlane::input_rest`] leaves to the tool.
 pub(super) enum Rest {
     /// Done: these commands out.
@@ -707,6 +747,36 @@ impl CutPlane {
     /// placed, the side being drawn from the last to the cursor in the colour of the axis it
     /// follows (bolder locked, the cursor dotted to its projection), the others in magenta, the
     /// triangle tinted once the three are known. The inference to mark, if any.
+    /// The first steps of a cut tool's preview: the reference drawn — under the cursor at its
+    /// step, then the one taken while `chosen` (not once the plane is placed further, nor at
+    /// rest) — and, at its step, the points it may be taken by, `true` then: the preview ends
+    /// there. `inference`: the points', or the cursor's while the plane is placed (`placing`).
+    pub fn preview_reference(
+        &self,
+        cx: &Cx<'_>,
+        draw: &mut Drawer<'_>,
+        parts: &[TakenPart],
+        chosen: bool,
+        placing: bool,
+        inference: &mut Option<crate::infer::Inference>,
+    ) -> bool {
+        let shown = match self.stage {
+            Stage::Reference if self.by_points => None,
+            Stage::Reference => self.hover.as_ref(),
+            Stage::Plane if chosen => self.reference.as_ref(),
+            _ => None,
+        };
+        self.draw_reference(cx, draw, parts, shown);
+        if self.stage == Stage::Reference {
+            *inference = self.draw_points(cx, draw);
+            return true;
+        }
+        if placing {
+            *inference = self.snap.clone();
+        }
+        false
+    }
+
     pub fn draw_points(&self, cx: &Cx<'_>, draw: &mut Drawer<'_>) -> Option<crate::infer::Inference> {
         if !self.by_points {
             return None;

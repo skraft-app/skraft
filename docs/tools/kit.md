@@ -47,7 +47,8 @@ Prism's fillet grips, until they were shared).
 - **`CutPlane`, `Reference` and the `CutTool` trait** (`cut_plane.rs`): what the tools cutting
   parts by a plane share, after OpenCutList's `SmartReshapeSliceActionHandler` — the reference
   plane, a plane at a distance, the arrows, the generator open read again, the rest state, and
-  their drawings (`draw_planes`, `draw_points`, `draw_reference`). « Trancher » and
+  their drawings (`draw_planes`, `draw_points`, `draw_reference`; a preview's first steps,
+  `preview_reference`), and the `Tool` methods they answer alike (`cut_tool!`). « Trancher » and
   « Rogner »; each keeps its steps past the plane, its texts and what it makes
   ([Slice](slice.md), [Trim](trim.md)).
 

@@ -14,7 +14,7 @@ use skraft_i18n::t;
 use skraft_kernel::Bound;
 use skraft_model::{EntityPath, Operation, Slice, frame_across};
 
-use super::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, opened, rest_planes, rest_reference};
+use super::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, cut_tool, opened, rest_planes, rest_reference};
 use super::generator::TakenPart;
 use super::{Command, Cursor, Cx, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
 use crate::vcb::{Vcb, VcbKind, VcbValue};
@@ -281,20 +281,9 @@ impl Tool for TrimTool {
             p.hides.extend(self.removed(&parts).into_iter().map(|s| s.path.clone()));
         }
         let draw = &mut cx.drawer(&mut p.drawing);
-        // The reference: under the cursor, or chosen; none once the side is chosen, nor at rest.
-        let shown = match self.plane.stage {
-            Stage::Reference if self.plane.by_points => None,
-            Stage::Reference => self.plane.hover.as_ref(),
-            Stage::Plane if !self.siding => self.plane.reference.as_ref(),
-            _ => None,
-        };
-        self.plane.draw_reference(cx, draw, &parts, shown);
-        if self.plane.stage == Stage::Reference {
-            p.inference = self.plane.draw_points(cx, draw);
+        // The reference chosen, not drawn once the side is.
+        if self.plane.preview_reference(cx, draw, &parts, !self.siding, self.placing(), &mut p.inference) {
             return p;
-        }
-        if self.placing() {
-            p.inference = self.plane.snap.clone();
         }
         let (r, planes) =
             if rest { (rest_reference(cx), rest_planes(cx, &parts)) } else { (self.plane.reference.clone(), vec![self.plane.distance]) };
@@ -334,25 +323,7 @@ impl Tool for TrimTool {
             .then(|| Vcb::new(t!("tool.cut_plane.vcb.distance"), VcbKind::Lengths(vec![self.plane.distance])))
     }
 
-    fn busy(&self) -> bool {
-        self.plane.busy()
-    }
-
-    fn picks_first(&self) -> bool {
-        true
-    }
-
-    fn picking(&self) -> bool {
-        false
-    }
-
-    fn picks_parts(&self) -> bool {
-        true
-    }
-
-    fn takes_arrows(&self) -> bool {
-        true
-    }
+    cut_tool!();
 
     fn steps(&self) -> Option<Steps> {
         // OCL's: the parts, the reference, the plane, the side. In the generator open: no pick,
@@ -378,18 +349,6 @@ impl Tool for TrimTool {
         if self.plane.set_option(key, value) {
             (self.siding, self.side) = (false, None);
         }
-    }
-
-    /// The options and the selection read at once: the steps bar shows the right step.
-    fn started(&mut self, cx: &Cx<'_>) {
-        self.plane.started(cx);
-        if self.plane.editing {
-            self.read_open(cx);
-        }
-    }
-
-    fn leave(&mut self) {
-        self.plane.leave();
     }
 
     fn back(&mut self) {
