@@ -3448,6 +3448,7 @@ dependencies = [
 name = "skraft"
 version = "0.0.17"
 dependencies = [
+ "base64 0.23.1",
  "console_error_panic_hook",
  "dirs",
  "eframe",
@@ -3599,6 +3600,7 @@ dependencies = [
 name = "skraft-mcp"
 version = "0.0.17"
 dependencies = [
+ "base64 0.23.1",
  "dirs",
  "glam",
  "serde_json",

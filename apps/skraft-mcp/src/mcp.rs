@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
+use base64::Engine;
 use serde_json::{Value, json};
 use skraft_control::{Answer, Call, Error, Method};
 
@@ -147,7 +148,7 @@ impl<B: Backend> Server<B> {
                 "isError": false,
             }),
             Ok(Answer::Png(bytes)) => json!({
-                "content": [{ "type": "image", "data": crate::base64::encode(&bytes), "mimeType": "image/png" }],
+                "content": [{ "type": "image", "data": base64::engine::general_purpose::STANDARD.encode(&bytes), "mimeType": "image/png" }],
                 "isError": false,
             }),
             Err(e) => json!({ "content": [{ "type": "text", "text": message(&e) }], "isError": true }),
