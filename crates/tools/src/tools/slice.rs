@@ -160,17 +160,7 @@ impl SliceTool {
     /// Slices now: the tool starts again, the planes spread kept for the next (OCL's).
     fn commit(&mut self, cx: &Cx<'_>) -> Vec<Command> {
         match self.operation(cx) {
-            Ok(Some(op)) => {
-                // In the generator open: pending, applied once it is left validated; at rest.
-                if let Operation::SetGenerator { kind, .. } = op {
-                    self.plane.at_rest();
-                    return vec![Command::PendGenerator(kind)];
-                }
-                let (number, spacings) = (self.number, self.spacings.clone());
-                *self = SliceTool { number, spacings, ..SliceTool::default() };
-                self.plane.picker.drop();
-                vec![Command::Apply(op), Command::Select(Vec::new())]
-            }
+            Ok(Some(op)) => self.committed(op),
             Ok(None) => vec![super::refuse(t!("tool.cut_plane.say.nothing"))],
             Err(say) => vec![super::refuse(say)],
         }
@@ -239,6 +229,10 @@ fn spacings_of(shares: &[(f64, f64)]) -> Vec<Option<f64>> {
 impl CutTool for SliceTool {
     fn plane(&mut self) -> &mut CutPlane {
         &mut self.plane
+    }
+
+    fn fresh(&self) -> Self {
+        SliceTool { number: self.number, spacings: self.spacings.clone(), ..SliceTool::default() }
     }
 
     /// An input at rest in the generator open: a value typed applied at once; a click on its
@@ -451,12 +445,7 @@ impl Tool for SliceTool {
     }
 
     fn reset(&mut self) {
-        let (number, spacings, editing) = (self.number, self.spacings.clone(), self.plane.editing);
-        *self = SliceTool { number, spacings, ..SliceTool::default() };
-        (self.plane.editing, self.plane.aimed) = (editing, editing);
-        if editing {
-            self.plane.at_rest();
-        }
+        self.restarted();
     }
 }
 
