@@ -1109,6 +1109,45 @@ struct PipelineDesc<'a> {
     cull_mode: Option<wgpu::Face>,
 }
 
+impl<'a> PipelineDesc<'a> {
+    /// A pipeline writing every colour channel, unblended, its depth clipped, both sides drawn.
+    fn new(
+        label: &'a str,
+        vs: &'a str,
+        fs: &'a str,
+        buffers: &'a [Option<wgpu::VertexBufferLayout<'a>>],
+        depth: wgpu::DepthStencilState,
+    ) -> Self {
+        PipelineDesc {
+            label,
+            vs,
+            fs,
+            buffers,
+            depth,
+            write_mask: wgpu::ColorWrites::ALL,
+            blend: None,
+            unclipped_depth: false,
+            cull_mode: None,
+        }
+    }
+
+    fn blend(self, blend: Option<wgpu::BlendState>) -> Self {
+        PipelineDesc { blend, ..self }
+    }
+
+    fn unclipped_depth(self, unclipped_depth: bool) -> Self {
+        PipelineDesc { unclipped_depth, ..self }
+    }
+
+    fn write_mask(self, write_mask: wgpu::ColorWrites) -> Self {
+        PipelineDesc { write_mask, ..self }
+    }
+
+    fn cull_mode(self, cull_mode: Option<wgpu::Face>) -> Self {
+        PipelineDesc { cull_mode, ..self }
+    }
+}
+
 /// A triangle pipeline drawing into the multisampled target.
 fn create_pipeline(
     device: &wgpu::Device,
@@ -1201,23 +1240,7 @@ impl FacePipelines {
         };
         let buffers = [Some(face_layout()), Some(instance_layout())];
         let make = |label, fs, depth, blend| {
-            create_pipeline(
-                device,
-                layout,
-                shader,
-                samples,
-                PipelineDesc {
-                    label,
-                    vs: "vs_face",
-                    fs,
-                    buffers: &buffers,
-                    depth,
-                    write_mask: wgpu::ColorWrites::ALL,
-                    blend,
-                    unclipped_depth: false,
-                    cull_mode: None,
-                },
-            )
+            create_pipeline(device, layout, shader, samples, PipelineDesc::new(label, "vs_face", fs, &buffers, depth).blend(blend))
         };
         let alpha = Some(wgpu::BlendState::ALPHA_BLENDING);
         FacePipelines {
@@ -1232,6 +1255,20 @@ impl FacePipelines {
                 alpha,
             ),
         }
+    }
+}
+
+/// A bind group layout's entry for a read-only storage buffer.
+fn storage_entry(binding: u32, visibility: wgpu::ShaderStages, min_binding_size: Option<wgpu::BufferSize>) -> wgpu::BindGroupLayoutEntry {
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility,
+        ty: wgpu::BindingType::Buffer {
+            ty: wgpu::BufferBindingType::Storage { read_only: true },
+            has_dynamic_offset: false,
+            min_binding_size,
+        },
+        count: None,
     }
 }
 
@@ -1340,26 +1377,8 @@ impl Renderer {
                     },
                     count: None,
                 },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 1,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
+                storage_entry(1, wgpu::ShaderStages::FRAGMENT, None),
+                storage_entry(2, wgpu::ShaderStages::FRAGMENT, None),
                 wgpu::BindGroupLayoutEntry {
                     binding: 3,
                     visibility: wgpu::ShaderStages::FRAGMENT,
@@ -1376,16 +1395,7 @@ impl Renderer {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                     count: None,
                 },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 5,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Buffer {
-                        ty: wgpu::BufferBindingType::Storage { read_only: true },
-                        has_dynamic_offset: false,
-                        min_binding_size: None,
-                    },
-                    count: None,
-                },
+                storage_entry(5, wgpu::ShaderStages::FRAGMENT, None),
             ],
         });
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -1399,16 +1409,7 @@ impl Renderer {
         // The edges' segments, read by their vertex shader (group 1): one bind group per mesh.
         let segment_bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("segments"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Storage { read_only: true },
-                    has_dynamic_offset: false,
-                    min_binding_size: wgpu::BufferSize::new(size_of::<Segment>() as u64),
-                },
-                count: None,
-            }],
+            entries: &[storage_entry(0, wgpu::ShaderStages::VERTEX, wgpu::BufferSize::new(size_of::<Segment>() as u64))],
         });
         let edge_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("skraft edges"),
@@ -1423,17 +1424,7 @@ impl Renderer {
                 &edge_pipeline_layout,
                 &shader,
                 samples,
-                PipelineDesc {
-                    label,
-                    vs,
-                    fs,
-                    buffers: &edge_buffers,
-                    depth,
-                    write_mask: wgpu::ColorWrites::ALL,
-                    blend,
-                    unclipped_depth: false,
-                    cull_mode: None,
-                },
+                PipelineDesc::new(label, vs, fs, &edge_buffers, depth).blend(blend),
             )
         };
         let line_attrs =
@@ -1451,46 +1442,14 @@ impl Renderer {
             attributes: &box_attrs,
         };
 
-        let culled = |label: &str,
-                      vs: &str,
-                      fs: &str,
-                      buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
-                      depth: wgpu::DepthStencilState,
-                      write_mask: wgpu::ColorWrites,
-                      blend: Option<wgpu::BlendState>,
-                      unclipped_depth: bool,
-                      cull_mode: Option<wgpu::Face>| {
-            create_pipeline(
-                device,
-                &layout,
-                &shader,
-                samples,
-                PipelineDesc { label, vs, fs, buffers, depth, write_mask, blend, unclipped_depth, cull_mode },
-            )
-        };
-        let blended =
-            |label: &str,
-             vs: &str,
-             fs: &str,
-             buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
-             depth: wgpu::DepthStencilState,
-             write_mask: wgpu::ColorWrites,
-             blend: Option<wgpu::BlendState>,
-             unclipped_depth: bool| { culled(label, vs, fs, buffers, depth, write_mask, blend, unclipped_depth, None) };
-        let pipeline =
-            |label: &str,
-             vs: &str,
-             fs: &str,
-             buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
-             depth: wgpu::DepthStencilState,
-             write_mask: wgpu::ColorWrites| blended(label, vs, fs, buffers, depth, write_mask, None, false);
+        let pipeline = |d: PipelineDesc<'_>| create_pipeline(device, &layout, &shader, samples, d);
         let depth_format = depth_format(device);
-        let depth = |write: bool, compare: wgpu::CompareFunction, bias: wgpu::DepthBiasState| wgpu::DepthStencilState {
+        let depth = |write: bool, compare: wgpu::CompareFunction| wgpu::DepthStencilState {
             format: depth_format,
             depth_write_enabled: Some(write),
             depth_compare: Some(compare),
             stencil: Default::default(),
-            bias,
+            bias: Default::default(),
         };
         // The stencil of the caps: its low bit flipped by `cap_mark`, tested by `caps`.
         let stencil = |compare: wgpu::CompareFunction, pass_op: wgpu::StencilOperation| {
@@ -1498,119 +1457,73 @@ impl Renderer {
             wgpu::StencilState { front: face, back: face, read_mask: 1, write_mask: 1 }
         };
         use wgpu::StencilOperation::Keep;
-        let all = wgpu::ColorWrites::ALL;
         // Reversed depth: nearer is greater.
         let nearer = wgpu::CompareFunction::GreaterEqual;
         // Every fragment left flips the stencil: an odd count, the ray meets the plane inside
         // a part.
         let cap_mark = pipeline(
-            "caps (mark)",
-            "vs_face",
-            "fs_cap_mark",
-            &[Some(face_layout.clone()), Some(instance_layout.clone())],
-            wgpu::DepthStencilState {
-                stencil: stencil(wgpu::CompareFunction::Always, wgpu::StencilOperation::Invert),
-                ..depth(false, wgpu::CompareFunction::Always, Default::default())
-            },
-            wgpu::ColorWrites::empty(),
+            PipelineDesc::new(
+                "caps (mark)",
+                "vs_face",
+                "fs_cap_mark",
+                &[Some(face_layout.clone()), Some(instance_layout.clone())],
+                wgpu::DepthStencilState {
+                    stencil: stencil(wgpu::CompareFunction::Always, wgpu::StencilOperation::Invert),
+                    ..depth(false, wgpu::CompareFunction::Always)
+                },
+            )
+            .write_mask(wgpu::ColorWrites::empty()),
         );
         // Where the stencil marks a cap, the back faces again, at a depth just behind the plane
         // (their order kept): the nearest one, the cut part's, wins over any front face.
-        let caps = pipeline(
+        let caps = pipeline(PipelineDesc::new(
             "caps",
             "vs_face",
             "fs_cap",
             &[Some(face_layout), Some(instance_layout.clone())],
-            wgpu::DepthStencilState { stencil: stencil(wgpu::CompareFunction::Equal, Keep), ..depth(true, nearer, Default::default()) },
-            all,
-        );
-        let edges = edge_pipeline("edges", "vs_edge", "fs_edge", depth(true, nearer, Default::default()), None);
-        let edges_all = edge_pipeline("edges (all)", "vs_edge_all", "fs_edge", depth(true, nearer, Default::default()), None);
-        let silhouettes = edge_pipeline("silhouettes", "vs_silhouette", "fs_edge", depth(true, nearer, Default::default()), None);
+            wgpu::DepthStencilState { stencil: stencil(wgpu::CompareFunction::Equal, Keep), ..depth(true, nearer) },
+        ));
+        let edges = edge_pipeline("edges", "vs_edge", "fs_edge", depth(true, nearer), None);
+        let edges_all = edge_pipeline("edges (all)", "vs_edge_all", "fs_edge", depth(true, nearer), None);
+        let silhouettes = edge_pipeline("silhouettes", "vs_silhouette", "fs_edge", depth(true, nearer), None);
         let alpha = Some(wgpu::BlendState::ALPHA_BLENDING);
-        let edges_faint = edge_pipeline("edges (faint)", "vs_edge_all", "fs_edge_faint", depth(false, nearer, Default::default()), alpha);
-        let silhouettes_faint =
-            edge_pipeline("silhouettes (faint)", "vs_silhouette", "fs_edge_faint", depth(false, nearer, Default::default()), alpha);
-        let edges_dashed = edge_pipeline("edges (dashed)", "vs_edge_all", "fs_edge_dashed", depth(true, nearer, Default::default()), None);
-        let silhouettes_dashed =
-            edge_pipeline("silhouettes (dashed)", "vs_silhouette", "fs_edge_dashed", depth(true, nearer, Default::default()), None);
+        let edges_faint = edge_pipeline("edges (faint)", "vs_edge_all", "fs_edge_faint", depth(false, nearer), alpha);
+        let silhouettes_faint = edge_pipeline("silhouettes (faint)", "vs_silhouette", "fs_edge_faint", depth(false, nearer), alpha);
+        let edges_dashed = edge_pipeline("edges (dashed)", "vs_edge_all", "fs_edge_dashed", depth(true, nearer), None);
+        let silhouettes_dashed = edge_pipeline("silhouettes (dashed)", "vs_silhouette", "fs_edge_dashed", depth(true, nearer), None);
         // Infinite lines (here and in the overlay) reach past the parallel projection's depth
         // range: clamped to it, where the device can.
         let unclipped = device.features().contains(wgpu::Features::DEPTH_CLIP_CONTROL);
-        let lines = blended(
-            "lines",
-            "vs_line",
-            "fs_line",
-            &[Some(line_layout.clone())],
-            depth(true, nearer, Default::default()),
-            all,
-            None,
-            unclipped,
-        );
-        let boxes = blended(
-            "boxes",
-            "vs_box",
-            "fs_line",
-            &[Some(box_layout.clone())],
-            depth(true, nearer, Default::default()),
-            all,
-            None,
-            unclipped,
-        );
+        let line_pipeline =
+            |label: &str, vs: &str, fs: &str, buffers: &[Option<wgpu::VertexBufferLayout<'_>>], depth, blend: Option<wgpu::BlendState>| {
+                pipeline(PipelineDesc::new(label, vs, fs, buffers, depth).blend(blend).unclipped_depth(unclipped))
+            };
+        let lines = line_pipeline("lines", "vs_line", "fs_line", &[Some(line_layout.clone())], depth(true, nearer), None);
+        let boxes = line_pipeline("boxes", "vs_box", "fs_line", &[Some(box_layout.clone())], depth(true, nearer), None);
         // Over the scene: no depth test, none written.
-        let boxes_front = blended(
+        let boxes_front = line_pipeline(
             "boxes (front)",
             "vs_box_front",
             "fs_line",
             &[Some(box_layout)],
-            depth(false, wgpu::CompareFunction::Always, Default::default()),
-            all,
+            depth(false, wgpu::CompareFunction::Always),
             None,
-            unclipped,
         );
         // Over the edges they lie on, blended over what they cover (no depth written).
-        let axis_lines = blended(
-            "axes",
-            "vs_axis_line",
-            "fs_overlay",
-            &[Some(line_layout.clone())],
-            depth(false, nearer, Default::default()),
-            all,
-            Some(wgpu::BlendState::ALPHA_BLENDING),
-            unclipped,
-        );
+        let axis_lines = line_pipeline("axes", "vs_axis_line", "fs_overlay", &[Some(line_layout.clone())], depth(false, nearer), alpha);
         // Hidden behind faces, blended over what they do not hide (no depth written).
-        let faint_lines = blended(
-            "faint lines",
-            "vs_line",
-            "fs_overlay",
-            &[Some(line_layout.clone())],
-            depth(false, nearer, Default::default()),
-            all,
-            Some(wgpu::BlendState::ALPHA_BLENDING),
-            unclipped,
-        );
+        let faint_lines = line_pipeline("faint lines", "vs_line", "fs_overlay", &[Some(line_layout.clone())], depth(false, nearer), alpha);
         // Reversed depth: what something nearer hides is less.
-        let hidden = blended(
+        let hidden = line_pipeline(
             "hidden lines",
             "vs_line",
             "fs_overlay",
             &[Some(line_layout.clone())],
-            depth(false, wgpu::CompareFunction::Less, Default::default()),
-            all,
-            Some(wgpu::BlendState::ALPHA_BLENDING),
-            unclipped,
+            depth(false, wgpu::CompareFunction::Less),
+            alpha,
         );
-        let overlay = blended(
-            "overlay",
-            "vs_line",
-            "fs_overlay",
-            &[Some(line_layout)],
-            depth(false, wgpu::CompareFunction::Always, Default::default()),
-            all,
-            Some(wgpu::BlendState::ALPHA_BLENDING),
-            unclipped,
-        );
+        let overlay =
+            line_pipeline("overlay", "vs_line", "fs_overlay", &[Some(line_layout)], depth(false, wgpu::CompareFunction::Always), alpha);
         let fill_attrs = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x4];
         let fill_layout = wgpu::VertexBufferLayout {
             array_stride: size_of::<FillVertex>() as u64,
@@ -1621,16 +1534,10 @@ impl Renderer {
         // (no depth written). Both sides, or the front only.
         let fills = FillGroup::ALL.map(|g| {
             let compare = if g.over() { wgpu::CompareFunction::Always } else { nearer };
-            culled(
-                g.label(),
-                "vs_fill",
-                "fs_fill",
-                &[Some(fill_layout.clone())],
-                depth(false, compare, Default::default()),
-                all,
-                Some(wgpu::BlendState::ALPHA_BLENDING),
-                false,
-                g.cull_back().then_some(wgpu::Face::Back),
+            pipeline(
+                PipelineDesc::new(g.label(), "vs_fill", "fs_fill", &[Some(fill_layout.clone())], depth(false, compare))
+                    .blend(alpha)
+                    .cull_mode(g.cull_back().then_some(wgpu::Face::Back)),
             )
         });
 
