@@ -173,14 +173,6 @@ impl NodeOp {
         }
     }
 
-    /// The same, taking `edges` instead (a blend's; a taper as it is).
-    pub fn with_edges(self, edges: Vec<NodeEdges>) -> NodeOp {
-        match self {
-            NodeOp::Blend(b) => NodeOp::Blend(BlendOp { edges, ..b }),
-            d => d,
-        }
-    }
-
     /// Every face name it holds, to rewrite (bodies moved under it).
     pub fn tags_mut(&mut self) -> Vec<&mut FaceTag> {
         match self {

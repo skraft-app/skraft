@@ -249,14 +249,13 @@ fn a_node_over_a_rounded_board_notched() {
     let b = board(100.0, 60.0, 20.0);
     let solid = Arc::new(b.build().unwrap());
     let notch = Arc::new(Solid::new_box(DVec3::ZERO, DVec3::new(20.0, 20.0, 20.0)).unwrap());
-    let inner = NodeOp::blend_of(Blend::Round, R, Vec::new());
     let (_, names) = blended(100.0, 60.0, 20.0, Blend::Round, R, top_edges(100.0, 60.0, 20.0));
     let rounded_node = TreeBody {
         id: 5,
         negative: false,
         intersect: false,
         placement: DAffine3::IDENTITY,
-        node: TreeNode::Group { children: vec![leaf(1, DVec3::ZERO, 0, Some(b))], op: Some(inner.clone().with_edges(names)) },
+        node: TreeNode::Group { children: vec![leaf(1, DVec3::ZERO, 0, Some(b))], op: Some(NodeOp::blend_of(Blend::Round, R, names)) },
     };
     let notched = TreeBody {
         id: 6,
