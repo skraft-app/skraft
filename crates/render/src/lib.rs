@@ -2589,7 +2589,14 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
             self.f(v.y);
             self.f(v.z);
         }
+        fn om(&mut self, m: &Option<DMat4>) {
+            m.is_some().hash(&mut self.0);
+            if let Some(m) = m {
+                self.m(m);
+            }
+        }
     }
+    // Each struct taken apart: a field added to one does not compile until it is hashed here.
     let mut h = H(Default::default());
     (size, generation).hash(&mut h.0);
     h.m(&frame.view);
@@ -2626,19 +2633,21 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
     frame.batches.len().hash(&mut h.0);
     for b in frame.batches {
         (b.key, b.placements.len(), b.ghost, b.faint_edges, b.dashed_edges, b.faces_only, b.over).hash(&mut h.0);
-        for p in &b.placements {
-            h.m(&p.transform);
-            h.fs(&p.tint);
-            h.fs(&[p.opacity]);
-            p.material.hash(&mut h.0);
+        for Placement { transform, tint, material, opacity, texture } in b.placements.iter() {
+            h.m(transform);
+            h.fs(tint);
+            h.fs(&[*opacity]);
+            material.hash(&mut h.0);
+            h.om(texture);
         }
     }
     frame.highlights.len().hash(&mut h.0);
-    for hl in frame.highlights {
-        (hl.key, hl.part, hl.material, hl.ghost, hl.face).hash(&mut h.0);
-        h.m(&hl.transform);
-        h.fs(&hl.face_tint);
-        h.fs(&hl.edge_tint);
+    for Highlight { key, part, transform, face_tint, edge_tint, material, ghost, face, texture } in frame.highlights {
+        (key, part, material, ghost, face).hash(&mut h.0);
+        h.m(transform);
+        h.fs(face_tint);
+        h.fs(edge_tint);
+        h.om(texture);
     }
     let dash = |h: &mut H, d: &Option<Dash>| match d {
         Some(d) => {
@@ -2662,12 +2671,12 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
         }
     }
     frame.boxes.len().hash(&mut h.0);
-    for b in frame.boxes {
-        h.m(&b.transform);
-        h.fs(&b.color);
-        h.fs(&[b.width, b.corners.unwrap_or(0.0)]);
-        dash(&mut h, &b.dash);
-        (b.shell_on_top, b.over).hash(&mut h.0);
+    for BoxOutline { transform, color, width, dash: d, corners, shell_on_top, over, grow } in frame.boxes {
+        h.m(transform);
+        h.fs(color);
+        h.fs(&[*width, corners.unwrap_or(0.0), *grow]);
+        dash(&mut h, d);
+        (shell_on_top, over).hash(&mut h.0);
     }
     frame.fills.len().hash(&mut h.0);
     for f in frame.fills {

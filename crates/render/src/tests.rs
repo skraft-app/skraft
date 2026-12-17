@@ -2256,3 +2256,17 @@ fn placements_off_the_view_are_left_out_and_only_those() {
         assert!(pictures[0] == pictures[1], "at {offset}: the pictures differ");
     }
 }
+
+/// The still image's fingerprint follows every field the picture depends on
+/// (docs/render/look.md#still-image): a placement's texture axes, a box grown.
+#[test]
+fn the_fingerprint_follows_textures_and_grown_boxes() {
+    let batch = |texture: Option<DMat4>| [Batch::new(1, vec![Placement { texture, ..Placement::new(DMat4::IDENTITY) }])];
+    let plain = batch(None);
+    let turned = batch(Some(DMat4::from_rotation_z(1.0)));
+    let print = |b: &[Batch], boxes: &[BoxOutline]| fingerprint(&flat_frame(b, &[], boxes, &[]), [64, 64], 0);
+    assert_ne!(print(&plain, &[]), print(&turned, &[]), "texture axes");
+    let outline = BoxOutline::new(DMat4::IDENTITY, [0.0, 0.0, 0.0, 1.0], 1.0);
+    let grown = BoxOutline { grow: 4.0, ..outline.clone() };
+    assert_ne!(print(&plain, &[outline]), print(&plain, &[grown]), "a box grown");
+}
