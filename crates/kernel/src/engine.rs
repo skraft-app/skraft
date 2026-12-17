@@ -10,7 +10,7 @@ use solidcore::kernel::CancelToken;
 use solidcore_ops::cancel;
 
 use crate::job::{Display, EARLIER, Job, JobId, JobResult, KernelService, Output, Progress, Quality, Task};
-use crate::{BooleanOp, Error, Mesh, Primitive, Result, Snaps, Solid, Stretch};
+use crate::{BooleanOp, Error, Mesh, Primitive, Result, Snaps, Solid, Stretch, is_identity};
 
 impl Primitive {
     pub fn build(&self) -> Result<Solid> {
@@ -1100,11 +1100,6 @@ fn p3(v: DVec3) -> solidcore::Point3 {
 pub(crate) fn row_major(t: &DAffine3) -> [[f64; 4]; 4] {
     let (x, y, z, w) = (t.matrix3.x_axis, t.matrix3.y_axis, t.matrix3.z_axis, t.translation);
     [[x.x, x.y, x.z, 0.0], [y.x, y.y, y.z, 0.0], [z.x, z.y, z.z, 0.0], [w.x, w.y, w.z, 1.0]]
-}
-
-/// Whether a placement leaves a body where it is (to 10⁻¹²): no move to ask the kernel for.
-pub(crate) fn is_identity(t: &DAffine3) -> bool {
-    t.abs_diff_eq(DAffine3::IDENTITY, 1e-12)
 }
 
 /// The body `b` of the session `k` moved by `t`, unless `t` is the identity.

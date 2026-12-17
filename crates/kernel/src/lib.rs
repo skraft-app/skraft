@@ -37,6 +37,12 @@ pub const DISPLAY_TIERS: u8 = 4;
 pub fn tier_chord(k: u8) -> f64 {
     DISPLAY_CHORD / f64::from(1u32 << k.min(DISPLAY_TIERS))
 }
+
+/// Whether a placement leaves a body where it is (to 10⁻¹²): no move to ask the kernel for,
+/// none to write in a file.
+pub fn is_identity(t: &glam::DAffine3) -> bool {
+    t.abs_diff_eq(glam::DAffine3::IDENTITY, 1e-12)
+}
 #[cfg(feature = "engine")]
 pub mod drawing;
 #[cfg(feature = "engine")]

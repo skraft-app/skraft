@@ -51,10 +51,7 @@ impl std::fmt::Display for Id {
     }
 }
 
-/// `t` within a hair of the identity.
-pub(crate) fn is_identity(t: &DAffine3) -> bool {
-    t.abs_diff_eq(DAffine3::IDENTITY, 1e-12)
-}
+pub(crate) use skraft_kernel::is_identity;
 
 /// The identity: a transform's default when read ([`is_identity`] when written).
 pub(crate) fn identity() -> DAffine3 {
