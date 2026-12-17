@@ -294,8 +294,9 @@ fn library(e: &mut Editor, p: &ComponentParams, what: Library) -> Outcome {
 }
 
 fn purge(e: &mut Editor) -> Outcome {
-    if e.library_disabled() || e.unused_components().is_empty() {
-        return Err(Error::Failed("nothing to purge".into()));
+    // Refused as the editor would do nothing: the kernel at work, no library, nothing unused.
+    if !e.can_purge_unused() {
+        return Err(Error::Failed(if e.busy() { "busy: the kernel is at work".into() } else { "nothing to purge".into() }));
     }
     e.purge_unused();
     Ok(library_state(e))

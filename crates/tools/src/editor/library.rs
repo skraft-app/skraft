@@ -243,9 +243,27 @@ impl Editor {
         doc.components().filter(|c| !counts.contains_key(&c.id)).map(|c| c.id).collect()
     }
 
+    /// Can « Purger les inutilisés » run: the kernel idle, the library at hand, a component
+    /// unused? Asked each frame by the command's entry: whether any is unused is worked out once
+    /// per revision (a walk of the whole model).
+    pub fn can_purge_unused(&self) -> bool {
+        if self.busy() || self.library_disabled() {
+            return false;
+        }
+        let revision = self.history.revision();
+        if let Some((r, any)) = self.any_unused.get()
+            && r == revision
+        {
+            return any;
+        }
+        let any = !self.unused_components().is_empty();
+        self.any_unused.set(Some((revision, any)));
+        any
+    }
+
     /// « Purger les inutilisés »: every component not in the model dropped.
     pub fn purge_unused(&mut self) {
-        if self.busy() || self.library_disabled() || self.unused_components().is_empty() {
+        if !self.can_purge_unused() {
             return;
         }
         let _ = self.start(Operation::PurgeUnused, After::Nothing, false);

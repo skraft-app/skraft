@@ -1932,24 +1932,19 @@ impl Renderer {
         let mut batch_ranges = Vec::with_capacity(frame.batches.len());
         for b in frame.batches {
             let start = raw.len() as u32;
-            let bounds = self.meshes.get(&b.key).and_then(|m| m.bounds);
-            let shown = |p: &&Placement| {
-                let kept = !self.cull || bounds.is_none_or(|bx| in_view(&(proj * model_view(&p.transform, b.key)), bx, margin));
-                if !kept {
+            // The batch's mesh, looked up once; each placement's model-view once, for the test
+            // and the instance.
+            let mesh = self.meshes.get(&b.key);
+            let (bounds, at) = (mesh.and_then(|m| m.bounds), DMat4::from_translation(mesh.map_or(DVec3::ZERO, |m| m.origin)));
+            let origin = mesh.map_or(DVec3::ZERO, |m| m.origin);
+            for p in &b.placements {
+                let mv = frame.view * p.transform * at;
+                if self.cull && bounds.is_some_and(|bx| !in_view(&(proj * mv), bx, margin)) {
                     culled += 1;
+                    continue;
                 }
-                kept
-            };
-            raw.extend(b.placements.iter().filter(shown).map(|p| {
-                InstanceRaw::new(
-                    &model_view(&p.transform, b.key),
-                    p.tint,
-                    p.material,
-                    p.opacity,
-                    b.key,
-                    texture_axes(p.texture.as_ref(), origin(b.key)),
-                )
-            }));
+                raw.push(InstanceRaw::new(&mv, p.tint, p.material, p.opacity, b.key, texture_axes(p.texture.as_ref(), origin)));
+            }
             batch_ranges.push(start..raw.len() as u32);
         }
         // Highlights by runs of the same part, each run drawn in one call (a selection can

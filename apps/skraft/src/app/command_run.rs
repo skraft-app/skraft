@@ -111,7 +111,7 @@ impl SkraftApp {
             // The 3D selection; a sheet has its own (docs/ui/navigation-styles.md#zoom-selection).
             "view.zoom_selection" => d.workspace.stage != Stage::Sheet && e.anything_selected(),
             "edit.delete_guides" => e.document().component(e.guide_component()).is_ok_and(|c| !c.guides.is_empty()),
-            "components.purge" => !e.library_disabled() && !e.unused_components().is_empty(),
+            "components.purge" => e.can_purge_unused(),
             "drawing.add_view" | "drawing.export_pdf" | "drawing.print" => d.sheet.shown(e.document().drawing()).is_some(),
             "drawing.project_view" => crate::workspaces::drawing::sheet::can_project(e, &d.sheet),
             "drawing.group" => !crate::workspaces::drawing::sheet::selection(e, &d.sheet).is_empty(),

@@ -437,7 +437,25 @@ impl Viewport {
         editor.set_viewport_size(DVec2::new(rect.width() as f64, rect.height() as f64));
         editor.set_pixels_per_point(f64::from(ui.ctx().pixels_per_point()));
         self.input(ui, &response, rect, editor, nav);
+        // Drawn after the input, the editor shared: the tool's preview made once for the frame.
+        let editor: &Editor = editor;
+        editor.holding_preview(|| self.draw(ui, frame, &response, rect, editor, typed, theme, stats));
+    }
 
+    /// [`Viewport::ui`]'s drawing, its input taken: the cursor, the picture, and over it what the
+    /// tool and the editor mark.
+    #[allow(clippy::too_many_arguments)]
+    fn draw(
+        &mut self,
+        ui: &mut egui::Ui,
+        frame: &eframe::Frame,
+        response: &egui::Response,
+        rect: egui::Rect,
+        editor: &Editor,
+        typed: &str,
+        theme: &Theme,
+        stats: bool,
+    ) {
         // The tool's own cursor at its step (docs/ui/cursors.md); the system's while the kernel
         // is at work, and over « Capturer »'s handle, hovered or dragged: resizing
         // (docs/ui/capture.md).
