@@ -1682,8 +1682,9 @@ pub const ISO_EYE: DVec3 = DVec3::new(1.0, -1.0, 1.0);
 /// The palette's colours, their textures and overlays, as [`render::Style`] takes them.
 type StillColours<'a> = (&'a [[f32; 4]], &'a [[f32; 4]], &'a [[f32; 4]]);
 
-/// A still picture's frame (a thumbnail, a box's view): the view's colours and palette, its
-/// meshes `batches` alone, its edges at `pixels_per_point`.
+/// A still picture's frame (a thumbnail, a box's view, the file's picture): the view's colours
+/// and palette, its meshes `batches` alone, its edges at `pixels_per_point`; a caller wanting
+/// another ground sets its `background`.
 fn still_frame<'a>(
     theme: &Theme,
     (palette, textures, overlays): StillColours<'a>,
@@ -2240,38 +2241,9 @@ impl Viewport {
         let [w, h] = FILE_PICTURE;
         let (view, proj) = framed_camera(bounds, f64::from(w) / f64::from(h), ISO_EYE, ISO_EYE, 1.0, glam::DVec2::ZERO);
         let picture = renderer.new_picture(&state.device, FILE_PICTURE);
+        let colours = (&self.palette[..], &self.textures[..], &self.overlays[..]);
         let mut shot = |background: [f32; 3]| {
-            let frame = render::Frame {
-                view,
-                proj,
-                background,
-                style: render::Style {
-                    face_front: rgb(theme.face_front),
-                    face_back: rgb(theme.face_back),
-                    edge: rgb(theme.edge),
-                    grid: rgb(theme.grid),
-                    palette: &self.palette,
-                    textures: &self.textures,
-                    overlays: &self.overlays,
-                    silhouettes: true,
-                    section: None,
-                    ..render::Style::default()
-                },
-                batches: &batches,
-                highlights: &[],
-                lines: &[],
-                axis_lines: &[],
-                faint_lines: &[],
-                boxes: &[],
-                overlay: &[],
-                hidden_lines: &[],
-                fills: &[],
-                grid: None,
-                axes: false,
-                axes_frame: DMat4::IDENTITY,
-                pixels_per_point: FILE_PICTURE_EDGES,
-                model_per_point: 1.0,
-            };
+            let frame = render::Frame { background, ..still_frame(theme, colours, view, proj, &batches, FILE_PICTURE_EDGES) };
             renderer.render_picture(&state.device, &state.queue, &frame, &picture);
             render::Readback::wait(&state.device, &state.queue, picture.texture()).map(|(_, px)| px)
         };
