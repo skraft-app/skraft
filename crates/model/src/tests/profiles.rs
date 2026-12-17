@@ -126,7 +126,7 @@ fn a_profile_is_kept_set_and_stretched() {
     let profile = BodyProfile::extruded(arched, 0.0, 18.0);
     h.apply(Operation::SetProfile { target: copy_path.clone(), body, profile, scope: Scope::All }).unwrap();
     let op = stretch(h.document(), &copy_path, DVec3::X, vec![200.0], vec![0.0, 100.0], Scope::All);
-    assert_eq!(h.document().profiles_lost(&op), 0);
+    assert_eq!(h.document().stretch_warnings(&op).profiles_lost, 0);
     h.apply(op).unwrap();
     let b = profile_of(h.document(), &copy_path).unwrap();
     assert_eq!(b.profile[2].p, v(700.0, 100.0));
@@ -148,7 +148,7 @@ fn a_profile_is_kept_set_and_stretched() {
     let body = h.document().resolve_part(&copy_path).unwrap().1.profiled().unwrap().id;
     h.apply(Operation::SetProfile { target: copy_path.clone(), body, profile, scope: Scope::All }).unwrap();
     let op = stretch(h.document(), &copy_path, DVec3::X, vec![100.0], vec![0.0, 50.0], Scope::All);
-    assert_eq!(h.document().profiles_lost(&op), 1);
+    assert_eq!(h.document().stretch_warnings(&op).profiles_lost, 1);
     h.apply(op).unwrap();
     assert!(profile_of(h.document(), &copy_path).is_none());
 

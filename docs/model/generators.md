@@ -220,11 +220,11 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   stretch reaches side by side — at most one occurrence of each of its keys among the
   occurrences of one module — are an **image** of it (`made_images`, `MadeImage`): a module of
   slabs is one, a trimmed leg placed four times four. An image a cutter crosses is left where
-  it is (`make_occurrences` passes its members by) and its source is stretched, by the stretch
-  the first of its members crossed sees (`parts_made_reached`, `stretch_made`); its parts
+  it is (its members' fate: following, [the plan](../tools/stretch.md#the-plan)) and its source is
+  stretched, by the stretch the first of its members crossed sees (`stretch_made`); its parts
   follow, as the generator's planes decide — a slab no cutter crosses beside one crossed too.
   An image no cutter crosses keeps its source, its members moved as any occurrence. That
-  stretch is the one the walk hands down (`make_occurrences`): none within a module moved
+  stretch is the one the plan hands down: none within a module moved
   whole — it carries its parts, their source unchanged —, relative to its origin's move
   within one stretched. A module standing for a part made consumed by another generator
   (generators chained) counts as that part: passed by when crossed, only the outermost source
@@ -252,15 +252,18 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   its planes' normal, unless an end of it is the source's and the other a fixed plane — the
   source stretched there would change it otherwise than pulled, or only move it (a panelling of
   one face, the part its panel, pulled across its thickness). Their members a cutter crosses
-  are detached as « Détacher » does (`detached_by_stretch`; in place: `detach`, its generator no
+  are detached as « Détacher » does (the plan's `detaching`; in place: `detach`, its generator no
   longer making it; a copy: its generated body made its own, standing for no key) and stretched
   as any part, along every axis; the source, its other parts and the generator stay as they
   were. Its members no cutter crosses are moved. The tool says so at the grip hovered
-  (`Document::parts_detached`, `tool.stretch.say.detached`), and, a source stretched, how many
-  parts detached from its generator before stay as they are (`Document::detached_left_behind`,
+  (`Document::stretch_warnings`, `tool.stretch.say.detached`), and, a source stretched, how many
+  parts detached from its generator before stay as they are (`StretchWarnings::left_behind`,
   `tool.stretch.say.left_behind`: a part detached keeps no link to its generator, so it is
   counted, not shown). A module standing for a part made
-  (generators chained) is never detached: its image follows its source. *Why*: the source
+  (generators chained) is never detached: its image follows its source. A part made that
+  follows its source in one image and is detached in another (placed twice, the second picked
+  partly) is detached on a copy: where it follows, the stretch reaches it unchanged, so its
+  change is never made in place. *Why*: the source
   makes every part of the image, so stretching it for one changes the others (the top widens
   as a side is stretched) and does what the generator fixes, not what is shown (a panel pulled
   across its thickness only moves); a generator copied for some of its parts leaves the

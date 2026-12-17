@@ -57,8 +57,8 @@ pub use links::imprints::{ImprintPair, ImprintPlan, ImprintProbe, ImprintRecipe}
 pub use links::overlaps::{LinkOverlap, LinkOverlaps, OverlapMemo, OverlapProbe};
 pub use links::{Followed, Link, LinkMap, LinkSource, LinkState, LinkStatus};
 pub use ops::{
-    Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, Previewed, ProfileRange, RawAsk, Scope, SlabOf, Warning,
-    remember_panel, remember_slab,
+    Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, Previewed, ProfileRange, RawAsk, Scope, SlabOf,
+    StretchWarnings, Warning, remember_panel, remember_slab,
 };
 pub use paint::{Coat, compose};
 pub use profile::BodyProfile;
@@ -68,8 +68,8 @@ use skraft_i18n::t;
 pub use skraft_kernel as kernel;
 pub use skraft_kernel::Primitive;
 pub use skraft_kernel::topo::ChamferSize;
-pub use stretch::StretchedPart;
 pub use stretch::{BodyStretch, DefChange, ProfileRebuild};
+pub use stretch::{StretchPlan, StretchedPart};
 pub use weld::{WELD, Weld};
 
 /// Why an operation (or a file) was refused. Shown to the user: each kind has its text in

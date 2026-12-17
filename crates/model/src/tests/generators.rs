@@ -1345,7 +1345,7 @@ fn a_slab_alone_pulled_between_fixed_planes_is_detached() {
             scope: Scope::All,
             cutters: None,
         };
-        assert_eq!(h.document().parts_detached(&op), usize::from(detached), "{dropped:?}");
+        assert_eq!(h.document().stretch_warnings(&op).detached, usize::from(detached), "{dropped:?}");
         h.apply(op).unwrap();
         let d = h.document();
         let part = d.resolve(&EntityPath::root(o)).unwrap().component;

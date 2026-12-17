@@ -393,7 +393,7 @@ fn a_stretch_reaching_panels_reaches_their_source_once() {
     let p = open_carcass(&h, part);
     panel(&mut h, o, p).unwrap();
     let d = h.document();
-    let reached = d.sources_stretched(&[], &[o], &DAffine3::IDENTITY, DVec3::X, &[300.0], &[0.0, 100.0]).unwrap();
+    let reached = d.sources_stretched(&d.stretch_plan(&[], &[o], &DAffine3::IDENTITY, DVec3::X, &[300.0], &[0.0, 100.0]).unwrap()).unwrap();
     assert_eq!(reached.len(), 1);
     let r = &reached[0];
     assert_eq!(r.made.len(), 5);
@@ -402,7 +402,8 @@ fn a_stretch_reaching_panels_reaches_their_source_once() {
     // Its bottom lowered 100: the module's origin, at the bottom, goes down with it, the
     // source's top stretched up 100 relative to it, drawn 100 lower — its top kept, its bottom
     // at -100.
-    let reached = d.sources_stretched(&[], &[o], &DAffine3::IDENTITY, DVec3::Z, &[150.0], &[-100.0, 0.0]).unwrap();
+    let reached =
+        d.sources_stretched(&d.stretch_plan(&[], &[o], &DAffine3::IDENTITY, DVec3::Z, &[150.0], &[-100.0, 0.0]).unwrap()).unwrap();
     let r = &reached[0];
     let at = |z: f64| r.to_world.transform_point3(DVec3::new(0.0, 0.0, z) + DVec3::Z * r.stretch.move_at(z)).z;
     assert!((at(0.0) + 100.0).abs() < 1e-9 && (at(300.0) - 300.0).abs() < 1e-9, "{} {}", at(0.0), at(300.0));
@@ -1296,11 +1297,11 @@ fn a_stretch_of_a_source_says_its_detached_parts_stay() {
         scope: Scope::All,
         cutters: None,
     };
-    assert_eq!(h.document().detached_left_behind(&op(o)), 0);
+    assert_eq!(h.document().stretch_warnings(&op(o)).left_behind, 0);
     // The side detached: the carcass stretched leaves it as it is.
     let part = h.document().module(module).unwrap().occurrence(side).unwrap().component;
     h.apply(Operation::Detach { parts: vec![part] }).unwrap();
-    assert_eq!(h.document().detached_left_behind(&op(o)), 1);
+    assert_eq!(h.document().stretch_warnings(&op(o)).left_behind, 1);
 }
 
 #[test]
@@ -1340,7 +1341,7 @@ fn a_panel_alone_pulled_across_its_thickness_is_detached() {
             scope: Scope::All,
             cutters: None,
         };
-        assert_eq!(d.parts_detached(&op), usize::from(detached), "{axis}: said at the grip");
+        assert_eq!(d.stretch_warnings(&op).detached, usize::from(detached), "{axis}: said at the grip");
         h.apply(op).unwrap();
         let d = h.document();
         let placed = d.resolve(&EntityPath::root(o)).unwrap().clone();

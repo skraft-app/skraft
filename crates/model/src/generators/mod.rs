@@ -26,6 +26,7 @@ mod stretch;
 mod update;
 
 pub use stretch::SourceStretched;
+pub(crate) use stretch::{ImageAt, MadeImage};
 
 /// Parts made from a source, by `kind`.
 #[derive(Clone, Debug, Serialize, Deserialize)]

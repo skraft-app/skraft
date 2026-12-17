@@ -3,7 +3,7 @@
 use skraft_kernel::Stretch;
 
 use crate::document::{BodyDef, Document, Id};
-use crate::stretch::BodyStretch;
+use crate::stretch::{BodyStretch, StretchPlan};
 use crate::{Error, Refusal, Result};
 
 use super::Solver;
@@ -120,6 +120,24 @@ pub struct ProfileRange {
     pub lost: (usize, usize),
 }
 
+/// What a stretch would do that its tool warns of before it starts
+/// ([`Document::stretch_warnings`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StretchWarnings {
+    /// Bodies turned from a profile into a free shape whatever its length, either way (a cutter
+    /// across a half circle, a stretch askew); those lost one way only bound it
+    /// ([`Document::profile_range`], docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
+    /// A turned body is not counted: its stretch is refused instead (docs/tools/turned-bodies.md).
+    pub profiles_lost: usize,
+    /// Parts made it detaches before stretching them as any part: picked partly (one panel of a
+    /// carcass) or along an axis their generator fixes (docs/model/generators.md#the-parts-made).
+    pub detached: usize,
+    /// Parts detached before from the generators whose sources it stretches, which stay as they
+    /// are — a frozen part no longer fitting its neighbours. Counted, not shown: a part detached
+    /// keeps no link to its generator.
+    pub left_behind: usize,
+}
+
 impl Document {
     /// The range of the move `d` of the stretch `op` — given for `d` = 1, its sections' moves
     /// proportional to `d` — within `range`, past which a body would lose its profile (a
@@ -130,7 +148,7 @@ impl Document {
     pub fn profile_range(&self, op: &crate::Operation, range: (f64, f64)) -> ProfileRange {
         /// Beyond this, a move is taken as unbounded.
         const FAR: f64 = 1e5;
-        let leaves = self.stretched_profiles(op);
+        let leaves = self.stretched_profiles(op, None);
         // Those lost either way are lost whatever the length: warned of, not bounding.
         let mine: Vec<_> = leaves.iter().filter(|l| !lost_anyway(l)).collect();
         let bound = |end: f64, sign: f64| -> (f64, usize) {
@@ -155,59 +173,44 @@ impl Document {
         ProfileRange { range: (lo, hi), lost: (lo_lost, hi_lost) }
     }
 
-    /// How many bodies the stretch `op` turns from a profile into a free shape whatever its
-    /// length, either way (a cutter across a half circle, a stretch askew): what the tool warns
-    /// of before the stretch; those lost one way only bound it ([`Document::profile_range`],
-    /// docs/decisions/0084-stretch-keeps-profile-arcs-circular.md). A turned body is not counted:
-    /// its stretch is refused instead (docs/tools/turned-bodies.md).
-    pub fn profiles_lost(&self, op: &crate::Operation) -> usize {
-        self.stretched_profiles(op).iter().filter(|l| !l.0.is_turned() && lost_anyway(l)).count()
-    }
-
-    /// How many parts made the stretch `op` detaches before stretching them, each a part of an
-    /// image it reaches only partly (one panel of a carcass, [`Document::detached_by_stretch`]):
-    /// what the tool warns of before the stretch (docs/model/generators.md#the-parts-made).
-    pub fn parts_detached(&self, op: &crate::Operation) -> usize {
-        let crate::Operation::Stretch { context, occurrences, frame, axis, cuts, moves, .. } = op else { return 0 };
-        let (Ok(s), Ok(occs), Ok(holder)) = (
-            Stretch::new(*axis, cuts.clone(), moves.clone()),
-            self.stretched_occurrences(context, occurrences, frame),
-            self.context_of(context).and_then(|c| self.module(c)),
-        ) else {
-            return 0;
+    /// What the stretch `op` would do that its tool warns of before it starts, from one plan
+    /// (docs/tools/stretch.md#the-plan).
+    pub fn stretch_warnings(&self, op: &crate::Operation) -> StretchWarnings {
+        let plan = match op {
+            crate::Operation::Stretch { context, occurrences, frame, axis, cuts, moves, .. } => {
+                self.stretch_plan(context, occurrences, frame, *axis, cuts, moves).ok()
+            }
+            _ => None,
         };
-        self.detached_by_stretch(&occs, &s, holder.occurrences()).len()
+        let profiles_lost = self.stretched_profiles(op, plan.as_ref()).iter().filter(|l| !l.0.is_turned() && lost_anyway(l)).count();
+        let Some(plan) = plan else { return StretchWarnings { profiles_lost, ..StretchWarnings::default() } };
+        // The generators whose sources it stretches.
+        let generators: std::collections::BTreeSet<Id> = plan.images.iter().filter(|i| i.stretch.is_some()).map(|i| i.generator).collect();
+        StretchWarnings {
+            profiles_lost,
+            detached: plan.detaching.len(),
+            left_behind: generators.iter().filter_map(|g| self.generator(*g)).map(|g| g.detached.len()).sum(),
+        }
     }
 
-    /// How many parts detached before from the generators whose sources the stretch `op`
-    /// stretches stay as they are (their keys listed detached, `Generator::detached`): what the
-    /// tool warns of before the stretch, a frozen part no longer fitting its neighbours
-    /// (docs/model/generators.md#the-parts-made). The parts themselves are not known: a part
-    /// detached keeps no link to its generator.
-    pub fn detached_left_behind(&self, op: &crate::Operation) -> usize {
-        let crate::Operation::Stretch { context, occurrences, frame, axis, cuts, moves, .. } = op else { return 0 };
-        let (Ok(s), Ok(occs), Ok(holder)) = (
-            Stretch::new(*axis, cuts.clone(), moves.clone()),
-            self.stretched_occurrences(context, occurrences, frame),
-            self.context_of(context).and_then(|c| self.module(c)),
-        ) else {
-            return 0;
-        };
-        let generators: std::collections::BTreeSet<crate::Id> = self
-            .parts_made_reached(&occs, &s, holder.occurrences())
-            .into_iter()
-            .filter(|i| i.stretch.is_some())
-            .map(|i| i.generator)
-            .collect();
-        generators.iter().filter_map(|g| self.generator(*g)).map(|g| g.detached.len()).sum()
-    }
-
-    /// The profiles of the bodies the stretch `op` reaches, each with the stretch in its axes.
-    fn stretched_profiles(&self, op: &crate::Operation) -> Vec<(crate::BodyProfile, Stretch)> {
+    /// The profiles of the bodies the stretch `op` reaches, each with the stretch in its axes;
+    /// `plan`, an `Operation::Stretch`'s when made already.
+    fn stretched_profiles(&self, op: &crate::Operation, plan: Option<&StretchPlan>) -> Vec<(crate::BodyProfile, Stretch)> {
         let mut out = Vec::new();
         match op {
             crate::Operation::Stretch { context, occurrences, frame, axis, cuts, moves, scope, .. } => {
-                let Ok((_, parts)) = self.stretch_sketch(context, occurrences, frame, *axis, cuts, moves, *scope) else { return out };
+                let made;
+                let plan = match plan {
+                    Some(p) => p,
+                    None => match self.stretch_plan(context, occurrences, frame, *axis, cuts, moves) {
+                        Ok(p) => {
+                            made = p;
+                            &made
+                        }
+                        Err(_) => return out,
+                    },
+                };
+                let Ok((_, parts)) = self.stretch_sketch(plan, *scope) else { return out };
                 for sp in parts {
                     let Ok(p) = self.part(sp.from) else { continue };
                     for b in &p.bodies {

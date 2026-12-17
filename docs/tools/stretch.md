@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/stretch.rs, crates/model/src/stretch.rs, crates/model/src/ops/stretch.rs, crates/model/src/document/component.rs, crates/kernel/src/stretch.rs, crates/tools/src/scene.rs, crates/tools/src/editor/mod.rs]
+code: [crates/tools/src/tools/stretch.rs, crates/model/src/stretch.rs, crates/model/src/stretch/plan.rs, crates/model/src/ops/stretch.rs, crates/model/src/document/component.rs, crates/kernel/src/stretch.rs, crates/tools/src/scene.rs, crates/tools/src/editor/mod.rs]
 ---
 
 # Stretch
@@ -104,6 +104,34 @@ place — as any edit in an open context. Each occurrence below is:
 - **stretched** otherwise: a part has its bodies stretched (below), a module has its
   occurrences walked in turn (its guides follow their sections).
 
+### The plan
+
+What the stretch does to each occurrence is decided **once**, on the document before it, by one
+walk: the **plan** (`StretchPlan`, `Document::stretch_plan`, `crates/model/src/stretch/plan.rs`).
+Each occurrence reached is a `Node` whose `Fate` is empty (nothing along the axis), moved whole,
+following its source (a part made, below), or stretched — its `Change`: the stretch in its
+component's axes relative to its anchor, its twins' key, and a module's occurrences in turn.
+`Document::reach` is the one place an occurrence is found moved or crossed; the images of the
+parts made are sorted there too, level by level (`made_images`), with the parts the stretch
+detaches. Everything else reads the plan instead of walking again:
+
+- the stretch itself: `stretch_tree` counts the changes for the twins and makes them, then the
+  generators' sources are stretched (`stretch_made`);
+- its preview: `stretch_sketch` (the document as the stretch would leave it, without geometry)
+  and `sources_stretched` (the sources drawn stretched), from one plan;
+- its warnings at a grip hovered (`Document::stretch_warnings`): the profiles lost, the parts
+  detached, the parts detached before left behind.
+
+Only the twins' key walks again (`signature`): it reads each piece's move along the axis turned
+the canonical way, where a point on a cutter falls in the other section, so it is not the
+plan's walk read backwards; it takes each occurrence's fate from `reach` all the same. The
+sections' spans drawn by the tool (`stretch_spans`) are not a fate: a component within one
+section, not one moving alike. *Why*: the walk was written again by each reader — counted,
+made, keyed, the parts made sorted three times — and two copies had drifted: the count took a
+part made following its source as changed, so another of its occurrences, detached, took its
+change in place and detached the part from its generator
+([one logic, one owner](../decisions/0089-one-logic-one-owner.md)).
+
 ### Anchors
 
 Each component is stretched in its own axes, **its origin following its anchor** (after OCL):
@@ -163,7 +191,7 @@ its source stretched, in dashed wireframe.
   along the axis: its slanted faces are scaled (« B-rep stretch » below), its corners moved as
   their sections. A part that still cannot be (a compression flattening what it scales) refuses,
   named (`Error::InPart`).
-- The preview (`stretch_sketch`, `stretch_swaps`) follows the same walk.
+- The preview (`stretch_sketch`, `stretch_swaps`) reads the same plan.
 
 ## Behavior: cutters and locks
 
@@ -318,7 +346,7 @@ OCL's `STATE_STRETCH`:
   is said, the stretch does not start.
 - **Warned of at the hover of a grip** or of an interior handle, before the stretch: the bodies
   whose profile the stretch loses whatever its length, either way — a cutter across a half
-  circle, a stretch askew (`Document::profiles_lost`) — in a warning's look by the cursor
+  circle, a stretch askew (`Document::stretch_warnings`) — in a warning's look by the cursor
   (`Preview::tip_kind`, `tool.stretch.say.profile_dropped`: « 1 corps perdra son profil : il ne
   pourra plus être modifié avec l'outil Profil »). Counted when another grip, handle or set of
   cutters is hovered (`StretchTool::warned`); not during the pull, whose tooltip is the

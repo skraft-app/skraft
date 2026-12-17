@@ -1911,12 +1911,14 @@ impl Editor {
         } else if let Some(s) = &wanted {
             let doc = self.document().clone();
             let scope = if s.all { Scope::All } else { Scope::This };
+            // Planned once, the sketch and the sources read from it (docs/tools/stretch.md#the-plan).
+            let plan = doc.stretch_plan(&s.context, &s.occurrences, &s.frame, s.axis, &s.cuts, &s.moves);
             // The sources the parts made reached follow, stretched: drawn in wireframe.
-            for r in doc.sources_stretched(&s.context, &s.occurrences, &s.frame, s.axis, &s.cuts, &s.moves).unwrap_or_default() {
+            for r in plan.as_ref().ok().and_then(|p| doc.sources_stretched(p).ok()).unwrap_or_default() {
                 let Some(source) = doc.source_of(r.generator) else { continue };
                 sources.push((source_wire(source.shape(), &r.stretch, &r.to_world), r.made));
             }
-            if let Ok((sketch, stretched)) = doc.stretch_sketch(&s.context, &s.occurrences, &s.frame, s.axis, &s.cuts, &s.moves, scope) {
+            if let Ok((sketch, stretched)) = plan.and_then(|p| doc.stretch_sketch(&p, scope)) {
                 let mut keys = HashMap::new();
                 for sp in &stretched {
                     let (Ok(from), Some(dm)) = (doc.part(sp.from), self.scene.definition_mesh(sp.from)) else { continue };
