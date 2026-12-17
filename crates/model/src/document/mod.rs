@@ -56,6 +56,11 @@ pub(crate) fn is_identity(t: &DAffine3) -> bool {
     t.abs_diff_eq(DAffine3::IDENTITY, 1e-12)
 }
 
+/// The identity: a transform's default when read ([`is_identity`] when written).
+pub(crate) fn identity() -> DAffine3 {
+    DAffine3::IDENTITY
+}
+
 /// The whole model.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Document {

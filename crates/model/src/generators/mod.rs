@@ -14,7 +14,7 @@ use skraft_kernel::paneling::{Joint, PanelTask};
 use skraft_kernel::{Bound, SlabNames, Solid, Stretch};
 
 use crate::document::{
-    Body, BodyDef, BodySource, Component, ComponentKind, Document, EntityPath, Id, Module, Occurrence, Part, Sign, numbered_name,
+    Body, BodyDef, BodySource, Component, ComponentKind, Document, EntityPath, Id, Module, Occurrence, Part, Sign, identity, numbered_name,
 };
 use crate::ops::{Outcome, Scope, Solver, is_rigid};
 use crate::twins::Twins;
@@ -87,15 +87,14 @@ pub struct GeneratorOutput {
     /// Where its generated body's own axes lie in the source's, as last computed: those the
     /// generator built its solid in (a panel's, OpenCutList's; a slab's, the source's, or those
     /// of the part whose place it took).
-    #[serde(default = "identity", skip_serializing_if = "is_identity")]
+    #[serde(default = "identity", skip_serializing_if = "is_exactly_identity")]
     pub frame: DAffine3,
 }
 
-fn identity() -> DAffine3 {
-    DAffine3::IDENTITY
-}
-
-fn is_identity(t: &DAffine3) -> bool {
+/// Is `t` the identity bit for bit: a frame a hair off it (the kernel's axes for a panel)
+/// is written as it is, not dropped as [`crate::document::is_identity`] would — read back as
+/// the identity, the parts it places would move by that hair.
+fn is_exactly_identity(t: &DAffine3) -> bool {
     *t == DAffine3::IDENTITY
 }
 
