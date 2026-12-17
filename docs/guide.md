@@ -83,7 +83,10 @@ leaves out, is drawn where the clip's last pointer input put it (`view.project` 
 point), the system's white arrow edged in black (`frame::framed`). What its button does is
 marked under it in the accent's colour: a click, a ring around its tip on the click's frame; a
 drag, a disc under it while the button is held. A click then a move and a drag look alike
-otherwise, and a tool tells them apart.
+otherwise, and a tool tells them apart. Values typed (a call of `vcb` inputs only) are written
+beside it, `800 ↵`, in the measurements' field's look (Plex Mono, ↵ from the key symbols' font,
+`ab_glyph`): a frame of them being typed, held 0.8 s, before the call applies them, then the
+frames after until the pointer moves again — the field itself is out of the region filmed.
 
 `fit` (world points) cuts the region down to their box as the camera shows it, with a margin,
 the same for all the frames: the part filmed, not the empty view around it. A scenario sets a

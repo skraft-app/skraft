@@ -4,7 +4,18 @@
 
 use image::{RgbaImage, imageops};
 
+use ab_glyph::{Font, FontRef, PxScale, ScaleFont};
+
 use crate::{Press, UiShot};
+
+/// The pointer drawn over a clip's frame: its tip (the window's points), what its button does,
+/// what was typed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Cursor {
+    pub at: [f32; 2],
+    pub press: Press,
+    pub typed: Option<String>,
+}
 
 /// Points around the region framed.
 const MARGIN: f32 = 10.0;
@@ -57,7 +68,7 @@ pub fn framed(
     ui: &UiShot,
     find: impl Fn(&str) -> Option<Rect>,
     density: f32,
-    cursor: Option<([f32; 2], Press)>,
+    cursor: Option<Cursor>,
 ) -> Result<RgbaImage, String> {
     let mut img = image::load_from_memory(png).map_err(|e| format!("the window's capture: {e}"))?.to_rgba8();
     let window = Rect { min: [0.0, 0.0], max: [img.width() as f32 / ppp, img.height() as f32 / ppp] };
@@ -109,7 +120,7 @@ pub fn framed(
     for (i, centre) in badges.into_iter().enumerate() {
         badge(&mut img, centre, ppp, i + 1, colour);
     }
-    if let Some((at, press)) = cursor {
+    if let Some(Cursor { at, press, typed }) = cursor {
         // Under the arrow: a click's ring, a held button's disc, in the accent's colour.
         match press {
             Press::None => {}
@@ -117,6 +128,9 @@ pub fn framed(
             Press::Held => disc(&mut img, at, HELD_DISC * ppp, ppp, [colour[0], colour[1], colour[2], 150]),
         }
         arrow(&mut img, at, ppp);
+        if let Some(text) = typed {
+            caption(&mut img, at, &text, ppp, region)?;
+        }
     }
     let px = |v: f32| (v * ppp).round() as u32;
     let (x, y) = (px(region.min[0]), px(region.min[1]));
@@ -128,6 +142,61 @@ pub fn framed(
         out = imageops::resize(&out, w, h, imageops::FilterType::Lanczos3);
     }
     Ok(out)
+}
+
+/// What is typed, beside the pointer: its text's size, its box's padding, its gap from the tip
+/// (points).
+const CAPTION_SIZE: f32 = 14.0;
+const CAPTION_PAD: [f32; 2] = [8.0, 4.0];
+const CAPTION_GAP: [f32; 2] = [18.0, 22.0];
+
+/// The app's fonts: the measurements' digits in Plex Mono, the keys' symbols (↵) in DejaVu's.
+const PLEX_MONO: &[u8] = include_bytes!("../../skraft/assets/fonts/ibm-plex-mono/IBMPlexMono-Regular.ttf");
+const KEY_SYMBOLS: &[u8] = include_bytes!("../../skraft/assets/fonts/dejavu-sans/DejaVuSans-KeySymbols.ttf");
+
+/// `text` in a box below the pointer's tip `at`, to its right, kept inside `region` (points): the
+/// panels' fill, the accent's edge, the text's ink, as the measurements' field.
+fn caption(img: &mut RgbaImage, at: [f32; 2], text: &str, ppp: f32, region: Rect) -> Result<(), String> {
+    let fonts = [FontRef::try_from_slice(PLEX_MONO), FontRef::try_from_slice(KEY_SYMBOLS)];
+    let fonts: Vec<FontRef> = fonts.into_iter().collect::<Result<_, _>>().map_err(|e| format!("a clip's font: {e}"))?;
+    let scale = PxScale::from(CAPTION_SIZE * ppp);
+    // Each character in the first font that has it.
+    let glyphs: Vec<(&FontRef, ab_glyph::GlyphId)> = text
+        .chars()
+        .map(|c| fonts.iter().map(|f| (f, f.glyph_id(c))).find(|(_, id)| id.0 != 0).unwrap_or((&fonts[0], fonts[0].glyph_id(c))))
+        .collect();
+    let width: f32 = glyphs.iter().map(|(f, id)| f.as_scaled(scale).h_advance(*id)).sum::<f32>() / ppp;
+    let main = fonts[0].as_scaled(scale);
+    let (ascent, descent) = (main.ascent() / ppp, main.descent() / ppp);
+    let size = [width + 2.0 * CAPTION_PAD[0], ascent - descent + 2.0 * CAPTION_PAD[1]];
+    let min = [
+        (at[0] + CAPTION_GAP[0]).min(region.max[0] - size[0] - 2.0).max(region.min[0] + 2.0),
+        (at[1] + CAPTION_GAP[1]).min(region.max[1] - size[1] - 2.0).max(region.min[1] + 2.0),
+    ];
+    let tokens = skraft_theme::UiTokens::of(skraft_theme::Palette::Warm, skraft_theme::Mode::Light);
+    let (fill, edge, ink) =
+        (skraft_theme::to_srgba8(tokens.panel), skraft_theme::to_srgba8(tokens.accent), skraft_theme::to_srgba8(tokens.text));
+    let r = Rect { min, max: [min[0] + size[0], min[1] + size[1]] };
+    let px = Rect { min: [r.min[0] * ppp, r.min[1] * ppp], max: [r.max[0] * ppp, r.max[1] * ppp] };
+    let (radius, edge_width) = (4.0 * ppp, 1.5 * ppp);
+    for y in px.min[1].floor() as i64 - 2..=px.max[1].ceil() as i64 + 2 {
+        for x in px.min[0].floor() as i64 - 2..=px.max[0].ceil() as i64 + 2 {
+            let d = rounded_distance([x as f32 + 0.5, y as f32 + 0.5], px, radius);
+            blend(img, x, y, fill, 0.5 - d);
+            blend(img, x, y, edge, edge_width / 2.0 + 0.5 - d.abs());
+        }
+    }
+    let mut pen = [(r.min[0] + CAPTION_PAD[0]) * ppp, (r.min[1] + CAPTION_PAD[1] + ascent) * ppp];
+    for (font, id) in glyphs {
+        let advance = font.as_scaled(scale).h_advance(id);
+        let glyph = id.with_scale_and_position(scale, ab_glyph::point(pen[0], pen[1]));
+        if let Some(outline) = font.outline_glyph(glyph) {
+            let b = outline.px_bounds();
+            outline.draw(|gx, gy, c| blend(img, b.min.x as i64 + i64::from(gx), b.min.y as i64 + i64::from(gy), ink, c));
+        }
+        pen[0] += advance;
+    }
+    Ok(())
 }
 
 /// A click's ring around the pointer's tip, its radius (points).

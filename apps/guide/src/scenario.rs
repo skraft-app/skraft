@@ -62,6 +62,17 @@ pub enum Pointer {
     Px([f64; 2]),
 }
 
+/// What a clip's frame shows over the window: the pointer, what its button does, what is typed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Mark {
+    /// Where the pointer is drawn; not before the clip's first pointer input.
+    pub pointer: Option<Pointer>,
+    pub press: Press,
+    /// What was typed (`800 ↵`), written beside the pointer: the measurements' field is out of
+    /// the region filmed.
+    pub typed: Option<String>,
+}
+
 /// What the button does in a clip's frame, marked on the pointer: a click (a ring around its tip)
 /// is told apart from a drag (a disc under it, the button held).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -333,16 +344,8 @@ pub trait Target {
     /// the pointer left where it is.
     fn shot(&mut self, name: &str, ui: Option<&UiShot>, pointer: bool) -> Result<(), String>;
     /// Takes a clip's frame: the window's region `around`, cut down to the box of `fit` (world
-    /// points) when given, the pointer drawn at `pointer`, `press` marked on it, held `hold`
-    /// seconds.
-    fn frame(
-        &mut self,
-        _around: &[String],
-        _fit: &[[f64; 3]],
-        _pointer: Option<&Pointer>,
-        _press: Press,
-        _hold: f32,
-    ) -> Result<(), String> {
+    /// points) when given, `mark` drawn over it, held `hold` seconds.
+    fn frame(&mut self, _around: &[String], _fit: &[[f64; 3]], _mark: &Mark, _hold: f32) -> Result<(), String> {
         Ok(())
     }
     /// Writes the clip `name` of the frames taken since the last one, its last frame held `hold`
@@ -369,8 +372,8 @@ impl<T: Target + ?Sized> Target for &mut T {
         (**self).shot(name, ui, pointer)
     }
 
-    fn frame(&mut self, around: &[String], fit: &[[f64; 3]], pointer: Option<&Pointer>, press: Press, hold: f32) -> Result<(), String> {
-        (**self).frame(around, fit, pointer, press, hold)
+    fn frame(&mut self, around: &[String], fit: &[[f64; 3]], mark: &Mark, hold: f32) -> Result<(), String> {
+        (**self).frame(around, fit, mark, hold)
     }
 
     fn clip(&mut self, name: &str, hold: f32) -> Result<(), String> {
@@ -396,24 +399,43 @@ pub fn play(scenario: &Scenario, target: &mut dyn Target) -> Result<(), String> 
             Step::Call { method, params, expect, .. } => run(target, method, params, expect).map_err(at)?,
             Step::Shot { name, ui, pointer } => target.shot(name, ui.as_ref(), *pointer).map_err(at)?,
             Step::Clip { name, around, fit, frames, hold } => {
-                let mut pointer = None;
+                let mut mark = Mark::default();
                 for (k, f) in frames.iter().enumerate() {
                     let at = |e: String| at(format!("frame {}: {e}", k + 1));
+                    let input = f.method == "tool.input";
+                    let typed = if input { typed(&f.params) } else { None };
+                    // Values typed: a frame of them being typed, before Enter applies them.
+                    if let Some(text) = &typed {
+                        mark.press = Press::None;
+                        mark.typed = Some(format!("{text} ↵"));
+                        target.frame(around, fit, &mark, TYPING).map_err(at)?;
+                    }
                     run(target, &f.method, &f.params, &f.expect).map_err(at)?;
-                    let press = match f.method.as_str() {
-                        "tool.input" => {
-                            pointer = Pointer::last_of(&f.params).or(pointer);
-                            Press::last_of(&f.params)
+                    if input {
+                        mark.pointer = Pointer::last_of(&f.params).or(mark.pointer.take());
+                        mark.press = Press::last_of(&f.params);
+                        if typed.is_none() {
+                            mark.typed = None;
                         }
-                        _ => Press::None,
-                    };
-                    target.frame(around, fit, pointer.as_ref(), press, f.hold).map_err(at)?;
+                    }
+                    target.frame(around, fit, &mark, f.hold).map_err(at)?;
                 }
                 target.clip(name, *hold).map_err(at)?;
             }
         }
     }
     Ok(())
+}
+
+/// How long a clip shows values being typed before Enter applies them (s).
+pub const TYPING: f32 = 0.8;
+
+/// What a `tool.input` call's `params` type, when they only type values (`vcb`): their texts,
+/// `;` between them as in the measurements' field.
+fn typed(params: &Value) -> Option<String> {
+    let inputs = params["inputs"].as_array()?;
+    let texts: Option<Vec<&str>> = inputs.iter().map(|i| i.get("vcb")?.as_str()).collect();
+    texts.filter(|t| !t.is_empty()).map(|t| t.join(";"))
 }
 
 /// Calls `method` with `params` on `target`, then checks `expect` in its answer.
@@ -540,6 +562,8 @@ mod tests {
         assert_eq!(Pointer::last_of(&frames[0].params), Some(Pointer::At([0.0, 0.0, 0.0])));
         assert_eq!(Press::last_of(&frames[0].params), Press::Click);
         assert_eq!(Press::last_of(&frames[1].params), Press::None);
+        assert_eq!(typed(&json!({ "inputs": [{ "vcb": "800" }] })).as_deref(), Some("800"));
+        assert_eq!(typed(&json!({ "inputs": [{ "vcb": "8" }, { "click": { "px": [0, 0] } }] })), None);
         assert_eq!(
             Press::last_of(&json!({ "inputs": [{ "drag": { "from": { "px": [0, 0] }, "to": { "px": [9, 9] } } }, { "vcb": "8" }] })),
             Press::Held

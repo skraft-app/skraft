@@ -13,7 +13,7 @@ pub mod scenario;
 pub mod segments;
 
 pub use app::App;
-pub use scenario::{ClipFrame, Headless, Pointer, Press, Scenario, Step, Target, UiShot, play};
+pub use scenario::{ClipFrame, Headless, Mark, Pointer, Press, Scenario, Step, Target, UiShot, play};
 
 use std::path::PathBuf;
 

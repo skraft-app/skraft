@@ -73,7 +73,7 @@ A JSON file of `scenarios/`, played from an empty document:
   (`from`, `to` world points, `frames`) the pointer moved in as many hovers; `hold` on a step,
   how long its frame stays (s, 1/12 by default), on the clip its last frame's (1.5 s). The
   pointer is drawn where the last input put it, a ring around it on a click's frame, a disc
-  under it while a `drag` holds the button. `fit` (world points): the region cut down to their
+  under it while a `drag` holds the button, values typed (`vcb`) written beside it (`800 ↵`). `fit` (world points): the region cut down to their
   box, the part rather than the empty view; set a closer camera before. Keep it short: 60 frames at most, 400 KB at
   most (`guide-shots.sh` fails past it); its first frame is what a reader that does not
   animate shows, so start where the gesture starts. Shown on a page as an image.
