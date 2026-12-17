@@ -388,21 +388,13 @@ pub fn selected_views<'a>(e: &'a Editor, st: &SheetState) -> Vec<(Id, &'a View)>
 /// Is element `id` carried by another of `moved` (a view projected from one, a dimension
 /// through one), so that it is not moved itself?
 fn carried(d: &Drawing, id: Id, moved: &[Id]) -> bool {
-    let by = match d.element(id).map(|el| &el.kind) {
-        Some(ElementKind::View(View { kind: ViewKind::Projected { base, .. }, .. })) => *base,
-        Some(ElementKind::Dimension(dim)) => dim.view,
-        _ => return false,
-    };
+    let Some(by) = d.element(id).and_then(|el| el.kind.hung_on()) else { return false };
     moved.contains(&by) || carried(d, by, moved)
 }
 
 /// The elements of `moved` that move themselves, and what they become moved by `offset`.
 fn moves(d: &Drawing, moved: &[Id], offset: DVec2) -> Vec<(Id, ElementKind)> {
-    moved
-        .iter()
-        .filter(|id| !carried(d, **id, moved))
-        .filter_map(|id| d.element(*id).map(|el| (*id, moved_element(&el.kind, offset))))
-        .collect()
+    moved.iter().filter(|id| !carried(d, **id, moved)).filter_map(|id| d.element(*id).map(|el| (*id, el.kind.dragged(offset)))).collect()
 }
 
 /// What is asked of the stage for its next frame.
@@ -871,52 +863,6 @@ pub fn delete_selected(e: &mut Editor, st: &mut SheetState) -> Result<(), String
     e.apply(Operation::DeleteElements { elements }).map(|_| ())
 }
 
-/// The element `kind` moved by `offset` on the sheet.
-fn moved_element(kind: &ElementKind, offset: DVec2) -> ElementKind {
-    match kind {
-        ElementKind::View(v) => ElementKind::View(View { kind: moved(&v.kind, offset), ..v.clone() }),
-        ElementKind::Text { at, text, size } => ElementKind::Text { at: *at + offset, text: text.clone(), size: *size },
-        ElementKind::Line { from, to } => ElementKind::Line { from: *from + offset, to: *to + offset },
-        ElementKind::Rect { min, max } => ElementKind::Rect { min: *min + offset, max: *max + offset },
-        ElementKind::Circle { center, radius } => ElementKind::Circle { center: *center + offset, radius: *radius },
-        ElementKind::Image { asset, min, max } => ElementKind::Image { asset: asset.clone(), min: *min + offset, max: *max + offset },
-        // A dimension's line moved across itself, its text or arc with the pointer.
-        ElementKind::Dimension(dim) => {
-            let kind = match &dim.kind {
-                DimKind::Linear { a, b, orient, offset: o, across } => {
-                    let by = match orient {
-                        Orient::Vertical => offset.x,
-                        _ => offset.y,
-                    };
-                    DimKind::Linear { a: a.clone(), b: b.clone(), orient: *orient, offset: o + by, across: *across }
-                }
-                DimKind::Radius { edge, diameter, at } => DimKind::Radius { edge: edge.clone(), diameter: *diameter, at: *at + offset },
-                DimKind::Angle { a, b, at } => DimKind::Angle { a: a.clone(), b: b.clone(), at: *at + offset },
-                DimKind::Chamfer { edge, at } => DimKind::Chamfer { edge: edge.clone(), at: *at + offset },
-            };
-            ElementKind::Dimension(Dimension { kind, ..dim.clone() })
-        }
-        ElementKind::Occurrence(i) => {
-            let mut i = i.clone();
-            i.place.at += offset;
-            ElementKind::Occurrence(i)
-        }
-    }
-}
-
-/// The view `kind` moved by `offset` on the sheet: a base view anywhere, a projected one along
-/// its side only (it stays aligned).
-fn moved(kind: &ViewKind, offset: DVec2) -> ViewKind {
-    match kind {
-        ViewKind::Base { subject, look, scale, at } => {
-            ViewKind::Base { subject: subject.clone(), look: look.clone(), scale: *scale, at: *at + offset }
-        }
-        ViewKind::Projected { base, side, distance } => {
-            ViewKind::Projected { base: *base, side: *side, distance: (distance + offset.dot(side.dir())).max(0.0) }
-        }
-    }
-}
-
 /// Where a view projected from `base` goes for the pointer at `p` (sheet millimetres): the
 /// side it is on, past the base view's frame, and the distance between the frames' centres.
 fn projection_at(e: &Editor, d: &Drawing, base: Id, p: DVec2, projection: Projection) -> Option<(Side, f64)> {
@@ -1249,7 +1195,7 @@ mod tests {
     fn an_anchored_occurrence_moves_from_its_corner() {
         let (e, _, i) = sheet_with_a_composition();
         let kind = &e.document().drawing().element(i).unwrap().kind;
-        let moved = moved_element(kind, DVec2::new(-5.0, 2.0));
+        let moved = kind.dragged(DVec2::new(-5.0, 2.0));
         let place = moved.occurrence().unwrap().place;
         assert_eq!((place.corner, place.at), (Some(Corner::BottomRight), DVec2::new(-15.0, 12.0)));
     }

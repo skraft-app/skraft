@@ -185,7 +185,7 @@ pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
             let kind = DimKind::Linear { a: a.clone(), b: b.clone(), orient: *orient, offset, across: *across };
             ElementKind::Dimension(Dimension { kind, ..dim.clone() })
         }
-        (kind @ ElementKind::Dimension(_), Handle::Dim) => moved_element(kind, p - g.start),
+        (kind @ ElementKind::Dimension(_), Handle::Dim) => kind.dragged(p - g.start),
         (kind, _) => kind.clone(),
     }
 }
