@@ -1297,9 +1297,9 @@ pub struct Renderer {
     /// The boxes' edges drawn over the scene ([`BoxOutline::shell_on_top`], `over`).
     boxes_front: wgpu::RenderPipeline,
     overlay: wgpu::RenderPipeline,
-    /// The faint lines: depth tested, blended, no depth written.
     /// The axes: depth tested a hair nearer, blended, no depth written.
     axis_lines: wgpu::RenderPipeline,
+    /// The faint lines: depth tested, blended, no depth written.
     faint_lines: wgpu::RenderPipeline,
     /// The hidden lines: where faces are nearer, blended, no depth written.
     hidden: wgpu::RenderPipeline,
