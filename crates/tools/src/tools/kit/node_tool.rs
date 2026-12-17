@@ -21,6 +21,49 @@ pub struct BlendPreview {
     pub world: DAffine3,
 }
 
+impl BlendPreview {
+    /// The node open changed by `op`: its result previewed in the stead of its first child.
+    pub(in crate::tools) fn in_node(cx: &Cx<'_>, op: Operation) -> Option<BlendPreview> {
+        let body = cx.scene.recipe().and_then(|r| r.bodies().next()).map(|b| b.body);
+        Some(BlendPreview { op, path: cx.open_part_path()?, body, world: DAffine3::IDENTITY })
+    }
+}
+
+/// Where a node tool's new node goes, from what was picked first: a body of the open part,
+/// wrapped alone, in the part's axes; or a closed part's shape, all its bodies, in the part's
+/// own axes.
+pub(in crate::tools) struct NodeTarget {
+    pub target: EntityPath,
+    pub bodies: Vec<Id>,
+    /// The body its preview is drawn instead of (in the open part).
+    pub body: Option<Id>,
+    /// From the world to the target's axes, and the target's placement in the world.
+    pub to_target: DAffine3,
+    pub world: DAffine3,
+}
+
+impl NodeTarget {
+    /// For the first pick, `piece` of what `path` leads to, placed by `transform` in the world.
+    pub(in crate::tools) fn of(cx: &Cx<'_>, piece: Piece, path: &EntityPath, transform: DAffine3) -> Option<NodeTarget> {
+        Some(match (piece, cx.open_part_path()) {
+            (Piece::Blank(id) | Piece::Tool(id), Some(open)) => {
+                NodeTarget { target: open, bodies: vec![id], body: Some(id), to_target: cx.axes().inverse(), world: DAffine3::IDENTITY }
+            }
+            (Piece::Shape, None) => {
+                let (_, part, _) = cx.doc.resolve_part(path).ok()?;
+                let bodies: Vec<Id> = part.bodies.iter().map(|b| b.id).collect();
+                NodeTarget { target: path.clone(), bodies, body: None, to_target: transform.inverse(), world: transform }
+            }
+            _ => return None,
+        })
+    }
+
+    /// The preview of `op`, the node it makes.
+    pub(in crate::tools) fn preview(self, op: Operation) -> BlendPreview {
+        BlendPreview { op, path: self.target, body: self.body, world: self.world }
+    }
+}
+
 /// What a node tool picks on: a body of the open part, else a closed part's shape.
 pub(in crate::tools) fn keeps(cx: &Cx<'_>, o: &Owner<'_>) -> bool {
     match cx.open_part_path() {

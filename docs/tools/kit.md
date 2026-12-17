@@ -84,7 +84,9 @@ Prism's fillet grips, until they were shared).
   refusal (`previewed`), and Enter applying then closing the node (`validated`, a node dissolved
   closed first).
 - **`BlendPreview`** (`node_tool.rs`): a node tool's preview computed by the kernel, and what it
-  is drawn instead of.
+  is drawn instead of (`in_node`: the node open's first child). **`NodeTarget`**: where a new
+  node goes from the first pick — a body of the open part, in the part's axes, or a closed
+  part's shape, all its bodies, in its own.
 
 ## Profile grips
 
