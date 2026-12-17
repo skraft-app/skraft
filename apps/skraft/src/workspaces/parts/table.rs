@@ -766,27 +766,7 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
                 if dimmed { crate::kit::widgets::BlockLook::Dimmed } else { crate::kit::widgets::BlockLook::Plain },
                 |ui| block_title(ui, editor, g, k, &units, checked_here, &mut hidden, &mut opened, &mut added),
                 |ui| {
-                    let least = least(g);
-                    if ui.available_width() < least {
-                        egui::ScrollArea::horizontal()
-                            .id_salt(("parts_list_block_scroll", k))
-                            .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
-                            .show(ui, |ui| {
-                                ui.set_width(least);
-                                block_table(
-                                    ui,
-                                    g,
-                                    "parts_list",
-                                    Some((k, first == Some(k))),
-                                    &units,
-                                    &dim_width,
-                                    &|r| r.paths.clone(),
-                                    &mut hovered,
-                                    Some(&mut checked),
-                                    actions,
-                                );
-                            });
-                    } else {
+                    at_least(ui, ("parts_list_block_scroll", k), least(g), |ui| {
                         block_table(
                             ui,
                             g,
@@ -799,7 +779,7 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
                             Some(&mut checked),
                             actions,
                         );
-                    }
+                    });
                 },
             );
             actions.extend(added);
@@ -950,23 +930,31 @@ pub(super) fn pieces_block(
         ui.set_min_width(least);
     }
     let body = |ui: &mut egui::Ui| {
-        let handles = "parts_list_diagram";
-        if ui.available_width() < least {
-            egui::ScrollArea::horizontal()
-                .id_salt("parts_list_diagram_pieces_scroll")
-                .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
-                .show(ui, |ui| {
-                    ui.set_width(least);
-                    lit = block_table(ui, g, handles, None, units, &dim_width, marks, hovered, None, actions);
-                });
-        } else {
-            lit = block_table(ui, g, handles, None, units, &dim_width, marks, hovered, None, actions);
-        }
+        lit = at_least(ui, "parts_list_diagram_pieces_scroll", least, |ui| {
+            block_table(ui, g, "parts_list_diagram", None, units, &dim_width, marks, hovered, None, actions)
+        });
     };
     // No category's band: the diagram's group says it.
     let r = crate::kit::widgets::band_block(ui, None, crate::kit::widgets::BlockLook::Plain, heading, body);
     crate::kit::handles::publish(|| "parts_list_diagram_pieces".to_owned(), r.rect);
     lit
+}
+
+/// `add` at least `least` wide: as it is when the room holds it, else in a sideways scroll of
+/// its own (`salt`), the whole as one block (docs/ui/touch.md#lists).
+fn at_least<R>(ui: &mut egui::Ui, salt: impl egui::AsIdSalt, least: f32, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    if ui.available_width() < least {
+        egui::ScrollArea::horizontal()
+            .id_salt(salt)
+            .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
+            .show(ui, |ui| {
+                ui.set_width(least);
+                add(ui)
+            })
+            .inner
+    } else {
+        add(ui)
+    }
 }
 
 /// A cell of a [`text_table`]: its text, faint or not.
@@ -1075,19 +1063,8 @@ fn summary(
     };
     // Its least width: its columns'; narrower, it scrolls sideways on its own, as a block.
     let least = summary_least(ui.spacing().item_spacing.x, &cx.kinds, &cx.extra, width_of);
-    let mut table = |ui: &mut egui::Ui| summary_table(ui, &cx, hidden, scroll_to, actions);
     let body = |ui: &mut egui::Ui| {
-        if ui.available_width() < least {
-            egui::ScrollArea::horizontal()
-                .id_salt("parts_list_summary_scroll")
-                .scroll_source(crate::kit::touch::nested_scroll(ui.ctx()))
-                .show(ui, |ui| {
-                    ui.set_width(least);
-                    table(ui)
-                });
-        } else {
-            table(ui)
-        }
+        at_least(ui, "parts_list_summary_scroll", least, |ui| summary_table(ui, &cx, hidden, scroll_to, actions));
     };
     let look = if dimmed { crate::kit::widgets::BlockLook::StrongDimmed } else { crate::kit::widgets::BlockLook::Strong };
     let r = crate::kit::widgets::band_block(ui, None, look, heading, body);
