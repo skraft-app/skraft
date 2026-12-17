@@ -1326,3 +1326,31 @@ fn a_slab_detached_is_not_made_again_when_planes_change() {
     assert_eq!(detached(&h, g.id), [OutputKey::Rank(2)]);
     assert_eq!(made(&h, g.id), [100.0, 350.0, 400.0]);
 }
+
+/// A slab picked itself, pulled along its planes: between two fixed planes the generator fixes
+/// its length — detached, stretched —; bounded by the source's end, it follows its source.
+#[test]
+fn a_slab_alone_pulled_between_fixed_planes_is_detached() {
+    for (dropped, cut, detached) in [(vec![0, 2], 450.0, true), (vec![0, 1], 800.0, false)] {
+        let mut h = History::new(Document::new());
+        let o = board(&mut h);
+        slice(&mut h, o, along_x(vec![Bound::At(300.0), Bound::At(600.0)], dropped.clone()), Scope::This).unwrap();
+        let op = Operation::Stretch {
+            context: vec![],
+            occurrences: vec![o],
+            frame: DAffine3::IDENTITY,
+            axis: DVec3::X,
+            cuts: vec![cut],
+            moves: vec![0.0, 100.0],
+            scope: Scope::All,
+            cutters: None,
+        };
+        assert_eq!(h.document().parts_detached(&op), usize::from(detached), "{dropped:?}");
+        h.apply(op).unwrap();
+        let d = h.document();
+        let part = d.resolve(&EntityPath::root(o)).unwrap().component;
+        assert_eq!(d.generator_of(part).is_none(), detached, "{dropped:?}");
+        let kept = if detached { 300.0 } else { 400.0 };
+        assert!(close(volume(&h, part) / SECTION, kept + 100.0), "{dropped:?}: {}", volume(&h, part) / SECTION);
+    }
+}

@@ -246,8 +246,13 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
 - **Stretched alone, a part of an image is detached**: an image is partial when another
   occurrence of the module holding it stands for a key of its generator it lacks — one panel
   of a carcass picked alone, one slab of four (`ImageAt::partial`, only among the occurrences
-  picked: below, a module reached holds all its parts). Its members a cutter crosses are
-  detached as « Détacher » does (`detached_by_stretch`; in place: `detach`, its generator no
+  picked: below, a module reached holds all its parts). So is an image whose member picked
+  itself a cutter crosses along an axis its generator fixes (`ImageAt::fixed`,
+  `GeneratorKind::fixes`): a panel's thickness, along its face's normal; a slab's length, along
+  its planes' normal, unless an end of it is the source's and the other a fixed plane — the
+  source stretched there would change it otherwise than pulled, or only move it (a panelling of
+  one face, the part its panel, pulled across its thickness). Their members a cutter crosses
+  are detached as « Détacher » does (`detached_by_stretch`; in place: `detach`, its generator no
   longer making it; a copy: its generated body made its own, standing for no key) and stretched
   as any part, along every axis; the source, its other parts and the generator stay as they
   were. Its members no cutter crosses are moved. The tool says so at the grip hovered
