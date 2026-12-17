@@ -220,8 +220,7 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
         painter.galley(area.min + egui::vec2(0.0, heading), none, weak);
         return;
     }
-    let [r, g, b, _] = theme.ui.view;
-    let view = egui::Color32::from(egui::Rgba::from_rgb(r, g, b));
+    let view = crate::kit::style::color(theme.ui.view);
     let today = days(SystemTime::now());
     for (k, path) in recent.iter().enumerate() {
         let (row, column) = (k / columns, k % columns);

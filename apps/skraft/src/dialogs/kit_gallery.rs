@@ -526,7 +526,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
     entry(ui, "framed_field", |ui| {
         row(ui, |ui| {
             let right = egui::Align2::RIGHT_CENTER;
-            let x = ("X", crate::workspaces::common::viewport::color(skraft_theme::AXIS_X));
+            let x = ("X", crate::kit::style::color(skraft_theme::AXIS_X));
             let value = g.framed.clone();
             let a = specimen(ui, 2, "align: RIGHT_CENTER", |ui| {
                 framed_field(ui, window_id().with(1), &value, &value, field(right, false, None))
@@ -1408,7 +1408,7 @@ fn overlays(ui: &mut egui::Ui, theme: &Theme) {
     entry(ui, "overlay::marker", |ui| {
         use overlay::Marker;
         use skraft_theme::{AXIS_X, AXIS_Y};
-        let c = crate::workspaces::common::viewport::color;
+        let c = crate::kit::style::color;
         // Each marker at its size, over the window and over a face, as in the 3D view.
         let markers = [
             (Marker::Point(c(theme.endpoint)), "Point endpoint"),
@@ -1443,7 +1443,7 @@ fn overlays(ui: &mut egui::Ui, theme: &Theme) {
     entry(ui, "overlay::grip", |ui| {
         use overlay::Grip;
         use skraft_theme::{AXIS_X, FREE_LINE, GUIDE_INK};
-        let c = |rgba| crate::workspaces::common::viewport::color(theme.ink(rgba));
+        let c = |rgba| crate::kit::style::color(theme.ink(rgba));
         let (white, grey) = (egui::Color32::WHITE, egui::Color32::from_gray(115));
         let ring = |rgba| egui::Stroke::new(1.5, c(rgba));
         // Each grip as a tool draws it: its radius, its fill, its ring.

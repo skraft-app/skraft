@@ -26,8 +26,8 @@ use crate::window::tabs::{MenuRow, Tab, TabAction};
 use crate::window::titlebar;
 use crate::window::toasts::{Act, Note, Toasts};
 use crate::workspaces::common::cards;
+use crate::workspaces::common::viewport::Viewport;
 use crate::workspaces::common::viewport::options;
-use crate::workspaces::common::viewport::{self, Viewport};
 use crate::workspaces::{self, Stage, Workspace};
 
 pub struct SkraftApp {
@@ -481,7 +481,7 @@ impl SkraftApp {
         #[cfg(target_arch = "wasm32")]
         {
             let visuals = &ctx.global_style().visuals;
-            let colors = (viewport::color(self.theme.ui.title_bar.ground), visuals.panel_fill, visuals.strong_text_color());
+            let colors = (crate::kit::style::color(self.theme.ui.title_bar.ground), visuals.panel_fill, visuals.strong_text_color());
             if self.page_colors != Some(colors) {
                 crate::system::web::set_page_colors(colors.0, colors.1, colors.2);
                 self.page_colors = Some(colors);

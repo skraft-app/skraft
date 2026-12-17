@@ -77,10 +77,10 @@ pub(super) struct Aids {
 impl Aids {
     pub(super) fn of(theme: &Theme) -> Self {
         Aids {
-            board: viewport::color(theme.ui.accent),
-            on_board: viewport::color(theme.ui.panel),
-            text: viewport::color(theme.ui.view_text),
-            paper: viewport::color(theme.ui.paper_accent),
+            board: crate::kit::style::color(theme.ui.accent),
+            on_board: crate::kit::style::color(theme.ui.panel),
+            text: crate::kit::style::color(theme.ui.view_text),
+            paper: crate::kit::style::color(theme.ui.paper_accent),
         }
     }
 }

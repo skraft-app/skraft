@@ -12,14 +12,10 @@ use skraft_tools::draw;
 use skraft_tools::navigation::{Button, Mods, NavAction, Trigger};
 use skraft_tools::{Editor, InferKind, Look, Mark, Modifiers, PointMarker, PointShape, ToolInput};
 
+use crate::kit::keys::modifiers;
 use crate::kit::overlay::{self, Grip, Marker};
+use crate::kit::style::color;
 use crate::prefs::Navigation;
-
-/// A token as an egui colour (sRGB, unmultiplied alpha).
-pub fn color(c: Rgba) -> egui::Color32 {
-    let [r, g, b, a] = skraft_theme::to_srgba8(c);
-    egui::Color32::from_rgba_unmultiplied(r, g, b, a)
-}
 
 /// How long without trackpad scrolling ends a trackpad gesture (seconds): the next one picks
 /// a new orbit pivot.
@@ -219,12 +215,6 @@ fn open_part_texture(editor: &Editor) -> Option<(std::collections::HashSet<u64>,
     let origin = scene.definition_mesh(recipe.part).and_then(|d| d.parts.first()).map_or(glam::DVec3::ZERO, |p| p.mesh.origin);
     let keys = recipe.blanks.iter().chain(&recipe.tools).map(|b| b.key.0).collect();
     Some((keys, DMat4::from_translation(-origin) * DMat4::from(to_world.inverse())))
-}
-
-/// What the copy modifier is on this platform (SketchUp: Option on macOS, Ctrl elsewhere).
-pub fn modifiers(ctx: &egui::Context, m: egui::Modifiers) -> Modifiers {
-    let mac = ctx.os() == egui::os::OperatingSystem::Mac;
-    Modifiers { toggle: m.shift, copy: if mac { m.alt } else { m.ctrl } }
 }
 
 impl Viewport {

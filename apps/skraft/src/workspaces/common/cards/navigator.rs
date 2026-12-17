@@ -1464,7 +1464,7 @@ pub(super) enum Mark {
 /// row shows where it would go and the operation (given whether the platform's copy key is
 /// held), none when it may not go there — marked, the cursor; dropped, the operation.
 fn drop_on_row(ui: &egui::Ui, response: &egui::Response, indent: f32, target: DropTarget<'_>, actions: &mut Vec<Action>) {
-    let copy = crate::workspaces::common::viewport::modifiers(ui.ctx(), ui.input(|i| i.modifiers)).copy;
+    let copy = crate::kit::keys::modifiers(ui.ctx(), ui.input(|i| i.modifiers)).copy;
     let Some((mark, op)) = target else {
         ui.ctx().set_cursor_icon(egui::CursorIcon::NoDrop);
         return;

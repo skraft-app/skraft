@@ -6,9 +6,13 @@
 use std::sync::Arc;
 
 use egui::{CornerRadius, FontData, FontDefinitions, FontFamily, Shadow, Stroke, TextStyle};
-use skraft_theme::{Mode, Palette, TitleBarTokens, UiTokens};
+use skraft_theme::{Mode, Palette, Rgba, TitleBarTokens, UiTokens};
 
-use crate::workspaces::common::viewport::color;
+/// A token as an egui colour (sRGB, unmultiplied alpha).
+pub fn color(c: Rgba) -> egui::Color32 {
+    let [r, g, b, a] = skraft_theme::to_srgba8(c);
+    egui::Color32::from_rgba_unmultiplied(r, g, b, a)
+}
 
 /// IBM Plex Sans (variable, SIL Open Font License: `assets/fonts/ibm-plex-sans/OFL.txt`).
 pub const PLEX_SANS: &[u8] = include_bytes!("../../assets/fonts/ibm-plex-sans/IBMPlexSans-Variable.ttf");

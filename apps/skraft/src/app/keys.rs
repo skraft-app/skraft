@@ -13,7 +13,7 @@ impl SkraftApp {
         // The Tabs taken from egui for the tool interrupt a tap too (Shift+Tab is no Shift tap).
         let (mods, events) = ctx.input(|i| (i.modifiers, i.events.iter().chain(&self.tabs).any(interrupts_tap)));
         let other_key = if ctx.os() == egui::os::OperatingSystem::Mac { mods.mac_cmd } else { mods.alt };
-        let down = [viewport::modifiers(ctx, mods).copy, mods.shift, other_key];
+        let down = [crate::kit::keys::modifiers(ctx, mods).copy, mods.shift, other_key];
         let pressed: Vec<bool> = down.iter().zip(&self.taps).map(|(d, t)| *d && !t.down).collect();
         for (k, key) in [Key::Copy, Key::Shift, Key::Alt].into_iter().enumerate() {
             // A modifier pressed during a navigation gesture is the gesture's (docs/ui/navigation-styles.md).
@@ -153,7 +153,7 @@ impl SkraftApp {
             }
             return self.keymap.command_for(key, modifiers, |id| w.has(id));
         }
-        let m = viewport::modifiers(ctx, modifiers);
+        let m = crate::kit::keys::modifiers(ctx, modifiers);
         let tool_key = |k: Key| ToolInput::Key { key: k, mods: m };
         let plain = !(modifiers.command || modifiers.alt || modifiers.ctrl);
         let e = &mut d.editor;

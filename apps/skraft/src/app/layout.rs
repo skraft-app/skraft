@@ -871,7 +871,7 @@ impl SkraftApp {
         egui::CentralPanel::no_frame().show(ui, |ui| {
             // Beside the view, the stage's ground is the view's (the table's card over it).
             if view != area {
-                ui.painter().rect_filled(area, 0.0, viewport::color(theme.ui.view));
+                ui.painter().rect_filled(area, 0.0, crate::kit::style::color(theme.ui.view));
             }
             if let Some(d) = docs.iter_mut().nth(i) {
                 ui.scope_builder(egui::UiBuilder::new().max_rect(view), |ui| {

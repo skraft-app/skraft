@@ -165,9 +165,9 @@ pub fn ui(
     title: &str,
 ) -> Vec<Wanted> {
     let mut wanted = Vec::new();
-    let ink = viewport::color(theme.ui.view_text);
+    let ink = crate::kit::style::color(theme.ui.view_text);
     let aids = Aids::of(theme);
-    ui.painter().rect_filled(rect, 0.0, viewport::color(theme.ui.view));
+    ui.painter().rect_filled(rect, 0.0, crate::kit::style::color(theme.ui.view));
     crate::kit::handles::publish(|| "sheet".into(), rect);
     if st.framer.is_some() {
         let room = fit.filter(|r| r.width() >= MIN_FIT_ROOM && r.height() >= MIN_FIT_ROOM).unwrap_or(rect);
@@ -874,7 +874,7 @@ fn dimension_tool(
     tool_cursor(ui, s, cursor);
     if let Some(p) = response.hover_pos() {
         let at = lv.to_sheet(p);
-        let mark = egui::Stroke::new(2.0, viewport::color(Inks::LIGHT.pick));
+        let mark = egui::Stroke::new(2.0, crate::kit::style::color(Inks::LIGHT.pick));
         if st.picks.len() < picks_needed(tool) {
             // A vertex or an edge to pick, of the first pick's view once there is one.
             let first = st.picks.first().cloned();

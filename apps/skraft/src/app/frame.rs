@@ -240,7 +240,7 @@ impl SkraftApp {
                     let v = &ctx.global_style().visuals;
                     (v.faint_bg_color, v.text_color())
                 } else {
-                    (viewport::color(self.theme.ui.view), viewport::color(self.theme.ui.view_text))
+                    (crate::kit::style::color(self.theme.ui.view), crate::kit::style::color(self.theme.ui.view_text))
                 }
             }),
             // The guide's images show the mark as a reader first sees it: off.

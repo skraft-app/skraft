@@ -16,7 +16,6 @@ use skraft_theme::{Inks, Theme};
 use skraft_tools::{Cursor, Editor};
 
 use crate::kit::overlay::{self, Marker};
-use crate::workspaces::common::viewport;
 use crate::workspaces::drawing::dialogs::view_picker::{Purpose, ViewPicker, subject_of_paths};
 use crate::workspaces::drawing::sheet::board::{Board, Column};
 
