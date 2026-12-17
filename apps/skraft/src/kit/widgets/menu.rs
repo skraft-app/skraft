@@ -142,6 +142,9 @@ impl MenuEntry {
         if let Some(s) = self.shortcut {
             button = button.shortcut_text(s);
         }
+        if self.about.is_some() {
+            button = button.min_size(egui::vec2(0.0, ABOUT_HEIGHT));
+        }
         let r = ui.add_enabled(self.enabled, button.selected(self.selected));
         if let Some(handle) = self.handle {
             crate::kit::handles::publish_enabled(|| handle, r.rect, self.enabled);
@@ -160,6 +163,8 @@ impl MenuEntry {
 /// The side of a menu entry's icon; of one with a second line ([`MenuEntry::about`]).
 const ICON: f32 = 16.0;
 const ABOUT_ICON: f32 = 22.0;
+/// The least height of an entry with a second line: room around its two lines, the rows apart.
+const ABOUT_HEIGHT: f32 = 40.0;
 
 /// A label over what it is for, smaller and weak ([`MenuEntry::about`]).
 fn about_job(ui: &egui::Ui, label: &str, about: &str) -> egui::text::LayoutJob {
