@@ -399,7 +399,7 @@ impl Viewport {
         };
         let picture = renderer.new_picture(&state.device, w.size);
         draw_sheet_picture(renderer, state, editor.scene(), &look, w, &picture);
-        let (pw, ph, mut px) = read_texture(state, picture.texture())?;
+        let ([pw, ph], mut px) = render::Readback::wait(&state.device, &state.queue, picture.texture())?;
         if w.clear {
             unpremultiply(&mut px);
         }
@@ -1666,38 +1666,6 @@ fn unpremultiply(px: &mut [u8]) {
     }
 }
 
-/// The pixels of `texture` (RGBA, rows top first), read back from the GPU.
-fn read_texture(state: &egui_wgpu::RenderState, texture: &wgpu::Texture) -> Option<(u32, u32, Vec<u8>)> {
-    let [w, h] = [texture.width(), texture.height()];
-    let (device, queue) = (&state.device, &state.queue);
-    let row = (w * 4).div_ceil(256) * 256;
-    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-        label: Some("read back"),
-        size: (row * h) as u64,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    let mut enc = device.create_command_encoder(&Default::default());
-    enc.copy_texture_to_buffer(
-        texture.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &buffer,
-            layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None },
-        },
-        wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
-    );
-    queue.submit([enc.finish()]);
-    buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
-    let data = buffer.slice(..).get_mapped_range().ok()?;
-    let mut px = Vec::with_capacity((w * h * 4) as usize);
-    for y in 0..h {
-        let s = (y * row) as usize;
-        px.extend_from_slice(&data[s..s + (w * 4) as usize]);
-    }
-    Some((w, h, px))
-}
-
 /// The time the views' pictures of a sheet may take per frame (milliseconds): the others wait
 /// for the next.
 const SHEET_BUDGET_MS: f64 = 40.0;
@@ -2305,7 +2273,7 @@ impl Viewport {
                 model_per_point: 1.0,
             };
             renderer.render_picture(&state.device, &state.queue, &frame, &picture);
-            read_texture(state, picture.texture()).map(|(_, _, px)| px)
+            render::Readback::wait(&state.device, &state.queue, picture.texture()).map(|(_, px)| px)
         };
         let black = shot([0.0; 3])?;
         let white = shot([1.0; 3])?;
@@ -2317,33 +2285,7 @@ impl Viewport {
     #[cfg(not(target_arch = "wasm32"))]
     pub fn capture(&self, state: &egui_wgpu::RenderState) -> Option<(u32, u32, Vec<u8>)> {
         let texture = self.renderer.as_ref()?.target_texture()?;
-        let [w, h] = [texture.width(), texture.height()];
-        let (device, queue) = (&state.device, &state.queue);
-        let row = (w * 4).div_ceil(256) * 256;
-        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("screenshot"),
-            size: (row * h) as u64,
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let mut enc = device.create_command_encoder(&Default::default());
-        enc.copy_texture_to_buffer(
-            texture.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None },
-            },
-            wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },
-        );
-        queue.submit([enc.finish()]);
-        buffer.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-        device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
-        let data = buffer.slice(..).get_mapped_range().ok()?;
-        let mut px = Vec::with_capacity((w * h * 4) as usize);
-        for y in 0..h {
-            let s = (y * row) as usize;
-            px.extend_from_slice(&data[s..s + (w * 4) as usize]);
-        }
+        let ([w, h], px) = render::Readback::wait(&state.device, &state.queue, texture)?;
         Some((w, h, px))
     }
 }

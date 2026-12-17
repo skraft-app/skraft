@@ -893,6 +893,74 @@ impl Picture {
     }
 }
 
+/// A texture's pixels on their way back from the GPU (a screenshot, a picture for a file or a
+/// PDF, « Capturer »'s image): copied into a buffer whose rows are 256-byte aligned, as wgpu
+/// copies them, mapped for reading, its rows unpadded when read.
+pub struct Readback {
+    buffer: wgpu::Buffer,
+    /// Bytes per row in the buffer (a multiple of 256).
+    row: u32,
+    size: [u32; 2],
+}
+
+impl Readback {
+    /// Copies `texture` (4 bytes a pixel) into a new buffer, submitted at once, and maps it:
+    /// `mapped` is told once it is (true) or failed — when the device is polled on the
+    /// desktop, on its own on the web.
+    pub fn start(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        texture: &wgpu::Texture,
+        mapped: impl FnOnce(bool) + wgpu::WasmNotSend + 'static,
+    ) -> Self {
+        let size = [texture.width(), texture.height()];
+        let row = (size[0] * 4).div_ceil(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT) * wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
+        let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("read back"),
+            size: u64::from(row) * u64::from(size[1]),
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut enc = device.create_command_encoder(&Default::default());
+        enc.copy_texture_to_buffer(
+            texture.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &buffer,
+                layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None },
+            },
+            wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
+        );
+        queue.submit([enc.finish()]);
+        buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| mapped(result.is_ok()));
+        Readback { buffer, row, size }
+    }
+
+    /// [`Self::start`], then waiting for the GPU: the size and pixels of `texture` (RGBA rows,
+    /// top first); None when they cannot be read.
+    pub fn wait(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture) -> Option<([u32; 2], Vec<u8>)> {
+        let read = Self::start(device, queue, texture, |_| {});
+        device.poll(wgpu::PollType::wait_indefinitely()).ok()?;
+        Some((read.size, read.pixels()?))
+    }
+
+    /// The texture's size, in pixels.
+    pub fn size(&self) -> [u32; 2] {
+        self.size
+    }
+
+    /// Its pixels (rows top first), once mapped; None when the buffer cannot be read.
+    pub fn pixels(&self) -> Option<Vec<u8>> {
+        let data = self.buffer.slice(..).get_mapped_range().ok()?;
+        let [w, h] = self.size;
+        let mut px = Vec::with_capacity((w * h * 4) as usize);
+        for y in 0..h {
+            let s = (y * self.row) as usize;
+            px.extend_from_slice(&data[s..s + (w * 4) as usize]);
+        }
+        Some(px)
+    }
+}
+
 /// The multisampled colour and depth pictures of one size are drawn with.
 struct PictureScratch {
     size: [u32; 2],

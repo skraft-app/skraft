@@ -16,31 +16,8 @@ fn device() -> Option<(wgpu::Device, wgpu::Queue)> {
 fn draw(r: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue, size: [u32; 2], frame: &Frame<'_>) -> Vec<u8> {
     let mut enc = device.create_command_encoder(&Default::default());
     r.render(device, queue, &mut enc, size, frame);
-    let row = (size[0] * 4).div_ceil(256) * 256;
-    let out = device.create_buffer(&wgpu::BufferDescriptor {
-        label: None,
-        size: (row * size[1]) as u64,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    enc.copy_texture_to_buffer(
-        r.target_texture().unwrap().as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &out,
-            layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None },
-        },
-        wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
-    );
     queue.submit([enc.finish()]);
-    out.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-    let data = out.slice(..).get_mapped_range().unwrap();
-    let mut px = Vec::with_capacity((size[0] * size[1] * 4) as usize);
-    for y in 0..size[1] {
-        let s = (y * row) as usize;
-        px.extend_from_slice(&data[s..s + (size[0] * 4) as usize]);
-    }
-    px
+    Readback::wait(device, queue, r.target_texture().unwrap()).unwrap().1
 }
 
 fn pixel(px: &[u8], w: u32, x: u32, y: u32) -> [u8; 4] {
@@ -1620,31 +1597,6 @@ fn model_dashes_hold_still_on_a_line_as_the_view_orbits() {
     assert!(checked > 100, "{checked} points checked");
 }
 
-/// Reads `texture` back as RGBA8 rows.
-fn read(device: &wgpu::Device, queue: &wgpu::Queue, texture: &wgpu::Texture, size: [u32; 2]) -> Vec<u8> {
-    let row = (size[0] * 4).div_ceil(256) * 256;
-    let out = device.create_buffer(&wgpu::BufferDescriptor {
-        label: None,
-        size: (row * size[1]) as u64,
-        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-        mapped_at_creation: false,
-    });
-    let mut enc = device.create_command_encoder(&Default::default());
-    enc.copy_texture_to_buffer(
-        texture.as_image_copy(),
-        wgpu::TexelCopyBufferInfo {
-            buffer: &out,
-            layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None },
-        },
-        wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
-    );
-    queue.submit([enc.finish()]);
-    out.slice(..).map_async(wgpu::MapMode::Read, |_| {});
-    device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
-    let data = out.slice(..).get_mapped_range().unwrap();
-    (0..size[1]).flat_map(|y| data[(y * row) as usize..(y * row + size[0] * 4) as usize].to_vec()).collect()
-}
-
 #[test]
 fn a_picture_leaves_the_viewport_as_it_was() {
     let Some((device, queue)) = device() else {
@@ -1683,14 +1635,14 @@ fn a_picture_leaves_the_viewport_as_it_was() {
         model_per_point: 1.0,
     };
     r.render_picture(&device, &queue, &frame, &picture);
-    let px = read(&device, &queue, picture.texture(), size);
+    let px = Readback::wait(&device, &queue, picture.texture()).unwrap().1;
     save(&px, size, "picture");
     assert_eq!(pixel(&px, 64, 1, 1), [0, 0, 0, 255], "the background");
     assert!(pixel(&px, 64, 32, 32)[0] > 100, "the cube: {:?}", pixel(&px, 64, 32, 32));
 
     // On a clear ground: its corner clear, the cube opaque.
     r.render_picture_clear(&device, &queue, &frame, &picture);
-    let clear = read(&device, &queue, picture.texture(), size);
+    let clear = Readback::wait(&device, &queue, picture.texture()).unwrap().1;
     assert_eq!(pixel(&clear, 64, 1, 1), [0, 0, 0, 0], "the ground clear");
     assert_eq!(pixel(&clear, 64, 32, 32), pixel(&px, 64, 32, 32), "the cube as on the dark ground");
 

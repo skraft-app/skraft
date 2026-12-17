@@ -12,60 +12,30 @@ use skraft_tools::tools::capture::{Background, CaptureRequest, ImageFormat};
 
 use super::Viewport;
 
-/// A texture copied into a buffer, being mapped for reading: `Some(ok)` once it is (or failed).
+/// A picture being read back ([`render::Readback`]) and whether its buffer is mapped yet:
+/// `Some(ok)` once it is (or failed).
 struct Readback {
-    buffer: wgpu::Buffer,
-    /// Bytes per row in the buffer (a multiple of 256).
-    row: u32,
-    size: [u32; 2],
+    read: render::Readback,
     mapped: Arc<Mutex<Option<bool>>>,
 }
 
 impl Readback {
     fn start(state: &egui_wgpu::RenderState, texture: &wgpu::Texture, ctx: &egui::Context) -> Self {
-        let size = [texture.width(), texture.height()];
-        let row = (size[0] * 4).div_ceil(256) * 256;
-        let buffer = state.device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("capture"),
-            size: u64::from(row) * u64::from(size[1]),
-            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
-            mapped_at_creation: false,
-        });
-        let mut enc = state.device.create_command_encoder(&Default::default());
-        enc.copy_texture_to_buffer(
-            texture.as_image_copy(),
-            wgpu::TexelCopyBufferInfo {
-                buffer: &buffer,
-                layout: wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(row), rows_per_image: None },
-            },
-            wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
-        );
-        state.queue.submit([enc.finish()]);
         let mapped = Arc::new(Mutex::new(None));
         let (slot, ctx) = (mapped.clone(), ctx.clone());
-        buffer.slice(..).map_async(wgpu::MapMode::Read, move |result| {
+        let read = render::Readback::start(&state.device, &state.queue, texture, move |ok| {
             if let Ok(mut m) = slot.lock() {
-                *m = Some(result.is_ok());
+                *m = Some(ok);
             }
             ctx.request_repaint();
         });
-        Readback { buffer, row, size, mapped }
+        Readback { read, mapped }
     }
 
     /// Its pixels (RGBA rows, top first) once mapped; `Some(None)` when the mapping failed.
     fn take(&self) -> Option<Option<Vec<u8>>> {
         let ok = (*self.mapped.lock().ok()?)?;
-        if !ok {
-            return Some(None);
-        }
-        let Ok(data) = self.buffer.slice(..).get_mapped_range() else { return Some(None) };
-        let [w, h] = self.size;
-        let mut px = Vec::with_capacity((w * h * 4) as usize);
-        for y in 0..h {
-            let s = (y * self.row) as usize;
-            px.extend_from_slice(&data[s..s + (w * 4) as usize]);
-        }
-        Some(Some(px))
+        Some(if ok { self.read.pixels() } else { None })
     }
 }
 
@@ -98,7 +68,7 @@ impl Shot {
                 None => return Some(Err("GPU read back failed".to_owned())),
             }
         }
-        let [width, height] = self.reads[0].size;
+        let [width, height] = self.reads[0].read.size();
         let rgba = match pixels.as_slice() {
             [black, white] => super::unblend(black, white),
             _ => pixels.swap_remove(0),
