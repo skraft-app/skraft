@@ -1,7 +1,7 @@
 //! What an export writes, whatever its format (docs/io/export.md): products — a part or an
 //! assembly each — their bodies by the job's inputs, their placements and colours. The model
 //! gathers them; the STEP, SketchUp, STL and 3MF writers take them (`step_export.rs`,
-//! `skp_export.rs`, `mesh_export.rs`).
+//! `skp_export.rs`, `mesh_export.rs`), the meshed ones each body's [`triangles`].
 
 use glam::DAffine3;
 use serde::{Deserialize, Serialize};
@@ -88,4 +88,52 @@ impl Facets {
             Facets::Fine => MeshTolerance { chord: normal.chord / 4.0, angle: Some(DISPLAY_ANGLE / 2.0) },
         }
     }
+}
+
+/// A body's closed triangles (mm): welded vertices, each triangle turning outwards by the
+/// right hand, and the record face it comes from.
+#[cfg(feature = "engine")]
+#[derive(Debug, Default)]
+pub(crate) struct Triangles {
+    pub vertices: Vec<glam::DVec3>,
+    pub triangles: Vec<[u32; 3]>,
+    pub faces: Vec<u32>,
+}
+
+/// `solid` meshed at `facets` for a meshed export, its facets' corners welded (to a nanometre),
+/// degenerate triangles left out; mirrored across its YZ plane (x → −x, the triangles turned
+/// back) when `mirrored`.
+#[cfg(feature = "engine")]
+pub(crate) fn triangles(solid: &crate::Solid, facets: Facets, mirrored: bool) -> crate::Result<Triangles> {
+    let record = solid.record();
+    if record.faces.is_empty() {
+        return Ok(Triangles::default());
+    }
+    let size = solid.vertex_bounds().map(|(lo, hi)| (hi - lo).length()).filter(|s| *s > 1e-6).unwrap_or(100.0);
+    let tess = crate::engine::guarded("mesh", || {
+        let (plan, _) = solidcore_tess::plan(record, &facets.tolerance(), size).map_err(|e| crate::Error::Mesh(e.to_string()))?;
+        Ok(plan.evaluate().0)
+    })?;
+    let mut weld: std::collections::HashMap<[i64; 3], u32> = std::collections::HashMap::new();
+    let mut out = Triangles::default();
+    let ids: Vec<u32> = tess
+        .positions
+        .iter()
+        .map(|p| {
+            let key = [p.x, p.y, p.z].map(|c| (c * 1e6).round() as i64);
+            *weld.entry(key).or_insert_with(|| {
+                let x = if mirrored { -p.x } else { p.x };
+                out.vertices.push(glam::DVec3::new(x, p.y, p.z));
+                (out.vertices.len() - 1) as u32
+            })
+        })
+        .collect();
+    for (t, f) in tess.triangles.iter().zip(&tess.tri_face) {
+        let [a, b, c] = t.map(|i| ids[i as usize]);
+        if a != b && b != c && a != c {
+            out.triangles.push(if mirrored { [a, c, b] } else { [a, b, c] });
+            out.faces.push(*f);
+        }
+    }
+    Ok(out)
 }

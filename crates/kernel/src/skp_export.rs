@@ -78,6 +78,7 @@ pub(crate) mod write {
 
     use super::{SkpExport, SkpRelease, SkpUnit, SkpUnits};
     use crate::disjoint::DisjointSets;
+    use crate::export::triangles;
     use crate::snaps::is_planar;
     use crate::{Error, ExportBody, Facets, Paint, Result, Solid};
 
@@ -315,35 +316,14 @@ pub(crate) mod write {
         if record.faces.is_empty() {
             return Ok(Mesh::default());
         }
-        let size = solid.vertex_bounds().map(|(lo, hi)| (hi - lo).length()).filter(|s| *s > 1e-6).unwrap_or(100.0);
-        let tess = crate::engine::guarded("mesh", || {
-            let (plan, _) = solidcore_tess::plan(record, &facets.tolerance(), size).map_err(|e| Error::Mesh(e.to_string()))?;
-            Ok(plan.evaluate().0)
-        })?;
-
-        // The facets' corners welded: each face's own copies of its boundary points made one.
-        let mut weld: HashMap<[i64; 3], u32> = HashMap::new();
-        let mut vertices: Vec<[f64; 3]> = Vec::new();
-        let ids: Vec<u32> = tess
-            .positions
-            .iter()
-            .map(|p| {
-                let key = [p.x, p.y, p.z].map(|c| (c * 1e6).round() as i64);
-                *weld.entry(key).or_insert_with(|| {
-                    vertices.push([p.x / 1000.0, p.y / 1000.0, p.z / 1000.0]);
-                    (vertices.len() - 1) as u32
-                })
-            })
-            .collect();
+        // The facets' corners welded (each face's own copies of its boundary points made one), in
+        // metres; the triangles by record face.
+        let tris = triangles(solid, facets, false)?;
+        let vertices: Vec<[f64; 3]> = tris.vertices.iter().map(|p| [p.x / 1000.0, p.y / 1000.0, p.z / 1000.0]).collect();
         let point = |v: u32| DVec3::from_array(vertices[v as usize]);
-
-        // Triangles by record face, degenerate ones left out.
         let mut by_face: HashMap<u32, Vec<[u32; 3]>> = HashMap::new();
-        for (t, f) in tess.triangles.iter().zip(&tess.tri_face) {
-            let t = t.map(|i| ids[i as usize]);
-            if t[0] != t[1] && t[1] != t[2] && t[0] != t[2] {
-                by_face.entry(*f).or_default().push(t);
-            }
+        for (t, f) in tris.triangles.iter().zip(&tris.faces) {
+            by_face.entry(*f).or_default().push(*t);
         }
         let mut faces: Vec<MeshFace> = Vec::new();
         // Per face of the mesh: its record face, and whether that one is curved.
