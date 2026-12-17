@@ -139,20 +139,13 @@ pub(in crate::tools) fn operation(
     Some(Operation::Generate { targets, kept, removed, scope: scope(cx) })
 }
 
-/// The parts the module `module` holds at any depth, from the path `at` leading to it.
-fn parts_under(cx: &Cx<'_>, module: Id, at: &[Id], depth: usize, out: &mut Vec<EntityPath>) {
-    let Ok(m) = cx.doc.module(module) else { return };
-    if depth > skraft_model::MAX_DEPTH {
-        return;
-    }
-    for o in m.occurrences().iter().filter(|o| !o.hidden) {
-        if cx.doc.part(o.component).is_ok() {
-            out.push(EntityPath::new(at.to_vec(), o.id));
-        } else {
-            let at: Vec<Id> = at.iter().copied().chain([o.id]).collect();
-            parts_under(cx, o.component, &at, depth + 1, out);
-        }
-    }
+/// The parts the module `module` holds at any depth, shown (none under a hidden occurrence),
+/// from the path `at` leading to it.
+fn parts_under(cx: &Cx<'_>, module: Id, at: &[Id], out: &mut Vec<EntityPath>) {
+    out.extend(cx.doc.parts_below(module).into_iter().filter(|p| p.hidden_at.is_none()).map(|p| {
+        let occurrences = at.iter().copied().chain(p.path.occurrences).collect();
+        EntityPath::new(occurrences, p.path.entity)
+    }));
 }
 
 /// The parts `picker` holds, at any depth — in a generator open, its source standing in the
@@ -171,7 +164,7 @@ pub(in crate::tools) fn picked(picker: &Picker, cx: &Cx<'_>) -> Vec<TakenPart> {
             paths.push(p);
         } else if let Ok(o) = cx.doc.resolve(&p) {
             let at: Vec<Id> = p.occurrences.iter().copied().chain([p.entity]).collect();
-            parts_under(cx, o.component, &at, 0, &mut paths);
+            parts_under(cx, o.component, &at, &mut paths);
         }
     }
     if let Ok(m) = cx.doc.module(cx.context_def)
@@ -183,7 +176,7 @@ pub(in crate::tools) fn picked(picker: &Picker, cx: &Cx<'_>) -> Vec<TakenPart> {
                 paths.push(EntityPath::new(cx.context.to_vec(), id));
             } else {
                 let at: Vec<Id> = cx.context.iter().copied().chain([id]).collect();
-                parts_under(cx, o.component, &at, 0, &mut paths);
+                parts_under(cx, o.component, &at, &mut paths);
             }
         }
     }
