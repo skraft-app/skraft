@@ -8,22 +8,11 @@ use skraft_i18n::t;
 use skraft_model::kernel::names::{Blend, BlendOp, NodeOp, edges_named};
 use skraft_model::{EntityPath, Id, Operation, RawCache};
 
-use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool};
+use super::{BlendPreview, Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool};
 use crate::draw::{Color, Pen, ThemeColor};
 use crate::infer::{EdgeHit, EdgesOn, edge_at, tangent_chain};
 use crate::scene::{Owner, Piece};
 use crate::vcb::{Vcb, VcbKind, VcbValue};
-
-/// What the preview of a round shows (the editor has the kernel compute it,
-/// docs/tools/rounds.md): the operation, and what its result is drawn instead of.
-#[derive(Clone, Debug, PartialEq)]
-pub struct BlendPreview {
-    pub op: Operation,
-    /// The closed part's occurrence drawn otherwise, at `world`; or, in the open part, the body.
-    pub path: EntityPath,
-    pub body: Option<Id>,
-    pub world: DAffine3,
-}
 
 /// The round and chamfer tools.
 pub struct BlendTool {

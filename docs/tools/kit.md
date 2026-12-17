@@ -75,9 +75,6 @@ Prism's fillet grips, until they were shared).
 - **`BodyGhost`** (`body_ghost.rs`): the body a drawing tool makes in an open part, drawn as the
   ghost it will show, in its sign's hue, meshed from the outline without the kernel
   ([Bodies](../model/bodies.md#the-interface-of-bodies)).
-- **`BlendPreview`** (`blend.rs`): a round's or a chamfer's preview computed by the kernel and
-  what it is drawn instead of — the Taper's too ([Rounds](rounds.md), [Tapers](taper.md)).
-
 ## Body nodes
 
 - **`node_tool.rs`**: what the tools making a body node share — « Arrondir », « Chanfreiner »,
@@ -86,6 +83,8 @@ Prism's fillet grips, until they were shared).
   open they edit again (`open_node`, its operation read by the tool), their preview's result and
   refusal (`previewed`), and Enter applying then closing the node (`validated`, a node dissolved
   closed first).
+- **`BlendPreview`** (`node_tool.rs`): a node tool's preview computed by the kernel, and what it
+  is drawn instead of.
 
 ## Profile grips
 

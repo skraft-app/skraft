@@ -27,7 +27,7 @@ mod stretch;
 mod taper;
 mod trim;
 
-pub use blend::{BlendPreview, BlendTool, SIZE_OPTION, option_default as blend_option_default};
+pub use blend::{BlendTool, SIZE_OPTION, option_default as blend_option_default};
 pub use boolean::BooleanTool;
 pub use capture::{CaptureFrame, CaptureRequest, CaptureTool};
 pub use copy_grid::CopyGridTool;
@@ -37,6 +37,7 @@ pub use erase::EraseTool;
 pub use flip::FlipTool;
 pub use kit::body_ghost::BodyGhost;
 pub use kit::generator::{GeneratorEdit, generator_edit_label, generator_tool};
+pub use kit::node_tool::BlendPreview;
 pub use measure::MeasureTool;
 pub use mover::MoveTool;
 pub use paint::PaintTool;

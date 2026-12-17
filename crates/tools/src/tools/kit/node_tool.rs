@@ -3,12 +3,23 @@
 //! linked bodies they leave, the node open they edit again, and how Enter applies it. Each tool
 //! keeps what it picks (edges, faces) and the operation it makes.
 
+use glam::DAffine3;
 use skraft_model::kernel::names::NodeOp;
 use skraft_model::{EntityPath, Id, Operation};
 
 use crate::scene::{Owner, Piece};
-use crate::tools::blend::BlendPreview;
 use crate::tools::{Command, Cx, Preview, TipKind, ToolKind};
+
+/// What the preview of a node tool shows (a round's, a chamfer's, a taper's) (the editor has the kernel compute it,
+/// docs/tools/rounds.md): the operation, and what its result is drawn instead of.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BlendPreview {
+    pub op: Operation,
+    /// The closed part's occurrence drawn otherwise, at `world`; or, in the open part, the body.
+    pub path: EntityPath,
+    pub body: Option<Id>,
+    pub world: DAffine3,
+}
 
 /// What a node tool picks on: a body of the open part, else a closed part's shape.
 pub(in crate::tools) fn keeps(cx: &Cx<'_>, o: &Owner<'_>) -> bool {
