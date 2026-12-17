@@ -37,7 +37,7 @@ pub(crate) use field::{
 pub(crate) use form::{Form, FormField, FormValue, form, form_columns, warning_box};
 pub(crate) use keypad::{KeypadAct, keypad};
 pub(crate) use menu::{MenuEntry, PinEvent, PinItem, PinMenu, PinTexts, command_item, drop_up, is_toggle, pin_list, pin_menu, unpin_menu};
-pub(crate) use modal::{FORM_WIDTH, ModalBox};
+pub(crate) use modal::{FORM_WIDTH, ModalBox, ModalShown};
 // Only the update dialog names it, on the desktop.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use modal::ModalParts;
