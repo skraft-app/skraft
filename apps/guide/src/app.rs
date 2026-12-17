@@ -85,9 +85,11 @@ impl App {
                 let origin = [viewport["min"][0].as_f64().unwrap_or(0.0), viewport["min"][1].as_f64().unwrap_or(0.0)];
                 let px = match p {
                     Pointer::Px(px) => Some(*px),
-                    Pointer::At(at) => {
+                    Pointer::At(at, offset) => {
                         let projected = self.json("view.project", json!({ "points": [at] }))?;
-                        serde_json::from_value::<[f64; 2]>(projected["points"][0]["px"].clone()).ok()
+                        serde_json::from_value::<[f64; 2]>(projected["points"][0]["px"].clone())
+                            .ok()
+                            .map(|px| [px[0] + offset[0], px[1] + offset[1]])
                     }
                 };
                 px.map(|px| crate::frame::Cursor {

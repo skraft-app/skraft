@@ -80,7 +80,7 @@ A gesture a still image cannot show — a grip pulled, a preview following the p
 taken after each, played headless as calls only. A `glide` in it (`from`, `to`, `frames`) is
 that many hovers along the segment, a frame at each. The pointer, which the window's capture
 leaves out, is drawn where the clip's last pointer input put it (`view.project` from a world
-point), the system's white arrow edged in black (`frame::framed`). What its button does is
+point, moved by its `offset_px`), the system's white arrow edged in black (`frame::framed`). What its button does is
 marked under it in the accent's colour: a click, a ring around its tip on the click's frame; a
 drag, a disc under it while the button is held. A click then a move and a drag look alike
 otherwise, and a tool tells them apart. Values typed (a call of `vcb` inputs only) are written

@@ -55,10 +55,11 @@ pub const END_HOLD: f32 = 1.5;
 /// The most frames a clip may have: the guide stays light.
 pub const MAX_FRAMES: usize = 60;
 
-/// Where the pointer is in a clip's frame: at a world point, or a pixel of the viewport.
+/// Where the pointer is in a clip's frame: at a world point moved by pixels (`offset_px`: a grip
+/// drawn a set distance on screen from a point), or a pixel of the viewport.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pointer {
-    At([f64; 3]),
+    At([f64; 3], [f64; 2]),
     Px([f64; 2]),
 }
 
@@ -103,10 +104,15 @@ impl Press {
 impl Pointer {
     /// Where the last pointer input of a `tool.input` call's `params` puts it.
     fn last_of(params: &Value) -> Option<Pointer> {
-        let point = |p: &Value| match (p.get("at"), p.get("px")) {
-            (Some(at), _) => serde_json::from_value(at.clone()).ok().map(Pointer::At),
-            (None, Some(px)) => serde_json::from_value(px.clone()).ok().map(Pointer::Px),
-            _ => None,
+        let point = |p: &Value| {
+            let offset: [f64; 2] = p.get("offset_px").and_then(|o| serde_json::from_value(o.clone()).ok()).unwrap_or_default();
+            match (p.get("at"), p.get("px")) {
+                (Some(at), _) => serde_json::from_value(at.clone()).ok().map(|at| Pointer::At(at, offset)),
+                (None, Some(px)) => {
+                    serde_json::from_value::<[f64; 2]>(px.clone()).ok().map(|px| Pointer::Px([px[0] + offset[0], px[1] + offset[1]]))
+                }
+                _ => None,
+            }
         };
         params["inputs"].as_array()?.iter().rev().find_map(|input| {
             let (kind, p) = input.as_object()?.iter().next()?;
@@ -559,7 +565,9 @@ mod tests {
         assert_eq!((around.as_slice(), *hold), (["view".to_string()].as_slice(), 2.0));
         assert_eq!(frames.iter().map(|f| f.hold).collect::<Vec<_>>(), [0.5, FRAME, FRAME, 1.0]);
         assert_eq!(frames[2].params["inputs"][0]["hover"]["at"], json!([20.0, 0.0, 0.0]));
-        assert_eq!(Pointer::last_of(&frames[0].params), Some(Pointer::At([0.0, 0.0, 0.0])));
+        assert_eq!(Pointer::last_of(&frames[0].params), Some(Pointer::At([0.0, 0.0, 0.0], [0.0, 0.0])));
+        let grip = json!({ "inputs": [{ "click": { "at": [1, 2, 3], "offset_px": [-4, 5] } }] });
+        assert_eq!(Pointer::last_of(&grip), Some(Pointer::At([1.0, 2.0, 3.0], [-4.0, 5.0])));
         assert_eq!(Press::last_of(&frames[0].params), Press::Click);
         assert_eq!(Press::last_of(&frames[1].params), Press::None);
         assert_eq!(typed(&json!({ "inputs": [{ "vcb": "800" }] })).as_deref(), Some("800"));
