@@ -183,8 +183,9 @@ pub fn part_colors(ui: &egui::Ui, number: usize) -> (egui::Color32, egui::Color3
 /// The title of the diagram of `group`, in its face's title bar (« Calepinage · CP Bouleau / 18 »).
 pub fn title(group: &Group, units: &Units, checked: usize) -> String {
     let GroupKind::Material { name, dim, .. } = &group.kind else { return String::new() };
-    let shown = super::table::dim_text(*dim, units).map_or(String::new(), |d| format!(" / {d}"));
-    let group = format!("{name}{shown}");
+    // As the parts list writes a group's title (its catalog's « %{material} / %{dim} »).
+    let dim = super::table::dim_text(*dim, units);
+    let group = super::table::title_text(name, dim.as_deref()).0;
     if checked > 0 {
         skraft_i18n::tp!("parts_list.diagram.title_checked", checked, group = group)
     } else {
