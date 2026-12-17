@@ -20,8 +20,9 @@ and ellipses (`crates/i18n`), the guide's coverage.
 
 1. **Scope.** The argument, passed as is to the scan: none, the Rust files changed since the
    latest `v*` tag (the audit of a release's work); `all`, the whole workspace; a revision, the
-   files changed since it; paths, the files under them (`crates/tools`,
-   `apps/skraft/src/workspaces/parts`). For `all`, say first that it reads ~400 files with one
+   files changed since it — `main` on a branch before its merge (CLAUDE.md): there, what the
+   branch adds weighs most, a copy dealt with before it gets callers of its own; paths, the
+   files under them (`crates/tools`, `apps/skraft/src/workspaces/parts`). For `all`, say first that it reads ~400 files with one
    agent per area, and go on only on the user's yes.
 
 2. **Mechanical pass.** `.claude/skills/sk-audit/scan.sh <argument>` (a Clippy build: a minute
@@ -62,7 +63,8 @@ and ellipses (`crates/i18n`), the guide's coverage.
    ranked:
 
    - **À corriger / To fix** — a real duplicate that has already drifted (one copy fixed, not
-     the other), a look-alike of a kit widget, code contradicting its page, a cost in a hot path.
+     the other), a look-alike of a kit widget, a principle walked again beside its owner, code
+     contradicting its page, a cost in a hot path.
    - **À considérer / Worth doing** — a duplicate still identical, a function worth splitting, a
      helper in the wrong crate, dead code.
    - **Mineur / Minor** — naming, a stale comment.
@@ -78,7 +80,11 @@ and ellipses (`crates/i18n`), the guide's coverage.
 
 ## Checklist
 
-**Duplicates.**
+**Duplicates** (decision 0089, one logic, one owner).
+- A logic written outside its owner: a helper, grip, snap or tree walk the tools' kit
+  (`docs/tools/kit.md`), a kernel type's method or a principle's page already holds; a walk
+  kept in step with another by a comment (« as `x` does »). The fix calls the owner, extended
+  by a parameter if need be.
 - The same computation in two places, under one name or two: geometry (projections, a point
   on a plane, tolerances, circle and arc points), a path or selection walk, a unit conversion,
   a text built the same way. Which copy should stay, and in which crate: the lowest one both
