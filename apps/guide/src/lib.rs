@@ -6,13 +6,14 @@
 //! the images.
 
 pub mod app;
+pub mod clip;
 pub mod frame;
 pub mod pages;
 pub mod scenario;
 pub mod segments;
 
 pub use app::App;
-pub use scenario::{Headless, Scenario, Step, Target, UiShot, play};
+pub use scenario::{ClipFrame, Headless, Pointer, Press, Scenario, Step, Target, UiShot, play};
 
 use std::path::PathBuf;
 

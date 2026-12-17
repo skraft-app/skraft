@@ -30,4 +30,7 @@ serde_json.workspace = true
 blake3.workspace = true
 # The interface's images: the window's capture decoded, framed, marked, scaled (src/frame.rs).
 image.workspace = true
+# The clips: an animated PNG, one palette of all its frames (src/clip.rs).
+png.workspace = true
+imagequant.workspace = true
 skraft-theme.workspace = true

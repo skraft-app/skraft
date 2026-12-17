@@ -4,7 +4,7 @@
 
 use image::{RgbaImage, imageops};
 
-use crate::UiShot;
+use crate::{Press, UiShot};
 
 /// Points around the region framed.
 const MARGIN: f32 = 10.0;
@@ -19,7 +19,7 @@ const RING_RADIUS: f32 = 7.0;
 const BADGE_RADIUS: f32 = 11.0;
 const SMALL: f32 = 48.0;
 /// The images' density: pixels per point.
-const DENSITY: f32 = 2.0;
+pub const DENSITY: f32 = 2.0;
 
 /// A rectangle in points, window coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,6 +43,22 @@ fn accent() -> [u8; 4] {
 /// The image `ui` asks for, from the window's capture `png` at `ppp` pixels per point, the
 /// handles found by `find` (their rects in points).
 pub fn frame(png: &[u8], ppp: f32, ui: &UiShot, find: impl Fn(&str) -> Option<Rect>) -> Result<Vec<u8>, String> {
+    let out = framed(png, ppp, ui, find, DENSITY, None)?;
+    let mut bytes = Vec::new();
+    out.write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).map_err(|e| e.to_string())?;
+    Ok(bytes)
+}
+
+/// [`frame`]'s image, at `density` pixels per point, the pointer drawn at `cursor` (the window's
+/// points) when given, what its button does marked on it: a clip's frame (docs/guide.md#clips).
+pub fn framed(
+    png: &[u8],
+    ppp: f32,
+    ui: &UiShot,
+    find: impl Fn(&str) -> Option<Rect>,
+    density: f32,
+    cursor: Option<([f32; 2], Press)>,
+) -> Result<RgbaImage, String> {
     let mut img = image::load_from_memory(png).map_err(|e| format!("the window's capture: {e}"))?.to_rgba8();
     let window = Rect { min: [0.0, 0.0], max: [img.width() as f32 / ppp, img.height() as f32 / ppp] };
     let handle = |name: &str| find(name).ok_or_else(|| format!("no handle {name:?} drawn (ui.handles lists them)"));
@@ -93,18 +109,102 @@ pub fn frame(png: &[u8], ppp: f32, ui: &UiShot, find: impl Fn(&str) -> Option<Re
     for (i, centre) in badges.into_iter().enumerate() {
         badge(&mut img, centre, ppp, i + 1, colour);
     }
+    if let Some((at, press)) = cursor {
+        // Under the arrow: a click's ring, a held button's disc, in the accent's colour.
+        match press {
+            Press::None => {}
+            Press::Click => circle(&mut img, at, CLICK_RING * ppp, RING_WIDTH * ppp, ppp, colour),
+            Press::Held => disc(&mut img, at, HELD_DISC * ppp, ppp, [colour[0], colour[1], colour[2], 150]),
+        }
+        arrow(&mut img, at, ppp);
+    }
     let px = |v: f32| (v * ppp).round() as u32;
     let (x, y) = (px(region.min[0]), px(region.min[1]));
     let (w, h) = ((px(region.max[0]) - x).max(1), (px(region.max[1]) - y).max(1));
     let mut out = imageops::crop_imm(&img, x, y, w, h).to_image();
-    if (ppp - DENSITY).abs() > 1e-3 {
-        let k = DENSITY / ppp;
+    if (ppp - density).abs() > 1e-3 {
+        let k = density / ppp;
         let (w, h) = (((w as f32) * k).round().max(1.0) as u32, ((h as f32) * k).round().max(1.0) as u32);
         out = imageops::resize(&out, w, h, imageops::FilterType::Lanczos3);
     }
-    let mut bytes = Vec::new();
-    out.write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).map_err(|e| e.to_string())?;
-    Ok(bytes)
+    Ok(out)
+}
+
+/// A click's ring around the pointer's tip, its radius (points).
+const CLICK_RING: f32 = 11.0;
+/// A held button's disc under the pointer's tip, its radius (points).
+const HELD_DISC: f32 = 8.0;
+
+/// A disc of `radius` pixels at `centre` (points), antialiased.
+fn disc(img: &mut RgbaImage, centre: [f32; 2], radius: f32, ppp: f32, colour: [u8; 4]) {
+    let (cx, cy) = (centre[0] * ppp, centre[1] * ppp);
+    for y in (cy - radius - 1.0).floor() as i64..=(cy + radius + 1.0).ceil() as i64 {
+        for x in (cx - radius - 1.0).floor() as i64..=(cx + radius + 1.0).ceil() as i64 {
+            let d = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
+            blend(img, x, y, colour, radius + 0.5 - d);
+        }
+    }
+}
+
+/// A circle of `radius` and `width` pixels around `centre` (points), antialiased.
+fn circle(img: &mut RgbaImage, centre: [f32; 2], radius: f32, width: f32, ppp: f32, colour: [u8; 4]) {
+    let (cx, cy, reach) = (centre[0] * ppp, centre[1] * ppp, radius + width);
+    for y in (cy - reach).floor() as i64..=(cy + reach).ceil() as i64 {
+        for x in (cx - reach).floor() as i64..=(cx + reach).ceil() as i64 {
+            let d = ((x as f32 + 0.5 - cx).powi(2) + (y as f32 + 0.5 - cy).powi(2)).sqrt();
+            blend(img, x, y, colour, width / 2.0 + 0.5 - (d - radius).abs());
+        }
+    }
+}
+
+/// The pointer's arrow, its tip at the origin (points): the system's look, white edged in black.
+const ARROW: [[f32; 2]; 7] = [[0.0, 0.0], [0.0, 16.0], [4.0, 12.5], [6.8, 18.5], [9.2, 17.5], [6.5, 11.5], [11.5, 11.5]];
+/// Its black edge (points).
+const ARROW_EDGE: f32 = 1.1;
+
+/// The pointer's arrow with its tip at `at` (points), antialiased by 4 × 4 samples a pixel.
+fn arrow(img: &mut RgbaImage, at: [f32; 2], ppp: f32) {
+    let poly: Vec<[f32; 2]> = ARROW.iter().map(|p| [(at[0] + p[0]) * ppp, (at[1] + p[1]) * ppp]).collect();
+    let inside = |q: [f32; 2]| {
+        let mut odd = false;
+        for i in 0..poly.len() {
+            let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
+            if (a[1] > q[1]) != (b[1] > q[1]) && q[0] < a[0] + (q[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]) {
+                odd = !odd;
+            }
+        }
+        odd
+    };
+    let edge = |q: [f32; 2]| {
+        (0..poly.len())
+            .map(|i| {
+                let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
+                let (ab, aq) = ([b[0] - a[0], b[1] - a[1]], [q[0] - a[0], q[1] - a[1]]);
+                let t = ((aq[0] * ab[0] + aq[1] * ab[1]) / (ab[0] * ab[0] + ab[1] * ab[1])).clamp(0.0, 1.0);
+                ((aq[0] - ab[0] * t).powi(2) + (aq[1] - ab[1] * t).powi(2)).sqrt()
+            })
+            .fold(f32::MAX, f32::min)
+    };
+    let (x0, y0) = (poly.iter().map(|p| p[0]).fold(f32::MAX, f32::min), poly.iter().map(|p| p[1]).fold(f32::MAX, f32::min));
+    let (x1, y1) = (poly.iter().map(|p| p[0]).fold(f32::MIN, f32::max), poly.iter().map(|p| p[1]).fold(f32::MIN, f32::max));
+    let width = ARROW_EDGE * ppp;
+    for y in (y0 - width).floor() as i64..=(y1 + width).ceil() as i64 {
+        for x in (x0 - width).floor() as i64..=(x1 + width).ceil() as i64 {
+            let (mut white, mut black) = (0.0, 0.0);
+            for sy in 0..4 {
+                for sx in 0..4 {
+                    let q = [x as f32 + (sx as f32 + 0.5) / 4.0, y as f32 + (sy as f32 + 0.5) / 4.0];
+                    if edge(q) <= width / 2.0 {
+                        black += 1.0 / 16.0;
+                    } else if inside(q) {
+                        white += 1.0 / 16.0;
+                    }
+                }
+            }
+            blend(img, x, y, [255, 255, 255, 255], white);
+            blend(img, x, y, [0, 0, 0, 255], black / (1.0 - white).max(black));
+        }
+    }
 }
 
 /// Blends `colour` at coverage `a` (0..1) into the pixel at (x, y).

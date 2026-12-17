@@ -67,6 +67,16 @@ A JSON file of `scenarios/`, played from an empty document:
   what follows it (a line being drawn, a tool's hover); else it is moved off.
   `around: "view"`: the 3D view's free part as on screen, with what is drawn over the scene —
   grips, markers, labels, a part moved being previewed —, which the image of the view leaves out.
+- `clip`: a short animation (an animated PNG, at `images/<lang>/<clip>.png` as an image), for a
+  gesture a still image cannot show — a grip pulled, a preview following the pointer. `around`
+  the region filmed (`view` mostly), `steps` its calls, a frame taken after each, and `glide`
+  (`from`, `to` world points, `frames`) the pointer moved in as many hovers; `hold` on a step,
+  how long its frame stays (s, 1/12 by default), on the clip its last frame's (1.5 s). The
+  pointer is drawn where the last input put it, a ring around it on a click's frame, a disc
+  under it while a `drag` holds the button. `fit` (world points): the region cut down to their
+  box, the part rather than the empty view; set a closer camera before. Keep it short: 60 frames at most, 400 KB at
+  most (`guide-shots.sh` fails past it); its first frame is what a reader that does not
+  animate shows, so start where the gesture starts. Shown on a page as an image.
 - `window: true` on a call: played against the app only, left out by the headless tests —
   for what only the window answers (`app.run`, `ui.click` on a handle) and the checks of what
   it did.
