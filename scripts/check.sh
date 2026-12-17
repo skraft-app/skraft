@@ -5,7 +5,8 @@
 #   - docs, notes, scripts, CI only (docs/, .claude/, .github/, scripts/, *.md at the root):
 #     nothing to run;
 #   - the user guide only (guide/): its tests, the French held, the translations left to lag;
-#   - anything else: rustfmt, Clippy with its warnings denied, the whole suite.
+#   - anything else: rustfmt, Clippy with its warnings denied, the whole suite, the web's
+#     crates compiled for wasm.
 #
 # A tree checked (clean, committed) is noted in the repository's git folder, shared by its
 # worktrees, and never checked again at the same scope: the merge --no-ff of a branch checked
@@ -15,8 +16,8 @@
 #     --base <rev>   what the tree is compared with: by default, where the branch left main;
 #                    on main, origin/main (what is not pushed yet)
 #     --full         every check, whatever the diff
-#     --release      every check, the guide's translations held too (SKRAFT_GUIDE_STRICT),
-#                    and the web's crates compiled for wasm: before a version's tag
+#     --release      every check, the guide's translations held too (SKRAFT_GUIDE_STRICT):
+#                    before a version's tag
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -95,16 +96,16 @@ case "$scope" in
     step "clippy" cargo clippy --workspace --all-targets -- -D warnings
     if [ "$scope" = "release" ]; then
       step "the suite, translations held" env SKRAFT_GUIDE_STRICT=1 cargo nextest run --workspace
-      # The tag publishes the web too: its crates, those scripts/build-web.sh packages, must
-      # compile for wasm, which no other check builds (code gated on the target). One at a
-      # time, as that script builds them: together, cargo would unify their features and the
-      # web UI would get the kernel worker's engine.
-      for web_crate in skraft skraft-kernel-worker skraft-packing-worker; do
-        step "$web_crate, wasm" cargo check --lib --target wasm32-unknown-unknown -p "$web_crate"
-      done
     else
       step "the suite" cargo nextest run --workspace
-    fi ;;
+    fi
+    # The web's crates, those scripts/build-web.sh packages, must compile for wasm, which no
+    # other check builds (code gated on the target): main's web build broke unseen once. One
+    # at a time, as that script builds them: together, cargo would unify their features and the
+    # web UI would get the kernel worker's engine.
+    for web_crate in skraft skraft-kernel-worker skraft-packing-worker; do
+      step "$web_crate, wasm" cargo check --lib --target wasm32-unknown-unknown -p "$web_crate"
+    done ;;
 esac
 
 # How far the translations lag behind the French: caught up at the version's tag.
