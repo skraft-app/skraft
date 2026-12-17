@@ -471,7 +471,8 @@ impl Document {
         let (part, p, _) = self.resolve_part(path)?;
         let original = p.clone();
         let (chain, placed) = original.composition_chain(composition)?;
-        let last = original.def(*chain.last().expect("a composition path is not empty")).ok_or(Error::NotFound(path.entity))?;
+        let group = *chain.last().expect("a composition path is not empty");
+        let last = original.def(group).ok_or(Error::NotFound(path.entity))?;
         *self.part_mut(part)? = original.composition_as_part(last);
         // The part's guides, in the composition's axes while the operation runs (moved, copied with
         // bodies in them), then back in the part's: those it left alone as they were, exactly.
@@ -514,13 +515,12 @@ impl Document {
                 }
             }
         }
-        let last = *chain.last().expect("a composition path is not empty");
         let edited_shape = edited.shape().clone();
         let edited_faces = edited.face_names();
         let edited_composition = crate::BodyComposition {
             children: edited.bodies,
             failed: edited.failed,
-            ..defs.iter().find(|d| d.id == last).and_then(|d| d.composition.clone()).unwrap_or_default()
+            ..defs.iter().find(|d| d.id == group).and_then(|d| d.composition.clone()).unwrap_or_default()
         };
         // A node: its operation applied to its children's result (computed again from their
         // leaves, for the names).
@@ -536,7 +536,7 @@ impl Document {
             }
         };
         note_refused(&mut defs, inner);
-        if let Some(d) = defs.iter_mut().find(|d| d.id == last) {
+        if let Some(d) = defs.iter_mut().find(|d| d.id == group) {
             d.solid = shape;
             d.composition = Some(edited_composition);
         }

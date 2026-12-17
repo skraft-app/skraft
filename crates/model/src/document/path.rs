@@ -149,12 +149,12 @@ impl Document {
             if rest.is_empty() {
                 return Ok((id, std::borrow::Cow::Owned(source.clone()), t * placed));
             }
-            let (chain, inner) = source.composition_chain(rest)?;
-            let def = source.def(*chain.last().expect("a group path is not empty")).ok_or(Error::NotFound(path.entity))?;
+            let (def, inner) = source.composition_at(rest)?;
+            let def = source.def(def).ok_or(Error::NotFound(path.entity))?;
             return Ok((id, std::borrow::Cow::Owned(source.composition_as_part(def)), t * placed * inner));
         }
-        let (chain, placed) = p.composition_chain(&path.composition)?;
-        let def = p.def(*chain.last().expect("a group path is not empty")).ok_or(Error::NotFound(path.entity))?;
+        let (def, placed) = p.composition_at(&path.composition)?;
+        let def = p.def(def).ok_or(Error::NotFound(path.entity))?;
         Ok((id, std::borrow::Cow::Owned(p.composition_as_part(def)), t * placed))
     }
 

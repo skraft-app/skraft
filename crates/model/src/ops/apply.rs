@@ -740,8 +740,8 @@ impl Document {
                 let level = target
                     .composition
                     .last()
-                    .map(|_| self.resolve_part(&whole).and_then(|(_, p, _)| p.composition_chain(&target.composition)));
-                let level = level.transpose()?.and_then(|(chain, _)| chain.last().copied());
+                    .map(|_| self.resolve_part(&whole).and_then(|(_, p, _)| p.composition_at(&target.composition)));
+                let level = level.transpose()?.map(|(g, _)| g);
                 let moves = self.dissolve_node(part, def, solver)?;
                 let created = moves.get(&level).into_iter().flatten().filter(|(old, _)| old[0] == *body).map(|(_, new)| new[0]).collect();
                 Ok(Outcome { created, ..Outcome::default() })
