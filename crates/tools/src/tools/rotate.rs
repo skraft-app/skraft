@@ -186,11 +186,7 @@ impl RotateTool {
             _ if picking => {
                 self.snap = None;
                 self.cursor = None;
-                let (out, took) = self.picker.input(input, cx);
-                if took {
-                    self.last = None;
-                }
-                return out;
+                return self.picker.input_forgetting(input, cx, &mut self.last);
             }
             (ToolInput::Hover { px }, State::Center) => {
                 let c = self.center_at(cx, *px);

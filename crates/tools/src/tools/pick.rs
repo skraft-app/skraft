@@ -162,6 +162,16 @@ impl Picker {
         (out, took)
     }
 
+    /// [`Picker::input`] for a tool that copies: what it takes forgets the copies `last` made last
+    /// (OCL's restart: a value typed then makes copies of what is taken, not of them).
+    pub fn input_forgetting<L>(&mut self, input: &ToolInput, cx: &Cx<'_>, last: &mut Option<L>) -> Vec<Command> {
+        let (out, took) = self.input(input, cx);
+        if took {
+            *last = None;
+        }
+        out
+    }
+
     /// [`Picker::input`] under « Context »: the active context's entities.
     fn input_context(&mut self, input: &ToolInput, cx: &Cx<'_>) -> (Vec<Command>, bool) {
         match input {

@@ -54,11 +54,7 @@ impl<L> Copying<L> {
 
     /// An input while nothing is aimed at: it picks.
     pub fn pick(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        let (out, took) = self.picker.input(input, cx);
-        if took {
-            self.last = None;
-        }
-        out
+        self.picker.input_forgetting(input, cx, &mut self.last)
     }
 
     /// The copies made (OCL lets them go: the next click picks something else).

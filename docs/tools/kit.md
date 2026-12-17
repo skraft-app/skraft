@@ -21,7 +21,8 @@ Prism's fillet grips, until they were shared).
 - **`Picker`** (`pick.rs`): what a tool acts on, picked before it acts, as OpenCutList's
   `SmartSelectActionHandler` — the selection, else a click, Shift clicks, a rectangle
   ([Selection](selection.md#select-first)). Move, Rotate, the copy tools, the Stretch and the
-  cut tools.
+  cut tools; `input_forgetting` for those that copy, what it takes forgetting the copies made
+  last.
 - **`PartsPicked`** (`parts_picked.rs`): a set of parts a two-step tool picks, each with the
   point it was taken at, where its step's badge goes — the solid tools' targets and tools,
   « Empreindre »'s ([Solid tools](solid-tools.md)).
