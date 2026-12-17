@@ -18,8 +18,9 @@ use std::rc::{Rc, Weak};
 
 use skraft_i18n::t;
 use skraft_model::kernel::{Error, Job, JobId, JobResult, KernelService, Progress, decode, encode};
-use wasm_bindgen::JsCast;
 use wasm_bindgen::prelude::*;
+
+use super::web_worker::{WebWorker, field};
 
 /// The worker's script, next to `index.html`.
 const SCRIPT: &str = "./kernel-worker.js";
@@ -28,16 +29,11 @@ pub struct WebKernel {
     inner: Rc<RefCell<Inner>>,
 }
 
-type Listeners = (Option<Closure<dyn FnMut(web_sys::MessageEvent)>>, Option<Closure<dyn FnMut(web_sys::ErrorEvent)>>);
-
 struct Inner {
-    worker: Option<web_sys::Worker>,
-    /// Kept alive as long as the worker they listen to.
-    on_message: Option<Closure<dyn FnMut(web_sys::MessageEvent)>>,
-    on_error: Option<Closure<dyn FnMut(web_sys::ErrorEvent)>>,
-    /// The previous worker's listeners: a crash is handled inside its `on_message`, which must
-    /// not be dropped while it runs. Dropped at the next replacement.
-    retired: Vec<Listeners>,
+    worker: Option<WebWorker>,
+    /// The previous worker, terminated, and its listeners: a crash is handled inside its
+    /// `on_message`, which must not be dropped while it runs. Dropped at the next replacement.
+    retired: Option<WebWorker>,
     /// Jobs sent and not answered, as sent (to send again to a new worker).
     in_flight: BTreeMap<JobId, Vec<u8>>,
     ready: Vec<(JobId, JobResult)>,
@@ -57,9 +53,7 @@ impl WebKernel {
     pub fn new(wake: Rc<dyn Fn()>) -> Self {
         let inner = Rc::new(RefCell::new(Inner {
             worker: None,
-            on_message: None,
-            on_error: None,
-            retired: Vec::new(),
+            retired: None,
             in_flight: BTreeMap::new(),
             ready: Vec::new(),
             progress: HashMap::new(),
@@ -124,11 +118,7 @@ impl Inner {
     /// Sends a job: a copy of its bytes, whose buffer is transferred.
     fn post(&self, id: JobId, bytes: &[u8]) {
         let Some(worker) = &self.worker else { return };
-        let buffer = js_sys::Uint8Array::from(bytes).buffer();
-        let msg = js_sys::Object::new();
-        let _ = js_sys::Reflect::set(&msg, &"id".into(), &JsValue::from_f64(id as f64));
-        let _ = js_sys::Reflect::set(&msg, &"bytes".into(), &buffer);
-        if let Err(e) = worker.post_message_with_transfer(&msg, &js_sys::Array::of1(&buffer)) {
+        if let Err(e) = worker.post(&[("id", JsValue::from_f64(id as f64))], bytes) {
             log::error!("kernel worker: post failed: {e:?}");
         }
     }
@@ -143,27 +133,13 @@ impl Inner {
 
 /// Starts a worker (again), listening to it.
 fn spawn(inner: &Rc<RefCell<Inner>>) {
-    let opts = web_sys::WorkerOptions::new();
-    opts.set_type(web_sys::WorkerType::Module);
-    let worker = match web_sys::Worker::new_with_options(SCRIPT, &opts) {
-        Ok(w) => w,
-        Err(e) => {
-            let mut i = inner.borrow_mut();
-            let why = t!("error.worker.start", error = format!("{e:?}"));
-            i.fail_all(&why);
-            i.dead = Some(why);
-            return;
-        }
-    };
     let weak = Rc::downgrade(inner);
-    let on_message = Closure::<dyn FnMut(web_sys::MessageEvent)>::new(move |e: web_sys::MessageEvent| {
-        on_message(&weak, e.data());
-    });
+    let on_message = move |data: JsValue| on_message(&weak, data);
     let weak = Rc::downgrade(inner);
-    let on_error = Closure::<dyn FnMut(web_sys::ErrorEvent)>::new(move |e: web_sys::ErrorEvent| {
+    let on_error = move |message: String| {
         // The script itself failed (not found, not a module…): no kernel.
         let Some(inner) = weak.upgrade() else { return };
-        let why = t!("error.worker.failed", error = e.message());
+        let why = t!("error.worker.failed", error = message);
         let wake = {
             let mut i = inner.borrow_mut();
             i.fail_all(&why);
@@ -171,19 +147,21 @@ fn spawn(inner: &Rc<RefCell<Inner>>) {
             i.wake.clone()
         };
         wake();
-    });
-    worker.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
-    worker.set_onerror(Some(on_error.as_ref().unchecked_ref()));
-    let mut i = inner.borrow_mut();
-    let old = (i.on_message.replace(on_message), i.on_error.replace(on_error));
-    i.retired.clear();
-    i.retired.push(old);
-    i.worker = Some(worker);
+    };
+    match WebWorker::start(SCRIPT, true, on_message, on_error) {
+        Ok(worker) => inner.borrow_mut().worker = Some(worker),
+        Err(e) => {
+            let mut i = inner.borrow_mut();
+            let why = t!("error.worker.start", error = format!("{e:?}"));
+            i.fail_all(&why);
+            i.dead = Some(why);
+        }
+    }
 }
 
 fn on_message(weak: &Weak<RefCell<Inner>>, data: JsValue) {
     let Some(inner) = weak.upgrade() else { return };
-    let get = |k: &str| js_sys::Reflect::get(&data, &k.into()).ok().filter(|v| !v.is_undefined());
+    let get = |k: &str| field(&data, k);
     let mut respawn = false;
     {
         let mut i = inner.borrow_mut();
@@ -237,9 +215,12 @@ fn on_message(weak: &Weak<RefCell<Inner>>, data: JsValue) {
 
 /// A new worker in place of the one running, given the jobs in flight again.
 fn respawn(inner: &Rc<RefCell<Inner>>) {
-    if let Some(w) = inner.borrow_mut().worker.take() {
+    let old = inner.borrow_mut().worker.take();
+    if let Some(w) = &old {
         w.terminate();
     }
+    // Kept: this may run inside its `on_message`.
+    inner.borrow_mut().retired = old;
     spawn(inner);
     let i = inner.borrow();
     for (id, bytes) in &i.in_flight {

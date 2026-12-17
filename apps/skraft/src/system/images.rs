@@ -98,10 +98,10 @@ mod worker {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use wasm_bindgen::JsCast;
     use wasm_bindgen::prelude::*;
 
     use super::*;
+    use crate::system::web_worker::{WebWorker, field};
 
     /// The worker's script, next to `index.html`.
     const SCRIPT: &str = "./image-worker.js";
@@ -116,20 +116,14 @@ mod worker {
         broken: bool,
     }
 
-    type Listener<T> = Closure<dyn FnMut(T)>;
-
     /// The worker, started at the first image, and what it was given. An image it cannot give
     /// is decoded here after all, one per call: slower, but the texture is there.
     #[derive(Default)]
     pub(crate) struct Decoder {
-        worker: Option<(web_sys::Worker, Listener<web_sys::MessageEvent>, Listener<web_sys::ErrorEvent>)>,
+        worker: Option<WebWorker>,
         inbox: Rc<RefCell<Inbox>>,
         sent: HashMap<String, (Arc<[u8]>, Size)>,
         here: VecDeque<(String, Arc<[u8]>, Size)>,
-    }
-
-    fn field(data: &JsValue, name: &str) -> Option<JsValue> {
-        js_sys::Reflect::get(data, &name.into()).ok().filter(|v| !v.is_undefined())
     }
 
     impl Decoder {
@@ -137,13 +131,8 @@ mod worker {
             if self.worker.is_some() || self.inbox.borrow().broken {
                 return;
             }
-            let Ok(worker) = web_sys::Worker::new(SCRIPT) else {
-                self.inbox.borrow_mut().broken = true;
-                return;
-            };
             let (inbox, wake) = (self.inbox.clone(), ctx.clone());
-            let on_message = Closure::<dyn FnMut(web_sys::MessageEvent)>::new(move |e: web_sys::MessageEvent| {
-                let data = e.data();
+            let on_message = move |data: JsValue| {
                 let Some(key) = field(&data, "key").and_then(|k| k.as_string()) else { return };
                 let image = (|| {
                     let width = field(&data, "width")?.as_f64()? as u32;
@@ -156,37 +145,28 @@ mod worker {
                     None => inbox.borrow_mut().failed.push(key),
                 }
                 wake.request_repaint();
-            });
+            };
             let (inbox, wake) = (self.inbox.clone(), ctx.clone());
-            let on_error = Closure::<dyn FnMut(web_sys::ErrorEvent)>::new(move |e: web_sys::ErrorEvent| {
-                log::error!("image worker: {}", e.message());
+            let on_error = move |message: String| {
+                log::error!("image worker: {message}");
                 inbox.borrow_mut().broken = true;
                 wake.request_repaint();
-            });
-            worker.set_onmessage(Some(on_message.as_ref().unchecked_ref()));
-            worker.set_onerror(Some(on_error.as_ref().unchecked_ref()));
-            self.worker = Some((worker, on_message, on_error));
+            };
+            match WebWorker::start(SCRIPT, false, on_message, on_error) {
+                Ok(worker) => self.worker = Some(worker),
+                Err(_) => self.inbox.borrow_mut().broken = true,
+            }
         }
 
         /// Asks for the image `key`; a repaint comes with it.
         pub fn ask(&mut self, ctx: &egui::Context, key: String, bytes: Arc<[u8]>, size: Size) {
             self.start(ctx);
-            let posted = self.worker.as_ref().is_some_and(|(worker, ..)| {
-                let buffer = js_sys::Uint8Array::from(&bytes[..]).buffer();
-                let msg = js_sys::Object::new();
-                let (exact, fit) = match size {
-                    Size::Exact(side) => (Some(side), None),
-                    Size::Fit(side) => (None, Some(side)),
+            let posted = self.worker.as_ref().is_some_and(|worker| {
+                let side: (&str, JsValue) = match size {
+                    Size::Exact(side) => ("exact", side.into()),
+                    Size::Fit(side) => ("fit", side.into()),
                 };
-                let _ = js_sys::Reflect::set(&msg, &"key".into(), &key.as_str().into());
-                let _ = js_sys::Reflect::set(&msg, &"bytes".into(), &buffer);
-                if let Some(side) = exact {
-                    let _ = js_sys::Reflect::set(&msg, &"exact".into(), &side.into());
-                }
-                if let Some(side) = fit {
-                    let _ = js_sys::Reflect::set(&msg, &"fit".into(), &side.into());
-                }
-                worker.post_message_with_transfer(&msg, &js_sys::Array::of1(&buffer)).is_ok()
+                worker.post(&[("key", key.as_str().into()), side], &bytes).is_ok()
             });
             if posted {
                 self.sent.insert(key, (bytes, size));

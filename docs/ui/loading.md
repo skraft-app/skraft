@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/system/images.rs, web/image-worker.js, crates/render/src/lib.rs, crates/kernel/src/engine.rs, crates/kernel/src/job.rs, crates/tools/src/editor/loading.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, crates/tools/src/bench.rs, web/index.html, scripts/build-web.sh, apps/skraft/src/system/crash.rs, apps/skraft/src/system/web_crash.rs]
+code: [apps/skraft/src/system/images.rs, apps/skraft/src/system/web_worker.rs, web/image-worker.js, crates/render/src/lib.rs, crates/kernel/src/engine.rs, crates/kernel/src/job.rs, crates/tools/src/editor/loading.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, crates/tools/src/bench.rs, web/index.html, scripts/build-web.sh, apps/skraft/src/system/crash.rs, apps/skraft/src/system/web_crash.rs]
 ---
 
 # Loading a model

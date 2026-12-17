@@ -21,7 +21,8 @@ what was tried and measured: [its experiments](https://github.com/skraft-app/skr
   problem's name and the solver's instance in MessagePack (the solvers' feature `serde`) and
   answers a `Result<Solution, String>`: a stock too small is no error, the solution places what
   it holds and `skraft_packing::unplaced` tells the rest; a diagram given up, or a solver's panic, terminates
-  the worker and the next diagram starts another (`apps/skraft/src/system/packing.rs`).
+  the worker and the next diagram starts another (`apps/skraft/src/system/packing.rs`, on the
+  app's web workers' `system/web_worker.rs`, as the kernel's and the images').
 - **Units**: the solvers take integers; Skraft gives them lengths in tenths of a millimetre and
   a stock's cost from its material's price ([0064](../decisions/0064-material-standards-and-parts-list-groups.md)),
   converted by the model: the solvers see one integer cost per stock.
