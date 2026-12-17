@@ -802,9 +802,6 @@ fn tool_input(e: &mut Editor, p: &ToolInputParams) -> Outcome {
 
 // ---- view.* ------------------------------------------------------------------------------------
 
-/// Steepest pitch a camera takes (as `Camera`'s).
-const MAX_PITCH: f64 = 89.99 * std::f64::consts::PI / 180.0;
-
 fn camera(e: &mut Editor, p: &CameraParams) -> Outcome {
     if let Some(perspective) = p.perspective {
         e.set_parallel(!perspective);
@@ -821,19 +818,9 @@ fn camera(e: &mut Editor, p: &CameraParams) -> Outcome {
     }
     match (p.eye, p.target) {
         (Some(eye), Some(target)) => {
-            let (eye, target) = (DVec3::from_array(eye), DVec3::from_array(target));
-            let d = target - eye;
-            let length = d.length();
-            if length < 1e-9 {
+            if !e.camera.look_at(DVec3::from_array(eye), DVec3::from_array(target)) {
                 return Err(Error::BadParams("`eye` and `target` are the same point".into()));
             }
-            // Yaw and pitch in the camera's frame (its Z up on screen).
-            let local = e.camera.frame.inverse() * (d / length);
-            e.camera.eye = eye;
-            e.camera.yaw = local.y.atan2(local.x);
-            e.camera.pitch = local.z.clamp(-1.0, 1.0).asin().clamp(-MAX_PITCH, MAX_PITCH);
-            e.camera.roll = 0.0;
-            e.camera.focus = length;
         }
         (None, None) => {}
         _ => return Err(Error::BadParams("`eye` and `target` go together".into())),

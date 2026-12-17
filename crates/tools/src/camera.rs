@@ -460,6 +460,24 @@ impl Camera {
         }
     }
 
+    /// Puts the eye at `eye`, looking at `target`, upright in its frame (no roll) and stopping
+    /// short of the poles as the standard views do ([`MAX_PITCH`]); the focus is at `target`.
+    /// `false`, the camera untouched, when both are the same point.
+    pub fn look_at(&mut self, eye: DVec3, target: DVec3) -> bool {
+        let d = target - eye;
+        let length = d.length();
+        if length < 1e-9 {
+            return false;
+        }
+        let local = self.frame.inverse() * (d / length);
+        self.eye = eye;
+        self.yaw = local.y.atan2(local.x);
+        self.pitch = local.z.clamp(-1.0, 1.0).asin().clamp(-MAX_PITCH, MAX_PITCH);
+        self.roll = 0.0;
+        self.focus = length;
+        true
+    }
+
     /// The size of a pixel at the depth of `p`.
     pub fn world_per_pixel(&self, size: DVec2, p: DVec3) -> f64 {
         match self.projection {
