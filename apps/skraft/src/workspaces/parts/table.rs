@@ -1412,7 +1412,6 @@ fn kind_of(editor: &Editor, g: &Group) -> Option<egui::ImageSource<'static>> {
     }
 }
 
-/// The warning mark, `tip` under the pointer.
 /// A row's handle: its component, `:mirrored` after it for its mirrored occurrences' row.
 fn row_handle(r: &Row) -> String {
     if r.mirrored { format!("{}:mirrored", r.component.0) } else { r.component.0.to_string() }
@@ -1426,6 +1425,7 @@ fn mirrored(ui: &mut egui::Ui) {
     }
 }
 
+/// The warning mark, `tip` under the pointer.
 fn warning(ui: &mut egui::Ui, tip: String) {
     let (rect, mark) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
     egui::Image::new(crate::kit::icons::WARNING).tint(ui.visuals().warn_fg_color).paint_at(ui, rect);
