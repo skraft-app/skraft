@@ -1,6 +1,7 @@
 //! The dialog choosing what a view shows (docs/ui/drawing.md#choosing-what-a-view-shows, decision
 //! 0051): the whole model, or occurrences ticked in the model's tree.
 
+use crate::workspaces::common::occurrence_name::{self, NameInk};
 use std::collections::HashSet;
 
 use skraft_i18n::t;
@@ -38,7 +39,11 @@ pub enum Answer {
 #[derive(Clone, Debug)]
 struct Row {
     path: EntityPath,
-    name: String,
+    /// Its occurrence's own name (empty: none), its component's, and whether that one is
+    /// automatic: written as everywhere (`occurrence_name`).
+    own: String,
+    def: String,
+    auto: bool,
     component: Id,
     depth: usize,
     folder: bool,
@@ -92,10 +97,10 @@ fn walk(doc: &Document, component: Id, unfolded: &HashSet<Vec<Id>>, m: &Matcher,
     for o in a.occurrences().iter().filter(|o| !o.hidden) {
         let Ok(c) = doc.component(o.component) else { continue };
         let folder = matches!(&c.kind, ComponentKind::Module(s) if !s.occurrences().is_empty());
-        let name = if o.name.is_empty() { c.name.clone() } else { format!("{} ({})", o.name, c.name) };
-        if m.name([name.as_str()]) {
+        if m.name([o.name.as_str(), c.name.as_str()]) {
             let depth = if m.is_active() { 0 } else { prefix.len() };
-            out.push(Row { path: EntityPath::new(prefix.clone(), o.id), name, component: o.component, depth, folder });
+            let (own, def, auto) = (o.name.clone(), c.name.clone(), !c.named);
+            out.push(Row { path: EntityPath::new(prefix.clone(), o.id), own, def, auto, component: o.component, depth, folder });
         }
         prefix.push(o.id);
         if folder && (m.is_active() || unfolded.contains(prefix.as_slice())) {
@@ -231,7 +236,11 @@ impl ViewPicker {
                                         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
                                         ui.painter().image(texture, thumb, uv, egui::Color32::WHITE);
                                     }
-                                    ui.add(egui::Label::new(&row.name).selectable(false).truncate());
+                                    let v = ui.visuals();
+                                    let size = egui::TextStyle::Body.resolve(ui.style()).size;
+                                    let ink = NameInk { size, ink: v.text_color(), weak: v.weak_text_color() };
+                                    let name = occurrence_name::job(&row.own, &row.def, row.auto, ink);
+                                    ui.add(egui::Label::new(name).selectable(false).truncate());
                                     (row.folder && !searching && chevron.clicked(), ticked)
                                 });
                             crate::kit::handles::publish(|| format!("view_picker.row:{}", row.path.entity.0), response.rect);

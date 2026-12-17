@@ -1469,17 +1469,11 @@ fn drop_on_row(ui: &egui::Ui, response: &egui::Response, indent: f32, target: Dr
         ui.ctx().set_cursor_icon(egui::CursorIcon::NoDrop);
         return;
     };
-    let stroke = egui::Stroke::new(1.5, ui.visuals().selection.stroke.color);
-    let r = response.rect;
-    match mark {
-        Mark::Into => {
-            ui.painter().rect_stroke(r.shrink(1.0), 3.0, stroke, egui::StrokeKind::Inside);
-        }
-        Mark::Beside(above) => {
-            let y = if above { r.top() } else { r.bottom() };
-            ui.painter().hline(r.left() + indent..=r.right(), y, stroke);
-        }
-    }
+    let beside = match mark {
+        Mark::Into => None,
+        Mark::Beside(above) => Some(above),
+    };
+    crate::kit::widgets::drop_mark(ui, response.rect, beside, indent);
     ui.ctx().set_cursor_icon(if copy { egui::CursorIcon::Copy } else { egui::CursorIcon::Grabbing });
     // Taken as the type it is: egui's takes the payload whatever its type, and keeps it only
     // when it is the one asked.

@@ -236,3 +236,19 @@ pub(crate) fn start_rename(
     }
     renamed
 }
+
+/// Where what is dragged over a row would go, marked on it: into it (the row framed), or beside
+/// it in its level (a line above it, `true`, or under it, from `indent`). The 3D navigator's and
+/// the sheets' alike.
+pub(crate) fn drop_mark(ui: &egui::Ui, row: egui::Rect, beside: Option<bool>, indent: f32) {
+    let stroke = egui::Stroke::new(1.5, ui.visuals().selection.stroke.color);
+    match beside {
+        Some(above) => {
+            let y = if above { row.top() } else { row.bottom() };
+            ui.painter().hline(row.left() + indent..=row.right(), y, stroke);
+        }
+        None => {
+            ui.painter().rect_stroke(row.shrink(1.0), 3.0, stroke, egui::StrokeKind::Inside);
+        }
+    }
+}
