@@ -71,7 +71,6 @@ const CENTERED: &str = "centered";
 const MEASURE: &str = "measure";
 const OVERALL: &str = "overall";
 const OFFSET: &str = "offset";
-/// What the stretch changes (saved, without an open part: the open part has its own).
 
 /// How near a grip the cursor takes it (pixels): the active axis's, the others'.
 const GRIP_PX: f64 = 30.0;
