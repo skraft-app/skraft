@@ -216,20 +216,23 @@ impl Solid {
         })
     }
 
-    /// The volume of material it holds (mm³), to a millionth.
+    /// The volume of material it holds (mm³), to a millionth; measured once.
     pub fn volume(&self) -> Result<f64> {
-        guarded("volume", || {
-            let mut k = kernel();
-            let mut b = to_kernel(&mut k, &self.record, "volume")?;
-            solidcore::mass::integrator::properties::brep_volume_default(&k, &mut b, 1e-6).map_err(|e| kernel_err("volume", e))
+        measured(&self.measured.volume, || {
+            guarded("volume", || {
+                let mut k = kernel();
+                let mut b = to_kernel(&mut k, &self.record, "volume")?;
+                solidcore::mass::integrator::properties::brep_volume_default(&k, &mut b, 1e-6).map_err(|e| kernel_err("volume", e))
+            })
         })
     }
 
     /// The solid's exact bounding box, in its own coordinates (the extremes of its faces, not
     /// only of its vertices — a cylinder has a vertex per circle): SolidCore's tight box, its
-    /// loose one (which always holds the solid, larger once turned) should the tight one fail.
+    /// loose one (which always holds the solid, larger once turned) should the tight one fail;
+    /// measured once.
     pub fn bounds(&self) -> Result<(DVec3, DVec3)> {
-        self.box_of(true)
+        measured(&self.measured.bounds, || self.box_of(true))
     }
 
     /// SolidCore's loose box: it always holds the solid, up to a few times larger, for a
@@ -1139,6 +1142,16 @@ fn create(call: &'static str, f: impl FnOnce(&mut Kernel) -> solidcore::Result<s
     })
 }
 
+/// The measure kept in `kept`, else `measure`'s, kept when it succeeds (a failure is measured
+/// again next time).
+fn measured<T: Copy>(kept: &std::sync::OnceLock<T>, measure: impl FnOnce() -> Result<T>) -> Result<T> {
+    if let Some(v) = kept.get() {
+        return Ok(*v);
+    }
+    let v = measure()?;
+    Ok(*kept.get_or_init(|| v))
+}
+
 /// Runs `f`, turning a kernel panic into an error where unwinding is available.
 pub(crate) fn guarded<T>(call: &str, f: impl FnOnce() -> Result<T>) -> Result<T> {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(f)) {
@@ -1401,6 +1414,17 @@ mod tests {
         assert!(display.is_ok());
         assert_eq!(solid.pieces(), 1);
         assert!((solid.volume().unwrap() - 1900.0).abs() < 1e-6, "{:?}", solid.volume());
+    }
+
+    #[test]
+    fn a_solid_keeps_what_it_measured_once_unsaved() {
+        let solid = Solid::new_box(DVec3::ZERO, DVec3::new(10.0, 20.0, 30.0)).unwrap();
+        let copy = solid.clone();
+        assert!((solid.volume().unwrap() - 6000.0).abs() < 1e-6);
+        assert_eq!(solid.measured.volume.get(), Some(&solid.volume().unwrap()), "kept");
+        assert!(copy.measured.volume.get().is_none() && solid.bounds().is_ok());
+        assert_eq!(solid, copy, "the same record: equal");
+        assert_eq!(serde_json::to_string(&solid).unwrap(), serde_json::to_string(&copy).unwrap(), "never saved");
     }
 
     #[test]

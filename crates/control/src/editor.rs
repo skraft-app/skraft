@@ -1,8 +1,6 @@
 //! The methods an [`Editor`] answers alone (docs/control-protocol.md): the model and
 //! the active tool. The window answers them through here, and so will a headless session.
 
-use std::collections::HashMap;
-
 use glam::{DMat3, DVec2, DVec3};
 use serde_json::{Value, json};
 use skraft_model::{Asset, Id, Material, Operation, PlacedPart};
@@ -514,8 +512,7 @@ fn geometry(e: &Editor, p: &GeometryParams) -> Outcome {
         .into_iter()
         .filter(|pp| filter.as_ref().is_none_or(|ids| pp.path.occurrences.iter().chain([&pp.path.entity]).any(|i| ids.contains(i))))
         .collect();
-    let mut volumes = HashMap::new();
-    let parts: Vec<Value> = placed.iter().skip(p.offset).take(p.limit()).map(|pp| part(e, pp, p, &mut volumes)).collect();
+    let parts: Vec<Value> = placed.iter().skip(p.offset).take(p.limit()).map(|pp| part(e, pp, p)).collect();
     Ok(Answer::Json(json!({
         "revision": e.history().revision(),
         // The kernel is computing: what follows is the document before its result.
@@ -540,7 +537,7 @@ fn local_bounds(e: &Editor, pp: &PlacedPart) -> Option<((DVec3, DVec3), &'static
     pp.shape.vertex_bounds().map(|b| (b, "vertices"))
 }
 
-fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams, volumes: &mut HashMap<usize, Option<f64>>) -> Value {
+fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams) -> Value {
     let doc = e.document();
     let occurrence = doc.resolve(&pp.path).ok();
     let component = doc.component(pp.part).ok();
@@ -566,10 +563,9 @@ fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams, volumes: &mut HashMap<u
         // Length, width, thickness: the part's box along its red, green and blue axes.
         out["dims"] = json!(size.to_array());
     }
+    // Measured on this thread the first time, then kept with the solid (`Solid::volume`).
     if p.volume.unwrap_or(true) {
-        let key = std::sync::Arc::as_ptr(&pp.shape) as usize;
-        let volume = *volumes.entry(key).or_insert_with(|| volume(&pp.shape));
-        out["volume"] = json!(volume);
+        out["volume"] = json!(volume(&pp.shape));
     }
     if let Some(part) = part {
         out["bodies"] = Value::Array(

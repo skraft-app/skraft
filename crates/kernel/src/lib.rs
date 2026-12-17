@@ -237,16 +237,43 @@ impl Primitive {
 }
 
 /// An exact solid: a SolidCore B-rep record. Serialises as the record itself.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Solid {
     record: Record,
+    /// What the kernel measured on it, kept: the record never changes.
+    #[serde(skip)]
+    #[cfg_attr(not(feature = "engine"), allow(dead_code))]
+    measured: Measured,
+}
+
+/// A solid's measures, each taken once (engine): its volume, its exact box. **Why:** the
+/// control protocol's `model.geometry` asks them again at every call, on the thread that
+/// answers it (docs/control-protocol.md#methods).
+#[derive(Clone, Default)]
+#[cfg_attr(not(feature = "engine"), allow(dead_code))]
+struct Measured {
+    volume: std::sync::OnceLock<f64>,
+    bounds: std::sync::OnceLock<(DVec3, DVec3)>,
+}
+
+/// The record alone: what is measured on it follows from it.
+impl PartialEq for Solid {
+    fn eq(&self, other: &Self) -> bool {
+        self.record == other.record
+    }
+}
+
+impl std::fmt::Debug for Solid {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Solid").field("record", &self.record).finish()
+    }
 }
 
 impl Solid {
     /// Wraps a record (e.g. read from a file). It is validated when first used by the kernel.
     pub fn from_record(record: Record) -> Self {
-        Solid { record }
+        Solid { record, measured: Measured::default() }
     }
 
     /// A body with nothing in it: a stand-in while the kernel has not answered, or what is left
@@ -262,6 +289,7 @@ impl Solid {
                 edges: Vec::new(),
                 vertices: Vec::new(),
             },
+            measured: Measured::default(),
         }
     }
 

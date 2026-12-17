@@ -18,6 +18,9 @@ or the way an operation reaches it.
 - Benefits: nearly free undo snapshots, direct saving, no kernel state to maintain. Cost: one
   conversion per operation (a part's recipe: one per input and one at the end,
   [Machinings and the recipe](data-model.md#machinings-and-the-recipe)).
+- A solid's **volume and exact box**, once measured (`Solid::volume`, `Solid::bounds`), are
+  kept with it, never saved: its record does not change. **Why:** `model.geometry` asks them
+  at every call ([Volumes](../control-protocol.md#volumes)).
 - Every kernel runs with **all of SolidCore's opt-in fixes** of upstream SMLib defects
   (`UpstreamFixes::all()`, `engine::kernel()`; named once for the calls `solidcore-ops` makes,
   `session::set_fixes`), as SolidCraft runs them. **Why:** they are off by default (upstream's
