@@ -302,13 +302,8 @@ impl Document {
         let scope = solids::writing(self.source_solids(), self.saved.clone());
         let document = readable(&serde_json::to_vec_pretty(self).map_err(file_err)?);
         let entries = scope.finish();
-        let manifest = Manifest {
-            format: FORMAT.to_owned(),
-            version: VERSION,
-            revision: REVISION,
-            content,
-            generator: format!("Skraft {}", env!("CARGO_PKG_VERSION")),
-        };
+        let manifest =
+            Manifest { format: FORMAT.to_owned(), version: VERSION, revision: REVISION, content, generator: super::PROGRAM.to_owned() };
         let manifest = serde_json::to_vec_pretty(&manifest).map_err(file_err)?;
         let mut zip = zip::ZipWriter::new(Cursor::new(Vec::new()));
         let options = SimpleFileOptions::default().compression_method(zip::CompressionMethod::Deflated);

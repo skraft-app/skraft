@@ -203,7 +203,7 @@ impl Document {
                     products: g.products,
                     root,
                     file_name: format!("{name}.step"),
-                    program: format!("Skraft {}", env!("CARGO_PKG_VERSION")),
+                    program: super::PROGRAM.to_owned(),
                 }),
             },
             ExportFormat::Skp { release, facets } => {
@@ -228,7 +228,7 @@ impl Document {
                         format,
                         facets,
                         title: name.clone(),
-                        program: format!("Skraft {}", env!("CARGO_PKG_VERSION")),
+                        program: super::PROGRAM.to_owned(),
                     }),
                 }
             }
