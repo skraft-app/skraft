@@ -30,8 +30,7 @@ const RING_RADIUS: f32 = 7.0;
 /// it would hide the button.
 const BADGE_RADIUS: f32 = 11.0;
 const SMALL: f32 = 48.0;
-/// The images' density: pixels per point.
-pub const DENSITY: f32 = 2.0;
+pub use skraft_guide_files::DENSITY;
 
 /// A rectangle in points, window coordinates.
 #[derive(Clone, Copy, Debug, PartialEq)]

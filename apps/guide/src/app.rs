@@ -7,13 +7,12 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 use skraft_control::{Answer, Call, Outcome};
+use skraft_guide_files::CLIP_DENSITY;
 
 use crate::clip::{BUDGET, Frame, encode};
 use crate::frame::{Cursor, Rect, draw_cursor, framed};
 use crate::{Mark, Pointer, Target, UiShot};
 
-/// A clip's density, pixels per point: half the images', the clips staying light.
-const CLIP_DENSITY: f32 = 1.0;
 /// Room around a clip's `fit` (points): [`frame`]'s margin, the grips drawn past the box.
 const FIT_MARGIN: f32 = 10.0;
 

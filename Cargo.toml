@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/i18n", "crates/theme", "crates/kernel", "crates/model", "crates/render", "crates/tools", "crates/control", "apps/skraft", "apps/kernel-worker", "apps/packing-worker", "apps/import", "apps/skraft-mcp", "apps/guide", "apps/guide-site"]
+members = ["crates/i18n", "crates/theme", "crates/kernel", "crates/model", "crates/render", "crates/tools", "crates/control", "apps/skraft", "apps/kernel-worker", "apps/packing-worker", "apps/import", "apps/skraft-mcp", "apps/guide", "apps/guide-site", "crates/guide-files"]
 
 [workspace.package]
 version = "0.0.17"
@@ -21,6 +21,7 @@ skraft-tools = { path = "crates/tools" }
 skraft-control = { path = "crates/control" }
 skraft-mcp = { path = "apps/skraft-mcp" }
 skraft-guide = { path = "apps/guide" }
+skraft-guide-files = { path = "crates/guide-files" }
 skraft-theme = { path = "crates/theme" }
 
 # The cutting solvers (skraft-app/skraft-packing, GPL-3.0-or-later): a repository of their

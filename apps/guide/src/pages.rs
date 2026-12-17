@@ -33,22 +33,10 @@ pub fn quotes(language: &str) -> (char, char) {
     if language == "fr" { ('«', '»') } else { ('“', '”') }
 }
 
-/// The languages of the guide: French, then those translated (the folders of `guide/` but
-/// `images` and `scenarios`), sorted.
+/// The languages of the guide: French, then those translated, sorted; French alone when its
+/// folder cannot be read.
 pub fn languages() -> Vec<String> {
-    let mut found: Vec<String> = std::fs::read_dir(crate::guide_dir())
-        .map(|entries| {
-            entries
-                .filter_map(|e| e.ok())
-                .filter(|e| e.path().is_dir())
-                .filter_map(|e| e.file_name().to_str().map(str::to_string))
-                .filter(|n| !["fr", "images", "scenarios"].contains(&n.as_str()))
-                .collect()
-        })
-        .unwrap_or_default();
-    found.sort();
-    found.insert(0, "fr".into());
-    found
+    skraft_guide_files::languages(&crate::guide_dir()).unwrap_or_else(|_| vec!["fr".into()])
 }
 
 /// Whether the translations are held too (docs/guide.md#translations): `SKRAFT_GUIDE_STRICT`

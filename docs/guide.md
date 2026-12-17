@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [apps/guide/src/lib.rs, apps/guide/src/scenario.rs, apps/guide/src/app.rs, apps/guide/src/frame.rs, apps/guide/src/clip.rs, apps/guide/src/pages.rs, apps/guide/tests/guide/pages.rs, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/guide/src/segments.rs, apps/guide/tests/guide/translations.rs, .claude/skills/sk-translate-guide/SKILL.md, apps/guide-site/src/main.rs, scripts/build-web.sh, apps/skraft/src/app/command_run.rs, crates/i18n/src/lib.rs, apps/guide/src/main.rs, apps/guide/tests/guide/scenarios.rs, scripts/guide-shots.sh, apps/skraft/src/prefs.rs]
+code: [apps/guide/src/lib.rs, apps/guide/src/scenario.rs, apps/guide/src/app.rs, apps/guide/src/frame.rs, apps/guide/src/clip.rs, apps/guide/src/pages.rs, apps/guide/tests/guide/pages.rs, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/guide/src/segments.rs, apps/guide/tests/guide/translations.rs, .claude/skills/sk-translate-guide/SKILL.md, apps/guide-site/src/main.rs, scripts/build-web.sh, apps/skraft/src/app/command_run.rs, crates/i18n/src/lib.rs, apps/guide/src/main.rs, apps/guide/tests/guide/scenarios.rs, scripts/guide-shots.sh, apps/skraft/src/prefs.rs, crates/guide-files/src/lib.rs]
 ---
 
 # The user guide

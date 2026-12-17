@@ -3533,6 +3533,7 @@ dependencies = [
  "serde",
  "serde_json",
  "skraft-control",
+ "skraft-guide-files",
  "skraft-i18n",
  "skraft-kernel",
  "skraft-model",
@@ -3541,10 +3542,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "skraft-guide-files"
+version = "0.0.17"
+
+[[package]]
 name = "skraft-guide-site"
 version = "0.0.17"
 dependencies = [
  "pulldown-cmark",
+ "skraft-guide-files",
  "skraft-i18n",
 ]
 

@@ -23,6 +23,7 @@ skraft-model = { workspace = true, features = ["engine"] }
 skraft-kernel = { workspace = true, features = ["engine"] }
 skraft-tools.workspace = true
 skraft-i18n.workspace = true
+skraft-guide-files.workspace = true
 glam.workspace = true
 serde.workspace = true
 serde_json.workspace = true

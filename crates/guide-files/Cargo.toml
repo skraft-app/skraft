@@ -1,0 +1,11 @@
+[package]
+name = "skraft-guide-files"
+description = "Skraft: where the user guide's files are and how dense its images are, shared by its scenarios (apps/guide) and its site (apps/guide-site) without their dependencies (docs/guide.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# No doctests: a doc example is not run, the tests are in the code (docs/tests.md).
+doctest = false

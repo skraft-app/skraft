@@ -34,7 +34,8 @@ A simple, intuitive 3D modeller on real solids: exact B-reps computed by the Sol
 `crates/`: `kernel` (SolidCore, the B-rep record) → `model` (document, operations) and `render`
 (wgpu, no egui, no document) → `tools` (editor, tools and their kit `tools/kit/`, inferences; no
 GPU) → `apps/skraft`
-(egui app). Also `control` (control protocol), `i18n`, `theme`; `apps/kernel-worker` (the
+(egui app). Also `control` (control protocol), `i18n`, `theme`, `guide-files` (the guide's
+folder and images' densities, for `apps/guide` and `apps/guide-site`); `apps/kernel-worker` (the
 kernel in a web worker), `apps/packing-worker` (the cutting solvers in another), `apps/import` (a `.skp` or STEP file to a `.skraft` file),
 `apps/skraft-mcp` (MCP server over the control protocol, shipped as the app's `skraft --mcp`),
 `apps/guide` (the user guide's scenarios, [docs/guide.md](docs/guide.md)). The cutting solvers are a repository of their

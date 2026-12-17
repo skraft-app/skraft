@@ -9,10 +9,11 @@
 //! HTML comments. The pages' order and parts are the guide's contents (`guide/README.md`, its
 //! « Pages »): the contents page lists them by part, and a menu beside each page too.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::ExitCode;
 
 use pulldown_cmark::{CowStr, Event, HeadingLevel, Options, Parser, Tag, TagEnd, html};
+use skraft_guide_files::{CLIP_DENSITY, DENSITY, guide_dir};
 use skraft_i18n::t;
 
 fn main() -> ExitCode {
@@ -31,11 +32,6 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-/// The guide's folder, `guide/` at the repository's root.
-fn guide_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../guide")
 }
 
 /// The site's own words in one language, from its catalog.
@@ -85,16 +81,7 @@ fn of<'a>(all: &'a [(String, Words)], language: &str) -> &'a Words {
 
 /// The languages of the guide: French, then the others, sorted.
 fn languages(guide: &Path) -> Result<Vec<String>, String> {
-    let mut found: Vec<String> = std::fs::read_dir(guide)
-        .map_err(|e| format!("{}: {e}", guide.display()))?
-        .filter_map(|e| e.ok())
-        .filter(|e| e.path().is_dir())
-        .filter_map(|e| e.file_name().to_str().map(str::to_string))
-        .filter(|n| !["fr", "images", "scenarios"].contains(&n.as_str()))
-        .collect();
-    found.sort();
-    found.insert(0, "fr".into());
-    Ok(found)
+    skraft_guide_files::languages(guide).map_err(|e| format!("{}: {e}", guide.display()))
 }
 
 /// A part of the contents (`guide/README.md`, a `###` or `####` heading of its « Pages »): its
@@ -220,10 +207,10 @@ fn unbreakable(text: &str) -> String {
     out
 }
 
-/// The guide's images are made at 2 pixels per point (docs/guide.md#images): each `<img>` of
-/// `body` is given half its PNG's size, so that it shows at its points, sharp on a dense screen;
-/// a clip, an animated PNG, at 1 pixel per point (docs/guide.md#clips): its own size. `page_dir`:
-/// the folder its paths start from.
+/// The guide's images are made at [`DENSITY`] pixels per point (docs/guide.md#images): each
+/// `<img>` of `body` is given its PNG's size divided by it, so that it shows at its points, sharp
+/// on a dense screen; a clip, an animated PNG, at [`CLIP_DENSITY`] (docs/guide.md#clips).
+/// `page_dir`: the folder its paths start from.
 fn sized(body: &str, page_dir: &Path) -> String {
     let mut out = String::with_capacity(body.len());
     let mut rest = body;
@@ -233,7 +220,7 @@ fn sized(body: &str, page_dir: &Path) -> String {
         let src = &rest[start..start + len];
         out.push_str(&rest[..start + len + 1]);
         if let Some((w, h, animated)) = png_size(&page_dir.join(src)) {
-            let k = if animated { 1 } else { 2 };
+            let k = if animated { CLIP_DENSITY } else { DENSITY } as u32;
             out.push_str(&format!(" width=\"{}\" height=\"{}\"", w.div_ceil(k), h.div_ceil(k)));
         }
         rest = &rest[start + len + 1..];
