@@ -74,7 +74,8 @@ A JSON file of `scenarios/`, played from an empty document:
   how long its frame stays (s, 1/12 by default), on the clip its last frame's (1.5 s). The
   pointer is drawn where the last input put it, a ring around it on a click's frame, a disc
   under it while a `drag` holds the button, values typed (`vcb`) written beside it (`800 ↵`). `fit` (world points): the region cut down to their
-  box, the part rather than the empty view; set a closer camera before. Keep it short: 60 frames at most, 400 KB at
+  box, the part rather than the empty view; `camera` (`view.camera`'s params): the clip's own,
+  closer, the camera before it set again after. Keep it short: 60 frames at most, 400 KB at
   most (`guide-shots.sh` fails past it); its first frame is what a reader that does not
   animate shows, so start where the gesture starts. Shown on a page as an image.
 - `window: true` on a call: played against the app only, left out by the headless tests —

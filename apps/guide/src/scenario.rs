@@ -36,7 +36,8 @@ pub enum Step {
     /// calls played in order, a frame of the window's region `around` taken after each, the
     /// pointer drawn where the last input put it; its last frame held `hold` seconds. `fit`:
     /// world points, the region cut down to their box as the camera shows it, with a margin.
-    Clip { name: String, around: Vec<String>, fit: Vec<[f64; 3]>, frames: Vec<ClipFrame>, hold: f32 },
+    /// `camera`: `view.camera`'s params for the clip only, the camera before it set again after.
+    Clip { name: String, around: Vec<String>, fit: Vec<[f64; 3]>, camera: Option<Value>, frames: Vec<ClipFrame>, hold: f32 },
 }
 
 /// A call of a clip and the frame taken after it, held `hold` seconds.
@@ -169,6 +170,8 @@ struct RawStep {
     hold: Option<f32>,
     /// A clip's region cut down to these world points' box.
     fit: Option<Vec<[f64; 3]>>,
+    /// A clip's camera (`view.camera`'s params), the one before it set again after.
+    camera: Option<Value>,
     /// What the step is for, for whoever reads the file.
     #[allow(dead_code)]
     note: Option<String>,
@@ -223,7 +226,7 @@ impl Scenario {
                 if s.clip.is_some() {
                     return clip(s).map_err(|e| format!("step {}: {e}", i + 1));
                 }
-                if s.steps.is_some() || s.glide.is_some() || s.hold.is_some() || s.fit.is_some() {
+                if s.steps.is_some() || s.glide.is_some() || s.hold.is_some() || s.fit.is_some() || s.camera.is_some() {
                     return Err(format!("step {}: steps, glide, hold and fit are a clip's", i + 1));
                 }
                 let ui_fields = s.around.is_some() || !s.mark.is_empty() || !s.number.is_empty();
@@ -300,6 +303,7 @@ fn clip(s: RawStep) -> Result<Step, String> {
         let bad = step.shot.is_some()
             || step.clip.is_some()
             || step.fit.is_some()
+            || step.camera.is_some()
             || step.steps.is_some()
             || step.around.is_some()
             || step.window
@@ -336,7 +340,7 @@ fn clip(s: RawStep) -> Result<Step, String> {
     if !(hold > 0.0 && hold <= 10.0) {
         return Err("hold: more than 0 and at most 10 s".into());
     }
-    Ok(Step::Clip { name, around, fit: s.fit.unwrap_or_default(), frames, hold })
+    Ok(Step::Clip { name, around, fit: s.fit.unwrap_or_default(), camera: s.camera, frames, hold })
 }
 
 fn is_shot_name(name: &str) -> bool {
@@ -404,7 +408,16 @@ pub fn play(scenario: &Scenario, target: &mut dyn Target) -> Result<(), String> 
             Step::Call { language: Some(l), .. } if l != target.language() => {}
             Step::Call { method, params, expect, .. } => run(target, method, params, expect).map_err(at)?,
             Step::Shot { name, ui, pointer } => target.shot(name, ui.as_ref(), *pointer).map_err(at)?,
-            Step::Clip { name, around, fit, frames, hold } => {
+            Step::Clip { name, around, fit, camera, frames, hold } => {
+                // The clip's camera; the one before it kept, to be set again after.
+                let before = match camera {
+                    Some(params) => {
+                        let before = camera_params(target).map_err(at)?;
+                        run(target, "view.camera", params, &Map::new()).map_err(at)?;
+                        Some(before)
+                    }
+                    None => None,
+                };
                 let mut mark = Mark::default();
                 for (k, f) in frames.iter().enumerate() {
                     let at = |e: String| at(format!("frame {}: {e}", k + 1));
@@ -427,10 +440,32 @@ pub fn play(scenario: &Scenario, target: &mut dyn Target) -> Result<(), String> 
                     target.frame(around, fit, &mark, f.hold).map_err(at)?;
                 }
                 target.clip(name, *hold).map_err(at)?;
+                if let Some(before) = before {
+                    run(target, "view.camera", &before, &Map::new()).map_err(at)?;
+                }
             }
         }
     }
     Ok(())
+}
+
+/// The camera of `target` as `view.camera`'s params that set it again: its eye, target and
+/// projection.
+fn camera_params(target: &mut dyn Target) -> Result<Value, String> {
+    let call = Call::new("view.camera", Value::Null).from_client(Some("guide".into()));
+    let camera = match target.call(&call) {
+        Ok(Answer::Json(v)) => v,
+        Ok(Answer::Png(_)) => return Err("view.camera: an image, not JSON".into()),
+        Err(e) => return Err(format!("view.camera: {}", e.message())),
+    };
+    let projection = &camera["projection"];
+    let mut params = serde_json::json!({ "eye": camera["eye"], "target": camera["target"], "perspective": projection["perspective"] });
+    for key in ["height", "fov_deg"] {
+        if let Some(v) = projection.get(key) {
+            params[key] = v.clone();
+        }
+    }
+    Ok(params)
 }
 
 /// How long a clip shows values being typed before Enter applies them (s).

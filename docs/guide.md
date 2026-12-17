@@ -89,8 +89,10 @@ beside it, `800 ↵`, in the measurements' field's look (Plex Mono, ↵ from the
 frames after until the pointer moves again — the field itself is out of the region filmed.
 
 `fit` (world points) cuts the region down to their box as the camera shows it, with a margin,
-the same for all the frames: the part filmed, not the empty view around it. A scenario sets a
-closer camera for the clip, then the one of its next images again.
+the same for all the frames: the part filmed, not the empty view around it. `camera`
+(`view.camera`'s params) is the clip's own, closer to the gesture: the camera before it is read
+and set again after (its eye, target and projection), so that the scenario's next images stay
+as they were.
 
 The frames make one **animated PNG** (APNG) at `guide/images/<language>/<clip>.png`
 (`clip::encode`), shown by a page as any image, checked as a shot ([Checks](#checks)):
