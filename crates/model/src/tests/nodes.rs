@@ -768,3 +768,31 @@ fn a_node_given_other_edges_under_another_gives_it_its_result() {
     // Cube, one chamfer of 20 and one of 5: 8 faces.
     assert_eq!(p.shape().record().faces.len(), 8);
 }
+
+/// A round pasted into another document: grafted, its children get ids of their own, its names
+/// with them (docs/tools/copy-paste.md); changed there, it finds its edge again.
+#[test]
+fn a_node_pasted_into_another_document_keeps_its_names() {
+    let mut h = History::new(Document::new());
+    let (target, _, board, drill) = drilled_board(&mut h);
+    round_front(&mut h, &target, vec![board, drill], 3.0);
+    let fragment = std::sync::Arc::new(h.document().entities_fragment(&[], &[target.entity]).unwrap());
+    let mut other = History::new(Document::new());
+    // Ids drawn in the other document first: the fragment's are taken there.
+    for _ in 0..3 {
+        let root = other.document().root();
+        let p = Primitive::Box { origin: DVec3::new(0.0, 300.0, 0.0), size: DVec3::splat(10.0) };
+        other.apply(Operation::AddPrimitive { context: root, primitive: p, placement: DAffine3::IDENTITY, material: None }).unwrap();
+    }
+    let root = other.document().root();
+    let pasted = other.apply(Operation::Paste { context: root, fragment, transform: DAffine3::IDENTITY, reuse: false }).unwrap().created[0];
+    let at = EntityPath::root(pasted);
+    let (part, p, _) = other.document().resolve_part(&at).unwrap();
+    let node = p.bodies[0].id;
+    let def = p.def_of(&p.bodies[0]);
+    let children: Vec<u64> = def.children().iter().map(|c| c.id.0).collect();
+    assert!(def.op().unwrap().edges()[0].name.faces.iter().all(|f| children.contains(&f.path[0])), "its names follow its children");
+    let set = Operation::SetBlend { target: at, body: node, blend: Blend::Round, size: 4.0, picks: Vec::new(), scope: Scope::All };
+    other.apply(set).unwrap();
+    assert_eq!(other.document().part(part).unwrap().refusal_of(node), None);
+}

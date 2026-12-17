@@ -718,6 +718,13 @@ pub(crate) fn relocate(composition: &mut crate::BodyComposition, prefix: &[Id], 
     composition.faces.iter_mut().flatten().for_each(&mut follow);
 }
 
+/// [`relocate`] for the names `names` (a shape's, each face's tags): their paths moved by `moves`.
+pub(crate) fn relocate_names(names: &mut skraft_kernel::names::FaceMap, moves: &[(Vec<Id>, Vec<Id>)]) {
+    let moves: Vec<(Vec<u64>, Vec<u64>)> =
+        moves.iter().map(|(old, new)| (old.iter().map(|i| i.0).collect(), new.iter().map(|i| i.0).collect())).collect();
+    names.iter_mut().flatten().for_each(|t| relocate_tag(t, &[], &moves));
+}
+
 /// [`relocate`] for one tag: its path, and for a face a node on the way made (a round's, a
 /// corner's), the tags it is named by — relative to that node, `prefix` from it down.
 fn relocate_tag(t: &mut skraft_kernel::names::FaceTag, prefix: &[u64], moves: &[(Vec<u64>, Vec<u64>)]) {
