@@ -37,7 +37,11 @@ pub(crate) struct MenuEntry {
     /// Its label laid out already (a name in two inks), in place of `label`.
     job: Option<egui::text::LayoutJob>,
     icon: Option<egui::ImageSource<'static>>,
+    /// What it is for: a second line under its label, smaller and weak.
+    about: Option<String>,
     shortcut: Option<String>,
+    /// Lit as the one shown (the workspace open).
+    selected: bool,
     enabled: bool,
     handle: Option<String>,
     tip: Option<String>,
@@ -47,7 +51,18 @@ pub(crate) struct MenuEntry {
 
 impl MenuEntry {
     pub(crate) fn new(label: impl Into<String>) -> Self {
-        MenuEntry { label: label.into(), job: None, icon: None, shortcut: None, enabled: true, handle: None, tip: None, off_tip: None }
+        MenuEntry {
+            label: label.into(),
+            job: None,
+            icon: None,
+            about: None,
+            shortcut: None,
+            selected: false,
+            enabled: true,
+            handle: None,
+            tip: None,
+            off_tip: None,
+        }
     }
 
     /// Disabled when there is a reason, said beside it (« Dégrouper » refused by the model).
@@ -71,6 +86,19 @@ impl MenuEntry {
     /// An icon before its label (the view bar's views, as the ▾ menu's rows).
     pub(crate) fn icon(mut self, icon: egui::ImageSource<'static>) -> Self {
         self.icon = Some(icon);
+        self
+    }
+
+    /// What it is for, a second line under its label, smaller and weak; its icon as high as
+    /// both (the workspaces' menu).
+    pub(crate) fn about(mut self, about: impl Into<String>) -> Self {
+        self.about = Some(about.into());
+        self
+    }
+
+    /// Lit as the one shown among its menu's (the workspace open).
+    pub(crate) fn selected(mut self, selected: bool) -> Self {
+        self.selected = selected;
         self
     }
 
@@ -98,8 +126,14 @@ impl MenuEntry {
 
     /// Laid out in the menu `ui`: its response (hovered, clicked).
     pub(crate) fn response(self, ui: &mut egui::Ui) -> egui::Response {
-        let image = |icon| egui::Image::new(icon).fit_to_exact_size(egui::Vec2::splat(16.0)).tint(ui.visuals().text_color());
-        let mut button = match (self.job, self.icon) {
+        let side = if self.about.is_some() { ABOUT_ICON } else { ICON };
+        let image = |icon| egui::Image::new(icon).fit_to_exact_size(egui::Vec2::splat(side)).tint(ui.visuals().text_color());
+        let job = match (self.job, &self.about) {
+            (Some(job), _) => Some(job),
+            (None, Some(about)) => Some(about_job(ui, &self.label, about)),
+            (None, None) => None,
+        };
+        let mut button = match (job, self.icon) {
             (Some(job), Some(icon)) => egui::Button::new((image(icon), job)),
             (Some(job), None) => egui::Button::new(job),
             (None, Some(icon)) => egui::Button::new((image(icon), self.label)),
@@ -108,7 +142,10 @@ impl MenuEntry {
         if let Some(s) = self.shortcut {
             button = button.shortcut_text(s);
         }
-        let r = ui.add_enabled(self.enabled, button);
+        if self.about.is_some() {
+            button = button.min_size(egui::vec2(0.0, ABOUT_HEIGHT));
+        }
+        let r = ui.add_enabled(self.enabled, button.selected(self.selected));
         if let Some(handle) = self.handle {
             crate::kit::handles::publish_enabled(|| handle, r.rect, self.enabled);
         }
@@ -121,6 +158,23 @@ impl MenuEntry {
             None => r,
         }
     }
+}
+
+/// The side of a menu entry's icon; of one with a second line ([`MenuEntry::about`]).
+const ICON: f32 = 16.0;
+const ABOUT_ICON: f32 = 22.0;
+/// The least height of an entry with a second line: room around its two lines, the rows apart.
+const ABOUT_HEIGHT: f32 = 40.0;
+
+/// A label over what it is for, smaller and weak ([`MenuEntry::about`]).
+fn about_job(ui: &egui::Ui, label: &str, about: &str) -> egui::text::LayoutJob {
+    let body = egui::TextStyle::Body.resolve(ui.style());
+    let small = egui::FontId::proportional(body.size - 2.0);
+    let mut job = egui::text::LayoutJob::default();
+    job.append(label, 0.0, egui::TextFormat::simple(body.clone(), ui.visuals().text_color()));
+    job.append("\n", 0.0, egui::TextFormat::simple(body, ui.visuals().text_color()));
+    job.append(about, 0.0, egui::TextFormat::simple(small, ui.visuals().weak_text_color()));
+    job
 }
 
 /// A menu at a point of the view rather than under a button (OCL's tree drop-up, a body

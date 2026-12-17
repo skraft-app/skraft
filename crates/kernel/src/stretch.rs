@@ -173,6 +173,20 @@ impl Stretch {
         [s.axis.x, s.axis.y, s.axis.z].into_iter().chain(s.cuts.iter().copied()).chain(s.moves.iter().copied()).map(round).collect()
     }
 
+    /// What this stretch does to a solid spanning `lo..=hi` along the axis: its cutters there
+    /// only, turned the canonical way ([`Stretch::canonical`]), its moves less the first
+    /// section's; and that move, along the axis returned. Two solids it reaches alike up to a
+    /// shift — wherever along the axis, whichever way they point — have one reach
+    /// (docs/model/twins.md).
+    pub fn reach(&self, lo: f64, hi: f64) -> (Stretch, f64) {
+        let a = self.cuts.iter().take_while(|&&c| c < lo - EPS).count();
+        let b = self.cuts.iter().take_while(|&&c| c <= hi + EPS).count();
+        let s = Stretch { axis: self.axis, cuts: self.cuts[a..b].to_vec(), moves: self.moves[a..=b].to_vec() }.canonical();
+        let base = s.moves[0];
+        let moves = s.moves.iter().map(|m| m - base).collect();
+        (Stretch { moves, ..s }, base)
+    }
+
     /// The section of a position along the axis: one on a cutter is in the section below it.
     pub fn section(&self, x: f64) -> usize {
         self.cuts.iter().take_while(|&&c| x > c + EPS).count()

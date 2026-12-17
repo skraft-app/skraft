@@ -25,14 +25,15 @@ crate's inside), its tests through the public API in its `tests/` folder, one bi
   |---|---|---|
   | `docs/`, `.claude/`, `.github/`, `scripts/`, `*.md` at the root, only | nothing | 0 s |
   | `guide/` too | the guide's tests (its binary, `guide_coverage`), the translations left to lag | 5 to 10 s |
-  | anything else | `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the whole suite | 15 s to 2 min, the build's |
+  | anything else | `cargo fmt --all -- --check`, `cargo clippy --workspace --all-targets -- -D warnings`, the whole suite, the web's crates for wasm | 15 s to 2 min, the build's |
 
   A clean tree checked is noted in the repository's git folder (`skraft-checked`, shared by the
   worktrees) and not checked again: the `merge --no-ff` of a branch checked lands the same
-  tree. `--full` runs everything whatever the diff; `--release`, before a version's tag, holds
-  the guide's translations too ([User guide](guide.md#translations)) and checks that the web's
-  crates (`skraft`, `skraft-kernel-worker`, `skraft-packing-worker`) compile for wasm, since the tag publishes the web
-  app: code gated on the target escapes every other check.
+  tree. The web's crates (`skraft`, `skraft-kernel-worker`, `skraft-packing-worker`) are
+  checked for wasm with any code: code gated on the target escapes every other check, and
+  `main`'s web build once broke unseen. `--full` runs everything whatever the diff;
+  `--release`, before a version's tag, holds the guide's translations too
+  ([User guide](guide.md#translations)).
 
   The merge's tree is checked where the build cache is warm: the main worktree when it is on
   `main`, else a worktree on `main` made with the cache (`scripts/new-worktree.sh merge-main

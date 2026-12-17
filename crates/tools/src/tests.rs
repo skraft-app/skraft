@@ -10281,6 +10281,51 @@ fn enter_given_with_a_value_waits_for_its_preview() {
 /// A taper node opened, its faces all let go (with its fixed face): ✓ is offered, and takes the
 /// node away, as a round's (docs/tools/taper.md#editing-a-node).
 #[test]
+fn an_angle_typed_before_a_taper_node_s_result_comes_is_kept() {
+    let angle = |e: &Editor| match e.tool_options().into_iter().find(|o| o.key == "angle").unwrap().value {
+        crate::tools::OptionValue::Angle(a) => a,
+        v => panic!("{v:?}"),
+    };
+    let (mut e, k) = deferred_editor(Document::new());
+    let settle = |e: &mut Editor| {
+        for _ in 0..100 {
+            k.run_all();
+            e.poll();
+            if !e.busy() && !e.meshing() && e.blend_job.is_none() && k.queued() == 0 {
+                return;
+            }
+        }
+        panic!("never settled: {}", e.status());
+    };
+    let a = add_cube(&mut e, &k);
+    settle(&mut e);
+    let path = EntityPath::root(a);
+    e.select(Vec::new());
+    e.set_tool(ToolKind::Taper);
+    let top = px(&e, DVec3::new(50.0, 50.0, 100.0));
+    e.input(ToolInput::Hover { px: top });
+    e.input(ToolInput::Click { px: top, mods: Modifiers::default() });
+    e.input(ToolInput::DoubleClick { px: top, mods: Modifiers::default() });
+    settle(&mut e);
+    key(&mut e, Key::Enter);
+    settle(&mut e);
+    let made = angle(&e);
+    e.set_tool(ToolKind::Select);
+    e.enter(a);
+    let (_, part, _) = e.document().resolve_part(&path).unwrap();
+    let node = part.bodies.iter().find(|b| part.def_of(b).op().is_some()).expect("a taper node").id;
+    // Opened, its children's result not come yet: an angle typed meanwhile, as a round's size,
+    // is the user's, not put back by the node's when the result comes.
+    e.edit_blend(node);
+    assert_eq!(e.tool_kind(), ToolKind::Taper);
+    assert!(k.queued() > 0, "its children's result asked");
+    e.set_tool_option("angle", crate::tools::OptionValue::Angle(made + 2.0));
+    settle(&mut e);
+    e.input(ToolInput::Hover { px: top });
+    assert_eq!(angle(&e), made + 2.0);
+}
+
+#[test]
 fn letting_go_of_a_taper_node_s_faces_undoes_it() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 60.0, 0.0), "40");

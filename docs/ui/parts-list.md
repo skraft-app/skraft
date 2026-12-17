@@ -156,7 +156,8 @@ settings (`skraft_model::cutting::CuttingSettings`: spacing, margin, stages, fir
 to keep, the formats offered and their quantities, the offcuts on the shelf, and how the diagram is
 drawn: its origin, its first cuts lit; by default a
 spacing of 3.2, a margin of 10, three stages, every offcut kept) are kept per group in the document
-(`Document::cutting`, `Operation::SetCutting`), and go with their material when it is deleted.
+(`Document::cutting`, `Operation::SetCutting`), its dimension matched at the document's precision
+as the group's is (whichever of its parts gives it), and go with their material when it is deleted.
 `cutting::instance` builds the solver's instance of a group: its rows at their cutting
 dimensions in tenths of a millimetre, turned only when the material has no direction; the
 material's formats (a sheet's) or lengths (a profile's) as the settings offer them, each at its

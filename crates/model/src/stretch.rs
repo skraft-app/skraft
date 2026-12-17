@@ -681,7 +681,17 @@ pub struct DefChange {
     pub def: Id,
     pub local: Stretch,
     pub bodies: Vec<Id>,
+    /// Of its bodies, those the change also shifts along its axis: their new placements
+    /// ([`Stretch::reach`]).
+    pub placed: Vec<(Id, DAffine3)>,
     pub in_place: bool,
+}
+
+impl DefChange {
+    /// The placement of the body `b` once changed: shifted or as it is.
+    pub fn placement_of(&self, b: &crate::Body) -> DAffine3 {
+        self.placed.iter().find(|(id, _)| *id == b.id).map_or(b.placement, |(_, t)| *t)
+    }
 }
 
 impl crate::Part {
@@ -752,21 +762,33 @@ pub(crate) fn bodies_stretch(defs: &[crate::BodyDef], bodies: &[crate::Body], id
         }
         let local = stretch.in_frame(&b.placement);
         let Some(solid) = solid_of(b) else { continue };
-        match local.extent(&solid).map_or(Some(0.0), |(lo, hi)| local.rigid_move(lo, hi)) {
-            Some(d) => {
-                out.moved.push((b.id, DAffine3::from_translation(stretch.axis() * d) * b.placement));
-                kept.insert(b.def);
+        let extent = local.extent(&solid);
+        if let Some(d) = extent.map_or(Some(0.0), |(lo, hi)| local.rigid_move(lo, hi)) {
+            out.moved.push((b.id, DAffine3::from_translation(stretch.axis() * d) * b.placement));
+            kept.insert(b.def);
+            continue;
+        }
+        let Some((lo, hi)) = extent else { continue };
+        // What the stretch does to it, up to a shift and to the way the axis points: a copy
+        // turned half round, or further along the axis widened alike by a cutter of its own,
+        // takes the same change, shifted (docs/model/twins.md).
+        let (reach, shift) = local.reach(lo, hi);
+        let placed = (shift != 0.0).then(|| (b.id, b.placement * DAffine3::from_translation(reach.axis() * shift)));
+        let k = reach.key();
+        match out.changes.iter().zip(&keys).position(|(c, ck)| c.def == b.def && *ck == k) {
+            Some(i) => {
+                out.changes[i].bodies.push(b.id);
+                out.changes[i].placed.extend(placed);
             }
             None => {
-                // Alike up to the way the axis points: a body turned half round takes the change too.
-                let k = local.key();
-                match out.changes.iter().zip(&keys).position(|(c, ck)| c.def == b.def && *ck == k) {
-                    Some(i) => out.changes[i].bodies.push(b.id),
-                    None => {
-                        out.changes.push(DefChange { def: b.def, local, bodies: vec![b.id], in_place: false });
-                        keys.push(k);
-                    }
-                }
+                out.changes.push(DefChange {
+                    def: b.def,
+                    local: reach,
+                    bodies: vec![b.id],
+                    placed: placed.into_iter().collect(),
+                    in_place: false,
+                });
+                keys.push(k);
             }
         }
     }

@@ -2899,6 +2899,7 @@ gallery:
     cancel: "Annuler"
     menu: "Menu"
     item: "Élément"
+    item_about: "Ce à quoi il sert"
     one: "Un"
     two: "Deux"
     three: "Trois"

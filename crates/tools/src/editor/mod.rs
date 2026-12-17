@@ -1909,7 +1909,7 @@ impl Editor {
                     meshes.push(crate::scene::DefinitionMesh { definition: key, revision: self.preview_revision, parts, faces });
                     for id in part.shown_by(c, &plan) {
                         if let Some(b) = part.body(id) {
-                            body_swaps.insert(id, (key, b.placement));
+                            body_swaps.insert(id, (key, c.placement_of(b)));
                         }
                     }
                 }
