@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 use skraft_control::{Answer, Call, Outcome};
 
 use crate::clip::{BUDGET, Frame, encode};
-use crate::frame::{Rect, framed};
+use crate::frame::{Cursor, Rect, draw_cursor, framed};
 use crate::{Mark, Pointer, Target, UiShot};
 
 /// A clip's density, pixels per point: half the images', the clips staying light.
@@ -55,8 +55,8 @@ impl App {
     }
 
     /// The image `ui` asks for: the window framed on its region ([`framed`]), at `density`, the
-    /// pointer drawn at `pointer`, the handle `fit` standing for the rect `fit`.
-    fn ui_image(&self, ui: &UiShot, density: f32, mark: Option<&Mark>, fit: Option<Rect>) -> Result<image::RgbaImage, String> {
+    /// handle `fit` standing for the rect `fit`; and that region, in the window's points.
+    fn ui_image(&self, ui: &UiShot, density: f32, fit: Option<Rect>) -> Result<(image::RgbaImage, Rect), String> {
         // The handles of the last whole frame, then the window as it is drawn.
         let listed = self.json("ui.handles", json!({}))?;
         let ppp = listed["pixels_per_point"].as_f64().unwrap_or(1.0) as f32;
@@ -77,28 +77,6 @@ impl App {
             }
             false => None,
         };
-        // The pointer in the window's points: the viewport's pixel, from its top left corner.
-        let cursor = match mark.and_then(|m| m.pointer.as_ref().map(|p| (p, m))) {
-            None => None,
-            Some((p, mark)) => {
-                let viewport = handles.iter().find(|h| h["name"] == "viewport").ok_or("no viewport drawn")?;
-                let origin = [viewport["min"][0].as_f64().unwrap_or(0.0), viewport["min"][1].as_f64().unwrap_or(0.0)];
-                let px = match p {
-                    Pointer::Px(px) => Some(*px),
-                    Pointer::At(at, offset) => {
-                        let projected = self.json("view.project", json!({ "points": [at] }))?;
-                        serde_json::from_value::<[f64; 2]>(projected["points"][0]["px"].clone())
-                            .ok()
-                            .map(|px| [px[0] + offset[0], px[1] + offset[1]])
-                    }
-                };
-                px.map(|px| crate::frame::Cursor {
-                    at: [(px[0] + origin[0]) as f32, (px[1] + origin[1]) as f32],
-                    press: mark.press,
-                    typed: mark.typed.clone(),
-                })
-            }
-        };
         let window = self.png("ui.screenshot", Value::Null)?;
         let find = |name: &str| {
             if name == "view" {
@@ -111,15 +89,33 @@ impl App {
             let at = |k: &str, i: usize| h[k][i].as_f64().map(|v| v as f32);
             Some(Rect { min: [at("min", 0)?, at("min", 1)?], max: [at("max", 0)?, at("max", 1)?] })
         };
-        framed(&window, ppp, ui, find, density, cursor)
+        framed(&window, ppp, ui, find, density)
+    }
+
+    /// Where `pointer` is in the window's points: its viewport pixel from the viewport's top left
+    /// corner; none behind the eye.
+    fn pointer_at(&self, pointer: &Pointer) -> Result<Option<[f32; 2]>, String> {
+        let listed = self.json("ui.handles", json!({ "prefix": "viewport" }))?;
+        let viewport = listed["handles"].as_array().and_then(|h| h.iter().find(|h| h["name"] == "viewport")).ok_or("no viewport drawn")?;
+        let origin = [viewport["min"][0].as_f64().unwrap_or(0.0), viewport["min"][1].as_f64().unwrap_or(0.0)];
+        let px = match pointer {
+            Pointer::Px(px) => Some(*px),
+            Pointer::At(at, offset) => {
+                let projected = self.json("view.project", json!({ "points": [at] }))?;
+                serde_json::from_value::<[f64; 2]>(projected["points"][0]["px"].clone())
+                    .ok()
+                    .map(|px| [px[0] + offset[0], px[1] + offset[1]])
+            }
+        };
+        Ok(px.map(|px| [(px[0] + origin[0]) as f32, (px[1] + origin[1]) as f32]))
     }
 
     /// [`Self::ui_image`], tried again 2 s at most while a handle is not drawn: a region being laid
     /// out again (the ribbon after a change of tool) may lack it for a frame or two.
-    fn ui_image_retried(&self, ui: &UiShot, density: f32, mark: Option<&Mark>, fit: Option<Rect>) -> Result<image::RgbaImage, String> {
+    fn ui_image_retried(&self, ui: &UiShot, density: f32, fit: Option<Rect>) -> Result<(image::RgbaImage, Rect), String> {
         let mut tries = 0;
         loop {
-            match self.ui_image(ui, density, mark, fit) {
+            match self.ui_image(ui, density, fit) {
                 Err(e) if e.starts_with("no handle") && tries < 10 => {
                     tries += 1;
                     std::thread::sleep(Duration::from_millis(200));
@@ -237,7 +233,7 @@ impl Target for App {
                 self.png("app.screenshot", json!({ "size": SHOT_SIZE }))?
             }
             Some(ui) => {
-                let image = self.ui_image_retried(ui, crate::frame::DENSITY, None, None)?;
+                let (image, _) = self.ui_image_retried(ui, crate::frame::DENSITY, None)?;
                 let mut bytes = Vec::new();
                 image.write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).map_err(|e| e.to_string())?;
                 bytes
@@ -248,7 +244,7 @@ impl Target for App {
         std::fs::write(&path, png).map_err(|e| format!("{}: {e}", path.display()))
     }
 
-    fn frame(&mut self, around: &[String], fit: &[[f64; 3]], mark: &Mark, hold: f32) -> Result<(), String> {
+    fn frame(&mut self, around: &[String], fit: &[[f64; 3]], marks: &[(Mark, f32)]) -> Result<(), String> {
         self.json("app.wait", json!({ "idle": true }))?;
         // The view drawn again with the last input: a few frames.
         std::thread::sleep(Duration::from_millis(150));
@@ -259,8 +255,27 @@ impl Target for App {
         if self.fit.is_some() {
             ui.around = vec!["fit".into()];
         }
-        let image = self.ui_image_retried(&ui, CLIP_DENSITY, Some(mark), self.fit)?;
-        self.frames.push(Frame { image, hold });
+        // One capture, a frame per mark drawn over it: what the hand does while the window stays.
+        let (image, region) = self.ui_image_retried(&ui, CLIP_DENSITY, self.fit)?;
+        let mut known: Vec<(Pointer, Option<[f32; 2]>)> = Vec::new();
+        for (mark, hold) in marks {
+            let mut image = image.clone();
+            if let Some(pointer) = &mark.pointer {
+                let at = match known.iter().find(|(p, _)| p == pointer) {
+                    Some((_, at)) => *at,
+                    None => {
+                        let at = self.pointer_at(pointer)?;
+                        known.push((pointer.clone(), at));
+                        at
+                    }
+                };
+                if let Some(at) = at {
+                    let cursor = Cursor { at, down: mark.down, release: mark.release, keys: mark.keys.clone() };
+                    draw_cursor(&mut image, region, CLIP_DENSITY, &cursor)?;
+                }
+            }
+            self.frames.push(Frame { image, hold: *hold });
+        }
         Ok(())
     }
 

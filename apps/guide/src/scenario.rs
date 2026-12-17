@@ -64,19 +64,23 @@ pub enum Pointer {
     Px([f64; 2]),
 }
 
-/// What a clip's frame shows over the window: the pointer, what its button does, what is typed.
+/// What a clip's frame shows over the window, as a screen recording shows the hand: the pointer,
+/// its button, the keys typed.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Mark {
     /// Where the pointer is drawn; not before the clip's first pointer input.
     pub pointer: Option<Pointer>,
-    pub press: Press,
-    /// What was typed (`800 ↵`), written beside the pointer: the measurements' field is out of
-    /// the region filmed.
-    pub typed: Option<String>,
+    /// How far its button is down, 0 to 1: the pointer sinks a little, a dark halo grows under it.
+    pub down: f32,
+    /// The button released: how far its halo has widened and faded, 0 to 1.
+    pub release: Option<f32>,
+    /// The keys typed so far (`80`), on a key cap under the pointer: the measurements' field is
+    /// out of the region filmed.
+    pub keys: Option<String>,
 }
 
-/// What the button does in a clip's frame, marked on the pointer: a click (a ring around its tip)
-/// is told apart from a drag (a disc under it, the button held).
+/// What the button does in a call of a clip: a click (pressed, then released: the halo widens and
+/// fades) is told apart from a drag (the halo stays while the button is held).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Press {
     #[default]
@@ -353,9 +357,9 @@ pub trait Target {
     /// Takes the image `name`: the view as it is, or with `ui` the window's region; `pointer`:
     /// the pointer left where it is.
     fn shot(&mut self, name: &str, ui: Option<&UiShot>, pointer: bool) -> Result<(), String>;
-    /// Takes a clip's frame: the window's region `around`, cut down to the box of `fit` (world
-    /// points) when given, `mark` drawn over it, held `hold` seconds.
-    fn frame(&mut self, _around: &[String], _fit: &[[f64; 3]], _mark: &Mark, _hold: f32) -> Result<(), String> {
+    /// Takes a clip's frames of the window as it is: its region `around`, cut down to the box of
+    /// `fit` (world points) when given, one frame per mark drawn over it, held its seconds.
+    fn frame(&mut self, _around: &[String], _fit: &[[f64; 3]], _marks: &[(Mark, f32)]) -> Result<(), String> {
         Ok(())
     }
     /// Writes the clip `name` of the frames taken since the last one, its last frame held `hold`
@@ -382,8 +386,8 @@ impl<T: Target + ?Sized> Target for &mut T {
         (**self).shot(name, ui, pointer)
     }
 
-    fn frame(&mut self, around: &[String], fit: &[[f64; 3]], mark: &Mark, hold: f32) -> Result<(), String> {
-        (**self).frame(around, fit, mark, hold)
+    fn frame(&mut self, around: &[String], fit: &[[f64; 3]], marks: &[(Mark, f32)]) -> Result<(), String> {
+        (**self).frame(around, fit, marks)
     }
 
     fn clip(&mut self, name: &str, hold: f32) -> Result<(), String> {
@@ -418,26 +422,31 @@ pub fn play(scenario: &Scenario, target: &mut dyn Target) -> Result<(), String> 
                     }
                     None => None,
                 };
-                let mut mark = Mark::default();
+                let mut pointer: Option<Pointer> = None;
                 for (k, f) in frames.iter().enumerate() {
                     let at = |e: String| at(format!("frame {}: {e}", k + 1));
                     let input = f.method == "tool.input";
                     let typed = if input { typed(&f.params) } else { None };
-                    // Values typed: a frame of them being typed, before Enter applies them.
-                    if let Some(text) = &typed {
-                        mark.press = Press::None;
-                        mark.typed = Some(format!("{text} ↵"));
-                        target.frame(around, fit, &mark, TYPING).map_err(at)?;
+                    let press = if input { Press::last_of(&f.params) } else { Press::None };
+                    let next = if input { Pointer::last_of(&f.params).or(pointer.clone()) } else { pointer.clone() };
+                    // What the hand does before the app answers: the keys typed one by one (Enter, the
+                    // call, takes them away), the button going down.
+                    let before = match (&typed, press) {
+                        (Some(text), _) => typing(pointer.clone(), text),
+                        (None, Press::Click) => pressing(next.clone()),
+                        _ => Vec::new(),
+                    };
+                    if !before.is_empty() {
+                        target.frame(around, fit, &before).map_err(at)?;
                     }
                     run(target, &f.method, &f.params, &f.expect).map_err(at)?;
-                    if input {
-                        mark.pointer = Pointer::last_of(&f.params).or(mark.pointer.take());
-                        mark.press = Press::last_of(&f.params);
-                        if typed.is_none() {
-                            mark.typed = None;
-                        }
-                    }
-                    target.frame(around, fit, &mark, f.hold).map_err(at)?;
+                    pointer = next;
+                    let after = match press {
+                        Press::Click => releasing(pointer.clone(), f.hold),
+                        Press::Held => vec![(Mark { pointer: pointer.clone(), down: 1.0, ..Mark::default() }, f.hold)],
+                        Press::None => vec![(Mark { pointer: pointer.clone(), ..Mark::default() }, f.hold)],
+                    };
+                    target.frame(around, fit, &after).map_err(at)?;
                 }
                 target.clip(name, *hold).map_err(at)?;
                 if let Some(before) = before {
@@ -468,8 +477,44 @@ fn camera_params(target: &mut dyn Target) -> Result<Value, String> {
     Ok(params)
 }
 
-/// How long a clip shows values being typed before Enter applies them (s).
-pub const TYPING: f32 = 0.8;
+/// A click in a clip: the button going down, its frames' `down` and seconds.
+const PRESS: [(f32, f32); 2] = [(0.5, 0.05), (1.0, 0.12)];
+/// Then released: its halo widening and fading, its frames' progress and seconds.
+const RELEASE: [(f32, f32); 3] = [(0.33, 0.05), (0.66, 0.05), (1.0, 0.05)];
+/// Typing, as a hand types: the characters of a number one after the other, a pause between two
+/// values (`;`), the last held before Enter (s).
+const KEY_NEXT: f32 = 0.18;
+const KEY_PAUSE: f32 = 0.45;
+const KEY_LAST: f32 = 0.6;
+
+/// The frames of the button going down at `pointer`, before the click is given.
+fn pressing(pointer: Option<Pointer>) -> Vec<(Mark, f32)> {
+    PRESS.iter().map(|&(down, s)| (Mark { pointer: pointer.clone(), down, ..Mark::default() }, s)).collect()
+}
+
+/// The frames of the button released, the click given, the last one held the rest of `hold`.
+fn releasing(pointer: Option<Pointer>, hold: f32) -> Vec<(Mark, f32)> {
+    let mut marks: Vec<(Mark, f32)> =
+        RELEASE.iter().map(|&(r, s)| (Mark { pointer: pointer.clone(), release: Some(r), ..Mark::default() }, s)).collect();
+    let spent: f32 = RELEASE.iter().map(|r| r.1).sum();
+    marks.push((Mark { pointer, ..Mark::default() }, (hold - spent).max(FRAME)));
+    marks
+}
+
+/// The frames of `text` typed key by key at `pointer`, before Enter.
+fn typing(pointer: Option<Pointer>, text: &str) -> Vec<(Mark, f32)> {
+    let chars: Vec<char> = text.chars().collect();
+    (1..=chars.len())
+        .map(|n| {
+            let hold = match chars.get(n) {
+                None => KEY_LAST,
+                Some(&next) if next == ';' || chars[n - 1] == ';' => KEY_PAUSE,
+                Some(_) => KEY_NEXT,
+            };
+            (Mark { pointer: pointer.clone(), keys: Some(chars[..n].iter().collect()), ..Mark::default() }, hold)
+        })
+        .collect()
+}
 
 /// What a `tool.input` call's `params` type, when they only type values (`vcb`): their texts,
 /// `;` between them as in the measurements' field.
@@ -606,6 +651,12 @@ mod tests {
         assert_eq!(Press::last_of(&frames[0].params), Press::Click);
         assert_eq!(Press::last_of(&frames[1].params), Press::None);
         assert_eq!(typed(&json!({ "inputs": [{ "vcb": "800" }] })).as_deref(), Some("800"));
+        let keys = typing(None, "60;8");
+        assert_eq!(keys.iter().map(|(m, _)| m.keys.clone().unwrap()).collect::<Vec<_>>(), ["6", "60", "60;", "60;8"]);
+        assert_eq!(keys.iter().map(|(_, s)| *s).collect::<Vec<_>>(), [KEY_NEXT, KEY_PAUSE, KEY_PAUSE, KEY_LAST]);
+        let released = releasing(None, 0.6);
+        assert_eq!(released.last().map(|(m, _)| m.release), Some(None));
+        assert!((released.iter().map(|(_, s)| s).sum::<f32>() - 0.6).abs() < 1e-6);
         assert_eq!(typed(&json!({ "inputs": [{ "vcb": "8" }, { "click": { "px": [0, 0] } }] })), None);
         assert_eq!(
             Press::last_of(&json!({ "inputs": [{ "drag": { "from": { "px": [0, 0] }, "to": { "px": [9, 9] } } }, { "vcb": "8" }] })),
