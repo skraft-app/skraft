@@ -11525,6 +11525,36 @@ fn a_paneling_is_edited_with_its_tool() {
     assert_eq!(g.outputs.len(), 2, "{}", e.status());
 }
 
+/// A panel detached, its paneling open: its face still taken, its dot hollow, a tip over it
+/// saying so (docs/model/generators.md#the-parts-made).
+#[test]
+fn a_detached_panel_is_said_in_its_paneling() {
+    let (mut e, centre) = carcass_editor();
+    e.set_tool(ToolKind::Paneling);
+    click(&mut e, centre(DVec3::Z));
+    click(&mut e, centre(DVec3::X));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    let g = e.document().generators().last().unwrap().clone();
+    assert_eq!(g.outputs.len(), 2, "{}", e.status());
+    e.apply(Operation::Detach { parts: vec![g.outputs[1].part] }).unwrap();
+    // The top's generated body's menu, « Modifier le panneautage ».
+    e.set_tool(ToolKind::Select);
+    let at = px(&e, DVec3::new(300.0, 200.0, 295.0));
+    for _ in 0..3 {
+        if e.node_menu().is_some() {
+            break;
+        }
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    }
+    e.pick_node_menu(true);
+    assert!(e.open_generator().is_some());
+    e.input(ToolInput::Hover { px: px(&e, centre(DVec3::X)) });
+    assert_eq!(e.preview().tip, Some(skraft_i18n::t!("tool.paneling.say.detached")));
+    e.input(ToolInput::Hover { px: px(&e, centre(DVec3::Z)) });
+    assert_eq!(e.preview().tip, None);
+}
+
 /// A cylinder's cap lined: its panel, along an arc, previewed as the kernel makes it, asked once
 /// and drawn when made; made, the exact disc (docs/decisions/0079-paneling-exact-curved-edges.md).
 #[test]

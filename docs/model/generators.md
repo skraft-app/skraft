@@ -98,7 +98,9 @@ it, chained — is `Document::settle_key`'s, the same for every kind.
   key is a slab's rank, which planes added or taken shift: when its planes change, the slabs
   detached are those of the new slicing lying wholly within the old detached ones, resolved on
   the source as it is (`detached_slabs`; a slicing turned, another frame, keeps none) — a
-  plane added before one or within it never makes a slab over its part. *Why*: a key
+  plane added before one or within it never makes a slab over its part. « Panneauter » open
+  draws a detached face's dot hollow and crossed, a tip over it (`tool.paneling.say.detached`).
+  *Why*: a key
   merely dropped from the outputs was made again over the part detached at the next
   validation, and taken out of the kind it would change the others' joints.
 - **A part made made unique** (« Rendre unique ») is separated, not detached, when it is shared

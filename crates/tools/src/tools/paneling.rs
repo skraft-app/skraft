@@ -473,6 +473,18 @@ impl PanelingTool {
             .collect()
     }
 
+    /// The faces taken whose panels were detached, in the generator open: lined still for the
+    /// others' joints, made no more (docs/model/generators.md#the-parts-made).
+    fn detached(&self, cx: &Cx<'_>) -> Vec<usize> {
+        let Some(s) = self.source.as_ref() else { return Vec::new() };
+        let Some(g) = cx.generator_edit.and_then(|e| cx.doc.generator(e.generator)) else { return Vec::new() };
+        self.faces
+            .iter()
+            .copied()
+            .filter(|&f| s.name(f).is_some_and(|name| g.detached.contains(&skraft_model::OutputKey::Face(name))))
+            .collect()
+    }
+
     /// The faces taken whose panel the kernel failed to make in the preview.
     fn failed(&self, cx: &Cx<'_>) -> Vec<usize> {
         let (Some(s), Some(paneling)) = (self.source.as_ref(), self.paneling()) else { return Vec::new() };
@@ -837,12 +849,10 @@ impl PanelingTool {
         // Each panel's triangles and lines.
         type Drawn = (Vec<DVec3>, Vec<(DVec3, DVec3)>);
         let mut made: Vec<Drawn> = Vec::new();
-        // The faces whose panels were detached: lined still for the others' joints, made no more
-        // (docs/model/generators.md#the-parts-made).
-        let detached: Vec<skraft_model::OutputKey> =
-            cx.generator_edit.and_then(|e| cx.doc.generator(e.generator)).map(|g| g.detached.clone()).unwrap_or_default();
+        // The faces whose panels were detached: not drawn, their dots hollow.
+        let detached = self.detached(cx);
         for panel in &self.made {
-            if s.name(panel.face).is_some_and(|f| detached.contains(&skraft_model::OutputKey::Face(f))) {
+            if detached.contains(&panel.face) {
                 continue;
             }
             if panel.cuts.is_empty() {
@@ -911,10 +921,12 @@ impl PanelingTool {
         }
         // The dots, over everything: discs lying in their faces' planes (which face a dot is
         // reads at once), 25 px across where they are; red, the panel the kernel cannot make,
-        // a tip by the cursor saying so over it.
+        // a tip by the cursor saying so over it; hollow, the panel detached, said over it too.
         if self.hover.is_some_and(|f| failed.contains(&f)) {
             p.tip = Some(t!("tool.paneling.say.failed"));
             p.tip_kind = super::TipKind::Error;
+        } else if self.hover.is_some_and(|f| detached.contains(&f)) {
+            p.tip = Some(t!("tool.paneling.say.detached"));
         }
         for (f, dot) in s.dots.iter().enumerate() {
             let Some(d) = dot else { continue };
@@ -926,10 +938,22 @@ impl PanelingTool {
                 (false, true, false) => MAGENTA,
                 (false, false, false) => GREY,
             };
-            // OCL's: a ring of its colour, a white one, its colour within.
+            // OCL's: a ring of its colour, a white one, its colour within — white within, hollow
+            // and crossed, its panel detached.
             let radius = draw.px(*d, DOT as f64);
-            for (k, color) in [(1.0, fill), (RING_WHITE, WHITE), (RING_INNER, fill)] {
+            let hollow = detached.contains(&f) && !failed.contains(&f);
+            let inner = if hollow { WHITE } else { fill };
+            for (k, color) in [(1.0, fill), (RING_WHITE, WHITE), (RING_INNER, inner)] {
                 draw.brush(Brush::new(color).over()).fill_disc(*d, s.normals[f], radius * k, DISC_SEGMENTS);
+            }
+            // Hollow, a cross within: detached.
+            if hollow {
+                let n = s.normals[f];
+                let u = n.any_orthonormal_vector();
+                let v = n.cross(u);
+                let r = radius * RING_INNER * 0.6;
+                draw.pen(Pen::new(fill).width(2.0).over());
+                draw.segments([(*d - (u + v) * r, *d + (u + v) * r), (*d - (u - v) * r, *d + (u - v) * r)]);
             }
             // Its panel computed still: a third of a ring turning round it.
             if pending.contains(&f) {
