@@ -1437,6 +1437,7 @@ toast:
   command_unknown: "Unknown command “%{id}”"
   command_unavailable: "“%{id}” is not available now"
   with_detail: "%{title}: %{detail}"
+  repeated: "%{title} (×%{count})"
 
 notice:
   op_failed: "“%{op}” failed"

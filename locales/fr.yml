@@ -1568,6 +1568,8 @@ toast:
   command_unavailable: "« %{id} » n'est pas disponible maintenant"
   # A toast on one line (the control channel, the logs): its title, then what went wrong.
   with_detail: "%{title} : %{detail}"
+  # The same message shown again: its title and how many times.
+  repeated: "%{title} (×%{count})"
 
 # What the editor tells the app's toasts (crates/tools, `Notice`): an operation failed, a file
 # imported…; the detail (the kernel's words) goes under the title.
