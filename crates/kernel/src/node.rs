@@ -532,7 +532,8 @@ fn apply_blend(
                         solidcore::query::api_queries::edge_closest_point(k, &shape, native[x], p)
                             .map_or(f64::INFINITY, |c| c.closest.distance)
                     };
-                    if let Some(x) = all.iter().copied().min_by(|&a, &b| d(a).total_cmp(&d(b))) {
+                    // Each distance once: a kernel query (the first of the nearest kept).
+                    if let Some((x, _)) = all.iter().map(|&x| (x, d(x))).min_by(|a, b| a.1.total_cmp(&b.1)) {
                         edges.push(x);
                     }
                 }
