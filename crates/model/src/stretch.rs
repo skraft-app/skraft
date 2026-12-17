@@ -742,11 +742,6 @@ impl crate::Part {
 /// a part's, or a composition's children (in the composition's axes).
 pub(crate) fn bodies_stretch(defs: &[crate::BodyDef], bodies: &[crate::Body], ids: Option<&[Id]>, stretch: &Stretch) -> BodyStretch {
     let solid_of = |b: &crate::Body| defs.iter().find(|d| d.id == b.def).map(|d| d.solid.clone());
-    let key = |s: &Stretch| {
-        let a = s.axis();
-        let round = |x: f64| (x * 1e6).round() as i64;
-        [a.x, a.y, a.z].into_iter().chain(s.cuts().iter().copied()).chain(s.moves().iter().copied()).map(round).collect::<Vec<_>>()
-    };
     let mut out = BodyStretch::default();
     let mut keys: Vec<Vec<i64>> = Vec::new();
     let mut kept: FastSet<Id> = FastSet::default();
@@ -763,7 +758,8 @@ pub(crate) fn bodies_stretch(defs: &[crate::BodyDef], bodies: &[crate::Body], id
                 kept.insert(b.def);
             }
             None => {
-                let k = key(&local);
+                // Alike up to the way the axis points: a body turned half round takes the change too.
+                let k = local.key();
                 match out.changes.iter().zip(&keys).position(|(c, ck)| c.def == b.def && *ck == k) {
                     Some(i) => out.changes[i].bodies.push(b.id),
                     None => {

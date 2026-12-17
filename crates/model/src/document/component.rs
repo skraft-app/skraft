@@ -609,15 +609,24 @@ impl Document {
                         b.def = defs.get(&b.def).copied().unwrap_or(b.def);
                     }
                     p.failed = p.failed.iter().filter_map(|id| bodies.get(id).copied()).collect();
-                    for g in p.defs.iter_mut().filter_map(|d| d.composition.as_mut()) {
-                        let mut own: HashMap<Id, Id> = HashMap::new();
-                        for b in &mut g.children {
-                            let id = self.fresh_id();
-                            own.insert(b.id, id);
-                            b.id = id;
+                    // Its compositions' children too, and the names their nodes and face maps give
+                    // with them ([`Document::renamed_children_map`]).
+                    let mut children: Vec<(Id, Vec<(Id, Id)>)> = Vec::new();
+                    for d in &mut p.defs {
+                        if d.composition.is_some() {
+                            let (renamed, map) = self.renamed_children_map(d.clone());
+                            *d = renamed;
+                            children.push((d.id, map));
                         }
-                        g.failed = g.failed.iter().filter_map(|id| own.get(id).copied()).collect();
                     }
+                    // The face names kept with the shape, under the bodies' ids: theirs too.
+                    let mut moves: Vec<(Vec<Id>, Vec<Id>)> = bodies.iter().map(|(old, new)| (vec![*old], vec![*new])).collect();
+                    for b in &p.bodies {
+                        if let Some((_, map)) = children.iter().find(|(def, _)| *def == b.def) {
+                            moves.extend(map.iter().map(|(old, new)| (vec![b.id, *old], vec![b.id, *new])));
+                        }
+                    }
+                    crate::ops::relocate_names(&mut p.face_names, &moves);
                     p.material = p.material.and_then(|m| materials.get(&m).copied());
                     p.finish = p.finish.and_then(|m| materials.get(&m).copied());
                     p.coverings = p.coverings.iter().filter_map(|(f, m)| materials.get(m).map(|m| (*f, *m))).collect();

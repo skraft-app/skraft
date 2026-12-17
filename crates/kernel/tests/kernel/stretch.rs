@@ -446,3 +446,12 @@ fn a_stretch_along_the_other_way_has_one_canonical_form() {
     assert!(skraft_kernel::points_canonical(DVec3::new(0.0, 1.0, -1.0)));
     assert!(!skraft_kernel::points_canonical(DVec3::new(0.0, -1.0, 1.0)));
 }
+
+#[test]
+fn a_stretch_and_its_turned_form_have_one_key() {
+    let along = Stretch::new(DVec3::X, vec![-25.0, 25.0], vec![-10.0, 0.0, 10.0]).unwrap();
+    let back = Stretch::new(-DVec3::X, vec![-25.0, 25.0], vec![-10.0, 0.0, 10.0]).unwrap();
+    assert_eq!(along.key(), back.key());
+    let other = Stretch::new(DVec3::X, vec![-25.0, 25.0], vec![0.0, 0.0, 10.0]).unwrap();
+    assert_ne!(along.key(), other.key());
+}

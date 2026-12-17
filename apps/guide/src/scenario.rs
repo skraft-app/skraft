@@ -602,11 +602,7 @@ pub struct Headless {
 
 impl Default for Headless {
     fn default() -> Self {
-        let mut editor = Editor::new(Document::new(), Box::new(skraft_kernel::Inline::default()));
-        editor.set_origin(skraft_tools::journal::Origin::control(Some("guide")));
-        editor.set_viewport_size(glam::DVec2::new(1280.0, 800.0));
-        editor.zoom_extents();
-        Headless { editor }
+        Headless { editor: skraft_control::editor::headless(Document::new(), "guide") }
     }
 }
 
@@ -616,11 +612,12 @@ impl Target for Headless {
             return outcome;
         }
         match call.method.as_str() {
-            // The kernel runs inline: what was asked is done. The editor's part of the state,
-            // as the app's answer has it.
+            // The kernel runs inline: what was asked is done. Answered as the app answers it.
             "app.wait" => {
                 self.editor.poll();
-                Ok(Answer::Json(skraft_control::editor::state(&self.editor)))
+                let mut v = skraft_control::editor::stamp(&self.editor, 1);
+                v["timed_out"] = serde_json::json!(false);
+                Ok(Answer::Json(v))
             }
             "app.state" => Ok(Answer::Json(skraft_control::editor::state(&self.editor))),
             m => Err(Error::Unavailable(format!("{m}: not played headless (a scenario keeps to the editor's methods)"))),
@@ -720,6 +717,16 @@ mod tests {
         assert!(matches(&json!({ "a": 1, "b": 2 }), &json!({ "a": 1 })));
         assert!(!matches(&json!({ "a": 1 }), &json!({ "a": 1, "b": 2 })));
         assert!(!matches(&json!("cuboid"), &json!("select")));
+    }
+
+    /// Played without a window, `app.wait` answers as the app's does: the document's stamp.
+    #[test]
+    fn a_wait_answers_as_the_app() {
+        let wait = skraft_control::Call::new("app.wait", serde_json::json!({}));
+        let Ok(Answer::Json(v)) = Headless::default().call(&wait) else { panic!("app.wait answers") };
+        for key in ["document", "revision", "busy", "idle", "timed_out"] {
+            assert!(v.get(key).is_some(), "{key}: {v}");
+        }
     }
 
     #[test]

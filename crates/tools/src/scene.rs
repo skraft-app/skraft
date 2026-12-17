@@ -1662,6 +1662,16 @@ fn tie_tolerance(t: f64) -> f64 {
     1e-3 + 1e-6 * t.abs()
 }
 
+/// The nearest triangle of `m`, placed by the rigid `t`, along `ray`: its B-rep face, the point,
+/// its normal towards the eye. [`ray_mesh`] in the mesh's own axes, about its origin.
+pub(crate) fn ray_placed(m: &Mesh, t: &DAffine3, ray: &crate::camera::Ray) -> Option<(u32, DVec3, DVec3)> {
+    let to_mesh = t.inverse();
+    let (o, d) = (to_mesh.transform_point3(ray.origin), to_mesh.transform_vector3(ray.dir));
+    let (at, k, n) = ray_mesh(o, d, m, ray.t_min, None)?;
+    let n = t.transform_vector3(n).normalize_or_zero();
+    Some((m.tri_face.get(k).copied().unwrap_or(0), ray.at(at), if n.dot(ray.dir) > 0.0 { -n } else { n }))
+}
+
 /// The nearest triangle of `m` along `o + t·d`: (t, triangle, geometric normal, pointing out
 /// of the solid as its vertex normals do); a point `clip` (a plane's point and normal) cuts
 /// away is not a hit.

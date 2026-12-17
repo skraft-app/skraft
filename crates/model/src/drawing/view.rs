@@ -98,6 +98,27 @@ pub struct Perspective {
     pub size: DVec2,
 }
 
+impl Perspective {
+    /// Paper millimetres per unit of a direction's tangent off the axis: the lens's length on
+    /// the paper, its opening across the frame's height.
+    pub fn to_paper(&self) -> f64 {
+        self.size.y / (2.0 * (self.fov_y / 2.0).tan())
+    }
+
+    /// The direction's tangents off the axis (across the frame's right and up) under the point
+    /// `q` of the paper (millimetres from the frame's middle).
+    pub fn tangent(&self, q: DVec2) -> DVec2 {
+        q / self.to_paper()
+    }
+
+    /// The near plane of a picture whose subject's nearest point lies `from_eye` along the view,
+    /// `depth` deep: short of it, never at the eye. What the sheet, the PDF and the view's
+    /// framing clip by alike.
+    pub fn near(from_eye: f64, depth: f64) -> f64 {
+        (from_eye * 0.9).max(depth * 1e-3).max(1e-3)
+    }
+}
+
 impl super::Drawing {
     /// Does a view stand projected right from view `id`?
     pub fn has_projected_views(&self, id: Id) -> bool {

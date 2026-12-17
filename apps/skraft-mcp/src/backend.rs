@@ -115,11 +115,8 @@ impl Headless {
             }
             None => (Document::new(), FileView::default(), None),
         };
-        let mut editor = Editor::new(doc, Box::new(skraft_kernel::Inline::default()));
         // Whatever it goes through, the client asked for.
-        editor.set_origin(skraft_tools::journal::Origin::control(Some("mcp · headless")));
-        editor.set_viewport_size(glam::DVec2::new(1280.0, 800.0));
-        editor.zoom_extents();
+        let editor = skraft_control::editor::headless(doc, "mcp · headless");
         Ok(Headless { editor, path, saved_at: 0, view, thumbnail })
     }
 
@@ -134,11 +131,6 @@ impl Headless {
         self.saved_at = revision;
         self.path = Some(path.clone());
         Ok(Answer::Json(json!({ "path": path, "revision": revision })))
-    }
-
-    fn stamp(&self) -> Value {
-        let e = &self.editor;
-        json!({ "document": 1, "revision": e.history().revision(), "busy": e.busy(), "idle": skraft_control::editor::idle(e) })
     }
 }
 
@@ -173,7 +165,7 @@ impl Backend for Headless {
                 call.params::<skraft_control::params::WaitParams>()?;
                 // The kernel runs inline: what was asked is done.
                 e.poll();
-                let mut v = self.stamp();
+                let mut v = skraft_control::editor::stamp(e, 1);
                 v["timed_out"] = json!(false);
                 Ok(Answer::Json(v))
             }

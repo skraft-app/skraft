@@ -252,7 +252,7 @@ impl Dialog {
             });
             std::iter::once(default).chain(at).collect()
         }
-        let imperial = imperial(units);
+        let imperial = units.is_imperial();
         self.texts = Texts {
             from: Some(m.spec.clone()),
             name,
@@ -876,10 +876,6 @@ fn amount(text: &str) -> Option<f64> {
 fn percent(text: &str) -> Option<f32> {
     let v = text.trim().trim_end_matches('%').trim().replace(',', ".").parse::<f32>().ok()?;
     (0.0..=100.0).contains(&v).then_some(v / 100.0)
-}
-
-fn imperial(units: &Units) -> bool {
-    matches!(units.length, skraft_model::LengthUnit::Inch | skraft_model::LengthUnit::Foot)
 }
 
 /// Whether a type has presets of its values: those with standards

@@ -144,9 +144,8 @@ fn band(category: Category) -> egui::Color32 {
 
 /// A total in the document's system, its number and its unit apart (the summary's cell and its
 /// column's header): m², m³, m — ft², ft³, ft in inches or feet.
-fn total_value(total: Total, units: &Units) -> (String, String) {
-    let imperial = matches!(units.length, skraft_model::LengthUnit::Inch | skraft_model::LengthUnit::Foot);
-    let (unit, mm) = if imperial { ("ft", 304.8) } else { ("m", 1000.0) };
+pub(super) fn total_value(total: Total, units: &Units) -> (String, String) {
+    let (unit, mm) = if units.is_imperial() { ("ft", 304.8) } else { ("m", 1000.0) };
     // A volume in m³ is small: three decimals.
     let (value, power, decimals) = match total {
         Total::Area(a) => (a / (mm * mm), "²", 2),

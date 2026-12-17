@@ -306,8 +306,10 @@ impl ViewFramer {
         let (frame, lens) = self.look.frame();
         let (lo, hi) = (stage.to_paper(stage.room.left_bottom()), stage.to_paper(stage.room.right_top()));
         if let Some(p) = lens {
-            let from_eye = (self.centre - p.eye).dot(frame.forward);
-            let near = (from_eye - self.radius * 1.05).max(from_eye.abs() * 1e-3).max(1e-3);
+            // Short of the subject, as the sheet's picture.
+            let along = self.corners.iter().map(|c| (*c - p.eye).dot(frame.forward));
+            let (lo, hi) = along.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), d| (lo.min(d), hi.max(d)));
+            let near = if lo.is_finite() { Perspective::near(lo, hi - lo) } else { 1e-3 };
             let view = glam::dcamera::rh::view::look_to_mat4(p.eye, frame.forward, frame.up);
             let aspect = p.size.x / p.size.y;
             let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(p.fov_y as f32, aspect as f32, near as f32);
@@ -338,8 +340,7 @@ impl ViewFramer {
         let q = stage.to_paper(p);
         match lens {
             Some(l) => {
-                let t = (l.fov_y / 2.0).tan();
-                let tangent = q / (l.size / 2.0) * DVec2::new(t * l.size.x / l.size.y, t);
+                let tangent = l.tangent(q);
                 (l.eye, (frame.right * tangent.x + frame.up * tangent.y + frame.forward).normalize())
             }
             None => {
@@ -408,7 +409,7 @@ impl ViewFramer {
             let half = (hi - lo) * self.scale / 2.0;
             return Some((-half, half));
         };
-        let to_paper = p.size.y / (2.0 * (p.fov_y / 2.0).tan());
+        let to_paper = p.to_paper();
         let (mut lo, mut hi) = (DVec2::INFINITY, DVec2::NEG_INFINITY);
         for c in &self.corners {
             let q = frame.project(*c - p.eye);
@@ -449,7 +450,7 @@ impl ViewFramer {
         let (frame, lens) = self.look.frame();
         let Some(p) = lens else { return self.slide(delta, stage) };
         let from_eye = (self.centre - p.eye).dot(frame.forward).abs().max(1e-3);
-        let unit = 2.0 * from_eye * (p.fov_y / 2.0).tan() / (p.size.y * stage.per_mm);
+        let unit = from_eye / (p.to_paper() * stage.per_mm);
         self.set_lens(Perspective { eye: p.eye + (frame.up * delta.y - frame.right * delta.x) * unit, ..p });
         self.keep_in_frame();
     }

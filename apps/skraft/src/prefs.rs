@@ -233,7 +233,7 @@ impl Preferences {
 
     /// A material type's « Valeurs d'origine »: OpenCutList's workshop values in `units`' system.
     pub fn material_origin(kind: skraft_model::MaterialKind, units: &skraft_model::Units) -> skraft_model::TypeSpec {
-        skraft_model::TypeSpec::workshop(kind, crate::presets::imperial(units))
+        skraft_model::TypeSpec::workshop(kind, units.is_imperial())
     }
 
     /// « Dépouiller » is « Effiler » (docs/tools/taper.md): what the user set for it under its

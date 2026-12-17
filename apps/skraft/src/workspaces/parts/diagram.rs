@@ -13,7 +13,7 @@ mod print;
 
 use egui::{Sense, vec2};
 use skraft_i18n::t;
-use skraft_model::cutlist::{Group, GroupKind, Row, RowKey};
+use skraft_model::cutlist::{Group, GroupKind, Row, RowKey, Total};
 use skraft_model::cutting::{CuttingSettings, Instance, NoDiagram, instance};
 use skraft_model::{FastMap, Units};
 use skraft_packing::linear::{self, Linear};
@@ -23,7 +23,7 @@ use skraft_packing::sheet::{Placement, RectItem, SheetStock};
 use skraft_packing::{Reason, Solution, Unplaced};
 use skraft_tools::Editor;
 
-use super::table::Cell;
+use super::table::{Cell, total_value};
 use crate::commands::Action;
 use crate::kit::paper::Canvas;
 use crate::kit::style::Tip;
@@ -1089,14 +1089,15 @@ impl Bins for Sheets<'_> {
             out.push((t!("parts_list.diagram.efficiency"), percent(parts_area / stock_area, 1)));
         }
         if let Some(kept) = &self.kept {
-            let kept_area: f64 = kept.iter().map(|o| area(o.length, o.width)).fold(0.0, |a, b| a + b) / 1e6;
-            out.push((t!("parts_list.diagram.kept"), format!("{} · {} m²", kept.len(), skraft_i18n::number(&format!("{kept_area:.2}")))));
+            // In the document's system, as the parts list's totals (docs/ui/parts-list.md).
+            let (value, unit) = total_value(Total::Area(kept.iter().map(|o| area(o.length, o.width)).sum()), ctx.units);
+            out.push((t!("parts_list.diagram.kept"), format!("{} · {value} {unit}", kept.len())));
         }
         // Counted as drawn: the origin's trims, the tree's cuts.
         if self.saw.is_some() {
             let kerfs: Vec<Kerf> = (0..self.count()).flat_map(|k| self.kerfs(k, ctx.settings).unwrap_or_default()).collect();
-            let metres = kerfs.iter().map(|c| mm(c.length)).fold(0.0, |a, b| a + b) / 1000.0;
-            out.push((t!("parts_list.diagram.cuts"), format!("{} · {} m", kerfs.len(), skraft_i18n::number(&format!("{metres:.2}")))));
+            let (value, unit) = total_value(Total::Length(kerfs.iter().map(|c| mm(c.length)).sum()), ctx.units);
+            out.push((t!("parts_list.diagram.cuts"), format!("{} · {value} {unit}", kerfs.len())));
         }
         // An offcut of the shelf is free; a format without a price, no cost at all.
         let cost: Option<i64> = self.laid.iter().map(|(s, _)| if self.stock[*s].offcut { Some(0) } else { self.stock[*s].cost }).sum();
@@ -1244,8 +1245,8 @@ impl Bins for Bars<'_> {
         if stock_length > 0.0 {
             out.push((t!("parts_list.diagram.efficiency"), percent(parts_length / stock_length, 1)));
         }
-        let kept_length: f64 = self.kept.iter().map(|o| mm(o.length)).fold(0.0, |a, b| a + b) / 1000.0;
-        out.push((t!("parts_list.diagram.kept"), format!("{} · {} m", self.kept.len(), skraft_i18n::number(&format!("{kept_length:.2}")))));
+        let (value, unit) = total_value(Total::Length(self.kept.iter().map(|o| mm(o.length)).sum()), ctx.units);
+        out.push((t!("parts_list.diagram.kept"), format!("{} · {value} {unit}", self.kept.len())));
         let cuts: usize = (0..self.count()).map(|k| self.kerfs(k).len()).sum();
         out.push((t!("parts_list.diagram.cuts"), cuts.to_string()));
         let cost: Option<i64> =

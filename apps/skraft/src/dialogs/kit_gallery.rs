@@ -127,7 +127,7 @@ struct Sample {
 impl crate::presets::Preset for Sample {
     const DICTIONARY: &'static str = "gallery";
     fn origin(units: &skraft_model::Units) -> Self {
-        Sample { kerf: if crate::presets::imperial(units) { 3.175 } else { 3.2 }, stages: 1 }
+        Sample { kerf: if units.is_imperial() { 3.175 } else { 3.2 }, stages: 1 }
     }
 }
 

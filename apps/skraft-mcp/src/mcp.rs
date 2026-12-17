@@ -127,7 +127,7 @@ impl<B: Backend> Server<B> {
                     "name": tool_name(m.name),
                     "description": m.summary,
                     "inputSchema": schema,
-                    "annotations": { "readOnlyHint": read_only(m.name) },
+                    "annotations": { "readOnlyHint": m.effect == skraft_control::Effect::Reads },
                 })
             })
             .collect()
@@ -208,27 +208,6 @@ fn message(e: &Error) -> String {
     e.message()
 }
 
-/// Whether a method only reads (the tools' `readOnlyHint`).
-fn read_only(method: &str) -> bool {
-    matches!(
-        method,
-        "app.state"
-            | "app.wait"
-            | "app.commands"
-            | "app.screenshot"
-            | "model.document"
-            | "model.geometry"
-            | "tool.state"
-            | "view.project"
-            | "view.pick"
-            | "journal.log"
-            | "journal.failures"
-            | "ui.handles"
-            | "ui.screenshot"
-            | "ui.messages"
-    )
-}
-
 fn error(id: Value, code: i64, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
@@ -290,6 +269,11 @@ mod tests {
         assert_eq!(geometry["inputSchema"]["type"], "object");
         assert!(geometry["inputSchema"]["properties"]["brep"].is_object());
         assert_eq!(geometry["annotations"]["readOnlyHint"], true);
+        // Each method's effect, as the protocol lists it: a read added there reads here too.
+        let hint = |name: &str| tools.iter().find(|t| t["name"] == name).map(|t| t["annotations"]["readOnlyHint"].clone());
+        assert_eq!(hint("model_materials"), Some(json!(true)));
+        assert_eq!(hint("model_components"), Some(json!(true)));
+        assert_eq!(hint("tool_input"), Some(json!(false)));
     }
 
     #[test]

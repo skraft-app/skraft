@@ -27,7 +27,7 @@ impl Preset for CuttingSettings {
 
     /// A panel saw's (decision 0063): a 3.2 mm spacing (its kerf) and a 10 mm margin, or ⅛″ and ½″.
     fn origin(units: &Units) -> Self {
-        if crate::presets::imperial(units) {
+        if units.is_imperial() {
             CuttingSettings { spacing: 3.175, margin: 12.7, ..CuttingSettings::default() }
         } else {
             CuttingSettings::default()

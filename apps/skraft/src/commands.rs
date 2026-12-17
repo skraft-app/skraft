@@ -359,24 +359,10 @@ impl Keymap {
     }
 }
 
-/// Does `query` find the command (every word in its label or id, case and accents ignored)?
+/// Does `query` find the command: every word in its label or id, case and diacritics ignored, as
+/// every search of the app (`skraft_tools::search`)?
 pub fn matches(query: &str, c: &Command) -> bool {
-    let fold = |s: &str| {
-        s.to_lowercase()
-            .chars()
-            .map(|ch| match ch {
-                'à' | 'â' | 'ä' => 'a',
-                'é' | 'è' | 'ê' | 'ë' => 'e',
-                'î' | 'ï' => 'i',
-                'ô' | 'ö' => 'o',
-                'ù' | 'û' | 'ü' => 'u',
-                'ç' => 'c',
-                ch => ch,
-            })
-            .collect::<String>()
-    };
-    let hay = fold(&format!("{} {}", (c.label)(), c.id));
-    fold(query).split_whitespace().all(|w| hay.contains(w))
+    skraft_tools::search::Matcher::new(query).words([(c.label)().as_str(), c.id])
 }
 
 /// The workspace a `workspace.*` command shows.
@@ -825,6 +811,10 @@ mod tests {
         assert_eq!(find("etendu"), ["view.zoom_extents"]);
         assert!(find("coupe").contains(&"tool.section"));
         assert_eq!(find("tool cuboid"), ["tool.cuboid"]);
+        // Folded as every search: « Œ », « Ñ » found unaccented, as in the navigator.
+        let c = &COMMANDS[0];
+        let label = (c.label)();
+        assert_eq!(matches(&skraft_tools::search::fold(&label), c), matches(&label, c));
     }
 
     #[test]

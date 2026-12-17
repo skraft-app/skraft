@@ -108,7 +108,7 @@ const NEAR: f64 = 1e-3;
 impl Sight {
     /// View `r`'s, its subject's box centred at `centre` in its frame.
     pub fn of(r: &Resolved<'_>, centre: DVec2) -> Sight {
-        let lens = r.perspective.map(|p| (p.eye, p.size.y / (2.0 * (p.fov_y / 2.0).tan())));
+        let lens = r.perspective.map(|p| (p.eye, p.to_paper()));
         Sight { frame: r.frame, at: r.at, scale: r.scale, centre, lens }
     }
 

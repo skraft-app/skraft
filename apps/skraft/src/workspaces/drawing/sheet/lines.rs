@@ -45,9 +45,8 @@ impl LinesJob {
         };
         let f = &r.frame;
         let lens = r.perspective.map(|p| {
-            let t = (p.fov_y / 2.0).tan();
-            let full = glam::DVec2::new(t * p.size.x / p.size.y, t);
-            let (lo, hi) = r.crop.map_or((-full, full), |c| (c.lo / (p.size / 2.0) * full, c.hi / (p.size / 2.0) * full));
+            let full = p.tangent(p.size / 2.0);
+            let (lo, hi) = r.crop.map_or((-full, full), |c| (p.tangent(c.lo), p.tangent(c.hi)));
             Lens { eye: p.eye, lo, hi }
         });
         let look = Look { right: f.right, up: f.up, forward: f.forward, lens };

@@ -16,7 +16,7 @@ use serde::{Deserialize, Serialize};
 pub use ops::FieldOn;
 pub use view::{Crop, Direction, Frame, Look, Perspective, Projection, Side, Subject, View, ViewKind, ViewStyle};
 
-use crate::{Id, Props};
+use crate::{DimKind, Dimension, Id, Orient, Props};
 
 /// The presentations, in their order, and the definitions they share.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -719,6 +719,42 @@ impl ElementKind {
         matches!(self, ElementKind::Line { .. } | ElementKind::Circle { .. } | ElementKind::Occurrence(_))
     }
 
+    /// It dragged by `offset` on its sheet (sheet millimetres), as the pointer moves it — not
+    /// as its composition's axes place it ([`ElementKind::placed_by`]): a dimension dragged
+    /// itself moves its line across itself, its text or its arc; a projected view slides along
+    /// its side.
+    pub fn dragged(&self, offset: DVec2) -> ElementKind {
+        match self {
+            ElementKind::View(v) => ElementKind::View(View { kind: v.kind.dragged(offset), ..v.clone() }),
+            ElementKind::Text { at, text, size } => ElementKind::Text { at: *at + offset, text: text.clone(), size: *size },
+            ElementKind::Line { from, to } => ElementKind::Line { from: *from + offset, to: *to + offset },
+            ElementKind::Rect { min, max } => ElementKind::Rect { min: *min + offset, max: *max + offset },
+            ElementKind::Circle { center, radius } => ElementKind::Circle { center: *center + offset, radius: *radius },
+            ElementKind::Image { asset, min, max } => ElementKind::Image { asset: asset.clone(), min: *min + offset, max: *max + offset },
+            // A dimension's line moved across itself, its text or arc with the pointer.
+            ElementKind::Dimension(dim) => {
+                let kind = match &dim.kind {
+                    DimKind::Linear { a, b, orient, offset: o, across } => {
+                        let by = match orient {
+                            Orient::Vertical => offset.x,
+                            _ => offset.y,
+                        };
+                        DimKind::Linear { a: a.clone(), b: b.clone(), orient: *orient, offset: o + by, across: *across }
+                    }
+                    DimKind::Radius { edge, diameter, at } => DimKind::Radius { edge: edge.clone(), diameter: *diameter, at: *at + offset },
+                    DimKind::Angle { a, b, at } => DimKind::Angle { a: a.clone(), b: b.clone(), at: *at + offset },
+                    DimKind::Chamfer { edge, at } => DimKind::Chamfer { edge: edge.clone(), at: *at + offset },
+                };
+                ElementKind::Dimension(Dimension { kind, ..dim.clone() })
+            }
+            ElementKind::Occurrence(i) => {
+                let mut i = i.clone();
+                i.place.at += offset;
+                ElementKind::Occurrence(i)
+            }
+        }
+    }
+
     /// As it is once its composition's axes are `t`'s: what hangs on a view moves with it.
     fn placed_by(&self, t: DAffine2, rotation: f64) -> ElementKind {
         let mut out = self.clone();
@@ -736,5 +772,20 @@ impl ElementKind {
             ElementKind::View(_) | ElementKind::Dimension(_) => {}
         }
         out
+    }
+}
+
+impl ViewKind {
+    /// It dragged by `offset` on its sheet: a base view anywhere, a projected one along its side
+    /// only (it stays aligned).
+    pub fn dragged(&self, offset: DVec2) -> ViewKind {
+        match self {
+            ViewKind::Base { subject, look, scale, at } => {
+                ViewKind::Base { subject: subject.clone(), look: look.clone(), scale: *scale, at: *at + offset }
+            }
+            ViewKind::Projected { base, side, distance } => {
+                ViewKind::Projected { base: *base, side: *side, distance: (distance + offset.dot(side.dir())).max(0.0) }
+            }
+        }
     }
 }

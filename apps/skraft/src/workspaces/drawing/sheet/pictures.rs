@@ -101,7 +101,7 @@ const MAX_PICTURE: f64 = 4096.0;
 /// A perspective view's near plane, short of its subject's box (`r`'s frame: x, y, depth).
 fn lens_near(r: &Resolved<'_>, (lo, hi): (DVec3, DVec3)) -> f64 {
     let from_eye = r.perspective.map_or(0.0, |p| lo.z - p.eye.dot(r.frame.forward));
-    (from_eye * 0.9).max((hi.z - lo.z) * 1e-3).max(1e-3)
+    skraft_model::Perspective::near(from_eye, hi.z - lo.z)
 }
 
 /// The camera seeing the box `(lo, hi)` (in `r`'s frame: x, y, depth) exactly across, parallel.
@@ -273,7 +273,7 @@ pub fn printed(e: &Editor, id: Id, style: ViewStyle, clear: bool, r: &Resolved<'
     };
     // A perspective's lines are tangents about its axis, on the frame's height.
     let (centre, to_paper) = match r.perspective {
-        Some(p) => (DVec2::ZERO, p.size.y / (2.0 * (p.fov_y / 2.0).tan())),
+        Some(p) => (DVec2::ZERO, p.to_paper()),
         None => (((b.0 + b.1) / 2.0).truncate(), r.scale),
     };
     // A parallel view's lines are the whole subject's: on paper, what its frame holds.
