@@ -80,13 +80,19 @@ A gesture a still image cannot show — a grip pulled, a preview following the p
 taken after each, played headless as calls only. A `glide` in it (`from`, `to`, `frames`) is
 that many hovers along the segment, a frame at each. The pointer, which the window's capture
 leaves out, is drawn where the clip's last pointer input put it (`view.project` from a world
-point, moved by its `offset_px`), the system's white arrow edged in black (`frame::framed`). What its button does is
-marked under it in the accent's colour: a click, a ring around its tip on the click's frame; a
-drag, a disc under it while the button is held. A click then a move and a drag look alike
-otherwise, and a tool tells them apart. Values typed (a call of `vcb` inputs only) are written
-beside it, `800 ↵`, in the measurements' field's look (Plex Mono, ↵ from the key symbols' font,
-`ab_glyph`): a frame of them being typed, held 0.8 s, before the call applies them, then the
-frames after until the pointer moves again — the field itself is out of the region filmed.
+point, moved by its `offset_px`), the system's white arrow edged in black
+(`frame::draw_cursor`). The hand is shown as a screen recording shows it, a frame per mark
+(`scenario::Mark`) drawn over one capture of the window:
+
+- **a click**: before the call, the button going down — a dark see-through halo grows under the
+  pointer, which sinks a little —; after it, the button up — the halo widens and fades. A
+  drag keeps the halo while the button is held. A click then a move and a drag look alike
+  otherwise, and a tool tells them apart;
+- **values typed** (a call of `vcb` inputs only): before the call, a dark key cap under the
+  pointer, growing a character at a time as a hand types — the characters of a number 0.18 s
+  apart, 0.45 s around a `;`, the last held 0.6 s (Plex Mono, `ab_glyph`); Enter, the call,
+  takes it away, as in the project's videos. The measurements' field is out of the region
+  filmed.
 
 `fit` (world points) cuts the region down to their box as the camera shows it, with a margin,
 the same for all the frames: the part filmed, not the empty view around it. `camera`
@@ -97,7 +103,8 @@ as they were.
 The frames make one **animated PNG** (APNG) at `guide/images/<language>/<clip>.png`
 (`clip::encode`), shown by a page as any image, checked as a shot ([Checks](#checks)):
 
-- at 1 pixel per point, half the images' density;
+- at 1 pixel per point, half the images' density: the site shows it at its own size, an image
+  at half its own (`apps/guide-site`, an `acTL` chunk telling an animated PNG);
 - one palette of 256 colours for all its frames (`imagequant`, pngquant's quantizer), each
   frame mapped on it by the nearest colour, no dithering: a frame then differs from the one
   before only where the view changed;

@@ -221,8 +221,9 @@ fn unbreakable(text: &str) -> String {
 }
 
 /// The guide's images are made at 2 pixels per point (docs/guide.md#images): each `<img>` of
-/// `body` is given half its PNG's size, so that it shows at its points, sharp on a dense screen.
-/// `page_dir`: the folder its paths start from.
+/// `body` is given half its PNG's size, so that it shows at its points, sharp on a dense screen;
+/// a clip, an animated PNG, at 1 pixel per point (docs/guide.md#clips): its own size. `page_dir`:
+/// the folder its paths start from.
 fn sized(body: &str, page_dir: &Path) -> String {
     let mut out = String::with_capacity(body.len());
     let mut rest = body;
@@ -231,8 +232,9 @@ fn sized(body: &str, page_dir: &Path) -> String {
         let Some(len) = rest[start..].find('"') else { break };
         let src = &rest[start..start + len];
         out.push_str(&rest[..start + len + 1]);
-        if let Some((w, h)) = png_size(&page_dir.join(src)) {
-            out.push_str(&format!(" width=\"{}\" height=\"{}\"", w.div_ceil(2), h.div_ceil(2)));
+        if let Some((w, h, animated)) = png_size(&page_dir.join(src)) {
+            let k = if animated { 1 } else { 2 };
+            out.push_str(&format!(" width=\"{}\" height=\"{}\"", w.div_ceil(k), h.div_ceil(k)));
         }
         rest = &rest[start + len + 1..];
     }
@@ -240,14 +242,24 @@ fn sized(body: &str, page_dir: &Path) -> String {
     out
 }
 
-/// A PNG's width and height, from its header.
-fn png_size(path: &Path) -> Option<(u32, u32)> {
+/// A PNG's width and height, from its header, and whether it is animated: an `acTL` chunk before
+/// its image data.
+fn png_size(path: &Path) -> Option<(u32, u32, bool)> {
     let bytes = std::fs::read(path).ok()?;
     if bytes.len() < 24 || &bytes[..8] != b"\x89PNG\r\n\x1a\n" {
         return None;
     }
     let at = |i: usize| u32::from_be_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]);
-    Some((at(16), at(20)))
+    let (mut i, mut animated) = (8, false);
+    while i + 8 <= bytes.len() {
+        match &bytes[i + 4..i + 8] {
+            b"acTL" => animated = true,
+            b"IDAT" => break,
+            _ => {}
+        }
+        i += 12 + at(i) as usize;
+    }
+    Some((at(16), at(20), animated))
 }
 
 /// Each heading given an id from its words (`2-les-copies-restent-liées`), so that a link
@@ -769,6 +781,11 @@ mod tests {
         // The images at their points: half their pixels.
         let html = std::fs::read_to_string(out.join("fr/modelling.html")).unwrap();
         assert!(html.contains(r#"shelf-01-cuboid-tool.png" width="162" height="74""#), "{html}");
+        // A clip, an animated PNG made at 1 pixel per point: its own size.
+        let (w, h, animated) = png_size(&guide.join("images/fr/stretch-09-drag.png")).unwrap();
+        assert!(animated);
+        let html = std::fs::read_to_string(out.join("fr/stretch.html")).unwrap();
+        assert!(html.contains(&format!(r#"stretch-09-drag.png" width="{w}" height="{h}""#)), "{html}");
         let _ = std::fs::remove_dir_all(&out);
     }
 
