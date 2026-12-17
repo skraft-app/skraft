@@ -708,6 +708,54 @@ fn bodies_are_copied_along_placements_sharing_their_definition() {
     assert!(p.failed.is_empty());
 }
 
+/// Two bodies of one definition side by side, each widened by a cutter of its own: one
+/// deformation, the second's shifted by the first's widening — one change of the definition,
+/// both bodies taking it (docs/model/bodies.md, the stretch's key).
+#[test]
+fn bodies_side_by_side_widened_alike_by_two_cutters_share_one_change() {
+    let mut h = History::new(Document::new());
+    let root = h.document().root();
+    let p = Primitive::Box { origin: DVec3::new(-50.0, -25.0, -10.0), size: DVec3::new(100.0, 50.0, 20.0) };
+    let o =
+        h.apply(Operation::AddPrimitive { context: root, primitive: p, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0];
+    let target = EntityPath::root(o);
+    let (_, part, _) = h.document().resolve_part(&target).unwrap();
+    let body = part.bodies[0].id;
+    h.apply(Operation::CopyBodies {
+        target: target.clone(),
+        bodies: vec![body],
+        moved: DAffine3::IDENTITY,
+        placements: vec![DAffine3::from_translation(DVec3::new(200.0, 0.0, 0.0))],
+        scope: Scope::All,
+    })
+    .unwrap();
+    let (_, part, _) = h.document().resolve_part(&target).unwrap();
+    assert_eq!(part.bodies[0].def, part.bodies[1].def, "one definition");
+    // A cutter through each, each widening it by 50: the second also pushed 50 by the first.
+    let s = skraft_kernel::Stretch::new(DVec3::X, vec![0.0, 200.0], vec![0.0, 50.0, 100.0]).unwrap();
+    let changes = part.body_stretch(None, &s).changes;
+    assert_eq!(changes.len(), 1, "one change: {changes:?}");
+    assert_eq!(changes[0].bodies.len(), 2);
+    // Made: one definition still, 150 long, the second shifted by the first's widening.
+    let ids: Vec<Id> = part.bodies.iter().map(|b| b.id).collect();
+    h.apply(Operation::StretchBodies {
+        target: target.clone(),
+        bodies: ids.clone(),
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::X,
+        cuts: vec![0.0, 200.0],
+        moves: vec![0.0, 50.0, 100.0],
+        scope: Scope::All,
+    })
+    .unwrap();
+    let (_, part, _) = h.document().resolve_part(&target).unwrap();
+    assert_eq!(part.defs.len(), 1, "one definition still");
+    assert!((part.body(ids[1]).unwrap().placement.translation.x - 250.0).abs() < 1e-6);
+    let (lo, hi) = part_bounds(h.document(), &target);
+    assert!((hi.x - lo.x - 400.0).abs() < 1e-6, "from -50 to 350: {lo} {hi}");
+    assert!((part.shape().volume().unwrap() - 2.0 * 150.0 * 50.0 * 20.0).abs() < 1e-3);
+}
+
 /// Two bodies of one definition, one turned half round, stretched symmetrically: one change of
 /// the definition, both bodies taking it (docs/model/bodies.md, the stretch's key).
 #[test]

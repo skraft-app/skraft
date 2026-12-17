@@ -46,6 +46,9 @@ impl Document {
                 }
                 defs.push(copy);
             }
+            for b in bodies.iter_mut().filter(|b| c.bodies.contains(&b.id)) {
+                b.placement = c.placement_of(b);
+            }
         }
         for b in &mut bodies {
             if let Some((_, t)) = moved.iter().find(|(id, _)| *id == b.id) {
@@ -93,6 +96,7 @@ impl Document {
             let copy = self.renamed_children(BodyDef { id, ..stretched });
             for b in children.iter_mut().filter(|b| c.bodies.contains(&b.id)) {
                 b.def = copy.id;
+                b.placement = c.placement_of(b);
             }
             extra.extend(more);
             extra.push(copy);
