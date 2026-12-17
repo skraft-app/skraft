@@ -210,6 +210,24 @@ impl PdfCanvas<'_, '_> {
         }
     }
 
+    /// `path` filled with `fill` (none when clear), then outlined with `stroke` (none when
+    /// clear or of no width); the surface left filling in the default, as it was.
+    fn draw(&mut self, path: &krilla::geom::Path, fill: Color32, stroke: Stroke) {
+        if fill.a() > 0 {
+            let (paint, opacity) = paint(fill);
+            self.surface.set_stroke(None);
+            self.surface.set_fill(Some(Fill { paint, opacity, ..Fill::default() }));
+            self.surface.draw_path(path);
+        }
+        if stroke.width > 0.0 && stroke.color.a() > 0 {
+            self.surface.set_fill(None);
+            self.surface.set_stroke(Some(Self::stroke(stroke, None)));
+            self.surface.draw_path(path);
+            self.surface.set_stroke(None);
+        }
+        self.surface.set_fill(Some(Fill::default()));
+    }
+
     fn polyline(&mut self, points: &[Pos2], stroke: krilla::paint::Stroke) {
         let Some((first, rest)) = points.split_first() else { return };
         let mut pb = PathBuilder::new();
@@ -235,19 +253,7 @@ impl Canvas for PdfCanvas<'_, '_> {
         let mut pb = PathBuilder::new();
         pb.push_rect(rect);
         let Some(path) = pb.finish() else { return };
-        if fill.a() > 0 {
-            let (paint, opacity) = paint(fill);
-            self.surface.set_stroke(None);
-            self.surface.set_fill(Some(Fill { paint, opacity, ..Fill::default() }));
-            self.surface.draw_path(&path);
-        }
-        if stroke.width > 0.0 && stroke.color.a() > 0 {
-            self.surface.set_fill(None);
-            self.surface.set_stroke(Some(Self::stroke(stroke, None)));
-            self.surface.draw_path(&path);
-            self.surface.set_stroke(None);
-        }
-        self.surface.set_fill(Some(Fill::default()));
+        self.draw(&path, fill, stroke);
     }
 
     fn circle(&mut self, center: Pos2, radius: f32, fill: Color32, stroke: Stroke) {
@@ -262,19 +268,7 @@ impl Canvas for PdfCanvas<'_, '_> {
         pb.cubic_to(x + k, y - r, x + r, y - k, x + r, y);
         pb.close();
         let Some(path) = pb.finish() else { return };
-        if fill.a() > 0 {
-            let (paint, opacity) = paint(fill);
-            self.surface.set_stroke(None);
-            self.surface.set_fill(Some(Fill { paint, opacity, ..Fill::default() }));
-            self.surface.draw_path(&path);
-        }
-        if stroke.width > 0.0 && stroke.color.a() > 0 {
-            self.surface.set_fill(None);
-            self.surface.set_stroke(Some(Self::stroke(stroke, None)));
-            self.surface.draw_path(&path);
-            self.surface.set_stroke(None);
-        }
-        self.surface.set_fill(Some(Fill::default()));
+        self.draw(&path, fill, stroke);
     }
 
     fn line(&mut self, points: &[Pos2], stroke: Stroke) {
