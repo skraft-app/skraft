@@ -23,7 +23,7 @@ use skraft_model::cutlist::{
     Category, Group, GroupKey, GroupKind, PartKey, PartsSort, Row, RowKey, Total, dim_key, groups, rows, tolerance,
 };
 
-mod print;
+pub(crate) mod print;
 
 /// The summary's key in the groups hidden: hidden, its title alone.
 fn summary_key() -> egui::Id {

@@ -323,7 +323,7 @@ pub fn pdf(
     let bins = bins_of(&solved).map_err(|e| t!("parts_list.diagram.failed", error = e))?;
     let currency = doc.settings().currency.symbol().to_owned();
     let ctx = Ctx { group: &ordered, units, settings: &settings, currency: &currency, lit: None };
-    let heading = print::Heading {
+    let heading = crate::kit::paper::Heading {
         title: title(group, units, checked),
         document: document.to_owned(),
         date: crate::system::dates::today(),

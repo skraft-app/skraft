@@ -12,16 +12,7 @@ use skraft_packing::Reason;
 
 use super::draw::{self, Frame, Look, mm};
 use super::{Bins, Ctx, Lit, Summary, alike, bin_group, bin_name, copies, dim, percent};
-use crate::kit::paper::{self, Canvas, Edges, Inks, Mark, PdfDocument, Run, Table, TableCell, Title};
-
-/// The pages' heading.
-pub struct Heading {
-    pub title: String,
-    pub document: String,
-    pub date: String,
-    /// The document's unit (« Millimètres »).
-    pub unit: String,
-}
+use crate::kit::paper::{self, Canvas, Edges, Heading, Inks, Run, Table, TableCell, Title};
 
 /// The room around a layout's drawing in its cell; a bar's height on paper.
 const PAD: f32 = 8.0;
@@ -111,62 +102,39 @@ pub fn pdf(egui_ctx: &egui::Context, bins: &dyn Bins, ctx: &Ctx, heading: &Headi
         })
         .collect();
 
-    let mut doc = PdfDocument::new(egui_ctx)?;
-    let count = pages.len();
-    let meta = [heading.document.clone(), heading.date.clone(), heading.unit.clone()];
-    let foot = [heading.document.clone(), heading.title.clone(), heading.date.clone()];
-    for (n, items) in pages.iter().enumerate() {
-        doc.page(page, |c| {
-            if n == 0 {
-                paper::heading(c, page, &heading.title, &meta);
+    paper::print(egui_ctx, page, heading, &pages, |c, at, width, item| match item {
+        Item::Figures => {
+            paper::figures(c, at, width, &figures(&summary, ctx));
+        }
+        Item::Unplaced(rows, on) => {
+            let widths = unplaced.layout(c, width);
+            unplaced.draw(c, at, &widths, rows.clone(), *on, Edges::Framed);
+        }
+        Item::Layout(i) => {
+            let set = &sets[*i];
+            let r = Rect::from_min_size(at, vec2(width, frame_height(*i)));
+            let body = Rect::from_min_max(pos2(r.left(), r.top() + paper::TITLE_ROW), pos2(r.right(), r.bottom() - FOOT_ROW));
+            layout_frame(c, r, &numbers[*i], &bin_name(bins.stock(set[0]), ctx.units), set.len(), bins.efficiency(set[0]));
+            let (drawing, list) = if landscape {
+                let x = body.right() - parts_width;
+                (Rect::from_x_y_ranges(body.left()..=x, body.y_range()), Rect::from_x_y_ranges(x..=body.right(), body.y_range()))
+            } else {
+                let y = body.top() + drawing_height(set[0]);
+                (Rect::from_x_y_ranges(body.x_range(), body.top()..=y), Rect::from_x_y_ranges(body.x_range(), y..=body.bottom()))
+            };
+            let grid = Stroke::new(paper::GRID, Inks::PAPER.rule);
+            if landscape {
+                c.line(&[drawing.right_top(), drawing.right_bottom()], grid);
+            } else {
+                c.line(&[drawing.left_bottom(), drawing.right_bottom()], grid);
             }
-            paper::footer(c, page, &foot, n + 1, count);
-            let content = paper::content(page, n == 0);
-            for (y, item) in items {
-                let at = pos2(content.left(), *y);
-                match item {
-                    Item::Figures => {
-                        paper::figures(c, at, content.width(), &figures(&summary, ctx));
-                    }
-                    Item::Unplaced(rows, on) => {
-                        let widths = unplaced.layout(c, content.width());
-                        unplaced.draw(c, at, &widths, rows.clone(), *on, Edges::Framed);
-                    }
-                    Item::Layout(i) => {
-                        let set = &sets[*i];
-                        let r = Rect::from_min_size(at, vec2(content.width(), frame_height(*i)));
-                        let body = Rect::from_min_max(pos2(r.left(), r.top() + paper::TITLE_ROW), pos2(r.right(), r.bottom() - FOOT_ROW));
-                        layout_frame(c, r, &numbers[*i], &bin_name(bins.stock(set[0]), ctx.units), set.len(), bins.efficiency(set[0]));
-                        let (drawing, list) = if landscape {
-                            let x = body.right() - parts_width;
-                            (
-                                Rect::from_x_y_ranges(body.left()..=x, body.y_range()),
-                                Rect::from_x_y_ranges(x..=body.right(), body.y_range()),
-                            )
-                        } else {
-                            let y = body.top() + drawing_height(set[0]);
-                            (
-                                Rect::from_x_y_ranges(body.x_range(), body.top()..=y),
-                                Rect::from_x_y_ranges(body.x_range(), y..=body.bottom()),
-                            )
-                        };
-                        let grid = Stroke::new(paper::GRID, Inks::PAPER.rule);
-                        if landscape {
-                            c.line(&[drawing.right_top(), drawing.right_bottom()], grid);
-                        } else {
-                            c.line(&[drawing.left_bottom(), drawing.right_bottom()], grid);
-                        }
-                        bin(c, bins, ctx, &look, set[0], scale, drawing.shrink(PAD));
-                        let table = &parts[*i];
-                        let widths = table.layout(c, list.width());
-                        let rows = 0..table.rows.len();
-                        table.draw(c, list.left_top(), &widths, rows, false, Edges::Within { bottom: landscape });
-                    }
-                }
-            }
-        })?;
-    }
-    doc.finish()
+            bin(c, bins, ctx, &look, set[0], scale, drawing.shrink(PAD));
+            let table = &parts[*i];
+            let widths = table.layout(c, list.width());
+            let rows = 0..table.rows.len();
+            table.draw(c, list.left_top(), &widths, rows, false, Edges::Within { bottom: landscape });
+        }
+    })
 }
 
 /// A layout's frame within `r`: its title row — its numbers among all, its name, its count in
@@ -247,40 +215,9 @@ fn unplaced_table(summary: &Summary, ctx: &Ctx) -> Table {
 /// The parts of the bins `set`, a row per part, its quantity on one of them, in their letters'
 /// order; the list's columns, a mirrored part's mark at its name's end.
 fn parts_table(bins: &dyn Bins, ctx: &Ctx, set: &[usize], copy: &[Vec<usize>]) -> Table {
-    use crate::workspaces::parts::table::{Column, columns};
     let (mut group, _) = bin_group(bins, ctx, set, copy);
     group.rows.sort_by_key(|r| r.number);
-    let cols = columns(&group);
-    Table {
-        title: None,
-        headers: cols.iter().map(|c| c.header(ctx.units)).collect(),
-        rows: group
-            .rows
-            .iter()
-            .map(|r| {
-                cols.iter()
-                    .map(|c| {
-                        let text = c.cell(r, group.cut, ctx.units);
-                        match c {
-                            Column::Number => TableCell::strong(text),
-                            Column::Name if r.mirrored => TableCell { marks: vec![Mark::Mirror], ..TableCell::new(text) },
-                            _ => TableCell::new(text),
-                        }
-                    })
-                    .collect()
-            })
-            .collect(),
-        align: cols
-            .iter()
-            .map(|c| match c {
-                Column::Number => Align::Center,
-                _ if c.numeric() => Align::Max,
-                _ => Align::Min,
-            })
-            .collect(),
-        fill: cols.iter().position(|c| *c == Column::Name).unwrap_or(0),
-        total: false,
-    }
+    crate::workspaces::parts::table::print::rows_table(&group, ctx.units)
 }
 
 /// The bin `k`, at `scale`, centred across `room` from its top: drawn as on the screen, its size
