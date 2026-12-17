@@ -1063,170 +1063,19 @@ fn summary(
         ui.label(bold(ui, &t!("parts_list.summary")));
     };
     let (kinds, extra) = summary_columns(editor, groups, units);
-    let has_mass = groups.iter().any(|g| g.mass.is_some());
-    let has_cost = groups.iter().any(|g| g.cost.is_some());
-    let totals_row = has_mass || has_cost;
-    let rows = groups.len() + usize::from(totals_row);
-    let money = |x: f64| skraft_i18n::number(&format!("{x:.2}"));
-    let last_col = kinds.len() + extra.len() + 2;
+    let cx = SummaryCx {
+        editor,
+        groups,
+        units,
+        width_of,
+        has_mass: groups.iter().any(|g| g.mass.is_some()),
+        has_cost: groups.iter().any(|g| g.cost.is_some()),
+        kinds,
+        extra,
+    };
     // Its least width: its columns'; narrower, it scrolls sideways on its own, as a block.
-    let least = summary_least(ui.spacing().item_spacing.x, &kinds, &extra, width_of);
-    let mut table =
-        |ui: &mut egui::Ui| {
-            let clip = ui.clip_rect();
-            let mut table = TableBuilder::new(ui)
-                .id_salt("parts_list_summary")
-                .vscroll(false)
-                .striped(false)
-                .cell_margin(CELL_MARGIN)
-                .resizable(false)
-                .sense(Sense::click())
-                .cell_layout(Layout::left_to_right(Align::Center))
-                .column(TableColumn::exact(TYPE_WIDTH))
-                .column(TableColumn::remainder().at_least(NAME_WIDTH + MINI_TOOLS).clip(true))
-                .column(TableColumn::exact(QUANTITY_WIDTH));
-            for header in kinds.iter().map(|(_, h)| h).chain(&extra) {
-                table = table.column(TableColumn::exact(width_of(header.clone())));
-            }
-            table
-                .header(HEADER_HEIGHT, |mut header| {
-                    // The type's column untitled: its marks say it.
-                    let mut titles = vec![String::new(), t!("parts_list.summary_column.group"), t!("parts_list.column.quantity")];
-                    titles.extend(kinds.iter().map(|(_, h)| h.clone()));
-                    titles.extend(extra.iter().cloned());
-                    for (i, text) in titles.into_iter().enumerate() {
-                        header.col(|ui| {
-                            grid(ui, clip, i == last_col, false);
-                            ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                // Centred but the groups' column, as the blocks' headers.
-                                if i != 1 {
-                                    centre(ui, &text);
-                                }
-                                ui.add(egui::Label::new(egui::RichText::new(text).strong()).selectable(false));
-                            });
-                        });
-                    }
-                })
-                .body(|body| {
-                    body.rows(ROW_HEIGHT, rows, |mut row| {
-                        let k = row.index();
-                        let bottom = k + 1 == rows;
-                        // The totals' row: the mass and the cost summed, in bold.
-                        if k == groups.len() {
-                            let total = |f: fn(&Group) -> Option<f64>| groups.iter().filter_map(f).sum::<f64>();
-                            let mut cells = vec![(String::new(), false), (t!("parts_list.summary_total"), false), (String::new(), true)];
-                            cells.extend(kinds.iter().map(|_| (String::new(), true)));
-                            if has_mass {
-                                cells.push((money(total(|g| g.mass)), true));
-                            }
-                            if has_cost {
-                                cells.push((money(total(|g| g.cost)), true));
-                            }
-                            let n = cells.len();
-                            for (i, (text, right)) in cells.into_iter().enumerate() {
-                                row.col(|ui| {
-                                    grid(ui, clip, i + 1 == n, true);
-                                    let layout =
-                                        if right { Layout::right_to_left(Align::Center) } else { Layout::left_to_right(Align::Center) };
-                                    ui.with_layout(layout, |ui| {
-                                        ui.add_space(CELL_PAD);
-                                        ui.add(egui::Label::new(bold(ui, &text)).selectable(false));
-                                    });
-                                });
-                            }
-                            return;
-                        }
-                        let g = &groups[k];
-                        let key = group_key(g);
-                        let shown = !hidden.contains(&key);
-                        let ink = |text: String| if shown { egui::RichText::new(text) } else { egui::RichText::new(text).weak() };
-                        // Its type's icon in a column of its own (OpenCutList's), its category's
-                        // band down its left edge, as its block's; faint while it is hidden.
-                        row.col(|ui| {
-                            grid(ui, clip, false, bottom);
-                            let fade = if shown { 1.0 } else { 0.5 };
-                            let cell = ui.max_rect() + ui.visuals().table.cell_margin;
-                            crate::kit::widgets::row_band(ui, cell, band(g.category).gamma_multiply(fade));
-                            ui.with_layout(Layout::top_down(Align::Center), |ui| {
-                                ui.add_space(((ui.available_height() - KIND_SIDE) / 2.0).max(0.0));
-                                kind_mark(ui, editor, g, shown);
-                            });
-                        });
-                        row.col(|ui| {
-                            grid(ui, clip, false, bottom);
-                            // Its mini-tools at the cell's right end: to its block — lit
-                            // while the row is hovered, a click on it going there too —,
-                            // its material's box, its eye.
-                            let hot = row_hovered(ui, clip);
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                let spacing = ui.spacing().item_spacing.x;
-                                ui.spacing_mut().item_spacing.x = MINI_GAP;
-                                eye(ui, key, hidden, format!("parts_list_eye:{k}"), Some(false));
-                                edit(ui, g, format!("parts_list_edit:{k}"), Some(false), actions);
-                                let go = crate::kit::widgets::IconButton::new(crate::kit::icons::ARROW_DOWN, MINI_SIDE, 14.0)
-                                    .look(crate::kit::widgets::Look::Mini { hot })
-                                    .show(ui)
-                                    .tip(t!("parts_list.group.go_tip"));
-                                crate::kit::handles::publish(|| format!("parts_list_go:{k}"), go.rect);
-                                // A group hidden is shown again: there would be nothing to go to.
-                                if go.clicked() {
-                                    hidden.remove(&key);
-                                    *scroll_to = Some(key);
-                                }
-                                ui.add_space(spacing - MINI_GAP);
-                                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                    ui.spacing_mut().item_spacing.x = spacing;
-                                    // The bought items' swatch is empty, their titles lined up.
-                                    swatch(ui, editor, g);
-                                    // As its block's title: off standard, the dimension in the
-                                    // warning's colour, its mark after it — its room kept, the
-                                    // title cut before it rather than over the tools.
-                                    let off = matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. });
-                                    let (name, dim) = title(g, units);
-                                    let job = group_title(ui, &name, dim.as_deref(), off, shown);
-                                    let room = if off { 14.0 + ui.spacing().item_spacing.x } else { 0.0 };
-                                    let width = (ui.available_width() - room).max(0.0);
-                                    let r = ui
-                                        .allocate_ui(vec2(width, ui.available_height()), |ui| {
-                                            ui.add(egui::Label::new(job).selectable(false).truncate())
-                                        })
-                                        .inner;
-                                    crate::kit::handles::publish(|| format!("parts_list_summary:{k}"), r.rect);
-                                    if off {
-                                        warning(ui, t!("parts_list.group.off_tip"));
-                                    }
-                                });
-                            });
-                        });
-                        let mut cells = vec![g.quantity().to_string()];
-                        cells.extend(kinds.iter().map(|(kind, _)| {
-                            g.total.filter(|t| total_kind(*t) == *kind).map_or(String::new(), |t| total_value(t, units).0)
-                        }));
-                        if has_mass {
-                            cells.push(g.mass.map_or(String::new(), money));
-                        }
-                        if has_cost {
-                            cells.push(g.cost.map_or(String::new(), money));
-                        }
-                        let n = cells.len();
-                        for (i, text) in cells.into_iter().enumerate() {
-                            row.col(|ui| {
-                                grid(ui, clip, i + 1 == n, bottom);
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    ui.add_space(CELL_PAD);
-                                    ui.add(egui::Label::new(ink(text)).selectable(false));
-                                });
-                            });
-                        }
-                        // A click on the row, but on a mini-tool: to its block, the default tool.
-                        let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
-                        if response.clicked() {
-                            hidden.remove(&key);
-                            *scroll_to = Some(key);
-                        }
-                    });
-                });
-        };
+    let least = summary_least(ui.spacing().item_spacing.x, &cx.kinds, &cx.extra, width_of);
+    let mut table = |ui: &mut egui::Ui| summary_table(ui, &cx, hidden, scroll_to, actions);
     let body = |ui: &mut egui::Ui| {
         if ui.available_width() < least {
             egui::ScrollArea::horizontal()
@@ -1248,6 +1097,227 @@ fn summary(
     } else {
         hidden.remove(&key);
     }
+}
+
+/// What the summary's table draws: the groups, their totals' columns (`kinds`, those the groups
+/// have) and the mass's and the cost's (`extra`), whether any group has a mass, a cost.
+struct SummaryCx<'a> {
+    editor: &'a Editor,
+    groups: &'a [Group],
+    units: &'a Units,
+    width_of: &'a dyn Fn(String) -> f32,
+    kinds: Vec<(usize, String)>,
+    extra: Vec<String>,
+    has_mass: bool,
+    has_cost: bool,
+}
+
+/// A sum of money, or a mass, with two decimals.
+fn money(x: f64) -> String {
+    skraft_i18n::number(&format!("{x:.2}"))
+}
+
+/// The summary's table: its headers, a row per group, then the totals' row when the groups
+/// have a mass or a cost.
+fn summary_table(
+    ui: &mut egui::Ui,
+    cx: &SummaryCx<'_>,
+    hidden: &mut FastSet<egui::Id>,
+    scroll_to: &mut Option<egui::Id>,
+    actions: &mut Vec<Action>,
+) {
+    let (groups, kinds, extra) = (cx.groups, &cx.kinds, &cx.extra);
+    let rows = groups.len() + usize::from(cx.has_mass || cx.has_cost);
+    let last_col = kinds.len() + extra.len() + 2;
+    let clip = ui.clip_rect();
+    let mut table = TableBuilder::new(ui)
+        .id_salt("parts_list_summary")
+        .vscroll(false)
+        .striped(false)
+        .cell_margin(CELL_MARGIN)
+        .resizable(false)
+        .sense(Sense::click())
+        .cell_layout(Layout::left_to_right(Align::Center))
+        .column(TableColumn::exact(TYPE_WIDTH))
+        .column(TableColumn::remainder().at_least(NAME_WIDTH + MINI_TOOLS).clip(true))
+        .column(TableColumn::exact(QUANTITY_WIDTH));
+    for header in kinds.iter().map(|(_, h)| h).chain(extra) {
+        table = table.column(TableColumn::exact((cx.width_of)(header.clone())));
+    }
+    table
+        .header(HEADER_HEIGHT, |mut header| {
+            // The type's column untitled: its marks say it.
+            let mut titles = vec![String::new(), t!("parts_list.summary_column.group"), t!("parts_list.column.quantity")];
+            titles.extend(kinds.iter().map(|(_, h)| h.clone()));
+            titles.extend(extra.iter().cloned());
+            for (i, text) in titles.into_iter().enumerate() {
+                header.col(|ui| {
+                    grid(ui, clip, i == last_col, false);
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        // Centred but the groups' column, as the blocks' headers.
+                        if i != 1 {
+                            centre(ui, &text);
+                        }
+                        ui.add(egui::Label::new(egui::RichText::new(text).strong()).selectable(false));
+                    });
+                });
+            }
+        })
+        .body(|body| {
+            body.rows(ROW_HEIGHT, rows, |mut row| {
+                let k = row.index();
+                if k == groups.len() {
+                    summary_totals(&mut row, cx, clip);
+                } else {
+                    summary_row(&mut row, cx, k, k + 1 == rows, clip, hidden, scroll_to, actions);
+                }
+            });
+        });
+}
+
+/// The summary's totals' row: the mass and the cost summed, in bold.
+fn summary_totals(row: &mut egui_extras::TableRow<'_, '_>, cx: &SummaryCx<'_>, clip: egui::Rect) {
+    let total = |f: fn(&Group) -> Option<f64>| cx.groups.iter().filter_map(f).sum::<f64>();
+    let mut cells = vec![(String::new(), false), (t!("parts_list.summary_total"), false), (String::new(), true)];
+    cells.extend(cx.kinds.iter().map(|_| (String::new(), true)));
+    if cx.has_mass {
+        cells.push((money(total(|g| g.mass)), true));
+    }
+    if cx.has_cost {
+        cells.push((money(total(|g| g.cost)), true));
+    }
+    let n = cells.len();
+    for (i, (text, right)) in cells.into_iter().enumerate() {
+        row.col(|ui| {
+            grid(ui, clip, i + 1 == n, true);
+            let layout = if right { Layout::right_to_left(Align::Center) } else { Layout::left_to_right(Align::Center) };
+            ui.with_layout(layout, |ui| {
+                ui.add_space(CELL_PAD);
+                ui.add(egui::Label::new(bold(ui, &text)).selectable(false));
+            });
+        });
+    }
+}
+
+/// The summary's row of the group `k`: its type, its title and its mini-tools, its count, its
+/// total in its column, its mass and its cost; faint while it is hidden. A click on the row,
+/// but on a mini-tool, goes to its block, as its first mini-tool.
+#[allow(clippy::too_many_arguments)]
+fn summary_row(
+    row: &mut egui_extras::TableRow<'_, '_>,
+    cx: &SummaryCx<'_>,
+    k: usize,
+    bottom: bool,
+    clip: egui::Rect,
+    hidden: &mut FastSet<egui::Id>,
+    scroll_to: &mut Option<egui::Id>,
+    actions: &mut Vec<Action>,
+) {
+    let (editor, units) = (cx.editor, cx.units);
+    let g = &cx.groups[k];
+    let key = group_key(g);
+    let shown = !hidden.contains(&key);
+    let ink = |text: String| if shown { egui::RichText::new(text) } else { egui::RichText::new(text).weak() };
+    // Its type's icon in a column of its own (OpenCutList's), its category's
+    // band down its left edge, as its block's; faint while it is hidden.
+    row.col(|ui| {
+        grid(ui, clip, false, bottom);
+        let fade = if shown { 1.0 } else { 0.5 };
+        let cell = ui.max_rect() + ui.visuals().table.cell_margin;
+        crate::kit::widgets::row_band(ui, cell, band(g.category).gamma_multiply(fade));
+        ui.with_layout(Layout::top_down(Align::Center), |ui| {
+            ui.add_space(((ui.available_height() - KIND_SIDE) / 2.0).max(0.0));
+            kind_mark(ui, editor, g, shown);
+        });
+    });
+    row.col(|ui| {
+        grid(ui, clip, false, bottom);
+        summary_title(ui, cx, k, clip, shown, hidden, scroll_to, actions);
+    });
+    let mut cells = vec![g.quantity().to_string()];
+    cells.extend(
+        cx.kinds.iter().map(|(kind, _)| g.total.filter(|t| total_kind(*t) == *kind).map_or(String::new(), |t| total_value(t, units).0)),
+    );
+    if cx.has_mass {
+        cells.push(g.mass.map_or(String::new(), money));
+    }
+    if cx.has_cost {
+        cells.push(g.cost.map_or(String::new(), money));
+    }
+    let n = cells.len();
+    for (i, text) in cells.into_iter().enumerate() {
+        row.col(|ui| {
+            grid(ui, clip, i + 1 == n, bottom);
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.add_space(CELL_PAD);
+                ui.add(egui::Label::new(ink(text)).selectable(false));
+            });
+        });
+    }
+    // A click on the row, but on a mini-tool: to its block, the default tool.
+    let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
+    if response.clicked() {
+        hidden.remove(&key);
+        *scroll_to = Some(key);
+    }
+}
+
+/// A summary row's title cell, the group `k`'s: its swatch and its title as its block's, at
+/// the cell's right end its mini-tools — to its block (lit while the row is hovered, a click on
+/// it going there too), its material's box, its eye.
+#[allow(clippy::too_many_arguments)]
+fn summary_title(
+    ui: &mut egui::Ui,
+    cx: &SummaryCx<'_>,
+    k: usize,
+    clip: egui::Rect,
+    shown: bool,
+    hidden: &mut FastSet<egui::Id>,
+    scroll_to: &mut Option<egui::Id>,
+    actions: &mut Vec<Action>,
+) {
+    let g = &cx.groups[k];
+    let key = group_key(g);
+    // Its mini-tools at the cell's right end: to its block — lit
+    // while the row is hovered, a click on it going there too —,
+    // its material's box, its eye.
+    let hot = row_hovered(ui, clip);
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        let spacing = ui.spacing().item_spacing.x;
+        ui.spacing_mut().item_spacing.x = MINI_GAP;
+        eye(ui, key, hidden, format!("parts_list_eye:{k}"), Some(false));
+        edit(ui, g, format!("parts_list_edit:{k}"), Some(false), actions);
+        let go = crate::kit::widgets::IconButton::new(crate::kit::icons::ARROW_DOWN, MINI_SIDE, 14.0)
+            .look(crate::kit::widgets::Look::Mini { hot })
+            .show(ui)
+            .tip(t!("parts_list.group.go_tip"));
+        crate::kit::handles::publish(|| format!("parts_list_go:{k}"), go.rect);
+        // A group hidden is shown again: there would be nothing to go to.
+        if go.clicked() {
+            hidden.remove(&key);
+            *scroll_to = Some(key);
+        }
+        ui.add_space(spacing - MINI_GAP);
+        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+            ui.spacing_mut().item_spacing.x = spacing;
+            // The bought items' swatch is empty, their titles lined up.
+            swatch(ui, cx.editor, g);
+            // As its block's title: off standard, the dimension in the
+            // warning's colour, its mark after it — its room kept, the
+            // title cut before it rather than over the tools.
+            let off = matches!(g.kind, GroupKind::Material { fit: Fit::Off, .. });
+            let (name, dim) = title(g, cx.units);
+            let job = group_title(ui, &name, dim.as_deref(), off, shown);
+            let room = if off { 14.0 + ui.spacing().item_spacing.x } else { 0.0 };
+            let width = (ui.available_width() - room).max(0.0);
+            let r =
+                ui.allocate_ui(vec2(width, ui.available_height()), |ui| ui.add(egui::Label::new(job).selectable(false).truncate())).inner;
+            crate::kit::handles::publish(|| format!("parts_list_summary:{k}"), r.rect);
+            if off {
+                warning(ui, t!("parts_list.group.off_tip"));
+            }
+        });
+    });
 }
 
 /// A cell's borders, as OpenCutList's tables, rather than striped rows: a line under it but
