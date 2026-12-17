@@ -14,8 +14,8 @@ use skraft_i18n::t;
 use skraft_kernel::Bound;
 use skraft_model::{EntityPath, Operation, Slice, frame_across};
 
-use super::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, cut_tool, opened, rest_planes, rest_reference};
-use super::generator::TakenPart;
+use super::kit::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, cut_tool, opened, rest_planes, rest_reference};
+use super::kit::generator::TakenPart;
 use super::{Command, Cursor, Cx, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
 use crate::vcb::{Vcb, VcbKind, VcbValue};
 

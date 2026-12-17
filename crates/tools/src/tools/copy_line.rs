@@ -20,8 +20,8 @@ use glam::{DAffine3, DVec3};
 use skraft_i18n::t;
 use skraft_model::Operation;
 
-use super::copying::{Copying, copying_tool, count, handle_copy_tool, mirror_key, mirror_warning, redone};
-use super::handle::{
+use super::kit::copying::{Copying, copying_tool, count, handle_copy_tool, mirror_key, mirror_warning, redone};
+use super::kit::handle::{
     MIRROR, Measure, Target, count_step, draw_axes, draw_boxes, draw_measure, half_along, leaving_axis, measure, minimums, mirror_badge,
     nearest_axis_on_screen, reflection, repeat_stepped,
 };

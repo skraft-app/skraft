@@ -20,8 +20,8 @@ use skraft_kernel::names::{EdgeName, FaceTag};
 use skraft_kernel::paneling::{Joint, Panel, PanelMesh, SourceError, panels};
 use skraft_model::{EntityPath, GeneratorKind, Operation, Paneling, source_face_tags};
 
-use super::generator::picked;
-use super::pick::Picker;
+use super::kit::generator::picked;
+use super::kit::pick::Picker;
 use super::{
     Command, Cursor, Cx, Key, OptionChoice, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key, copy_key,
 };
@@ -500,7 +500,7 @@ impl PanelingTool {
     fn operation(&self, cx: &Cx<'_>) -> Option<Operation> {
         let s = self.source.as_ref()?;
         let p = self.paneling().filter(|p| !p.faces.is_empty())?;
-        super::generator::operation(cx, vec![(s.path.clone(), GeneratorKind::Paneling(p))], Vec::new(), Vec::new())
+        super::kit::generator::operation(cx, vec![(s.path.clone(), GeneratorKind::Paneling(p))], Vec::new(), Vec::new())
     }
 
     fn input_faces(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
@@ -725,7 +725,7 @@ impl Tool for PanelingTool {
                 "mirror_layout",
             ),
         ];
-        let texts = super::scope::ScopeTexts {
+        let texts = super::kit::scope::ScopeTexts {
             label: t!("tool.boolean.option.scope"),
             tip: t!("tool.paneling.option.scope_tip", alt_key = alt_key()),
             all: t!("tool.boolean.option.all"),
@@ -733,7 +733,7 @@ impl Tool for PanelingTool {
             this: t!("tool.boolean.option.this"),
             this_tip: t!("tool.paneling.option.this_tip"),
         };
-        options.extend(super::generator::scope_option(cx, texts));
+        options.extend(super::kit::generator::scope_option(cx, texts));
         options
     }
 
@@ -800,7 +800,7 @@ impl Tool for PanelingTool {
 impl PanelingTool {
     /// Still picking the part, out of a generator open.
     fn picking_now(&self, cx: &Cx<'_>) -> bool {
-        super::generator::picking(&self.picker, cx)
+        super::kit::generator::picking(&self.picker, cx)
     }
 }
 
@@ -815,7 +815,7 @@ impl PanelingTool {
             }
             return out;
         }
-        if let Some(out) = super::generator::switch_scope(input, cx) {
+        if let Some(out) = super::kit::generator::switch_scope(input, cx) {
             return out;
         }
         self.refresh(cx);
@@ -829,7 +829,7 @@ impl PanelingTool {
         let mut p = Preview::default();
         // The part taken drawn its own way; in the generator open, its source shown, the parts
         // it made hidden.
-        if !super::generator::preview_start(&self.picker, cx, &mut p) {
+        if !super::kit::generator::preview_start(&self.picker, cx, &mut p) {
             return p;
         }
         let Some(s) = &self.source else { return p };

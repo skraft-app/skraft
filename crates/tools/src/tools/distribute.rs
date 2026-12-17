@@ -22,8 +22,8 @@ use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::Operation;
 
-use super::copying::{Copying, copying_tool, redone};
-use super::handle::{
+use super::kit::copying::{Copying, copying_tool, redone};
+use super::kit::handle::{
     Measure, Target, count_step, draw_axes, draw_boxes, draw_measure, half_along, measure, nearest_axis_on_screen, stepped,
 };
 use super::{Command, Cx, GREY, PointShape, Preview, Tool, ToolInput, ToolKind, ToolOption, WHITE, axis_ink, copy_key};
@@ -416,12 +416,12 @@ impl Tool for DistributeTool {
     }
 
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
-        super::handle::options(cx, &[Measure::Inside, Measure::Centered], false)
+        super::kit::handle::options(cx, &[Measure::Inside, Measure::Centered], false)
     }
 
     fn set_option(&mut self, key: &str, _: &super::OptionValue) {
         // Other axes: the points are taken again (OCL keeps the start; ours lies in the axes).
-        if key == super::handle::AXES {
+        if key == super::kit::handle::AXES {
             self.state = State::Start;
             self.cursor = None;
         }

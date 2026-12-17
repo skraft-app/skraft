@@ -57,7 +57,7 @@ use skraft_i18n::t;
 use skraft_model::kernel::profile::{self, Corner};
 use skraft_model::{EntityPath, Id, Primitive};
 
-use super::face::{self, Face};
+use super::kit::face::{self, Face};
 use super::{
     ASK_NAME, BLUE, Command, Cx, DRAW_IN, DragClicks, GREEN, INK, Key, MAGENTA, OptionChoice, OptionValue, PICK_MATERIAL, Preview, RED,
     Tool, ToolInput, ToolKind, ToolOption, alt_key, copy_key,
@@ -700,7 +700,7 @@ fn part_options(cx: &Cx<'_>, first: &First) -> Vec<ToolOption> {
 fn container_bounds(cx: &Cx<'_>, parent: &[Id]) -> Option<(DVec3, DVec3)> {
     let module = cx.doc.module(cx.doc.context_of(parent).ok()?).ok()?;
     let occs: Vec<_> = module.occurrences().iter().collect();
-    super::handle::occurrences_bounds(cx, parent, &occs, DAffine3::IDENTITY)
+    super::kit::handle::occurrences_bounds(cx, parent, &occs, DAffine3::IDENTITY)
 }
 
 /// The colour of the module « Dessiner dans » draws in (OCL's `COLOR_DARK_GREY`).

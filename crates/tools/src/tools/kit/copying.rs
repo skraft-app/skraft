@@ -5,15 +5,15 @@
 use skraft_i18n::t;
 use skraft_model::Operation;
 
-use super::handle::{MIRROR, Memo, Target};
-use super::pick::Picker;
-use super::{Command, Cursor, Cx, Key, OptionValue, ToolInput};
 use crate::infer::Inference;
+use crate::tools::kit::handle::{MIRROR, Memo, Target};
+use crate::tools::kit::pick::Picker;
+use crate::tools::{Command, Cursor, Cx, Key, OptionValue, ToolInput};
 use crate::vcb::Repeat;
 
 /// A copy tool's picking and its last copies, `L` what it keeps of them.
 #[derive(Clone)]
-pub(super) struct Copying<L> {
+pub(in crate::tools) struct Copying<L> {
     pub picker: Picker,
     memo: Memo,
     pub snap: Option<Inference>,
@@ -89,7 +89,7 @@ impl<L> Copying<L> {
     }
 }
 
-/// The methods of [`Tool`](super::Tool) a copy tool answers from its `base`, a [`Copying`].
+/// The methods of [`Tool`](crate::tools::Tool) a copy tool answers from its `base`, a [`Copying`].
 macro_rules! copying_tool {
     () => {
         fn busy(&self) -> bool {
@@ -114,7 +114,7 @@ macro_rules! copying_tool {
         }
     };
 }
-pub(super) use copying_tool;
+pub(in crate::tools) use copying_tool;
 
 /// The [`Tool`] methods the copy tools placing their copies by a point aimed along their handle
 /// answer alike — « Copier en ligne », « Copier en grille »; « Distribuer » takes two points —,
@@ -136,12 +136,12 @@ macro_rules! handle_copy_tool {
         }
 
         fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
-            super::handle::options(cx, &[Measure::Outside, Measure::Centered, Measure::Inside], true)
+            crate::tools::kit::handle::options(cx, &[Measure::Outside, Measure::Centered, Measure::Inside], true)
         }
 
         fn set_option(&mut self, key: &str, _: &OptionValue) {
             // Other axes, another box: the handle starts again from its centre.
-            if key == super::handle::AXES {
+            if key == crate::tools::kit::handle::AXES {
                 self.end = None;
                 self.base.snap = None;
             }
@@ -161,34 +161,34 @@ macro_rules! handle_copy_tool {
         }
     };
 }
-pub(super) use handle_copy_tool;
+pub(in crate::tools) use handle_copy_tool;
 
 /// The copies a count asks for.
-pub(super) fn count(r: Repeat) -> u32 {
+pub(in crate::tools) fn count(r: Repeat) -> u32 {
     match r {
         Repeat::Times(n) | Repeat::Divide(n) => n,
     }
 }
 
 /// The copies made again by `op`, which replaces `last` in the history.
-pub(super) fn redone(last: &mut Operation, op: Operation) -> Vec<Command> {
+pub(in crate::tools) fn redone(last: &mut Operation, op: Operation) -> Vec<Command> {
     let previous = std::mem::replace(last, op.clone());
     vec![Command::Replace { previous: Box::new(previous), op: Box::new(op) }, Command::Select(Vec::new())]
 }
 
 /// The copy modifier tapped toggles the mirror (OCL's Alt / Command), which warns when it would
 /// make `several` copies.
-pub(super) fn mirror_key(input: &ToolInput, cx: &Cx<'_>, several: bool) -> Option<Vec<Command>> {
+pub(in crate::tools) fn mirror_key(input: &ToolInput, cx: &Cx<'_>, several: bool) -> Option<Vec<Command>> {
     let ToolInput::Key { key: Key::Copy, .. } = input else { return None };
     let on = !cx.toggle(MIRROR);
     let mut out = vec![Command::SetOption { key: MIRROR, value: OptionValue::Toggle(on) }];
     if on && several {
-        out.push(super::warn(t!("tool.handle.say.mirror_one")));
+        out.push(crate::tools::warn(t!("tool.handle.say.mirror_one")));
     }
     Some(out)
 }
 
 /// OCL's warning: the mirror makes one copy only.
-pub(super) fn mirror_warning(cx: &Cx<'_>, several: bool) -> Option<Command> {
-    (cx.toggle(MIRROR) && several).then(|| super::warn(t!("tool.handle.say.mirror_one")))
+pub(in crate::tools) fn mirror_warning(cx: &Cx<'_>, several: bool) -> Option<Command> {
+    (cx.toggle(MIRROR) && several).then(|| crate::tools::warn(t!("tool.handle.say.mirror_one")))
 }

@@ -8,7 +8,7 @@ use skraft_i18n::t;
 use skraft_model::kernel::names::{Blend, BlendOp, NodeOp, edges_named};
 use skraft_model::{EntityPath, Id, Operation, RawCache};
 
-use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, node_tool};
+use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool};
 use crate::draw::{Color, Pen, ThemeColor};
 use crate::infer::{EdgeHit, EdgesOn, edge_at, tangent_chain};
 use crate::scene::{Owner, Piece};

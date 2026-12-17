@@ -1,16 +1,18 @@
 ---
 status: built
-code: [crates/tools/src/tools/pick.rs, crates/tools/src/tools/parts_picked.rs, crates/tools/src/tools/handle.rs, crates/tools/src/tools/copying.rs, crates/tools/src/tools/box_grips.rs, crates/tools/src/tools/cut_plane.rs, crates/tools/src/tools/generator.rs, crates/tools/src/tools/scope.rs, crates/tools/src/tools/face.rs, crates/tools/src/tools/body_ghost.rs, crates/tools/src/tools/blend.rs, crates/tools/src/tools/node_tool.rs, crates/tools/src/tools/profile.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
+code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/blend.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/profile.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
 ---
 
 # The tools' kit
 
 What the tools share, each piece written once, in its owner: a tool takes its picking, boxes,
-planes, grips, snaps and texts from the modules below, and what two tools do alike moves there
-rather than being copied ([one logic, one owner](../decisions/0089-one-logic-one-owner.md)).
-Before writing a piece of a tool, look here first; a variant a piece lacks (another key, a
-look, a step) is added to it, as a parameter, never to an adapted copy. A piece found inside
-one tool and needed by another becomes shared where it is, listed here.
+planes, grips, snaps and texts from the modules below — in `crates/tools/src/tools/kit/`, but
+the commands, inks and texts of `tools/mod.rs` and the drawer —, and what two tools do alike
+moves there rather than being copied
+([one logic, one owner](../decisions/0089-one-logic-one-owner.md)). Before writing a piece of a
+tool, look here first; a variant a piece lacks (another key, a look, a step) is added to it, as
+a parameter, never to an adapted copy. A piece found inside one tool and needed by another
+moves to the kit, listed here.
 
 *Why*: the tools are ported one after the other, many from OpenCutList; each port rewriting
 its grips and snaps made copies that drifted — one fixed, not the other (the Profile's and the

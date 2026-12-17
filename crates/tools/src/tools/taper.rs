@@ -12,7 +12,7 @@ use skraft_model::kernel::names::{NodeOp, TaperOp};
 use skraft_model::{EntityPath, Id, Operation};
 
 use super::blend::BlendPreview;
-use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, node_tool};
+use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool};
 use crate::camera::Ray;
 use crate::draw::{Brush, Ends, Pen};
 use crate::scene::Piece;

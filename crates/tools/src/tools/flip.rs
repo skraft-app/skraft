@@ -16,8 +16,8 @@ use glam::DVec3;
 use skraft_i18n::t;
 use skraft_model::Operation;
 
-use super::handle::{Axes, Memo, Target, axes, draw_box, reflection};
-use super::pick::Picker;
+use super::kit::handle::{Axes, Memo, Target, axes, draw_box, reflection};
+use super::kit::pick::Picker;
 use super::{Command, Cursor, Cx, Key, OptionChoice, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, axis_ink};
 use crate::draw::{Brush, Pen};
 
@@ -211,7 +211,7 @@ impl Tool for FlipTool {
                 icon: None,
                 swatch: None,
             },
-            super::handle::axes_option(
+            super::kit::handle::axes_option(
                 axes(cx),
                 [
                     t!("tool.flip.option.axes_tip"),

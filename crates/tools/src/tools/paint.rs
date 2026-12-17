@@ -28,7 +28,7 @@ const PART: &str = "part";
 const FACE: &str = "face";
 /// The scope chosen: every occurrence by default.
 fn scope(cx: &Cx<'_>) -> Scope {
-    super::scope::scope(cx, Scope::All)
+    super::kit::scope::scope(cx, Scope::All)
 }
 
 /// Where what the tool lays goes, on a part and on a face (none: not there): a material on the
@@ -233,7 +233,7 @@ impl Tool for PaintTool {
             None => Some(t!("tool.paint.option.all")),
         };
         if let (false, Some(all)) = (faces, all) {
-            let texts = super::scope::ScopeTexts {
+            let texts = super::kit::scope::ScopeTexts {
                 label: t!("tool.paint.option.scope"),
                 tip: t!("tool.paint.option.scope_tip"),
                 all,
@@ -241,7 +241,7 @@ impl Tool for PaintTool {
                 this: t!("tool.paint.option.this"),
                 this_tip: t!("tool.paint.option.this_tip"),
             };
-            out.push(super::scope::scope_option(cx, Scope::All, texts));
+            out.push(super::kit::scope::scope_option(cx, Scope::All, texts));
         }
         out
     }

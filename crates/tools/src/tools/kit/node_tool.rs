@@ -6,12 +6,12 @@
 use skraft_model::kernel::names::NodeOp;
 use skraft_model::{EntityPath, Id, Operation};
 
-use super::blend::BlendPreview;
-use super::{Command, Cx, Preview, TipKind, ToolKind};
 use crate::scene::{Owner, Piece};
+use crate::tools::blend::BlendPreview;
+use crate::tools::{Command, Cx, Preview, TipKind, ToolKind};
 
 /// What a node tool picks on: a body of the open part, else a closed part's shape.
-pub(super) fn keeps(cx: &Cx<'_>, o: &Owner<'_>) -> bool {
+pub(in crate::tools) fn keeps(cx: &Cx<'_>, o: &Owner<'_>) -> bool {
     match cx.open_part_path() {
         Some(open) => {
             matches!(o.piece, Piece::Blank(_) | Piece::Tool(_)) && o.path.occurrences == open.occurrences && o.path.entity == open.entity
@@ -22,7 +22,7 @@ pub(super) fn keeps(cx: &Cx<'_>, o: &Owner<'_>) -> bool {
 
 /// The source's name, if `piece` is a linked body of the open part: what it shows follows its
 /// source, never changed by a node (docs/model/bodies.md#links).
-pub(super) fn linked(cx: &Cx<'_>, piece: Piece) -> Option<String> {
+pub(in crate::tools) fn linked(cx: &Cx<'_>, piece: Piece) -> Option<String> {
     match piece {
         Piece::Blank(id) | Piece::Tool(id) => cx.linked_body(id),
         _ => None,
@@ -32,7 +32,7 @@ pub(super) fn linked(cx: &Cx<'_>, piece: Piece) -> Option<String> {
 /// The body node open (the composition open is one) when `of` reads its operation (a round's,
 /// a taper's): the path to what holds it, its id, its operation. The tool then picks again on
 /// its children's result rather than wrapping a body.
-pub(super) fn open_node<T: Clone>(cx: &Cx<'_>, of: impl FnOnce(&NodeOp) -> Option<&T>) -> Option<(EntityPath, Id, T)> {
+pub(in crate::tools) fn open_node<T: Clone>(cx: &Cx<'_>, of: impl FnOnce(&NodeOp) -> Option<&T>) -> Option<(EntityPath, Id, T)> {
     let (&node, above) = cx.open_composition.split_last()?;
     let parent = cx.open_part_path()?.in_composition(above.to_vec());
     let (_, p, _) = cx.doc.resolve_container(&parent).ok()?;
@@ -42,7 +42,7 @@ pub(super) fn open_node<T: Clone>(cx: &Cx<'_>, of: impl FnOnce(&NodeOp) -> Optio
 
 /// What a node tool's preview shows besides its picks: its result as the kernel makes it
 /// (`blend`), what refuses it by the cursor, as an error (`refused`).
-pub(super) fn previewed(preview: &mut Preview, blend: Option<BlendPreview>, refused: Option<&String>) {
+pub(in crate::tools) fn previewed(preview: &mut Preview, blend: Option<BlendPreview>, refused: Option<&String>) {
     preview.blend = blend;
     if let Some(say) = refused {
         preview.tip = Some(say.clone());
@@ -53,7 +53,7 @@ pub(super) fn previewed(preview: &mut Preview, blend: Option<BlendPreview>, refu
 /// The node open validated by `op`: applied, then closed — back in its parent, it selected, the
 /// selection tool on (where « Choisir les arêtes », « Choisir les faces » was asked). A node
 /// dissolved is closed first: undone, what it held is selected, not the node gone.
-pub(super) fn validated(op: Operation) -> Vec<Command> {
+pub(in crate::tools) fn validated(op: Operation) -> Vec<Command> {
     if matches!(op, Operation::DissolveNode { .. }) {
         return vec![Command::Exit, Command::Start(ToolKind::Select), Command::Apply(op)];
     }
