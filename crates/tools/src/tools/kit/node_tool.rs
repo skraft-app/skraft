@@ -113,3 +113,91 @@ pub(in crate::tools) fn validated(op: Operation) -> Vec<Command> {
     }
     vec![Command::Apply(op), Command::Exit, Command::Start(ToolKind::Select)]
 }
+
+/// A node tool's edit of the node open (docs/tools/rounds.md): the node its picks were loaded
+/// from, whether they (or its size, its angle) were changed since, and whether its children's
+/// result was there to load them from (it may come after the node is opened).
+#[derive(Default)]
+pub(in crate::tools) struct NodeEdit {
+    loaded: Option<Id>,
+    changed: bool,
+    raw_loaded: bool,
+}
+
+/// What a node tool does with its picks as the node open goes ([`NodeEdit::sync`]).
+pub(in crate::tools) enum NodeSync {
+    /// A node opened (another one): its picks loaded, the tool's values its.
+    Opened,
+    /// Its children's result came since it was opened: its picks known only now, what was
+    /// typed for it kept.
+    RawCame,
+    /// The node closed: its picks let go.
+    Closed,
+    Kept,
+}
+
+impl NodeEdit {
+    /// Follows the node open, `node` (none: none is), its children's result there or not
+    /// (`raw`).
+    pub(in crate::tools) fn sync(&mut self, node: Option<Id>, raw: bool) -> NodeSync {
+        match node {
+            Some(id) if self.loaded != Some(id) => {
+                self.loaded = Some(id);
+                self.changed = false;
+                self.raw_loaded = raw;
+                NodeSync::Opened
+            }
+            Some(_) if self.awaits_raw(raw) => {
+                self.raw_loaded = true;
+                NodeSync::RawCame
+            }
+            None if self.loaded.is_some() => {
+                self.loaded = None;
+                self.changed = false;
+                NodeSync::Closed
+            }
+            _ => NodeSync::Kept,
+        }
+    }
+
+    /// Has the node's children's result (`raw`: there now) come since its picks were loaded?
+    pub(in crate::tools) fn awaits_raw(&self, raw: bool) -> bool {
+        !self.raw_loaded && raw
+    }
+
+    /// Is a node edited?
+    pub(in crate::tools) fn on(&self) -> bool {
+        self.loaded.is_some()
+    }
+
+    /// Is `node` the one the picks were loaded from?
+    pub(in crate::tools) fn is(&self, node: Id) -> bool {
+        self.loaded == Some(node)
+    }
+
+    /// The node's picks or value changed: to validate.
+    pub(in crate::tools) fn change(&mut self) {
+        self.changed = true;
+    }
+
+    pub(in crate::tools) fn changed(&self) -> bool {
+        self.changed
+    }
+
+    /// What waits for Enter: a node once changed; else what the tool `picked`.
+    pub(in crate::tools) fn busy(&self, picked: bool) -> bool {
+        if self.on() { self.changed } else { picked }
+    }
+
+    /// The node's own taken again (its changes undone): it stays the one loaded, its picks read
+    /// again from its children's result.
+    pub(in crate::tools) fn back(&mut self) {
+        self.raw_loaded = false;
+        self.changed = false;
+    }
+
+    /// No node edited: the next one open is loaded afresh.
+    pub(in crate::tools) fn reset(&mut self) {
+        *self = NodeEdit::default();
+    }
+}
