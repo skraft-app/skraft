@@ -27,6 +27,11 @@
 //! "only this one" the path is made the target's own first, and a change goes to a copy
 //! whenever the component shows elsewhere too.
 
+mod plan;
+
+pub use plan::StretchPlan;
+pub(crate) use plan::{Change, Fate, Node, Reach};
+
 use crate::twins::Twins;
 use crate::{FastMap, FastSet};
 
@@ -53,7 +58,7 @@ pub struct StretchedPart {
 /// to a move along the axis: wherever the cutters fall between the same pieces, and for a copy
 /// turned half round or mirrored, stretched alike.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
-struct Key {
+pub(crate) struct Key {
     component: Id,
     numbers: Vec<i64>,
 }
@@ -100,9 +105,8 @@ struct Walk<'a> {
     /// Per component changed in place, how far its origin moved in its axes: its occurrences
     /// the walk did not reach move as much (OCL's back translation of extern instances).
     anchored: FastMap<Id, DVec3>,
-    /// The parts made detached before being stretched as any part
-    /// ([`Document::detached_by_stretch`]).
-    detaching: std::collections::BTreeSet<Id>,
+    /// The parts made detached before being stretched as any part ([`StretchPlan`]).
+    detaching: &'a std::collections::BTreeSet<Id>,
 }
 
 impl Document {
@@ -315,47 +319,38 @@ impl Document {
         }
     }
 
-    /// Stretches what the occurrences `occurrences` of the context `context` place by
-    /// `stretch`, given in the axes `frame` places in the context's; the scope deciding what
-    /// else shows it (module doc). The context's own component is changed in place. Returns the
-    /// parts stretched.
+    /// Makes the stretch planned by `plan` (on this document): what its occurrences place
+    /// stretched, the scope deciding what else shows it (module doc). The context's own
+    /// component is changed in place. Returns the parts stretched.
     pub(crate) fn stretch_tree(
         &mut self,
-        context: &[Id],
-        occurrences: &[Id],
-        frame: &DAffine3,
-        stretch: &Stretch,
+        plan: &StretchPlan,
         scope: Scope,
         stretch_part: &mut dyn FnMut(&mut Document, Id, &Stretch) -> Result<()>,
     ) -> Result<Vec<StretchedPart>> {
-        self.stretched_occurrences(context, occurrences, frame)?;
-        if !crate::ops::is_rigid(frame) {
-            return Err(Error::Invalid(crate::Refusal::NotRigid));
-        }
         // Only these: the context made its own once (OpenCutList's make unique); below, a change
-        // goes to a copy whenever its component shows elsewhere too.
+        // goes to a copy whenever its component shows elsewhere too. Its occurrences keep their
+        // ids: the plan holds.
         if scope == Scope::This
-            && let Some(path) = EntityPath::from_chain(context)
+            && let Some(path) = EntityPath::from_chain(&plan.context)
         {
             self.separate(&path)?;
         }
-        let at = self.context_of(context)?;
+        let at = self.context_of(&plan.context)?;
         let before = self.clone();
-        let occs = before.stretched_occurrences(context, occurrences, frame)?;
-        let detaching = before.detached_by_stretch(&occs, stretch, before.module(at)?.occurrences());
         let mut placed = FastMap::default();
         before.count_placed(before.root, &mut placed);
         let mut walk = Walk {
             before: &before,
             twins: Twins::new(scope, placed),
-            several: occs.len() > 1,
+            several: plan.nodes.len() > 1,
             stretched: Vec::new(),
             walked: FastSet::default(),
             anchored: FastMap::default(),
-            detaching,
+            detaching: &plan.detaching,
         };
-        walk.count_occurrences(&occs, stretch, 0);
-        self.make_occurrences(&mut walk, at, &occs, stretch, frame, stretch_part, 0)?;
+        walk.count_nodes(&plan.nodes, 0);
+        self.make_nodes(&mut walk, at, &plan.nodes, &plan.stretch, &plan.frame, stretch_part, 0)?;
         self.move_unreached(&walk)?;
         Ok(walk.stretched)
     }
@@ -390,23 +385,13 @@ impl Document {
         Ok(())
     }
 
-    /// The document as the stretch would leave it, without its geometry: occurrences moved,
-    /// components copied as the scope says, but no part changed — with the parts that would be,
-    /// and how. What a preview draws, each stretched part from its former mesh deformed.
-    #[allow(clippy::too_many_arguments)]
-    pub fn stretch_sketch(
-        &self,
-        context: &[Id],
-        occurrences: &[Id],
-        frame: &DAffine3,
-        axis: DVec3,
-        cuts: &[f64],
-        moves: &[f64],
-        scope: Scope,
-    ) -> Result<(Document, Vec<StretchedPart>)> {
-        let s = Stretch::new(axis, cuts.to_vec(), moves.to_vec()).map_err(skraft_kernel::Error::from)?;
+    /// The document as the stretch planned by `plan` would leave it, without its geometry:
+    /// occurrences moved, components copied as the scope says, but no part changed — with the
+    /// parts that would be, and how. What a preview draws, each stretched part from its former
+    /// mesh deformed.
+    pub fn stretch_sketch(&self, plan: &StretchPlan, scope: Scope) -> Result<(Document, Vec<StretchedPart>)> {
         let mut doc = self.clone();
-        let parts = doc.stretch_tree(context, occurrences, frame, &s, scope, &mut |_, _, _| Ok(()))?;
+        let parts = doc.stretch_tree(plan, scope, &mut |_, _, _| Ok(()))?;
         Ok((doc, parts))
     }
 
@@ -415,14 +400,7 @@ impl Document {
     /// along that axis.
     fn signature(&self, c: Id, s: &Stretch, depth: usize) -> (Key, DVec3, f64) {
         // Along the axis pointing the canonical way: the same stretch, turned over.
-        let a = s.axis();
-        let flip = [a.x, a.y, a.z].into_iter().find(|x| x.abs() > 1e-6).is_some_and(|x| x < 0.0);
-        let turned = flip.then(|| {
-            let cuts = s.cuts().iter().rev().map(|c| -c).collect();
-            let moves = s.moves().iter().rev().map(|m| -m).collect();
-            Stretch::new(-a, cuts, moves).unwrap_or_else(|_| s.clone())
-        });
-        let s = turned.as_ref().unwrap_or(s);
+        let s = &s.canonical();
         let mut moves = Vec::new();
         self.piece_moves(c, s, &mut moves, depth);
         let first = moves.first().copied().unwrap_or(0.0);
@@ -448,12 +426,13 @@ impl Document {
                 }
             }
             ComponentKind::Module(a) => {
+                // Each as the plan finds it ([`Document::reach`]), along the canonical axis.
                 for o in a.occurrences() {
                     let local = s.in_frame(&o.transform);
-                    let Some((lo, hi)) = self.extent_along(o.component, &local, depth + 1) else { continue };
-                    match self.whole_move(o.component, &local, lo, hi) {
-                        Some(m) => out.push(m),
-                        None => self.piece_moves(o.component, &within(&local, lo, hi), out, depth + 1),
+                    match self.reach(o.component, &local, depth + 1) {
+                        Reach::Empty => {}
+                        Reach::Moved(m) => out.push(m),
+                        Reach::Crossed(lo, hi) => self.piece_moves(o.component, &within(&local, lo, hi), out, depth + 1),
                     }
                 }
             }
@@ -520,28 +499,26 @@ impl Document {
         order.push(module);
     }
 
-    /// Makes the change of `c` by the stretch `s` (in its axes, relative to its anchor, which
-    /// moves by `anchor`): in place, or in a copy (module doc). Returns the component that holds
-    /// it, and how far (in its axes) an occurrence of it must move to show `s` — its anchor's
-    /// move, and the rest when the change was made by a stretch alike up to a move.
-    #[allow(clippy::too_many_arguments)]
+    /// Makes the change `change` of `c` (module doc): in place, or in a copy. Returns the
+    /// component that holds it, and how far (in its axes) an occurrence of it must move to show
+    /// it — its anchor's move, and the rest when the change was made by a stretch alike up to a
+    /// move.
     fn make(
         &mut self,
         walk: &mut Walk<'_>,
         c: Id,
-        s: &Stretch,
-        anchor: f64,
+        change: &Change,
         stretch_part: &mut dyn FnMut(&mut Document, Id, &Stretch) -> Result<()>,
         depth: usize,
     ) -> Result<(Id, DVec3)> {
+        let Change { stretch: s, anchor, key, axis, first, inner } = change;
         let to_anchor = s.axis() * anchor;
-        let (key, axis, first) = walk.before.signature(c, s, depth);
-        if let Some((id, made_first)) = walk.twins.made(&key) {
-            return Ok((*id, to_anchor + axis * (first - made_first)));
+        if let Some((id, made_first)) = walk.twins.made(key) {
+            return Ok((*id, to_anchor + *axis * (first - made_first)));
         }
-        let in_place = walk.twins.in_place(c, &key);
+        let in_place = walk.twins.in_place(c, key);
         let id = if in_place { c } else { self.copy_from(walk.before, c)? };
-        walk.twins.set_made(key, (id, first));
+        walk.twins.set_made(key.clone(), (id, *first));
         if in_place && anchor.abs() > 1e-12 {
             walk.anchored.insert(c, to_anchor);
         }
@@ -558,7 +535,6 @@ impl Document {
                         }
                     }
                 }
-                // Below the target, the refusal names the part.
                 // Below the top, or with several stretched, the refusal names the part.
                 stretch_part(self, id, s).map_err(|e| match depth {
                     0 if !walk.several => e,
@@ -566,58 +542,38 @@ impl Document {
                 })?;
                 walk.stretched.push(StretchedPart { part: id, from: c, stretch: s.clone() });
             }
-            ComponentKind::Module(a) => {
-                let occs: Vec<_> = a.occurrences().iter().map(|o| (o.clone(), o.transform)).collect();
-                self.make_occurrences(walk, id, &occs, s, &DAffine3::IDENTITY, stretch_part, depth + 1)?;
+            ComponentKind::Module(_) => {
+                self.make_nodes(walk, id, inner, s, &DAffine3::IDENTITY, stretch_part, depth + 1)?;
                 self.stretch_guides(id, s, None)?;
             }
         }
         Ok((id, to_anchor))
     }
 
-    /// Stretches the occurrences `occs` of the module `id` (each with its placement in the
-    /// axes of `s`, which `frame` places in the module's): moved when in sections that move
-    /// alike, else their component made by [`Document::make`].
+    /// Places the occurrences `nodes` of the module `id` as their plan says (`s` the stretch
+    /// reaching them, which `frame` places in the module's axes): moved, their component made by
+    /// [`Document::make`], or left to their source (a part made following it).
     #[allow(clippy::too_many_arguments)]
-    fn make_occurrences(
+    fn make_nodes(
         &mut self,
         walk: &mut Walk<'_>,
         id: Id,
-        occs: &[(Occurrence, DAffine3)],
+        nodes: &[Node],
         s: &Stretch,
         frame: &DAffine3,
         stretch_part: &mut dyn FnMut(&mut Document, Id, &Stretch) -> Result<()>,
         depth: usize,
     ) -> Result<()> {
-        // A part a generator made follows its source when a cutter crosses its image (the parts
-        // of its generator beside it, `made_images`): the source is stretched instead
-        // (docs/decisions/0078-generators-parts-made-from-a-source.md), the part neither moved
-        // nor stretched itself; a module standing for one (generators chained) likewise, moved
-        // with it when its generator makes it again. Otherwise, its source kept, it moves as any
-        // occurrence (docs/model/generators.md#the-parts-made).
-        let holder: Option<Vec<Occurrence>> =
-            (depth == 0).then(|| walk.before.module(id).map(|m| m.occurrences().to_vec()).unwrap_or_default());
-        let following: FastSet<usize> = walk
-            .before
-            .made_images(occs, s, depth, holder.as_deref())
-            .into_iter()
-            .filter(|i| i.follows())
-            .flat_map(|i| i.members)
-            .collect();
-        for (k, (o, t)) in occs.iter().enumerate() {
-            if following.contains(&k) {
-                walk.walked.insert((id, o.id));
-                continue;
-            }
-            let local = s.in_frame(t);
-            let Some((lo, hi)) = walk.before.extent_along(o.component, &local, depth) else { continue };
-            let (transform, component) = match walk.before.whole_move(o.component, &local, lo, hi) {
-                Some(m) => (*frame * DAffine3::from_translation(s.axis() * m) * *t, o.component),
-                None => {
-                    // The origin follows its anchor; the content moves relative to it.
-                    let local = within(&local, lo, hi);
-                    let anchor = anchor_move(&local, lo, hi);
-                    let (child, v) = self.make(walk, o.component, &relative(&local, anchor), anchor, stretch_part, depth)?;
+        for Node { occurrence: o, placed, fate } in nodes {
+            let (transform, component) = match fate {
+                Fate::Empty => continue,
+                Fate::Follows => {
+                    walk.walked.insert((id, o.id));
+                    continue;
+                }
+                Fate::Moved(m) => (*frame * DAffine3::from_translation(s.axis() * *m) * *placed, o.component),
+                Fate::Stretched(change) => {
+                    let (child, v) = self.make(walk, o.component, change, stretch_part, depth)?;
                     (o.transform * DAffine3::from_translation(v), child)
                 }
             };
@@ -669,29 +625,19 @@ impl Document {
 }
 
 impl Walk<'_> {
-    /// Counts the change of `c` by the stretch `s` (in its axes) and those below it, once per
-    /// time the tree reaches them.
-    fn count(&mut self, c: Id, s: &Stretch, depth: usize) {
-        let key = self.before.signature(c, s, depth).0;
-        self.twins.count(c, key);
-        let Ok(a) = self.before.module(c) else { return };
-        if depth > MAX_DEPTH {
-            return;
-        }
-        let occs: Vec<_> = a.occurrences().iter().map(|o| (o.clone(), o.transform)).collect();
-        self.count_occurrences(&occs, s, depth + 1);
-    }
-
-    /// Counts the changes of the occurrences `occs` (each with its placement in `s`'s axes)
-    /// that the stretch does not only move.
-    fn count_occurrences(&mut self, occs: &[(Occurrence, DAffine3)], s: &Stretch, depth: usize) {
-        for (o, t) in occs {
-            let local = s.in_frame(t);
-            let Some((lo, hi)) = self.before.extent_along(o.component, &local, depth) else { continue };
-            if self.before.whole_move(o.component, &local, lo, hi).is_none() {
-                self.count(o.component, &within(&local, lo, hi), depth);
-            } else {
-                self.keep(o.component, depth);
+    /// Counts the changes the plan's `nodes` take, and those below them, once per time the tree
+    /// reaches them. A component only moved, or a part made following its source, is reached
+    /// unchanged: its source changes the latter, not the walk, which must not change it in place
+    /// for another of its occurrences.
+    fn count_nodes(&mut self, nodes: &[Node], depth: usize) {
+        for n in nodes {
+            match &n.fate {
+                Fate::Empty => {}
+                Fate::Moved(_) | Fate::Follows => self.keep(n.occurrence.component, depth),
+                Fate::Stretched(change) => {
+                    self.twins.count(n.occurrence.component, change.key.clone());
+                    self.count_nodes(&change.inner, depth + 1);
+                }
             }
         }
     }

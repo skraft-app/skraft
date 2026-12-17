@@ -868,3 +868,76 @@ fn bench_hidden_lines() {
         eprintln!("  {} visible polylines, {} hidden, {} segments", lines.visible.len(), lines.hidden.len(), lines.segments());
     }
 }
+
+/// A stretch across nested modules of parts made: `BENCH_N` boards (1000 × 200 × 20, each sliced
+/// in four slabs) in a carcass, placed four times in a row, the row three times in a whole; the
+/// whole stretched along the boards' length across their third slabs. What a stretch's plan,
+/// preview and warnings cost, each repeated `REPEAT` times, and the stretch itself.
+#[test]
+#[ignore]
+fn bench_stretch_nested_parts_made() {
+    use glam::DAffine3;
+    use skraft_model::kernel::Bound;
+    use skraft_model::{EntityPath, GeneratorKind, Operation, Primitive, Scope, Slice, frame_across};
+    const REPEAT: usize = 20;
+    let n: u32 = std::env::var("BENCH_N").ok().and_then(|s| s.parse().ok()).unwrap_or(6);
+    let mut e = Editor::new(Document::new(), Box::new(skraft_kernel::Inline::default()));
+    let root = e.document().root();
+    let apply = |e: &mut Editor, op: Operation| e.apply(op).unwrap().unwrap().created;
+    let boards: Vec<_> = (0..n)
+        .map(|k| {
+            let board = Primitive::Box { origin: DVec3::new(0.0, 300.0 * k as f64, 0.0), size: DVec3::new(1000.0, 200.0, 20.0) };
+            let o =
+                apply(&mut e, Operation::AddPrimitive { context: root, primitive: board, placement: DAffine3::IDENTITY, material: None })
+                    [0];
+            let slice = Slice {
+                frame: frame_across(DVec3::ZERO, DVec3::X),
+                cuts: vec![Bound::At(250.0), Bound::At(500.0), Bound::At(750.0)],
+                dropped: vec![],
+                reuse: false,
+            };
+            let targets = vec![(EntityPath::root(o), GeneratorKind::Slice(slice))];
+            apply(&mut e, Operation::Generate { kept: vec![], removed: vec![], targets, scope: Scope::This });
+            o
+        })
+        .collect();
+    let carcass = apply(&mut e, Operation::Group { context: root, entities: boards, name: None })[0];
+    let more = apply(
+        &mut e,
+        Operation::Array { context: root, entities: vec![carcass], step: DAffine3::from_translation(DVec3::Z * 400.0), count: 3 },
+    );
+    let row: Vec<_> = std::iter::once(carcass).chain(more).collect();
+    let row = apply(&mut e, Operation::Group { context: root, entities: row, name: None })[0];
+    let more = apply(
+        &mut e,
+        Operation::Array { context: root, entities: vec![row], step: DAffine3::from_translation(DVec3::Y * 3000.0), count: 2 },
+    );
+    let rows: Vec<_> = std::iter::once(row).chain(more).collect();
+    let whole = apply(&mut e, Operation::Group { context: root, entities: rows, name: None })[0];
+    eprintln!("boards: {n} × 4 × 3, generators: {}", e.document().generators().len());
+    let op = Operation::Stretch {
+        context: vec![],
+        occurrences: vec![whole],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::X,
+        cuts: vec![600.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+        cutters: None,
+    };
+    let Operation::Stretch { context, occurrences, frame, axis, cuts, moves, scope, .. } = op.clone() else { unreachable!() };
+    let doc = e.document().clone();
+    time(&format!("preview ×{REPEAT}"), || {
+        for _ in 0..REPEAT {
+            let plan = doc.stretch_plan(&context, &occurrences, &frame, axis, &cuts, &moves).unwrap();
+            assert!(!doc.sources_stretched(&plan).unwrap().is_empty());
+            doc.stretch_sketch(&plan, scope).unwrap();
+        }
+    });
+    time(&format!("warnings ×{REPEAT}"), || {
+        for _ in 0..REPEAT {
+            doc.stretch_warnings(&op);
+        }
+    });
+    time("stretch applied", || apply(&mut e, op));
+}

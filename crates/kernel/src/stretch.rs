@@ -86,6 +86,13 @@ impl std::fmt::Display for StretchError {
 
 impl std::error::Error for StretchError {}
 
+/// Does `v` point the canonical way: its first component off zero positive? Of two opposite
+/// directions, one does — the way a direction is signed when its sense does not matter (a
+/// stretch's axis, a slicing's normal).
+pub fn points_canonical(v: DVec3) -> bool {
+    [v.x, v.y, v.z].into_iter().find(|x| x.abs() > EPS).is_none_or(|x| x > 0.0)
+}
+
 /// A piecewise translation along an axis: `cuts` (increasing positions along the axis, as
 /// `axis · p`) split space into `cuts.len() + 1` sections, section `i` moved by `moves[i]` along
 /// the axis. Read back from data (a job crossing to the web worker), it is checked again.
@@ -141,6 +148,19 @@ impl Stretch {
 
     pub fn moves(&self) -> &[f64] {
         &self.moves
+    }
+
+    /// The same stretch along its axis pointing the canonical way ([`points_canonical`]): turned
+    /// over — the axis reversed, the cuts and moves read from the other end, negated — when it
+    /// does not. Two stretches deforming a solid alike, along opposite axes, have one canonical
+    /// form: what a change is keyed by (docs/model/twins.md).
+    pub fn canonical(&self) -> Stretch {
+        if points_canonical(self.axis) {
+            return self.clone();
+        }
+        let cuts = self.cuts.iter().rev().map(|c| -c).collect();
+        let moves = self.moves.iter().rev().map(|m| -m).collect();
+        Stretch { axis: -self.axis, cuts, moves }
     }
 
     /// The section of a position along the axis: one on a cutter is in the section below it.

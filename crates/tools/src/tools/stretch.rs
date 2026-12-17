@@ -52,7 +52,7 @@ use std::sync::Arc;
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::{t, tp};
 use skraft_model::kernel::Solid;
-use skraft_model::{Behavior, EntityPath, Id, Operation, Scope};
+use skraft_model::{Behavior, EntityPath, Id, Operation, Scope, StretchWarnings};
 
 use super::handle::{dotted_box, fills, square};
 use super::pick::Picker;
@@ -596,28 +596,16 @@ struct Warned {
     cutters: Vec<u64>,
 }
 
-/// What a stretch would do that it warns of before it starts, by the grip hovered.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-struct Said {
-    /// Bodies turned into free shapes, their profile lost.
-    profiles_lost: usize,
-    /// Parts made it detaches (one panel of a carcass stretched alone).
-    detached: usize,
-    /// Parts detached before from the generators it stretches the sources of, which stay.
-    left_behind: usize,
-}
-
-impl Said {
-    /// Its warnings, one a line; none when there is nothing to say.
-    fn tip(&self) -> Option<String> {
-        let said = [
-            (self.detached > 0).then(|| tp!("tool.stretch.say.detached", self.detached)),
-            (self.left_behind > 0).then(|| tp!("tool.stretch.say.left_behind", self.left_behind)),
-            (self.profiles_lost > 0).then(|| tp!("tool.stretch.say.profile_dropped", self.profiles_lost)),
-        ];
-        let lines: Vec<String> = said.into_iter().flatten().collect();
-        (!lines.is_empty()).then(|| lines.join("\n"))
-    }
+/// The warnings `w` of a stretch, said at the grip hovered before it starts, one a line; none
+/// when there is nothing to say.
+fn said(w: &StretchWarnings) -> Option<String> {
+    let said = [
+        (w.detached > 0).then(|| tp!("tool.stretch.say.detached", w.detached)),
+        (w.left_behind > 0).then(|| tp!("tool.stretch.say.left_behind", w.left_behind)),
+        (w.profiles_lost > 0).then(|| tp!("tool.stretch.say.profile_dropped", w.profiles_lost)),
+    ];
+    let lines: Vec<String> = said.into_iter().flatten().collect();
+    (!lines.is_empty()).then(|| lines.join("\n"))
 }
 
 /// What a click does among the grips, by the modifiers held (OCL's cutter states).
@@ -696,7 +684,7 @@ pub struct StretchTool {
     /// Counted again when another grip, handle or set of cutters is hovered. With them, how many
     /// parts made it detaches (one panel of a carcass stretched alone,
     /// docs/model/generators.md#the-parts-made).
-    warned: Option<(Warned, Said)>,
+    warned: Option<(Warned, StretchWarnings)>,
     /// The pull held at an end of its range by the profiles past it: how many bodies would lose
     /// theirs, said at the cursor while it is held.
     held: usize,
@@ -1004,12 +992,7 @@ impl StretchTool {
             _ => (w.side, None),
         };
         let op = self.operation(cx, target, w.k, side, handle, 1.0);
-        let said = Said {
-            profiles_lost: cx.doc.profiles_lost(&op),
-            detached: cx.doc.parts_detached(&op),
-            left_behind: cx.doc.detached_left_behind(&op),
-        };
-        self.warned = Some((w, said));
+        self.warned = Some((w, cx.doc.stretch_warnings(&op)));
     }
 
     /// The grip or interior handle hovered, with the cutters of its axis.
@@ -1619,8 +1602,8 @@ impl Tool for StretchTool {
             p.tip = Some(self.profile_limit(cx, &target, *k, *d, self.held));
             p.tip_kind = super::TipKind::Warning;
         }
-        if let (State::Grips, Some((w, said))) = (&self.state, &self.warned)
-            && let Some(tip) = said.tip()
+        if let (State::Grips, Some((w, warnings))) = (&self.state, &self.warned)
+            && let Some(tip) = said(warnings)
             && self.hovered(cx, &target).as_ref() == Some(w)
         {
             p.tip = Some(tip);

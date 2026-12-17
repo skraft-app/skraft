@@ -26,6 +26,7 @@ mod stretch;
 mod update;
 
 pub use stretch::SourceStretched;
+pub(crate) use stretch::{ImageAt, MadeImage};
 
 /// Parts made from a source, by `kind`.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -217,7 +218,7 @@ impl Slice {
     fn twin_key(&self) -> Vec<i64> {
         let n = self.frame.matrix3.z_axis;
         let d = n.dot(self.frame.translation);
-        let flip = [n.x, n.y, n.z].into_iter().find(|x| x.abs() > 1e-6).is_some_and(|x| x < 0.0);
+        let flip = !skraft_kernel::points_canonical(n);
         let sign = if flip { -1.0 } else { 1.0 };
         let mut cuts: Vec<[f64; 3]> = self
             .cuts

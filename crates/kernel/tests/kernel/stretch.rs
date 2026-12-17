@@ -434,3 +434,15 @@ fn the_matter_of_each_section() {
     let spans = x_stretch(&[100.0, 400.0], &[0.0, 0.0, 0.0]).section_spans(&board());
     assert_eq!(spans, vec![Some((0.0, 0.0)), None, Some((600.0, 600.0))]);
 }
+
+#[test]
+fn a_stretch_along_the_other_way_has_one_canonical_form() {
+    // Cutters at 100 and 300 along +X, the middle moving 50 and the far end 120; seen along −X,
+    // the same deformation.
+    let along = Stretch::new(DVec3::X, vec![100.0, 300.0], vec![0.0, 50.0, 120.0]).unwrap();
+    let back = Stretch::new(-DVec3::X, vec![-300.0, -100.0], vec![-120.0, -50.0, 0.0]).unwrap();
+    assert_eq!(along.canonical(), along);
+    assert_eq!(back.canonical(), along);
+    assert!(skraft_kernel::points_canonical(DVec3::new(0.0, 1.0, -1.0)));
+    assert!(!skraft_kernel::points_canonical(DVec3::new(0.0, -1.0, 1.0)));
+}

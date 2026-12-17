@@ -896,15 +896,12 @@ impl Document {
                 Ok(Outcome { bodies: created, ..Outcome::default() })
             }
             Operation::Stretch { context, occurrences, frame, axis, cuts, moves, scope, cutters } => {
-                let stretch = Stretch::new(*axis, cuts.clone(), moves.clone()).map_err(skraft_kernel::Error::from)?;
-                // The parts generators made a cutter crosses follow their sources, stretched
-                // instead, one per change (docs/model/generators.md#the-parts-made).
-                let occs = self.stretched_occurrences(context, occurrences, frame)?;
-                let holder = self.module(self.context_of(context)?)?.occurrences().to_vec();
-                let made = self.parts_made_reached(&occs, &stretch, &holder);
-                let stretched = self
-                    .stretch_tree(context, occurrences, frame, &stretch, *scope, &mut |doc, part, s| doc.stretch_part(part, s, solver))?;
-                self.stretch_made(context, &made, *scope, solver)?;
+                // Planned once (docs/tools/stretch.md#the-plan); the parts generators made a cutter
+                // crosses follow their sources, stretched instead, one per change
+                // (docs/model/generators.md#the-parts-made).
+                let plan = self.stretch_plan(context, occurrences, frame, *axis, cuts, moves)?;
+                let stretched = self.stretch_tree(&plan, *scope, &mut |doc, part, s| doc.stretch_part(part, s, solver))?;
+                self.stretch_made(&plan, *scope, solver)?;
                 if let (Some(cutters), [o]) = (cutters, &occurrences[..]) {
                     let component = self.module(self.context_of(context)?)?.occurrence(*o).ok_or(Error::NotFound(*o))?.component;
                     let mut behavior = self.component(component)?.behavior.clone();
