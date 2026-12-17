@@ -58,7 +58,7 @@ impl ViewData {
         if let Some((_, v)) = kept.as_ref().filter(|(l, _)| Arc::ptr_eq(l, lines)) {
             return Some(v.clone());
         }
-        let v = Arc::new(Visible::of(lines, &crate::workspaces::drawing::dims::Sight::of(r, centre)));
+        let v = Arc::new(Visible::of(lines, &skraft_model::drawing::dims::Sight::of(r, centre)));
         *kept = Some((lines.clone(), v.clone()));
         Some(v)
     }
@@ -68,7 +68,7 @@ impl ViewData {
         self.snaps.get_or_init(|| {
             let Some(centre) = self.centre() else { return Snaps::default() };
             // Behind a perspective's eye, nothing.
-            let sight = crate::workspaces::drawing::dims::Sight::of(r, centre);
+            let sight = skraft_model::drawing::dims::Sight::of(r, centre);
             let on_sheet = |p: DVec3| sight.on_sheet(p);
             let mut s = Snaps::default();
             for (k, p) in self.placed.iter().enumerate() {

@@ -4,6 +4,7 @@
 //! the document.
 
 mod clipboard;
+pub mod dims;
 mod ops;
 mod template;
 mod view;

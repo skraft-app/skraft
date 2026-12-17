@@ -2,9 +2,9 @@
 //! now, the segments, arrows and text a dimension shows on its sheet — the same for the
 //! sheet on screen and for the PDF.
 
+use crate::kernel::topo::EdgeShape;
+use crate::{Anchor, DimArrows, DimKind, DimPlace, Dimension, Document, Found, Frame, Orient, Resolved};
 use glam::{DVec2, DVec3};
-use skraft_model::kernel::topo::EdgeShape;
-use skraft_model::{Anchor, DimArrows, DimKind, DimPlace, Dimension, Document, Found, Frame, Orient, Resolved};
 
 /// Sizes on paper (millimetres): an arrow's length and half width for a text of the default
 /// height (they follow the text's), the gap between a point and its extension line, how far an
@@ -113,7 +113,6 @@ impl Sight {
     }
 
     /// Along `frame`, at scale 1, the subject's origin at the sheet's.
-    #[cfg(test)]
     pub fn parallel(frame: Frame) -> Sight {
         Sight { frame, at: DVec2::ZERO, scale: 1.0, centre: DVec2::ZERO, lens: None }
     }
@@ -565,7 +564,7 @@ fn leader(s: &mut DimShape, q: DVec2, at: DVec2, k: f64) {
 /// A chamfer's size as written (`len` a length's text): « 5 × 45° » — its longer leg and its
 /// angle to that face — when that angle is a whole number of degrees (equal legs on a square
 /// corner, a chamfer made by a distance and an angle), else its two legs, « 8 × 5 ».
-pub fn chamfer_text(c: &skraft_model::ChamferSize, len: impl Fn(f64) -> String) -> String {
+pub fn chamfer_text(c: &crate::ChamferSize, len: impl Fn(f64) -> String) -> String {
     let angle = c.angle().to_degrees();
     if (angle - angle.round()).abs() < 1e-3 {
         format!("{} × {}°", len(c.legs[1]), skraft_i18n::number(&format!("{}", angle.round())))
@@ -597,7 +596,7 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
     };
     // Its text's height, and how much larger than the default's its arrows are.
     let text_mm = doc.drawing().dim_text_of(dim);
-    let k = text_mm / skraft_model::DIM_TEXT_MM;
+    let k = text_mm / crate::DIM_TEXT_MM;
     let mut s = DimShape { text_mm, ..DimShape::default() };
     match &dim.kind {
         DimKind::Linear { a, b, orient, offset, across } => {
@@ -772,7 +771,7 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
 mod tests {
     use super::*;
 
-    use skraft_model::Direction;
+    use crate::Direction;
 
     /// A 20 mm cube's corners on the sheet of view `f` (model units).
     fn corner(f: &Frame, p: DVec3) -> DVec2 {
@@ -982,16 +981,10 @@ mod tests {
 
     /// A vertical dimension `len` mm long from the origin up, its text `text`, laid out.
     fn vertical(len: f64, text: &str, place: DimPlace, arrows: DimArrows) -> DimShape {
-        let anchor = Anchor {
-            path: Vec::new(),
-            part: skraft_model::Id(1),
-            entity: skraft_model::Entity::Vertex,
-            names: Vec::new(),
-            at: DVec3::ZERO,
-        };
+        let anchor = Anchor { path: Vec::new(), part: crate::Id(1), entity: crate::Entity::Vertex, names: Vec::new(), at: DVec3::ZERO };
         let kind = DimKind::Linear { a: anchor.clone(), b: anchor, orient: Orient::Vertical, offset: 0.0, across: None };
-        let dim = Dimension { place, arrows, ..Dimension::new(skraft_model::Id(2), kind) };
-        let mut s = DimShape { text: text.into(), text_mm: skraft_model::DIM_TEXT_MM, ..DimShape::default() };
+        let dim = Dimension { place, arrows, ..Dimension::new(crate::Id(2), kind) };
+        let mut s = DimShape { text: text.into(), text_mm: crate::DIM_TEXT_MM, ..DimShape::default() };
         // Picked top first: the reading order goes up all the same.
         linear_drawn(&mut s, DVec2::new(0.0, len), DVec2::ZERO, DVec2::Y, &dim, 1.0);
         s
@@ -1015,7 +1008,7 @@ mod tests {
         assert_eq!(tip, DVec2::ZERO);
         assert!(a.y < 0.0);
         // The text past the top arrow, in reading order (up), the line under it.
-        let w = text_width("~ 185", skraft_model::DIM_TEXT_MM);
+        let w = text_width("~ 185", crate::DIM_TEXT_MM);
         assert!(s.text_at.y - w / 2.0 > 3.7 + ARROW_MM, "{:?}", s.text_at);
         let [lo, hi] = s.lines[0];
         assert!(lo.y < -ARROW_MM && hi.y > s.text_at.y + w / 2.0);
@@ -1049,7 +1042,7 @@ mod tests {
     fn a_chamfer_reads_by_its_angle_when_it_is_whole_else_by_its_legs() {
         let len = |v: f64| format!("{}", (v * 100.0).round() / 100.0);
         let square = std::f64::consts::FRAC_PI_2;
-        let text = |legs, corner| chamfer_text(&skraft_model::ChamferSize { legs, corner }, len);
+        let text = |legs, corner| chamfer_text(&crate::ChamferSize { legs, corner }, len);
         assert_eq!(text([4.0, 4.0], square), "4 × 45°");
         // A distance and an angle: 4 along the face, 30° to it.
         assert_eq!(text([4.0 * 30f64.to_radians().tan(), 4.0], square), "4 × 30°");

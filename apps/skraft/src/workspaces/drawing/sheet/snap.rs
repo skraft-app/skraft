@@ -387,13 +387,12 @@ pub(super) fn dim_normal(e: &Editor, st: &mut SheetState, dim: &Dimension) -> Op
             let projection = st.projection(d);
             let (r, c) = view_map(e, d, &mut st.views, dim.view, projection)?;
             let find = |x: &skraft_model::Anchor| e.document().find(r.subject, x);
-            let sight = crate::workspaces::drawing::dims::Sight::of(&r, c);
-            let ends = crate::workspaces::drawing::dims::linear_ends(&sight, find(a), find(b), a.at, b.at);
+            let sight = skraft_model::drawing::dims::Sight::of(&r, c);
+            let ends = skraft_model::drawing::dims::linear_ends(&sight, find(a), find(b), a.at, b.at);
             // At its points' middle: the same everywhere but in perspective.
             let local = sight.local((ends.a + ends.b) / 2.0);
-            let (t, n) =
-                crate::workspaces::drawing::dims::linear_axes(&local, *orient, sight.on_sheet(ends.a), sight.on_sheet(ends.b), *across);
-            crate::workspaces::drawing::dims::offset_per(t, n)
+            let (t, n) = skraft_model::drawing::dims::linear_axes(&local, *orient, sight.on_sheet(ends.a), sight.on_sheet(ends.b), *across);
+            skraft_model::drawing::dims::offset_per(t, n)
         }
     })
 }
@@ -410,7 +409,7 @@ pub(super) fn dim_lines(e: &Editor, st: &mut SheetState, sheet: Id, skip: Option
             continue;
         }
         let Some((r, c)) = view_map(e, d, &mut st.views, other.view, shown.projection) else { continue };
-        let s = crate::workspaces::drawing::dims::shape(e.document(), &r, c, other);
+        let s = skraft_model::drawing::dims::shape(e.document(), &r, c, other);
         let t = shown.transform;
         out.push((t.transform_point2(s.grip), t.transform_vector2(DVec2::from_angle(s.text_angle))));
     }

@@ -1545,7 +1545,7 @@ mod tests {
 
     /// The dimension tool `tool` makes on the sheet of view `id`, picked at `p` and placed 10 mm
     /// up and right of it, drawn.
-    fn dimension_made(e: &Editor, id: Id, tool: SheetTool, p: DVec2) -> Option<(Dimension, crate::workspaces::drawing::dims::DimShape)> {
+    fn dimension_made(e: &Editor, id: Id, tool: SheetTool, p: DVec2) -> Option<(Dimension, skraft_model::drawing::dims::DimShape)> {
         let d = e.document().drawing();
         let list: Vec<_> = d.sheets().next()?.elements.iter().filter(|el| el.id == id).cloned().collect();
         let mut views = ViewsCache::default();
@@ -1588,7 +1588,7 @@ mod tests {
             let d = e.document().drawing();
             let r = d.resolve(id).unwrap();
             let data = ViewsCache::default().get(e, id, &r);
-            crate::workspaces::drawing::dims::Sight::of(&r, data.centre().unwrap()).on_sheet(w)
+            skraft_model::drawing::dims::Sight::of(&r, data.centre().unwrap()).on_sheet(w)
         };
         let (hidden_corner, hidden_edge, seen_corner, on_edge, under_top) = (
             at(&e, DVec3::new(30.0, 50.0, 30.0)),

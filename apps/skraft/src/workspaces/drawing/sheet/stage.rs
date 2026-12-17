@@ -940,7 +940,7 @@ fn dimension_tool(
             }
             // Where a click puts it.
             if let Some((r, c)) = view_map(e, drawing, &mut st.views, dim.view, projection) {
-                let shape = crate::workspaces::drawing::dims::shape(e.document(), &r, c, &dim);
+                let shape = skraft_model::drawing::dims::shape(e.document(), &r, c, &dim);
                 if !shape.unseen {
                     draw_dim(painter, &lv, &shape);
                 }
