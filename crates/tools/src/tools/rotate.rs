@@ -13,13 +13,13 @@
 
 use super::DragClicks;
 use super::kit::box_grips::BoxGrips;
+use super::kit::carried::Carried;
 use super::kit::pick::Picker;
 use crate::infer::{InferKind, Inference};
 use crate::scene::Owner;
 use crate::vcb::{self, Vcb, VcbKind, VcbValue};
 use glam::{DAffine3, DQuat, DVec2, DVec3};
 use skraft_i18n::t;
-use skraft_model::{EntityPath, GuidePath, Id};
 
 use super::{
     Command, Cx, INK, Key, LastCopy, Motion, OptionValue, PointMarker, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color,
@@ -40,11 +40,8 @@ pub struct RotateTool {
     taken: bool,
     state: State,
     copy: bool,
-    moving: Vec<Id>,
-    /// The parts moved at any depth (« Parts », docs/tools/selection.md).
-    moving_paths: Vec<EntityPath>,
-    /// The guides moved at any depth (« Parts »).
-    moving_guides: Vec<GuidePath>,
+    /// What turns (the selection taken).
+    carried: Carried,
     /// Where the protractor would go, and its axis, before the first click.
     cursor: Option<(DVec3, DVec3)>,
     snap: Option<Inference>,
@@ -124,13 +121,7 @@ impl RotateTool {
             return (Some((zero * a.cos() + v * a.sin(), r)), None);
         }
         let turning = matches!(self.state, State::Angle { .. });
-        let keep = |o: &Owner<'_>| {
-            self.copy
-                || !(turning
-                    && (cx.is_moving(o, &self.moving)
-                        || cx.is_moving_deep(o, &self.moving_paths)
-                        || cx.is_moving_guide(o, &self.moving_guides)))
-        };
+        let keep = |o: &Owner<'_>| !turning || self.carried.inferred_on(cx, o, self.copy);
         let inf = cx.infer_in_plane(px, keep, (center, axis), center).filter(|i| gives_direction(i, center, axis));
         let d = match &inf {
             Some(i) => Some(in_plane(i.point)),
@@ -153,24 +144,12 @@ impl RotateTool {
     }
 
     fn finish(&mut self, cx: &Cx<'_>, center: DVec3, axis: DVec3, angle: f64) -> Vec<Command> {
-        let world = rotation_about(center, axis, angle);
-        let entities = std::mem::take(&mut self.moving);
-        let paths = std::mem::take(&mut self.moving_paths);
-        let guides = std::mem::take(&mut self.moving_guides);
-        let moved = if paths.is_empty() && guides.is_empty() { cx.moved() } else { cx.moved_deep(&paths, &guides) };
+        let carried = std::mem::take(&mut self.carried);
         let copy = self.copy;
         self.reset();
-        let op = if copy {
-            let last = LastCopy::new(moved, entities, Motion::Rotate { center, axis, angle });
-            let op = last.op.clone();
-            self.last = Some(last);
-            op
-        } else {
-            moved.transform(entities, world)
-        };
         // Turned, the selection is kept, taken again: the next click starts another turn; copied,
         // it is let go and the tool picks again (OCL's restart), docs/tools/selection.md.
-        if copy { vec![Command::Apply(op), Command::Select(Vec::new())] } else { vec![Command::Apply(op)] }
+        carried.applied(cx, copy, Motion::Rotate { center, axis, angle }, &mut self.last)
     }
 
     fn input_state(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
@@ -210,9 +189,7 @@ impl RotateTool {
             (ToolInput::Click { px, .. }, State::Center) => {
                 self.last = None;
                 let Some((center, axis, _)) = self.center_at(cx, *px) else { return vec![] };
-                self.moving = self.picker.selection(cx);
-                self.moving_paths = self.picker.deep(cx);
-                self.moving_guides = self.picker.deep_guides(cx);
+                self.carried = Carried::taken(cx, &self.picker);
                 self.state = match self.grips.turn() {
                     Some((_, _, at)) => {
                         let r = at - center;
@@ -495,9 +472,7 @@ impl Tool for RotateTool {
         self.state = State::Center;
         self.copy = false;
         self.last = None;
-        self.moving.clear();
-        self.moving_paths.clear();
-        self.moving_guides.clear();
+        self.carried = Carried::default();
         self.snap = None;
         self.grips = BoxGrips::default();
     }

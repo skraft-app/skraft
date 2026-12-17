@@ -4,6 +4,7 @@
 
 pub(in crate::tools) mod body_ghost;
 pub(in crate::tools) mod box_grips;
+pub(in crate::tools) mod carried;
 pub(in crate::tools) mod copying;
 pub(in crate::tools) mod cut_plane;
 pub(in crate::tools) mod face;
