@@ -97,7 +97,8 @@ as they were.
 The frames make one **animated PNG** (APNG) at `guide/images/<language>/<clip>.png`
 (`clip::encode`), shown by a page as any image, checked as a shot ([Checks](#checks)):
 
-- at 1 pixel per point, half the images' density;
+- at 1 pixel per point, half the images' density: the site shows it at its own size, an image
+  at half its own (`apps/guide-site`, an `acTL` chunk telling an animated PNG);
 - one palette of 256 colours for all its frames (`imagequant`, pngquant's quantizer), each
   frame mapped on it by the nearest colour, no dithering: a frame then differs from the one
   before only where the view changed;
