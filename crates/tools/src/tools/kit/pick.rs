@@ -8,15 +8,15 @@ use glam::DVec2;
 use skraft_i18n::t;
 use skraft_model::{EntityPath, GuidePath, Id};
 
-use super::select::{marquee_guides, marquee_hits, marquee_parts, toggled, toggled_paths};
-use super::{Command, Cursor, Cx, Marquee, Preview, ToolInput};
+use crate::tools::select::{marquee_guides, marquee_hits, marquee_parts, toggled, toggled_paths};
+use crate::tools::{Command, Cursor, Cx, Marquee, Preview, ToolInput};
 
 /// The least a rectangle is dragged to be one (pixels).
 const MIN_MARQUEE: f64 = 3.0;
 
 /// What a tool may take: every entity a click of Select takes, or only some (the Stretch
 /// takes occurrences, not guides).
-pub(super) type Keep = fn(&Cx<'_>, Vec<Id>) -> Vec<Id>;
+pub(in crate::tools) type Keep = fn(&Cx<'_>, Vec<Id>) -> Vec<Id>;
 
 /// Everything.
 fn all(_: &Cx<'_>, ids: Vec<Id>) -> Vec<Id> {
@@ -24,7 +24,7 @@ fn all(_: &Cx<'_>, ids: Vec<Id>) -> Vec<Id> {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct Picker {
+pub(in crate::tools) struct Picker {
     /// Shift held after a Shift click or rectangle (OCL's `STATE_SELECT_MULTIPLE`): the
     /// selection is being made, ignored until Shift is released.
     pub gathering: bool,
@@ -121,7 +121,7 @@ impl Picker {
         self.dropped = true;
     }
 
-    /// Was what was taken let go (Esc then lets the selection go too, [`super::Tool::dropped`])?
+    /// Was what was taken let go (Esc then lets the selection go too, [`crate::tools::Tool::dropped`])?
     pub fn dropped(&self) -> bool {
         self.dropped
     }

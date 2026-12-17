@@ -15,8 +15,8 @@
 //! place in the history (one step), without copying.
 
 use super::DragClicks;
-use super::box_grips::BoxGrips;
-use super::pick::Picker;
+use super::kit::box_grips::BoxGrips;
+use super::kit::pick::Picker;
 use crate::scene::Owner;
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;

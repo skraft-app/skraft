@@ -10,7 +10,7 @@ use super::DragClicks;
 use skraft_i18n::t;
 use skraft_model::{Boolean, EntityPath, Operation, Scope, Sign};
 
-use super::parts_picked::PartsPicked;
+use super::kit::parts_picked::PartsPicked;
 use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption};
 
 /// The targets kept, the result in a new part beside each (OCL's `keep_a`).
@@ -28,7 +28,7 @@ pub const SOLID_TOOLS: &[ToolKind] =
 
 /// The scope chosen: every occurrence by default.
 fn scope(cx: &Cx<'_>) -> Scope {
-    super::scope::scope(cx, Scope::All)
+    super::kit::scope::scope(cx, Scope::All)
 }
 
 pub struct BooleanTool {
@@ -183,7 +183,7 @@ impl Tool for BooleanTool {
             None => Some(t!("tool.boolean.option.all")),
         };
         if let Some(all) = all {
-            let texts = super::scope::ScopeTexts {
+            let texts = super::kit::scope::ScopeTexts {
                 label: t!("tool.boolean.option.scope"),
                 tip: t!("tool.boolean.option.scope_tip"),
                 all,
@@ -191,7 +191,7 @@ impl Tool for BooleanTool {
                 this: t!("tool.boolean.option.this"),
                 this_tip: t!("tool.boolean.option.this_tip"),
             };
-            out.push(super::scope::scope_option(cx, Scope::All, texts));
+            out.push(super::kit::scope::scope_option(cx, Scope::All, texts));
         }
         let toggle = |key, label, tip, icon| ToolOption {
             key,

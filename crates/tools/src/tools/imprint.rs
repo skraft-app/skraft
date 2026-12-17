@@ -8,7 +8,7 @@
 use skraft_i18n::t;
 use skraft_model::{EntityPath, Id, Sign};
 
-use super::parts_picked::PartsPicked;
+use super::kit::parts_picked::PartsPicked;
 use super::{Command, Cursor, Cx, DragClicks, Key, Preview, Steps, Tool, ToolInput, ToolKind};
 
 /// The occurrences a part's path goes through, from the model, its own last.

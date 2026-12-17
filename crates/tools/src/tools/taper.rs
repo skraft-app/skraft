@@ -11,8 +11,8 @@ use skraft_model::kernel::Mesh;
 use skraft_model::kernel::names::{NodeOp, TaperOp};
 use skraft_model::{EntityPath, Id, Operation};
 
-use super::blend::BlendPreview;
-use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, node_tool};
+use super::kit::node_tool::NodeTarget;
+use super::{BlendPreview, Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool};
 use crate::camera::Ray;
 use crate::draw::{Brush, Ends, Pen};
 use crate::scene::Piece;
@@ -360,24 +360,15 @@ impl TaperTool {
         if let Some((parent, node, _)) = Self::node(cx) {
             let to_node = cx.axes().inverse();
             let pull = -to_node.transform_vector3(out).normalize();
-            // Its result previewed in the stead of its first child.
-            let body = cx.scene.recipe().and_then(|r| r.bodies().next()).map(|b| b.body);
             let op =
                 Operation::SetTaper { target: parent, body: node, angle, pull: Some(pull), picks: picks_in(to_node), scope: cx.part_scope };
-            return Some(BlendPreview { op, path: cx.open_part_path()?, body, world: DAffine3::IDENTITY });
+            return BlendPreview::in_node(cx, op);
         }
-        let (target, bodies, body, to_target, world) = match (fixed.piece, cx.open_part_path()) {
-            (Piece::Blank(id) | Piece::Tool(id), Some(open)) => (open, vec![id], Some(id), cx.axes().inverse(), DAffine3::IDENTITY),
-            (Piece::Shape, None) => {
-                let (_, part, _) = cx.doc.resolve_part(&fixed.path).ok()?;
-                let bodies: Vec<Id> = part.bodies.iter().map(|b| b.id).collect();
-                (fixed.path.clone(), bodies, None, fixed.transform.inverse(), fixed.transform)
-            }
-            _ => return None,
-        };
-        let pull = -to_target.transform_vector3(out).normalize();
-        let op = Operation::Taper { target: target.clone(), bodies, angle, pull, picks: picks_in(to_target), scope: cx.part_scope };
-        Some(BlendPreview { op, path: target, body, world })
+        let t = NodeTarget::of(cx, fixed.piece, &fixed.path, fixed.transform)?;
+        let pull = -t.to_target.transform_vector3(out).normalize();
+        let (target, bodies) = (t.target.clone(), t.bodies.clone());
+        let op = Operation::Taper { target, bodies, angle, pull, picks: picks_in(t.to_target), scope: cx.part_scope };
+        Some(t.preview(op))
     }
 
     /// What validating the node open applies. No face left to lean (the fixed face kept or let

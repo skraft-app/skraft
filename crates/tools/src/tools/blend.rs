@@ -3,27 +3,17 @@
 //! size typed; the kernel previews the result, Enter applies it — a body node wrapping that
 //! body, or the part's bodies (docs/decisions/0042-body-nodes-operators.md).
 
-use glam::{DAffine3, DVec3};
+use glam::DVec3;
 use skraft_i18n::t;
 use skraft_model::kernel::names::{Blend, BlendOp, NodeOp, edges_named};
 use skraft_model::{EntityPath, Id, Operation, RawCache};
 
-use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, node_tool};
+use super::kit::node_tool::NodeTarget;
+use super::{BlendPreview, Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool};
 use crate::draw::{Color, Pen, ThemeColor};
 use crate::infer::{EdgeHit, EdgesOn, edge_at, tangent_chain};
 use crate::scene::{Owner, Piece};
 use crate::vcb::{Vcb, VcbKind, VcbValue};
-
-/// What the preview of a round shows (the editor has the kernel compute it,
-/// docs/tools/rounds.md): the operation, and what its result is drawn instead of.
-#[derive(Clone, Debug, PartialEq)]
-pub struct BlendPreview {
-    pub op: Operation,
-    /// The closed part's occurrence drawn otherwise, at `world`; or, in the open part, the body.
-    pub path: EntityPath,
-    pub body: Option<Id>,
-    pub world: DAffine3,
-}
 
 /// The round and chamfer tools.
 pub struct BlendTool {
@@ -229,24 +219,15 @@ impl BlendTool {
         if let Some((parent, node, now)) = Self::node(cx) {
             let to_node = cx.axes().inverse();
             let picks: Vec<DVec3> = self.picks.iter().map(|p| to_node.transform_point3(p.middle)).collect();
-            // Its result previewed in the stead of its first child.
-            let body = cx.scene.recipe().and_then(|r| r.bodies().next()).map(|b| b.body);
             let size = self.node_size(&now);
             let op = Operation::SetBlend { target: parent, body: node, blend: self.blend, size, picks, scope: cx.part_scope };
-            return Some(BlendPreview { op, path: cx.open_part_path()?, body, world: DAffine3::IDENTITY });
+            return BlendPreview::in_node(cx, op);
         }
-        let (target, bodies, body, to_target, world) = match (first.piece, cx.open_part_path()) {
-            (Piece::Blank(id) | Piece::Tool(id), Some(open)) => (open, vec![id], Some(id), cx.axes().inverse(), DAffine3::IDENTITY),
-            (Piece::Shape, None) => {
-                let (_, part, _) = cx.doc.resolve_part(&first.path).ok()?;
-                let bodies: Vec<Id> = part.bodies.iter().map(|b| b.id).collect();
-                (first.path.clone(), bodies, None, first.transform.inverse(), first.transform)
-            }
-            _ => return None,
-        };
-        let picks: Vec<DVec3> = self.picks.iter().map(|p| to_target.transform_point3(p.middle)).collect();
-        let op = Operation::Blend { target: target.clone(), bodies, blend: self.blend, size: Self::size(cx), picks, scope: cx.part_scope };
-        Some(BlendPreview { op, path: target, body, world })
+        let t = NodeTarget::of(cx, first.piece, &first.path, first.transform)?;
+        let picks: Vec<DVec3> = self.picks.iter().map(|p| t.to_target.transform_point3(p.middle)).collect();
+        let (target, bodies) = (t.target.clone(), t.bodies.clone());
+        let op = Operation::Blend { target, bodies, blend: self.blend, size: Self::size(cx), picks, scope: cx.part_scope };
+        Some(t.preview(op))
     }
 
     /// What validating the node open applies. No edge picked, its edges known: the user let go

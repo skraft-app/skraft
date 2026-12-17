@@ -16,7 +16,7 @@ const SAME: f64 = 1e-3;
 
 /// A planar face of the scene, in the world.
 #[derive(Clone, Debug)]
-pub(super) struct Face {
+pub(in crate::tools) struct Face {
     /// A point of its plane, and its unit normal towards the eye (as the hit's).
     pub point: DVec3,
     pub normal: DVec3,
@@ -140,7 +140,7 @@ impl Face {
 
 /// The plane of the face `hit` is on, when planar (in the world): a point of it and its unit
 /// normal towards the eye (as the hit's). Cheaper than [`Face::at`].
-pub(super) fn plane_at(scene: &DisplayScene, hit: &Hit) -> Option<(DVec3, DVec3)> {
+pub(in crate::tools) fn plane_at(scene: &DisplayScene, hit: &Hit) -> Option<(DVec3, DVec3)> {
     let (t, part) = scene.inferable_at(hit)?;
     let plane = part.snaps.planes.get(hit.face as usize).copied().flatten()?;
     let mut normal = t.matrix3.inverse().transpose().mul_vec3(plane.normal).normalize();
@@ -151,7 +151,7 @@ pub(super) fn plane_at(scene: &DisplayScene, hit: &Hit) -> Option<(DVec3, DVec3)
 }
 
 /// The straight edge `inf` is on (its ends, in the world), looked for on the solid it names.
-pub(super) fn segment_at(scene: &DisplayScene, inf: &Inference) -> Option<(DVec3, DVec3)> {
+pub(in crate::tools) fn segment_at(scene: &DisplayScene, inf: &Inference) -> Option<(DVec3, DVec3)> {
     let path: &EntityPath = inf.path.as_ref()?;
     let p = inf.point;
     let on = |t: &DAffine3, a: DVec3, b: DVec3| {

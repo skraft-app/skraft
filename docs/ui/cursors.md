@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/kit/cursors.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/drawing/sheet/stage.rs, apps/skraft/assets/cursors, apps/skraft/assets/icons, crates/tools/src/tools/mod.rs, crates/tools/src/tools/pick.rs, crates/tools/src/editor/mod.rs, crates/control/src/editor.rs, Cargo.toml]
+code: [apps/skraft/src/kit/cursors.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/drawing/sheet/stage.rs, apps/skraft/assets/cursors, apps/skraft/assets/icons, crates/tools/src/tools/mod.rs, crates/tools/src/tools/kit/pick.rs, crates/tools/src/editor/mod.rs, crates/control/src/editor.rs, Cargo.toml]
 ---
 
 # Mouse cursors

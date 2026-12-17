@@ -5,11 +5,11 @@
 use glam::DVec3;
 use skraft_model::EntityPath;
 
-use super::StepBadge;
+use crate::tools::StepBadge;
 
 /// Once it holds more than one, or Shift added to it, it waits for Enter (OCL's `Selection`).
 #[derive(Clone, Debug, Default)]
-pub(super) struct PartsPicked {
+pub(in crate::tools) struct PartsPicked {
     pub paths: Vec<EntityPath>,
     /// Where each was taken (world), in the order of `paths`.
     points: Vec<DVec3>,
@@ -33,7 +33,7 @@ impl PartsPicked {
         *self = PartsPicked::default();
     }
 
-    /// The badges on its parts of the step named `name` ([`super::Steps::name`]).
+    /// The badges on its parts of the step named `name` ([`crate::tools::Steps::name`]).
     pub fn badges(&self, name: String) -> impl Iterator<Item = StepBadge> + '_ {
         self.points.iter().map(move |at| StepBadge { at: *at, name: name.clone() })
     }

@@ -54,8 +54,8 @@ use skraft_i18n::{t, tp};
 use skraft_model::kernel::Solid;
 use skraft_model::{Behavior, EntityPath, Id, Operation, Scope, StretchWarnings};
 
-use super::handle::{AXES, Axes, dotted_box, fills, square};
-use super::pick::Picker;
+use super::kit::handle::{AXES, Axes, dotted_box, fills, square};
+use super::kit::pick::Picker;
 use super::{
     Command, Cx, GREY, Key, OptionChoice, OptionValue, PointShape, Preview, StretchPreview, Tool, ToolInput, ToolKind, ToolOption, WHITE,
     alt_key, axis_ink, copy_key,
@@ -116,10 +116,10 @@ fn store_cutters(key: Option<Id>, cutters: &[Vec<f64>; 3]) {
     CUTTERS.with_borrow_mut(|c| c.insert(key, cutters.clone()));
 }
 
-/// The axes stretched along (saved, OCL's: [`super::handle::axes_option`]): the model's, the
+/// The axes stretched along (saved, OCL's: [`super::kit::handle::axes_option`]): the model's, the
 /// context's, the occurrence's own — the default, as OCL's stretch; the context's for several.
 fn axes(cx: &Cx<'_>) -> Axes {
-    super::handle::axes_or(cx, Axes::Entity)
+    super::kit::handle::axes_or(cx, Axes::Entity)
 }
 
 /// Ratios sorted, inside ]0, 1[ and apart (OCL's `_load_cutters`); none left, the axis locked
@@ -254,7 +254,7 @@ impl Target {
             _ => Keep::Session(None),
         };
         let frame = to_world * in_context;
-        let (lo, hi) = super::handle::occurrences_bounds(cx, &context, &occs, in_context)?;
+        let (lo, hi) = super::kit::handle::occurrences_bounds(cx, &context, &occs, in_context)?;
         let to_target = in_context.inverse();
         let turned: Vec<_> = occs
             .iter()
@@ -299,7 +299,7 @@ impl Target {
             _ => None,
         });
         let frame = to_world * in_part;
-        let (lo, hi) = super::handle::bodies_bounds(cx, &part, &bodies, in_part)?;
+        let (lo, hi) = super::kit::handle::bodies_bounds(cx, &part, &bodies, in_part)?;
         let fixed = fixed_axes(&turned_bodies(cx, &part, in_part.inverse(), Some(&ids)), lo, hi);
         let filled = matches!(&bodies[..], [b] if fills(part.solid_of(b), in_part.inverse() * b.placement));
         let defaults = std::array::from_fn(|k| {
@@ -510,7 +510,7 @@ fn translucent(c: [f32; 4], a: f32) -> [f32; 4] {
 
 /// The scope a stretch takes now: the open part's, else the tool's.
 fn scope(cx: &Cx<'_>) -> Scope {
-    if cx.open_part.is_some() { cx.part_scope } else { super::scope::scope(cx, Scope::All) }
+    if cx.open_part.is_some() { cx.part_scope } else { super::kit::scope::scope(cx, Scope::All) }
 }
 
 /// Does the inferred point tell a place along `dir` (OCL's `_stretch_ip_stable_along?`): a
@@ -1409,7 +1409,7 @@ impl StretchTool {
         // open part, whose scope is the part's.
         if cx.open_part.is_none()
             && !matches!(self.state, State::Cutter { .. })
-            && let Some(out) = super::scope::switch_scope(input, cx, Scope::All)
+            && let Some(out) = super::kit::scope::switch_scope(input, cx, Scope::All)
         {
             return out;
         }
@@ -1642,7 +1642,7 @@ impl Tool for StretchTool {
                 icon: None,
                 swatch: None,
             },
-            super::handle::axes_option(
+            super::kit::handle::axes_option(
                 axes(cx),
                 [
                     t!("tool.stretch.option.axes_tip"),
@@ -1670,7 +1670,7 @@ impl Tool for StretchTool {
                 Some(n) => t!("tool.boolean.option.all_count", count = n),
                 None => t!("tool.boolean.option.all"),
             };
-            let texts = super::scope::ScopeTexts {
+            let texts = super::kit::scope::ScopeTexts {
                 label: t!("tool.boolean.option.scope"),
                 tip: t!("tool.stretch.option.scope_tip", alt_key = alt_key()),
                 all,
@@ -1678,7 +1678,7 @@ impl Tool for StretchTool {
                 this: t!("tool.boolean.option.this"),
                 this_tip: t!("tool.stretch.option.this_tip"),
             };
-            options.push(super::scope::scope_option(cx, Scope::All, texts));
+            options.push(super::kit::scope::scope_option(cx, Scope::All, texts));
         }
         options
     }

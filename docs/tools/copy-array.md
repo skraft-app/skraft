@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/handle.rs, crates/tools/src/tools/copying.rs, crates/tools/src/tools/copy_line.rs, crates/tools/src/tools/copy_grid.rs, crates/tools/src/tools/distribute.rs, crates/model/src/ops/]
+code: [crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/copy_line.rs, crates/tools/src/tools/copy_grid.rs, crates/tools/src/tools/distribute.rs, crates/model/src/ops/]
 ---
 
 # Copy along a line, copy along a grid, distribute
@@ -14,10 +14,10 @@ placements; the model only puts them down, in one undo step.
 ## Three tools
 
 Three commands — `tool.copy_line` (« Copier en ligne »), `tool.copy_grid` (« Copier en grille »)
-and `tool.distribute` (« Répartir ») — sharing one module, `tools/handle.rs` (picking, box and its
+and `tool.distribute` (« Répartir ») — sharing one module, `tools/kit/handle.rs` (picking, box and its
 centre, axes option, snapping on the nearest axis, arrow locks, counts typed, measure, preview);
 the tools are `tools/copy_line.rs`, `tools/copy_grid.rs`, `tools/distribute.rs`, around one base,
-`tools/copying.rs` (`Copying`: what is picked and aimed at, the last copies and the value typed
+`tools/kit/copying.rs` (`Copying`: what is picked and aimed at, the last copies and the value typed
 that makes them again, the mirror's key); each keeps where its copies go and how it shows them.
 OCL has them as
 actions of one tool; here a command is a tool. In the ribbon's **Handle** group of Build,

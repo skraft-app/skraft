@@ -15,12 +15,12 @@ use skraft_i18n::t;
 use skraft_kernel::Bound;
 use skraft_model::{EntityPath, GeneratorKind, Operation, Slice};
 
-use super::face::{Face, plane_at};
-use super::generator::{TakenPart, picked};
-use super::handle::{Axes, Target, dotted_box, draw_measure};
-use super::pick::Picker;
-use super::{Command, Cursor, Cx, Key, OptionChoice, OptionValue, Preview, Tool, ToolInput, ToolOption, axis_ink};
 use crate::draw::{Brush, Drawer, Ends, Pen};
+use crate::tools::kit::face::{Face, plane_at};
+use crate::tools::kit::generator::{TakenPart, picked};
+use crate::tools::kit::handle::{Axes, Target, dotted_box, draw_measure};
+use crate::tools::kit::pick::Picker;
+use crate::tools::{Command, Cursor, Cx, Key, OptionChoice, OptionValue, Preview, Tool, ToolInput, ToolOption, axis_ink};
 
 /// How the reference is taken (saved): a face, or three points.
 const REFERENCE: &str = "slice_reference";
@@ -44,11 +44,11 @@ const EYE_PX: f64 = 2.0;
 /// The reference's sides' width (OCL's 2 px; 3 locked, [`crate::draw::BOLD`]).
 const SIDE: f32 = 2.0;
 /// Thinner than this, a piece is none (mm).
-pub(super) const THINNEST: f64 = 1e-3;
+pub(in crate::tools) const THINNEST: f64 = 1e-3;
 
 /// What the reference plane is.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Kind {
+pub(in crate::tools) enum Kind {
     Face,
     Points,
     /// The end of the selection's box along the axis `k` nearest the cursor.
@@ -57,7 +57,7 @@ pub(super) enum Kind {
 
 /// A reference plane (world): a point of it, its unit normal, what it is, and its outline.
 #[derive(Clone, Debug, PartialEq)]
-pub(super) struct Reference {
+pub(in crate::tools) struct Reference {
     pub point: DVec3,
     pub normal: DVec3,
     pub kind: Kind,
@@ -66,7 +66,7 @@ pub(super) struct Reference {
 
 /// Where the cut plane is: the steps it shares, a tool adding its own past [`Stage::Plane`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Stage {
+pub(in crate::tools) enum Stage {
     /// The generator open, at rest: its planes shown as they cut (docs/decisions/0078).
     Rest,
     Reference,
@@ -85,13 +85,13 @@ impl TakenPart {
 }
 
 /// The extent of `parts` along the unit world direction `dir`.
-pub(super) fn span(parts: &[TakenPart], dir: DVec3) -> (f64, f64) {
+pub(in crate::tools) fn span(parts: &[TakenPart], dir: DVec3) -> (f64, f64) {
     parts.iter().map(|s| s.extent(dir)).fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), (x, y)| (a.min(x), b.max(y)))
 }
 
 /// The measure drawn with the planes.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) enum Measure {
+pub(in crate::tools) enum Measure {
     /// The planes fixed (spread, or the generator open at rest): across the whole selection, a
     /// dot at its ends and at each plane, each piece's length between.
     Fixed,
@@ -102,7 +102,7 @@ pub(super) enum Measure {
 }
 
 #[derive(Clone)]
-pub(super) struct CutPlane {
+pub(in crate::tools) struct CutPlane {
     pub picker: Picker,
     pub stage: Stage,
     /// The reference under the cursor (a face, or the plane of the points so far).
@@ -155,17 +155,17 @@ impl Default for CutPlane {
 
 /// The axes option now (the part's own by default, as OCL's slice).
 fn axes(cx: &Cx<'_>) -> Axes {
-    super::handle::axes_or(cx, Axes::Entity)
+    crate::tools::kit::handle::axes_or(cx, Axes::Entity)
 }
 
-pub(super) fn by_points(cx: &Cx<'_>) -> bool {
+pub(in crate::tools) fn by_points(cx: &Cx<'_>) -> bool {
     cx.choice(REFERENCE) == Some(POINTS)
 }
 
 impl CutPlane {
     /// Still picking the parts (none taken, or not aimed at yet), out of a generator open.
     pub fn picking(&self, cx: &Cx<'_>) -> bool {
-        super::generator::picking(&self.picker, cx)
+        crate::tools::kit::generator::picking(&self.picker, cx)
     }
 
     /// An input while picking: to the picker.
@@ -310,7 +310,7 @@ impl CutPlane {
                     _ => false,
                 };
                 if !ok {
-                    return vec![super::refuse(t!("tool.cut_plane.say.bad_point"))];
+                    return vec![crate::tools::refuse(t!("tool.cut_plane.say.bad_point"))];
                 }
                 self.points.push(p);
                 self.lock = None;
@@ -329,7 +329,7 @@ impl CutPlane {
                 }
                 // In the generator open: off its source, left (as a node is).
                 None if cx.generator_edit.is_some() => return vec![Command::LeaveGenerator(Some(*px))],
-                None => return vec![super::refuse(t!("tool.cut_plane.say.no_face"))],
+                None => return vec![crate::tools::refuse(t!("tool.cut_plane.say.no_face"))],
             },
             _ => {}
         }
@@ -390,7 +390,7 @@ impl CutPlane {
             .map(|p| p.path.clone())
             .collect();
         let targets = targets.into_iter().map(|(p, s)| (p, GeneratorKind::Slice(s))).collect();
-        super::generator::operation(cx, targets, kept, removed)
+        crate::tools::kit::generator::operation(cx, targets, kept, removed)
     }
 
     /// At rest in the generator open: what it cuts read again on the next input.
@@ -562,7 +562,7 @@ impl CutPlane {
                 swatch: None,
             },
             // Along the axes the plane is placed by, as « Retourner » turns along them.
-            super::handle::axes_option(
+            crate::tools::kit::handle::axes_option(
                 axes(cx),
                 [
                     t!("tool.cut_plane.option.axes_tip"),
@@ -572,7 +572,7 @@ impl CutPlane {
                 ],
             ),
         ];
-        let texts = super::scope::ScopeTexts {
+        let texts = crate::tools::kit::scope::ScopeTexts {
             label: t!("tool.boolean.option.scope"),
             tip: scope_tip,
             all: t!("tool.boolean.option.all"),
@@ -580,7 +580,7 @@ impl CutPlane {
             this: t!("tool.boolean.option.this"),
             this_tip,
         };
-        options.extend(super::generator::scope_option(cx, texts));
+        options.extend(crate::tools::kit::generator::scope_option(cx, texts));
         options
     }
 
@@ -606,7 +606,7 @@ impl CutPlane {
 
 /// A tool cutting parts by a plane (« Trancher », « Rogner »): its cut plane, what it does at
 /// rest in its generator open; the start of an input and its cursor the same for each.
-pub(super) trait CutTool: Tool {
+pub(in crate::tools) trait CutTool: Tool {
     fn plane(&mut self) -> &mut CutPlane;
 
     /// An input at rest in its generator open.
@@ -627,7 +627,7 @@ pub(super) trait CutTool: Tool {
         if self.plane().stage == Stage::Rest {
             return Some(self.input_rest(input, cx));
         }
-        super::generator::switch_scope(input, cx)
+        crate::tools::kit::generator::switch_scope(input, cx)
     }
 }
 
@@ -669,10 +669,10 @@ macro_rules! cut_tool {
         }
     };
 }
-pub(super) use cut_tool;
+pub(in crate::tools) use cut_tool;
 
 /// What [`CutPlane::input_rest`] leaves to the tool.
-pub(super) enum Rest {
+pub(in crate::tools) enum Rest {
     /// Done: these commands out.
     Done(Vec<Command>),
     /// Went on to the reference step: what it gave.
@@ -693,7 +693,7 @@ impl CutPlane {
     pub fn preview_start(&self, cx: &Cx<'_>, p: &mut Preview) -> Option<Vec<TakenPart>> {
         // The parts taken: their boxes drawn by the tool, not their selection's marks (which
         // would draw over the reference's outline, as the stretch's).
-        super::generator::preview_start(&self.picker, cx, p).then(|| self.parts(cx))
+        crate::tools::kit::generator::preview_start(&self.picker, cx, p).then(|| self.parts(cx))
     }
 
     /// The parts' boxes (out of the generator open) and the reference's outline `shown`.
@@ -784,7 +784,7 @@ impl CutPlane {
                 draw.brush(Brush::new([MAGENTA[0], MAGENTA[1], MAGENTA[2], 0.1])).fill_triangles(&[a, b, c]);
             }
             for q in &self.points {
-                draw.grip(*q, 3.0, Some(super::WHITE), Some(MAGENTA), super::PointShape::Round);
+                draw.grip(*q, 3.0, Some(crate::tools::WHITE), Some(MAGENTA), crate::tools::PointShape::Round);
             }
         }
         self.snap.clone().filter(|_| self.points.len() < 3)
@@ -837,7 +837,7 @@ impl CutPlane {
             // The kit's « Round dot » (its gallery's `overlay::grip`): a disc of the plane's
             // colour, no ring.
             for t in &ends {
-                draw.grip(at(*t), DOT, Some(color), None, super::PointShape::Round);
+                draw.grip(at(*t), DOT, Some(color), None, crate::tools::PointShape::Round);
             }
             // Each piece's, a hollow dot before it when its part is detached (`detached`: their
             // ranks along the normal).
@@ -861,7 +861,7 @@ impl CutPlane {
             let from = c - r.normal * d;
             draw_measure(cx, draw, from, c, color);
             for end in [from, c] {
-                draw.grip(end, 4.0, Some(super::WHITE), Some(color), super::PointShape::Round);
+                draw.grip(end, 4.0, Some(crate::tools::WHITE), Some(color), crate::tools::PointShape::Round);
             }
             draw.length_always(from, c, color, field);
         }
@@ -876,7 +876,7 @@ impl CutPlane {
 
 /// The generator open, and its slice as the document has it now
 /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
-pub(super) fn opened(cx: &Cx<'_>) -> Option<(super::GeneratorEdit, Slice)> {
+pub(in crate::tools) fn opened(cx: &Cx<'_>) -> Option<(crate::tools::GeneratorEdit, Slice)> {
     let e = cx.generator_edit?;
     // Pending: what it will cut once validated.
     let GeneratorKind::Slice(s) = &e.kind else { return None };
@@ -884,7 +884,7 @@ pub(super) fn opened(cx: &Cx<'_>) -> Option<(super::GeneratorEdit, Slice)> {
 }
 
 /// The plane the generator open cuts from: its frame's, in the world.
-pub(super) fn rest_reference(cx: &Cx<'_>) -> Option<Reference> {
+pub(in crate::tools) fn rest_reference(cx: &Cx<'_>) -> Option<Reference> {
     let (e, s) = opened(cx)?;
     let w = e.source_world * s.frame;
     Some(Reference { point: w.translation, normal: w.matrix3.z_axis.normalize(), kind: Kind::Face, outline: Vec::new() })
@@ -892,7 +892,7 @@ pub(super) fn rest_reference(cx: &Cx<'_>) -> Option<Reference> {
 
 /// The planes of the generator open, by their distances from its reference: a share of the
 /// extent read on the source's box.
-pub(super) fn rest_planes(cx: &Cx<'_>, parts: &[TakenPart]) -> Vec<f64> {
+pub(in crate::tools) fn rest_planes(cx: &Cx<'_>, parts: &[TakenPart]) -> Vec<f64> {
     let (Some((_, s)), Some(r), Some(part)) = (opened(cx), rest_reference(cx), parts.first()) else { return Vec::new() };
     let base = r.point.dot(r.normal);
     let (a, b) = part.extent(r.normal);

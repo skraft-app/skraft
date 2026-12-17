@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/pick.rs, crates/tools/src/tools/select.rs, crates/tools/src/tools/mod.rs, crates/tools/src/editor/mod.rs, crates/tools/src/editor/selection.rs, crates/tools/src/editor/tree.rs, crates/model/src/ops/, crates/model/src/clipboard.rs, crates/tools/src/tools/handle.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/, apps/skraft/src/workspaces/common/viewport/drop_up.rs, apps/skraft/src/workspaces/common/occurrence_name.rs]
+code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/select.rs, crates/tools/src/tools/mod.rs, crates/tools/src/editor/mod.rs, crates/tools/src/editor/selection.rs, crates/tools/src/editor/tree.rs, crates/model/src/ops/, crates/model/src/clipboard.rs, crates/tools/src/tools/kit/handle.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/, apps/skraft/src/workspaces/common/viewport/drop_up.rs, apps/skraft/src/workspaces/common/occurrence_name.rs]
 ---
 
 # Select first, and a selection scope
@@ -38,7 +38,7 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
 
 ### The picking module
 
-- **One picking module** (`tools/pick.rs`): the `Picker` (click, Shift clicks, rectangle;
+- **One picking module** (`tools/kit/pick.rs`): the `Picker` (click, Shift clicks, rectangle;
   `taken`, `selection`, `deep`, `shift_released`, `status(pick, gather)`), with a `Keep` filter
   (the Stretch keeps the context's occurrences: `Picker::keeping`; a guide near the cursor not
   kept, the solid under it). The copy tools, Distribute, Move, Rotate and the Stretch use it;

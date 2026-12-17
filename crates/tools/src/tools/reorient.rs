@@ -10,7 +10,7 @@ use glam::{DAffine3, DMat3, DQuat, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::{Behavior, EntityPath, GuideShape, Id, Operation, Subject};
 
-use super::face::Face;
+use super::kit::face::Face;
 use super::{
     BLUE, Command, Cursor, Cx, GREEN, INK, MAGENTA, OptionChoice, OptionValue, Preview, RED, Tool, ToolInput, ToolKind, ToolOption, WHITE,
     alt_key,

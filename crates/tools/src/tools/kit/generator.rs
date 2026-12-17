@@ -7,8 +7,8 @@ use glam::{DAffine3, DVec3};
 use skraft_i18n::t;
 use skraft_model::{EntityPath, GeneratorKind, Id, Operation, Scope};
 
-use super::pick::Picker;
-use super::{Cx, Preview, ToolKind};
+use crate::tools::kit::pick::Picker;
+use crate::tools::{Cx, Preview, ToolKind};
 
 /// A generator open, edited by its kind's tool (docs/decisions/0078-generators-parts-made-from-a-source.md):
 /// its id, its source's occurrence path and axes to world, what it makes pending — applied once
@@ -62,7 +62,7 @@ pub fn generator_edit_label(kind: &GeneratorKind) -> String {
 /// A part a generator tool takes, whole: its path from the model, its axes to world, its box
 /// in them.
 #[derive(Clone, Debug)]
-pub(super) struct TakenPart {
+pub(in crate::tools) struct TakenPart {
     pub path: EntityPath,
     pub to_world: DAffine3,
     pub lo: DVec3,
@@ -86,33 +86,33 @@ impl TakenPart {
 
 /// The scope a generator is made in: this occurrence's part unless every occurrence is chosen
 /// (OpenCutList's slice makes its part unique by default).
-pub(super) fn scope(cx: &Cx<'_>) -> Scope {
-    super::scope::scope(cx, Scope::This)
+pub(in crate::tools) fn scope(cx: &Cx<'_>) -> Scope {
+    crate::tools::kit::scope::scope(cx, Scope::This)
 }
 
 /// The scope option of a generator tool, `texts` its words: none in a generator open, whose
 /// generator is what changes.
-pub(super) fn scope_option(cx: &Cx<'_>, texts: super::scope::ScopeTexts) -> Option<super::ToolOption> {
-    cx.generator_edit.is_none().then(|| super::scope::scope_option(cx, Scope::This, texts))
+pub(in crate::tools) fn scope_option(cx: &Cx<'_>, texts: crate::tools::kit::scope::ScopeTexts) -> Option<crate::tools::ToolOption> {
+    cx.generator_edit.is_none().then(|| crate::tools::kit::scope::scope_option(cx, Scope::This, texts))
 }
 
 /// The other modifier tapped, out of a generator open: the scope switched.
-pub(super) fn switch_scope(input: &super::ToolInput, cx: &Cx<'_>) -> Option<Vec<super::Command>> {
+pub(in crate::tools) fn switch_scope(input: &crate::tools::ToolInput, cx: &Cx<'_>) -> Option<Vec<crate::tools::Command>> {
     if cx.generator_edit.is_some() {
         return None;
     }
-    super::scope::switch_scope(input, cx, Scope::This)
+    crate::tools::kit::scope::switch_scope(input, cx, Scope::This)
 }
 
 /// Still picking the parts (none taken, or not aimed at yet), out of a generator open.
-pub(super) fn picking(picker: &Picker, cx: &Cx<'_>) -> bool {
+pub(in crate::tools) fn picking(picker: &Picker, cx: &Cx<'_>) -> bool {
     cx.generator_edit.is_none() && (!picker.taken(cx) || !picker.aims())
 }
 
 /// The preview's start: the picker's while picking (then `false`); else the parts taken left to
 /// the tool's own drawing, not their selection's marks, and in a generator open its source
 /// shown, the parts it made hidden.
-pub(super) fn preview_start(picker: &Picker, cx: &Cx<'_>, p: &mut Preview) -> bool {
+pub(in crate::tools) fn preview_start(picker: &Picker, cx: &Cx<'_>, p: &mut Preview) -> bool {
     if picking(picker, cx) {
         picker.preview(p);
         return false;
@@ -127,7 +127,7 @@ pub(super) fn preview_start(picker: &Picker, cx: &Cx<'_>, p: &mut Preview) -> bo
 /// The operation of the generators `targets` (each part's path and kind), the parts taken but
 /// not changed `kept` and those erased `removed`: in a generator open, its one generator set,
 /// pending; else the generators made, in the scope chosen.
-pub(super) fn operation(
+pub(in crate::tools) fn operation(
     cx: &Cx<'_>,
     targets: Vec<(EntityPath, GeneratorKind)>,
     kept: Vec<EntityPath>,
@@ -159,7 +159,7 @@ fn parts_under(cx: &Cx<'_>, module: Id, at: &[Id], depth: usize, out: &mut Vec<E
 /// The parts `picker` holds, at any depth — in a generator open, its source standing in the
 /// part made it was opened on: what the tools reshaping parts take (« Trancher », « Rogner »,
 /// « Panneauter »).
-pub(super) fn picked(picker: &Picker, cx: &Cx<'_>) -> Vec<TakenPart> {
+pub(in crate::tools) fn picked(picker: &Picker, cx: &Cx<'_>) -> Vec<TakenPart> {
     let mut paths = Vec::new();
     // The generator open: the part made it was opened on, its source standing there.
     if let Some(e) = cx.generator_edit {
@@ -203,7 +203,7 @@ pub(super) fn picked(picker: &Picker, cx: &Cx<'_>) -> Vec<TakenPart> {
                 Some(e) => e.source_world,
                 None => cx.doc.transform_of(&path.occurrences).ok()? * o.transform,
             };
-            let filled = super::handle::fills(shape, DAffine3::IDENTITY);
+            let filled = crate::tools::kit::handle::fills(shape, DAffine3::IDENTITY);
             Some(TakenPart { path, to_world, lo, hi, filled })
         })
         .collect()

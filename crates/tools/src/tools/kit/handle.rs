@@ -8,13 +8,13 @@ use glam::{DAffine3, DMat3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::{Body, EntityPath, GuidePath, Id, Occurrence, Part};
 
-use super::{Cx, Key, Moved, OptionChoice, OptionValue, PointShape, ToolInput, ToolOption, WHITE, axis_ink, copy_key};
 use crate::draw::{BoxStyle, Drawer, Ends, Pen};
+use crate::tools::{Cx, Key, Moved, OptionChoice, OptionValue, PointShape, ToolInput, ToolOption, WHITE, axis_ink, copy_key};
 use crate::vcb::Repeat;
 
 /// Shift with `+` / `−` (OCL's SmartHandle): the count one more or one fewer, never below one,
 /// `x` or `/` kept; `None` for any other input.
-pub(super) fn count_step(input: &ToolInput) -> Option<i64> {
+pub(in crate::tools) fn count_step(input: &ToolInput) -> Option<i64> {
     match input {
         ToolInput::Key { key: Key::More, .. } => Some(1),
         ToolInput::Key { key: Key::Fewer, .. } => Some(-1),
@@ -23,12 +23,12 @@ pub(super) fn count_step(input: &ToolInput) -> Option<i64> {
 }
 
 /// `n` stepped by `by`, at least one.
-pub(super) fn stepped(n: u32, by: i64) -> u32 {
+pub(in crate::tools) fn stepped(n: u32, by: i64) -> u32 {
     (n as i64 + by).clamp(1, u32::MAX as i64) as u32
 }
 
 /// `r` with its count stepped by `by`.
-pub(super) fn repeat_stepped(r: Repeat, by: i64) -> Repeat {
+pub(in crate::tools) fn repeat_stepped(r: Repeat, by: i64) -> Repeat {
     match r {
         Repeat::Times(n) => Repeat::Times(stepped(n, by)),
         Repeat::Divide(n) => Repeat::Divide(stepped(n, by)),
@@ -37,18 +37,18 @@ pub(super) fn repeat_stepped(r: Repeat, by: i64) -> Repeat {
 
 /// The axes option (saved): « active » the model's, « context » the active context's (the
 /// default, as OCL's handle preset), « entity » the one occurrence's or body's own.
-pub(super) const AXES: &str = "axes";
-pub(super) const ACTIVE: &str = "active";
-pub(super) const CONTEXT: &str = "context";
-pub(super) const ENTITY: &str = "entity";
+pub(in crate::tools) const AXES: &str = "axes";
+pub(in crate::tools) const ACTIVE: &str = "active";
+pub(in crate::tools) const CONTEXT: &str = "context";
+pub(in crate::tools) const ENTITY: &str = "entity";
 /// What a distance measures (saved): « outside » edge to edge (the default), « centered »
 /// centre to centre, « inside » between the copies.
-pub(super) const MEASURE: &str = "measure";
-pub(super) const OUTSIDE: &str = "outside";
-pub(super) const CENTERED: &str = "centered";
-pub(super) const INSIDE: &str = "inside";
+pub(in crate::tools) const MEASURE: &str = "measure";
+pub(in crate::tools) const OUTSIDE: &str = "outside";
+pub(in crate::tools) const CENTERED: &str = "centered";
+pub(in crate::tools) const INSIDE: &str = "inside";
 /// The copy mirrored (saved; one copy only).
-pub(super) const MIRROR: &str = "mirror";
+pub(in crate::tools) const MIRROR: &str = "mirror";
 
 /// How far past the box the axes are drawn (pixels).
 const AXES_PX: f64 = 50.0;
@@ -59,7 +59,7 @@ const BADGE_GAP_PX: f64 = 40.0;
 const BADGE_PX: f32 = 11.0;
 
 /// Does `m` only swap and turn over axes (each column one ±1)? Then a box stays a box, exact.
-pub(super) fn square(m: &DMat3) -> bool {
+pub(in crate::tools) fn square(m: &DMat3) -> bool {
     m.to_cols_array().iter().all(|x| x.abs() < 1e-9 || (x.abs() - 1.0).abs() < 1e-9)
 }
 
@@ -153,7 +153,7 @@ pub(crate) fn bodies_bounds(cx: &Cx<'_>, part: &Part, bodies: &[&Body], in_part:
 
 /// The axes the copies are laid along (OCL's axes option).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Axes {
+pub(in crate::tools) enum Axes {
     /// The model's.
     Active,
     /// The active context's (in an open part: the part's).
@@ -163,13 +163,13 @@ pub(super) enum Axes {
 }
 
 /// The axes option now (the context's by default, as OCL's copy tools).
-pub(super) fn axes(cx: &Cx<'_>) -> Axes {
+pub(in crate::tools) fn axes(cx: &Cx<'_>) -> Axes {
     axes_or(cx, Axes::Context)
 }
 
 /// The axes option now, `default` when none is chosen: each tool's own (« Étirer »: the
 /// occurrence's, as OCL's stretch).
-pub(super) fn axes_or(cx: &Cx<'_>, default: Axes) -> Axes {
+pub(in crate::tools) fn axes_or(cx: &Cx<'_>, default: Axes) -> Axes {
     match cx.choice(AXES) {
         Some(ACTIVE) => Axes::Active,
         Some(CONTEXT) => Axes::Context,
@@ -180,7 +180,7 @@ pub(super) fn axes_or(cx: &Cx<'_>, default: Axes) -> Axes {
 
 /// What a distance measures (OCL's `copy_measure_type`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Measure {
+pub(in crate::tools) enum Measure {
     /// From the far edge of the source to the far edge of the last copy.
     Outside,
     /// From centre to centre.
@@ -191,7 +191,7 @@ pub(super) enum Measure {
 
 /// The measure option now, `default` when never set (OCL's presets: edge to edge for the
 /// copies, between the parts for Distribute).
-pub(super) fn measure(cx: &Cx<'_>, default: Measure) -> Measure {
+pub(in crate::tools) fn measure(cx: &Cx<'_>, default: Measure) -> Measure {
     match cx.choice(MEASURE) {
         Some(OUTSIDE) => Measure::Outside,
         Some(CENTERED) => Measure::Centered,
@@ -203,7 +203,7 @@ pub(super) fn measure(cx: &Cx<'_>, default: Measure) -> Measure {
 /// What is copied — occurrences of the active context, or bodies of the open part, with the
 /// guides selected with them —, in which frame the operation is, and its box in the axes chosen.
 #[derive(Clone, Debug)]
-pub(super) struct Target {
+pub(in crate::tools) struct Target {
     /// The entities selected (guides too).
     pub entities: Vec<Id>,
     pub moved: Moved,
@@ -218,7 +218,7 @@ pub(super) struct Target {
 
 /// Is the solid `s`, placed in the target's axes by `t`, exactly the target's box: a box square
 /// to them (its box then read exact, not from its mesh)?
-pub(super) fn fills(s: &skraft_kernel::Solid, t: DAffine3) -> bool {
+pub(in crate::tools) fn fills(s: &skraft_kernel::Solid, t: DAffine3) -> bool {
     square(&t.matrix3) && s.fills_its_box()
 }
 
@@ -331,14 +331,14 @@ impl Target {
 
 /// How far from the box's centre its surface lies along the unit `u` (in its axes): the half
 /// box seen along a line (OCL's `evs`, from the face the line leaves the box by).
-pub(super) fn half_along(half: DVec3, u: DVec3) -> f64 {
+pub(in crate::tools) fn half_along(half: DVec3, u: DVec3) -> f64 {
     (0..3).filter(|k| u[*k].abs() > 1e-12).map(|k| half[k] / u[k].abs()).fold(f64::INFINITY, f64::min).min(f64::MAX)
 }
 
 /// The least lengths along a way for `f` copies of a box `h` deep along it (half), measured as
 /// `measure` says (OCL's `dlmin`, `dmin`): where the cursor stops (from the box's centre), and
 /// the least measure typed.
-pub(super) fn minimums(h: f64, f: f64, measure: Measure) -> (f64, f64) {
+pub(in crate::tools) fn minimums(h: f64, f: f64, measure: Measure) -> (f64, f64) {
     match measure {
         Measure::Outside => (h * (2.0 * f + 1.0), h * (2.0 * f + 2.0)),
         Measure::Centered => (h * 2.0 * f, h * 2.0 * f),
@@ -348,33 +348,33 @@ pub(super) fn minimums(h: f64, f: f64, measure: Measure) -> (f64, f64) {
 
 /// The axis of the box (in its axes) the vector `v` from its centre leaves it by (OCL's test of
 /// the bottom, left and front planes): its face's axis; X for no vector.
-pub(super) fn leaving_axis(half: DVec3, v: DVec3) -> usize {
+pub(in crate::tools) fn leaving_axis(half: DVec3, v: DVec3) -> usize {
     let ratio = |k: usize| v[k].abs() / half[k].max(1e-9);
     (0..3).fold(0, |best, k| if ratio(k) > ratio(best) + 1e-12 { k } else { best })
 }
 
 /// The world reflection across the plane through `at` normal to the unit `n`.
-pub(super) fn reflection(at: DVec3, n: DVec3) -> DAffine3 {
+pub(in crate::tools) fn reflection(at: DVec3, n: DVec3) -> DAffine3 {
     let m = DMat3::IDENTITY - 2.0 * DMat3::from_cols(n * n.x, n * n.y, n * n.z);
     DAffine3::from_translation(at) * DAffine3::from_mat3(m) * DAffine3::from_translation(-at)
 }
 
 /// The mirror's badge (OCL's): past the point `at` (world) along the unit `dir`, `reach` (world)
 /// then 40 pixels further, on `background`.
-pub(super) fn mirror_badge(d: &mut Drawer<'_>, at: DVec3, dir: DVec3, reach: f64, background: [f32; 4]) {
+pub(in crate::tools) fn mirror_badge(d: &mut Drawer<'_>, at: DVec3, dir: DVec3, reach: f64, background: [f32; 4]) {
     let gap = d.px(at, BADGE_GAP_PX);
     d.grip(at + dir * (reach + gap), BADGE_PX, Some(background), Some(WHITE), PointShape::Mirror);
 }
 
 /// A measure line `a`–`b`, dashed, over everything (seen through what lies between); bold
 /// while an axis is locked.
-pub(super) fn draw_measure(cx: &Cx<'_>, d: &mut Drawer<'_>, a: DVec3, b: DVec3, color: [f32; 4]) {
+pub(in crate::tools) fn draw_measure(cx: &Cx<'_>, d: &mut Drawer<'_>, a: DVec3, b: DVec3, color: [f32; 4]) {
     d.pen(Pen::dimension(color).bold_if(cx.axis_lock.is_some())).line(a, b);
 }
 
 /// The box of `target` placed by `to_world`, dotted in ink, in the scene (hidden behind faces: no front
 /// drawn over them, OCL's `shell_on_top`); none when what is copied fills it.
-pub(super) fn draw_box(d: &mut Drawer<'_>, target: &Target, to_world: DAffine3) {
+pub(in crate::tools) fn draw_box(d: &mut Drawer<'_>, target: &Target, to_world: DAffine3) {
     if !target.filled {
         dotted_box(d, target.lo, target.hi, to_world);
     }
@@ -382,14 +382,14 @@ pub(super) fn draw_box(d: &mut Drawer<'_>, target: &Target, to_world: DAffine3) 
 
 /// The box `lo..hi` placed by `to_world`, dotted in ink, in the scene (the copy tools' and the
 /// stretch's, docs/tools/copy-array.md « Preview »).
-pub(super) fn dotted_box(d: &mut Drawer<'_>, lo: DVec3, hi: DVec3, to_world: DAffine3) {
+pub(in crate::tools) fn dotted_box(d: &mut Drawer<'_>, lo: DVec3, hi: DVec3, to_world: DAffine3) {
     d.in_frame(to_world, |d| {
-        d.pen(Pen::new(super::INK).dotted()).box_styled(lo, hi, BoxStyle { shell_on_top: false, ..Default::default() });
+        d.pen(Pen::new(crate::tools::INK).dotted()).box_styled(lo, hi, BoxStyle { shell_on_top: false, ..Default::default() });
     });
 }
 
 /// The source's box and the copies' at the world transforms `copies` (not too many).
-pub(super) fn draw_boxes(d: &mut Drawer<'_>, target: &Target, copies: &[DAffine3]) {
+pub(in crate::tools) fn draw_boxes(d: &mut Drawer<'_>, target: &Target, copies: &[DAffine3]) {
     draw_box(d, target, target.frame);
     if copies.len() <= MAX_BOXES {
         for c in copies {
@@ -401,7 +401,7 @@ pub(super) fn draw_boxes(d: &mut Drawer<'_>, target: &Target, copies: &[DAffine3
 /// The axes of the target through its centre, past its box, in the scene, with arrows at both
 /// ends; but those `skip` says (OCL's `_preview_edit_axes`). Bold for a locked one, its heads
 /// too.
-pub(super) fn draw_axes(d: &mut Drawer<'_>, target: &Target, skip: impl Fn(usize) -> bool, locked: Option<usize>) {
+pub(in crate::tools) fn draw_axes(d: &mut Drawer<'_>, target: &Target, skip: impl Fn(usize) -> bool, locked: Option<usize>) {
     let c = target.world(target.center());
     let pad = d.px(c, AXES_PX);
     for k in (0..3).filter(|k| !skip(*k)) {
@@ -413,7 +413,7 @@ pub(super) fn draw_axes(d: &mut Drawer<'_>, target: &Target, skip: impl Fn(usize
 }
 
 /// The axis whose line through `start` (world) passes nearest the cursor on screen.
-pub(super) fn nearest_axis_on_screen(cx: &Cx<'_>, target: &Target, start: DVec3, px: DVec2) -> usize {
+pub(in crate::tools) fn nearest_axis_on_screen(cx: &Cx<'_>, target: &Target, start: DVec3, px: DVec2) -> usize {
     let len = cx.camera.world_per_pixel(cx.size, start) * 100.0;
     let Some(s) = cx.camera.project(start, cx.size) else { return 0 };
     let distance = |k: usize| {
@@ -431,7 +431,7 @@ pub(super) fn nearest_axis_on_screen(cx: &Cx<'_>, target: &Target, start: DVec3,
 /// The target worked out last, and what from (asked again at each input and preview, costly
 /// for many occurrences: their bounds).
 #[derive(Default)]
-pub(super) struct Memo(RefCell<Option<(MemoKey, Option<Target>)>>);
+pub(in crate::tools) struct Memo(RefCell<Option<(MemoKey, Option<Target>)>>);
 
 #[derive(Clone, Debug, PartialEq)]
 struct MemoKey {
@@ -480,7 +480,7 @@ impl Clone for Memo {
 /// « Retourner », the cut tools: the model's, the context's or each entity's, `now` the one
 /// chosen ([`axes_or`]), its tip and its choices' saying what the tool does along them (`tips`:
 /// the option's, then the model's, the context's, the entity's).
-pub(super) fn axes_option(now: Axes, tips: [String; 4]) -> ToolOption {
+pub(in crate::tools) fn axes_option(now: Axes, tips: [String; 4]) -> ToolOption {
     let [tip, active, context, entity] = tips;
     let choice = |value: &'static str, label: String, tip: String, icon: &'static str| OptionChoice { value, label, tip, icon: Some(icon) };
     let value = match now {
@@ -504,7 +504,7 @@ pub(super) fn axes_option(now: Axes, tips: [String; 4]) -> ToolOption {
     }
 }
 
-pub(super) fn options(cx: &Cx<'_>, measures: &[Measure], mirror: bool) -> Vec<ToolOption> {
+pub(in crate::tools) fn options(cx: &Cx<'_>, measures: &[Measure], mirror: bool) -> Vec<ToolOption> {
     let choice = |value: &'static str, label: String, tip: String, icon: Option<&'static str>| OptionChoice { value, label, tip, icon };
     let measure_choice = |m: Measure| match m {
         Measure::Outside => {

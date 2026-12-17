@@ -20,9 +20,9 @@ use skraft_i18n::t;
 use skraft_kernel::Bound;
 use skraft_model::{GeneratorKind, Operation, Slice, frame_across};
 
-use super::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, cut_tool, opened, rest_planes, rest_reference};
-use super::generator::TakenPart;
-use super::handle::count_step;
+use super::kit::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, cut_tool, opened, rest_planes, rest_reference};
+use super::kit::generator::TakenPart;
+use super::kit::handle::count_step;
 use super::{Command, Cursor, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
 
 /// The option sharing a part between equal slabs (saved, on when never set).
@@ -110,7 +110,7 @@ impl SliceTool {
     fn spread_over(&self, cx: &Cx<'_>, r: &Reference) -> Option<(f64, DVec3, f64)> {
         let parts = self.plane.parts(cx);
         let base = r.point.dot(r.normal);
-        let (a, b) = super::cut_plane::span(&parts, r.normal);
+        let (a, b) = super::kit::cut_plane::span(&parts, r.normal);
         if a > b {
             return None;
         }

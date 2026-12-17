@@ -9,7 +9,8 @@ use skraft_model::{EntityPath, Id, Operation, Outcome};
 
 use super::Editor;
 use super::stack::Over;
-use crate::tools::{Command, Key, Tool, ToolInput, ToolKind, handle};
+use crate::tools::kit::handle;
+use crate::tools::{Command, Key, Tool, ToolInput, ToolKind};
 use crate::vcb;
 
 /// What a creation tool just made, the quick tools' card offered on it.

@@ -12,8 +12,8 @@
 //! four grips per face, a grip going straight to the angle (docs/tools/inferences.md#selection-box).
 
 use super::DragClicks;
-use super::box_grips::BoxGrips;
-use super::pick::Picker;
+use super::kit::box_grips::BoxGrips;
+use super::kit::pick::Picker;
 use crate::infer::{InferKind, Inference};
 use crate::scene::Owner;
 use crate::vcb::{self, Vcb, VcbKind, VcbValue};

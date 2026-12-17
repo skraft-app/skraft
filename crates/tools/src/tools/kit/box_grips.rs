@@ -7,12 +7,12 @@ use glam::{DQuat, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::{EntityPath, Id};
 
-use super::handle::{Axes, Target};
-use super::{Cx, INK, WHITE};
 use crate::OrientedBox;
 use crate::draw::{Drawer, Ends, Pen};
 use crate::infer::{APERTURE_PX, InferKind, Inference};
 use crate::scene::Owner;
+use crate::tools::kit::handle::{Axes, Target};
+use crate::tools::{Cx, INK, WHITE};
 
 /// How far inside the face's sides the grips stand (pixels), at most half way to its centre.
 const GRIP_INSET_PX: f64 = 28.0;
@@ -51,7 +51,7 @@ type Key = (u64, Vec<Id>, bool, Vec<Id>, Vec<EntityPath>);
 
 /// The box of the selection, kept while what it hangs on stays, and what the cursor aims at.
 #[derive(Default)]
-pub(super) struct BoxGrips {
+pub(in crate::tools) struct BoxGrips {
     key: Option<Key>,
     target: Option<OrientedBox>,
     several: bool,
@@ -147,7 +147,7 @@ impl BoxGrips {
             d.pen(Pen::new(INK).dotted()).oriented_box(b, Default::default());
         }
         let Some(f) = &self.face else { return };
-        let color = super::rotate::protractor_ink(cx, f.normal);
+        let color = crate::tools::rotate::protractor_ink(cx, f.normal);
         d.pen(Pen::new(color).dashed().over()).polygon(&f.corners);
         for &g in &f.grips {
             let aimed = self.aim == Some(Aim::Grip(g));
@@ -158,7 +158,7 @@ impl BoxGrips {
         }
         // Aimed at, the rotation it starts: the protractor, its zero at the grip.
         if let Some((c, axis, g)) = self.turn() {
-            super::rotate::protractor(d, cx, c, axis, (g - c).normalize(), color);
+            crate::tools::rotate::protractor(d, cx, c, axis, (g - c).normalize(), color);
             d.pen(Pen::dimension(color)).line(c, g).mark(c);
         }
     }
