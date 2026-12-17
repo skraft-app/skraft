@@ -1366,4 +1366,30 @@ mod tests {
         json_of(&mut e, "materials.delete", json!({ "material": other }));
         assert!(failed(&mut e, "materials.delete", json!({ "material": other })));
     }
+
+    /// `model.geometry` over 100 cylinders, their volumes measured, asked twice: what a call
+    /// costs on the thread that answers it, the window's (ignored; run with
+    /// `cargo nextest run --workspace --run-ignored only bench_geometry --no-capture`).
+    #[test]
+    #[ignore]
+    fn bench_geometry() {
+        use skraft_model::{History, Primitive};
+        let mut h = History::new(Document::new());
+        let root = h.document().root();
+        for i in 0..100 {
+            let primitive =
+                Primitive::Cylinder { origin: DVec3::new(100.0 * i as f64, 0.0, 0.0), radius: 20.0 + i as f64 * 0.1, height: 50.0 };
+            h.apply(Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None }).unwrap();
+        }
+        let mut e = headless(h.document().clone(), "bench");
+        while !idle(&e) {
+            e.poll();
+        }
+        for (round, volume) in [("first", true), ("again", true), ("no volume", false)] {
+            let t = std::time::Instant::now();
+            let g = json_of(&mut e, "model.geometry", json!({ "volume": volume }));
+            assert_eq!(g["parts"][99]["volume"].as_f64().is_some_and(|v| v > 0.0), volume);
+            eprintln!("model.geometry, {round:<9}: {:>8.2} ms", t.elapsed().as_secs_f64() * 1e3);
+        }
+    }
 }
