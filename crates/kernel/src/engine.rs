@@ -1074,7 +1074,10 @@ impl Mesh {
 fn fixes() -> solidcore::kernel::UpstreamFixes {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
-        let _ = solidcore_ops::session::set_fixes(solidcore::kernel::UpstreamFixes::NAMES.iter().copied());
+        // Refused, `solidcore-ops`' own calls run without them: a line in the log, no crash.
+        if let Err(e) = solidcore_ops::session::set_fixes(solidcore::kernel::UpstreamFixes::NAMES.iter().copied()) {
+            log::error!("SolidCore's upstream fixes not set for its operations: {e}");
+        }
     });
     solidcore::kernel::UpstreamFixes::all()
 }

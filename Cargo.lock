@@ -3577,6 +3577,7 @@ dependencies = [
  "flate2",
  "glam",
  "i_overlay",
+ "log",
  "rmp-serde",
  "serde",
  "serde_json",
