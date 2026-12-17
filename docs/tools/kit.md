@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/carried.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
+code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/marquee.rs, crates/tools/src/tools/kit/protractor.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/carried.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
 ---
 
 # The tools' kit
@@ -25,6 +25,10 @@ Prism's fillet grips, until they were shared).
   ([Selection](selection.md#select-first)). Move, Rotate, the copy tools, the Stretch and the
   cut tools; `input_forgetting` for those that copy, what it takes forgetting the copies made
   last.
+- **The rectangle and the toggles** (`marquee.rs`): what a rectangle dragged takes — the
+  entities of the context (`marquee_hits`), at any depth its parts (`marquee_parts`) and guides
+  (`marquee_guides`) —, and a selection toggled by a Shift click or rectangle (`toggled`,
+  `toggled_paths`): Select's, the `Picker`'s, « Peindre »'s.
 - **`PartsPicked`** (`parts_picked.rs`): a set of parts a two-step tool picks, each with the
   point it was taken at, where its step's badge goes — the solid tools' targets and tools,
   « Empreindre »'s ([Solid tools](solid-tools.md)).
@@ -37,7 +41,8 @@ Prism's fillet grips, until they were shared).
 
 - **`handle.rs`**: OpenCutList's Smart Handle — what the copy tools copy, its box in the chosen
   axes (`occurrences_bounds`, `bodies_bounds`: the Stretch's, the quick tools' and the shapes'
-  too), the measure, the mirror, boxes and axes drawn; `Target` and its `Memo`.
+  too), the measure, the mirror, boxes and axes drawn; `Target` and its `Memo`; the world's
+  `reflection` across a plane and `rotation_about` a line (Rotate's, the copies' arrays).
 - **`Copying`** (`copying.rs`): around the handle, what the copy tools share — picked and aimed
   at, the copies last made and the value typed that makes them again, the mirror's key
   ([Copy arrays](copy-array.md)); the `Tool` methods they all answer alike (`copying_tool!`),
@@ -46,6 +51,9 @@ Prism's fillet grips, until they were shared).
 - **`BoxGrips`** (`box_grips.rs`): the box of what Move and Rotate take, its corners inferred on,
   Rotate's four grips on the face under the cursor
   ([Inferences](inferences.md#selection-box)).
+- **The protractor** (`protractor.rs`): SketchUp's, drawn by Rotate and by the box's grips —
+  its radius fixed on screen, its 15° graduations (`SNAP_STEP`), its colour the axis's
+  (`protractor_ink`).
 - **`Carried`** (`carried.rs`): what Move and Rotate carry — taken from their picker, its parts
   and guides at any depth too; not inferred on while it moves unless copying; then moved, the
   selection kept, or copied, the copies kept for a count typed after and the selection let go

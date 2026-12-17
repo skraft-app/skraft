@@ -12,6 +12,7 @@ use crate::draw::{Drawer, Ends, Pen};
 use crate::infer::{APERTURE_PX, InferKind, Inference};
 use crate::scene::Owner;
 use crate::tools::kit::handle::{Axes, Target};
+use crate::tools::kit::protractor::{protractor, protractor_ink};
 use crate::tools::{Cx, INK, WHITE};
 
 /// How far inside the face's sides the grips stand (pixels), at most half way to its centre.
@@ -147,7 +148,7 @@ impl BoxGrips {
             d.pen(Pen::new(INK).dotted()).oriented_box(b, Default::default());
         }
         let Some(f) = &self.face else { return };
-        let color = crate::tools::rotate::protractor_ink(cx, f.normal);
+        let color = protractor_ink(cx, f.normal);
         d.pen(Pen::new(color).dashed().over()).polygon(&f.corners);
         for &g in &f.grips {
             let aimed = self.aim == Some(Aim::Grip(g));
@@ -158,7 +159,7 @@ impl BoxGrips {
         }
         // Aimed at, the rotation it starts: the protractor, its zero at the grip.
         if let Some((c, axis, g)) = self.turn() {
-            crate::tools::rotate::protractor(d, cx, c, axis, (g - c).normalize(), color);
+            protractor(d, cx, c, axis, (g - c).normalize(), color);
             d.pen(Pen::dimension(color)).line(c, g).mark(c);
         }
     }

@@ -21,8 +21,8 @@ use skraft_model::Operation;
 use super::kit::copying::{Copying, copying_tool, count, handle_copy_tool, mirror_key, mirror_warning, redone};
 use super::kit::handle::{
     MIRROR, Measure, Target, count_step, draw_axes, draw_box, draw_measure, measure, minimums, mirror_badge, reflection, repeat_stepped,
+    rotation_about,
 };
-use super::rotate::rotation_about;
 use super::{BLACK, Command, Cx, OptionValue, PointShape, Preview, Tool, ToolInput, ToolKind, ToolOption, WHITE, axis_ink, copy_key};
 use crate::infer::InferKind;
 use crate::vcb::{self, Repeat, Vcb, VcbKind, VcbValue};

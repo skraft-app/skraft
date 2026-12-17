@@ -1864,7 +1864,7 @@ impl Motion {
     pub fn part(&self, fraction: f64) -> DAffine3 {
         match *self {
             Motion::Translate(v) => DAffine3::from_translation(v * fraction),
-            Motion::Rotate { center, axis, angle } => rotate::rotation_about(center, axis, angle * fraction),
+            Motion::Rotate { center, axis, angle } => kit::handle::rotation_about(center, axis, angle * fraction),
         }
     }
 }

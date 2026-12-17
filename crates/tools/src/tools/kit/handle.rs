@@ -4,7 +4,7 @@
 
 use std::cell::RefCell;
 
-use glam::{DAffine3, DMat3, DVec2, DVec3};
+use glam::{DAffine3, DMat3, DQuat, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_kernel::box_corners;
 use skraft_model::{Body, EntityPath, GuidePath, Id, Occurrence, Part};
@@ -349,6 +349,13 @@ pub(in crate::tools) fn leaving_axis(half: DVec3, v: DVec3) -> usize {
     (0..3).fold(0, |best, k| if ratio(k) > ratio(best) + 1e-12 { k } else { best })
 }
 
+/// The rotation of `angle` about the line through `center` along `axis` (world).
+pub(in crate::tools) fn rotation_about(center: DVec3, axis: DVec3, angle: f64) -> DAffine3 {
+    DAffine3::from_translation(center)
+        * DAffine3::from_quat(DQuat::from_axis_angle(axis.normalize(), angle))
+        * DAffine3::from_translation(-center)
+}
+
 /// The world reflection across the plane through `at` normal to the unit `n`.
 pub(in crate::tools) fn reflection(at: DVec3, n: DVec3) -> DAffine3 {
     let m = DMat3::IDENTITY - 2.0 * DMat3::from_cols(n * n.x, n * n.y, n * n.z);
@@ -557,6 +564,15 @@ pub(in crate::tools) fn options(cx: &Cx<'_>, measures: &[Measure], mirror: bool)
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rotation_keeps_the_centre() {
+        let c = DVec3::new(10.0, 20.0, 0.0);
+        let r = rotation_about(c, DVec3::Z, 1.0);
+        assert!((r.transform_point3(c) - c).length() < 1e-12);
+        let p = r.transform_point3(c + DVec3::X);
+        assert!((p - (c + DVec3::new(1f64.cos(), 1f64.sin(), 0.0))).length() < 1e-12);
+    }
 
     #[test]
     fn the_half_box_along_a_line_and_the_face_it_leaves_by() {

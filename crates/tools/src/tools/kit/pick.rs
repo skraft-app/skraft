@@ -8,7 +8,7 @@ use glam::DVec2;
 use skraft_i18n::t;
 use skraft_model::{EntityPath, GuidePath, Id};
 
-use crate::tools::select::{marquee_guides, marquee_hits, marquee_parts, toggled, toggled_paths};
+use super::marquee::{marquee_guides, marquee_hits, marquee_parts, toggled, toggled_paths};
 use crate::tools::{Command, Cursor, Cx, Marquee, Preview, ToolInput};
 
 /// The least a rectangle is dragged to be one (pixels).

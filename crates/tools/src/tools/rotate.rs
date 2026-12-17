@@ -14,11 +14,13 @@
 use super::DragClicks;
 use super::kit::box_grips::BoxGrips;
 use super::kit::carried::Carried;
+use super::kit::handle::rotation_about;
 use super::kit::pick::Picker;
+use super::kit::protractor::{SNAP_STEP, protractor, protractor_ink, protractor_radius};
 use crate::infer::{InferKind, Inference};
 use crate::scene::Owner;
 use crate::vcb::{self, Vcb, VcbKind, VcbValue};
-use glam::{DAffine3, DQuat, DVec2, DVec3};
+use glam::{DQuat, DVec2, DVec3};
 use skraft_i18n::t;
 
 use super::{
@@ -26,10 +28,6 @@ use super::{
 };
 use crate::draw::{Drawer, Drawing, Pen};
 
-/// The protractor's graduations, which the cursor snaps to inside it (radians).
-const SNAP_STEP: f64 = std::f64::consts::PI / 12.0;
-/// Radius of the protractor, in pixels.
-const PROTRACTOR_PX: f64 = 70.0;
 /// Width of the dotted line from a radius's end to the point off the plane, in points.
 const LINK_WIDTH: f32 = 1.0;
 
@@ -73,13 +71,6 @@ enum State {
         /// How far from the centre the cursor is.
         reach: f64,
     },
-}
-
-/// The rotation of `angle` about the line through `center` along `axis` (world).
-pub fn rotation_about(center: DVec3, axis: DVec3, angle: f64) -> DAffine3 {
-    DAffine3::from_translation(center)
-        * DAffine3::from_quat(DQuat::from_axis_angle(axis.normalize(), angle))
-        * DAffine3::from_translation(-center)
 }
 
 impl RotateTool {
@@ -243,16 +234,6 @@ impl RotateTool {
     }
 }
 
-/// A protractor's colour: that of the axis `axis` turns about, else the ink.
-pub(super) fn protractor_ink(cx: &Cx<'_>, axis: DVec3) -> [f32; 4] {
-    cx.ink_along(axis, 1e-4).unwrap_or(INK)
-}
-
-/// The protractor's radius at `center`, in the world.
-fn protractor_radius(cx: &Cx<'_>, center: DVec3) -> f64 {
-    cx.camera.world_per_pixel(cx.size, center) * PROTRACTOR_PX
-}
-
 /// The line from a radius's end `foot` up to the point `aim` it is the projection of, when that
 /// point lies off the protractor's plane by more than `tolerance`.
 fn off_plane_link(foot: DVec3, aim: Option<DVec3>, tolerance: f64) -> Option<(DVec3, DVec3)> {
@@ -277,27 +258,6 @@ fn gives_direction(inf: &Inference, center: DVec3, axis: DVec3) -> bool {
 /// plane, else the end of its radius.
 fn reference_point(center: DVec3, reference: DVec3, reach: f64, aim: Option<DVec3>) -> DVec3 {
     aim.unwrap_or(center + reference * reach)
-}
-
-/// The protractor at `center`, its graduations starting from `u`, in its plane; over everything.
-pub(super) fn protractor(d: &mut Drawer<'_>, cx: &Cx<'_>, center: DVec3, axis: DVec3, u: DVec3, color: [f32; 4]) {
-    let r = protractor_radius(cx, center);
-    let v = axis.cross(u);
-    const N: usize = 48;
-    let circle: Vec<DVec3> = (0..N)
-        .map(|i| {
-            let a = i as f64 / N as f64 * std::f64::consts::TAU;
-            center + (u * a.cos() + v * a.sin()) * r
-        })
-        .collect();
-    d.pen(Pen::new(color).over()).curve(&circle, true);
-    // Ticks every 15°.
-    d.segments((0..24).map(|k| {
-        let a = k as f64 * SNAP_STEP;
-        let dir = u * a.cos() + v * a.sin();
-        let inner = if k % 6 == 0 { 0.8 } else { 0.9 };
-        (center + dir * r * inner, center + dir * r)
-    }));
 }
 
 impl Tool for RotateTool {
@@ -489,14 +449,5 @@ mod tests {
         assert_eq!(off_plane_link(foot, Some(aim), 0.1), Some((foot, aim)));
         assert_eq!(off_plane_link(foot, Some(foot + DVec3::Z * 0.05), 0.1), None);
         assert_eq!(off_plane_link(foot, None, 0.1), None);
-    }
-
-    #[test]
-    fn rotation_keeps_the_centre() {
-        let c = DVec3::new(10.0, 20.0, 0.0);
-        let r = rotation_about(c, DVec3::Z, 1.0);
-        assert!((r.transform_point3(c) - c).length() < 1e-12);
-        let p = r.transform_point3(c + DVec3::X);
-        assert!((p - (c + DVec3::new(1f64.cos(), 1f64.sin(), 0.0))).length() < 1e-12);
     }
 }
