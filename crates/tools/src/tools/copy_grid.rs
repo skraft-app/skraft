@@ -18,7 +18,7 @@ use glam::{DAffine3, DMat3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::Operation;
 
-use super::copying::{Copying, copying_tool, count, mirror_key, mirror_warning, redone};
+use super::copying::{Copying, copying_tool, count, handle_copy_tool, mirror_key, mirror_warning, redone};
 use super::handle::{
     MIRROR, Measure, Target, count_step, draw_axes, draw_box, draw_measure, measure, minimums, mirror_badge, reflection, repeat_stepped,
 };
@@ -385,45 +385,8 @@ impl Tool for CopyGridTool {
         vcb(self.base.last.as_ref()?.size)
     }
 
-    fn copying(&self) -> bool {
-        true
-    }
-
-    /// Picking, a drag draws a selection rectangle; then, it places where it is released.
-    /// While placing (OCL's `STATE_HANDLE`).
-    fn takes_counts(&self) -> bool {
-        self.base.aimed
-    }
-
-    fn drag_clicks(&self) -> DragClicks {
-        if self.base.aimed { DragClicks::Release } else { DragClicks::No }
-    }
-
-    fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
-        super::handle::options(cx, &[Measure::Outside, Measure::Centered, Measure::Inside], true)
-    }
-
-    fn set_option(&mut self, key: &str, _: &OptionValue) {
-        if key == super::handle::AXES {
-            self.end = None;
-            self.base.snap = None;
-        }
-    }
-
-    fn leave(&mut self) {
-        self.end = None;
-        self.base.leave();
-    }
-
     copying_tool!();
-
-    fn back(&mut self) {
-        if self.base.picker.back() {
-            return;
-        }
-        self.base.forget();
-        self.end = None;
-    }
+    handle_copy_tool!();
 
     fn reset(&mut self) {
         *self = CopyGridTool::default();

@@ -37,7 +37,9 @@ Prism's fillet grips, until they were shared).
   too), the measure, the mirror, boxes and axes drawn; `Target` and its `Memo`.
 - **`Copying`** (`copying.rs`): around the handle, what the copy tools share — picked and aimed
   at, the copies last made and the value typed that makes them again, the mirror's key
-  ([Copy arrays](copy-array.md)).
+  ([Copy arrays](copy-array.md)); the `Tool` methods they all answer alike (`copying_tool!`),
+  and those of the two placing their copies by a point aimed along the handle — « Copier en
+  ligne », « Copier en grille » — (`handle_copy_tool!`).
 - **`BoxGrips`** (`box_grips.rs`): the box of what Move and Rotate take, its corners inferred on,
   Rotate's four grips on the face under the cursor
   ([Inferences](inferences.md#selection-box)).

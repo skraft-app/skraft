@@ -20,7 +20,7 @@ use glam::{DAffine3, DVec3};
 use skraft_i18n::t;
 use skraft_model::Operation;
 
-use super::copying::{Copying, copying_tool, count, mirror_key, mirror_warning, redone};
+use super::copying::{Copying, copying_tool, count, handle_copy_tool, mirror_key, mirror_warning, redone};
 use super::handle::{
     MIRROR, Measure, Target, count_step, draw_axes, draw_boxes, draw_measure, half_along, leaving_axis, measure, minimums, mirror_badge,
     nearest_axis_on_screen, reflection, repeat_stepped,
@@ -306,46 +306,8 @@ impl Tool for CopyLineTool {
         self.base.last.as_ref().map(|l| Vcb::new(label, VcbKind::Lengths(vec![l.distance])).counts(1))
     }
 
-    fn copying(&self) -> bool {
-        true
-    }
-
-    /// While placing (OCL's `STATE_HANDLE`).
-    fn takes_counts(&self) -> bool {
-        self.base.aimed
-    }
-
-    /// Picking, a drag draws a selection rectangle; then, it places where it is released.
-    fn drag_clicks(&self) -> DragClicks {
-        if self.base.aimed { DragClicks::Release } else { DragClicks::No }
-    }
-
-    fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
-        super::handle::options(cx, &[Measure::Outside, Measure::Centered, Measure::Inside], true)
-    }
-
-    fn set_option(&mut self, key: &str, _: &OptionValue) {
-        // Other axes, another box: the handle starts again from its centre.
-        if key == super::handle::AXES {
-            self.end = None;
-            self.base.snap = None;
-        }
-    }
-
-    fn leave(&mut self) {
-        self.end = None;
-        self.base.leave();
-    }
-
     copying_tool!();
-
-    fn back(&mut self) {
-        if self.base.picker.back() {
-            return;
-        }
-        self.base.forget();
-        self.end = None;
-    }
+    handle_copy_tool!();
 
     fn reset(&mut self) {
         *self = CopyLineTool::default();
