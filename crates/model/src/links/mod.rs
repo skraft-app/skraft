@@ -312,26 +312,21 @@ impl Document {
         map
     }
 
-    /// `bodies` of `part` without its linked ones, which follow their sources: what an edit of
-    /// their shape or place applies to. Refused when it leaves none of them.
-    pub(crate) fn editable(&self, part: Id, bodies: Vec<Id>) -> Result<Vec<Id>> {
+    /// `bodies` of `part` without those following another part (linked to a source, made by a
+    /// generator): what an edit of their shape or place applies to. `by_nodes`, for a node over
+    /// bodies (a round, a chamfer, a taper): a generated body is taken, its generator naming its
+    /// faces; a linked one still not. Refused when it leaves none of them.
+    pub(crate) fn editable(&self, part: Id, bodies: &[Id], by_nodes: bool) -> Result<Vec<Id>> {
         let p = self.part(part)?;
-        let kept: Vec<Id> = bodies.iter().copied().filter(|id| p.body(*id).is_none_or(|b| !p.def_of(b).source.follows())).collect();
+        let source = |id: &Id| p.body(*id).map(|b| p.def_of(b).source);
+        let kept: Vec<Id> = bodies
+            .iter()
+            .copied()
+            .filter(|id| source(id).is_none_or(|s| if by_nodes { s != BodySource::Linked } else { !s.follows() }))
+            .collect();
         if kept.is_empty() && !bodies.is_empty() {
-            let generated = bodies.iter().any(|id| p.body(*id).is_some_and(|b| p.def_of(b).source == BodySource::Generated));
+            let generated = bodies.iter().any(|id| source(id) == Some(BodySource::Generated));
             return Err(Error::Invalid(if generated { Refusal::GeneratedBody } else { Refusal::LinkedBody }));
-        }
-        Ok(kept)
-    }
-
-    /// [`Document::editable`] for a node over bodies (a round, a chamfer, a taper): a generated
-    /// body is taken, its generator naming its faces; a linked one is not.
-    pub(crate) fn editable_by_nodes(&self, part: Id, bodies: Vec<Id>) -> Result<Vec<Id>> {
-        let p = self.part(part)?;
-        let kept: Vec<Id> =
-            bodies.iter().copied().filter(|id| p.body(*id).is_none_or(|b| p.def_of(b).source != BodySource::Linked)).collect();
-        if kept.is_empty() && !bodies.is_empty() {
-            return Err(Error::Invalid(Refusal::LinkedBody));
         }
         Ok(kept)
     }
