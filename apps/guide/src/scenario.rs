@@ -433,11 +433,11 @@ pub fn play(scenario: &Scenario, target: &mut dyn Target) -> Result<(), String> 
                     // call, takes them away), the button going down.
                     let keys = if input { pressed(&f.params) } else { None };
                     let before = match (&typed, press) {
-                        (Some(text), _) => typing(pointer.clone(), text),
+                        (Some(text), _) => typing(pointer.as_ref(), text),
                         (None, _) if keys.is_some() => {
                             vec![(Mark { pointer: pointer.clone(), keys, ..Mark::default() }, KEY_NAMED)]
                         }
-                        (None, Press::Click) => pressing(next.clone()),
+                        (None, Press::Click) => pressing(next.as_ref()),
                         _ => Vec::new(),
                     };
                     if !before.is_empty() {
@@ -446,7 +446,7 @@ pub fn play(scenario: &Scenario, target: &mut dyn Target) -> Result<(), String> 
                     run(target, &f.method, &f.params, &f.expect).map_err(at)?;
                     pointer = next;
                     let after = match press {
-                        Press::Click => releasing(pointer.clone(), f.hold),
+                        Press::Click => releasing(pointer.as_ref(), f.hold),
                         Press::Held => vec![(Mark { pointer: pointer.clone(), down: 1.0, ..Mark::default() }, f.hold)],
                         Press::None => vec![(Mark { pointer: pointer.clone(), ..Mark::default() }, f.hold)],
                     };
@@ -494,21 +494,21 @@ const KEY_LAST: f32 = 0.6;
 const KEY_NAMED: f32 = 0.5;
 
 /// The frames of the button going down at `pointer`, before the click is given.
-fn pressing(pointer: Option<Pointer>) -> Vec<(Mark, f32)> {
-    PRESS.iter().map(|&(down, s)| (Mark { pointer: pointer.clone(), down, ..Mark::default() }, s)).collect()
+fn pressing(pointer: Option<&Pointer>) -> Vec<(Mark, f32)> {
+    PRESS.iter().map(|&(down, s)| (Mark { pointer: pointer.cloned(), down, ..Mark::default() }, s)).collect()
 }
 
 /// The frames of the button released, the click given, the last one held the rest of `hold`.
-fn releasing(pointer: Option<Pointer>, hold: f32) -> Vec<(Mark, f32)> {
+fn releasing(pointer: Option<&Pointer>, hold: f32) -> Vec<(Mark, f32)> {
     let mut marks: Vec<(Mark, f32)> =
-        RELEASE.iter().map(|&(r, s)| (Mark { pointer: pointer.clone(), release: Some(r), ..Mark::default() }, s)).collect();
+        RELEASE.iter().map(|&(r, s)| (Mark { pointer: pointer.cloned(), release: Some(r), ..Mark::default() }, s)).collect();
     let spent: f32 = RELEASE.iter().map(|r| r.1).sum();
-    marks.push((Mark { pointer, ..Mark::default() }, (hold - spent).max(FRAME)));
+    marks.push((Mark { pointer: pointer.cloned(), ..Mark::default() }, (hold - spent).max(FRAME)));
     marks
 }
 
 /// The frames of `text` typed key by key at `pointer`, before Enter.
-fn typing(pointer: Option<Pointer>, text: &str) -> Vec<(Mark, f32)> {
+fn typing(pointer: Option<&Pointer>, text: &str) -> Vec<(Mark, f32)> {
     let chars: Vec<char> = text.chars().collect();
     (1..=chars.len())
         .map(|n| {
@@ -517,7 +517,7 @@ fn typing(pointer: Option<Pointer>, text: &str) -> Vec<(Mark, f32)> {
                 Some(&next) if next == ';' || chars[n - 1] == ';' => KEY_PAUSE,
                 Some(_) => KEY_NEXT,
             };
-            (Mark { pointer: pointer.clone(), keys: Some(chars[..n].iter().collect()), ..Mark::default() }, hold)
+            (Mark { pointer: pointer.cloned(), keys: Some(chars[..n].iter().collect()), ..Mark::default() }, hold)
         })
         .collect()
 }
