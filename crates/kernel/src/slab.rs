@@ -137,13 +137,6 @@ mod engine {
             self.transformed(&to)?.bounds()
         }
 
-        /// Its exact extent along the Z of `frame` (the frame's axes in its own): what the
-        /// bounds of a slab are resolved against ([`Bound::resolve`]).
-        pub fn extent_along_z(&self, frame: &DAffine3) -> Result<(f64, f64)> {
-            let (min, max) = self.bounds_in(frame)?;
-            Ok((min.z, max.z))
-        }
-
         fn slab_cut(&self, frame: &DAffine3, lower: Bound, upper: Bound) -> Result<Cut> {
             if self.is_empty() {
                 return Ok(Cut::Nothing);
