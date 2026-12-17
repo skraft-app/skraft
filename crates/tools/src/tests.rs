@@ -10654,6 +10654,37 @@ fn cut_shows_both_sides_at_once_then_takes_the_slab_previewed() {
     assert!(near_all(&lengths, &[750.0]), "{lengths:?} {}", e.status());
 }
 
+/// A slab detached, its slicing open: its length marked with a hollow dot
+/// (docs/model/generators.md#the-parts-made).
+#[test]
+fn a_detached_slab_is_marked_in_its_slicing() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(900.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    // Each slab a part of its own: one detached alone.
+    e.set_tool_option("reuse", crate::tools::OptionValue::Toggle(false));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("/3".into()));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    let (g, _) = sliced_lengths(&e);
+    // The middle slab detached, the slicing open.
+    e.apply(Operation::Detach { parts: vec![g.outputs[1].part] }).unwrap();
+    // The first slab open, then its slicing.
+    e.set_tool(ToolKind::Select);
+    let at = px(&e, DVec3::new(150.0, 100.0, 20.0));
+    for _ in 0..2 {
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    }
+    let slab = e.open_part().expect("the first slab open");
+    e.edit_generator(slab);
+    assert!(e.open_generator().is_some());
+    let marked: Vec<f64> = e.preview().drawing.lengths.iter().filter(|l| l.detached).map(|l| ((l.a + l.b) / 2.0).x).collect();
+    assert_eq!(marked.len(), 1, "{marked:?}");
+    assert!((marked[0] - 450.0).abs() < 1.0, "the middle one: {marked:?}");
+}
+
 #[test]
 fn a_slicing_is_edited_from_its_menu() {
     use crate::tools::OptionValue;
@@ -11523,6 +11554,36 @@ fn a_paneling_is_edited_with_its_tool() {
     assert!(e.open_generator().is_none());
     let g = e.document().generators().last().unwrap();
     assert_eq!(g.outputs.len(), 2, "{}", e.status());
+}
+
+/// A panel detached, its paneling open: its face still taken, its dot hollow, a tip over it
+/// saying so (docs/model/generators.md#the-parts-made).
+#[test]
+fn a_detached_panel_is_said_in_its_paneling() {
+    let (mut e, centre) = carcass_editor();
+    e.set_tool(ToolKind::Paneling);
+    click(&mut e, centre(DVec3::Z));
+    click(&mut e, centre(DVec3::X));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    let g = e.document().generators().last().unwrap().clone();
+    assert_eq!(g.outputs.len(), 2, "{}", e.status());
+    e.apply(Operation::Detach { parts: vec![g.outputs[1].part] }).unwrap();
+    // The top's generated body's menu, « Modifier le panneautage ».
+    e.set_tool(ToolKind::Select);
+    let at = px(&e, DVec3::new(300.0, 200.0, 295.0));
+    for _ in 0..3 {
+        if e.node_menu().is_some() {
+            break;
+        }
+        e.input(ToolInput::Hover { px: at });
+        e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    }
+    e.pick_node_menu(true);
+    assert!(e.open_generator().is_some());
+    e.input(ToolInput::Hover { px: px(&e, centre(DVec3::X)) });
+    assert_eq!(e.preview().tip, Some(skraft_i18n::t!("tool.paneling.say.detached")));
+    e.input(ToolInput::Hover { px: px(&e, centre(DVec3::Z)) });
+    assert_eq!(e.preview().tip, None);
 }
 
 /// A cylinder's cap lined: its panel, along an arc, previewed as the kernel makes it, asked once

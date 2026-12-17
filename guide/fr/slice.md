@@ -50,7 +50,10 @@ Le second ouvre la source pour la modifier comme une pièce, avec tous les outil
 qu'elle est ouverte pour ne pas la recouvrir, suivent. Étirer le module étire de même la
 source ; étirer un morceau seul le détache d'abord, et l'outil le signale sur la poignée. Un arrondi ou un chanfrein posé sur un morceau
 tient quand la source change. « Détacher », dans le menu du clic droit sur un morceau, le rend
-indépendant de sa source.
+indépendant de sa source. Le tranchage rouvert garde ses plans, mais ne refait pas le morceau
+détaché, même si l'on ajoute un plan : sa longueur porte une pastille creuse barrée d'une croix, qui dit au
+survol « Tranche détachée : ses plans restent, mais sa pièce n'est plus faite ; elle ne suit
+plus la source. Retirer un de ses plans, puis le remettre, refait une tranche ».
 
 ## Taper les cotes
 

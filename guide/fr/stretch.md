@@ -135,10 +135,15 @@ s'affiche au bout de l'axe ; le cliquer le débloque.
   [Panneauter](paneling.md)) suivent leur source : étirer le module des panneaux, ou une pièce
   rognée, étire la source, et les pièces sont refaites. Un plan de coupe qui ne les traverse pas
   les déplace seulement. Mais étirer un panneau seul, ou un morceau seul, sans les autres pièces
-  de la même source, le détache d'abord de son générateur, puis l'étire comme une pièce. La
+  de la même source, le détache d'abord de son générateur, puis l'étire comme une pièce ; de même
+  un panneau tiré dans son épaisseur, que le panneautage fixe, ou un morceau entre deux plans
+  tiré le long des plans. La
   bulle orange le dit dès le survol de la poignée : « 1 pièce sera détachée de son générateur :
   elle ne suivra plus sa source » (« 2 pièces seront détachées de leur générateur : elles ne
-  suivront plus leur source »).
+  suivront plus leur source »). Les pièces déjà détachées ne suivent pas non plus quand on
+  étire leur source : la bulle le rappelle, « 1 pièce détachée de ce générateur ne suivra pas :
+  elle restera telle quelle » (« 2 pièces détachées de ce générateur ne suivront pas : elles
+  resteront telles quelles »).
 
 ## Voir aussi
 

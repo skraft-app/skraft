@@ -2146,6 +2146,8 @@ tool:
       interior_empty: "Aucune matière n'est entièrement entre ces deux plans de coupe : la poignée n'a rien à déplacer"
       profile_dropped: "%{count} corps perdra son profil : il ne pourra plus être modifié avec l'outil Profil"
       detached: "%{count} pièce sera détachée de son générateur : elle ne suivra plus sa source"
+      left_behind: "%{count} pièce détachée de ce générateur ne suivra pas : elle restera telle quelle"
+      left_behind_plural: "%{count} pièces détachées de ce générateur ne suivront pas : elles resteront telles quelles"
       detached_plural: "%{count} pièces seront détachées de leur générateur : elles ne suivront plus leur source"
       profile_limit: "Au-delà de %{max}, %{count} corps perdrait son profil"
       profile_limit_plural: "Au-delà de %{max}, %{count} corps perdraient leur profil"
@@ -2262,6 +2264,7 @@ tool:
     vcb:
       spacings: "Espacements"
     say:
+      detached: "Tranche détachée : ses plans restent, mais sa pièce n'est plus faite ; elle ne suit plus la source. Retirer un de ses plans, puis le remettre, refait une tranche"
       overflow: "Impossible de répartir %{count} morceaux sur la sélection"
       divisor: "Le diviseur %{value} est invalide"
     option:
@@ -2300,6 +2303,7 @@ tool:
       no_face: "Aucune face à panneauter"
       no_source: "Cette pièce n'a pas de face plane à panneauter"
       failed: "Ce panneau ne peut pas être calculé avec ces réglages"
+      detached: "Panneau détaché : cette face règle encore les joints des autres, mais son panneau n'est plus fait. La laisser, puis la reprendre, refait un panneau"
       refused: "Un panneau ne peut pas être calculé : changer l'épaisseur, l'ordre des faces ou les joints"
     option:
       thickness_tip: "L'épaisseur des panneaux (ou taper 18x)"

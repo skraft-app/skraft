@@ -873,6 +873,22 @@ impl<'a> Drawer<'a> {
         self.label(a, b, text, color, slot, len < MIN_LENGTH)
     }
 
+    /// The last label written marked detached ([`PreviewLabel::detached`]), `tip` said over it.
+    pub fn detached(&mut self, tip: String) -> &mut Self {
+        if let Some(l) = self.out.lengths.last_mut() {
+            (l.detached, l.tip) = (true, Some(tip));
+        }
+        self
+    }
+
+    /// The last label written kept where it is, whatever the cursor ([`PreviewLabel::stays`]).
+    pub fn stays(&mut self) -> &mut Self {
+        if let Some(l) = self.out.lengths.last_mut() {
+            l.stays = true;
+        }
+        self
+    }
+
     /// `text` written along `a`–`b` (an angle), measuring the value `slot` of the measurements
     /// box if any; `hidden`: written only while that value is typed.
     pub fn label(&mut self, a: DVec3, b: DVec3, text: String, color: [f32; 4], slot: Option<usize>, hidden: bool) -> &mut Self {

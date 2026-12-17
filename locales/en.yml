@@ -1969,6 +1969,8 @@ tool:
       interior_empty: "No material lies wholly between these two cutting planes: the handle has nothing to move"
       profile_dropped: "%{count} body will lose its profile: it will no longer be editable with the Profile tool"
       detached: "%{count} part will be detached from its generator: it will no longer follow its source"
+      left_behind: "%{count} part detached from this generator will not follow: it will stay as it is"
+      left_behind_plural: "%{count} parts detached from this generator will not follow: they will stay as they are"
       detached_plural: "%{count} parts will be detached from their generator: they will no longer follow their source"
       profile_limit: "Beyond %{max}, %{count} body would lose its profile"
       profile_limit_plural: "Beyond %{max}, %{count} bodies would lose their profile"
@@ -2082,6 +2084,7 @@ tool:
     vcb:
       spacings: "Spacings"
     say:
+      detached: "Slab detached: its planes stay, but its part is no longer made; it no longer follows the source. Take one of its planes away, then put it back, to make a slab again"
       overflow: "Cannot spread %{count} pieces over the selection"
       divisor: "The divisor %{value} is invalid"
     option:
@@ -2120,6 +2123,7 @@ tool:
       no_face: "No face to panel"
       no_source: "This part has no planar face to panel"
       failed: "This panel cannot be computed with these settings"
+      detached: "Panel detached: this face still sets the others' joints, but its panel is no longer made. Leave it, then take it again, to make a panel again"
       refused: "A panel cannot be computed: change the thickness, the order of the faces or the joints"
     option:
       thickness_tip: "The panels' thickness (or type 18x)"

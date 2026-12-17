@@ -44,12 +44,21 @@ pub(crate) struct ImageAt {
     /// Others of its generator's parts beside them, in the module, are not reached (one panel
     /// of a carcass picked alone): its members crossed are detached, then stretched as any part.
     pub partial: bool,
+    /// A member picked itself is crossed along an axis its generator fixes (a panel across its
+    /// thickness, [`GeneratorKind::fixes`]): the source stretched would only move it, so its
+    /// members crossed are detached, then stretched as any part.
+    pub fixed: bool,
 }
 
 impl ImageAt {
-    /// Its source stretched: a cutter crosses it, and it is whole.
+    /// Its source stretched: a cutter crosses it, it is whole, and its generator can make it so.
     pub fn follows(&self) -> bool {
-        !self.crossed.is_empty() && !self.partial
+        !self.crossed.is_empty() && !self.partial && !self.fixed
+    }
+
+    /// Its members crossed detached before the stretch, then stretched as any part.
+    pub fn detached(&self) -> bool {
+        !self.crossed.is_empty() && (self.partial || self.fixed)
     }
 }
 
@@ -96,16 +105,33 @@ impl Document {
             let at = match images.iter().position(|x| x.generator == g.id && !x.keys.contains(&key)) {
                 Some(at) => at,
                 None => {
-                    images.push(ImageAt { generator: g.id, keys: Vec::new(), members: Vec::new(), crossed: Vec::new(), partial: false });
+                    images.push(ImageAt {
+                        generator: g.id,
+                        keys: Vec::new(),
+                        members: Vec::new(),
+                        crossed: Vec::new(),
+                        partial: false,
+                        fixed: false,
+                    });
                     images.len() - 1
                 }
             };
+            // Picked itself (`holder`: the occurrences picked), a part crossed along an axis its
+            // generator fixes.
+            let fixed = crossed
+                && holder.is_some()
+                && self.part(o.component).is_ok()
+                && g.outputs.iter().find(|x| x.key == key).is_some_and(|out| {
+                    let axis = s.in_frame(&(*t * self.source_in_part(o))).axis();
+                    g.kind.fixes(&key, &out.frame, axis)
+                });
             let image = &mut images[at];
             image.keys.push(key);
             image.members.push(k);
             if crossed {
                 image.crossed.push(k);
             }
+            image.fixed |= fixed;
         }
         if let Some(holder) = holder {
             let reached: BTreeSet<Id> = occs.iter().map(|(o, _)| o.id).collect();
@@ -154,7 +180,7 @@ impl Document {
             for image in d.made_images(occs, s, depth, holder) {
                 // A partial image crossed is detached: its parts no longer made
                 // ([`Document::detached_by_stretch`]).
-                if image.partial && !image.crossed.is_empty() {
+                if image.detached() {
                     continue;
                 }
                 let ImageAt { generator, members, crossed, .. } = image;
@@ -200,7 +226,7 @@ impl Document {
     pub(crate) fn detached_by_stretch(&self, occs: &[(Occurrence, DAffine3)], s: &Stretch, holder: &[Occurrence]) -> BTreeSet<Id> {
         self.made_images(occs, s, 0, Some(holder))
             .into_iter()
-            .filter(|i| i.partial)
+            .filter(|i| i.partial || i.fixed)
             .flat_map(|i| i.crossed)
             .filter(|&k| self.generator_of(occs[k].0.component).is_some())
             .map(|k| occs[k].0.component)

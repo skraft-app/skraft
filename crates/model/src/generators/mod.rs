@@ -274,6 +274,24 @@ impl GeneratorKind {
         }
     }
 
+    /// Does it fix the extent, along `axis` (in its source's axes), of the part it makes for
+    /// `key` (its generated body's axes in the source, `frame`), the source stretched there
+    /// changing it otherwise or not at all: a panel's thickness, along its face's normal (its
+    /// blue); a slab's length, along its planes' normal, but at an end bounded by a fixed plane.
+    /// A stretch of that part alone there detaches it first (docs/model/generators.md#the-parts-made).
+    pub(crate) fn fixes(&self, key: &OutputKey, frame: &DAffine3, axis: DVec3) -> bool {
+        const ALONG: f64 = 1e-6;
+        match (self, key) {
+            (GeneratorKind::Paneling(_), _) => axis.normalize().dot(frame.matrix3.z_axis.normalize()).abs() > ALONG,
+            (GeneratorKind::Slice(s), OutputKey::Rank(k)) => {
+                let follows =
+                    matches!(s.bounds(*k), (Bound::Open, Bound::At(_)) | (Bound::At(_), Bound::Open) | (Bound::Open, Bound::Open));
+                !follows && axis.normalize().dot(s.frame.matrix3.z_axis.normalize()).abs() > ALONG
+            }
+            _ => false,
+        }
+    }
+
     /// Refused when its parameters are not well formed.
     pub(crate) fn check(&self) -> Result<()> {
         match self {

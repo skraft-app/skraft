@@ -1281,3 +1281,71 @@ fn a_panel_detached_is_not_made_again() {
     assert_eq!((count(&h), h.document().generator(g.id).unwrap().outputs.len()), (3, 2));
     no_orphan(&h);
 }
+
+#[test]
+fn a_stretch_of_a_source_says_its_detached_parts_stay() {
+    let mut h = History::new(Document::new());
+    let (o, module, side) = side_and_top(&mut h);
+    let op = |o: Id| Operation::Stretch {
+        context: vec![],
+        occurrences: vec![o],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::Y,
+        cuts: vec![200.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+        cutters: None,
+    };
+    assert_eq!(h.document().detached_left_behind(&op(o)), 0);
+    // The side detached: the carcass stretched leaves it as it is.
+    let part = h.document().module(module).unwrap().occurrence(side).unwrap().component;
+    h.apply(Operation::Detach { parts: vec![part] }).unwrap();
+    assert_eq!(h.document().detached_left_behind(&op(o)), 1);
+}
+
+#[test]
+fn a_panel_alone_pulled_across_its_thickness_is_detached() {
+    // One face lined: the part is its panel. Across its thickness the source stretched would
+    // only move it: detached, made thicker; along it, its source stretched, still made.
+    for (axis, detached) in [(DVec3::X, true), (DVec3::Y, false)] {
+        let mut h = History::new(Document::new());
+        let o = carcass(&mut h);
+        let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+        let all = faces(&h, part);
+        panel(
+            &mut h,
+            o,
+            Paneling {
+                faces: vec![face(&all, DVec3::X)],
+                thickness: 150.0,
+                outward: false,
+                joint: Joint::Flat,
+                joints: Vec::new(),
+                reuse: true,
+                mirrored: true,
+            },
+        )
+        .unwrap();
+        let d = h.document();
+        let placed = d.resolve(&EntityPath::root(o)).unwrap().clone();
+        let before = placed_box(d.part(placed.component).unwrap().shape(), &placed.transform);
+        let mid = (before.0 + before.1).dot(axis) / 2.0;
+        let op = Operation::Stretch {
+            context: vec![],
+            occurrences: vec![o],
+            frame: DAffine3::IDENTITY,
+            axis,
+            cuts: vec![mid],
+            moves: vec![0.0, 100.0],
+            scope: Scope::All,
+            cutters: None,
+        };
+        assert_eq!(d.parts_detached(&op), usize::from(detached), "{axis}: said at the grip");
+        h.apply(op).unwrap();
+        let d = h.document();
+        let placed = d.resolve(&EntityPath::root(o)).unwrap().clone();
+        let after = placed_box(d.part(placed.component).unwrap().shape(), &placed.transform);
+        assert!(near(after, before.0.to_array(), (before.1 + axis * 100.0).to_array()), "{axis}: {before:?} → {after:?}");
+        assert_eq!(d.generator_of(placed.component).is_none(), detached, "{axis}");
+    }
+}

@@ -596,6 +596,30 @@ struct Warned {
     cutters: Vec<u64>,
 }
 
+/// What a stretch would do that it warns of before it starts, by the grip hovered.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+struct Said {
+    /// Bodies turned into free shapes, their profile lost.
+    profiles_lost: usize,
+    /// Parts made it detaches (one panel of a carcass stretched alone).
+    detached: usize,
+    /// Parts detached before from the generators it stretches the sources of, which stay.
+    left_behind: usize,
+}
+
+impl Said {
+    /// Its warnings, one a line; none when there is nothing to say.
+    fn tip(&self) -> Option<String> {
+        let said = [
+            (self.detached > 0).then(|| tp!("tool.stretch.say.detached", self.detached)),
+            (self.left_behind > 0).then(|| tp!("tool.stretch.say.left_behind", self.left_behind)),
+            (self.profiles_lost > 0).then(|| tp!("tool.stretch.say.profile_dropped", self.profiles_lost)),
+        ];
+        let lines: Vec<String> = said.into_iter().flatten().collect();
+        (!lines.is_empty()).then(|| lines.join("\n"))
+    }
+}
+
 /// What a click does among the grips, by the modifiers held (OCL's cutter states).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Mode {
@@ -672,7 +696,7 @@ pub struct StretchTool {
     /// Counted again when another grip, handle or set of cutters is hovered. With them, how many
     /// parts made it detaches (one panel of a carcass stretched alone,
     /// docs/model/generators.md#the-parts-made).
-    warned: Option<(Warned, usize, usize)>,
+    warned: Option<(Warned, Said)>,
     /// The pull held at an end of its range by the profiles past it: how many bodies would lose
     /// theirs, said at the cursor while it is held.
     held: usize,
@@ -972,7 +996,7 @@ impl StretchTool {
     fn hover_grips(&mut self, cx: &Cx<'_>, target: &Target, px: DVec2) {
         self.hover_grips_at(cx, target, px);
         let Some(w) = self.hovered(cx, target) else { return };
-        if self.warned.as_ref().is_some_and(|(seen, _, _)| *seen == w) {
+        if self.warned.as_ref().is_some_and(|(seen, _)| *seen == w) {
             return;
         }
         let (side, handle) = match self.over {
@@ -980,7 +1004,12 @@ impl StretchTool {
             _ => (w.side, None),
         };
         let op = self.operation(cx, target, w.k, side, handle, 1.0);
-        self.warned = Some((w, cx.doc.profiles_lost(&op), cx.doc.parts_detached(&op)));
+        let said = Said {
+            profiles_lost: cx.doc.profiles_lost(&op),
+            detached: cx.doc.parts_detached(&op),
+            left_behind: cx.doc.detached_left_behind(&op),
+        };
+        self.warned = Some((w, said));
     }
 
     /// The grip or interior handle hovered, with the cutters of its axis.
@@ -1590,13 +1619,11 @@ impl Tool for StretchTool {
             p.tip = Some(self.profile_limit(cx, &target, *k, *d, self.held));
             p.tip_kind = super::TipKind::Warning;
         }
-        if let (State::Grips, Some((w, n, m))) = (&self.state, &self.warned)
-            && *n + *m > 0
+        if let (State::Grips, Some((w, said))) = (&self.state, &self.warned)
+            && let Some(tip) = said.tip()
             && self.hovered(cx, &target).as_ref() == Some(w)
         {
-            let said =
-                [(*m > 0).then(|| tp!("tool.stretch.say.detached", *m)), (*n > 0).then(|| tp!("tool.stretch.say.profile_dropped", *n))];
-            p.tip = Some(said.into_iter().flatten().collect::<Vec<_>>().join("\n"));
+            p.tip = Some(tip);
             p.tip_kind = super::TipKind::Warning;
         }
         p.propagate = target.single().filter(|_| scope(cx) == Scope::All);

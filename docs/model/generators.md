@@ -94,7 +94,15 @@ it, chained — is `Document::settle_key`'s, the same for every kind.
   generator's kind, listed **detached** (`Generator::detached`): it still shapes the others (a
   panel's face their joints, a slab's planes theirs), but is made no more, even when the
   generator is changed and validated again; « Panneauter » open on it does not draw its panel.
-  A key taken out of the kind leaves the list, and is made again when put back. *Why*: a key
+  A key taken out of the kind leaves the list, and is made again when put back. A slicing's
+  key is a slab's rank, which planes added or taken shift: when its planes change, the slabs
+  detached are those of the new slicing lying wholly within the old detached ones, resolved on
+  the source as it is (`detached_slabs`; a slicing turned, another frame, keeps none) — a
+  plane added before one or within it never makes a slab over its part. « Panneauter » open
+  draws a detached face's dot hollow and crossed, a tip over it (`tool.paneling.say.detached`);
+  « Trancher » open, a hollow dot, crossed, before a detached slab's length, which stays where it is as
+  the cursor comes (`PreviewLabel::stays`) and says its tip hovered
+  (`Document::slabs_detached`, `tool.slice.say.detached`). *Why*: a key
   merely dropped from the outputs was made again over the part detached at the next
   validation, and taken out of the kind it would change the others' joints.
 - **A part made made unique** (« Rendre unique ») is separated, not detached, when it is shared
@@ -238,12 +246,20 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
 - **Stretched alone, a part of an image is detached**: an image is partial when another
   occurrence of the module holding it stands for a key of its generator it lacks — one panel
   of a carcass picked alone, one slab of four (`ImageAt::partial`, only among the occurrences
-  picked: below, a module reached holds all its parts). Its members a cutter crosses are
-  detached as « Détacher » does (`detached_by_stretch`; in place: `detach`, its generator no
+  picked: below, a module reached holds all its parts). So is an image whose member picked
+  itself a cutter crosses along an axis its generator fixes (`ImageAt::fixed`,
+  `GeneratorKind::fixes`): a panel's thickness, along its face's normal; a slab's length, along
+  its planes' normal, unless an end of it is the source's and the other a fixed plane — the
+  source stretched there would change it otherwise than pulled, or only move it (a panelling of
+  one face, the part its panel, pulled across its thickness). Their members a cutter crosses
+  are detached as « Détacher » does (`detached_by_stretch`; in place: `detach`, its generator no
   longer making it; a copy: its generated body made its own, standing for no key) and stretched
   as any part, along every axis; the source, its other parts and the generator stay as they
   were. Its members no cutter crosses are moved. The tool says so at the grip hovered
-  (`Document::parts_detached`, `tool.stretch.say.detached`). A module standing for a part made
+  (`Document::parts_detached`, `tool.stretch.say.detached`), and, a source stretched, how many
+  parts detached from its generator before stay as they are (`Document::detached_left_behind`,
+  `tool.stretch.say.left_behind`: a part detached keeps no link to its generator, so it is
+  counted, not shown). A module standing for a part made
   (generators chained) is never detached: its image follows its source. *Why*: the source
   makes every part of the image, so stretching it for one changes the others (the top widens
   as a side is stretched) and does what the generator fixes, not what is shown (a panel pulled

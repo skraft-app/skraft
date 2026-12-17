@@ -279,6 +279,15 @@ pub struct PreviewLabel {
     pub hidden: bool,
     /// Its value is being typed (the editor sets it): framed bolder, with a caret.
     pub active: bool,
+    /// What it measures is detached from its generator (a slab, « Trancher » open): a hollow
+    /// dot before its text, as « Panneauter » draws a detached face's
+    /// (docs/model/generators.md#the-parts-made).
+    pub detached: bool,
+    /// Written where it is, whatever the cursor: a measure of a tool at rest, not of a
+    /// drawing following the pointer (the planes of « Trancher »), which may be hovered.
+    pub stays: bool,
+    /// Said by the cursor while it is over it.
+    pub tip: Option<String>,
 }
 
 /// What a tool shows while it works.

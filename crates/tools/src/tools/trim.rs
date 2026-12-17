@@ -312,7 +312,7 @@ impl Tool for TrimTool {
             _ if self.side_step() => self.side,
             _ => None,
         };
-        CutPlane::draw_planes(cx, draw, &parts, &r, &planes, measure, side.map(Side::sign));
+        CutPlane::draw_planes(cx, draw, &parts, &r, &planes, measure, side.map(Side::sign), &[]);
         p
     }
 

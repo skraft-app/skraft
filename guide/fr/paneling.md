@@ -117,6 +117,10 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
   rouge ; survolée, elle dit « Ce panneau ne peut pas être calculé avec ces réglages ». Tant
   qu'une pastille est rouge, la validation est refusée : « Un panneau ne peut pas être calculé :
   changer l'épaisseur, l'ordre des faces ou les joints ».
+- Un panneau détaché (« Détacher », ou un panneau étiré seul) garde sa face prise quand on
+  rouvre le panneautage, mais sa pastille est creuse, barrée d'une croix, et son panneau n'est pas dessiné ; survolée,
+  elle dit « Panneau détaché : cette face règle encore les joints des autres, mais son panneau
+  n'est plus fait. La laisser, puis la reprendre, refait un panneau ». Valider ne le refait pas.
 - Les trous d'une face sont ignorés : son panneau est plein.
 - Une face courbe qui prolonge sa voisine en douceur, un arrondi, la borde d'équerre, là où
   elle commence : un côté s'arrête au début de l'arrondi.
