@@ -27,18 +27,14 @@ use super::{Command, Cursor, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInp
 
 /// The option sharing a part between equal slabs (saved, on when never set).
 const REUSE: &str = "reuse";
-use crate::vcb::{Repeat, Vcb, VcbKind, VcbValue};
+use crate::vcb::{Repeat, Vcb, VcbKind, VcbValue, split_spacings};
 
 /// The pieces' boundaries (each `fraction` of the length plus `offset`, from the start) dividing
 /// it in `pieces`, the `spacings` typed pinning the first pieces, then (after an empty slot) the
 /// last ones; the others sharing what is left (OCL's `_set_distribution`).
 fn shares(pieces: u32, spacings: &[Option<f64>]) -> Vec<(f64, f64)> {
     let n = pieces.max(1) as usize;
-    let mut heads: Vec<f64> = spacings.iter().map_while(|s| *s).collect();
-    let mut tails: Vec<f64> =
-        if heads.len() == spacings.len() { Vec::new() } else { spacings.iter().rev().map_while(|s| *s).collect::<Vec<_>>() };
-    heads.truncate(n);
-    tails.truncate(n - heads.len());
+    let (heads, tails) = split_spacings(spacings, n);
     let middle = n - heads.len() - tails.len();
     let (h, tl): (f64, f64) = (heads.iter().sum(), tails.iter().sum());
     (1..n)
@@ -214,10 +210,9 @@ impl SliceTool {
     /// The pieces typed (`5x`, `/5`): the planes spread, none for `0x`; a divisor under 2
     /// refused.
     fn count(&mut self, c: &[Option<Repeat>]) -> Vec<Command> {
-        match c.first().copied().flatten() {
-            Some(Repeat::Times(n)) => self.number = n,
-            Some(Repeat::Divide(n)) if n >= 2 => self.number = n - 1,
-            Some(Repeat::Divide(n)) => return vec![super::refuse(t!("tool.slice.say.divisor", value = n))],
+        match c.first().copied().flatten().map(Repeat::inner) {
+            Some(Ok(n)) => self.number = n,
+            Some(Err(n)) => return vec![super::refuse(t!("tool.slice.say.divisor", value = n))],
             None => {}
         }
         vec![]
