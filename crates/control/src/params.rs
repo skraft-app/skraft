@@ -503,7 +503,7 @@ pub const LOG_DEFAULT_LIMIT: usize = 200;
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct LogParams {
-    /// Only the entries numbered after this one (the `next` of a previous answer, less one).
+    /// Only the entries numbered after this one: the `last` of a previous answer.
     pub since: Option<u64>,
     /// At most this many, the last ones (default 200).
     pub limit: Option<usize>,
