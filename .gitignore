@@ -3,6 +3,8 @@
 .DS_Store
 /.idea
 /.claude/worktrees/
+# Air IDE: the GenUI apps' state
+/.awb/
 
 # Private working notes (todo, reviews, history): never in the repository
 /docs/REVIEW.md
