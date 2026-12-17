@@ -1043,3 +1043,15 @@ fn a_dimension_anchor_follows_its_vertex_into_a_round_and_out() {
     assert!(h.redo() && h.redo());
     assert_eq!(h.document().find_cylinder(&Subject::Model, &edge).map(|(r, _)| r), Some(3.0));
 }
+
+/// A perspective's lens on the paper: a direction's tangent from a point of the paper and back
+/// (docs/ui/drawing.md), and its near plane short of the subject, never at the eye.
+#[test]
+fn a_perspective_reads_its_paper() {
+    let p = Perspective { eye: DVec3::ZERO, fov_y: std::f64::consts::FRAC_PI_2, size: glam::DVec2::new(200.0, 100.0) };
+    // A 90° opening across 100 mm: the frame's top edge is 45° off the axis.
+    assert!((p.to_paper() - 50.0).abs() < 1e-9);
+    assert!((p.tangent(glam::DVec2::new(0.0, 50.0)).y - 1.0).abs() < 1e-9);
+    assert!((Perspective::near(100.0, 20.0) - 90.0).abs() < 1e-9);
+    assert!(Perspective::near(-5.0, 20.0) > 0.0, "the eye among the subject");
+}
