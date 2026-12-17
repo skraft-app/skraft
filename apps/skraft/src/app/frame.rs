@@ -307,9 +307,9 @@ impl SkraftApp {
         for act in toasts {
             match act {
                 #[cfg(not(target_arch = "wasm32"))]
-                Act::Reveal(path) => reveal(&path),
+                Act::Reveal(path) => crate::system::open::reveal(&path),
                 #[cfg(not(target_arch = "wasm32"))]
-                Act::Open(path) => open_file(&path),
+                Act::Open(path) => crate::system::open::file(&path),
                 #[cfg(target_arch = "wasm32")]
                 Act::Reveal(_) | Act::Open(_) | Act::ShowUpdate => {}
                 #[cfg(not(target_arch = "wasm32"))]

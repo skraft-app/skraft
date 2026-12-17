@@ -40,7 +40,7 @@ printing, whose dialog chooses the printer, the copies and the pages. Decision r
 
   A failure after the dialog comes back through the inbox as a toast, its step named.
 - **Linux**: no print dialog common to the desktops: the PDF, written the same way, opened in
-  the system's viewer (`app::open_file`), which prints.
+  the system's viewer (`system::open::file`), which prints.
 - **Web**: the PDF in a hidden frame of the page (`skraft-print`, out of sight but laid out),
   whose `print()` opens the browser's dialog once it has loaded; the previous print's frame
   and its blob URL given up.

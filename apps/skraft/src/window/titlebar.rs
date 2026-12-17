@@ -529,7 +529,7 @@ fn remote_off_menu(ui: &mut egui::Ui, actions: &mut Vec<Action>) {
     copy_mcp_entry(ui, actions);
     ui.separator();
     if crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.guide")).show(ui) {
-        crate::app::open_url(ui.ctx(), crate::app::guide_page_url(&skraft_i18n::locale(), "ai-assistant"));
+        crate::system::open::url(ui.ctx(), crate::app::guide_page_url(&skraft_i18n::locale(), "ai-assistant"));
     }
 }
 

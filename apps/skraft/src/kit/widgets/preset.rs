@@ -312,7 +312,7 @@ impl<'a> ActionBox<'a> {
                     let help = TextButton::new(t!("action_box.help")).icon(icons::HELP).small().show(ui).tip(t!("action_box.help_tip"));
                     crate::kit::handles::publish(|| format!("{id}:help"), help.rect);
                     if help.clicked() {
-                        crate::app::open_url(ui.ctx(), crate::app::guide_page_url(&skraft_i18n::locale(), page));
+                        crate::system::open::url(ui.ctx(), crate::app::guide_page_url(&skraft_i18n::locale(), page));
                     }
                 }
                 if let Some((menu, names)) = presets {

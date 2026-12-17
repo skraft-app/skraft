@@ -737,60 +737,6 @@ fn ui_key(ctx: &egui::Context, key: egui::Key) -> bool {
     ctx.input(|i| i.key_pressed(key))
 }
 
-/// Shows the file at `path` in the Finder, the Explorer or the file manager.
-#[cfg(not(target_arch = "wasm32"))]
-fn reveal(path: &str) {
-    let result = if cfg!(target_os = "macos") {
-        std::process::Command::new("open").arg("-R").arg(path).spawn()
-    } else if cfg!(windows) {
-        std::process::Command::new("explorer").arg(format!("/select,{path}")).spawn()
-    } else {
-        let folder = std::path::Path::new(path).parent().map_or_else(|| ".".into(), |p| p.to_path_buf());
-        std::process::Command::new("xdg-open").arg(folder).spawn()
-    };
-    if let Err(e) = result {
-        log::warn!("cannot show {path}: {e}");
-    }
-}
-
-/// Opens the file at `path` with the system's application for its kind.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn open_file(path: &str) {
-    let result = if cfg!(target_os = "macos") {
-        std::process::Command::new("open").arg(path).spawn()
-    } else if cfg!(windows) {
-        std::process::Command::new("explorer").arg(path).spawn()
-    } else {
-        std::process::Command::new("xdg-open").arg(path).spawn()
-    };
-    if let Err(e) = result {
-        log::warn!("cannot open {path}: {e}");
-    }
-}
-
-/// Opens `url` in the system's browser, by its own command: egui's `open_url` needs eframe's
-/// `links` feature on the desktop, and the 22 crates it brings. On Windows, no `cmd /c start`,
-/// whose shell would read the `&` of a URL.
-#[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn open_url(_ctx: &egui::Context, url: String) {
-    let result = if cfg!(target_os = "macos") {
-        std::process::Command::new("open").arg(&url).spawn()
-    } else if cfg!(windows) {
-        std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn()
-    } else {
-        std::process::Command::new("xdg-open").arg(&url).spawn()
-    };
-    if let Err(e) = result {
-        log::warn!("cannot open {url}: {e}");
-    }
-}
-
-/// Opens `url` in a new tab: the page holds the unsaved work.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn open_url(ctx: &egui::Context, url: String) {
-    ctx.open_url(egui::OpenUrl::new_tab(url));
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;

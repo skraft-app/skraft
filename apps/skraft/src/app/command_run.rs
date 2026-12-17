@@ -330,7 +330,7 @@ impl SkraftApp {
                 true
             }
             "app.guide" => {
-                crate::app::open_url(&self.ctx, guide_url(&skraft_i18n::locale()));
+                crate::system::open::url(&self.ctx, guide_url(&skraft_i18n::locale()));
                 true
             }
             #[cfg(not(target_arch = "wasm32"))]
