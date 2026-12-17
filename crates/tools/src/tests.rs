@@ -12272,3 +12272,28 @@ fn a_part_seen_closely_is_drawn_from_a_finer_mesh() {
     e.poll();
     assert_eq!(e.scene().shown_tier(key), 0);
 }
+
+/// One option « Axes » for the tools working along axes (`handle::axes_option`), each its own
+/// default: the copy tools the context's (OCL's), « Étirer » and the cut tools the
+/// occurrence's own (OCL's stretch and slice).
+#[test]
+fn each_tool_shows_its_own_axes_by_default() {
+    let mut e = top_editor(Document::new());
+    let axes = |e: &Editor| {
+        e.tool_options().into_iter().find(|o| o.key == "axes").map(|o| match o.value {
+            OptionValue::Choice(c) => c,
+            other => panic!("{other:?}"),
+        })
+    };
+    for (tool, default) in [
+        (ToolKind::CopyLine, "context"),
+        (ToolKind::CopyGrid, "context"),
+        (ToolKind::Flip, "context"),
+        (ToolKind::Stretch, "entity"),
+        (ToolKind::Slice, "entity"),
+        (ToolKind::Trim, "entity"),
+    ] {
+        e.set_tool(tool);
+        assert_eq!(axes(&e).as_deref(), Some(default), "{tool:?}");
+    }
+}

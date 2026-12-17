@@ -17,7 +17,7 @@ use skraft_model::{EntityPath, GeneratorKind, Operation, Slice};
 
 use super::face::{Face, plane_at};
 use super::generator::{TakenPart, picked};
-use super::handle::{ACTIVE, AXES, Axes, CONTEXT, ENTITY, Target, dotted_box, draw_measure};
+use super::handle::{Axes, Target, dotted_box, draw_measure};
 use super::pick::Picker;
 use super::{Command, Cursor, Cx, Key, OptionChoice, OptionValue, Preview, Tool, ToolInput, ToolOption, axis_ink};
 use crate::draw::{Brush, Drawer, Ends, Pen};
@@ -155,11 +155,7 @@ impl Default for CutPlane {
 
 /// The axes option now (the part's own by default, as OCL's slice).
 fn axes(cx: &Cx<'_>) -> Axes {
-    match cx.choice(AXES) {
-        Some(ACTIVE) => Axes::Active,
-        Some(CONTEXT) => Axes::Context,
-        _ => Axes::Entity,
-    }
+    super::handle::axes_or(cx, Axes::Entity)
 }
 
 pub(super) fn by_points(cx: &Cx<'_>) -> bool {
@@ -540,11 +536,6 @@ impl CutPlane {
     /// The options it shares: the reference, the axes, the scope (`scope`: its tip, the tips of
     /// its two choices; none in the generator open, whose generator is what changes).
     pub fn options(cx: &Cx<'_>, scope_tips: [String; 3]) -> Vec<ToolOption> {
-        let axes_value = match axes(cx) {
-            Axes::Active => ACTIVE,
-            Axes::Context => CONTEXT,
-            Axes::Entity => ENTITY,
-        };
         let [scope_tip, this_tip, all_tip] = scope_tips;
         let mut options = vec![
             ToolOption {
@@ -570,35 +561,16 @@ impl CutPlane {
                 icon: None,
                 swatch: None,
             },
-            ToolOption {
-                key: AXES,
-                label: t!("tool.flip.option.axes"),
-                tip: t!("tool.cut_plane.option.axes_tip"),
-                value: OptionValue::Choice(axes_value.into()),
-                choices: vec![
-                    OptionChoice {
-                        value: ACTIVE,
-                        label: t!("tool.handle.option.active"),
-                        tip: t!("tool.flip.option.active_tip"),
-                        icon: Some("axes_active"),
-                    },
-                    OptionChoice {
-                        value: CONTEXT,
-                        label: t!("tool.handle.option.context"),
-                        tip: t!("tool.flip.option.context_tip"),
-                        icon: Some("axes_context"),
-                    },
-                    OptionChoice {
-                        value: ENTITY,
-                        label: t!("tool.handle.option.entity"),
-                        tip: t!("tool.flip.option.entity_tip"),
-                        icon: Some("axes_entity"),
-                    },
+            // Along the axes the plane is placed by, as « Retourner » turns along them.
+            super::handle::axes_option(
+                axes(cx),
+                [
+                    t!("tool.cut_plane.option.axes_tip"),
+                    t!("tool.flip.option.active_tip"),
+                    t!("tool.flip.option.context_tip"),
+                    t!("tool.flip.option.entity_tip"),
                 ],
-                saved: true,
-                icon: None,
-                swatch: None,
-            },
+            ),
         ];
         let texts = super::scope::ScopeTexts {
             label: t!("tool.boolean.option.scope"),

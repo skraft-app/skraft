@@ -56,6 +56,11 @@ Prism's fillet grips, until they were shared).
 
 ## Options
 
+- **The axes** (`handle.rs`, `AXES`, `axes_option`, `axes_or`): « Axes », the model's, the
+  context's or the entity's, for every tool working along axes — the copy tools, « Étirer »,
+  « Retourner », the cut tools —, one option with its labels; each tool gives its tips (what it
+  does along them) and its default (the copy tools and « Retourner » the context's, as OCL's;
+  « Étirer » and the cut tools the occurrence's own, as OCL's stretch and slice).
 - **The scope** (`scope.rs`, `SCOPE`, `ScopeTexts`): « Portée », this occurrence or every
   occurrence of its part — one option under one key for every tool that has it, each its
   default and texts ([Twins](../model/twins.md)).
