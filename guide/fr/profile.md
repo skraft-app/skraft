@@ -20,8 +20,10 @@ Ici, une tablette de 400 sur 150, de 18 d'épaisseur, vue de dessus.
 2. Cliquer le losange du côté du haut, puis taper la hauteur de son bombé : `30`, puis Entrée.
    Le côté se cintre vers l'extérieur.
 3. Approcher le pointeur du coin en haut à droite : une petite poignée ronde apparaît juste à
-   l'intérieur. La cliquer, puis taper le rayon : `40`, puis Entrée. Le congé reste tangent au
-   côté droit comme au côté cintré.
+   l'intérieur. La cliquer : le congé suit le pointeur. Taper le rayon : `40`, puis Entrée. Le
+   congé reste tangent au côté droit comme au côté cintré.
+
+   ![Le geste : la poignée du coin cliquée, le congé qui suit le pointeur, puis 40 tapé](../images/fr/profile-06-fillet.png)
 
    ![Le côté cintré et le coin arrondi](../images/fr/profile-02-edited.png)
 
