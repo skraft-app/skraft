@@ -217,6 +217,7 @@ mod build {
     use solidcore_step::topology;
 
     use super::{Polyhedron, loop_points, newell};
+    use crate::disjoint::DisjointSets;
     use crate::{Error, Result, Solid};
 
     fn err(message: impl Into<String>) -> Error {
@@ -332,14 +333,7 @@ mod build {
             }
             // One shell per set of faces joined by edges (a SketchUp definition may hold two
             // separate boxes): each its own lump.
-            let mut parent: Vec<usize> = (0..face_ids.len()).collect();
-            fn find(parent: &mut [usize], mut i: usize) -> usize {
-                while parent[i] != i {
-                    parent[i] = parent[parent[i]];
-                    i = parent[i];
-                }
-                i
-            }
+            let mut sets = DisjointSets::new(face_ids.len());
             let mut first_face: HashMap<(u32, u32), usize> = HashMap::new();
             for (fi, used) in face_edges.iter().enumerate() {
                 for key in used {
@@ -347,24 +341,16 @@ mod build {
                         None => {
                             first_face.insert(*key, fi);
                         }
-                        Some(&other) => {
-                            let (a, b) = (find(&mut parent, fi), find(&mut parent, other));
-                            parent[a] = b;
-                        }
+                        Some(&other) => sets.union(fi, other),
                     }
                 }
             }
-            let mut shell_of: HashMap<usize, usize> = HashMap::new();
-            let mut shells: Vec<Vec<u64>> = Vec::new();
-            for (fi, &face) in face_ids.iter().enumerate() {
-                let root = find(&mut parent, fi);
-                let s = *shell_of.entry(root).or_insert_with(|| {
-                    shells.push(Vec::new());
-                    shells.len() - 1
-                });
-                shells[s].push(face);
-            }
-            let shells: Vec<u64> = shells.into_iter().map(|faces| x.add("CLOSED_SHELL", vec![label(), refs(faces)])).collect();
+            let shells: Vec<u64> = sets
+                .groups()
+                .into_iter()
+                .map(|faces| faces.into_iter().map(|fi| face_ids[fi]).collect::<Vec<u64>>())
+                .map(|faces| x.add("CLOSED_SHELL", vec![label(), refs(faces)]))
+                .collect();
             // One shell: a solid; several: a model of closed shells, read as one body of lumps.
             let body = match shells.as_slice() {
                 [one] => x.add("MANIFOLD_SOLID_BREP", vec![label(), Param::Ref(*one)]),

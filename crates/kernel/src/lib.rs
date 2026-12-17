@@ -22,6 +22,7 @@ use solidcore_record::brep::Brep as Record;
 
 mod bounds;
 mod congruent;
+mod disjoint;
 
 /// How far a solid's reference display mesh may stand off its exact surfaces, mm: the same for
 /// every solid, whatever its size, so a body drawn alone (a combined part's body being edited)

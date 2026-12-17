@@ -77,6 +77,7 @@ pub(crate) mod write {
     use skpwright::{Definition, GeometryRun, Material, Mesh, MeshEdge, MeshFace, Model, PlacedInstance};
 
     use super::{SkpExport, SkpRelease, SkpUnit, SkpUnits};
+    use crate::disjoint::DisjointSets;
     use crate::snaps::is_planar;
     use crate::{Error, ExportBody, Facets, Paint, Result, Solid};
 
@@ -473,15 +474,7 @@ pub(crate) mod write {
                 by_edge.entry((a.min(b), a.max(b))).or_default().push(k);
             }
         }
-        // Union-find over the facets.
-        let mut parent: Vec<usize> = (0..tris.len()).collect();
-        fn find(parent: &mut [usize], mut k: usize) -> usize {
-            while parent[k] != k {
-                parent[k] = parent[parent[k]];
-                k = parent[k];
-            }
-            k
-        }
+        let mut sets = DisjointSets::new(tris.len());
         for users in by_edge.values() {
             let &[a, b] = users.as_slice() else { continue };
             let (na, nb) = (normals[a], normals[b]);
@@ -491,18 +484,10 @@ pub(crate) mod write {
             // The corner of `b` off the shared edge, against `a`'s plane (metres).
             let far = tris[b].iter().find(|v| !tris[a].contains(v)).copied();
             if far.is_some_and(|v| na.dot(point(v) - point(tris[a][0])).abs() < 1e-9) {
-                let (ra, rb) = (find(&mut parent, a), find(&mut parent, b));
-                parent[ra] = rb;
+                sets.union(a, b);
             }
         }
-        let mut groups: HashMap<usize, Vec<usize>> = HashMap::new();
-        for k in 0..tris.len() {
-            let r = find(&mut parent, k);
-            groups.entry(r).or_default().push(k);
-        }
-        let mut out: Vec<Vec<usize>> = groups.into_values().collect();
-        out.sort_unstable();
-        out
+        sets.groups()
     }
 
     /// A planar face's triangles as one polygon: its boundary (the edges one triangle uses)

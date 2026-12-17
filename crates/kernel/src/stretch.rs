@@ -34,6 +34,7 @@ use solidcore_record::brep::sweep::SweepMotion;
 use solidcore_record::brep::{Brep as Record, Curve, Curve2, Edge, Face, Frame, Loop, Surface, check_interval, knot_domain};
 
 use crate::Solid;
+use crate::disjoint::DisjointSets;
 use crate::snaps::plane_axes;
 
 /// Positions closer than this to a cutter (mm) belong to the section below it; moves closer than
@@ -296,20 +297,12 @@ impl Stretch {
             .collect::<Result<_, _>>()?;
 
         // Groups: the scaled faces joined through their edges.
-        let mut parent: Vec<usize> = (0..r.faces.len()).collect();
-        fn root(parent: &mut [usize], mut i: usize) -> usize {
-            while parent[i] != i {
-                parent[i] = parent[parent[i]];
-                i = parent[i];
-            }
-            i
-        }
+        let mut sets = DisjointSets::new(r.faces.len());
         let scaled: Vec<bool> = faces.iter().map(|f| matches!(f, FaceRole::Scaled(_))).collect();
         for e in &r.edges {
             let fs: Vec<usize> = e.uses.iter().map(|u| u.face as usize).filter(|&f| scaled[f]).collect();
             for w in fs.windows(2) {
-                let (x, y) = (root(&mut parent, w[0]), root(&mut parent, w[1]));
-                parent[x] = y;
+                sets.union(w[0], w[1]);
             }
         }
         let mut faces = faces;
@@ -319,7 +312,7 @@ impl Stretch {
             if !scaled[i] {
                 continue;
             }
-            let g = root(&mut parent, i);
+            let g = sets.find(i);
             let k = *index[g].get_or_insert_with(|| {
                 groups.push(Group { lo: f64::INFINITY, hi: f64::NEG_INFINITY, scale: Scale::IDENTITY, face: i as u32 });
                 groups.len() - 1
