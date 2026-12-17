@@ -1849,7 +1849,6 @@ tool:
       length: "Longueur"
       height: "$t(common.height)"
     say:
-      radius_too_small: "Rayon trop petit pour ce côté : au moins %{min}"
       too_few: "Il faut au moins trois points pour fermer le contour"
       crossed: "Le contour se croise : impossible de le fermer"
       folded: "Le contour revient sur lui-même en un coin sans angle (un arc tangent à son voisin) : impossible de le fermer"

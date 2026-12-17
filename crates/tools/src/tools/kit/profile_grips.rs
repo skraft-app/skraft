@@ -177,6 +177,31 @@ pub(in crate::tools) fn sagitta_snapped(h: f64, chord: f64, near: impl Fn(f64) -
     }
 }
 
+/// The way a side bent to the sagitta `h` bulges, as a sign along its chord's left: the way it
+/// bulges `now` (its middle's offset along that left, nought when straight), a straight side's
+/// outwards (right of a counter-clockwise outline, `ccw`); `h` negative, the other way. The
+/// Prism's too.
+pub(in crate::tools) fn bend_way(now: f64, ccw: bool, h: f64) -> f64 {
+    let way = if now != 0.0 {
+        now.signum()
+    } else if ccw {
+        -1.0
+    } else {
+        1.0
+    };
+    if h < 0.0 { -way } else { way }
+}
+
+/// The sagitta (unsigned) of a side whose chord is `chord` long bent to the radius `r`, the
+/// shorter arc of it; under half the chord, why not (said). The Prism's too.
+pub(in crate::tools) fn bend_sagitta(cx: &Cx<'_>, r: f64, chord: f64) -> Result<f64, String> {
+    let r = r.abs();
+    if r < chord / 2.0 - 1e-3 {
+        return Err(t!("tool.profile.say.radius_too_small", min = crate::vcb::format(chord / 2.0, cx.units())));
+    }
+    Ok(r - (r * r - chord * chord / 4.0).max(0.0).sqrt())
+}
+
 /// Where the fillet grip of the corner `i` of `p` is, and whether the corner is rounded: its
 /// arc's middle, else [`FILLET_INSET_PX`] inside the corner on its bisector, `per_px` the size of
 /// a pixel at the corner's own depth (zoomed in close, in perspective, the grip stays as near its

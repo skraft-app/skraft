@@ -1688,7 +1688,6 @@ tool:
       length: "Length"
       height: "$t(common.height)"
     say:
-      radius_too_small: "Radius too small for this side: at least %{min}"
       too_few: "At least three points are needed to close the outline"
       crossed: "The outline crosses itself: cannot close it"
       folded: "The outline turns back on itself at a corner of no angle (an arc tangent to its neighbour): cannot close it"

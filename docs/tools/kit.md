@@ -104,6 +104,9 @@ In `profile_grips.rs`, the Profile tool's and the Prism's ([Prism and profiles](
   **`stop_marker`**, **`stop_tip`**, on the guides **`guide_marks`** brings onto the plane).
 - **`sagitta_snapped`**: a side's bulge dragged, snapped straight or to the half circle within
   `SNAP_PX`.
+- **`bend_way`**, **`bend_sagitta`**: a side's bend typed — the way it bulges (as now, a
+  straight side's outwards, a negative value the other way), the sagitta a radius gives (the
+  shorter arc), a radius under half the chord refused.
 - **`asked`**: a fillet's radius measured, the one asked too when made smaller.
 
 ## Commands, inks, texts

@@ -50,8 +50,8 @@
 
 use super::*;
 use crate::tools::kit::profile_grips::{
-    SNAP_PX, asked, fillet_dragged, fillet_grip, fillet_grip_drawn, fillet_met, guide_marks, lit_grip, reduced, sagitta_snapped,
-    stop_marker, stop_tip,
+    SNAP_PX, asked, bend_sagitta, bend_way, fillet_dragged, fillet_grip, fillet_grip_drawn, fillet_met, guide_marks, lit_grip, reduced,
+    sagitta_snapped, stop_marker, stop_tip,
 };
 use crate::tools::{BodyGhost, Lock, PointMarker, PointShape};
 use crate::vcb::PointRef;
@@ -971,30 +971,21 @@ impl PrismTool {
             let left = c.n.cross(u);
             let mid = a + chord / 2.0;
             let now = c.mids[i].map_or(0.0, |m| (m - mid).dot(left));
-            let way = if now != 0.0 {
-                now.signum()
-            } else if profile::signed_area2(&c.outline(&f)) > 0.0 {
-                -1.0
-            } else {
-                1.0
-            };
-            let way = if h < 0.0 { -way } else { way };
+            let way = bend_way(now, profile::signed_area2(&c.outline(&f)) > 0.0, h);
             c.mids[i] = (h.abs() >= MIN).then(|| mid + left * h.abs() * way);
         };
         match (held.grip, v) {
             (DrawGrip::Round(i), VcbValue::Lengths(v)) => c.fillets[i] = Some(if v[0].abs() < MIN { 0.0 } else { v[0].abs() }),
             (DrawGrip::Bend(i), VcbValue::Lengths(v)) if !self.by_radius => sagitta(&mut c, i, v[0]),
             (DrawGrip::Bend(i), VcbValue::Lengths(lengths) | VcbValue::Suffixed { suffix: 'r', lengths }) => {
-                let (r, l) = (lengths[0].abs(), c.along[i].distance(c.along[i + 1]));
-                if r < l / 2.0 - MIN {
-                    self.state = State::Corners(c);
-                    self.held = Some(held);
-                    return vec![crate::tools::refuse(t!(
-                        "tool.prism.say.radius_too_small",
-                        min = crate::vcb::format(l / 2.0, cx.units())
-                    ))];
+                match bend_sagitta(cx, lengths[0], c.along[i].distance(c.along[i + 1])) {
+                    Ok(h) => sagitta(&mut c, i, h.copysign(lengths[0])),
+                    Err(why) => {
+                        self.state = State::Corners(c);
+                        self.held = Some(held);
+                        return vec![crate::tools::refuse(why)];
+                    }
                 }
-                sagitta(&mut c, i, (r - (r * r - l * l / 4.0).max(0.0).sqrt()).copysign(lengths[0]));
             }
             _ => {
                 self.state = State::Corners(c);
