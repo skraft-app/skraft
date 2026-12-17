@@ -93,7 +93,6 @@ impl FacePick {
             })
     }
 
-    /// Does it reach the plane of `fixed` (a vertex on it)?
     /// Does it border `fixed` — a side of its outline along `fixed`'s (an edge between them)?
     fn borders(&self, fixed: &FacePick) -> bool {
         let tolerance = 1e-6 * (1.0 + fixed.point.length());
