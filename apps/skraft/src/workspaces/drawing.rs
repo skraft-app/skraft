@@ -3,6 +3,7 @@
 //! dimensions, the PDF, the templates.
 
 pub(crate) mod cards;
+pub(crate) mod commands;
 pub(crate) mod dialogs;
 pub(crate) mod pdf;
 pub(crate) mod sheet;

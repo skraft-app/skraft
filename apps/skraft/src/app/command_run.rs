@@ -69,35 +69,21 @@ impl SkraftApp {
             };
         };
         let e = &d.editor;
-        // While a view is framed, nothing else changes the document or the sheet.
-        if d.workspace.stage == Stage::Sheet && d.sheet.framer.is_some() && ["drawing.", "edit.", "tool."].iter().any(|p| id.starts_with(p))
-        {
-            return false;
+        let sheet_clip = self.clipboard.as_ref().is_some_and(|c| matches!(c.content, Copied::Sheet { .. }));
+        if let Some(on) = crate::workspaces::drawing::commands::enabled(d, id, sheet_clip) {
+            return on;
         }
         let section = e.document().settings().display.section.is_some();
         match id {
-            "drawing.frame_view" => crate::workspaces::drawing::sheet::selected_view(e, &d.sheet).is_some(),
             "edit.undo" => e.can_undo(),
             "edit.redo" => e.history().can_redo(),
             // « Pièces » too (docs/tools/selection.md): its selection at any depth.
-            // On a sheet, the view picked (docs/ui/drawing.md).
-            "edit.erase" if d.workspace.stage == Stage::Sheet => !crate::workspaces::drawing::sheet::selection(e, &d.sheet).is_empty(),
-            id if crate::workspaces::drawing::sheet::SheetTool::of(id).is_some() => d.sheet.shown(e.document().drawing()).is_some(),
             "edit.erase" | "edit.group" => e.anything_selected(),
             "edit.ungroup" => e.can_ungroup(),
             "edit.make_unique" => e.can_make_unique(),
             "edit.move_out" => e.can_move_out(),
             "edit.imprint" => e.can_imprint(),
             "file.export" => !e.is_exporting(),
-            // On a sheet, what is picked there: the 3D selection is not what is seen.
-            "edit.cut" | "edit.copy" if d.workspace.stage == Stage::Sheet => {
-                !crate::workspaces::drawing::sheet::selection(e, &d.sheet).is_empty()
-            }
-            "edit.paste" | "edit.paste_in_place" if d.workspace.stage == Stage::Sheet => {
-                d.sheet.shown(e.document().drawing()).is_some()
-                    && self.clipboard.as_ref().is_some_and(|c| matches!(c.content, Copied::Sheet { .. }))
-            }
-            "edit.select_all" if d.workspace.stage == Stage::Sheet => d.sheet.shown(e.document().drawing()).is_some(),
             "edit.cut" | "edit.copy" => e.can_copy(),
             "edit.paste" | "edit.paste_in_place" => {
                 self.clipboard.as_ref().is_some_and(|c| matches!(&c.content, Copied::Model(clip) if e.can_paste(clip)))
@@ -112,15 +98,6 @@ impl SkraftApp {
             "view.zoom_selection" => d.workspace.stage != Stage::Sheet && e.anything_selected(),
             "edit.delete_guides" => e.document().component(e.guide_component()).is_ok_and(|c| !c.guides.is_empty()),
             "components.purge" => e.can_purge_unused(),
-            "drawing.add_view" | "drawing.export_pdf" | "drawing.print" => d.sheet.shown(e.document().drawing()).is_some(),
-            "drawing.project_view" => crate::workspaces::drawing::sheet::can_project(e, &d.sheet),
-            "drawing.group" => !crate::workspaces::drawing::sheet::selection(e, &d.sheet).is_empty(),
-            "drawing.ungroup" | "drawing.make_unique" | "drawing.edit_composition" => {
-                !crate::workspaces::drawing::sheet::selected_occurrences(e, &d.sheet).is_empty()
-            }
-            id if crate::workspaces::drawing::sheet::style_of(id).is_some() => {
-                !crate::workspaces::drawing::sheet::selected_views(e, &d.sheet).is_empty()
-            }
             "debug.crash_kernel" | "debug.crash_app" | "debug.kit_gallery" => self.debug_menu,
             "view.next_tab" | "view.previous_tab" => self.docs.len() > 1,
             "view.home" => true,
@@ -149,25 +126,14 @@ impl SkraftApp {
 
     /// A toggle's state, or which tool is on.
     pub(super) fn checked(&self, id: &str) -> Option<bool> {
+        if let Some(d) = self.docs.active()
+            && let Some(on) = crate::workspaces::drawing::commands::checked(d, id)
+        {
+            return Some(on);
+        }
         match id {
             id if let Some(p) = PanelId::from_command(id) => return Some(self.prefs.layout(self.workspace().id).is_shown(p)),
             "view.render_stats" => return Some(self.prefs.show_render_stats),
-            id if let Some(style) = crate::workspaces::drawing::sheet::style_of(id) => {
-                let d = self.docs.active()?;
-                let views = crate::workspaces::drawing::sheet::selected_views(&d.editor, &d.sheet);
-                return Some(!views.is_empty() && views.iter().all(|(_, v)| v.style == style));
-            }
-            // On the sheet, Select is the sheet's tool.
-            "tool.select" if self.docs.active().is_some_and(|d| d.workspace.stage == Stage::Sheet) => {
-                return Some(self.docs.active()?.sheet.tool == crate::workspaces::drawing::sheet::SheetTool::Select);
-            }
-            "drawing.project_view" => {
-                let d = self.docs.active()?;
-                return Some(matches!(d.sheet.tool, crate::workspaces::drawing::sheet::SheetTool::Project { .. }));
-            }
-            id if let Some(tool) = crate::workspaces::drawing::sheet::SheetTool::of(id) => {
-                return Some(self.docs.active()?.sheet.tool == tool);
-            }
             id if let Some(w) = commands::workspace_of(id) => return Some(self.docs.active()?.workspace.id == w),
             "app.journal" => return Some(self.journal_window.is_some()),
             "debug.kit_gallery" => return Some(self.kit_gallery.is_some()),
@@ -372,15 +338,20 @@ impl SkraftApp {
         }
     }
 
-    /// Runs the command `id` on the shown document: its tools and views, then the drawing's
-    /// commands, then the model's.
+    /// Runs the command `id` on the shown document: the drawing's commands first
+    /// (docs/ui/drawing.md), then its tools and views, then the model's.
     fn document_command(&mut self, id: &str) -> Result<(), Note> {
         let Some(doc) = self.docs.active_mut() else {
             return Err(Note::info(t!("toast.command_unavailable", id = id)));
         };
-        // On a sheet, Select (Space) is the sheet's tool (docs/ui/drawing.md#placing-views).
-        if id == "tool.select" && doc.workspace.stage == Stage::Sheet {
-            doc.sheet.set_tool(crate::workspaces::drawing::sheet::SheetTool::Select);
+        if let Some(ran) = crate::workspaces::drawing::commands::run(doc, id) {
+            use crate::workspaces::drawing::commands::Ran;
+            let doc = doc.id;
+            match ran? {
+                Ran::Done => {}
+                Ran::Pdf { print } => self.pdf_asked = Some(super::PdfAsked { doc, since: self.ctx.input(|i| i.time), print }),
+                Ran::Told(note) => self.toasts.push(note),
+            }
             return Ok(());
         }
         if let Some(k) = tool_of(id) {
@@ -391,92 +362,6 @@ impl SkraftApp {
         if let Some(v) = view_of(id) {
             doc.editor.standard_view(v);
             return Ok(());
-        }
-        // The drawing as a PDF, saved or printed, at the next frame (the GPU draws the views'
-        // pictures).
-        if id == "drawing.export_pdf" || id == "drawing.print" {
-            if doc.sheet.shown(doc.editor.document().drawing()).is_none() {
-                return Err(Note::info(t!("drawing.no_sheet")));
-            }
-            let print = id == "drawing.print";
-            self.pdf_asked = Some(super::PdfAsked { doc: doc.id, since: self.ctx.input(|i| i.time), print });
-            return Ok(());
-        }
-        self.drawing_command(id)
-    }
-
-    /// Runs the command `id` if it is the drawing's (docs/ui/drawing.md), else the model's.
-    fn drawing_command(&mut self, id: &str) -> Result<(), Note> {
-        let Some(doc) = self.docs.active_mut() else {
-            return Err(Note::info(t!("toast.command_unavailable", id = id)));
-        };
-        // The presentation shown as a template in the library (docs/ui/drawing.md#templates).
-        if id == "drawing.save_template" {
-            let d = doc.editor.document();
-            let Some(p) = doc.sheet.presentation(d.drawing()).filter(|p| !p.sheets.is_empty()) else {
-                return Err(Note::info(t!("drawing.no_sheet")));
-            };
-            let name = p.name.clone();
-            let bytes = d.template_file(p.id).map_err(|e| Note::error(t!("toast.template_failed"), e))?;
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                let path = crate::workspaces::drawing::templates::install(&name, &bytes)
-                    .map_err(|e| Note::error(t!("toast.template_failed"), e))?;
-                self.toasts.push(Note::success(t!("toast.template_saved", file = path.display().to_string())));
-                return Ok(());
-            }
-            #[cfg(target_arch = "wasm32")]
-            {
-                let _ = (name, bytes);
-                return Err(Note::info(t!("toast.template_failed")));
-            }
-        }
-        // The drawing's (docs/ui/drawing.md); zoom extents on a sheet frames the whole board.
-        match id {
-            "drawing.new_sheet" => {
-                crate::workspaces::drawing::sheet::new_sheet(&mut doc.editor, &mut doc.sheet);
-                return Ok(());
-            }
-            "edit.select_all" if doc.workspace.stage == Stage::Sheet => {
-                crate::workspaces::drawing::sheet::select_all(&doc.editor, &mut doc.sheet);
-                return Ok(());
-            }
-            "drawing.new_presentation" => {
-                crate::workspaces::drawing::sheet::new_presentation(&mut doc.editor, &mut doc.sheet);
-                return Ok(());
-            }
-            "drawing.add_view" => return crate::workspaces::drawing::sheet::add_view(&mut doc.editor, &mut doc.sheet).map_err(Note::info),
-            "drawing.project_view" => {
-                return crate::workspaces::drawing::sheet::project_view(&doc.editor, &mut doc.sheet).map_err(Note::info);
-            }
-            "drawing.frame_view" => return crate::workspaces::drawing::sheet::frame_view(&doc.editor, &mut doc.sheet).map_err(Note::info),
-            "drawing.group" => {
-                return crate::workspaces::drawing::sheet::compose_selected(&mut doc.editor, &mut doc.sheet).map_err(Note::info);
-            }
-            "drawing.ungroup" => {
-                return crate::workspaces::drawing::sheet::ungroup_selected(&mut doc.editor, &mut doc.sheet).map_err(Note::info);
-            }
-            "drawing.make_unique" => {
-                return crate::workspaces::drawing::sheet::unique_selected(&mut doc.editor, &doc.sheet).map_err(Note::info);
-            }
-            "drawing.edit_composition" => {
-                return crate::workspaces::drawing::sheet::edit_selected(&doc.editor, &mut doc.sheet).map_err(Note::info);
-            }
-            "edit.erase" if doc.workspace.stage == Stage::Sheet => {
-                return crate::workspaces::drawing::sheet::delete_selected(&mut doc.editor, &mut doc.sheet).map_err(Note::info);
-            }
-            id if let Some(tool) = crate::workspaces::drawing::sheet::SheetTool::of(id) => {
-                doc.sheet.set_tool(tool);
-                return Ok(());
-            }
-            id if let Some(style) = crate::workspaces::drawing::sheet::style_of(id) => {
-                return crate::workspaces::drawing::sheet::set_style(&mut doc.editor, &doc.sheet, style).map_err(Note::info);
-            }
-            "view.zoom_extents" if doc.workspace.stage == Stage::Sheet => {
-                doc.sheet.refit();
-                return Ok(());
-            }
-            _ => {}
         }
         self.model_command(id)
     }

@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/commands.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/system/control.rs, apps/skraft/src/window/titlebar.rs, crates/control/src/server.rs]
+code: [apps/skraft/src/commands.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces/drawing/commands.rs, apps/skraft/src/system/control.rs, apps/skraft/src/window/titlebar.rs, crates/control/src/server.rs]
 ---
 
 # Command registry and external driving
@@ -34,6 +34,10 @@ has its own page ([Control protocol](../control-protocol.md)).
 - **The workspace's commands**: the shortcuts, the palette, the menus and `run` reach only the
   commands available in the shown document's workspace; a key runs the one available there, so
   one key may serve two workspaces ([Workspaces](workspaces.md#commands-available)).
+- **A workspace's own commands**: the app's layer knows no workspace
+  ([Application interface](interface.md#the-apps-code)): whether the drawing's commands can run,
+  their state and running them are the drawing workspace's (`workspaces/drawing/commands.rs`),
+  asked before the app's and the model's.
 - **Changeable shortcuts**: preference `shortcuts: id → shortcut` (absent = default, empty =
   none), *Shortcuts* tab of the preferences (conflicts flagged: two commands some workspace has
   both of). The defaults: [Application interface](interface.md#shortcuts).
