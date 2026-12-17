@@ -11,9 +11,9 @@ use skraft_model::kernel::Mesh;
 use skraft_model::kernel::names::{NodeOp, TaperOp};
 use skraft_model::{EntityPath, Id, Operation};
 
+use super::kit::face::{face_triangles, mesh_point};
 use super::kit::node_tool::NodeTarget;
 use super::{BlendPreview, Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool};
-use crate::camera::Ray;
 use crate::draw::{Brush, Ends, Pen};
 use crate::scene::Piece;
 use crate::vcb::{Vcb, VcbKind, VcbValue};
@@ -66,7 +66,7 @@ struct FacePick {
 impl FacePick {
     /// Face `face` of `mesh` placed by `t`, seen at `point` with `normal` towards the eye.
     fn new(path: EntityPath, piece: Piece, mesh: &Mesh, t: DAffine3, face: u32, point: DVec3, normal: DVec3) -> FacePick {
-        let triangles = triangles_of(mesh, &t, face);
+        let triangles: Vec<DVec3> = face_triangles(mesh, &t, face).into_iter().flatten().collect();
         let outline = outline_of(mesh, &t, face);
         let normals: Vec<DVec3> = triangles.chunks_exact(3).filter_map(|t| (t[1] - t[0]).cross(t[2] - t[0]).try_normalize()).collect();
         let flat = normals
@@ -123,20 +123,6 @@ impl FacePick {
     }
 }
 
-/// Mesh vertex `i` placed by `t`.
-fn vertex(m: &Mesh, t: &DAffine3, i: u32) -> DVec3 {
-    let [x, y, z] = m.positions[i as usize];
-    t.transform_point3(m.origin + DVec3::new(x as f64, y as f64, z as f64))
-}
-
-/// Face `face`'s triangles, placed by `t`, three corners each.
-fn triangles_of(m: &Mesh, t: &DAffine3, face: u32) -> Vec<DVec3> {
-    (m.tri_face.iter().enumerate())
-        .filter(|(_, f)| **f == face)
-        .flat_map(|(k, _)| [0, 1, 2].map(|j| vertex(m, t, m.indices[3 * k + j])))
-        .collect()
-}
-
 /// How far `p` is from the segment `a`–`b`.
 fn distance_to_segment(p: DVec3, a: DVec3, b: DVec3) -> f64 {
     let ab = b - a;
@@ -154,34 +140,7 @@ fn outline_of(m: &Mesh, t: &DAffine3, face: u32) -> Vec<(DVec3, DVec3)> {
             *sides.entry((i.min(j), i.max(j))).or_default() += 1;
         }
     }
-    sides.into_iter().filter(|(_, n)| *n == 1).map(|((i, j), _)| (vertex(m, t, i), vertex(m, t, j))).collect()
-}
-
-/// The nearest triangle of `m` (placed by `t`) along `ray`: its face, the point, its normal
-/// towards the eye.
-fn ray_hit(m: &Mesh, t: &DAffine3, ray: &Ray) -> Option<(u32, DVec3, DVec3)> {
-    let mut best: Option<(f64, u32, DVec3)> = None;
-    for k in 0..m.indices.len() / 3 {
-        let [a, b, c] = [0, 1, 2].map(|j| vertex(m, t, m.indices[3 * k + j]));
-        // Möller–Trumbore.
-        let (e1, e2) = (b - a, c - a);
-        let p = ray.dir.cross(e2);
-        let det = e1.dot(p);
-        if det.abs() < 1e-12 {
-            continue;
-        }
-        let s = ray.origin - a;
-        let u = s.dot(p) / det;
-        let q = s.cross(e1);
-        let v = ray.dir.dot(q) / det;
-        let d = e2.dot(q) / det;
-        if u < 0.0 || v < 0.0 || u + v > 1.0 || d < ray.t_min || best.is_some_and(|(b, ..)| b <= d) {
-            continue;
-        }
-        let n = e1.cross(e2).normalize();
-        best = Some((d, m.tri_face.get(k).copied().unwrap_or(0), if n.dot(ray.dir) > 0.0 { -n } else { n }));
-    }
-    best.map(|(d, f, n)| (f, ray.at(d), n))
+    sides.into_iter().filter(|(_, n)| *n == 1).map(|((i, j), _)| (mesh_point(m, t, i), mesh_point(m, t, j))).collect()
 }
 
 /// The taper tool.
@@ -282,7 +241,7 @@ impl TaperTool {
         let ray = cx.ray(px);
         if Self::node(cx).is_some() {
             let (_, mesh, t) = Self::raw(cx)?;
-            let (face, point, normal) = ray_hit(mesh, &t, &ray)?;
+            let (face, point, normal) = crate::scene::ray_placed(mesh, &t, &ray)?;
             return Some(FacePick::new(cx.open_part_path()?, Piece::Shape, mesh, t, face, point, normal));
         }
         let hit = cx.scene.pick_inferable(&ray, |o| node_tool::keeps(cx, o))?;

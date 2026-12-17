@@ -44,15 +44,7 @@ impl Face {
         let (point, normal) = plane_at(scene, hit)?;
         let flat = |p: DVec3| p - normal * (p - point).dot(normal);
 
-        let m = &part.mesh;
-        let at = |i: u32| {
-            let [x, y, z] = m.positions[i as usize];
-            flat(t.transform_point3(m.origin + DVec3::new(x as f64, y as f64, z as f64)))
-        };
-        let tris: Vec<[DVec3; 3]> = (m.tri_face.iter().enumerate())
-            .filter(|(_, f)| **f == hit.face)
-            .map(|(k, _)| [at(m.indices[3 * k]), at(m.indices[3 * k + 1]), at(m.indices[3 * k + 2])])
-            .collect();
+        let tris: Vec<[DVec3; 3]> = face_triangles(&part.mesh, &t, hit.face).into_iter().map(|tri| tri.map(flat)).collect();
         if tris.is_empty() {
             return None;
         }
@@ -166,4 +158,18 @@ pub(in crate::tools) fn segment_at(scene: &DisplayScene, inf: &Inference) -> Opt
             _ => None,
         })
     })
+}
+
+/// Mesh vertex `i` of `m`, placed by `t`.
+pub(in crate::tools) fn mesh_point(m: &skraft_model::kernel::Mesh, t: &DAffine3, i: u32) -> DVec3 {
+    let [x, y, z] = m.positions[i as usize];
+    t.transform_point3(m.origin + DVec3::new(x as f64, y as f64, z as f64))
+}
+
+/// The triangles of B-rep face `face` of `m`, placed by `t`.
+pub(in crate::tools) fn face_triangles(m: &skraft_model::kernel::Mesh, t: &DAffine3, face: u32) -> Vec<[DVec3; 3]> {
+    (m.tri_face.iter().enumerate())
+        .filter(|(_, f)| **f == face)
+        .map(|(k, _)| [0, 1, 2].map(|j| mesh_point(m, t, m.indices[3 * k + j])))
+        .collect()
 }
