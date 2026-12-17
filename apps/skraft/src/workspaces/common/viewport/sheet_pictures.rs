@@ -86,10 +86,8 @@ impl Viewport {
         let scene = editor.scene();
         let start = web_time::Instant::now();
         let ppp = ctx.pixels_per_point();
-        let mut more = false;
         for w in todo {
             if start.elapsed().as_secs_f64() * 1e3 > SHEET_BUDGET_MS {
-                more = true;
                 break;
             }
             let device = &state.device;
@@ -121,7 +119,6 @@ impl Viewport {
         }
         // Drawn now, shown at the next frame.
         ctx.request_repaint();
-        let _ = more;
     }
 
     /// Were a sheet's pictures still to draw at the last frame?

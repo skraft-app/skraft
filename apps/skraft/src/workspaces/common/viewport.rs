@@ -1030,9 +1030,7 @@ impl Viewport {
         if let Some((target, generation)) = renderer.target() {
             let mut egui_renderer = state.renderer.write();
             match self.texture {
-                Some((id, g)) if g == generation => {
-                    let _ = id;
-                }
+                Some((_, g)) if g == generation => {}
                 Some((id, _)) => {
                     egui_renderer.update_egui_texture_from_wgpu_texture(device, target, wgpu::FilterMode::Linear, id);
                     self.texture = Some((id, generation));
