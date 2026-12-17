@@ -284,6 +284,12 @@ pub fn under(path: &[u64], tag: &FaceTag) -> FaceTag {
     FaceTag { path: path.iter().copied().chain(tag.path.iter().copied()).collect(), face: tag.face.clone() }
 }
 
+/// `tag` as seen from the node at `path`, [`under`] undone: as many steps of its path dropped as
+/// `path` has.
+pub fn relative(path: &[u64], tag: &FaceTag) -> FaceTag {
+    FaceTag { path: tag.path[path.len().min(tag.path.len())..].to_vec(), face: tag.face.clone() }
+}
+
 /// The face map of a leaf's solid `r` (built from `recipe`), seen from its parent: its body
 /// `id` before each name.
 pub fn leaf_map(r: &Record, recipe: Option<&Primitive>, id: u64) -> FaceMap {

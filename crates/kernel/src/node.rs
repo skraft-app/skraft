@@ -17,7 +17,7 @@ use solidcore_record::brep::{Brep as Record, Loop};
 use crate::engine::{guarded, kernel, kernel_err, move_body, to_record_ordered};
 use crate::names::{
     Blend, BlendOp, EdgeName, FaceMap, FaceName, FaceTag, InputNames, NodeEdges, NodeOp, NodeRefusal, TaperOp, TreeBody, TreeNode,
-    leaf_names, under,
+    leaf_names, relative, under,
 };
 use crate::snaps::plane_of;
 use crate::{Error, Plane, Result, Solid};
@@ -322,7 +322,6 @@ fn apply_taper(
     let call = "node";
     let before = read(k, &mut shape, call)?;
     let reach = pick_reach();
-    let strip = |t: &FaceTag| FaceTag { path: t.path[path.len().min(t.path.len())..].to_vec(), face: t.face.clone() };
     let body = solidcore_ops::Body::from_kernel(shape);
     let mut named = op.clone();
     let refused = |body: solidcore_ops::Body, named: TaperOp, why: NodeRefusal| {
@@ -340,8 +339,8 @@ fn apply_taper(
         // The fixed face by its own name: of a merged face's, the first; a face to lean by all
         // its names, so that all it covers leans still once split (a drawn cylinder's side, its
         // two half circles, made a prism's two faces).
-        let name = |i: usize| before.tags.get(i).and_then(|t| t.first()).map(&strip);
-        let names = |i: usize| before.tags.get(i).into_iter().flatten().map(&strip).collect::<Vec<_>>();
+        let name = |i: usize| before.tags.get(i).and_then(|t| t.first()).map(|t| relative(path, t));
+        let names = |i: usize| before.tags.get(i).into_iter().flatten().map(|t| relative(path, t)).collect::<Vec<_>>();
         let Some((&fixed, rest)) = records.split_first().filter(|_| records.len() == picks.len()) else {
             return refused(body, named, NodeRefusal::NoFace);
         };
@@ -473,14 +472,13 @@ fn apply_blend(
     // the one nearest the other face's in the tree (most of their paths in common: of one body
     // first), not the first by id. An edge of board a along a top merged with board b's would
     // else be named by b's top, and lost once b moved away.
-    let strip = |t: &FaceTag| FaceTag { path: t.path[path.len().min(t.path.len())..].to_vec(), face: t.face.clone() };
     let name_of = |x: usize| -> Option<EdgeName> {
         let (a, b) = before.faces_of(record_of[x]?)?;
         let common = |s: &FaceTag, t: &FaceTag| s.path.iter().zip(&t.path).take_while(|(p, q)| p == q).count();
         // The first of the best pairs (`max_by_key` keeps the last of equals: reversed).
         let pairs = a.iter().flat_map(|s| b.iter().map(move |t| (s, t))).collect::<Vec<_>>();
         let (s, t) = pairs.into_iter().rev().max_by_key(|(s, t)| common(s, t))?;
-        Some(EdgeName::new(strip(s), strip(t)))
+        Some(EdgeName::new(relative(path, s), relative(path, t)))
     };
     let matching = |name: &EdgeName| -> Vec<usize> {
         let placed = EdgeName { faces: [under(path, &name.faces[0]), under(path, &name.faces[1])] };
@@ -605,7 +603,7 @@ fn apply_blend(
             .iter()
             .filter_map(|t| {
                 let [a, b] = [under(path, &t.name.faces[0]), under(path, &t.name.faces[1])];
-                Some((along(&a)?.min(along(&b)?), [strip(&a), strip(&b)]))
+                Some((along(&a)?.min(along(&b)?), [relative(path, &a), relative(path, &b)]))
             })
             // The first of the longest (`max_by` keeps the last of equals: reversed).
             .rev()
@@ -622,7 +620,7 @@ fn apply_blend(
                 Some(j) => named[j].iter().cloned().collect::<Vec<_>>(),
                 None => after.tags[g].clone(),
             })
-            .map(|t| strip(&t))
+            .map(|t| relative(path, &t))
             .collect();
         if !around.is_empty() {
             named[k] = Some(FaceTag { path: path.to_vec(), face: FaceName::Corner(around.into_iter().collect()) });
