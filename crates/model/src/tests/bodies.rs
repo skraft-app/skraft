@@ -707,3 +707,33 @@ fn bodies_are_copied_along_placements_sharing_their_definition() {
     assert!(close(p.machining(created[0]).unwrap().placement.translation, DVec3::new(170.0, 25.0, -5.0)));
     assert!(p.failed.is_empty());
 }
+
+/// Two bodies of one definition, one turned half round, stretched symmetrically: one change of
+/// the definition, both bodies taking it (docs/model/bodies.md, the stretch's key).
+#[test]
+fn bodies_turned_half_round_stretched_alike_share_one_change() {
+    let mut h = History::new(Document::new());
+    let root = h.document().root();
+    let p = Primitive::Box { origin: DVec3::new(-50.0, -25.0, -10.0), size: DVec3::new(100.0, 50.0, 20.0) };
+    let o =
+        h.apply(Operation::AddPrimitive { context: root, primitive: p, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0];
+    let target = EntityPath::root(o);
+    let (_, part, _) = h.document().resolve_part(&target).unwrap();
+    let body = part.bodies[0].id;
+    let turned = DAffine3::from_rotation_z(std::f64::consts::PI);
+    h.apply(Operation::CopyBodies {
+        target: target.clone(),
+        bodies: vec![body],
+        moved: DAffine3::IDENTITY,
+        placements: vec![turned],
+        scope: Scope::All,
+    })
+    .unwrap();
+    let (_, part, _) = h.document().resolve_part(&target).unwrap();
+    assert_eq!(part.bodies.len(), 2);
+    assert_eq!(part.bodies[0].def, part.bodies[1].def, "one definition");
+    let s = skraft_kernel::Stretch::new(DVec3::X, vec![-25.0, 25.0], vec![-10.0, 0.0, 10.0]).unwrap();
+    let changes = part.body_stretch(None, &s).changes;
+    assert_eq!(changes.len(), 1, "one change");
+    assert_eq!(changes[0].bodies.len(), 2);
+}

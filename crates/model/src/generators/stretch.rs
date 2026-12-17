@@ -63,12 +63,9 @@ impl ImageAt {
     }
 }
 
-/// The same change of a source: two stretches deforming it alike, each taken the canonical way
-/// ([`Stretch::canonical`]), as a component's change is keyed.
+/// The same change of a source: two stretches deforming it alike ([`Stretch::key`]).
 fn same_change(a: &Stretch, b: &Stretch) -> bool {
-    let (a, b) = (a.canonical(), b.canonical());
-    let close = |x: &[f64], y: &[f64]| x.len() == y.len() && x.iter().zip(y).all(|(x, y)| (x - y).abs() < 1e-6);
-    a.axis().abs_diff_eq(b.axis(), 1e-9) && close(a.cuts(), b.cuts()) && close(a.moves(), b.moves())
+    a.key() == b.key()
 }
 
 impl Document {
