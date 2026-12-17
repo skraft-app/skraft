@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/blend.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/profile.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
+code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
 ---
 
 # The tools' kit
@@ -90,7 +90,7 @@ Prism's fillet grips, until they were shared).
 
 ## Profile grips
 
-In `profile.rs`, the Profile tool's and the Prism's ([Prism and profiles](prism.md#fillet-grip)):
+In `profile_grips.rs`, the Profile tool's and the Prism's ([Prism and profiles](prism.md#fillet-grip)):
 
 - **`lit_grip`**: a tool's grip, ringed in its colour; hovered, grown and filled with it, a
   half moon keeping its white. **`fillet_grip_drawn`**: a fillet's, a half moon when made

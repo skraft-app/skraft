@@ -49,7 +49,7 @@
 //! reversed (no offset).
 
 use super::*;
-use crate::tools::profile::{
+use crate::tools::kit::profile_grips::{
     SNAP_PX, asked, fillet_dragged, fillet_grip, fillet_grip_drawn, fillet_met, guide_marks, lit_grip, reduced, sagitta_snapped,
     stop_marker, stop_tip,
 };

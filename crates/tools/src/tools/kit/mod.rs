@@ -12,4 +12,5 @@ pub(crate) mod handle;
 pub(in crate::tools) mod node_tool;
 pub(in crate::tools) mod parts_picked;
 pub(in crate::tools) mod pick;
+pub(in crate::tools) mod profile_grips;
 pub(in crate::tools) mod scope;
