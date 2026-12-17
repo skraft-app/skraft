@@ -66,7 +66,7 @@ impl Preset for ListChoice {
 
 /// A4, or US Letter when the document is in inches.
 fn paper_for(units: &skraft_model::Units) -> Paper {
-    if crate::presets::imperial(units) { Paper::Letter } else { Paper::A4 }
+    if units.is_imperial() { Paper::Letter } else { Paper::A4 }
 }
 
 /// Printed, or written as a PDF.

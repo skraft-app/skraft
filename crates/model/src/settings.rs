@@ -189,6 +189,12 @@ const PRECISION: f64 = 1e-3;
 const PRECISION_DIGITS: i32 = 3;
 
 impl Units {
+    /// Are they imperial (inches or feet)? Totals then in ft², ft³, ft, the app's values in
+    /// inches (docs/ui/parts-list.md).
+    pub fn is_imperial(&self) -> bool {
+        matches!(self.length, LengthUnit::Inch | LengthUnit::Foot)
+    }
+
     /// A length in mm, for display in these units, as the locale writes it: `12,5 cm`
     /// (`12,5` when the symbol is not shown), `~ 12,5 cm` when rounded.
     pub fn format(&self, mm: f64) -> String {

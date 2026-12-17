@@ -9,7 +9,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use skraft_i18n::t;
-use skraft_model::{LengthUnit, Units};
+use skraft_model::Units;
 
 /// The settings of an action, kept by presets.
 pub trait Preset: Serialize + DeserializeOwned + Clone {
@@ -22,11 +22,6 @@ pub trait Preset: Serialize + DeserializeOwned + Clone {
 
     /// The app's values (« Valeurs d'origine »), for the document's units (a 3.2 mm kerf, or ⅛″).
     fn origin(units: &Units) -> Self;
-}
-
-/// Whether `units` are imperial: the app's values in inches.
-pub fn imperial(units: &Units) -> bool {
-    matches!(units.length, LengthUnit::Inch | LengthUnit::Foot)
 }
 
 /// Where a box's settings are restored from.
@@ -321,6 +316,7 @@ fn layered<'a, T: Serialize + DeserializeOwned>(origin: T, layers: impl Iterator
 #[cfg(test)]
 mod tests {
     use super::*;
+    use skraft_model::LengthUnit;
 
     #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
     struct Saw {
@@ -340,7 +336,7 @@ mod tests {
         const DICTIONARY: &'static str = "saw";
         const PROJECT_KEYS: &'static [&'static str] = &["stock"];
         fn origin(units: &Units) -> Self {
-            let kerf = if imperial(units) { 3.175 } else { 3.2 };
+            let kerf = if units.is_imperial() { 3.175 } else { 3.2 };
             Saw { kerf, stages: Some(3), inner: Inner { keep: 0.0, mode: "area".into() }, stock: Vec::new() }
         }
     }
