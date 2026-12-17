@@ -304,3 +304,52 @@ fn the_systems_languages_pick_the_locale() {
     assert_eq!(system_locale(&["de-DE", "ja"]), SYSTEM_FALLBACK);
     assert_eq!(system_locale::<&str>(&[]), SYSTEM_FALLBACK);
 }
+
+/// Allocations counted, for [`bench_texts`].
+mod counting {
+    use std::alloc::{GlobalAlloc, Layout, System};
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    pub static ALLOCATIONS: AtomicUsize = AtomicUsize::new(0);
+
+    struct Counting;
+
+    unsafe impl GlobalAlloc for Counting {
+        unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+            ALLOCATIONS.fetch_add(1, Ordering::Relaxed);
+            unsafe { System.alloc(layout) }
+        }
+
+        unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+            unsafe { System.dealloc(ptr, layout) }
+        }
+    }
+
+    #[global_allocator]
+    static COUNTING: Counting = Counting;
+}
+
+/// What a text costs, as egui asks for it every frame: its time and its allocations, plain,
+/// filled, taking another in, counted (ignored; run with
+/// `cargo nextest run --workspace --run-ignored only bench_texts --no-capture`).
+#[test]
+#[ignore]
+fn bench_texts() {
+    use std::sync::atomic::Ordering;
+    let n = 200_000;
+    let run = |what: &str, f: &dyn Fn() -> String| {
+        let before = counting::ALLOCATIONS.load(Ordering::Relaxed);
+        let t = std::time::Instant::now();
+        let mut length = 0;
+        for _ in 0..n {
+            length += std::hint::black_box(f()).len();
+        }
+        let ns = t.elapsed().as_secs_f64() * 1e9 / n as f64;
+        let allocations = (counting::ALLOCATIONS.load(Ordering::Relaxed) - before) as f64 / n as f64;
+        eprintln!("{what:<28} {ns:>7.1} ns {allocations:>5.2} allocations ({length})");
+    };
+    run("plain", &|| t!("parts_list.diagram.close"));
+    run("filled", &|| t!("parts_list.diagram.failed", error = "x"));
+    run("taking another in, filled", &|| t!("menu.edit.undo_op", op = "Déplacer"));
+    run("counted", &|| tp!("parts_list.diagram.sheets", 3));
+}
