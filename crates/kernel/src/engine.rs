@@ -421,8 +421,8 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
         Output::Solid { solid: s, display }
     };
     let mut out = Vec::with_capacity(job.tasks.len());
-    // The paneling's mesh of each source, by its input: made once for all its panels.
-    let mut panel_meshes = std::collections::HashMap::new();
+    // Each source paneled, by its input: its mesh and its panelings made once for all its panels.
+    let mut panel_sources = std::collections::HashMap::new();
     for task in &job.tasks {
         if cx.cancelled() {
             return Err(Error::Cancelled);
@@ -482,11 +482,11 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
             Task::Panel { solid: i, names, panel } | Task::PanelMade { solid: i, names, panel } => {
                 let names = slab_input_names(names, &out, *i, input(*i)?)?;
                 let source = input(*i)?;
-                let mesh = panel_meshes.entry(*i).or_insert_with(|| source.panel_mesh());
+                let paneled = panel_sources.entry(*i).or_insert_with(|| source.panel_source());
                 if matches!(task, Task::PanelMade { .. }) {
-                    Output::PanelMade(source.panel_made_on(mesh, &names, panel)?)
+                    Output::PanelMade(source.panel_made_on(paneled, &names, panel)?)
                 } else {
-                    let (shape, faces, made) = source.panel_named_on(mesh, &names, panel)?;
+                    let (shape, faces, made) = source.panel_named_on(paneled, &names, panel)?;
                     let display = shape.display().map_err(|e| e.to_string());
                     Output::Panel { solid: shape, display, faces, made }
                 }

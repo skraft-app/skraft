@@ -28,6 +28,8 @@ use serde::{Deserialize, Serialize};
 use crate::polyhedron::newell;
 use crate::{PolyFace, Polyhedron};
 
+#[cfg(feature = "engine")]
+pub use engine::PanelSource;
 pub use mesh::Edge;
 pub use named::{PANEL_LEVEL, PANEL_SOURCE, PANEL_ZONE, PanelMade, PanelTask, source_tags};
 pub use source::SourceError;

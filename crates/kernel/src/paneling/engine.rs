@@ -308,51 +308,84 @@ impl super::Panel {
     }
 }
 
-/// A panel found: it, the source's faces by their names, what [`PanelMade`] tells of it.
-type Located = (super::Panel, Vec<Vec<FaceTag>>, PanelMade);
+/// A source as a job panels it: its mesh, and each paneling asked of it with its faces' names
+/// and its panels — made once for all the panels the job asks of that paneling, a job sending
+/// its keys together.
+pub struct PanelSource {
+    mesh: std::result::Result<(PanelMesh, Vec<u32>), super::SourceError>,
+    panelings: Vec<Paneled>,
+}
 
-/// The panel of `task.key` over `solid` (its paneling's mesh `source`), the source's faces by
-/// their names, and what [`PanelMade`] tells of it — its axes, the first candidate equal to it:
-/// none when the face is gone or gives no panel.
-fn located(
-    solid: &Solid,
-    source: &std::result::Result<(PanelMesh, Vec<u32>), super::SourceError>,
-    names: &InputNames,
-    task: &PanelTask,
-) -> Result<Option<Located>> {
-    let call = || "panel".to_string();
-    let (mesh, records) = source.as_ref().map_err(|e| Error::Kernel { call: call(), message: format!("{e:?}") })?;
-    let by_record = source_tags(solid.record(), names);
-    let tags: Vec<Vec<FaceTag>> = records.iter().map(|&r| by_record.get(r as usize).cloned().unwrap_or_default()).collect();
-    let Some(key) = (0..tags.len()).find(|&f| !mesh.is_facet(f) && tags[f].contains(&task.key)) else {
-        return Ok(None);
-    };
-    let paneling = mesh.paneling(&tags, task);
-    let mut all = panels(mesh, &paneling);
-    let Some(at) = all.iter().position(|p| p.face == key) else {
-        return Ok(None);
-    };
+/// A paneling of a [`PanelSource`]: what it is computed from — the source's names, the task's
+/// faces, thickness and joints —, the source's faces by their names, its panels.
+struct Paneled {
+    names: InputNames,
+    task: PanelTask,
+    tags: Vec<Vec<FaceTag>>,
+    panels: Vec<super::Panel>,
+}
+
+impl Paneled {
+    /// Is it the paneling `task` asks over a source named `names`? Its key, candidates and
+    /// mirroring left aside: one panel's.
+    fn is(&self, names: &InputNames, task: &PanelTask) -> bool {
+        self.names == *names
+            && self.task.faces == task.faces
+            && self.task.thickness == task.thickness
+            && self.task.joint == task.joint
+            && self.task.joints == task.joints
+    }
+}
+
+impl PanelSource {
+    /// The paneling `task` asks of `solid` (this source), its faces named by `names`: computed
+    /// the first time only.
+    fn paneled(&mut self, solid: &Solid, names: &InputNames, task: &PanelTask) -> Result<(&PanelMesh, &Paneled)> {
+        let (mesh, records) = self.mesh.as_ref().map_err(|e| Error::Kernel { call: "panel".to_string(), message: format!("{e:?}") })?;
+        let at = match self.panelings.iter().position(|p| p.is(names, task)) {
+            Some(at) => at,
+            None => {
+                let by_record = source_tags(solid.record(), names);
+                let tags: Vec<Vec<FaceTag>> = records.iter().map(|&r| by_record.get(r as usize).cloned().unwrap_or_default()).collect();
+                let panels = panels(mesh, &mesh.paneling(&tags, task));
+                self.panelings.push(Paneled { names: names.clone(), task: task.clone(), tags, panels });
+                self.panelings.len() - 1
+            }
+        };
+        Ok((mesh, &self.panelings[at]))
+    }
+}
+
+/// The panel of `task.key` in `paneled` (a paneling over `mesh`), and what [`PanelMade`] tells
+/// of it — its axes, the first candidate equal to it: none when the face is gone or gives no
+/// panel.
+fn located<'a>(mesh: &PanelMesh, paneled: &'a Paneled, task: &PanelTask) -> Option<(&'a super::Panel, PanelMade)> {
+    let Paneled { tags, panels: all, .. } = paneled;
+    let face = |tag: &FaceTag| (0..tags.len()).find(|&f| !mesh.is_facet(f) && tags[f].contains(tag));
+    let key = face(&task.key)?;
+    let panel = all.iter().find(|p| p.face == key)?;
     // The first candidate equal to it.
-    let panel = &all[at];
     let equal = task.candidates.iter().enumerate().find_map(|(i, tag)| {
-        let face = (0..tags.len()).find(|&f| !mesh.is_facet(f) && tags[f].contains(tag))?;
+        let face = face(tag)?;
         let other = all.iter().find(|p| p.face == face)?;
         panel.congruent(other, task.mirrored).map(|t| (i, t))
     });
-    let made = PanelMade { frame: panel.frame, equal };
-    Ok(Some((all.swap_remove(at), tags, made)))
+    Some((panel, PanelMade { frame: panel.frame, equal }))
 }
 
 impl Solid {
+    /// This solid as a job panels it: its [`Solid::panel_mesh`], made once for all the panels
+    /// asked of it (a curved source's facets cost the most of a panel's time), as each
+    /// paneling's panels are.
+    pub fn panel_source(&self) -> PanelSource {
+        PanelSource { mesh: self.panel_mesh(), panelings: Vec::new() }
+    }
+
     /// What [`Solid::panel_named_on`] tells of the panel besides its solid, the panel not
     /// built: its solid known already, which candidate it is equal to is still to be found.
-    pub fn panel_made_on(
-        &self,
-        source: &std::result::Result<(PanelMesh, Vec<u32>), super::SourceError>,
-        names: &InputNames,
-        task: &PanelTask,
-    ) -> Result<PanelMade> {
-        Ok(located(self, source, names, task)?.map_or(PanelMade::default(), |(_, _, made)| made))
+    pub fn panel_made_on(&self, source: &mut PanelSource, names: &InputNames, task: &PanelTask) -> Result<PanelMade> {
+        let (mesh, paneled) = source.paneled(self, names, task)?;
+        Ok(located(mesh, paneled, task).map_or(PanelMade::default(), |(_, made)| made))
     }
 
     /// Its mesh as the paneling reads it: its faces as they are when all are planar, else its
@@ -371,20 +404,22 @@ impl Solid {
     /// axes, its face map with it, and what [`PanelMade`] tells. Empty when the face is gone or
     /// gives no panel: an empty part, told (docs/model/bodies.md#empty-parts).
     pub fn panel_named(&self, names: &InputNames, task: &PanelTask) -> Result<(Solid, Option<FaceMap>, PanelMade)> {
-        self.panel_named_on(&self.panel_mesh(), names, task)
+        self.panel_named_on(&mut self.panel_source(), names, task)
     }
 
-    /// [`Solid::panel_named`] on this solid's [`Solid::panel_mesh`] made already: a job's panels
-    /// of one source share it (a curved source's facets cost the most of a panel's time).
+    /// [`Solid::panel_named`] on this solid's [`Solid::panel_source`]: a job's panels of one
+    /// source share its mesh and their paneling's panels.
     pub fn panel_named_on(
         &self,
-        source: &std::result::Result<(PanelMesh, Vec<u32>), super::SourceError>,
+        source: &mut PanelSource,
         names: &InputNames,
         task: &PanelTask,
     ) -> Result<(Solid, Option<FaceMap>, PanelMade)> {
-        let Some((panel, tags, made)) = located(self, source, names, task)? else {
+        let (mesh, paneled) = source.paneled(self, names, task)?;
+        let Some((panel, made)) = located(mesh, paneled, task) else {
             return Ok((Solid::empty(), None, PanelMade::default()));
         };
+        let tags = &paneled.tags;
         let Built { solid, poly, kinds, cuts } = panel.built()?;
         let r = solid.record();
         let mut zones = 0u32;
