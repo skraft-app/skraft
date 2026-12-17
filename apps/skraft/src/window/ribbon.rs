@@ -14,7 +14,9 @@ use egui::{Color32, FontId, Popup, Rect, Sense, StrokeKind, pos2, vec2};
 use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 
-use crate::kit::widgets::{Corners, PinEvent, PinItem, PinMenu, PinTexts, TAB_ROW_HEIGHT, TabStrip, pin_list, pin_menu, unpin_menu};
+use crate::kit::widgets::{
+    Corners, IconButton, Look, PinEvent, PinItem, PinMenu, PinTexts, TAB_ROW_HEIGHT, TabStrip, pin_list, pin_menu, unpin_menu,
+};
 
 use crate::commands::{Action, CommandView};
 use crate::kit::icons;
@@ -661,12 +663,9 @@ fn groups(ui: &mut egui::Ui, v: &View, width: f32, inset: egui::Margin, actions:
     // Groups left without a place are reached through the » button, at the right edge.
     if laid.iter().any(|l| l.place == Placement::Overflow) {
         let rect = Rect::from_min_size(pos2(row.right() - MORE_ROOM + 4.0, row.top()), vec2(MORE_ROOM - 4.0, button_h));
-        let response = ui.interact(rect, egui::Id::unique("ribbon_more"), Sense::click());
-        let visuals = ui.style().interact(&response);
-        if response.hovered() {
-            ui.painter().rect_filled(rect, visuals.corner_radius, visuals.weak_bg_fill);
-        }
-        egui::Image::new(icons::MORE).tint(visuals.text_color()).paint_at(ui, Rect::from_center_size(rect.center(), vec2(16.0, 16.0)));
+        let response =
+            IconButton::new(icons::MORE, rect.height(), 16.0).look(Look::Veil).show_at(ui, rect, egui::Id::unique("ribbon_more"));
+        crate::kit::handles::publish(|| "ribbon_more".into(), rect);
         let response = response.tip(t!("ribbon.more"));
         Popup::menu(&response).style(crate::kit::style::menu).show(|ui| {
             for l in laid.iter().filter(|l| l.place == Placement::Overflow) {

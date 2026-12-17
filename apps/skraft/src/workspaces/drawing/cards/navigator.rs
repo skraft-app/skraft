@@ -155,17 +155,7 @@ fn sheet_drop_on_row(
         ui.ctx().set_cursor_icon(egui::CursorIcon::NoDrop);
         return;
     };
-    let stroke = egui::Stroke::new(1.5, ui.visuals().selection.stroke.color);
-    let r = response.rect;
-    match line {
-        Some(above) => {
-            let y = if above { r.top() } else { r.bottom() };
-            ui.painter().hline(r.left() + ui.spacing().indent..=r.right(), y, stroke);
-        }
-        None => {
-            ui.painter().rect_stroke(r.shrink(1.0), 3.0, stroke, egui::StrokeKind::Inside);
-        }
-    }
+    crate::kit::widgets::drop_mark(ui, response.rect, line, ui.spacing().indent);
     let copying = matches!(op, Operation::CopySheet { .. });
     ui.ctx().set_cursor_icon(if copying { egui::CursorIcon::Copy } else { egui::CursorIcon::Grabbing });
     if response.dnd_release_payload::<SheetOrderDrag>().is_some() {
@@ -636,8 +626,7 @@ fn sheet_row(
     if let Some(drag) = response.dnd_hover_payload::<SheetDrag>() {
         let copy = crate::workspaces::common::viewport::modifiers(ui.ctx(), ui.input(|i| i.modifiers)).copy;
         if drag.sheet != s.id || copy {
-            let stroke = egui::Stroke::new(1.5, ui.visuals().selection.stroke.color);
-            ui.painter().rect_stroke(response.rect.shrink(1.0), 3.0, stroke, egui::StrokeKind::Inside);
+            crate::kit::widgets::drop_mark(ui, response.rect, None, 0.0);
             ui.ctx().set_cursor_icon(if copy { egui::CursorIcon::Copy } else { egui::CursorIcon::Grabbing });
             if let Some(drag) = response.dnd_release_payload::<SheetDrag>() {
                 st.asked = Some(SheetAsk::Drop { elements: drag.elements.clone(), to: s.id, copy });

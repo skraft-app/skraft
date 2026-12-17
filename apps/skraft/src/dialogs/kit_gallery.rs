@@ -957,7 +957,7 @@ fn fold_key(k: usize) -> egui::Id {
 }
 
 fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
-    entry(ui, "tree_line · start_rename · rename_field · info_mark · path_rail", |ui| {
+    entry(ui, "tree_line · start_rename · rename_field · info_mark · path_rail · drop_mark", |ui| {
         block(ui, 4, |ui| {
             // A module, its part, the part's two bodies (the band), the second hidden; the module
             // and the part on the path (the part open), their rail at the left edge.
@@ -1012,6 +1012,10 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
                 );
                 if on_path {
                     crate::kit::widgets::path_rail(ui, egui::Rangef::new(top, top + 22.0));
+                }
+                // A row dragged over the first body would go under it.
+                if k == 2 {
+                    crate::kit::widgets::drop_mark(ui, r.rect, Some(false), ui.spacing().indent);
                 }
                 if r.clicked() {
                     *selected = k;
