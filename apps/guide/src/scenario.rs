@@ -534,19 +534,26 @@ fn typed(params: &Value) -> Option<String> {
 /// labels on a key cap (`→`, `esc`); Enter is not shown, as it is not in the project's videos: it
 /// takes the keys typed away.
 fn pressed(params: &Value) -> Option<String> {
+    use skraft_control::params::KeyName;
     let inputs = params["inputs"].as_array()?;
-    let names: Option<Vec<&str>> = inputs.iter().map(|i| i.get("key")?.get("name")?.as_str()).collect();
+    let names: Option<Vec<KeyName>> = inputs.iter().map(|i| serde_json::from_value(i.get("key")?.get("name")?.clone()).ok()).collect();
+    // The macOS key and its equivalent elsewhere on one cap, as in the project's videos.
     let labels: Vec<&str> = names?
         .into_iter()
-        .filter(|n| *n != "enter")
-        .map(|n| match n {
-            "right" => "→",
-            "left" => "←",
-            "up" => "↑",
-            "down" => "↓",
-            "escape" => "esc",
-            "tab" => "⇥",
-            other => other,
+        .filter_map(|n| match n {
+            KeyName::Enter => None,
+            KeyName::Escape => Some("esc"),
+            KeyName::Delete => Some("⌫"),
+            KeyName::Left => Some("←"),
+            KeyName::Right => Some("→"),
+            KeyName::Up => Some("↑"),
+            KeyName::Down => Some("↓"),
+            KeyName::Copy => Some("⌥ / Ctrl"),
+            KeyName::Shift => Some("⇧"),
+            KeyName::Alt => Some("⌘ / Alt"),
+            KeyName::Tab => Some("⇥"),
+            KeyName::More => Some("⇧ +"),
+            KeyName::Fewer => Some("⇧ −"),
         })
         .collect();
     (!labels.is_empty()).then(|| labels.join(" "))
@@ -681,6 +688,7 @@ mod tests {
         assert_eq!(typed(&json!({ "inputs": [{ "vcb": "800" }] })).as_deref(), Some("800"));
         assert_eq!(pressed(&json!({ "inputs": [{ "key": { "name": "right" } }] })).as_deref(), Some("→"));
         assert_eq!(pressed(&json!({ "inputs": [{ "key": { "name": "enter" } }] })), None);
+        assert_eq!(pressed(&json!({ "inputs": [{ "key": { "name": "copy" } }] })).as_deref(), Some("⌥ / Ctrl"));
         assert_eq!(pressed(&json!({ "inputs": [{ "key": { "name": "right" } }, { "hover": { "px": [0, 0] } }] })), None);
         let keys = typing(None, "60;8");
         assert_eq!(keys.iter().map(|(m, _)| m.keys.clone().unwrap()).collect::<Vec<_>>(), ["6", "60", "60;", "60;8"]);
