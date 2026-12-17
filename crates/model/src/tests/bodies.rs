@@ -732,7 +732,8 @@ fn bodies_side_by_side_widened_alike_by_two_cutters_share_one_change() {
     let (_, part, _) = h.document().resolve_part(&target).unwrap();
     assert_eq!(part.bodies[0].def, part.bodies[1].def, "one definition");
     // A cutter through each, each widening it by 50: the second also pushed 50 by the first.
-    let s = skraft_kernel::Stretch::new(DVec3::X, vec![0.0, 200.0], vec![0.0, 50.0, 100.0]).unwrap();
+    // In the part's axes (at the box's corner) the bodies span 0..100 and 200..300.
+    let s = skraft_kernel::Stretch::new(DVec3::X, vec![50.0, 250.0], vec![0.0, 50.0, 100.0]).unwrap();
     let changes = part.body_stretch(None, &s).changes;
     assert_eq!(changes.len(), 1, "one change: {changes:?}");
     assert_eq!(changes[0].bodies.len(), 2);
@@ -743,16 +744,23 @@ fn bodies_side_by_side_widened_alike_by_two_cutters_share_one_change() {
         bodies: ids.clone(),
         frame: DAffine3::IDENTITY,
         axis: DVec3::X,
-        cuts: vec![0.0, 200.0],
+        cuts: vec![50.0, 250.0],
         moves: vec![0.0, 50.0, 100.0],
         scope: Scope::All,
     })
     .unwrap();
     let (_, part, _) = h.document().resolve_part(&target).unwrap();
     assert_eq!(part.defs.len(), 1, "one definition still");
-    assert!((part.body(ids[1]).unwrap().placement.translation.x - 250.0).abs() < 1e-6);
+    let span = |id: Id| {
+        let b = part.body(id).unwrap();
+        let (lo, hi) = part.def_of(b).solid.vertex_bounds().unwrap();
+        (b.placement.transform_point3(lo).x, b.placement.transform_point3(hi).x)
+    };
+    let (a, b) = (span(ids[0]), span(ids[1]));
+    assert!((a.0 - 0.0).abs() < 1e-6 && (a.1 - 150.0).abs() < 1e-6, "{a:?}");
+    assert!((b.0 - 250.0).abs() < 1e-6 && (b.1 - 400.0).abs() < 1e-6, "{b:?}");
     let (lo, hi) = part_bounds(h.document(), &target);
-    assert!((hi.x - lo.x - 400.0).abs() < 1e-6, "from -50 to 350: {lo} {hi}");
+    assert!((hi.x - lo.x - 400.0).abs() < 1e-6, "{lo} {hi}");
     assert!((part.shape().volume().unwrap() - 2.0 * 150.0 * 50.0 * 20.0).abs() < 1e-3);
 }
 

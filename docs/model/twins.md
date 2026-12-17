@@ -30,10 +30,10 @@ once (through every occurrence above). Then, for each component:
 ## What makes two changes the same
 
 - **Stretch**: what the stretch does to each piece of the component, along its axis turned the
-  canonical way, a copy turned half round or mirrored stretched alike taking the same; for a
-  part's bodies, up to a shift along the axis too (`Stretch::reach`: the cutters reaching the
-  body, its moves from its first section's), a copy further along widened alike by a cutter of
-  its own sharing the change, shifted
+  canonical way, from the first piece's move (`stretch::change_numbers`): a copy turned half
+  round or mirrored stretched alike, or one further along widened alike by a cutter of its own,
+  takes the same change, moved by how far its first piece moves past the first one's. A
+  component's and a part's bodies' changes are keyed so
   ([What a component becomes](../tools/stretch.md#what-a-component-becomes)).
 - **A generator** (`GeneratorKind::twin_key`): its parameters in the part's axes. Slice's, its
   planes and the slabs kept, its normal turned the canonical way (its first component not

@@ -421,9 +421,9 @@ profile, a stretch) shows in every one.
   copy shows it; the command `edit.make_unique` (« Faire une pièce à part ») in an open part
   (`Operation::MakeBodiesUnique`) gives each body selected a copy of its own.
 - **Stretch** follows the components' rules ([Stretch](../tools/stretch.md), `Part::body_stretch`): bodies of one
-  definition stretched alike (what the stretch does to them in their axes, up to a shift along
-  it: `Stretch::reach`, two copies widened each by a cutter of its own) share the new shape, a
-  copy shifted moved by its shift; the change
+  definition stretched alike (what the stretch does to their pieces, up to a move along it:
+  [Twins](twins.md#what-makes-two-changes-the-same)) share the new shape, made by the stretch
+  of the first of them, the others moved by how far their first piece moves past its; the change
   most of them take is made in place (the copies not reached show it), the others go to new
   definitions — all of them do when a body reached keeps the shape (only moved). The preview
   shows the same split. Unlike components, a definition changed in place is not moved back
