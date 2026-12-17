@@ -500,9 +500,7 @@ impl ProfileTool {
             let pts = Side::new(b.profile[i].p, b.profile[(i + 1) % n].p, b.profile[i].bulge).points(STEP);
             for w in pts.windows(2) {
                 let (Some(a), Some(c)) = (screen(w[0]), screen(w[1])) else { continue };
-                let ac = c - a;
-                let t = if ac.length_squared() > 0.0 { ((px - a).dot(ac) / ac.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
-                let d = (a + ac * t).distance(px);
+                let (t, d) = crate::segment::nearest(px, a, c);
                 if d <= SIDE_PX && best.is_none_or(|(e, ..)| d < e) {
                     best = Some((d, i, w[0].lerp(w[1], t)));
                 }

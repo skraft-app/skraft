@@ -178,14 +178,7 @@ fn arc_points(cx: &Cx<'_>, f: &Face, g: DVec3) -> (Vec<DVec3>, DVec3) {
 fn arrow_distance(cx: &Cx<'_>, f: &Face, g: DVec3, px: DVec2) -> f64 {
     let (points, _) = arc_points(cx, f, g);
     let screen: Vec<DVec2> = points.iter().filter_map(|p| cx.camera.project(*p, cx.size)).collect();
-    screen
-        .windows(2)
-        .map(|w| {
-            let (a, ab) = (w[0], w[1] - w[0]);
-            let t = if ab.length_squared() > 0.0 { ((px - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
-            (a + ab * t).distance(px)
-        })
-        .fold(f64::INFINITY, f64::min)
+    screen.windows(2).map(|w| crate::segment::nearest(px, w[0], w[1]).1).fold(f64::INFINITY, f64::min)
 }
 
 /// The grip `g` of the face `f`: a curved double arrow, hollow towards the face's centre, its

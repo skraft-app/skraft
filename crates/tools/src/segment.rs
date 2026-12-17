@@ -1,13 +1,22 @@
 //! A segment on a plane (the screen, a sheet): the point of it nearest a point, whether it meets
-//! a rectangle.
+//! a rectangle; in space, the point of it nearest a point too.
 
-use glam::DVec2;
+use glam::{DVec2, DVec3};
 
 /// Below this squared length a segment is a point (a chord seen end on).
 const POINT: f64 = 1e-12;
 
 /// The point of `a`–`b` nearest `p`: its parameter (0 at `a`, 1 at `b`), and its distance to `p`.
 pub fn nearest(p: DVec2, a: DVec2, b: DVec2) -> (f64, f64) {
+    let ab = b - a;
+    let length2 = ab.length_squared();
+    let t = if length2 < POINT { 0.0 } else { ((p - a).dot(ab) / length2).clamp(0.0, 1.0) };
+    (t, p.distance(a + ab * t))
+}
+
+/// The point of `a`–`b` nearest `p`, in space: its parameter (0 at `a`, 1 at `b`), and its
+/// distance to `p`.
+pub fn nearest_3d(p: DVec3, a: DVec3, b: DVec3) -> (f64, f64) {
     let ab = b - a;
     let length2 = ab.length_squared();
     let t = if length2 < POINT { 0.0 } else { ((p - a).dot(ab) / length2).clamp(0.0, 1.0) };
@@ -57,6 +66,14 @@ mod tests {
         let a = DVec2::new(1.0, 1.0);
         assert_eq!(nearest(DVec2::new(4.0, 5.0), a, a + DVec2::splat(1e-9)).0, 0.0);
         assert_eq!(nearest(DVec2::new(4.0, 5.0), a, a), (0.0, 5.0));
+        assert_eq!(nearest_3d(DVec3::new(4.0, 5.0, 1.0), a.extend(1.0), a.extend(1.0)), (0.0, 5.0));
+    }
+
+    #[test]
+    fn the_nearest_point_in_space_stays_on_the_segment() {
+        let (a, b) = (DVec3::ZERO, DVec3::new(0.0, 0.0, 10.0));
+        assert_eq!(nearest_3d(DVec3::new(3.0, 0.0, 4.0), a, b), (0.4, 3.0));
+        assert_eq!(nearest_3d(DVec3::new(0.0, 4.0, 13.0), a, b), (1.0, 5.0));
     }
 
     #[test]

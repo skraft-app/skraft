@@ -163,8 +163,7 @@ fn target_of(component: Id, known: Option<&Target>, cx: &Cx<'_>) -> Option<Targe
 fn side_aimed(face: &Face, px: DVec2, to_world: &DAffine3, cx: &Cx<'_>) -> Option<(DVec3, DVec3)> {
     let near = |(a, b): &(DVec3, DVec3)| {
         let (p, q) = (cx.camera.project(*a, cx.size)?, cx.camera.project(*b, cx.size)?);
-        let k = ((px - p).dot(q - p) / (q - p).length_squared().max(1e-9)).clamp(0.0, 1.0);
-        Some(p.lerp(q, k).distance(px))
+        Some(crate::segment::nearest(px, p, q).1)
     };
     let closest = face
         .sides

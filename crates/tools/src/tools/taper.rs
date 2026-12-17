@@ -96,7 +96,7 @@ impl FacePick {
     /// Does it border `fixed` — a side of its outline along `fixed`'s (an edge between them)?
     fn borders(&self, fixed: &FacePick) -> bool {
         let tolerance = 1e-6 * (1.0 + fixed.point.length());
-        let on = |p: DVec3| fixed.outline.iter().any(|&(a, b)| distance_to_segment(p, a, b) < tolerance);
+        let on = |p: DVec3| fixed.outline.iter().any(|&(a, b)| crate::segment::nearest_3d(p, a, b).1 < tolerance);
         self.outline.iter().any(|&(a, b)| a.distance(b) > tolerance && on(a) && on(b) && on((a + b) / 2.0))
     }
 
@@ -120,13 +120,6 @@ impl FacePick {
             })
             .map_or(self.point, |t| (t[0] + t[1] + t[2]) / 3.0)
     }
-}
-
-/// How far `p` is from the segment `a`–`b`.
-fn distance_to_segment(p: DVec3, a: DVec3, b: DVec3) -> f64 {
-    let ab = b - a;
-    let t = if ab.length_squared() > 0.0 { ((p - a).dot(ab) / ab.length_squared()).clamp(0.0, 1.0) } else { 0.0 };
-    p.distance(a + ab * t)
 }
 
 /// The outline of face `face` of `m` placed by `t`: the sides of its triangles that no other of
