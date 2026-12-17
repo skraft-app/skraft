@@ -466,11 +466,7 @@ pub fn play(scenario: &Scenario, target: &mut dyn Target) -> Result<(), String> 
 /// projection.
 fn camera_params(target: &mut dyn Target) -> Result<Value, String> {
     let call = Call::new("view.camera", Value::Null).from_client(Some("guide".into()));
-    let camera = match target.call(&call) {
-        Ok(Answer::Json(v)) => v,
-        Ok(Answer::Png(_)) => return Err("view.camera: an image, not JSON".into()),
-        Err(e) => return Err(format!("view.camera: {}", e.message())),
-    };
+    let camera = json_of("view.camera", target.call(&call))?;
     let projection = &camera["projection"];
     let mut params = serde_json::json!({ "eye": camera["eye"], "target": camera["target"], "perspective": projection["perspective"] });
     for key in ["height", "fov_deg"] {
@@ -559,13 +555,34 @@ fn pressed(params: &Value) -> Option<String> {
     (!labels.is_empty()).then(|| labels.join(" "))
 }
 
+/// The answer of a call of `method`, or its refusal said.
+pub(crate) fn answer_of(method: &str, outcome: Outcome) -> Result<Answer, String> {
+    outcome.map_err(|e| format!("{method}: {}", e.message()))
+}
+
+/// The JSON answer of a call of `method`, or why there is none: its refusal, or an image.
+pub(crate) fn json_of(method: &str, outcome: Outcome) -> Result<Value, String> {
+    match answer_of(method, outcome)? {
+        Answer::Json(v) => Ok(v),
+        Answer::Png(_) => Err(format!("{method}: an image, not JSON")),
+    }
+}
+
+/// The image a call of `method` answers, or why there is none: its refusal, or JSON.
+pub(crate) fn png_of(method: &str, outcome: Outcome) -> Result<Vec<u8>, String> {
+    match answer_of(method, outcome)? {
+        Answer::Png(png) => Ok(png),
+        Answer::Json(v) => Err(format!("{method}: JSON, not an image: {v}")),
+    }
+}
+
 /// Calls `method` with `params` on `target`, then checks `expect` in its answer.
 fn run(target: &mut dyn Target, method: &str, params: &Value, expect: &Map<String, Value>) -> Result<(), String> {
     let call = Call::new(method.to_string(), params.clone()).from_client(Some("guide".into()));
-    let answer = match target.call(&call) {
-        Ok(Answer::Json(v)) => v,
-        Ok(Answer::Png(_)) => Value::Null,
-        Err(e) => return Err(format!("{method}: {}", e.message())),
+    // An image checks nothing: no value in it.
+    let answer = match answer_of(method, target.call(&call))? {
+        Answer::Json(v) => v,
+        Answer::Png(_) => Value::Null,
     };
     for (pointer, want) in expect {
         // `null` expected: the value null or not there at all (an empty list left out).
