@@ -179,6 +179,22 @@ fn sign(e: &mut Editor, p: &SignParams) -> Answer {
     Answer::Json(state(e))
 }
 
+/// The document `document`'s identity and state, as every `app.wait` answers it — the app's
+/// window and a session without one alike (docs/control-protocol.md).
+pub fn stamp(e: &Editor, document: impl serde::Serialize) -> Value {
+    json!({ "document": document, "revision": e.history().revision(), "busy": e.busy(), "idle": idle(e) })
+}
+
+/// An editor without a window on `doc`: the kernel inline, a viewport of 1280 × 800, framed, its
+/// changes `origin`'s (a pilot's, in the journal). What a session without the app plays on.
+pub fn headless(doc: skraft_model::Document, origin: &str) -> Editor {
+    let mut editor = Editor::new(doc, Box::new(skraft_kernel::Inline::default()));
+    editor.set_origin(skraft_tools::journal::Origin::control(Some(origin)));
+    editor.set_viewport_size(DVec2::new(1280.0, 800.0));
+    editor.zoom_extents();
+    editor
+}
+
 /// Is the editor idle: no kernel job — an operation or a preview, an Enter waiting for its
 /// preview —, no mesh on its way, no load, no import?
 pub fn idle(e: &Editor) -> bool {

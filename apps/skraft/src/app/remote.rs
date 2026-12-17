@@ -317,12 +317,7 @@ impl SkraftApp {
     fn control_stamp(&self) -> serde_json::Value {
         use serde_json::json;
         match self.docs.active() {
-            Some(d) => json!({
-                "document": d.id,
-                "revision": d.editor.history().revision(),
-                "busy": d.editor.busy(),
-                "idle": skraft_control::editor::idle(&d.editor),
-            }),
+            Some(d) => skraft_control::editor::stamp(&d.editor, d.id),
             None => json!({ "document": null, "revision": 0, "busy": false, "idle": true }),
         }
     }
