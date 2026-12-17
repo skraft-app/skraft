@@ -364,11 +364,12 @@ fn located<'a>(mesh: &PanelMesh, paneled: &'a Paneled, task: &PanelTask) -> Opti
     let face = |tag: &FaceTag| (0..tags.len()).find(|&f| !mesh.is_facet(f) && tags[f].contains(tag));
     let key = face(&task.key)?;
     let panel = all.iter().find(|p| p.face == key)?;
-    // The first candidate equal to it.
+    // The first candidate equal to it, its shape made once for them all.
+    let sought = if task.candidates.is_empty() { None } else { panel.sought() };
     let equal = task.candidates.iter().enumerate().find_map(|(i, tag)| {
         let face = face(tag)?;
         let other = all.iter().find(|p| p.face == face)?;
-        panel.congruent(other, task.mirrored).map(|t| (i, t))
+        sought.as_ref()?.congruent(other, task.mirrored).map(|t| (i, t))
     });
     Some((panel, PanelMade { frame: panel.frame, equal }))
 }
