@@ -1,0 +1,9 @@
+format: 1
+id: skraft-instances
+name: Instances Skraft
+description: The Skraft apps running on this machine (one per worktree, the user's or an agent session's), with their documents; bring one to the front, save it, stop it, or launch a worktree's debug build on a free control port.
+server:
+  command: node
+  args: [.air/apps/skraft-instances.mjs]
+agent:
+  tools: model

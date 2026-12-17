@@ -20,7 +20,8 @@ A simple, intuitive 3D modeller on real solids: exact B-reps computed by the Sol
   `scripts/guide-shots.sh` makes its images again ([docs/guide.md](docs/guide.md)).
 - Drive a running app: launch it with `SKRAFT_CONTROL=1` (and `SKRAFT_CONTROL_PORT` for a port
   of its own), then `scripts/control.sh <method> [json]` or the `skraft-mcp` server
-  ([docs/control-protocol.md](docs/control-protocol.md)).
+  ([docs/control-protocol.md](docs/control-protocol.md)); in Air, the app « Instances Skraft »
+  (`.air/apps/`) lists the running apps and launches, saves or stops one.
 - One worktree per piece of work: `scripts/new-worktree.sh <name> [--build]` makes
   `../skraft-<name>` with main's build cache; `scripts/drop-worktree.sh <name> [--unmerged]`
   removes it, its cache and its branch.

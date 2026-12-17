@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/lib.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft/src/main.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh]
+code: [crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/lib.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft/src/main.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh, .air/apps/skraft-instances.mjs]
 ---
 
 # Control protocol
@@ -200,6 +200,11 @@ server, without the UI. Off by default.
   `SKRAFT_CONTROL_TOKEN` gives a token for a launch (tests, a sandbox).
 - `scripts/control.sh <method> [params]` calls one from a shell (it finds the port and the
   token); `control.sh instances` lists the running apps.
+- In the Air IDE, the project's app `.air/apps/skraft-instances` shows the running apps (port,
+  worktree, commit, who launched them, their documents, modified or not) and acts on one by its
+  pid: brings it to the front, saves its active document, stops it — refused while one of its
+  documents is modified or while it does not answer — or launches a worktree's debug build with
+  its channel on a free port of 7900–7949 (`SKRAFT_LAUNCHER` « Air · Instances »).
 
 ### Web: `window.skraft`
 
