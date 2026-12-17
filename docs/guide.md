@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [apps/guide/src/lib.rs, apps/guide/src/scenario.rs, apps/guide/src/app.rs, apps/guide/src/frame.rs, apps/guide/src/pages.rs, apps/guide/tests/guide/pages.rs, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/guide/src/segments.rs, apps/guide/tests/guide/translations.rs, .claude/skills/sk-translate-guide/SKILL.md, apps/guide-site/src/main.rs, scripts/build-web.sh, apps/skraft/src/app/command_run.rs, crates/i18n/src/lib.rs, apps/guide/src/main.rs, apps/guide/tests/guide/scenarios.rs, scripts/guide-shots.sh, apps/skraft/src/prefs.rs]
+code: [apps/guide/src/lib.rs, apps/guide/src/scenario.rs, apps/guide/src/app.rs, apps/guide/src/frame.rs, apps/guide/src/clip.rs, apps/guide/src/pages.rs, apps/guide/tests/guide/pages.rs, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/guide/src/segments.rs, apps/guide/tests/guide/translations.rs, .claude/skills/sk-translate-guide/SKILL.md, apps/guide-site/src/main.rs, scripts/build-web.sh, apps/skraft/src/app/command_run.rs, crates/i18n/src/lib.rs, apps/guide/src/main.rs, apps/guide/tests/guide/scenarios.rs, scripts/guide-shots.sh, apps/skraft/src/prefs.rs]
 ---
 
 # The user guide
@@ -72,6 +72,48 @@ launch's preferences, never the user's.
 **Why** a size of the guide's own, rendered again, and not the view's picture: the same image
 whatever the screen's density and the panels shown, twice what a page shows it at, light in
 the repository.
+
+## Clips
+
+A gesture a still image cannot show — a grip pulled, a preview following the pointer — is a
+**clip**: a step `clip` holding calls, a frame of the window's region `around` (`view` mostly)
+taken after each, played headless as calls only. A `glide` in it (`from`, `to`, `frames`) is
+that many hovers along the segment, a frame at each. The pointer, which the window's capture
+leaves out, is drawn where the clip's last pointer input put it (`view.project` from a world
+point, moved by its `offset_px`), the system's white arrow edged in black (`frame::framed`). What its button does is
+marked under it in the accent's colour: a click, a ring around its tip on the click's frame; a
+drag, a disc under it while the button is held. A click then a move and a drag look alike
+otherwise, and a tool tells them apart. Values typed (a call of `vcb` inputs only) are written
+beside it, `800 ↵`, in the measurements' field's look (Plex Mono, ↵ from the key symbols' font,
+`ab_glyph`): a frame of them being typed, held 0.8 s, before the call applies them, then the
+frames after until the pointer moves again — the field itself is out of the region filmed.
+
+`fit` (world points) cuts the region down to their box as the camera shows it, with a margin,
+the same for all the frames: the part filmed, not the empty view around it. `camera`
+(`view.camera`'s params) is the clip's own, closer to the gesture: the camera before it is read
+and set again after (its eye, target and projection), so that the scenario's next images stay
+as they were.
+
+The frames make one **animated PNG** (APNG) at `guide/images/<language>/<clip>.png`
+(`clip::encode`), shown by a page as any image, checked as a shot ([Checks](#checks)):
+
+- at 1 pixel per point, half the images' density;
+- one palette of 256 colours for all its frames (`imagequant`, pngquant's quantizer), each
+  frame mapped on it by the nearest colour, no dithering: a frame then differs from the one
+  before only where the view changed;
+- each frame only the rectangle that changed, a frame equal to the one before merged into it,
+  held longer; a frame held 1/12 s unless its step says `hold`, the last 1.5 s, then it loops;
+- 60 frames at most (the scenario is refused past it), 400 KB at most (`clip::BUDGET`:
+  `guide-shots.sh` writes it, then fails).
+
+Its first frame is what a reader that does not animate shows (an old viewer, a print): the
+gesture's start.
+
+**Why** APNG and not GIF nor video: every current browser and GitHub's Markdown show it as an
+image, with no player; a viewer that does not animate shows its first frame; its colours stay
+those of the view where GIF's would be dithered; a video is not an image of a page. **Why**
+one palette and the changed rectangles: a gesture changes a small part of the view, and the
+clips stay light in the repository.
 
 ## Interface images
 

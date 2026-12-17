@@ -24,12 +24,16 @@
     { "call": "tool.state", "language": "fr", "expect": { "/vcb/label": "Flèche" } },
     { "call": "tool.state", "language": "en", "expect": { "/vcb/label": "Bulge" } },
     { "call": "tool.input", "params": { "inputs": [{ "vcb": "30" }] } },
-    { "note": "The corner (400, 150) hovered: its fillet grip, 18 px inside, taken, its radius typed.",
-      "call": "tool.input", "params": { "inputs": [
-        { "hover": { "at": [400, 150, 0] } }, { "click": { "at": [400, 150, 0], "offset_px": [-14.47, 10.71] } } ] } },
-    { "call": "tool.state", "language": "fr", "expect": { "/vcb/label": "Congé" } },
-    { "call": "tool.state", "language": "en", "expect": { "/vcb/label": "Fillet" } },
-    { "call": "tool.input", "params": { "inputs": [{ "vcb": "40" }] } },
+    { "note": "The gesture filmed close on the corner (400, 150) (the part's axes are the world's): the corner hovered, its fillet grip, 18 px inside, taken, the fillet following the pointer, then its radius typed.",
+      "clip": "profile-06-fillet", "around": "view", "fit": [[310, 75, 0], [420, 170, 0]],
+      "camera": { "perspective": false, "eye": [365, 124.99, 1000], "target": [365, 125, 0], "height": 200 }, "steps": [
+        { "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [400, 150, 0] } }] }, "hold": 0.6 },
+        { "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [400, 150, 0], "offset_px": [-14.47, 10.71] } }] }, "hold": 0.5 },
+        { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [400, 150, 0], "offset_px": [-14.47, 10.71] } }] },
+          "expect": { "/tool": "profile" }, "hold": 0.6 },
+        { "glide": { "from": [396, 146, 0], "to": [393, 143, 0], "frames": 10 }, "hold": 0.5 },
+        { "call": "tool.input", "params": { "inputs": [{ "vcb": "40" }] } }
+      ] },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [200, 60, 0] } }] } },
     { "shot": "profile-02-edited", "around": "view" },

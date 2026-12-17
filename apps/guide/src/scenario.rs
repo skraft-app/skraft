@@ -18,7 +18,7 @@ pub struct Scenario {
     pub steps: Vec<Step>,
 }
 
-/// One step: a call of the protocol, or an image taken.
+/// One step: a call of the protocol, an image taken, or a clip filmed.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Step {
     /// `method` with `params`; then each JSON pointer of `expect` must give its value in the
@@ -32,6 +32,98 @@ pub enum Step {
     /// window — where to click. `pointer`: the view's image with the pointer left where the last
     /// input put it — a preview that follows it, a tool's hover —, else moved off the model.
     Shot { name: String, ui: Option<UiShot>, pointer: bool },
+    /// A clip, `guide/images/<language>/<name>.png` (an animated PNG, docs/guide.md#clips): its
+    /// calls played in order, a frame of the window's region `around` taken after each, the
+    /// pointer drawn where the last input put it; its last frame held `hold` seconds. `fit`:
+    /// world points, the region cut down to their box as the camera shows it, with a margin.
+    /// `camera`: `view.camera`'s params for the clip only, the camera before it set again after.
+    Clip { name: String, around: Vec<String>, fit: Vec<[f64; 3]>, camera: Option<Value>, frames: Vec<ClipFrame>, hold: f32 },
+}
+
+/// A call of a clip and the frame taken after it, held `hold` seconds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClipFrame {
+    pub method: String,
+    pub params: Value,
+    pub expect: Map<String, Value>,
+    pub hold: f32,
+}
+
+/// How long a clip's frame stays by default: 12 frames a second.
+pub const FRAME: f32 = 1.0 / 12.0;
+/// How long a clip's last frame stays by default: the result seen before the clip starts again.
+pub const END_HOLD: f32 = 1.5;
+/// The most frames a clip may have: the guide stays light.
+pub const MAX_FRAMES: usize = 60;
+
+/// Where the pointer is in a clip's frame: at a world point moved by pixels (`offset_px`: a grip
+/// drawn a set distance on screen from a point), or a pixel of the viewport.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Pointer {
+    At([f64; 3], [f64; 2]),
+    Px([f64; 2]),
+}
+
+/// What a clip's frame shows over the window: the pointer, what its button does, what is typed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Mark {
+    /// Where the pointer is drawn; not before the clip's first pointer input.
+    pub pointer: Option<Pointer>,
+    pub press: Press,
+    /// What was typed (`800 ↵`), written beside the pointer: the measurements' field is out of
+    /// the region filmed.
+    pub typed: Option<String>,
+}
+
+/// What the button does in a clip's frame, marked on the pointer: a click (a ring around its tip)
+/// is told apart from a drag (a disc under it, the button held).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Press {
+    #[default]
+    None,
+    Click,
+    Held,
+}
+
+impl Press {
+    /// What the last pointer input of a `tool.input` call's `params` does with the button.
+    fn last_of(params: &Value) -> Press {
+        let last = params["inputs"].as_array().and_then(|inputs| {
+            inputs.iter().rev().find_map(|input| {
+                let kind = input.as_object()?.keys().next()?;
+                matches!(kind.as_str(), "hover" | "click" | "double_click" | "drag").then(|| kind.clone())
+            })
+        });
+        match last.as_deref() {
+            Some("click" | "double_click") => Press::Click,
+            Some("drag") => Press::Held,
+            _ => Press::None,
+        }
+    }
+}
+
+impl Pointer {
+    /// Where the last pointer input of a `tool.input` call's `params` puts it.
+    fn last_of(params: &Value) -> Option<Pointer> {
+        let point = |p: &Value| {
+            let offset: [f64; 2] = p.get("offset_px").and_then(|o| serde_json::from_value(o.clone()).ok()).unwrap_or_default();
+            match (p.get("at"), p.get("px")) {
+                (Some(at), _) => serde_json::from_value(at.clone()).ok().map(|at| Pointer::At(at, offset)),
+                (None, Some(px)) => {
+                    serde_json::from_value::<[f64; 2]>(px.clone()).ok().map(|px| Pointer::Px([px[0] + offset[0], px[1] + offset[1]]))
+                }
+                _ => None,
+            }
+        };
+        params["inputs"].as_array()?.iter().rev().find_map(|input| {
+            let (kind, p) = input.as_object()?.iter().next()?;
+            match kind.as_str() {
+                "hover" | "click" | "double_click" => point(p),
+                "drag" => point(&p["to"]),
+                _ => None,
+            }
+        })
+    }
 }
 
 /// An image of the interface (docs/guide.md#interface-images): the window framed on a region,
@@ -48,7 +140,7 @@ pub struct UiShot {
     pub number: Vec<String>,
 }
 
-/// A step as written: one of `call` or `shot`.
+/// A step as written: one of `call`, `shot` or `clip`; in a clip, one of `call` or `glide`.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawStep {
@@ -68,9 +160,29 @@ struct RawStep {
     #[serde(default)]
     window: bool,
     language: Option<String>,
+    clip: Option<String>,
+    /// A clip's steps.
+    steps: Option<Vec<RawStep>>,
+    /// In a clip, the pointer moved from a world point to another, a frame at each of `frames`
+    /// hovers.
+    glide: Option<Glide>,
+    /// How long the frame after this step stays (s); a clip's: its last frame.
+    hold: Option<f32>,
+    /// A clip's region cut down to these world points' box.
+    fit: Option<Vec<[f64; 3]>>,
+    /// A clip's camera (`view.camera`'s params), the one before it set again after.
+    camera: Option<Value>,
     /// What the step is for, for whoever reads the file.
     #[allow(dead_code)]
     note: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Glide {
+    from: [f64; 3],
+    to: [f64; 3],
+    frames: u32,
 }
 
 /// A handle, or several.
@@ -111,6 +223,12 @@ impl Scenario {
             .into_iter()
             .enumerate()
             .map(|(i, s)| {
+                if s.clip.is_some() {
+                    return clip(s).map_err(|e| format!("step {}: {e}", i + 1));
+                }
+                if s.steps.is_some() || s.glide.is_some() || s.hold.is_some() || s.fit.is_some() || s.camera.is_some() {
+                    return Err(format!("step {}: steps, glide, hold and fit are a clip's", i + 1));
+                }
                 let ui_fields = s.around.is_some() || !s.mark.is_empty() || !s.number.is_empty();
                 match (s.call, s.shot) {
                     (Some(_), None) if ui_fields || s.pointer => Err(format!("step {}: around, mark, number, pointer are a shot's", i + 1)),
@@ -146,13 +264,83 @@ impl Scenario {
         Ok(Scenario { name: name.into(), summary: raw.summary, steps })
     }
 
-    /// The names of its images, in order.
+    /// The names of its images and clips, in order.
     pub fn shots(&self) -> impl Iterator<Item = &str> {
         self.steps.iter().filter_map(|s| match s {
-            Step::Shot { name, .. } => Some(name.as_str()),
+            Step::Shot { name, .. } | Step::Clip { name, .. } => Some(name.as_str()),
             Step::Call { .. } => None,
         })
     }
+}
+
+/// A clip as written: its name, `around` (the region filmed), its `steps` (calls, glides), maybe
+/// its last frame's `hold`.
+fn clip(s: RawStep) -> Result<Step, String> {
+    let name = s.clip.unwrap_or_default();
+    if !is_shot_name(&name) {
+        return Err(format!("clip {name:?}: lowercase letters, digits and - only"));
+    }
+    if s.call.is_some() || s.shot.is_some() || s.glide.is_some() {
+        return Err("a clip is no call, shot nor glide".into());
+    }
+    if s.window
+        || s.language.is_some()
+        || s.pointer
+        || !s.mark.is_empty()
+        || !s.number.is_empty()
+        || !s.params.is_null()
+        || !s.expect.is_empty()
+    {
+        return Err("a clip takes around, steps and hold only".into());
+    }
+    let around = s.around.map(OneOrMany::list).unwrap_or_default();
+    if around.is_empty() {
+        return Err("a clip needs around: the region it films".into());
+    }
+    let mut frames = Vec::new();
+    for (k, step) in s.steps.unwrap_or_default().into_iter().enumerate() {
+        let at = |e: &str| format!("its step {}: {e}", k + 1);
+        let bad = step.shot.is_some()
+            || step.clip.is_some()
+            || step.fit.is_some()
+            || step.camera.is_some()
+            || step.steps.is_some()
+            || step.around.is_some()
+            || step.window
+            || step.language.is_some()
+            || step.pointer
+            || !step.mark.is_empty()
+            || !step.number.is_empty();
+        if bad {
+            return Err(at("a clip's step is a call or a glide, played everywhere"));
+        }
+        let hold = step.hold.unwrap_or(FRAME);
+        if !(hold > 0.0 && hold <= 10.0) {
+            return Err(at("hold: more than 0 and at most 10 s"));
+        }
+        match (step.call, step.glide) {
+            (Some(method), None) => frames.push(ClipFrame { method, params: step.params, expect: step.expect, hold }),
+            (None, Some(g)) if step.params.is_null() && step.expect.is_empty() && g.frames > 0 => {
+                for f in 1..=g.frames {
+                    let t = f64::from(f) / f64::from(g.frames);
+                    let p: Vec<f64> = (0..3).map(|c| g.from[c] + (g.to[c] - g.from[c]) * t).collect();
+                    let params = serde_json::json!({ "inputs": [{ "hover": { "at": p } }] });
+                    frames.push(ClipFrame { method: "tool.input".into(), params, expect: Map::new(), hold: FRAME });
+                }
+                frames.last_mut().expect("a frame at least").hold = hold;
+            }
+            (None, Some(_)) => return Err(at("a glide takes frames, more than 0, and no params nor expect")),
+            _ => return Err(at("one of call or glide")),
+        }
+    }
+    if frames.is_empty() || frames.len() > MAX_FRAMES {
+        return Err(format!("a clip has 1 to {MAX_FRAMES} frames, not {}", frames.len()));
+    }
+    let hold = s.hold.unwrap_or(END_HOLD);
+    if !(hold > 0.0 && hold <= 10.0) {
+        return Err("hold: more than 0 and at most 10 s".into());
+    }
+    Ok(Step::Clip { name, around, fit: s.fit.unwrap_or_default(), camera: s.camera, frames, hold })
 }
 
 fn is_shot_name(name: &str) -> bool {
@@ -165,6 +353,16 @@ pub trait Target {
     /// Takes the image `name`: the view as it is, or with `ui` the window's region; `pointer`:
     /// the pointer left where it is.
     fn shot(&mut self, name: &str, ui: Option<&UiShot>, pointer: bool) -> Result<(), String>;
+    /// Takes a clip's frame: the window's region `around`, cut down to the box of `fit` (world
+    /// points) when given, `mark` drawn over it, held `hold` seconds.
+    fn frame(&mut self, _around: &[String], _fit: &[[f64; 3]], _mark: &Mark, _hold: f32) -> Result<(), String> {
+        Ok(())
+    }
+    /// Writes the clip `name` of the frames taken since the last one, its last frame held `hold`
+    /// seconds.
+    fn clip(&mut self, _name: &str, _hold: f32) -> Result<(), String> {
+        Ok(())
+    }
     /// Whether it is the app's window: the steps marked `window` are played only there.
     fn windowed(&self) -> bool {
         false
@@ -184,6 +382,14 @@ impl<T: Target + ?Sized> Target for &mut T {
         (**self).shot(name, ui, pointer)
     }
 
+    fn frame(&mut self, around: &[String], fit: &[[f64; 3]], mark: &Mark, hold: f32) -> Result<(), String> {
+        (**self).frame(around, fit, mark, hold)
+    }
+
+    fn clip(&mut self, name: &str, hold: f32) -> Result<(), String> {
+        (**self).clip(name, hold)
+    }
+
     fn windowed(&self) -> bool {
         (**self).windowed()
     }
@@ -200,25 +406,95 @@ pub fn play(scenario: &Scenario, target: &mut dyn Target) -> Result<(), String> 
         match step {
             Step::Call { window: true, .. } if !target.windowed() => {}
             Step::Call { language: Some(l), .. } if l != target.language() => {}
-            Step::Call { method, params, expect, .. } => {
-                let call = Call::new(method.clone(), params.clone()).from_client(Some("guide".into()));
-                let answer = match target.call(&call) {
-                    Ok(Answer::Json(v)) => v,
-                    Ok(Answer::Png(_)) => Value::Null,
-                    Err(e) => return Err(at(format!("{method}: {}", e.message()))),
-                };
-                for (pointer, want) in expect {
-                    // `null` expected: the value null or not there at all (an empty list left out).
-                    let got = match answer.pointer(pointer) {
-                        None if want.is_null() => continue,
-                        got => got.ok_or_else(|| at(format!("{method}: no {pointer:?} in {answer}")))?,
-                    };
-                    if !matches(got, want) {
-                        return Err(at(format!("{method}: {pointer} is {got}, expected {want}")));
+            Step::Call { method, params, expect, .. } => run(target, method, params, expect).map_err(at)?,
+            Step::Shot { name, ui, pointer } => target.shot(name, ui.as_ref(), *pointer).map_err(at)?,
+            Step::Clip { name, around, fit, camera, frames, hold } => {
+                // The clip's camera; the one before it kept, to be set again after.
+                let before = match camera {
+                    Some(params) => {
+                        let before = camera_params(target).map_err(at)?;
+                        run(target, "view.camera", params, &Map::new()).map_err(at)?;
+                        Some(before)
                     }
+                    None => None,
+                };
+                let mut mark = Mark::default();
+                for (k, f) in frames.iter().enumerate() {
+                    let at = |e: String| at(format!("frame {}: {e}", k + 1));
+                    let input = f.method == "tool.input";
+                    let typed = if input { typed(&f.params) } else { None };
+                    // Values typed: a frame of them being typed, before Enter applies them.
+                    if let Some(text) = &typed {
+                        mark.press = Press::None;
+                        mark.typed = Some(format!("{text} ↵"));
+                        target.frame(around, fit, &mark, TYPING).map_err(at)?;
+                    }
+                    run(target, &f.method, &f.params, &f.expect).map_err(at)?;
+                    if input {
+                        mark.pointer = Pointer::last_of(&f.params).or(mark.pointer.take());
+                        mark.press = Press::last_of(&f.params);
+                        if typed.is_none() {
+                            mark.typed = None;
+                        }
+                    }
+                    target.frame(around, fit, &mark, f.hold).map_err(at)?;
+                }
+                target.clip(name, *hold).map_err(at)?;
+                if let Some(before) = before {
+                    run(target, "view.camera", &before, &Map::new()).map_err(at)?;
                 }
             }
-            Step::Shot { name, ui, pointer } => target.shot(name, ui.as_ref(), *pointer).map_err(at)?,
+        }
+    }
+    Ok(())
+}
+
+/// The camera of `target` as `view.camera`'s params that set it again: its eye, target and
+/// projection.
+fn camera_params(target: &mut dyn Target) -> Result<Value, String> {
+    let call = Call::new("view.camera", Value::Null).from_client(Some("guide".into()));
+    let camera = match target.call(&call) {
+        Ok(Answer::Json(v)) => v,
+        Ok(Answer::Png(_)) => return Err("view.camera: an image, not JSON".into()),
+        Err(e) => return Err(format!("view.camera: {}", e.message())),
+    };
+    let projection = &camera["projection"];
+    let mut params = serde_json::json!({ "eye": camera["eye"], "target": camera["target"], "perspective": projection["perspective"] });
+    for key in ["height", "fov_deg"] {
+        if let Some(v) = projection.get(key) {
+            params[key] = v.clone();
+        }
+    }
+    Ok(params)
+}
+
+/// How long a clip shows values being typed before Enter applies them (s).
+pub const TYPING: f32 = 0.8;
+
+/// What a `tool.input` call's `params` type, when they only type values (`vcb`): their texts,
+/// `;` between them as in the measurements' field.
+fn typed(params: &Value) -> Option<String> {
+    let inputs = params["inputs"].as_array()?;
+    let texts: Option<Vec<&str>> = inputs.iter().map(|i| i.get("vcb")?.as_str()).collect();
+    texts.filter(|t| !t.is_empty()).map(|t| t.join(";"))
+}
+
+/// Calls `method` with `params` on `target`, then checks `expect` in its answer.
+fn run(target: &mut dyn Target, method: &str, params: &Value, expect: &Map<String, Value>) -> Result<(), String> {
+    let call = Call::new(method.to_string(), params.clone()).from_client(Some("guide".into()));
+    let answer = match target.call(&call) {
+        Ok(Answer::Json(v)) => v,
+        Ok(Answer::Png(_)) => Value::Null,
+        Err(e) => return Err(format!("{method}: {}", e.message())),
+    };
+    for (pointer, want) in expect {
+        // `null` expected: the value null or not there at all (an empty list left out).
+        let got = match answer.pointer(pointer) {
+            None if want.is_null() => continue,
+            got => got.ok_or_else(|| format!("{method}: no {pointer:?} in {answer}"))?,
+        };
+        if !matches(got, want) {
+            return Err(format!("{method}: {pointer} is {got}, expected {want}"));
         }
     }
     Ok(())
@@ -305,6 +581,43 @@ mod tests {
             r#"{ "summary": "s", "steps": [ { "call": "app.wait", "typo": 1 } ] }"#,
             r#"{ "summary": "s", "steps": [ { "shot": "a", "mark": ["ribbon:tool.cuboid"] } ] }"#,
             r#"{ "summary": "s", "steps": [ { "call": "app.wait", "around": "ribbon" } ] }"#,
+        ] {
+            assert!(Scenario::parse("t", bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_clip_is_read_with_its_glides() {
+        let s = Scenario::parse(
+            "t",
+            r#"{ "summary": "s", "steps": [ { "clip": "t-03", "around": "view", "hold": 2, "steps": [
+                { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 0, 0] } }] }, "hold": 0.5 },
+                { "glide": { "from": [0, 0, 0], "to": [30, 0, 0], "frames": 3 }, "hold": 1 } ] } ] }"#,
+        )
+        .unwrap();
+        assert_eq!(s.shots().collect::<Vec<_>>(), ["t-03"]);
+        let Step::Clip { around, frames, hold, .. } = &s.steps[0] else { panic!("{:?}", s.steps[0]) };
+        assert_eq!((around.as_slice(), *hold), (["view".to_string()].as_slice(), 2.0));
+        assert_eq!(frames.iter().map(|f| f.hold).collect::<Vec<_>>(), [0.5, FRAME, FRAME, 1.0]);
+        assert_eq!(frames[2].params["inputs"][0]["hover"]["at"], json!([20.0, 0.0, 0.0]));
+        assert_eq!(Pointer::last_of(&frames[0].params), Some(Pointer::At([0.0, 0.0, 0.0], [0.0, 0.0])));
+        let grip = json!({ "inputs": [{ "click": { "at": [1, 2, 3], "offset_px": [-4, 5] } }] });
+        assert_eq!(Pointer::last_of(&grip), Some(Pointer::At([1.0, 2.0, 3.0], [-4.0, 5.0])));
+        assert_eq!(Press::last_of(&frames[0].params), Press::Click);
+        assert_eq!(Press::last_of(&frames[1].params), Press::None);
+        assert_eq!(typed(&json!({ "inputs": [{ "vcb": "800" }] })).as_deref(), Some("800"));
+        assert_eq!(typed(&json!({ "inputs": [{ "vcb": "8" }, { "click": { "px": [0, 0] } }] })), None);
+        assert_eq!(
+            Press::last_of(&json!({ "inputs": [{ "drag": { "from": { "px": [0, 0] }, "to": { "px": [9, 9] } } }, { "vcb": "8" }] })),
+            Press::Held
+        );
+        for bad in [
+            r#"{ "summary": "s", "steps": [ { "clip": "a", "steps": [ { "call": "app.wait" } ] } ] }"#,
+            r#"{ "summary": "s", "steps": [ { "clip": "a", "around": "view", "steps": [] } ] }"#,
+            r#"{ "summary": "s", "steps": [ { "clip": "a", "around": "view", "steps": [ { "shot": "b" } ] } ] }"#,
+            r#"{ "summary": "s", "steps": [ { "clip": "a", "around": "view", "steps": [ { "call": "app.wait", "window": true } ] } ] }"#,
+            r#"{ "summary": "s", "steps": [ { "clip": "a", "around": "view", "steps": [ { "glide": { "from": [0,0,0], "to": [1,0,0], "frames": 0 } } ] } ] }"#,
+            r#"{ "summary": "s", "steps": [ { "call": "app.wait", "hold": 1 } ] }"#,
         ] {
             assert!(Scenario::parse("t", bad).is_err(), "{bad}");
         }

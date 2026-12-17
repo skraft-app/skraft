@@ -69,6 +69,11 @@ blake3 = "1"
 base64 = "0.23"
 # Decoding the textures' images for the viewport (PNG, JPEG; in Rust, the web too).
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+# The guide's clips: an animated PNG, one palette for its frames (apps/guide/src/clip.rs).
+png = "0.18"
+imagequant = { version = "4.4", default-features = false }
+# The guide's clips: what is typed, written over the frame (apps/guide/src/frame.rs).
+ab_glyph = "0.2"
 thiserror = "2"
 # The texts of the app, from /locales (crates/i18n).
 rust-i18n = "4"

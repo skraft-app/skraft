@@ -22,8 +22,11 @@ Ici, une traverse de 600 percée d'un trou près de chaque bout.
 
    ![La poignée rouge du bout droit, sous le pointeur, et le plan de coupe](../images/fr/stretch-03-grips.png)
 
-3. Cliquer la poignée rouge du bout à tirer, ici celui de droite : la longueur suit l'axe
-   rouge, le bout opposé reste en place.
+3. Cliquer la poignée rouge du bout à tirer, ici celui de droite, puis déplacer le pointeur :
+   la longueur suit l'axe rouge, le bout opposé reste en place, et la pièce étirée s'affiche en
+   traits avec sa longueur.
+
+   ![Le geste : la poignée cliquée, le bout qui suit le pointeur, puis 800 tapé](../images/fr/stretch-09-drag.png)
 4. Taper la nouvelle longueur : `800`, puis Entrée. Avec la « Mesure » « Hors-tout », c'est la
    longueur totale ; avec « Décalage », ce dont la pièce s'allonge.
 

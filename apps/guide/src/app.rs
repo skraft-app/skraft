@@ -8,8 +8,14 @@ use std::time::Duration;
 use serde_json::{Value, json};
 use skraft_control::{Answer, Call, Outcome};
 
-use crate::frame::{Rect, frame};
-use crate::{Target, UiShot};
+use crate::clip::{BUDGET, Frame, encode};
+use crate::frame::{Rect, framed};
+use crate::{Mark, Pointer, Target, UiShot};
+
+/// A clip's density, pixels per point: half the images', the clips staying light.
+const CLIP_DENSITY: f32 = 1.0;
+/// Room around a clip's `fit` (points): [`frame`]'s margin, the grips drawn past the box.
+const FIT_MARGIN: f32 = 10.0;
 
 /// The guide's images' size in pixels: whatever the screen and the window, the same images;
 /// twice what a page shows them at, sharp on a dense screen.
@@ -23,6 +29,10 @@ pub struct App {
     out: PathBuf,
     /// The app's interface language, the images'.
     language: String,
+    /// The frames of the clip being filmed.
+    frames: Vec<Frame>,
+    /// Its region cut down to its `fit` (the window's points), the same for all its frames.
+    fit: Option<Rect>,
 }
 
 impl App {
@@ -31,7 +41,7 @@ impl App {
     pub fn connect(port: u16, language: &str, out: PathBuf) -> Result<App, String> {
         let dir = skraft_control::server::default_dir().unwrap_or_default();
         let (port, token) = skraft_control::server::discover(&dir, Some(port))?;
-        let app = App { port, token, out, language: language.to_string() };
+        let app = App { port, token, out, language: language.to_string(), frames: Vec::new(), fit: None };
         app.json("app.ping", Value::Null)?;
         Ok(app)
     }
@@ -44,8 +54,9 @@ impl App {
         }
     }
 
-    /// The image `ui` asks for: the window framed on its region ([`frame`]).
-    fn ui_image(&self, ui: &UiShot) -> Result<Vec<u8>, String> {
+    /// The image `ui` asks for: the window framed on its region ([`framed`]), at `density`, the
+    /// pointer drawn at `pointer`, the handle `fit` standing for the rect `fit`.
+    fn ui_image(&self, ui: &UiShot, density: f32, mark: Option<&Mark>, fit: Option<Rect>) -> Result<image::RgbaImage, String> {
         // The handles of the last whole frame, then the window as it is drawn.
         let listed = self.json("ui.handles", json!({}))?;
         let ppp = listed["pixels_per_point"].as_f64().unwrap_or(1.0) as f32;
@@ -66,16 +77,56 @@ impl App {
             }
             false => None,
         };
+        // The pointer in the window's points: the viewport's pixel, from its top left corner.
+        let cursor = match mark.and_then(|m| m.pointer.as_ref().map(|p| (p, m))) {
+            None => None,
+            Some((p, mark)) => {
+                let viewport = handles.iter().find(|h| h["name"] == "viewport").ok_or("no viewport drawn")?;
+                let origin = [viewport["min"][0].as_f64().unwrap_or(0.0), viewport["min"][1].as_f64().unwrap_or(0.0)];
+                let px = match p {
+                    Pointer::Px(px) => Some(*px),
+                    Pointer::At(at, offset) => {
+                        let projected = self.json("view.project", json!({ "points": [at] }))?;
+                        serde_json::from_value::<[f64; 2]>(projected["points"][0]["px"].clone())
+                            .ok()
+                            .map(|px| [px[0] + offset[0], px[1] + offset[1]])
+                    }
+                };
+                px.map(|px| crate::frame::Cursor {
+                    at: [(px[0] + origin[0]) as f32, (px[1] + origin[1]) as f32],
+                    press: mark.press,
+                    typed: mark.typed.clone(),
+                })
+            }
+        };
         let window = self.png("ui.screenshot", Value::Null)?;
         let find = |name: &str| {
             if name == "view" {
                 return view;
             }
+            if name == "fit" {
+                return fit;
+            }
             let h = handles.iter().find(|h| h["name"] == name)?;
             let at = |k: &str, i: usize| h[k][i].as_f64().map(|v| v as f32);
             Some(Rect { min: [at("min", 0)?, at("min", 1)?], max: [at("max", 0)?, at("max", 1)?] })
         };
-        frame(&window, ppp, ui, find)
+        framed(&window, ppp, ui, find, density, cursor)
+    }
+
+    /// [`Self::ui_image`], tried again 2 s at most while a handle is not drawn: a region being laid
+    /// out again (the ribbon after a change of tool) may lack it for a frame or two.
+    fn ui_image_retried(&self, ui: &UiShot, density: f32, mark: Option<&Mark>, fit: Option<Rect>) -> Result<image::RgbaImage, String> {
+        let mut tries = 0;
+        loop {
+            match self.ui_image(ui, density, mark, fit) {
+                Err(e) if e.starts_with("no handle") && tries < 10 => {
+                    tries += 1;
+                    std::thread::sleep(Duration::from_millis(200));
+                }
+                done => return done,
+            }
+        }
     }
 
     fn json(&self, method: &str, params: Value) -> Result<Value, String> {
@@ -84,6 +135,39 @@ impl App {
             Ok(Answer::Png(_)) => Err(format!("{method}: an image, not JSON")),
             Err(e) => Err(format!("{method}: {}", e.message())),
         }
+    }
+
+    /// The window's rect (points) of the box of `points` as the camera shows it, its eight
+    /// corners projected, kept inside the view's free part; [`frame`]'s margin then goes around.
+    fn fit_rect(&self, points: &[[f64; 3]]) -> Result<Rect, String> {
+        let (lo, hi) = points.iter().fold(([f64::MAX; 3], [f64::MIN; 3]), |(lo, hi), p| {
+            (std::array::from_fn(|i| lo[i].min(p[i])), std::array::from_fn(|i| hi[i].max(p[i])))
+        });
+        let corners: Vec<[f64; 3]> = (0..8)
+            .map(|k| {
+                [if k & 1 == 0 { lo[0] } else { hi[0] }, if k & 2 == 0 { lo[1] } else { hi[1] }, if k & 4 == 0 { lo[2] } else { hi[2] }]
+            })
+            .collect();
+        let projected = self.json("view.project", json!({ "points": corners }))?;
+        let listed = self.json("ui.handles", json!({ "prefix": "viewport" }))?;
+        let viewport = listed["handles"].as_array().and_then(|h| h.iter().find(|h| h["name"] == "viewport")).ok_or("no viewport drawn")?;
+        let origin = [viewport["min"][0].as_f64().unwrap_or(0.0), viewport["min"][1].as_f64().unwrap_or(0.0)];
+        let free = &self.json("view.camera", Value::Null)?["free_area"];
+        let (mut min, mut max) = ([f64::MAX; 2], [f64::MIN; 2]);
+        for p in projected["points"].as_array().ok_or("view.project: no points")? {
+            let px: [f64; 2] = serde_json::from_value(p["px"].clone()).map_err(|_| "fit: a point behind the eye")?;
+            for i in 0..2 {
+                min[i] = min[i].min(px[i]);
+                max[i] = max[i].max(px[i]);
+            }
+        }
+        let at = |k: &str, i: usize| free[k][i].as_f64().ok_or("no free area");
+        let (fmin, fmax) = ([at("min", 0)?, at("min", 1)?], [at("max", 0)?, at("max", 1)?]);
+        // Inside the free part, the margin included.
+        let m = f64::from(FIT_MARGIN);
+        let rect = |i: usize| ((min[i] - m).max(fmin[i]) + m + origin[i], (max[i] + m).min(fmax[i]) - m + origin[i]);
+        let (x, y) = (rect(0), rect(1));
+        Ok(Rect { min: [x.0 as f32, y.0 as f32], max: [x.1 as f32, y.1 as f32] })
     }
 
     /// A new document, the only one open, in the modelling workspace: where a scenario starts.
@@ -152,23 +236,48 @@ impl Target for App {
                 }
                 self.png("app.screenshot", json!({ "size": SHOT_SIZE }))?
             }
-            // A region being laid out again (the ribbon after a change of tool) may lack a handle
-            // for a frame or two: tried again, 2 s at most.
             Some(ui) => {
-                let mut tries = 0;
-                loop {
-                    match self.ui_image(ui) {
-                        Err(e) if e.starts_with("no handle") && tries < 10 => {
-                            tries += 1;
-                            std::thread::sleep(Duration::from_millis(200));
-                        }
-                        done => break done?,
-                    }
-                }
+                let image = self.ui_image_retried(ui, crate::frame::DENSITY, None, None)?;
+                let mut bytes = Vec::new();
+                image.write_to(&mut std::io::Cursor::new(&mut bytes), image::ImageFormat::Png).map_err(|e| e.to_string())?;
+                bytes
             }
         };
         std::fs::create_dir_all(&self.out).map_err(|e| format!("{}: {e}", self.out.display()))?;
         let path = self.out.join(format!("{name}.png"));
         std::fs::write(&path, png).map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    fn frame(&mut self, around: &[String], fit: &[[f64; 3]], mark: &Mark, hold: f32) -> Result<(), String> {
+        self.json("app.wait", json!({ "idle": true }))?;
+        // The view drawn again with the last input: a few frames.
+        std::thread::sleep(Duration::from_millis(150));
+        if !fit.is_empty() && self.fit.is_none() {
+            self.fit = Some(self.fit_rect(fit)?);
+        }
+        let mut ui = UiShot { around: around.to_vec(), mark: Vec::new(), number: Vec::new() };
+        if self.fit.is_some() {
+            ui.around = vec!["fit".into()];
+        }
+        let image = self.ui_image_retried(&ui, CLIP_DENSITY, Some(mark), self.fit)?;
+        self.frames.push(Frame { image, hold });
+        Ok(())
+    }
+
+    fn clip(&mut self, name: &str, hold: f32) -> Result<(), String> {
+        let mut frames = std::mem::take(&mut self.frames);
+        self.fit = None;
+        if let Some(last) = frames.last_mut() {
+            last.hold = hold;
+        }
+        let apng = encode(&frames)?;
+        std::fs::create_dir_all(&self.out).map_err(|e| format!("{}: {e}", self.out.display()))?;
+        let path = self.out.join(format!("{name}.png"));
+        std::fs::write(&path, &apng).map_err(|e| format!("{}: {e}", path.display()))?;
+        // Written, to be looked at, but refused past the budget.
+        if apng.len() > BUDGET {
+            return Err(format!("clip {name}: {} KB, more than {} KB: fewer frames or a smaller region", apng.len() / 1024, BUDGET / 1024));
+        }
+        Ok(())
     }
 }

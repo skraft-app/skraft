@@ -23,8 +23,15 @@
     { "shot": "stretch-03-grips", "around": "view" },
     { "shot": "stretch-05-options", "around": "tool_card",
       "number": ["option:pick_scope:context", "option:pick_scope:parts", "option:measure:overall", "option:measure:offset", "option:axes:active", "option:axes:context", "option:axes:entity", "option:centered"] },
-    { "note": "The grip at its right end, then its overall length typed: 800.",
-      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [600, 40, 10] } }, { "vcb": "800" }, { "tool": "select" }] } },
+    { "note": "The gesture filmed closer, cut down to the rail stretched: the pointer on the grip of its right end, the grip clicked, the end following the pointer along red, then its overall length typed: 800.",
+      "clip": "stretch-09-drag", "around": "view", "fit": [[-20, -20, 0], [830, 100, 30]],
+      "camera": { "perspective": true, "eye": [615, -1085, 887], "target": [300, 40, 10] }, "steps": [
+        { "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [600, 40, 10] } }] }, "hold": 0.8 },
+        { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [600, 40, 10] } }] }, "hold": 0.6 },
+        { "glide": { "from": [600, 40, 10], "to": [780, 40, 10], "frames": 14 }, "hold": 0.6 },
+        { "call": "tool.input", "params": { "inputs": [{ "vcb": "800" }] } }
+      ] },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "800 long, each hole still 50 from its end.",
       "call": "model.geometry", "expect": { "/parts/0/dims": [800, 80, 20], "/parts/0/bodies/1/placement/translation": [50, 40, 0], "/parts/0/bodies/2/placement/translation": [750, 40, 0] } },
