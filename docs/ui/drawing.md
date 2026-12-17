@@ -441,8 +441,9 @@ In a workspace of sheets the library is shown at first, under the navigator.
 
 - **What it lists**: every composition, by name in natural order, as tiles or rows (the toggle and
   its preference are the components card's), with a search. Its picture is **its outline**
-  (`sheet::Sketch`: lines, rectangles, view frames, a bar per line of text), made again when the
-  document changes. **« ×n »**: how many times it shows on the sheets, one inside another counted
+  (`sheet::Sketch`: lines, rectangles, view frames, a bar per line of text, of what
+  `Drawing::placed_in` finds in it not hidden, as a sheet's walk), made again when the document
+  changes. **« ×n »**: how many times it shows on the sheets, one inside another counted
   per occurrence of it (`Drawing::counts_on_sheets`).
 - **« Inutilisées »**, apart: those on no sheet, even if another unused one places them.
   « Purger » deletes them (`PurgeCompositions`).

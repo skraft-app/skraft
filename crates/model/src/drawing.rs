@@ -644,6 +644,17 @@ impl Drawing {
         out
     }
 
+    /// What composition `id` holds, bottom first, through its occurrences, as [`Self::placed`]:
+    /// each with what takes it to the composition's axes; `projection` how its projected views
+    /// are drawn (their presentation's, which a composition has not).
+    pub fn placed_in(&self, id: Id, projection: Projection) -> Vec<Placed<'_>> {
+        let mut out = Vec::new();
+        let Some(c) = self.composition(id) else { return out };
+        let start = Walk { path: Vec::new(), transform: DAffine2::IDENTITY, hidden: false, locked: false, paper: None, projection };
+        self.walk(&c.elements, &start, &mut out);
+        out
+    }
+
     /// What the occurrences `path`, from sheet `sheet` down, open: the container the last one
     /// places and what takes its axes to the sheet's; none when the path does not lead there.
     pub fn opened(&self, sheet: Id, path: &[Id]) -> Option<(Container, DAffine2)> {
@@ -683,7 +694,7 @@ impl Drawing {
     }
 }
 
-/// How deep occurrences may nest in [`Drawing::placed`].
+/// How deep occurrences may nest in [`Drawing::placed`] and [`Drawing::placed_in`].
 const MAX_NESTING: usize = 64;
 
 /// Where [`Drawing::walk`] is.

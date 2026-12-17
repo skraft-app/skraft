@@ -213,45 +213,36 @@ impl Sketch {
 
 /// The outline of composition `id`, what is hidden left out; none when it shows nothing.
 pub fn sketch_of(e: &Editor, id: Id, projection: Projection) -> Option<Sketch> {
-    fn walk(e: &Editor, list: &[skraft_model::Element], to: DAffine2, projection: Projection, depth: usize, s: &mut Sketch) {
-        let d = e.document().drawing();
-        for el in list.iter().filter(|el| !el.hidden) {
-            if let Some(i) = el.kind.occurrence() {
-                if let Some(c) = d.composition(i.composition).filter(|_| depth < 32) {
-                    walk(e, &c.elements, to * i.place.transform(None), projection, depth + 1, s);
+    let d = e.document().drawing();
+    let mut s = Sketch { segments: Vec::new(), lo: DVec2::INFINITY, hi: DVec2::NEG_INFINITY };
+    for p in d.placed_in(id, projection).iter().filter(|p| !p.hidden) {
+        let (el, to) = (p.element, p.transform);
+        let Some((lo, hi)) = element_box(e, el, projection) else { continue };
+        let corners = [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| to.transform_point2(q));
+        for q in corners {
+            (s.lo, s.hi) = (s.lo.min(q), s.hi.max(q));
+        }
+        match &el.kind {
+            ElementKind::Line { from, to: end } => s.segments.push((to.transform_point2(*from), to.transform_point2(*end))),
+            ElementKind::Text { at, text, size } => {
+                for (k, line) in text.lines().enumerate() {
+                    let y = at.y + size * (0.5 + 1.25 * (text.lines().count() - 1 - k) as f64);
+                    let width = line.chars().count() as f64 * size * 0.55;
+                    s.segments.push((to.transform_point2(DVec2::new(at.x, y)), to.transform_point2(DVec2::new(at.x + width, y))));
                 }
-                continue;
             }
-            let Some((lo, hi)) = element_box(e, el, projection) else { continue };
-            let corners = [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| to.transform_point2(q));
-            for q in corners {
-                (s.lo, s.hi) = (s.lo.min(q), s.hi.max(q));
+            ElementKind::Circle { center, radius } => {
+                const SIDES: usize = 32;
+                let on = |k: usize| {
+                    let a = k as f64 / SIDES as f64 * std::f64::consts::TAU;
+                    to.transform_point2(*center + DVec2::from_angle(a) * *radius)
+                };
+                s.segments.extend((0..SIDES).map(|k| (on(k), on(k + 1))));
             }
-            match &el.kind {
-                ElementKind::Line { from, to: end } => s.segments.push((to.transform_point2(*from), to.transform_point2(*end))),
-                ElementKind::Text { at, text, size } => {
-                    for (k, line) in text.lines().enumerate() {
-                        let y = at.y + size * (0.5 + 1.25 * (text.lines().count() - 1 - k) as f64);
-                        let width = line.chars().count() as f64 * size * 0.55;
-                        s.segments.push((to.transform_point2(DVec2::new(at.x, y)), to.transform_point2(DVec2::new(at.x + width, y))));
-                    }
-                }
-                ElementKind::Circle { center, radius } => {
-                    const SIDES: usize = 32;
-                    let on = |k: usize| {
-                        let a = k as f64 / SIDES as f64 * std::f64::consts::TAU;
-                        to.transform_point2(*center + DVec2::from_angle(a) * *radius)
-                    };
-                    s.segments.extend((0..SIDES).map(|k| (on(k), on(k + 1))));
-                }
-                ElementKind::Dimension(_) => {}
-                _ => s.segments.extend((0..4).map(|k| (corners[k], corners[(k + 1) % 4]))),
-            }
+            ElementKind::Dimension(_) => {}
+            _ => s.segments.extend((0..4).map(|k| (corners[k], corners[(k + 1) % 4]))),
         }
     }
-    let c = e.document().drawing().composition(id)?;
-    let mut s = Sketch { segments: Vec::new(), lo: DVec2::INFINITY, hi: DVec2::NEG_INFINITY };
-    walk(e, &c.elements, DAffine2::IDENTITY, projection, 0, &mut s);
     (s.lo.x <= s.hi.x).then_some(s)
 }
 
