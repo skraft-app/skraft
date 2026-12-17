@@ -400,15 +400,7 @@ impl Document {
                 let part = self.insert_component(&t!("default_name.part"), false, ComponentKind::Part(part));
                 let id = self.fresh_id();
                 let transform = *placement * DAffine3::from_translation(at);
-                self.module_mut(*context)?.occurrences_mut().push(Occurrence {
-                    key: None,
-                    id,
-                    name: String::new(),
-                    component: part,
-                    transform,
-                    hidden: false,
-                    props: Props::default(),
-                });
+                self.module_mut(*context)?.occurrences_mut().push(Occurrence::new(id, part, transform));
                 Ok(Outcome { created: vec![id], ..Outcome::default() })
             }
             Operation::DrawPrimitive { context, primitive, placement, material } => {
@@ -616,15 +608,7 @@ impl Document {
                     return Err(Error::Cycle);
                 }
                 let id = self.fresh_id();
-                self.module_mut(*context)?.occurrences_mut().push(Occurrence {
-                    key: None,
-                    id,
-                    name: String::new(),
-                    component: *component,
-                    transform: *transform,
-                    hidden: false,
-                    props: Props::default(),
-                });
+                self.module_mut(*context)?.occurrences_mut().push(Occurrence::new(id, *component, *transform));
                 Ok(Outcome { created: vec![id], ..Outcome::default() })
             }
             Operation::ReplaceOccurrences { context, entities, component } => {

@@ -100,28 +100,12 @@ impl Document {
                 );
                 report.parts += 1;
                 let id = doc.fresh_id();
-                occurrences.push(Occurrence {
-                    key: None,
-                    id,
-                    name: String::new(),
-                    component: part,
-                    transform: DAffine3::IDENTITY,
-                    hidden: false,
-                    props: Default::default(),
-                });
+                occurrences.push(Occurrence::new(id, part, DAffine3::IDENTITY));
             }
             for c in &p.children {
                 if let Some(Some(component)) = component_of.get(c.product) {
                     let id = doc.fresh_id();
-                    occurrences.push(Occurrence {
-                        key: None,
-                        id,
-                        name: c.name.clone(),
-                        component: *component,
-                        transform: c.transform,
-                        hidden: false,
-                        props: Default::default(),
-                    });
+                    occurrences.push(Occurrence { name: c.name.clone(), ..Occurrence::new(id, *component, c.transform) });
                 }
             }
             if occurrences.is_empty() {
@@ -142,15 +126,7 @@ impl Document {
         for r in &step.roots {
             if let Some(Some(component)) = component_of.get(r.product) {
                 let id = doc.fresh_id();
-                top.push(Occurrence {
-                    key: None,
-                    id,
-                    name: r.name.clone(),
-                    component: *component,
-                    transform: r.transform,
-                    hidden: false,
-                    props: Default::default(),
-                });
+                top.push(Occurrence { name: r.name.clone(), ..Occurrence::new(id, *component, r.transform) });
             }
         }
         if let Ok(a) = doc.module_mut(root) {

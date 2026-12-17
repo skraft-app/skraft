@@ -245,7 +245,7 @@ impl Document {
         let mut outputs = Vec::new();
         for key in kind.keys() {
             let out = self.new_output(&consumed, kind, &base, key)?;
-            occurrences.push(self.placed(out.part));
+            occurrences.push(Occurrence::new(self.fresh_id(), out.part, DAffine3::IDENTITY));
             outputs.push(out);
         }
         let id = self.fresh_id();
@@ -359,7 +359,7 @@ impl Document {
             let mut out = self.new_output(&from, kind, &base, key.clone())?;
             out.frame = first_placement;
             for (module, at) in &beside {
-                let o = Occurrence { transform: *at, ..self.placed(out.part) };
+                let o = Occurrence::new(self.fresh_id(), out.part, *at);
                 created.push(o.id);
                 self.module_mut(*module)?.occurrences_mut().push(o);
             }
@@ -411,19 +411,6 @@ impl Document {
             })
             .flatten()
             .collect()
-    }
-
-    /// An occurrence of `component` at the identity, of a fresh id.
-    fn placed(&mut self, component: Id) -> Occurrence {
-        Occurrence {
-            key: None,
-            id: self.fresh_id(),
-            name: String::new(),
-            component,
-            transform: DAffine3::IDENTITY,
-            hidden: false,
-            props: Default::default(),
-        }
     }
 
     /// « Détacher »: the parts `parts`, made by generators, keep their shape as a body of their
