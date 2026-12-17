@@ -1002,13 +1002,16 @@ impl TextureLayers {
     }
 }
 
-/// sRGB (gamma 2.2) to linear light, by value; and the linear value from which each sRGB value
-/// from 1 up is the nearest: `powf` per channel took most of a load on the web, where it is
-/// done in software (docs/ui/loading.md).
+/// sRGB to linear light, by value; and the linear value from which each sRGB value from 1 up is
+/// the nearest: `powf` per channel took most of a load on the web, where it is done in software
+/// (docs/ui/loading.md). The theme's curve, the one the GPU decodes the texture with.
 fn gamma_tables() -> &'static ([f32; 256], [f32; 255]) {
     static TABLES: std::sync::OnceLock<([f32; 256], [f32; 255])> = std::sync::OnceLock::new();
     TABLES.get_or_init(|| {
-        (std::array::from_fn(|c| (c as f32 / 255.0).powf(2.2)), std::array::from_fn(|k| ((k as f32 + 0.5) / 255.0).powf(2.2)))
+        (
+            std::array::from_fn(|c| skraft_theme::linear(c as u8)),
+            std::array::from_fn(|k| skraft_theme::srgb_to_linear((k as f32 + 0.5) / 255.0)),
+        )
     })
 }
 

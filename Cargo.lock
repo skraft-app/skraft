@@ -3655,6 +3655,7 @@ dependencies = [
  "png",
  "pollster",
  "skraft-kernel",
+ "skraft-theme",
  "wgpu",
 ]
 

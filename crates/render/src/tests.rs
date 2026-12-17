@@ -2025,12 +2025,12 @@ fn brep_edges_lie_on_their_triangles() {
     }
 }
 
-/// The tables give what the gamma formula gives, for every pair of values averaged.
+/// The tables give what the sRGB curve gives, for every pair of values averaged.
 #[test]
 fn mip_levels_average_in_linear_light_as_the_formula() {
     let formula = |a: u8, b: u8| {
-        let l = |c: u8| (c as f32 / 255.0).powf(2.2);
-        (((l(a) + l(a) + l(b) + l(b)) / 4.0).powf(1.0 / 2.2) * 255.0 + 0.5) as i32
+        use skraft_theme::{linear, srgb_byte};
+        srgb_byte((linear(a) + linear(a) + linear(b) + linear(b)) / 4.0) as i32
     };
     for a in 0..=255u8 {
         for b in 0..=255u8 {

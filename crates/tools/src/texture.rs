@@ -32,11 +32,7 @@ pub fn image_size(bytes: &[u8]) -> Option<(u32, u32)> {
 /// The mean colour of an image (sRGB), averaged in linear light on a small copy of it.
 pub fn mean_color(bytes: &[u8]) -> Option<[u8; 3]> {
     let small = image::load_from_memory(bytes).ok()?.thumbnail(64, 64).to_rgb8();
-    let linear = |c: u8| {
-        let c = c as f64 / 255.0;
-        if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
-    };
-    let table: Vec<f64> = (0..=255u8).map(linear).collect();
+    let table: Vec<f64> = (0..=255u8).map(|c| skraft_theme::linear(c) as f64).collect();
     let mut sum = [0.0; 3];
     for p in small.pixels() {
         for k in 0..3 {
@@ -44,11 +40,7 @@ pub fn mean_color(bytes: &[u8]) -> Option<[u8; 3]> {
         }
     }
     let n = (small.width() * small.height()).max(1) as f64;
-    let srgb = |l: f64| {
-        let c = if l <= 0.0031308 { l * 12.92 } else { 1.055 * l.powf(1.0 / 2.4) - 0.055 };
-        (c.clamp(0.0, 1.0) * 255.0).round() as u8
-    };
-    Some(sum.map(|s| srgb(s / n)))
+    Some(sum.map(|s| skraft_theme::srgb_byte((s / n) as f32)))
 }
 
 #[cfg(test)]
