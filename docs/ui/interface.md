@@ -320,7 +320,8 @@ In `apps/skraft/src/kit/widgets.rs`:
 - **`MenuEntry`**, an entry of a menu that is not a command's (a row's right click, a card's
   item, the view bar's views): drawn as `command_item` draws a command's (`style::menu_item`),
   enabled or not, its icon, shortcut, handle (`navigator:menu:rename`) and tip when it has
-  them; `refused(why)` disables it, why in a tip beside it (`Tip::tip_off`). A menu never adds egui's
+  them; `about(text)` a second line under its label, smaller and weak, its icon as high as both
+  (the workspaces' menu), `selected` lit as the one shown; `refused(why)` disables it, why in a tip beside it (`Tip::tip_off`). A menu never adds egui's
   `ui.button`.
 - **`CommandRow`**, a row of a list of commands as wide as the list (the command palette, the
   Raccourcis tab), under its section's **`command_header`** (a menu's name in small capitals):

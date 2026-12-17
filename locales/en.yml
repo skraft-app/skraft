@@ -2661,6 +2661,7 @@ gallery:
     cancel: "Cancel"
     menu: "Menu"
     item: "Item"
+    item_about: "What it is for"
     one: "One"
     two: "Two"
     three: "Three"

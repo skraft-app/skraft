@@ -763,9 +763,10 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
     let item = t!("gallery.sample.item");
     entry(ui, "MenuEntry", |ui| {
         row(ui, |ui| {
-            specimen(ui, 3, "new · .icon · .shortcut · .enabled(false) · .tip", |ui| {
+            specimen(ui, 3, "new · .icon · .shortcut · .enabled(false) · .tip · .about · .selected", |ui| {
                 menu_frame(ui, &mut |ui| {
                     MenuEntry::new(&item).show(ui);
+                    MenuEntry::new(&item).about(t!("gallery.sample.item_about")).icon(icons::VIEW_TOP).selected(true).show(ui);
                     MenuEntry::new(&item).icon(icons::VIEW_TOP).show(ui);
                     MenuEntry::new(&item).shortcut("⌘E").show(ui);
                     MenuEntry::new(&item).enabled(false).show(ui);
