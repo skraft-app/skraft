@@ -1,0 +1,93 @@
+---
+status: built
+code: [crates/tools/src/tools/pick.rs, crates/tools/src/tools/parts_picked.rs, crates/tools/src/tools/handle.rs, crates/tools/src/tools/copying.rs, crates/tools/src/tools/box_grips.rs, crates/tools/src/tools/cut_plane.rs, crates/tools/src/tools/generator.rs, crates/tools/src/tools/scope.rs, crates/tools/src/tools/face.rs, crates/tools/src/tools/body_ghost.rs, crates/tools/src/tools/blend.rs, crates/tools/src/tools/profile.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
+---
+
+# The tools' kit
+
+What the tools share, each piece written once, in its owner: a tool takes its picking, boxes,
+planes, grips, snaps and texts from the modules below, and what two tools do alike moves there
+rather than being copied ([one logic, one owner](../decisions/0089-one-logic-one-owner.md)).
+Before writing a piece of a tool, look here first; a variant a piece lacks (another key, a
+look, a step) is added to it, as a parameter, never to an adapted copy. A piece found inside
+one tool and needed by another becomes shared where it is, listed here.
+
+*Why*: the tools are ported one after the other, many from OpenCutList; each port rewriting
+its grips and snaps made copies that drifted — one fixed, not the other (the Profile's and the
+Prism's fillet grips, until they were shared).
+
+## Picking
+
+- **`Picker`** (`pick.rs`): what a tool acts on, picked before it acts, as OpenCutList's
+  `SmartSelectActionHandler` — the selection, else a click, Shift clicks, a rectangle
+  ([Selection](selection.md#select-first)). Move, Rotate, the copy tools, the Stretch and the
+  cut tools.
+- **`PartsPicked`** (`parts_picked.rs`): a set of parts a two-step tool picks, each with the
+  point it was taken at, where its step's badge goes — the solid tools' targets and tools,
+  « Empreindre »'s ([Solid tools](solid-tools.md)).
+- **`TakenPart` and the generator open** (`generator.rs`): the parts a generator tool takes,
+  whole; the operation making a generator or changing the one open; `GeneratorEdit`, the
+  editor's state while one is open — « Trancher », « Rogner », « Panneauter »
+  ([Generators](../model/generators.md#in-the-editor)).
+
+## Boxes, handles, copies
+
+- **`handle.rs`**: OpenCutList's Smart Handle — what the copy tools copy, its box in the chosen
+  axes (`occurrences_bounds`, `bodies_bounds`: the Stretch's, the quick tools' and the shapes'
+  too), the measure, the mirror, boxes and axes drawn; `Target` and its `Memo`.
+- **`Copying`** (`copying.rs`): around the handle, what the copy tools share — picked and aimed
+  at, the copies last made and the value typed that makes them again, the mirror's key
+  ([Copy arrays](copy-array.md)).
+- **`BoxGrips`** (`box_grips.rs`): the box of what Move and Rotate take, its corners inferred on,
+  Rotate's four grips on the face under the cursor
+  ([Inferences](inferences.md#selection-box)).
+
+## Planes
+
+- **`CutPlane`, `Reference` and the `CutTool` trait** (`cut_plane.rs`): what the tools cutting
+  parts by a plane share, after OpenCutList's `SmartReshapeSliceActionHandler` — the reference
+  plane, a plane at a distance, the arrows, the generator open read again, the rest state, and
+  their drawings (`draw_planes`, `draw_points`, `draw_reference`). « Trancher » and
+  « Rogner »; each keeps its steps past the plane, its texts and what it makes
+  ([Slice](slice.md), [Trim](trim.md)).
+
+## Options
+
+- **The scope** (`scope.rs`, `SCOPE`, `ScopeTexts`): « Portée », this occurrence or every
+  occurrence of its part — one option under one key for every tool that has it, each its
+  default and texts ([Twins](../model/twins.md)).
+
+## Drawing tools
+
+- **`Face`** (`face.rs`): a planar face read from the scene in the world (plane, centroid,
+  corners, sides, disc) and the straight edge an inference is on.
+- **`BodyGhost`** (`body_ghost.rs`): the body a drawing tool makes in an open part, drawn as the
+  ghost it will show, in its sign's hue, meshed from the outline without the kernel
+  ([Bodies](../model/bodies.md#the-interface-of-bodies)).
+- **`BlendPreview`** (`blend.rs`): a round's or a chamfer's preview computed by the kernel and
+  what it is drawn instead of — the Taper's too ([Rounds](rounds.md), [Tapers](taper.md)).
+
+## Profile grips
+
+In `profile.rs`, the Profile tool's and the Prism's ([Prism and profiles](prism.md#fillet-grip)):
+
+- **`lit_grip`**: a tool's grip, ringed in its colour; hovered, grown and filled with it, a
+  half moon keeping its white. **`fillet_grip_drawn`**: a fillet's, a half moon when made
+  smaller than asked (**`reduced`**).
+- **`fillet_grip`**: where a corner's fillet grip is — its arc's middle, else
+  `FILLET_INSET_PX` inside the corner at the corner's own depth.
+- **`fillet_dragged`**: the radius a fillet grip dragged gives — none back on its corner, else
+  through the cursor along the bisector, snapped to its stops (**`fillet_met`**,
+  **`stop_marker`**, **`stop_tip`**, on the guides **`guide_marks`** brings onto the plane).
+- **`sagitta_snapped`**: a side's bulge dragged, snapped straight or to the half circle within
+  `SNAP_PX`.
+- **`asked`**: a fillet's radius measured, the one asked too when made smaller.
+
+## Commands, inks, texts
+
+In `tools/mod.rs`: **`refuse`**, **`warn`**, **`inform`** (a tool's message, by its weight);
+**`copy_key`**, **`alt_key`**, **`list_separator`** (keys and lists as the platform writes
+them); **`axis_ink`**, **`ink_along`**, **`guide_color`** (an axis's colour, a direction's,
+an inference's); **`PointShape`**, **`PointMarker`**, **`PreviewLabel`** (what a preview
+draws). Everything drawn goes through the **`Drawer`** (`draw.rs`,
+[Drawing helpers](../render/drawer.md)).

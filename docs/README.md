@@ -26,6 +26,9 @@ decision replaced. What is not built yet is not described here.
   ([Display](render/display.md#precision)).
 - **The kernel off the UI thread**: stateless jobs on a fresh `Kernel`, panics caught
   ([The kernel](model/kernel.md)).
+- **One logic, one owner.** A computation, an interaction piece or a principle of operation is
+  written once, and every other place calls it: copies drift apart
+  ([0089](decisions/0089-one-logic-one-owner.md), [the tools' kit](tools/kit.md)).
 - **Performance is part of the design**: per-occurrence costs go through indexes and instancing
   ([0011](decisions/0011-per-occurrence-costs-instances-and-indexes.md)).
 
@@ -50,7 +53,7 @@ decision replaced. What is not built yet is not described here.
 [Opening a part](model/opening-a-part.md) · [Properties](model/properties.md) · [The kernel](model/kernel.md) ·
 [Undo / redo](model/undo.md) · [Cutting solvers](model/packing.md)
 
-**Tools** — [Interaction](tools/interaction.md) · [Inferences](tools/inferences.md) ·
+**Tools** — [Interaction](tools/interaction.md) · [The tools' kit](tools/kit.md) · [Inferences](tools/inferences.md) ·
 [Selection](tools/selection.md) · [Tape measure and guides](tools/tape-measure.md) ·
 [Prism and profiles](tools/prism.md) · [Turned bodies](tools/turned-bodies.md) ·
 [Draw options](tools/draw-options.md) · [Stretch](tools/stretch.md) ·
