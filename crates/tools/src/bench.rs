@@ -190,6 +190,13 @@ fn bench_stretch_one_among_many() {
         time(&format!("hover {i} (view)"), || e.view());
     }
     eprintln!("placements drawn: {}", e.view().batches.iter().map(|(_, ps)| ps.len()).sum::<usize>());
+    // What a frame reads of the tool's preview, asked again each time, then held once.
+    let frame = |e: &Editor| {
+        let _ = (e.capture_frame(), e.badges(), e.marquee(), e.overlay_points(), e.tool_markers(), e.marks());
+        let _ = (e.marks(), e.tool_markers(), e.labels(""), e.inference(), e.inference_tip(), e.inference_tip_kind());
+    };
+    time("a frame's reads ×20, asked each time", || (0..20).for_each(|_| frame(&e)));
+    time("a frame's reads ×20, preview held", || (0..20).for_each(|_| e.holding_preview(|| frame(&e))));
     // BENCH_LOOP set: pulls the one cube for a few seconds, to profile (`sample <pid>`).
     if std::env::var("BENCH_LOOP").is_ok() {
         let t = std::time::Instant::now();

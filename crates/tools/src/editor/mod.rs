@@ -207,6 +207,8 @@ pub struct Editor {
     /// the part its new shape (else it would show as it was for a frame or more): the
     /// stretch, or the selection's ghost (copies left behind: as a copy).
     held: Option<(JobId, Preview)>,
+    /// The tool's preview held while a frame is drawn ([`Editor::holding_preview`]).
+    preview_held: std::cell::RefCell<Option<Preview>>,
     /// The generator left validated, while the kernel makes its parts: its source still standing
     /// in the stead of the part made, with the preview held (docs/decisions/0078).
     held_generator: Option<(JobId, tools::GeneratorEdit)>,
@@ -424,6 +426,7 @@ impl Editor {
             preview_revision: 0,
             body_meshed: None,
             held: None,
+            preview_held: Default::default(),
             held_generator: None,
             stretch_swaps: HashMap::new(),
             stretch_in_place: std::collections::HashSet::new(),
@@ -574,7 +577,7 @@ impl Editor {
         if !self.showing_machinings() {
             return None;
         }
-        self.listed_hover.or_else(|| self.preview().hover)
+        self.listed_hover.or_else(|| self.with_preview(|p| p.hover))
     }
 
     /// The machining hovered in the entity info's list, if any.
@@ -2536,9 +2539,38 @@ impl Editor {
     /// What the tool shows; while a stretch, move or rotation it applied is computed, that
     /// alone.
     pub fn preview(&self) -> Preview {
+        self.with_preview(Preview::clone)
+    }
+
+    /// `f` of what the tool shows: the preview held ([`Editor::holding_preview`]), else made now.
+    fn with_preview<R>(&self, f: impl FnOnce(&Preview) -> R) -> R {
+        if let Some(p) = self.preview_held.borrow().as_ref() {
+            return f(p);
+        }
+        f(&self.preview_now())
+    }
+
+    /// The tool's preview made now: its own, then what the editor adds.
+    fn preview_now(&self) -> Preview {
         let mut p = self.tool_preview();
         p.hides.extend(self.source_siblings.iter().cloned());
         p
+    }
+
+    /// Runs `f` with the tool's preview made once and held: every reader of it meanwhile — the
+    /// view, the inference, the labels, the marks… — takes that one instead of asking the tool
+    /// again. The editor is shared while it runs, so nothing changes it: what a frame draws
+    /// after its input (docs/ui/interface.md).
+    pub fn holding_preview<R>(&self, f: impl FnOnce() -> R) -> R {
+        let outer = self.preview_held.borrow().is_some();
+        if !outer {
+            *self.preview_held.borrow_mut() = Some(self.preview_now());
+        }
+        let r = f();
+        if !outer {
+            self.preview_held.borrow_mut().take();
+        }
+        r
     }
 
     fn tool_preview(&self) -> Preview {
@@ -2566,27 +2598,27 @@ impl Editor {
 
     /// The point the active tool infers under the cursor, with its kind (marker and tooltip).
     pub fn inference(&self) -> Option<(DVec3, InferKind)> {
-        self.preview().inference.map(|i| (i.point, i.kind))
+        self.with_preview(|p| p.inference.as_ref().map(|i| (i.point, i.kind)))
     }
 
     /// More lines the active tool adds to the inference's tooltip, if any.
     pub fn inference_tip(&self) -> Option<String> {
-        self.preview().tip
+        self.with_preview(|p| p.tip.clone())
     }
 
     /// Does that tooltip say why the tool refuses (an error's look)?
     pub fn inference_tip_kind(&self) -> crate::tools::TipKind {
-        self.preview().tip_kind
+        self.with_preview(|p| p.tip_kind)
     }
 
     /// The selection rectangle being dragged, if any (the app draws it).
     pub fn marquee(&self) -> Option<tools::Marquee> {
-        self.preview().marquee
+        self.with_preview(|p| p.marquee.clone())
     }
 
     /// The capture frame over the view (docs/ui/capture.md), the app draws it.
     pub fn capture_frame(&self) -> Option<tools::CaptureFrame> {
-        self.preview().capture
+        self.with_preview(|p| p.capture.clone())
     }
 
     /// The image « Capturer » asked for, once (docs/ui/capture.md).
@@ -2597,7 +2629,7 @@ impl Editor {
     /// The lengths the tool writes over the scene (the app draws them), those measuring a value
     /// of the measurements box showing what `typed` in it gives that value (vcb.rs).
     pub fn labels(&self, typed: &str) -> Vec<tools::PreviewLabel> {
-        let mut labels = self.preview().drawing.lengths;
+        let mut labels = self.with_preview(|p| p.drawing.lengths.clone());
         let values = match self.tool.vcb() {
             Some(v) if !typed.trim().is_empty() && self.length_typed(typed).is_none() => {
                 vcb::typed(&v, typed, &self.document().settings().units)
@@ -2618,23 +2650,23 @@ impl Editor {
 
     /// The points the tool marks with a cross (world), which the lengths keep clear of.
     pub fn marks(&self) -> Vec<DVec3> {
-        self.preview().drawing.marks
+        self.with_preview(|p| p.drawing.marks.clone())
     }
 
     /// The step numbers the tool draws on the parts it picked (the app draws them,
     /// docs/ui/interface.md#steps-bar).
     pub fn badges(&self) -> Vec<tools::StepBadge> {
-        self.preview().badges
+        self.with_preview(|p| p.badges.clone())
     }
 
     /// The points the tool marks as the inferences mark theirs (the app draws them).
     pub fn tool_markers(&self) -> Vec<tools::PreviewMarker> {
-        self.preview().drawing.markers
+        self.with_preview(|p| p.drawing.markers.clone())
     }
 
     /// The round points the tool draws over everything (the app draws them).
     pub fn overlay_points(&self) -> Vec<tools::PreviewPoint> {
-        self.preview().drawing.grips
+        self.with_preview(|p| p.drawing.grips.clone())
     }
 }
 

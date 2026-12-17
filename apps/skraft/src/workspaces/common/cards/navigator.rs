@@ -229,7 +229,20 @@ pub struct NavigatorLook<'a> {
 /// The navigator, in `area`: the search field `search::GAP` under `line`, the model on the
 /// first row, then the tree; only the rows in view are laid out (a model can hold tens of
 /// thousands of occurrences).
+/// The tool's preview held while it is laid out: each body row asks what the tool hovers.
 pub fn navigator(
+    ui: &mut egui::Ui,
+    editor: &Editor,
+    state: &mut NavigatorState,
+    look: NavigatorLook<'_>,
+    actions: &mut Vec<Action>,
+    area: egui::ScrollArea,
+) {
+    editor.holding_preview(|| rows(ui, editor, state, look, actions, area));
+}
+
+/// [`navigator`], the preview held.
+fn rows(
     ui: &mut egui::Ui,
     editor: &Editor,
     state: &mut NavigatorState,
