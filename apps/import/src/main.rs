@@ -7,12 +7,12 @@
 //!
 //! A developer tool (its output in English): timings and what was left out.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use skraft_kernel::{Job, Output, Task};
-use skraft_model::{Document, Operation, Prepared};
+use skraft_model::{Document, ImportError, Imported, Operation, Prepared};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -32,6 +32,67 @@ fn main() -> ExitCode {
     }
 }
 
+/// The file `input` read by the kernel's `task` (given its bytes), then made a fragment as the
+/// app makes it (`Document::from_import`): the kernel's output, the fragment, what became of the
+/// file, the time reading its bytes took and the time making them a fragment took (the kernel
+/// and the model). `None` when one failed, said.
+fn read(input: &Path, task: fn(Vec<u8>) -> Task) -> Option<(Output, Document, Imported, Duration, Duration)> {
+    let t = Instant::now();
+    let bytes = std::fs::read(input).map_err(|e| eprintln!("{}: {e}", input.display())).ok()?;
+    let load = t.elapsed();
+    let t = Instant::now();
+    let job = Job { inputs: Vec::new(), tasks: vec![task(bytes)] };
+    let output = match skraft_kernel::run(&job).map(|mut o| o.pop()) {
+        Ok(Some(o)) => o,
+        Ok(None) => {
+            eprintln!("unexpected kernel output");
+            return None;
+        }
+        Err(e) => {
+            eprintln!("{}: {e}", input.display());
+            return None;
+        }
+    };
+    let name = input.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let imported = Document::from_import(&output, &name);
+    let run = t.elapsed();
+    match imported {
+        Ok((fragment, imported)) => Some((output, fragment, imported, load, run)),
+        Err(ImportError::Unexpected) => {
+            eprintln!("unexpected kernel output");
+            None
+        }
+        Err(ImportError::Failed(e)) => {
+            eprintln!("{}: {e}", input.display());
+            None
+        }
+        Err(ImportError::Empty(imported)) => {
+            eprintln!("{}: no solid to import", input.display());
+            match (*imported, &output) {
+                (Imported::Skp(report), _) => {
+                    for (name, why) in &report.excluded {
+                        eprintln!("  excluded {name}: {why}");
+                    }
+                }
+                (Imported::Step(_), Output::Step(step)) => {
+                    for x in &step.excluded {
+                        eprintln!("  excluded {} / {}: {}", x.product, x.body, x.reason);
+                    }
+                }
+                _ => {}
+            }
+            None
+        }
+    }
+}
+
+/// `doc` written to `output`: its file. `None` when it could not be, said.
+fn write(doc: &Document, output: &Path) -> Option<Vec<u8>> {
+    let file = doc.to_file().map_err(|e| eprintln!("{e}")).ok()?;
+    std::fs::write(output, &file).map_err(|e| eprintln!("{}: {e}", output.display())).ok()?;
+    Some(file)
+}
+
 /// `fragment` inserted into an empty model, as the app inserts an imported file.
 fn inserted(fragment: Document) -> Option<Document> {
     let doc = Document::new();
@@ -47,60 +108,17 @@ fn inserted(fragment: Document) -> Option<Document> {
 }
 
 /// A SketchUp file read as the app reads it (the kernel's `Task::ImportSkp`, then
-/// `Document::from_skp` and `Operation::Insert` into an empty model), saved, and reported.
-fn skp(input: &std::path::Path, output: &std::path::Path) -> ExitCode {
-    let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
-    let t = Instant::now();
-    let bytes = match std::fs::read(input) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("{}: {e}", input.display());
-            return ExitCode::FAILURE;
-        }
-    };
-    let load = t.elapsed();
-    let job = Job { inputs: Vec::new(), tasks: vec![Task::ImportSkp { bytes }] };
-    let skp = match skraft_kernel::run(&job).map(|mut o| o.pop()) {
-        Ok(Some(Output::Skp(s))) => s,
-        Ok(_) => {
-            eprintln!("unexpected kernel output");
-            return ExitCode::FAILURE;
-        }
-        Err(e) => {
-            eprintln!("{}: {e}", input.display());
-            return ExitCode::FAILURE;
-        }
-    };
-    let name = input.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let (fragment, report) = match Document::from_skp(&skp, &name) {
-        Ok(r) => r,
-        Err(e) => {
-            eprintln!("{}: {e}", input.display());
-            return ExitCode::FAILURE;
-        }
-    };
-    if fragment.root_module().occurrences().is_empty() {
-        eprintln!("{}: no solid to import", input.display());
-        for (name, why) in &report.excluded {
-            eprintln!("  excluded {name}: {why}");
-        }
+/// `Document::from_import` and `Operation::Insert` into an empty model), saved, and reported.
+fn skp(input: &Path, output: &Path) -> ExitCode {
+    let ms = |d: Duration| d.as_secs_f64() * 1e3;
+    let Some((_, fragment, Imported::Skp(report), load, _)) = read(input, |bytes| Task::ImportSkp { bytes }) else {
         return ExitCode::FAILURE;
-    }
+    };
     let t = Instant::now();
     let Some(doc) = inserted(fragment) else { return ExitCode::FAILURE };
     let insert = t.elapsed();
     let t = Instant::now();
-    let file = match doc.to_file() {
-        Ok(f) => f,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::FAILURE;
-        }
-    };
-    if let Err(e) = std::fs::write(output, &file) {
-        eprintln!("{}: {e}", output.display());
-        return ExitCode::FAILURE;
-    }
+    let Some(file) = write(&doc, output) else { return ExitCode::FAILURE };
     let write = t.elapsed();
     // What opening the file costs before any display: reading the document back.
     let t = Instant::now();
@@ -154,46 +172,16 @@ fn skp(input: &std::path::Path, output: &std::path::Path) -> ExitCode {
 }
 
 /// A STEP file read as the app reads it (the kernel's `Task::ImportStep`, then
-/// `Document::from_step` and `Operation::Insert` into an empty model), saved, and reported.
-fn step(input: &std::path::Path, output: &std::path::Path) -> ExitCode {
-    let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
-    let bytes = match std::fs::read(input) {
-        Ok(b) => b,
-        Err(e) => {
-            eprintln!("{}: {e}", input.display());
-            return ExitCode::FAILURE;
-        }
+/// `Document::from_import` and `Operation::Insert` into an empty model), saved, and reported.
+fn step(input: &Path, output: &Path) -> ExitCode {
+    let ms = |d: Duration| d.as_secs_f64() * 1e3;
+    let Some((Output::Step(step), fragment, Imported::Step(report), _, read)) = read(input, |bytes| Task::ImportStep { bytes }) else {
+        return ExitCode::FAILURE;
     };
     let t = Instant::now();
-    let job = Job { inputs: Vec::new(), tasks: vec![Task::ImportStep { bytes }] };
-    let step = match skraft_kernel::run(&job).map(|mut o| o.pop()) {
-        Ok(Some(Output::Step(s))) => s,
-        Ok(_) => {
-            eprintln!("unexpected kernel output");
-            return ExitCode::FAILURE;
-        }
-        Err(e) => {
-            eprintln!("{}: {e}", input.display());
-            return ExitCode::FAILURE;
-        }
-    };
-    let read = t.elapsed();
-    let name = input.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let t = Instant::now();
-    let (fragment, report) = Document::from_step(&step, &name);
     let Some(doc) = inserted(fragment) else { return ExitCode::FAILURE };
     let insert = t.elapsed();
-    let file = match doc.to_file() {
-        Ok(f) => f,
-        Err(e) => {
-            eprintln!("{e}");
-            return ExitCode::FAILURE;
-        }
-    };
-    if let Err(e) = std::fs::write(output, &file) {
-        eprintln!("{}: {e}", output.display());
-        return ExitCode::FAILURE;
-    }
+    let Some(file) = write(&doc, output) else { return ExitCode::FAILURE };
 
     println!("{} → {}", input.display(), output.display());
     println!(

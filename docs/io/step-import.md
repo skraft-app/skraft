@@ -69,6 +69,10 @@ bodies, or bodies and products, a module holding one part per body (a component 
 solids — a cabinet of boards, a frame of tubes — is several parts); a product of products a
 module. Names come from the products (then the bodies), all `named`.
 
+`Document::from_import` (`crates/model/src/io/import.rs`) is the import's one way in, for the
+app and `skraft-import`: the kernel's output, STEP or SketchUp, to its fragment and its report;
+a fragment with no solid refused.
+
 ## Insertion
 
 `Operation::Insert { context, fragment, transform }`: a whole document as the operation's data;

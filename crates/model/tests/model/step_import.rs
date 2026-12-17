@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DVec3};
 use skraft_model::kernel::{Job, Output, StepImport, Task, run};
-use skraft_model::{Document, MaterialKind, Operation, Outcome, Prepared, Source};
+use skraft_model::{Document, ImportError, MaterialKind, Operation, Outcome, Prepared, Source};
 
 /// Applies an operation that needs no kernel.
 fn apply(doc: &Document, op: &Operation) -> (Document, Outcome) {
@@ -95,4 +95,14 @@ fn inserting_places_the_file_in_the_context_once() {
     let json = serde_json::to_string(&op).unwrap();
     let again: Operation = serde_json::from_str(&json).unwrap();
     assert_eq!(again, op);
+}
+
+/// An import goes through one way in, whatever the file's kind: a file with no solid is refused,
+/// a STEP one as a SketchUp one.
+#[test]
+fn an_import_with_no_solid_is_refused() {
+    let (_, imported) = Document::from_import(&Output::Step(Box::new(read(ASSEMBLY))), "assembly.step").unwrap();
+    assert_eq!((imported.parts(), imported.excluded(), imported.hidden()), (1, 1, 0));
+    let empty = Output::Step(Box::default());
+    assert!(matches!(Document::from_import(&empty, "empty.step"), Err(ImportError::Empty(_))));
 }

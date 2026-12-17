@@ -6,6 +6,7 @@ pub(crate) mod assets;
 pub mod catch_up;
 pub(crate) mod export;
 pub(crate) mod file;
+pub(crate) mod import;
 pub(crate) mod skp;
 pub(crate) mod step;
 
