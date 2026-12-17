@@ -110,7 +110,7 @@ fn save_template(doc: &Doc) -> Result<Ran, Note> {
     let bytes = d.template_file(p.id).map_err(|e| Note::error(t!("toast.template_failed"), e))?;
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let path = super::templates::install(&name, &bytes).map_err(|e| Note::error(t!("toast.template_failed"), e))?;
+        let path = super::templates::install(&name, &bytes)?;
         Ok(Ran::Told(Note::success(t!("toast.template_saved", file = path.display().to_string()))))
     }
     #[cfg(target_arch = "wasm32")]

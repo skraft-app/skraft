@@ -152,7 +152,9 @@ impl SkraftApp {
                 #[cfg(not(target_arch = "wasm32"))]
                 {
                     let stem = std::path::Path::new(&name).file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
-                    let _ = crate::workspaces::drawing::templates::install(&stem, &bytes);
+                    if let Err(note) = crate::workspaces::drawing::templates::install(&stem, &bytes) {
+                        self.toasts.push(note);
+                    }
                 }
                 if self.docs.active().is_none() {
                     self.new_document();
