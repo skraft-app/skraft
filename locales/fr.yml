@@ -2262,6 +2262,7 @@ tool:
     vcb:
       spacings: "Espacements"
     say:
+      detached: "Tranche détachée : ses plans restent, mais sa pièce n'est plus faite ; elle ne suit plus la source. Retirer un de ses plans, puis le remettre, refait une tranche"
       overflow: "Impossible de répartir %{count} morceaux sur la sélection"
       divisor: "Le diviseur %{value} est invalide"
     option:

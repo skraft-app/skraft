@@ -382,6 +382,18 @@ impl Document {
         Ok(Outcome { created, ..Outcome::default() })
     }
 
+    /// The slabs of the slicing `slice` (the generator `generator`'s, as it is being changed)
+    /// whose parts are detached: its own detached ones, as they lie once its planes change
+    /// ([`detached_slabs`]) — what « Trancher » open marks (docs/model/generators.md#the-parts-made).
+    pub fn slabs_detached(&self, generator: Id, slice: &Slice) -> Vec<u32> {
+        let Some(g) = self.generator(generator) else { return Vec::new() };
+        let keys = match &g.kind {
+            GeneratorKind::Slice(old) if old != slice => detached_slabs(&g.source, &g.detached, old, slice),
+            _ => g.detached.clone(),
+        };
+        keys.iter().filter_map(|k| if let OutputKey::Rank(r) = k { Some(*r) } else { None }).collect()
+    }
+
     /// Where `component` is placed: each module placing it, with each occurrence's placement and
     /// the key it stands for, when it says.
     fn placements_of(&self, component: Id) -> Vec<(Id, DAffine3, Option<OutputKey>)> {

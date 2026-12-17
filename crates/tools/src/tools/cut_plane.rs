@@ -750,6 +750,7 @@ impl CutPlane {
 
     /// The planes at distances `planes` from the reference `r`, as wide as the selection seen
     /// along them, with their measure; `side` the side kept, an arrow from the one plane.
+    #[allow(clippy::too_many_arguments)]
     pub fn draw_planes(
         cx: &Cx<'_>,
         draw: &mut Drawer<'_>,
@@ -758,6 +759,7 @@ impl CutPlane {
         planes: &[f64],
         measure: Measure,
         side: Option<f64>,
+        detached: &[usize],
     ) {
         let (u, v) = (r.normal.any_orthonormal_vector(), r.normal.cross(r.normal.any_orthonormal_vector()));
         let ((u0, u1), (v0, v1)) = (span(parts, u), span(parts, v));
@@ -795,8 +797,14 @@ impl CutPlane {
             for t in &ends {
                 draw.grip(at(*t), DOT, Some(color), None, super::PointShape::Round);
             }
-            for e in ends.windows(2) {
-                draw.length_always(at(e[0]), at(e[1]), color, None);
+            // Each piece's, a hollow dot before it when its part is detached (`detached`: their
+            // ranks along the normal).
+            // At rest: they stay where they are as the cursor comes, to be hovered.
+            for (k, e) in ends.windows(2).enumerate() {
+                draw.length_always(at(e[0]), at(e[1]), color, None).stays();
+                if detached.contains(&k) {
+                    draw.detached(t!("tool.slice.say.detached"));
+                }
             }
         }
         let [d] = planes[..] else { return };

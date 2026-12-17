@@ -2082,6 +2082,7 @@ tool:
     vcb:
       spacings: "Spacings"
     say:
+      detached: "Slab detached: its planes stay, but its part is no longer made; it no longer follows the source. Take one of its planes away, then put it back, to make a slab again"
       overflow: "Cannot spread %{count} pieces over the selection"
       divisor: "The divisor %{value} is invalid"
     option:

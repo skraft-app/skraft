@@ -99,8 +99,10 @@ it, chained — is `Document::settle_key`'s, the same for every kind.
   detached are those of the new slicing lying wholly within the old detached ones, resolved on
   the source as it is (`detached_slabs`; a slicing turned, another frame, keeps none) — a
   plane added before one or within it never makes a slab over its part. « Panneauter » open
-  draws a detached face's dot hollow and crossed, a tip over it (`tool.paneling.say.detached`).
-  *Why*: a key
+  draws a detached face's dot hollow and crossed, a tip over it (`tool.paneling.say.detached`);
+  « Trancher » open, a hollow dot, crossed, before a detached slab's length, which stays where it is as
+  the cursor comes (`PreviewLabel::stays`) and says its tip hovered
+  (`Document::slabs_detached`, `tool.slice.say.detached`). *Why*: a key
   merely dropped from the outputs was made again over the part detached at the next
   validation, and taken out of the kind it would change the others' joints.
 - **A part made made unique** (« Rendre unique ») is separated, not detached, when it is shared

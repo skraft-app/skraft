@@ -512,14 +512,16 @@ impl Viewport {
         paint_marks(ui.painter(), rect, editor, theme);
         // The steps' numbers on the parts picked (docs/ui/interface.md#steps-bar).
         let mut clear = Vec::new();
+        // What the cursor draws, which only the lengths following the pointer keep clear of.
+        let mut by_cursor = Vec::new();
         for b in editor.badges() {
             if let Some(at) = editor.camera.project(b.at, editor.viewport_size()) {
                 clear.push(steps::badge(ui.painter(), ui.visuals(), rect.min + egui::vec2(at.x as f32, at.y as f32), &b.name));
             }
         }
         if let Some(cursor) = response.hover_pos() {
-            clear.push(footprint.translate(cursor.to_vec2()));
-            clear.extend(paint_inference(ui.painter(), rect, cursor, footprint, editor, theme));
+            by_cursor.push(footprint.translate(cursor.to_vec2()));
+            by_cursor.extend(paint_inference(ui.painter(), rect, cursor, footprint, editor, theme));
         }
         if let Some(m) = editor.marquee() {
             let at = |p: DVec2| rect.min + egui::vec2(p.x as f32, p.y as f32);
@@ -532,7 +534,8 @@ impl Viewport {
         }
         // Last: the lengths stay above everything (markers, tooltip, marquee), placed clear of
         // the cursor, the markers, the tooltip and the crosses.
-        paint_labels(ui.painter(), rect, editor, typed, clear);
+        let pointer = response.hover_pos().map(|at| (at, footprint));
+        paint_labels(ui.painter(), rect, editor, typed, clear, by_cursor, pointer, theme);
         // Under a finger, what it hides, magnified above it.
         if let Some(finger) = response.hover_pos().filter(|_| self.loupe_shown(ui, editor)) {
             self.paint_loupe(ui, rect, finger, footprint, editor, theme);
@@ -2013,6 +2016,10 @@ const TIP_WIDTH: f32 = 300.0;
 const MARK_CLEAR: f32 = 16.0;
 /// The room (points) a length being typed into leaves for its caret after the text.
 const CARET_ROOM: f32 = 4.0;
+/// A detached piece's hollow dot, crossed, before a length (« Panneauter »'s detached face's, small): its
+/// diameter and the room it takes with the gap after it.
+const DETACHED_DOT: f32 = 10.0;
+const DETACHED_ROOM: f32 = DETACHED_DOT + 4.0;
 /// What a text typed in a length reads as, written after it.
 const RESULT_INK: egui::Color32 = egui::Color32::from_gray(140);
 /// The gap (points) between a length moved off its side and the side.
@@ -2022,12 +2029,25 @@ const LABEL_GAP: f32 = 4.0;
 /// square corners: at the middle of their side, else slid along it or off it to keep clear of
 /// `clear` (the cursor, the markers, the tooltip), the crosses and the lengths placed before.
 /// A length whose value is being typed (in `typed`) shows it, framed bolder, with a caret.
-fn paint_labels(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, typed: &str, mut clear: Vec<egui::Rect>) {
+/// Those that stay ([`PreviewLabel::stays`]) keep clear of all but what the cursor draws
+/// (`by_cursor`); one hovered says its tip by the cursor (`pointer`: it, and its drawing).
+#[allow(clippy::too_many_arguments)]
+fn paint_labels(
+    painter: &egui::Painter,
+    rect: egui::Rect,
+    editor: &Editor,
+    typed: &str,
+    mut clear: Vec<egui::Rect>,
+    by_cursor: Vec<egui::Rect>,
+    pointer: Option<(egui::Pos2, egui::Rect)>,
+    theme: &Theme,
+) {
     use egui::{Stroke, vec2};
     let size = editor.viewport_size();
     let screen = |p: DVec3| editor.camera.project(p, size).map(|at| rect.min + vec2(at.x as f32, at.y as f32));
     let marked = editor.marks().into_iter().chain(editor.tool_markers().into_iter().map(|m| m.at));
     clear.extend(marked.filter_map(screen).map(|at| egui::Rect::from_center_size(at, vec2(MARK_CLEAR, MARK_CLEAR))));
+    let mut tip = None;
     for l in editor.labels(typed) {
         // A side half behind the eye: its middle only.
         let Some((a, b)) = screen(l.a).zip(screen(l.b)).or_else(|| screen((l.a + l.b) / 2.0).map(|m| (m, m))) else { continue };
@@ -2040,12 +2060,33 @@ fn paint_labels(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, type
             painter.layout_no_wrap(format!("{lead}= {r}"), font, RESULT_INK)
         });
         let caret = if l.active { CARET_ROOM } else { 0.0 };
+        // Its piece detached: a hollow dot before the text.
+        let lead = if l.detached { DETACHED_ROOM } else { 0.0 };
         let height = typed.size().y;
-        let size = vec2(typed.size().x + caret + result.as_ref().map_or(0.0, |r| r.size().x), height);
-        let bg = place(size + vec2(10.0, 4.0), a, b, &clear);
+        let size = vec2(lead + typed.size().x + caret + result.as_ref().map_or(0.0, |r| r.size().x), height);
+        let bg = if l.stays {
+            place(size + vec2(10.0, 4.0), a, b, &clear)
+        } else {
+            place(size + vec2(10.0, 4.0), a, b, &[clear.as_slice(), by_cursor.as_slice()].concat())
+        };
+        if let (Some(t), Some((at, _))) = (&l.tip, pointer)
+            && bg.contains(at)
+        {
+            tip = Some(t.clone());
+        }
         let width = if l.active { 2.0 } else { 1.0 };
         painter.rect(bg, 0.0, egui::Color32::WHITE, Stroke::new(width, ink), egui::StrokeKind::Inside);
         let at = bg.center() - size / 2.0;
+        if l.detached {
+            let c = egui::pos2(at.x + DETACHED_DOT / 2.0, at.y + height / 2.0);
+            // A thin ring, a cross within: detached (thick, they blur at this size).
+            painter.circle(c, DETACHED_DOT / 2.0 - 0.6, egui::Color32::WHITE, Stroke::new(1.2, ink));
+            let r = DETACHED_DOT * 0.2;
+            for (dx, dy) in [(r, r), (r, -r)] {
+                painter.line_segment([c - vec2(dx, dy), c + vec2(dx, dy)], Stroke::new(1.2, ink));
+            }
+        }
+        let at = egui::pos2(at.x + lead, at.y);
         let end = at.x + typed.size().x;
         painter.galley(at, typed, ink);
         if l.active {
@@ -2056,6 +2097,9 @@ fn paint_labels(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, type
             painter.galley(egui::pos2(end + caret, at.y), r, RESULT_INK);
         }
         clear.push(bg);
+    }
+    if let (Some(t), Some((at, footprint))) = (tip, pointer) {
+        cursor_tip(painter, rect, at, footprint, t, skraft_tools::TipKind::Note, theme);
     }
 }
 

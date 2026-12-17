@@ -363,7 +363,15 @@ impl Tool for SliceTool {
         let Some(r) = rest_ref.as_ref().or(self.plane.reference.as_ref()) else { return p };
         let Ok(planes) = self.planes(cx) else { return p };
         let measure = if rest || self.distributing() { Measure::Fixed } else { Measure::Live(Some(0)) };
-        CutPlane::draw_planes(cx, draw, &parts, r, &planes, measure, None);
+        // The generator open: its slabs whose parts are detached, in order along the normal.
+        let detached: Vec<usize> = opened(cx)
+            .map(|(e, s)| {
+                let n = planes.len();
+                let flip = e.source_world.transform_vector3(s.frame.matrix3.z_axis).dot(r.normal) < 0.0;
+                cx.doc.slabs_detached(e.generator, &s).into_iter().map(|k| if flip { n - k as usize } else { k as usize }).collect()
+            })
+            .unwrap_or_default();
+        CutPlane::draw_planes(cx, draw, &parts, r, &planes, measure, None, &detached);
         p
     }
 
