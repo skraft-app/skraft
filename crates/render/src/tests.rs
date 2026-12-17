@@ -2267,6 +2267,6 @@ fn the_fingerprint_follows_textures_and_grown_boxes() {
     let print = |b: &[Batch], boxes: &[BoxOutline]| fingerprint(&flat_frame(b, &[], boxes, &[]), [64, 64], 0);
     assert_ne!(print(&plain, &[]), print(&turned, &[]), "texture axes");
     let outline = BoxOutline::new(DMat4::IDENTITY, [0.0, 0.0, 0.0, 1.0], 1.0);
-    let grown = BoxOutline { grow: 4.0, ..outline.clone() };
+    let grown = BoxOutline { grow: 4.0, ..outline };
     assert_ne!(print(&plain, &[outline]), print(&plain, &[grown]), "a box grown");
 }
