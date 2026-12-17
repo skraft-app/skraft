@@ -1057,29 +1057,37 @@ pub fn texture_levels(rgba: Vec<u8>) -> Vec<Vec<u8>> {
     levels
 }
 
-/// A growable buffer rewritten each frame.
+/// A growable buffer rewritten each frame: grown to the next power of two when too small,
+/// shrunk back once it has stayed four times too large for [`Dynamic::SHRINK_AFTER`] frames
+/// running (a large model closed, a large selection dropped), never to and fro each frame.
 struct Dynamic {
     label: &'static str,
     usage: wgpu::BufferUsages,
     buffer: Option<wgpu::Buffer>,
     capacity: u64,
+    /// The frames running it was written four times too large.
+    oversized: u32,
 }
 
 impl Dynamic {
+    /// Its smallest size, bytes.
+    const MIN: u64 = 4096;
+    /// The frames running it stays four times too large before it is shrunk.
+    const SHRINK_AFTER: u32 = 120;
+
     fn new(label: &'static str, usage: wgpu::BufferUsages) -> Self {
-        Dynamic { label, usage, buffer: None, capacity: 0 }
+        Dynamic { label, usage, buffer: None, capacity: 0, oversized: 0 }
     }
 
     /// Writes `bytes`; true when the buffer was (re)created (a bind group must follow).
     fn write(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, bytes: &[u8]) -> bool {
-        if bytes.is_empty() {
-            return false;
-        }
         let len = bytes.len() as u64;
-        let mut created = false;
-        if self.buffer.is_none() || self.capacity < len {
-            // Doubled, short of the device's limit (the caller keeps `bytes` within it).
-            let capacity = len.next_power_of_two().max(4096).min(device.limits().max_buffer_size).max(len);
+        let fit = len.next_power_of_two().max(Self::MIN);
+        self.oversized = if self.capacity >= 4 * fit { self.oversized.saturating_add(1) } else { 0 };
+        let created = (self.buffer.is_none() && len > 0) || self.capacity < len || self.oversized >= Self::SHRINK_AFTER;
+        if created {
+            // Short of the device's limit (the caller keeps `bytes` within it).
+            let capacity = fit.min(device.limits().max_buffer_size).max(len);
             self.buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(self.label),
                 size: capacity,
@@ -1087,9 +1095,9 @@ impl Dynamic {
                 mapped_at_creation: false,
             }));
             self.capacity = capacity;
-            created = true;
+            self.oversized = 0;
         }
-        if let Some(b) = &self.buffer {
+        if let Some(b) = self.buffer.as_ref().filter(|_| len > 0) {
             queue.write_buffer(b, 0, bytes);
         }
         created
