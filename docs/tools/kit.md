@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/pick.rs, crates/tools/src/tools/parts_picked.rs, crates/tools/src/tools/handle.rs, crates/tools/src/tools/copying.rs, crates/tools/src/tools/box_grips.rs, crates/tools/src/tools/cut_plane.rs, crates/tools/src/tools/generator.rs, crates/tools/src/tools/scope.rs, crates/tools/src/tools/face.rs, crates/tools/src/tools/body_ghost.rs, crates/tools/src/tools/blend.rs, crates/tools/src/tools/profile.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
+code: [crates/tools/src/tools/pick.rs, crates/tools/src/tools/parts_picked.rs, crates/tools/src/tools/handle.rs, crates/tools/src/tools/copying.rs, crates/tools/src/tools/box_grips.rs, crates/tools/src/tools/cut_plane.rs, crates/tools/src/tools/generator.rs, crates/tools/src/tools/scope.rs, crates/tools/src/tools/face.rs, crates/tools/src/tools/body_ghost.rs, crates/tools/src/tools/blend.rs, crates/tools/src/tools/node_tool.rs, crates/tools/src/tools/profile.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
 ---
 
 # The tools' kit
@@ -21,7 +21,8 @@ Prism's fillet grips, until they were shared).
 - **`Picker`** (`pick.rs`): what a tool acts on, picked before it acts, as OpenCutList's
   `SmartSelectActionHandler` — the selection, else a click, Shift clicks, a rectangle
   ([Selection](selection.md#select-first)). Move, Rotate, the copy tools, the Stretch and the
-  cut tools.
+  cut tools; `input_forgetting` for those that copy, what it takes forgetting the copies made
+  last.
 - **`PartsPicked`** (`parts_picked.rs`): a set of parts a two-step tool picks, each with the
   point it was taken at, where its step's badge goes — the solid tools' targets and tools,
   « Empreindre »'s ([Solid tools](solid-tools.md)).
@@ -37,7 +38,9 @@ Prism's fillet grips, until they were shared).
   too), the measure, the mirror, boxes and axes drawn; `Target` and its `Memo`.
 - **`Copying`** (`copying.rs`): around the handle, what the copy tools share — picked and aimed
   at, the copies last made and the value typed that makes them again, the mirror's key
-  ([Copy arrays](copy-array.md)).
+  ([Copy arrays](copy-array.md)); the `Tool` methods they all answer alike (`copying_tool!`),
+  and those of the two placing their copies by a point aimed along the handle — « Copier en
+  ligne », « Copier en grille » — (`handle_copy_tool!`).
 - **`BoxGrips`** (`box_grips.rs`): the box of what Move and Rotate take, its corners inferred on,
   Rotate's four grips on the face under the cursor
   ([Inferences](inferences.md#selection-box)).
@@ -47,12 +50,18 @@ Prism's fillet grips, until they were shared).
 - **`CutPlane`, `Reference` and the `CutTool` trait** (`cut_plane.rs`): what the tools cutting
   parts by a plane share, after OpenCutList's `SmartReshapeSliceActionHandler` — the reference
   plane, a plane at a distance, the arrows, the generator open read again, the rest state, and
-  their drawings (`draw_planes`, `draw_points`, `draw_reference`). « Trancher » and
+  their drawings (`draw_planes`, `draw_points`, `draw_reference`; a preview's first steps,
+  `preview_reference`), and the `Tool` methods they answer alike (`cut_tool!`). « Trancher » and
   « Rogner »; each keeps its steps past the plane, its texts and what it makes
   ([Slice](slice.md), [Trim](trim.md)).
 
 ## Options
 
+- **The axes** (`handle.rs`, `AXES`, `axes_option`, `axes_or`): « Axes », the model's, the
+  context's or the entity's, for every tool working along axes — the copy tools, « Étirer »,
+  « Retourner », the cut tools —, one option with its labels; each tool gives its tips (what it
+  does along them) and its default (the copy tools and « Retourner » the context's, as OCL's;
+  « Étirer » and the cut tools the occurrence's own, as OCL's stretch and slice).
 - **The scope** (`scope.rs`, `SCOPE`, `ScopeTexts`): « Portée », this occurrence or every
   occurrence of its part — one option under one key for every tool that has it, each its
   default and texts ([Twins](../model/twins.md)).
@@ -66,6 +75,15 @@ Prism's fillet grips, until they were shared).
   ([Bodies](../model/bodies.md#the-interface-of-bodies)).
 - **`BlendPreview`** (`blend.rs`): a round's or a chamfer's preview computed by the kernel and
   what it is drawn instead of — the Taper's too ([Rounds](rounds.md), [Tapers](taper.md)).
+
+## Body nodes
+
+- **`node_tool.rs`**: what the tools making a body node share — « Arrondir », « Chanfreiner »,
+  « Effiler » ([Rounds](rounds.md), [Tapers](taper.md)): what they pick on (`keeps`: a body of
+  the open part, else a closed part's shape), the linked bodies they leave (`linked`), the node
+  open they edit again (`open_node`, its operation read by the tool), their preview's result and
+  refusal (`previewed`), and Enter applying then closing the node (`validated`, a node dissolved
+  closed first).
 
 ## Profile grips
 

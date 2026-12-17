@@ -16,7 +16,7 @@ use glam::DVec3;
 use skraft_i18n::t;
 use skraft_model::Operation;
 
-use super::handle::{ACTIVE, AXES, Axes, CONTEXT, ENTITY, Memo, Target, axes, draw_box, reflection};
+use super::handle::{Axes, Memo, Target, axes, draw_box, reflection};
 use super::pick::Picker;
 use super::{Command, Cursor, Cx, Key, OptionChoice, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, axis_ink};
 use crate::draw::{Brush, Pen};
@@ -200,11 +200,6 @@ impl Tool for FlipTool {
                 choice(Z, t!("tool.flip.option.z"), t!("tool.flip.option.z_tip"), None),
             ]
         };
-        let axes_value = match axes(cx) {
-            Axes::Active => ACTIVE,
-            Axes::Context => CONTEXT,
-            Axes::Entity => ENTITY,
-        };
         vec![
             ToolOption {
                 key: DIRECTION,
@@ -216,20 +211,15 @@ impl Tool for FlipTool {
                 icon: None,
                 swatch: None,
             },
-            ToolOption {
-                key: AXES,
-                label: t!("tool.flip.option.axes"),
-                tip: t!("tool.flip.option.axes_tip"),
-                value: OptionValue::Choice(axes_value.into()),
-                choices: vec![
-                    choice(ACTIVE, t!("tool.handle.option.active"), t!("tool.flip.option.active_tip"), Some("axes_active")),
-                    choice(CONTEXT, t!("tool.handle.option.context"), t!("tool.flip.option.context_tip"), Some("axes_context")),
-                    choice(ENTITY, t!("tool.handle.option.entity"), t!("tool.flip.option.entity_tip"), Some("axes_entity")),
+            super::handle::axes_option(
+                axes(cx),
+                [
+                    t!("tool.flip.option.axes_tip"),
+                    t!("tool.flip.option.active_tip"),
+                    t!("tool.flip.option.context_tip"),
+                    t!("tool.flip.option.entity_tip"),
                 ],
-                saved: true,
-                icon: None,
-                swatch: None,
-            },
+            ),
         ]
     }
 

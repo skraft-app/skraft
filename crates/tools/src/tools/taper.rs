@@ -8,14 +8,14 @@
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::kernel::Mesh;
-use skraft_model::kernel::names::TaperOp;
+use skraft_model::kernel::names::{NodeOp, TaperOp};
 use skraft_model::{EntityPath, Id, Operation};
 
 use super::blend::BlendPreview;
-use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption};
+use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, node_tool};
 use crate::camera::Ray;
 use crate::draw::{Brush, Ends, Pen};
-use crate::scene::{Owner, Piece};
+use crate::scene::Piece;
 use crate::vcb::{Vcb, VcbKind, VcbValue};
 
 /// The angle option (saved): degrees, positive leaning in.
@@ -219,11 +219,7 @@ impl TaperTool {
     /// The taper node open (the composition open is one): the path to what holds it, its id,
     /// its taper. The tool then picks its faces again rather than wrapping a body.
     fn node(cx: &Cx<'_>) -> Option<(EntityPath, Id, TaperOp)> {
-        let (&node, above) = cx.open_composition.split_last()?;
-        let parent = cx.open_part_path()?.in_composition(above.to_vec());
-        let (_, p, _) = cx.doc.resolve_container(&parent).ok()?;
-        let op = p.body(node).and_then(|b| p.def_of(b).op())?.taper()?.clone();
-        Some((parent, node, op))
+        node_tool::open_node(cx, NodeOp::taper)
     }
 
     /// The open node's children's result, meshed, in the world: what its faces are picked on.
@@ -281,27 +277,6 @@ impl TaperTool {
         }
     }
 
-    /// What can be picked: a body of the open part, else a closed part's shape.
-    fn keeps(cx: &Cx<'_>, o: &Owner<'_>) -> bool {
-        match cx.open_part_path() {
-            Some(open) => {
-                matches!(o.piece, Piece::Blank(_) | Piece::Tool(_))
-                    && o.path.occurrences == open.occurrences
-                    && o.path.entity == open.entity
-            }
-            None => o.piece == Piece::Shape,
-        }
-    }
-
-    /// The source's name, if `piece` is a linked body of the open part: its faces follow their
-    /// source, never tapered (docs/model/bodies.md#links).
-    fn linked(cx: &Cx<'_>, piece: Piece) -> Option<String> {
-        match piece {
-            Piece::Blank(id) | Piece::Tool(id) => cx.linked_body(id),
-            _ => None,
-        }
-    }
-
     /// The face under the cursor, whatever it is: on a node opened, of its children's result.
     fn face_at(cx: &Cx<'_>, px: DVec2) -> Option<FacePick> {
         let ray = cx.ray(px);
@@ -310,7 +285,7 @@ impl TaperTool {
             let (face, point, normal) = ray_hit(mesh, &t, &ray)?;
             return Some(FacePick::new(cx.open_part_path()?, Piece::Shape, mesh, t, face, point, normal));
         }
-        let hit = cx.scene.pick_inferable(&ray, |o| Self::keeps(cx, o))?;
+        let hit = cx.scene.pick_inferable(&ray, |o| node_tool::keeps(cx, o))?;
         let (t, part) = cx.scene.inferable_at(&hit)?;
         Some(FacePick::new(hit.path.clone(), hit.piece, &part.mesh, t, hit.face, hit.point, hit.normal))
     }
@@ -342,7 +317,7 @@ impl TaperTool {
     /// The face under the cursor the step takes, or why not.
     fn candidate(&self, cx: &Cx<'_>, px: DVec2) -> Result<Option<FacePick>, String> {
         let Some(p) = Self::face_at(cx, px) else { return Ok(None) };
-        if let Some(source) = Self::linked(cx, p.piece) {
+        if let Some(source) = node_tool::linked(cx, p.piece) {
             return Err(t!("tool.taper.linked_body", source = source));
         }
         match &self.fixed {
@@ -523,8 +498,7 @@ impl Tool for TaperTool {
                 }
             }
             ToolInput::Key { key: Key::Enter, .. } => {
-                // A node edited: applied, then closed — back in its parent, it selected, the
-                // selection tool on (where « Choisir les faces » was asked).
+                // A node edited: applied, then closed.
                 if self.loaded.is_some() {
                     if !self.changed {
                         return Vec::new();
@@ -535,11 +509,7 @@ impl Tool for TaperTool {
                         Err(refused) => return vec![super::refuse(refused)],
                     };
                     self.reset();
-                    // Undone, it is closed first: what it held is selected, not the node gone.
-                    if matches!(op, Operation::DissolveNode { .. }) {
-                        return vec![Command::Exit, Command::Start(ToolKind::Select), Command::Apply(op)];
-                    }
-                    return vec![Command::Apply(op), Command::Exit, Command::Start(ToolKind::Select)];
+                    return node_tool::validated(op);
                 }
                 let Some(p) = self.operation(cx) else { return Vec::new() };
                 self.fixed = None;
@@ -579,11 +549,7 @@ impl Tool for TaperTool {
                 d.pen(Pen::new(FIXED).x_ray()).edge(a, b, Ends::End);
             }
         }
-        preview.blend = self.operation(cx);
-        preview.tip = self.refused.clone();
-        if preview.tip.is_some() {
-            preview.tip_kind = super::TipKind::Error;
-        }
+        node_tool::previewed(&mut preview, self.operation(cx), self.refused.as_ref());
         preview
     }
 

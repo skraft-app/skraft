@@ -162,12 +162,19 @@ pub(super) enum Axes {
     Entity,
 }
 
-/// The axes option now (the context's by default, as OCL's).
+/// The axes option now (the context's by default, as OCL's copy tools).
 pub(super) fn axes(cx: &Cx<'_>) -> Axes {
+    axes_or(cx, Axes::Context)
+}
+
+/// The axes option now, `default` when none is chosen: each tool's own (« Étirer »: the
+/// occurrence's, as OCL's stretch).
+pub(super) fn axes_or(cx: &Cx<'_>, default: Axes) -> Axes {
     match cx.choice(AXES) {
         Some(ACTIVE) => Axes::Active,
+        Some(CONTEXT) => Axes::Context,
         Some(ENTITY) => Axes::Entity,
-        _ => Axes::Context,
+        _ => default,
     }
 }
 
@@ -469,6 +476,34 @@ impl Clone for Memo {
 
 /// The options the copy tools share: the measure (`measures`: those offered, the first the
 /// default), the axes and, when `mirror`, the mirror.
+/// The option « Axes » (`AXES`) of every tool working along axes — the copy tools, « Étirer »,
+/// « Retourner », the cut tools: the model's, the context's or each entity's, `now` the one
+/// chosen ([`axes_or`]), its tip and its choices' saying what the tool does along them (`tips`:
+/// the option's, then the model's, the context's, the entity's).
+pub(super) fn axes_option(now: Axes, tips: [String; 4]) -> ToolOption {
+    let [tip, active, context, entity] = tips;
+    let choice = |value: &'static str, label: String, tip: String, icon: &'static str| OptionChoice { value, label, tip, icon: Some(icon) };
+    let value = match now {
+        Axes::Active => ACTIVE,
+        Axes::Context => CONTEXT,
+        Axes::Entity => ENTITY,
+    };
+    ToolOption {
+        key: AXES,
+        label: t!("tool.handle.option.axes"),
+        tip,
+        value: OptionValue::Choice(value.into()),
+        choices: vec![
+            choice(ACTIVE, t!("tool.handle.option.active"), active, "axes_active"),
+            choice(CONTEXT, t!("tool.handle.option.context"), context, "axes_context"),
+            choice(ENTITY, t!("tool.handle.option.entity"), entity, "axes_entity"),
+        ],
+        saved: true,
+        icon: None,
+        swatch: None,
+    }
+}
+
 pub(super) fn options(cx: &Cx<'_>, measures: &[Measure], mirror: bool) -> Vec<ToolOption> {
     let choice = |value: &'static str, label: String, tip: String, icon: Option<&'static str>| OptionChoice { value, label, tip, icon };
     let measure_choice = |m: Measure| match m {
@@ -498,27 +533,15 @@ pub(super) fn options(cx: &Cx<'_>, measures: &[Measure], mirror: bool) -> Vec<To
             icon: None,
             swatch: None,
         },
-        ToolOption {
-            key: AXES,
-            label: t!("tool.handle.option.axes"),
-            tip: t!("tool.handle.option.axes_tip"),
-            value: OptionValue::Choice(
-                match axes(cx) {
-                    Axes::Active => ACTIVE,
-                    Axes::Context => CONTEXT,
-                    Axes::Entity => ENTITY,
-                }
-                .into(),
-            ),
-            choices: vec![
-                choice(ACTIVE, t!("tool.handle.option.active"), t!("tool.handle.option.active_tip"), Some("axes_active")),
-                choice(CONTEXT, t!("tool.handle.option.context"), t!("tool.handle.option.context_tip"), Some("axes_context")),
-                choice(ENTITY, t!("tool.handle.option.entity"), t!("tool.handle.option.entity_tip"), Some("axes_entity")),
+        axes_option(
+            axes(cx),
+            [
+                t!("tool.handle.option.axes_tip"),
+                t!("tool.handle.option.active_tip"),
+                t!("tool.handle.option.context_tip"),
+                t!("tool.handle.option.entity_tip"),
             ],
-            saved: true,
-            icon: None,
-            swatch: None,
-        },
+        ),
     ];
     if mirror {
         out.push(ToolOption {

@@ -54,7 +54,7 @@ use skraft_i18n::{t, tp};
 use skraft_model::kernel::Solid;
 use skraft_model::{Behavior, EntityPath, Id, Operation, Scope, StretchWarnings};
 
-use super::handle::{dotted_box, fills, square};
+use super::handle::{AXES, Axes, dotted_box, fills, square};
 use super::pick::Picker;
 use super::{
     Command, Cx, GREY, Key, OptionChoice, OptionValue, PointShape, Preview, StretchPreview, Tool, ToolInput, ToolKind, ToolOption, WHITE,
@@ -71,12 +71,6 @@ const CENTERED: &str = "centered";
 const MEASURE: &str = "measure";
 const OVERALL: &str = "overall";
 const OFFSET: &str = "offset";
-/// What the stretch changes (saved, without an open part: the open part has its own).
-/// The axes stretched along (saved, OCL's): the model's, the context's, the occurrence's own.
-const AXES: &str = "axes";
-const ACTIVE: &str = "active";
-const CONTEXT: &str = "context";
-const ENTITY: &str = "entity";
 
 /// How near a grip the cursor takes it (pixels): the active axis's, the others'.
 const GRIP_PX: f64 = 30.0;
@@ -122,24 +116,10 @@ fn store_cutters(key: Option<Id>, cutters: &[Vec<f64>; 3]) {
     CUTTERS.with_borrow_mut(|c| c.insert(key, cutters.clone()));
 }
 
-/// The axes a stretch is along (OCL's axes option).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Axes {
-    /// The model's: the root's.
-    Active,
-    /// The active context's.
-    Context,
-    /// The occurrence's own; the context's for several.
-    Entity,
-}
-
-/// The axes option now (the occurrence's own by default, as OCL's stretch).
+/// The axes stretched along (saved, OCL's: [`super::handle::axes_option`]): the model's, the
+/// context's, the occurrence's own — the default, as OCL's stretch; the context's for several.
 fn axes(cx: &Cx<'_>) -> Axes {
-    match cx.choice(AXES) {
-        Some(ACTIVE) => Axes::Active,
-        Some(CONTEXT) => Axes::Context,
-        _ => Axes::Entity,
-    }
+    super::handle::axes_or(cx, Axes::Entity)
 }
 
 /// Ratios sorted, inside ]0, 1[ and apart (OCL's `_load_cutters`); none left, the axis locked
@@ -1662,27 +1642,15 @@ impl Tool for StretchTool {
                 icon: None,
                 swatch: None,
             },
-            ToolOption {
-                key: AXES,
-                label: t!("tool.stretch.option.axes"),
-                tip: t!("tool.stretch.option.axes_tip"),
-                value: OptionValue::Choice(
-                    match axes(cx) {
-                        Axes::Active => ACTIVE,
-                        Axes::Context => CONTEXT,
-                        Axes::Entity => ENTITY,
-                    }
-                    .into(),
-                ),
-                choices: vec![
-                    choice(ACTIVE, t!("tool.stretch.option.active"), t!("tool.stretch.option.active_tip"), "axes_active"),
-                    choice(CONTEXT, t!("tool.stretch.option.context"), t!("tool.stretch.option.context_tip"), "axes_context"),
-                    choice(ENTITY, t!("tool.stretch.option.entity"), t!("tool.stretch.option.entity_tip"), "axes_entity"),
+            super::handle::axes_option(
+                axes(cx),
+                [
+                    t!("tool.stretch.option.axes_tip"),
+                    t!("tool.stretch.option.active_tip"),
+                    t!("tool.stretch.option.context_tip"),
+                    t!("tool.stretch.option.entity_tip"),
                 ],
-                saved: true,
-                icon: None,
-                swatch: None,
-            },
+            ),
             ToolOption {
                 key: CENTERED,
                 label: t!("tool.stretch.option.centered"),

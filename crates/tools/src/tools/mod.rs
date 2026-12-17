@@ -19,6 +19,7 @@ pub(crate) mod handle;
 pub mod imprint;
 mod measure;
 mod mover;
+mod node_tool;
 mod paint;
 mod paneling;
 mod parts_picked;

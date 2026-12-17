@@ -17,7 +17,7 @@ use skraft_model::{EntityPath, GeneratorKind, Operation, Slice};
 
 use super::face::{Face, plane_at};
 use super::generator::{TakenPart, picked};
-use super::handle::{ACTIVE, AXES, Axes, CONTEXT, ENTITY, Target, dotted_box, draw_measure};
+use super::handle::{Axes, Target, dotted_box, draw_measure};
 use super::pick::Picker;
 use super::{Command, Cursor, Cx, Key, OptionChoice, OptionValue, Preview, Tool, ToolInput, ToolOption, axis_ink};
 use crate::draw::{Brush, Drawer, Ends, Pen};
@@ -155,11 +155,7 @@ impl Default for CutPlane {
 
 /// The axes option now (the part's own by default, as OCL's slice).
 fn axes(cx: &Cx<'_>) -> Axes {
-    match cx.choice(AXES) {
-        Some(ACTIVE) => Axes::Active,
-        Some(CONTEXT) => Axes::Context,
-        _ => Axes::Entity,
-    }
+    super::handle::axes_or(cx, Axes::Entity)
 }
 
 pub(super) fn by_points(cx: &Cx<'_>) -> bool {
@@ -540,11 +536,6 @@ impl CutPlane {
     /// The options it shares: the reference, the axes, the scope (`scope`: its tip, the tips of
     /// its two choices; none in the generator open, whose generator is what changes).
     pub fn options(cx: &Cx<'_>, scope_tips: [String; 3]) -> Vec<ToolOption> {
-        let axes_value = match axes(cx) {
-            Axes::Active => ACTIVE,
-            Axes::Context => CONTEXT,
-            Axes::Entity => ENTITY,
-        };
         let [scope_tip, this_tip, all_tip] = scope_tips;
         let mut options = vec![
             ToolOption {
@@ -570,35 +561,16 @@ impl CutPlane {
                 icon: None,
                 swatch: None,
             },
-            ToolOption {
-                key: AXES,
-                label: t!("tool.flip.option.axes"),
-                tip: t!("tool.cut_plane.option.axes_tip"),
-                value: OptionValue::Choice(axes_value.into()),
-                choices: vec![
-                    OptionChoice {
-                        value: ACTIVE,
-                        label: t!("tool.handle.option.active"),
-                        tip: t!("tool.flip.option.active_tip"),
-                        icon: Some("axes_active"),
-                    },
-                    OptionChoice {
-                        value: CONTEXT,
-                        label: t!("tool.handle.option.context"),
-                        tip: t!("tool.flip.option.context_tip"),
-                        icon: Some("axes_context"),
-                    },
-                    OptionChoice {
-                        value: ENTITY,
-                        label: t!("tool.handle.option.entity"),
-                        tip: t!("tool.flip.option.entity_tip"),
-                        icon: Some("axes_entity"),
-                    },
+            // Along the axes the plane is placed by, as « Retourner » turns along them.
+            super::handle::axes_option(
+                axes(cx),
+                [
+                    t!("tool.cut_plane.option.axes_tip"),
+                    t!("tool.flip.option.active_tip"),
+                    t!("tool.flip.option.context_tip"),
+                    t!("tool.flip.option.entity_tip"),
                 ],
-                saved: true,
-                icon: None,
-                swatch: None,
-            },
+            ),
         ];
         let texts = super::scope::ScopeTexts {
             label: t!("tool.boolean.option.scope"),
@@ -659,6 +631,46 @@ pub(super) trait CutTool: Tool {
     }
 }
 
+/// The [`Tool`] methods every cut tool answers alike from its [`CutPlane`] (`self.plane`),
+/// written once: it picks parts first, as the copy tools do; Tab turns its plane; started, the
+/// options and the selection are read at once, the generator open read back
+/// (`self.read_open`), so the steps bar shows the right step.
+macro_rules! cut_tool {
+    () => {
+        fn busy(&self) -> bool {
+            self.plane.busy()
+        }
+
+        fn picks_first(&self) -> bool {
+            true
+        }
+
+        fn picking(&self) -> bool {
+            false
+        }
+
+        fn picks_parts(&self) -> bool {
+            true
+        }
+
+        fn takes_arrows(&self) -> bool {
+            true
+        }
+
+        fn started(&mut self, cx: &Cx<'_>) {
+            self.plane.started(cx);
+            if self.plane.editing {
+                self.read_open(cx);
+            }
+        }
+
+        fn leave(&mut self) {
+            self.plane.leave();
+        }
+    };
+}
+pub(super) use cut_tool;
+
 /// What [`CutPlane::input_rest`] leaves to the tool.
 pub(super) enum Rest {
     /// Done: these commands out.
@@ -707,6 +719,36 @@ impl CutPlane {
     /// placed, the side being drawn from the last to the cursor in the colour of the axis it
     /// follows (bolder locked, the cursor dotted to its projection), the others in magenta, the
     /// triangle tinted once the three are known. The inference to mark, if any.
+    /// The first steps of a cut tool's preview: the reference drawn — under the cursor at its
+    /// step, then the one taken while `chosen` (not once the plane is placed further, nor at
+    /// rest) — and, at its step, the points it may be taken by, `true` then: the preview ends
+    /// there. `inference`: the points', or the cursor's while the plane is placed (`placing`).
+    pub fn preview_reference(
+        &self,
+        cx: &Cx<'_>,
+        draw: &mut Drawer<'_>,
+        parts: &[TakenPart],
+        chosen: bool,
+        placing: bool,
+        inference: &mut Option<crate::infer::Inference>,
+    ) -> bool {
+        let shown = match self.stage {
+            Stage::Reference if self.by_points => None,
+            Stage::Reference => self.hover.as_ref(),
+            Stage::Plane if chosen => self.reference.as_ref(),
+            _ => None,
+        };
+        self.draw_reference(cx, draw, parts, shown);
+        if self.stage == Stage::Reference {
+            *inference = self.draw_points(cx, draw);
+            return true;
+        }
+        if placing {
+            *inference = self.snap.clone();
+        }
+        false
+    }
+
     pub fn draw_points(&self, cx: &Cx<'_>, draw: &mut Drawer<'_>) -> Option<crate::infer::Inference> {
         if !self.by_points {
             return None;

@@ -5,10 +5,10 @@
 
 use glam::{DAffine3, DVec3};
 use skraft_i18n::t;
-use skraft_model::kernel::names::{Blend, BlendOp, edges_named};
+use skraft_model::kernel::names::{Blend, BlendOp, NodeOp, edges_named};
 use skraft_model::{EntityPath, Id, Operation, RawCache};
 
-use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption};
+use super::{Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, node_tool};
 use crate::draw::{Color, Pen, ThemeColor};
 use crate::infer::{EdgeHit, EdgesOn, edge_at, tangent_chain};
 use crate::scene::{Owner, Piece};
@@ -79,11 +79,7 @@ impl BlendTool {
     /// holds it, its id, its operation. The tool then picks its edges again rather than
     /// wrapping a body.
     pub(crate) fn node(cx: &Cx<'_>) -> Option<(EntityPath, Id, BlendOp)> {
-        let (&node, above) = cx.open_composition.split_last()?;
-        let parent = cx.open_part_path()?.in_composition(above.to_vec());
-        let (_, p, _) = cx.doc.resolve_container(&parent).ok()?;
-        let op = p.body(node).and_then(|b| p.def_of(b).op())?.blend()?.clone();
-        Some((parent, node, op))
+        node_tool::open_node(cx, NodeOp::blend)
     }
 
     /// The open node's children's result and its edges, in the node's axes, once they are there.
@@ -155,40 +151,21 @@ impl BlendTool {
         !self.raw_loaded && cx.scene.node_raw().is_some()
     }
 
-    /// What can be picked: a body of the open part, else a closed part's shape.
-    fn keeps(cx: &Cx<'_>, o: &Owner<'_>) -> bool {
-        match cx.open_part_path() {
-            Some(open) => {
-                matches!(o.piece, Piece::Blank(_) | Piece::Tool(_))
-                    && o.path.occurrences == open.occurrences
-                    && o.path.entity == open.entity
-            }
-            None => o.piece == Piece::Shape,
-        }
-    }
-
     /// The edge under the cursor: in a node opened, of its children's result; else, once one
     /// is picked, only of its body or part — the others still hiding what lies behind them.
     fn edge(&self, cx: &Cx<'_>, px: glam::DVec2) -> Option<EdgeHit> {
         if Self::node(cx).is_some() {
             let path = cx.open_part_path()?;
             let (_, on) = Self::raw_edges(cx, &path)?;
-            return on.at(cx.scene, cx.camera, cx.size, px, &|o| Self::keeps(cx, o));
+            return on.at(cx.scene, cx.camera, cx.size, px, &|o| node_tool::keeps(cx, o));
         }
         let first = self.picks.first().filter(|_| self.loaded.is_none());
         let keep = |o: &Owner<'_>| {
-            Self::keeps(cx, o) && Self::linked(cx, o).is_none() && first.is_none_or(|f| *o.path == f.path && o.piece == f.piece)
+            node_tool::keeps(cx, o)
+                && node_tool::linked(cx, o.piece).is_none()
+                && first.is_none_or(|f| *o.path == f.path && o.piece == f.piece)
         };
-        edge_at(cx.scene, cx.camera, cx.size, px, &keep, &|o| Self::keeps(cx, o))
-    }
-
-    /// The source's name, if `o` is a linked body of the open part: its edges follow their
-    /// source, never rounded (docs/model/bodies.md#links).
-    fn linked(cx: &Cx<'_>, o: &Owner<'_>) -> Option<String> {
-        match o.piece {
-            Piece::Blank(id) | Piece::Tool(id) => cx.linked_body(id),
-            _ => None,
-        }
+        edge_at(cx.scene, cx.camera, cx.size, px, &keep, &|o| node_tool::keeps(cx, o))
     }
 
     /// Why no edge is taken at `px`: the linked body whose edge is there, its source named.
@@ -197,8 +174,8 @@ impl BlendTool {
             return None;
         }
         let mut name = None;
-        let keep = |o: &Owner<'_>| Self::keeps(cx, o) && Self::linked(cx, o).is_some();
-        let hit = edge_at(cx.scene, cx.camera, cx.size, px, &keep, &|o| Self::keeps(cx, o))?;
+        let keep = |o: &Owner<'_>| node_tool::keeps(cx, o) && node_tool::linked(cx, o.piece).is_some();
+        let hit = edge_at(cx.scene, cx.camera, cx.size, px, &keep, &|o| node_tool::keeps(cx, o))?;
         if let Piece::Blank(id) | Piece::Tool(id) = hit.piece {
             name = cx.linked_body(id);
         }
@@ -359,8 +336,7 @@ impl Tool for BlendTool {
                 }
             }
             ToolInput::Key { key: Key::Enter, .. } => {
-                // A node edited: applied, then closed — back in its parent, it selected, the
-                // selection tool on (where « Choisir les arêtes » was asked).
+                // A node edited: applied, then closed.
                 if self.loaded.is_some() {
                     if !self.changed {
                         return Vec::new();
@@ -374,11 +350,7 @@ impl Tool for BlendTool {
                     self.loaded = None;
                     self.changed = false;
                     self.size_typed = false;
-                    // Undone, it is closed first: what it held is selected, not the node gone.
-                    if matches!(op, Operation::DissolveNode { .. }) {
-                        return vec![Command::Exit, Command::Start(ToolKind::Select), Command::Apply(op)];
-                    }
-                    return vec![Command::Apply(op), Command::Exit, Command::Start(ToolKind::Select)];
+                    return node_tool::validated(op);
                 }
                 if let Some(p) = self.operation(cx) {
                     self.picks.clear();
@@ -405,11 +377,7 @@ impl Tool for BlendTool {
                 d.pen(Pen::new(Color::Theme(ThemeColor::Hover)).bold().over()).polyline(&h.drawn);
             }
         }
-        preview.blend = self.operation(cx);
-        preview.tip = self.refused.clone();
-        if preview.tip.is_some() {
-            preview.tip_kind = super::TipKind::Error;
-        }
+        node_tool::previewed(&mut preview, self.operation(cx), self.refused.as_ref());
         preview
     }
 

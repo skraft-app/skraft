@@ -54,11 +54,7 @@ impl<L> Copying<L> {
 
     /// An input while nothing is aimed at: it picks.
     pub fn pick(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        let (out, took) = self.picker.input(input, cx);
-        if took {
-            self.last = None;
-        }
-        out
+        self.picker.input_forgetting(input, cx, &mut self.last)
     }
 
     /// The copies made (OCL lets them go: the next click picks something else).
@@ -119,6 +115,53 @@ macro_rules! copying_tool {
     };
 }
 pub(super) use copying_tool;
+
+/// The [`Tool`] methods the copy tools placing their copies by a point aimed along their handle
+/// answer alike — « Copier en ligne », « Copier en grille »; « Distribuer » takes two points —,
+/// from their base (`self.base`) and the end aimed at (`self.end`).
+macro_rules! handle_copy_tool {
+    () => {
+        fn copying(&self) -> bool {
+            true
+        }
+
+        /// While placing (OCL's `STATE_HANDLE`).
+        fn takes_counts(&self) -> bool {
+            self.base.aimed
+        }
+
+        /// Picking, a drag draws a selection rectangle; then, it places where it is released.
+        fn drag_clicks(&self) -> DragClicks {
+            if self.base.aimed { DragClicks::Release } else { DragClicks::No }
+        }
+
+        fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
+            super::handle::options(cx, &[Measure::Outside, Measure::Centered, Measure::Inside], true)
+        }
+
+        fn set_option(&mut self, key: &str, _: &OptionValue) {
+            // Other axes, another box: the handle starts again from its centre.
+            if key == super::handle::AXES {
+                self.end = None;
+                self.base.snap = None;
+            }
+        }
+
+        fn leave(&mut self) {
+            self.end = None;
+            self.base.leave();
+        }
+
+        fn back(&mut self) {
+            if self.base.picker.back() {
+                return;
+            }
+            self.base.forget();
+            self.end = None;
+        }
+    };
+}
+pub(super) use handle_copy_tool;
 
 /// The copies a count asks for.
 pub(super) fn count(r: Repeat) -> u32 {
