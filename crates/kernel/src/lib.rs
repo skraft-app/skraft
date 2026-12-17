@@ -72,7 +72,7 @@ mod weight;
 #[cfg(all(feature = "engine", not(target_arch = "wasm32")))]
 pub use engine::Pool;
 #[cfg(feature = "engine")]
-pub use engine::{Context, Inline, parallel_map, run, run_with};
+pub use engine::{Context, Held, Inline, parallel_map, run, run_with};
 
 /// The stack every thread running SolidCore gets: it recurses legitimately, and a stack
 /// overflow aborts (it is no panic).

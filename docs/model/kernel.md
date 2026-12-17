@@ -66,7 +66,8 @@ Decision record: [The kernel runs off the UI thread, as stateless jobs](../decis
 - **One service, three executions** (`kernel::KernelService`: `submit(id, job)`, `poll()`,
   and `progress()`, `cancel(id)`, [Loading a model](../ui/loading.md)): `Inline` (synchronous,
   tests), `Pool` (a thread per core, desktop), Web Worker (browser, in the app). Each result
-  wakes the UI (`request_repaint`).
+  wakes the UI (`request_repaint`). Tests and benches that choose when the kernel answers hold
+  the jobs in `Held`, which runs them on every core when asked.
 - **During a computation**: one operation at a time; navigation and hovering stay active, tool
   clicks, editing shortcuts, undo / redo are ignored; the status bar says it is computing and
   the cursor waits. Esc abandons: the result will be dropped. Compound actions (ungrouping

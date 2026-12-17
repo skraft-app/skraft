@@ -792,6 +792,51 @@ impl KernelService for Inline {
     }
 }
 
+/// Holds the jobs submitted until [`Held::run`] runs them, on every core: for a test or a bench
+/// that chooses when the kernel answers (and times it). Its clones share the jobs.
+#[derive(Clone, Default)]
+pub struct Held {
+    jobs: std::rc::Rc<std::cell::RefCell<Vec<(JobId, Job)>>>,
+    ready: std::rc::Rc<std::cell::RefCell<Vec<(JobId, JobResult)>>>,
+}
+
+impl Held {
+    /// The jobs held, taken away: to be run as the caller chooses, then [`Held::answer`]ed.
+    pub fn take(&self) -> Vec<(JobId, Job)> {
+        std::mem::take(&mut *self.jobs.borrow_mut())
+    }
+
+    /// Hands `results` out at the next [`KernelService::poll`].
+    pub fn answer(&self, results: impl IntoIterator<Item = (JobId, JobResult)>) {
+        self.ready.borrow_mut().extend(results);
+    }
+
+    /// Runs the jobs held on every core, their results handed out at the next poll; how many ran.
+    pub fn run(&self) -> usize {
+        let jobs = self.take();
+        self.answer(parallel_map(&jobs, |(id, job)| (*id, run(job))));
+        jobs.len()
+    }
+
+    /// Runs the jobs held, then `poll` (an editor's, its answer unread), again while that submits
+    /// more: the kernel settled.
+    pub fn settle<R>(&self, mut poll: impl FnMut() -> R) {
+        while self.run() > 0 {
+            poll();
+        }
+    }
+}
+
+impl KernelService for Held {
+    fn submit(&mut self, id: JobId, job: Job) {
+        self.jobs.borrow_mut().push((id, job));
+    }
+
+    fn poll(&mut self) -> Vec<(JobId, JobResult)> {
+        std::mem::take(&mut *self.ready.borrow_mut())
+    }
+}
+
 /// `f` over `items`, on every core where threads exist (each with [`crate::KERNEL_STACK`]), in
 /// order; one after the other in the browser.
 pub fn parallel_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {

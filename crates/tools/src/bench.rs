@@ -409,28 +409,11 @@ fn bench_small_edit() {
 #[test]
 #[ignore]
 fn bench_step_model() {
-    use std::cell::RefCell;
-    use std::rc::Rc;
     use std::time::Duration;
 
     use glam::DAffine3;
     use skraft_model::Operation;
-    use skraft_model::kernel::{Job, JobId, JobResult, KernelService, Output, Task};
-
-    /// Holds the jobs until the bench runs them.
-    #[derive(Clone, Default)]
-    struct Hold {
-        jobs: Rc<RefCell<Vec<(JobId, Job)>>>,
-        ready: Rc<RefCell<Vec<(JobId, JobResult)>>>,
-    }
-    impl KernelService for Hold {
-        fn submit(&mut self, id: JobId, job: Job) {
-            self.jobs.borrow_mut().push((id, job));
-        }
-        fn poll(&mut self) -> Vec<(JobId, JobResult)> {
-            std::mem::take(&mut *self.ready.borrow_mut())
-        }
-    }
+    use skraft_model::kernel::{Job, Output, Task};
 
     let Ok(path) = std::env::var("BENCH_STEP") else {
         eprintln!("BENCH_STEP unset: nothing to do");
@@ -446,11 +429,11 @@ fn bench_step_model() {
     let (doc, report) = time("model: Document::from_step", || Document::from_step(&step, "model"));
     drop(step);
     eprintln!("parts {}, modules {}, excluded {}, placements {}", report.parts, report.modules, report.excluded, doc.placed_parts().len());
-    let kernel = Hold::default();
+    let kernel = skraft_kernel::Held::default();
     let mut e = time("open (stand-ins)", || Editor::new(doc, Box::new(kernel.clone())));
     e.set_viewport_size(DVec2::new(1000.0, 1000.0));
     // Each job alone (a CPU's share), then all at once on every core.
-    let jobs: Vec<(JobId, Job)> = std::mem::take(&mut *kernel.jobs.borrow_mut());
+    let jobs = kernel.take();
     let mut each: Vec<Duration> = jobs
         .iter()
         .map(|(_, job)| {
@@ -469,7 +452,7 @@ fn bench_step_model() {
         each.get(each.len() / 2).map_or(0.0, |d| d.as_secs_f64() * 1e3)
     );
     let results = time("meshing on every core", || skraft_kernel::parallel_map(&jobs, |(id, job)| (*id, skraft_kernel::run(job))));
-    kernel.ready.borrow_mut().extend(results);
+    kernel.answer(results);
     time("meshes taken in (poll)", || e.poll());
     let (mut unique, mut drawn) = (0usize, 0usize);
     for (def, places) in e.scene().placements() {
@@ -602,24 +585,7 @@ fn bench_step_loading() {
 #[ignore]
 fn bench_render_step() {
     use glam::DMat4;
-    use skraft_model::kernel::{Job, JobId, JobResult, KernelService, Output, Task};
-    use std::cell::RefCell;
-    use std::rc::Rc;
-
-    /// Holds the jobs until the bench runs them.
-    #[derive(Clone, Default)]
-    struct Hold {
-        jobs: Rc<RefCell<Vec<(JobId, Job)>>>,
-        ready: Rc<RefCell<Vec<(JobId, JobResult)>>>,
-    }
-    impl KernelService for Hold {
-        fn submit(&mut self, id: JobId, job: Job) {
-            self.jobs.borrow_mut().push((id, job));
-        }
-        fn poll(&mut self) -> Vec<(JobId, JobResult)> {
-            std::mem::take(&mut *self.ready.borrow_mut())
-        }
-    }
+    use skraft_model::kernel::{Job, Output, Task};
 
     let Ok(path) = std::env::var("BENCH_STEP") else {
         eprintln!("BENCH_STEP unset: nothing to do");
@@ -648,14 +614,12 @@ fn bench_render_step() {
         });
         Document::from_step(&step, "model").0
     };
-    let kernel = Hold::default();
+    let kernel = skraft_kernel::Held::default();
     let mut e = Editor::new(doc, Box::new(kernel.clone()));
     let size = [3024u32, 1964];
     let ppp = 2.0f32;
     e.set_viewport_size(DVec2::new(size[0] as f64, size[1] as f64) / ppp as f64);
-    let jobs: Vec<(JobId, Job)> = std::mem::take(&mut *kernel.jobs.borrow_mut());
-    let results = time("meshing on every core", || skraft_kernel::parallel_map(&jobs, |(id, job)| (*id, skraft_kernel::run(job))));
-    kernel.ready.borrow_mut().extend(results);
+    time("meshing on every core", || kernel.run());
     e.poll();
 
     // Uploaded as the viewport does.
@@ -710,13 +674,11 @@ fn bench_render_step() {
         loop {
             e.view();
             e.poll();
-            let jobs: Vec<(JobId, Job)> = std::mem::take(&mut *kernel.jobs.borrow_mut());
-            if jobs.is_empty() {
+            let ran = kernel.run();
+            if ran == 0 {
                 break;
             }
-            asked += jobs.len();
-            let results = skraft_kernel::parallel_map(&jobs, |(id, job)| (*id, skraft_kernel::run(job)));
-            kernel.ready.borrow_mut().extend(results);
+            asked += ran;
             e.poll();
         }
         let (refined, tier_tris): (usize, usize) = e
@@ -804,23 +766,7 @@ fn bench_render_step() {
 #[test]
 #[ignore]
 fn bench_hidden_lines() {
-    use skraft_model::kernel::{Job, JobId, JobResult, KernelService, Output, Task};
-    use std::cell::RefCell;
-    use std::rc::Rc;
-
-    #[derive(Clone, Default)]
-    struct Hold {
-        jobs: Rc<RefCell<Vec<(JobId, Job)>>>,
-        ready: Rc<RefCell<Vec<(JobId, JobResult)>>>,
-    }
-    impl KernelService for Hold {
-        fn submit(&mut self, id: JobId, job: Job) {
-            self.jobs.borrow_mut().push((id, job));
-        }
-        fn poll(&mut self) -> Vec<(JobId, JobResult)> {
-            std::mem::take(&mut *self.ready.borrow_mut())
-        }
-    }
+    use skraft_model::kernel::{Job, Output, Task};
 
     let Ok(path) = std::env::var("BENCH_STEP") else {
         eprintln!("BENCH_STEP unset: nothing to do");
@@ -833,11 +779,9 @@ fn bench_hidden_lines() {
         _ => panic!("no STEP output"),
     });
     let (doc, _) = Document::from_step(&step, "model");
-    let kernel = Hold::default();
+    let kernel = skraft_kernel::Held::default();
     let mut e = Editor::new(doc, Box::new(kernel.clone()));
-    let jobs: Vec<(JobId, Job)> = std::mem::take(&mut *kernel.jobs.borrow_mut());
-    let results = time("meshing on every core", || skraft_kernel::parallel_map(&jobs, |(id, job)| (*id, skraft_kernel::run(job))));
-    kernel.ready.borrow_mut().extend(results);
+    time("meshing on every core", || kernel.run());
     e.poll();
     let parts: Vec<_> = e.scene().parts().filter(|(p, _)| !p.hidden).map(|(p, m)| (m.mesh.clone(), p.transform)).collect();
     let tris: usize = parts.iter().map(|(m, _)| m.indices.len() / 3).sum();

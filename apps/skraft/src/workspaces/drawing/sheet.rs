@@ -938,32 +938,6 @@ mod tests {
         (e, sheet, i)
     }
 
-    /// Holds the kernel's jobs; [`settle`] runs them.
-    #[derive(Clone, Default)]
-    struct Hold {
-        jobs: std::rc::Rc<std::cell::RefCell<Vec<(JobId, Job)>>>,
-        ready: std::rc::Rc<std::cell::RefCell<Vec<(JobId, JobResult)>>>,
-    }
-    impl KernelService for Hold {
-        fn submit(&mut self, id: JobId, job: Job) {
-            self.jobs.borrow_mut().push((id, job));
-        }
-        fn poll(&mut self) -> Vec<(JobId, JobResult)> {
-            std::mem::take(&mut *self.ready.borrow_mut())
-        }
-    }
-    fn settle(e: &mut Editor, hold: &Hold) {
-        loop {
-            let jobs: Vec<(JobId, Job)> = std::mem::take(&mut *hold.jobs.borrow_mut());
-            if jobs.is_empty() {
-                break;
-            }
-            let results = skraft_kernel::parallel_map(&jobs, |(id, job)| (*id, skraft_kernel::run(job)));
-            hold.ready.borrow_mut().extend(results);
-            e.poll();
-        }
-    }
-
     /// The stamp of view `id`'s picture in `style`, at a fixed size: what changes it is the model.
     fn picture_stamp(e: &Editor, id: Id, style: ViewStyle) -> u64 {
         let r = e.document().drawing().resolve(id).unwrap();
@@ -989,15 +963,15 @@ mod tests {
         let made =
             h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: Some(material) }).unwrap();
         let occurrence = made.created[0];
-        let hold = Hold::default();
+        let hold = skraft_kernel::Held::default();
         let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
         let look = skraft_model::Look::Camera { forward: DVec3::Y, up: DVec3::Z, perspective: None };
         let kind = ViewKind::Base { subject: skraft_model::Subject::Model, look, scale: 0.2, at: DVec2::new(200.0, 150.0) };
         let element = ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Rendered, crop: None, transparent: false });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let rendered = picture_stamp(&e, id, ViewStyle::Rendered);
         let lines = picture_stamp(&e, id, ViewStyle::Lines);
         // On a clear ground: another picture.
@@ -1025,12 +999,12 @@ mod tests {
 
         // A material it does not use: nothing to draw again.
         e.apply(Operation::EditMaterial { material: other, name: "O".into(), color: [20, 20, 20] }).unwrap();
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         assert_eq!(picture_stamp(&e, id, ViewStyle::Rendered), rendered);
 
         // The one it uses: its picture, not a picture of lines alone.
         e.apply(Operation::EditMaterial { material, name: "M".into(), color: [40, 200, 40] }).unwrap();
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let recoloured = picture_stamp(&e, id, ViewStyle::Rendered);
         assert_ne!(recoloured, rendered);
         assert_eq!(picture_stamp(&e, id, ViewStyle::Lines), lines);
@@ -1047,7 +1021,7 @@ mod tests {
             cutters: None,
         })
         .unwrap();
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         assert_ne!(picture_stamp(&e, id, ViewStyle::Rendered), recoloured);
         assert_ne!(picture_stamp(&e, id, ViewStyle::Lines), lines, "its frame moved");
     }
@@ -1077,9 +1051,9 @@ mod tests {
         textured(&mut h, 2);
         let primitive = skraft_model::Primitive::Box { origin: DVec3::ZERO, size: DVec3::splat(100.0) };
         h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: Some(shown) }).unwrap();
-        let hold = Hold::default();
+        let hold = skraft_kernel::Held::default();
         let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let placed = e.document().subject_parts(&skraft_model::Subject::Model);
         let parts: Vec<(Id, Vec<Placed>)> = placed.iter().map(|p| (p.part, vec![(p.transform, p.shown())])).collect();
         assert_eq!(&*images_of(&e, &parts), &[image], "the material it shows, not the other");
@@ -1513,9 +1487,9 @@ mod tests {
         }
         let turn = DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2);
         h.apply(Operation::Transform { context: root, entities: vec![b], transform: turn }).unwrap();
-        let hold = Hold::default();
+        let hold = skraft_kernel::Held::default();
         let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
         let mut views = Vec::new();
         for (k, (forward, up)) in forwards.iter().enumerate() {
@@ -1574,9 +1548,9 @@ mod tests {
         // And a block behind it, its top 0.1 under the slab's: its top edge along the slab's.
         let primitive = skraft_model::Primitive::Box { origin: DVec3::new(20.0, 50.0, 79.9), size: DVec3::splat(20.0) };
         h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap();
-        let hold = Hold::default();
+        let hold = skraft_kernel::Held::default();
         let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
-        settle(&mut e, &hold);
+        hold.settle(|| e.poll());
         let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
         let look = skraft_model::Look::Camera { forward: DVec3::Y, up: DVec3::Z, perspective: None };
         let kind = ViewKind::Base { subject: skraft_model::Subject::Model, look, scale: 1.0, at: DVec2::new(150.0, 150.0) };
