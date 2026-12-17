@@ -1354,3 +1354,49 @@ fn a_slab_alone_pulled_between_fixed_planes_is_detached() {
         assert!(close(volume(&h, part) / SECTION, kept + 100.0), "{dropped:?}: {}", volume(&h, part) / SECTION);
     }
 }
+
+/// One stretch where a part made both follows its source and is detached: the board sliced at
+/// 300 placed twice and ungrouped, its four slabs at the root; picked, the first board's two and
+/// the second's long slab (its short one left out: partial, detached). The long slab's
+/// occurrence in the first board follows the source; the part stays made, the detached one a
+/// copy of it (docs/model/generators.md#the-parts-made).
+#[test]
+fn a_part_made_both_followed_and_detached_stays_made_where_it_follows() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
+    let (module, g) = sliced(&h, o);
+    let root = h.document().root();
+    let second = h
+        .apply(Operation::PlaceOccurrence { context: root, component: module, transform: DAffine3::from_translation(DVec3::Y * 500.0) })
+        .unwrap()
+        .created[0];
+    h.apply(Operation::Ungroup { context: root, occurrence: o }).unwrap();
+    h.apply(Operation::Ungroup { context: root, occurrence: second }).unwrap();
+    let (short, long) = (g.outputs[0].part, g.outputs[1].part);
+    let at_root: Vec<Occurrence> = h.document().module(root).unwrap().occurrences().to_vec();
+    let of = |part: Id| at_root.iter().filter(|x| x.component == part).map(|x| x.id).collect::<Vec<Id>>();
+    let (shorts, longs) = (of(short), of(long));
+    assert_eq!((shorts.len(), longs.len()), (2, 2));
+    h.apply(Operation::Stretch {
+        context: vec![],
+        occurrences: vec![shorts[0], longs[0], longs[1]],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::X,
+        cuts: vec![600.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    let d = h.document();
+    let component = |id: Id| d.module(root).unwrap().occurrence(id).unwrap().component;
+    let made = d.generator(g.id).unwrap();
+    assert_eq!(made.outputs.len(), 2, "both slabs still made");
+    assert_eq!(component(longs[0]), long, "the first board's long slab follows its source");
+    assert!(close(volume(&h, long) / SECTION, 800.0), "made again from the source stretched");
+    let copy = component(longs[1]);
+    assert_ne!(copy, long, "the second board's long slab detached on a copy");
+    assert!(d.generator_of(copy).is_none());
+    assert!(close(volume(&h, copy) / SECTION, 800.0));
+}

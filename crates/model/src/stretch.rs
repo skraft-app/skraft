@@ -354,7 +354,7 @@ impl Document {
             anchored: FastMap::default(),
             detaching,
         };
-        walk.count_occurrences(&occs, stretch, 0);
+        walk.count_occurrences(&occs, stretch, 0, Some(before.module(at)?.occurrences()));
         self.make_occurrences(&mut walk, at, &occs, stretch, frame, stretch_part, 0)?;
         self.move_unreached(&walk)?;
         Ok(walk.stretched)
@@ -679,13 +679,21 @@ impl Walk<'_> {
             return;
         }
         let occs: Vec<_> = a.occurrences().iter().map(|o| (o.clone(), o.transform)).collect();
-        self.count_occurrences(&occs, s, depth + 1);
+        self.count_occurrences(&occs, s, depth + 1, None);
     }
 
     /// Counts the changes of the occurrences `occs` (each with its placement in `s`'s axes)
-    /// that the stretch does not only move.
-    fn count_occurrences(&mut self, occs: &[(Occurrence, DAffine3)], s: &Stretch, depth: usize) {
-        for (o, t) in occs {
+    /// that the stretch does not only move; `holder`, at the top, the occurrences of their
+    /// module. A part made following its source is reached unchanged: its source changes it,
+    /// not the walk, which must not change it in place for another of its occurrences.
+    fn count_occurrences(&mut self, occs: &[(Occurrence, DAffine3)], s: &Stretch, depth: usize, holder: Option<&[Occurrence]>) {
+        let following: FastSet<usize> =
+            self.before.made_images(occs, s, depth, holder).into_iter().filter(|i| i.follows()).flat_map(|i| i.members).collect();
+        for (k, (o, t)) in occs.iter().enumerate() {
+            if following.contains(&k) {
+                self.keep(o.component, depth);
+                continue;
+            }
             let local = s.in_frame(t);
             let Some((lo, hi)) = self.before.extent_along(o.component, &local, depth) else { continue };
             if self.before.whole_move(o.component, &local, lo, hi).is_none() {
