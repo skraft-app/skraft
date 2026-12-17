@@ -231,9 +231,6 @@ impl CuttingSettings {
     }
 }
 
-/// How near a group's dimension its settings are kept for (mm): the same dimension.
-const SAME_DIM: f64 = 1e-6;
-
 /// A group's settings in the document: its material and standard dimension.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct GroupCutting {
@@ -243,14 +240,18 @@ pub struct GroupCutting {
 }
 
 impl Document {
-    /// The diagram settings of the group of `material` at `dim`, when set.
+    /// The diagram settings of the group of `material` at `dim`, when set: matched as the parts
+    /// list matches a group's dimension, at the document's precision ([`crate::cutlist::groups`]),
+    /// so a group keeps them whichever of its parts gives its dimension.
     pub fn cutting(&self, material: Id, dim: StdDim) -> Option<&CuttingSettings> {
-        self.cutting.iter().find(|c| c.material == material && c.dim.close(&dim, SAME_DIM)).map(|c| &c.settings)
+        let tolerance = crate::cutlist::tolerance(&self.settings().units);
+        self.cutting.iter().find(|c| c.material == material && c.dim.close(&dim, tolerance)).map(|c| &c.settings)
     }
 
-    /// Sets them, or takes them off (`None`).
+    /// Sets them, or takes them off (`None`): in place of those of the same group.
     pub(crate) fn set_cutting(&mut self, material: Id, dim: StdDim, settings: Option<CuttingSettings>) {
-        self.cutting.retain(|c| !(c.material == material && c.dim.close(&dim, SAME_DIM)));
+        let tolerance = crate::cutlist::tolerance(&self.settings().units);
+        self.cutting.retain(|c| !(c.material == material && c.dim.close(&dim, tolerance)));
         if let Some(settings) = settings {
             self.cutting.push(GroupCutting { material, dim, settings });
         }
@@ -598,6 +599,12 @@ mod tests {
         h.apply(op).unwrap();
         assert_eq!(h.document().cutting(birch, StdDim::Thickness(18.0)), Some(&settings));
         assert_eq!(h.document().cutting(birch, StdDim::Thickness(15.0)), None);
+        // At the document's precision, as its group: the dimension its first part gives may move
+        // within it (17.98 then 18.02 at a tenth shown).
+        let tolerance = crate::cutlist::tolerance(&h.document().settings().units);
+        assert_eq!(h.document().cutting(birch, StdDim::Thickness(18.0 + 0.8 * tolerance)), Some(&settings));
+        assert_eq!(h.document().cutting(birch, StdDim::Thickness(18.0 - 0.8 * tolerance)), Some(&settings));
+        assert_eq!(h.document().cutting(birch, StdDim::Thickness(18.0 + 3.0 * tolerance)), None);
         let read = Document::from_json(&h.document().to_json().unwrap()).unwrap();
         assert_eq!(read.cutting(birch, StdDim::Thickness(18.0)), Some(&settings));
         // A file of revision 1 named them `kerf` and `trim` (docs/io/file-format.md#revisions).
