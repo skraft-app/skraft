@@ -87,12 +87,7 @@ const APEX5_NAMES: [&str; 11] = ["bottom", "roof1", "roof2", "roof3", "roof4", "
 const SHAPES: [&str; 9] = ["cube", "L", "U", "T", "star", "valley", "ridge", "vtilt", "apex5"];
 
 fn signed_volume(points: &[DVec3], rings: &[Vec<usize>]) -> f64 {
-    rings.iter().map(|r| points[r[0]].dot(newell_usize(points, r)) / 6.0).sum()
-}
-
-fn newell_usize(points: &[DVec3], ring: &[usize]) -> DVec3 {
-    let r: Vec<u32> = ring.iter().map(|&i| i as u32).collect();
-    newell(points, &r)
+    rings.iter().map(|r| points[r[0]].dot(super::mesh::loop_normal(points, r)) / 6.0).sum()
 }
 
 /// The shape as data, and its faces by name.
@@ -545,7 +540,7 @@ fn a_solid_reads_as_its_faces_outward() {
     let center = DVec3::new(250.0, 250.0, 150.0);
     for ring in &mesh.faces {
         assert_eq!(ring.len(), 4);
-        let n = newell_usize(&mesh.points, ring);
+        let n = super::mesh::loop_normal(&mesh.points, ring);
         let c = ring.iter().map(|&i| mesh.points[i]).sum::<DVec3>() / 4.0;
         assert!(n.dot(c - center) > 0.0, "a face turned inward");
     }
@@ -1050,7 +1045,7 @@ fn a_panel_task_makes_its_panel() {
     let tags = source_tags(solid.record(), &names);
     let (mesh, records) = PanelMesh::from_record(solid.record()).unwrap();
     // The first face and the one across from it lined first: both run through, equal.
-    let normal = |f: usize| newell_usize(&mesh.points, &mesh.faces[f]).normalize();
+    let normal = |f: usize| super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize();
     let across = (1..6).find(|&f| normal(f).dot(normal(0)) < -0.99).expect("the face across");
     let mut faces = vec![0, across];
     faces.extend((1..6).filter(|&f| f != across));
@@ -1073,7 +1068,7 @@ fn a_panel_task_makes_its_panel() {
     match result.as_deref() {
         Ok([Output::Panel { solid, faces: Some(faces), made, .. }]) => {
             // It runs through: its face's area by the thickness, in its own axes.
-            let area = newell_usize(&mesh.points, &mesh.faces[across]).length() / 2.0;
+            let area = super::mesh::loop_normal(&mesh.points, &mesh.faces[across]).length() / 2.0;
             assert!((solid.volume().unwrap() - area * 18.0).abs() < 1e-3);
             assert_eq!(faces.len(), 6);
             assert!(made.frame.matrix3.z_axis.distance(normal(across)) < 1e-9);
@@ -1103,7 +1098,7 @@ fn a_panel_s_triangles_lie_on_it() {
         }
         // Their area, the faces' own.
         let area: f64 = tris.iter().map(|[a, b, c]| (*b - *a).cross(*c - *a).length() / 2.0).sum();
-        let faces: f64 = panel.faces.iter().map(|(f, _)| newell(f, &(0..f.len() as u32).collect::<Vec<_>>()).length() / 2.0).sum();
+        let faces: f64 = panel.faces.iter().map(|(f, _)| newell(f.iter().copied()).length() / 2.0).sum();
         assert!((area - faces).abs() < 1e-3 * faces, "face {}: {area} against {faces}", panel.face);
     }
 }

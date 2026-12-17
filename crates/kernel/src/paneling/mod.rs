@@ -25,6 +25,7 @@ use std::collections::HashMap;
 use glam::{DAffine3, DMat3, DVec3};
 use serde::{Deserialize, Serialize};
 
+use crate::polyhedron::newell;
 use crate::{PolyFace, Polyhedron};
 
 pub use mesh::Edge;
@@ -793,7 +794,7 @@ impl Panel {
             if split.len() < 3 {
                 continue;
             }
-            let normal = newell(&corners, &split);
+            let normal = newell(split.iter().map(|&i| corners[i as usize]));
             faces.push(PolyFace { normal, loops: vec![split] });
             kinds.push(what);
         }
@@ -811,8 +812,7 @@ pub fn triangles(polygon: &[DVec3]) -> Vec<[DVec3; 3]> {
     if n == 3 {
         return vec![[polygon[0], polygon[1], polygon[2]]];
     }
-    let ids: Vec<u32> = (0..n as u32).collect();
-    let normal = newell(polygon, &ids);
+    let normal = newell(polygon.iter().copied());
     if normal.length() < 1e-12 {
         return Vec::new();
     }
@@ -829,15 +829,6 @@ pub fn triangles(polygon: &[DVec3]) -> Vec<[DVec3; 3]> {
         }
     }
     out
-}
-
-fn newell(points: &[DVec3], ring: &[u32]) -> DVec3 {
-    let mut n = DVec3::ZERO;
-    for (i, &a) in ring.iter().enumerate() {
-        let (p1, p2) = (points[a as usize], points[ring[(i + 1) % ring.len()] as usize]);
-        n += DVec3::new((p1.y - p2.y) * (p1.z + p2.z), (p1.z - p2.z) * (p1.x + p2.x), (p1.x - p2.x) * (p1.y + p2.y));
-    }
-    n
 }
 
 #[cfg(test)]

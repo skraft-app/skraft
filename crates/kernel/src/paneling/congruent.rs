@@ -6,9 +6,10 @@
 
 use glam::{DAffine3, DMat3, DVec3};
 
+use super::Panel;
 use super::geom::{AREA_NIL, TOLERANCE};
-use super::{Panel, newell};
 use crate::congruent::{Best, superposes};
+use crate::polyhedron::newell;
 
 /// A panel as an oriented solid: its corners and its faces' outer loops, turning about their
 /// outward normals; then points of its arcs' edges, which must superpose too — its polyhedron
@@ -51,7 +52,7 @@ impl Shape {
     }
 
     fn normal(&self, face: usize) -> DVec3 {
-        newell(&self.points, &self.faces[face])
+        newell(self.faces[face].iter().map(|&i| self.points[i as usize]))
     }
 
     /// The frame on corner `k` of `face`: its next corner along red, its outward normal blue.
