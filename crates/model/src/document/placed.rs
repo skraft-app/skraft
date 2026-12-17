@@ -109,7 +109,7 @@ impl Document {
     /// three times.
     pub fn placed_parts(&self) -> Vec<PlacedPart> {
         let mut out = Vec::new();
-        self.walk(self.root, &mut Vec::new(), DAffine3::IDENTITY, None, &mut out, 0);
+        self.walk(self.root, &mut Vec::new(), DAffine3::IDENTITY, None, &mut out, 0, None);
         out
     }
 
@@ -117,7 +117,16 @@ impl Document {
     /// paths from it.
     pub fn parts_below(&self, module: Id) -> Vec<PlacedPart> {
         let mut out = Vec::new();
-        self.walk(module, &mut Vec::new(), DAffine3::IDENTITY, None, &mut out, 0);
+        self.walk(module, &mut Vec::new(), DAffine3::IDENTITY, None, &mut out, 0, None);
+        out
+    }
+
+    /// The parts shown below `module`, as [`Document::parts_below`] places them, the first
+    /// `max` of them: nothing under a hidden occurrence, which is not gone through. What a
+    /// picture of it draws (its thumbnail, docs/ui/components-library.md#thumbnails).
+    pub fn shown_parts_below(&self, module: Id, max: usize) -> Vec<PlacedPart> {
+        let mut out = Vec::new();
+        self.walk(module, &mut Vec::new(), DAffine3::IDENTITY, None, &mut out, 0, Some(max));
         out
     }
 
@@ -255,7 +264,9 @@ impl Document {
     }
 
     /// `hidden_at`: the deepest hidden occurrence ([`PlacedPart::hidden_at`]) coming from the
-    /// occurrences above.
+    /// occurrences above. `shown`: only the parts shown, the hidden occurrences not gone
+    /// through, until `out` holds that many.
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn walk(
         &self,
         module: Id,
@@ -264,12 +275,21 @@ impl Document {
         hidden_at: Option<u32>,
         out: &mut Vec<PlacedPart>,
         depth: usize,
+        shown: Option<usize>,
     ) {
         let Ok(a) = self.module(module) else { return };
         if depth > MAX_DEPTH {
             return;
         }
         for o in &a.occurrences {
+            if let Some(max) = shown {
+                if out.len() >= max {
+                    return;
+                }
+                if o.hidden {
+                    continue;
+                }
+            }
             let Ok(c) = self.component(o.component) else { continue };
             let t = t * o.transform;
             let hidden_at = if o.hidden { Some(depth as u32) } else { hidden_at };
@@ -285,7 +305,7 @@ impl Document {
                 }),
                 ComponentKind::Module(_) => {
                     path.push(o.id);
-                    self.walk(c.id, path, t, hidden_at, out, depth + 1);
+                    self.walk(c.id, path, t, hidden_at, out, depth + 1, shown);
                     path.pop();
                 }
             }

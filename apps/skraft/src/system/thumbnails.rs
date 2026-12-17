@@ -9,7 +9,7 @@ use std::hash::{Hash, Hasher};
 use std::rc::Rc;
 
 use glam::DAffine3;
-use skraft_model::{Document, Id};
+use skraft_model::{Document, FastMap, Id};
 use skraft_tools::Editor;
 
 /// A thumbnail's side in the grid, in points.
@@ -38,27 +38,20 @@ impl Content {
 
     /// What `component` of `doc` draws, in its own axes.
     pub fn of(doc: &Document, component: Id) -> Content {
+        // Each part in its own material, its placements in the walk's order.
+        let placed: Vec<(Id, DAffine3, skraft_model::Seen)> = match doc.part(component) {
+            Ok(p) => vec![(component, DAffine3::IDENTITY, p.shown())],
+            Err(_) => doc.shown_parts_below(component, MAX_PLACEMENTS).into_iter().map(|pp| (pp.part, pp.transform, pp.shown())).collect(),
+        };
         let mut parts: Vec<PartPlaces> = Vec::new();
-        let mut count = 0;
-        // Each part in its own material.
-        fn walk(doc: &Document, c: Id, t: DAffine3, parts: &mut Vec<PartPlaces>, count: &mut usize, depth: usize) {
-            if *count >= MAX_PLACEMENTS || depth > skraft_model::MAX_DEPTH {
-                return;
-            }
-            if let Ok(p) = doc.part(c) {
-                *count += 1;
-                match parts.iter_mut().find(|(p, _)| *p == c) {
-                    Some((_, places)) => places.push((t, p.shown())),
-                    None => parts.push((c, vec![(t, p.shown())])),
-                }
-                return;
-            }
-            let Ok(a) = doc.module(c) else { return };
-            for o in a.occurrences().iter().filter(|o| !o.hidden) {
-                walk(doc, o.component, t * o.transform, parts, count, depth + 1);
-            }
+        let mut index: FastMap<Id, usize> = FastMap::default();
+        for (part, t, seen) in placed {
+            let i = *index.entry(part).or_insert_with(|| {
+                parts.push((part, Vec::new()));
+                parts.len() - 1
+            });
+            parts[i].1.push((t, seen));
         }
-        walk(doc, component, DAffine3::IDENTITY, &mut parts, &mut count, 0);
         let mut h = std::hash::DefaultHasher::new();
         for (p, places) in &parts {
             p.0.hash(&mut h);
@@ -363,6 +356,7 @@ mod tests {
         assert_eq!(content.parts.len(), 2);
         let at = |c: &Content, k: usize| c.parts[k].1[0].0.translation;
         assert!((at(&content, 1) - at(&content, 0) - DVec3::new(100.0, 0.0, 0.0)).length() < 1e-9);
+        assert_eq!(doc.shown_parts_below(asm, 1).len(), 1, "the first ones only, past the most drawn");
 
         // Its parts painted oak: drawn in oak; a hidden part left out.
         let oak = e
