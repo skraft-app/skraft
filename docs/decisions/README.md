@@ -95,3 +95,4 @@ state and link the records behind it.
 | 0086 | [The orbit has no bound at the poles; a free orbit rolls the view, the orbit levels it again](0086-free-orbit-and-gravity.md) | accepted (2026-12-14; built) |
 | 0087 | [Modified documents are saved automatically, and offered back at launch](0087-autosave-and-recovery.md) | accepted (2026-12-15; built) |
 | 0088 | [A solid seen closely is drawn from a finer mesh](0088-display-meshes-refined-by-the-view.md) | accepted (2026-12-16; built) |
+| 0089 | [One logic, one owner](0089-one-logic-one-owner.md) | accepted (2026-12-17) |

@@ -26,7 +26,8 @@ A simple, intuitive 3D modeller on real solids: exact B-reps computed by the Sol
   removes it, its cache and its branch.
 - Code quality: `/sk-audit [all | <rev> | <path>]` reports duplicates, look-alikes of the kit,
   dead code, costs and drift from the docs, ranked, without fixing them (since the last tag by
-  default).
+  default). Before a code branch's merge, `/sk-audit main` on it: its copies and logics
+  without their owner are dealt with in the branch, before they get callers of their own.
 
 ## Crates
 
@@ -59,6 +60,25 @@ workspaces' (`workspaces/common/`, then one folder per workspace, each with `car
   `egui::Button`, `ui.button`, `selectable_label` or `.selected()` outside `kit/`: when the kit
   lacks a variant (a size, a lit state, a look), add it to the kit's widget and its doc line,
   then use it — never a local look-alike. What two screens draw alike moves there.
+- **One logic, one owner** ([0089](docs/decisions/0089-one-logic-one-owner.md)): a
+  computation, an interaction piece or a principle of operation is written once, in its owner;
+  every other place calls it — copies drift apart, and each drift is a bug.
+  - *Owners*: a kernel type's method for geometry on it (`Stretch`, `Corner`, `Frame`…); the
+    tools' kit for what tools share (picking, boxes, planes, grips, snaps:
+    [docs/tools/kit.md](docs/tools/kit.md)); for a principle crossing features (how a stretch
+    walks the tree, when a part made follows its source, the scope « Celle-ci / toutes »), the
+    module its design page names.
+  - *Before writing* a helper, a grip, a snap or a walk of the tree, search for its owner: the
+    kit's page, the principle's page and its `code:`, the methods of the types at hand, a grep
+    of the logic's words.
+  - *Close but not equal*: make the existing one the shared one, a parameter for the
+    difference, in the lowest crate both callers reach; never an adapted copy.
+  - *A principle has one traversal*, its owner's: a feature plugs into it (a hook, a plan it
+    reads) instead of walking again; the principle's page lists the features using it.
+  - A comment « as `x` does » over a second copy, or two copies kept alike by hand, is a
+    function to share, not a note.
+  - *When sharing costs more than it saves* (behaviours truly apart, a cost in a hot path), ask
+    before writing; the decision and its *Why* go to the owner's page.
 - **Performance is part of the design**: measure (bench, timing tests) and optimise where it
   helps.
 - **Versions**: `0.0.x` are test builds, x going up by one at each build sent to testers,
