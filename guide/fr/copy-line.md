@@ -18,7 +18,7 @@ Où : onglet « Construire », groupe « Manipuler ». Pas de raccourci par déf
 4. Amener la souris dans la direction voulue (→ bloque l'axe rouge) : la copie suit, sa
    distance écrite.
 
-   ![La copie suit la souris le long de l'axe rouge](../images/fr/copy-line-03-preview.png)
+   ![Le geste : la pièce cliquée, →, la copie qui suit la souris, 100 tapé, puis 4x](../images/fr/copy-line-05-gesture.png)
 
    Taper la distance : `100`, puis Entrée. Une copie se pose.
 5. Taper le nombre de copies voulu : `4x`, puis Entrée. Il y en a maintenant quatre, au même

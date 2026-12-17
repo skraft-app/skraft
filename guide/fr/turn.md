@@ -18,6 +18,8 @@ Où : onglet « Construire », groupe « Dessiner ». Raccourci : L.
 4. Cliquer les points suivants, comme pour le « Prisme », jusqu'à revenir sur l'axe, puis fermer
    le profil : clic sur un point déjà posé, double-clic ou Entrée.
 
+   ![Le geste : l'axe, puis le demi-profil point par point jusqu'à l'axe, et Entrée](../images/fr/turn-04-gesture.png)
+
    ![Un pied tourné : 30 de rayon sur 350, puis fuselé jusqu'à 12](../images/fr/turn-02-leg.png)
 
 Pendant le tracé, les coins s'arrondissent et les côtés se cintrent avec leurs poignées, le rond

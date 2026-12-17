@@ -16,6 +16,8 @@ Où : onglet « Construire », groupe « Dessiner ». Raccourci : R.
 3. Cliquer le coin opposé, ou taper ses deux longueurs : `600;400`, puis Entrée.
 4. Monter la souris pour la hauteur et cliquer, ou taper la hauteur : `18`, puis Entrée.
 
+   ![Le geste : le premier coin cliqué, la base qui suit la souris, 600;400 tapé, puis la hauteur, 18](../images/fr/cuboid-03-gesture.png)
+
    ![Un cuboïde de 600 × 400 × 18](../images/fr/cuboid-01-made.png)
 
 Le cuboïde est une pièce : il apparaît dans la « Liste des pièces » avec sa longueur, sa
