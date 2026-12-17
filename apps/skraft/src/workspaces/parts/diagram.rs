@@ -1373,4 +1373,71 @@ mod tests {
         let failed = answered(cases[2].clone(), Err("trap".into()));
         assert!(matches!(failed, Solved::Failed(why) if why == "trap"));
     }
+
+    /// A frame of the diagram of 150 parts of one plywood, 4 of each, its solution computed:
+    /// what showing it costs while it stays on screen (ignored; run with
+    /// `cargo nextest run --workspace --run-ignored only bench_diagram_frame --no-capture`).
+    #[test]
+    #[ignore]
+    fn bench_diagram_frame() {
+        use glam::DVec3;
+        use skraft_model::cutlist::{groups, rows};
+        use skraft_model::{Document, EntityPath, Family, History, MaterialSpec, Operation, Primitive, Scope, TypeSpec};
+        let mut h = History::new(Document::new());
+        let root = h.document().root();
+        let spec = TypeSpec::Material(MaterialSpec::Sheet {
+            thicknesses: vec![18.0],
+            formats: vec![[2800.0, 2070.0]],
+            allowances: Default::default(),
+            directed: false,
+        });
+        let op = Operation::AddMaterial { name: "CP Bouleau".into(), color: [1, 2, 3], kind: None, spec: Some(spec) };
+        let birch = h.apply(op).unwrap().material.unwrap();
+        for i in 0..150 {
+            let size = DVec3::new(200.0 + 5.0 * i as f64, 150.0 + 7.0 * (i % 11) as f64, 18.0);
+            let primitive = Primitive::Box { origin: DVec3::new(1000.0 * i as f64, 0.0, 0.0), size };
+            let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None };
+            let part = h.apply(op).unwrap().created[0];
+            let targets = vec![EntityPath::new(Vec::new(), part)];
+            h.apply(Operation::PaintParts { targets, layer: Family::Material, material: Some(birch), scope: Scope::All }).unwrap();
+            for k in 1..4 {
+                let transform = glam::DAffine3::from_translation(DVec3::Z * 100.0 * k as f64);
+                h.apply(Operation::Duplicate { context: root, entities: vec![part], transform }).unwrap();
+            }
+        }
+        let doc = h.document().clone();
+        let units = doc.settings().units.clone();
+        let tolerance = skraft_model::cutlist::tolerance(&units);
+        let group = groups(&doc, rows(&doc, |s| s.vertex_bounds()), tolerance).into_iter().next().unwrap();
+        assert_eq!(group.rows.iter().map(Row::quantity).sum::<usize>(), 600);
+        let editor = Editor::new(doc, Box::new(skraft_kernel::Inline::default()));
+        let ctx = crate::kit::paper::tests::context();
+        let defaults = CuttingSettings::default();
+        let mut solutions = Solutions::default();
+        let frame = |solutions: &mut Solutions| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1200.0, 900.0))),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                let (mut hovered, mut actions) = (None, Vec::new());
+                show(ui, &editor, &group, solutions, &units, &defaults, &mut hovered, &mut actions);
+            });
+            out.textures_delta.clear();
+        };
+        // Solved first, on its thread.
+        let start = std::time::Instant::now();
+        while solutions.cache.is_empty() {
+            frame(&mut solutions);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+            assert!(start.elapsed().as_secs() < 120, "solved");
+        }
+        let solved = start.elapsed().as_secs_f64();
+        let n = 200;
+        let t = std::time::Instant::now();
+        for _ in 0..n {
+            frame(&mut solutions);
+        }
+        eprintln!("diagram frame: {:>8.3} ms (solved in {solved:.1} s)", t.elapsed().as_secs_f64() * 1e3 / n as f64);
+    }
 }
