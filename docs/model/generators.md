@@ -251,7 +251,10 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   longer making it; a copy: its generated body made its own, standing for no key) and stretched
   as any part, along every axis; the source, its other parts and the generator stay as they
   were. Its members no cutter crosses are moved. The tool says so at the grip hovered
-  (`Document::parts_detached`, `tool.stretch.say.detached`). A module standing for a part made
+  (`Document::parts_detached`, `tool.stretch.say.detached`), and, a source stretched, how many
+  parts detached from its generator before stay as they are (`Document::detached_left_behind`,
+  `tool.stretch.say.left_behind`: a part detached keeps no link to its generator, so it is
+  counted, not shown). A module standing for a part made
   (generators chained) is never detached: its image follows its source. *Why*: the source
   makes every part of the image, so stretching it for one changes the others (the top widens
   as a side is stretched) and does what the generator fixes, not what is shown (a panel pulled

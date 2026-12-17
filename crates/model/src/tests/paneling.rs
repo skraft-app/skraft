@@ -1281,3 +1281,24 @@ fn a_panel_detached_is_not_made_again() {
     assert_eq!((count(&h), h.document().generator(g.id).unwrap().outputs.len()), (3, 2));
     no_orphan(&h);
 }
+
+#[test]
+fn a_stretch_of_a_source_says_its_detached_parts_stay() {
+    let mut h = History::new(Document::new());
+    let (o, module, side) = side_and_top(&mut h);
+    let op = |o: Id| Operation::Stretch {
+        context: vec![],
+        occurrences: vec![o],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::Y,
+        cuts: vec![200.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::All,
+        cutters: None,
+    };
+    assert_eq!(h.document().detached_left_behind(&op(o)), 0);
+    // The side detached: the carcass stretched leaves it as it is.
+    let part = h.document().module(module).unwrap().occurrence(side).unwrap().component;
+    h.apply(Operation::Detach { parts: vec![part] }).unwrap();
+    assert_eq!(h.document().detached_left_behind(&op(o)), 1);
+}

@@ -1969,6 +1969,8 @@ tool:
       interior_empty: "No material lies wholly between these two cutting planes: the handle has nothing to move"
       profile_dropped: "%{count} body will lose its profile: it will no longer be editable with the Profile tool"
       detached: "%{count} part will be detached from its generator: it will no longer follow its source"
+      left_behind: "%{count} part detached from this generator will not follow: it will stay as it is"
+      left_behind_plural: "%{count} parts detached from this generator will not follow: they will stay as they are"
       detached_plural: "%{count} parts will be detached from their generator: they will no longer follow their source"
       profile_limit: "Beyond %{max}, %{count} body would lose its profile"
       profile_limit_plural: "Beyond %{max}, %{count} bodies would lose their profile"
