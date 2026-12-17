@@ -38,7 +38,7 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
 
 ### The picking module
 
-- **One picking module** (`tools/pick.rs`): the `Picker` (click, Shift clicks, rectangle;
+- **One picking module** (`tools/kit/pick.rs`): the `Picker` (click, Shift clicks, rectangle;
   `taken`, `selection`, `deep`, `shift_released`, `status(pick, gather)`), with a `Keep` filter
   (the Stretch keeps the context's occurrences: `Picker::keeping`; a guide near the cursor not
   kept, the solid under it). The copy tools, Distribute, Move, Rotate and the Stretch use it;

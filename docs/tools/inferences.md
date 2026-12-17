@@ -199,7 +199,7 @@ edge starts there).
 
 ## Selection box
 
-Move and Rotate, once what they act on is taken, infer on its box (`tools/box_grips.rs`): one
+Move and Rotate, once what they act on is taken, infer on its box (`tools/kit/box_grips.rs`): one
 part or body in its own axes, several in one box in the context's axes, drawn dotted.
 
 - **Its 8 corners** are points to start from (`InferKind::BoxCorner`, a green disc as an endpoint's, ranked
