@@ -781,7 +781,7 @@ impl CutPlane {
                 }
             }
             if let [a, b, c] = points[..] {
-                draw.brush(Brush::new([MAGENTA[0], MAGENTA[1], MAGENTA[2], 0.1])).fill_triangles(&[a, b, c]);
+                draw.brush(Brush::new(crate::tools::translucent(MAGENTA, 0.1))).fill_triangles(&[a, b, c]);
             }
             for q in &self.points {
                 draw.grip(*q, 3.0, Some(crate::tools::WHITE), Some(MAGENTA), crate::tools::PointShape::Round);

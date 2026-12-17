@@ -1581,6 +1581,11 @@ pub fn guide_color(kind: InferKind) -> [f32; 4] {
     }
 }
 
+/// `c` at opacity `a`: a fill seen through (a face picked, a plane, an arrow).
+pub(crate) fn translucent(c: [f32; 4], a: f32) -> [f32; 4] {
+    [c[0], c[1], c[2], a]
+}
+
 /// What a drag of the primary button is to a tool (docs/tools/interaction.md, OpenCutList's SmartDraw).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum DragClicks {

@@ -126,6 +126,6 @@ In `profile_grips.rs`, the Profile tool's and the Prism's ([Prism and profiles](
 In `tools/mod.rs`: **`refuse`**, **`warn`**, **`inform`** (a tool's message, by its weight);
 **`copy_key`**, **`alt_key`**, **`list_separator`** (keys and lists as the platform writes
 them); **`axis_ink`**, **`ink_along`**, **`guide_color`** (an axis's colour, a direction's,
-an inference's); **`PointShape`**, **`PointMarker`**, **`PreviewLabel`** (what a preview
+an inference's), **`translucent`** (a colour seen through); **`PointShape`**, **`PointMarker`**, **`PreviewLabel`** (what a preview
 draws). Everything drawn goes through the **`Drawer`** (`draw.rs`,
 [Drawing helpers](../render/drawer.md)).

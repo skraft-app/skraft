@@ -13,7 +13,9 @@ use skraft_model::{EntityPath, Id, Operation};
 
 use super::kit::face::{face_triangles, mesh_point};
 use super::kit::node_tool::{NodeEdit, NodeSync, NodeTarget};
-use super::{BlendPreview, Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool};
+use super::{
+    BlendPreview, Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool, translucent,
+};
 use crate::draw::{Brush, Ends, Pen};
 use crate::scene::Piece;
 use crate::vcb::{Vcb, VcbKind, VcbValue};
@@ -345,11 +347,6 @@ impl TaperTool {
         let length = ARROW_PX * cx.camera.world_per_pixel(cx.size, from);
         Some((from, from - out * length))
     }
-}
-
-/// `c` at opacity `a`.
-fn translucent(c: [f32; 4], a: f32) -> [f32; 4] {
-    [c[0], c[1], c[2], a]
 }
 
 impl Tool for TaperTool {

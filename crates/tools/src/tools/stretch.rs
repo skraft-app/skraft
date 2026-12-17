@@ -54,6 +54,7 @@ use skraft_model::{Behavior, EntityPath, Id, Operation, Scope, StretchWarnings};
 
 use super::kit::handle::{AXES, Axes, dotted_box, fills, square};
 use super::kit::pick::Picker;
+use super::translucent;
 use super::{
     Command, Cx, GREY, Key, OptionChoice, OptionValue, PointShape, Preview, StretchPreview, Tool, ToolInput, ToolKind, ToolOption, WHITE,
     alt_key, axis_ink, copy_key,
@@ -492,10 +493,6 @@ fn inside(p: DVec2, poly: &[DVec2]) -> bool {
     let n = poly.len();
     let signs: Vec<f64> = (0..n).map(|i| (poly[(i + 1) % n] - poly[i]).perp_dot(p - poly[i])).collect();
     signs.iter().all(|s| *s > 0.0) || signs.iter().all(|s| *s < 0.0)
-}
-
-fn translucent(c: [f32; 4], a: f32) -> [f32; 4] {
-    [c[0], c[1], c[2], a]
 }
 
 /// The scope a stretch takes now: the open part's, else the tool's.
