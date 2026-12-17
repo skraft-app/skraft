@@ -116,11 +116,12 @@ impl Diagram {
 
 /// A document's solutions: those computed, by their instance's key, and the one being computed:
 /// on a thread (desktop), in the solvers' web worker (the web, docs/model/packing.md#in-skraft).
+/// Each with its instance, compared whole: two instances of one key are told apart.
 #[derive(Default)]
 pub struct Solutions {
-    /// Each solution's diagram, or why the solver gave none.
-    cache: FastMap<u64, Result<Diagram, String>>,
-    running: Option<(u64, Running)>,
+    /// Each solution's instance and diagram, or why the solver gave none.
+    cache: FastMap<u64, (Instance, Result<Diagram, String>)>,
+    running: Option<(Instance, Running)>,
     #[cfg(target_arch = "wasm32")]
     packer: crate::system::packing::Packer,
 }
@@ -129,12 +130,10 @@ pub struct Solutions {
 #[cfg(not(target_arch = "wasm32"))]
 type Running = std::sync::mpsc::Receiver<Solved>;
 
-/// What is being computed: the worker's diagram, and its instance, which the answer is read
-/// against.
+/// What is being computed: the worker's diagram.
 #[cfg(target_arch = "wasm32")]
 struct Running {
     id: u32,
-    instance: Instance,
 }
 
 impl Solutions {
@@ -144,20 +143,23 @@ impl Solutions {
     fn get(&mut self, instance: Instance, ctx: &egui::Context) -> Option<&mut Result<Diagram, String>> {
         let k = key(&instance);
         self.receive();
-        if !self.cache.contains_key(&k) && self.running.as_ref().is_none_or(|(rk, _)| *rk != k) {
-            self.running = Some((k, self.start(instance, ctx)));
+        let cached = self.cache.get(&k).is_some_and(|(of, _)| *of == instance);
+        if !cached && self.running.as_ref().is_none_or(|(of, _)| *of != instance) {
+            let running = self.start(&instance, ctx);
+            self.running = Some((instance, running));
         }
-        self.cache.get_mut(&k)
+        self.cache.get_mut(&k).filter(|_| cached).map(|(_, d)| d)
     }
 
     /// Caches the solution being computed once it has come.
     #[cfg(not(target_arch = "wasm32"))]
     fn receive(&mut self) {
-        let Some((rk, rx)) = &self.running else { return };
+        let Some((_, rx)) = &self.running else { return };
         match rx.try_recv() {
             Ok(solved) => {
-                self.cache.insert(*rk, Diagram::of(solved));
-                self.running = None;
+                if let Some((of, _)) = self.running.take() {
+                    self.cache.insert(key(&of), (of, Diagram::of(solved)));
+                }
             }
             Err(std::sync::mpsc::TryRecvError::Disconnected) => self.running = None,
             Err(std::sync::mpsc::TryRecvError::Empty) => {}
@@ -167,17 +169,18 @@ impl Solutions {
     #[cfg(target_arch = "wasm32")]
     fn receive(&mut self) {
         for (id, answer) in self.packer.take() {
-            if let Some((rk, running)) = self.running.take_if(|(_, r)| r.id == id) {
-                self.cache.insert(rk, Diagram::of(answered(running.instance, answer)));
+            if let Some((of, _)) = self.running.take_if(|(_, r)| r.id == id) {
+                let diagram = Diagram::of(answered(of.clone(), answer));
+                self.cache.insert(key(&of), (of, diagram));
             }
         }
     }
 
     /// Computes `instance` on a thread; what it computed before goes on, its solution dropped.
     #[cfg(not(target_arch = "wasm32"))]
-    fn start(&mut self, instance: Instance, ctx: &egui::Context) -> Running {
+    fn start(&mut self, instance: &Instance, ctx: &egui::Context) -> Running {
         let (tx, rx) = std::sync::mpsc::channel();
-        let ctx = ctx.clone();
+        let (ctx, instance) = (ctx.clone(), instance.clone());
         std::thread::spawn(move || {
             let _ = tx.send(solve(instance));
             ctx.request_repaint();
@@ -187,10 +190,10 @@ impl Solutions {
 
     /// Sends `instance` to the worker, which gives up what it computed before.
     #[cfg(target_arch = "wasm32")]
-    fn start(&mut self, instance: Instance, ctx: &egui::Context) -> Running {
+    fn start(&mut self, instance: &Instance, ctx: &egui::Context) -> Running {
         self.packer.stop();
-        let (name, bytes) = request(&instance);
-        Running { id: self.packer.solve(ctx, name, &bytes), instance }
+        let (name, bytes) = request(instance);
+        Running { id: self.packer.solve(ctx, name, &bytes) }
     }
 }
 
