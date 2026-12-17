@@ -1456,10 +1456,8 @@ fn block_table(
     actions: &mut Vec<Action>,
 ) -> Option<RowKey> {
     let mut lit = None;
-    let gk = group_key(g);
     let columns = columns(g);
-    let clip = ui.clip_rect();
-    let last = columns.len() - 1;
+    let cx = BlockCx { g, gk: group_key(g), handles, block, units, clip: ui.clip_rect(), last: columns.len() - 1 };
     let mut table = TableBuilder::new(ui)
         .id_salt((handles, "block", block.map(|(k, _)| k)))
         .vscroll(false)
@@ -1479,190 +1477,249 @@ fn block_table(
     table
         .header(HEADER_HEIGHT, |mut header| {
             for (i, c) in columns.iter().enumerate() {
-                let c = *c;
                 header.col(|ui| {
-                    grid(ui, clip, i == last, false);
-                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        // Centred but the name.
-                        if c.numeric() {
-                            centre(ui, &c.header(units));
-                        }
-                        let label = egui::Label::new(egui::RichText::new(c.header(units)).strong()).selectable(false);
-                        let response = ui.add(label);
-                        let name = format!("{c:?}").to_lowercase();
-                        // The group's check box above its rows' (OpenCutList's).
-                        if c == Column::Name
-                            && let (Some(checked), Some((k, _))) = (checked.as_deref_mut(), block)
-                        {
-                            let count = checked.count(gk);
-                            let (icon, tip) = match count {
-                                0 => (crate::kit::icons::CHECK_BOX, t!("parts_list.group_check_tip")),
-                                n if n == g.rows.len() => (crate::kit::icons::CHECK_BOX_CHECKED, t!("parts_list.group_uncheck_tip")),
-                                _ => (crate::kit::icons::CHECK_BOX_MIXED, t!("parts_list.group_uncheck_tip")),
-                            };
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                let r = crate::kit::widgets::IconButton::new(icon, MINI_SIDE, 14.0)
-                                    .look(crate::kit::widgets::Look::Mini { hot: count > 0 })
-                                    .show(ui)
-                                    .tip(tip);
-                                crate::kit::handles::publish(|| format!("{handles}_check:{k}"), r.rect);
-                                if r.clicked() {
-                                    checked.toggle_group(g);
-                                }
-                            });
-                        }
-                        match block {
-                            Some((k, first)) => {
-                                crate::kit::handles::publish(|| format!("{handles}_header:{k}:{name}"), response.rect);
-                                if first {
-                                    crate::kit::handles::publish(|| format!("{handles}_header:{name}"), response.rect);
-                                }
-                            }
-                            None => crate::kit::handles::publish(|| format!("{handles}_header:{name}"), response.rect),
-                        }
-                    });
+                    grid(ui, cx.clip, i == cx.last, false);
+                    block_header(ui, &cx, *c, checked.as_deref_mut());
                 });
             }
         })
         .body(|body| {
             body.rows(ROW_HEIGHT, g.rows.len(), |mut row| {
-                let bottom = row.index() + 1 == g.rows.len();
-                let r = &g.rows[row.index()];
-                // Checked, the selection's fill; lit with the row checked hovered.
-                let on = checked.as_deref().is_some_and(|c| c.has(gk, r.key()));
-                // Checked with others: its box edits them all (decision 0083).
-                let many: Option<Vec<skraft_model::Id>> = match checked.as_deref() {
-                    Some(c) if on && c.count(gk) > 1 => {
-                        let mut ids: Vec<skraft_model::Id> = Vec::new();
-                        for x in g.rows.iter().filter(|x| c.has(gk, x.key())) {
-                            if !ids.contains(&x.component) {
-                                ids.push(x.component);
-                            }
-                        }
-                        (ids.len() > 1).then_some(ids)
-                    }
-                    _ => None,
-                };
-                let edit = || match &many {
-                    Some(ids) => Action::EditComponents(ids.clone()),
-                    None => Action::EditComponent(r.component),
-                };
-                row.set_selected(on);
-                if on && checked.as_deref().is_some_and(|c| c.lit && c.count(gk) > 1) {
-                    row.set_hovered(true);
-                }
-                for (i, c) in columns.iter().enumerate() {
-                    let c = *c;
-                    row.col(|ui| {
-                        grid(ui, clip, i == last, bottom);
-                        // In the list, its letter alone; on a diagram's list, on its colour there,
-                        // as a chip: the colours are the diagram's.
-                        if c == Column::Number && block.is_some() {
-                            let text = c.cell(r, g.cut, units);
-                            ui.centered_and_justified(|ui| ui.add(egui::Label::new(text).selectable(false)));
-                            return;
-                        }
-                        if c == Column::Number {
-                            let (fill, outline) = super::diagram::part_colors(ui, r.number);
-                            let text = c.cell(r, g.cut, units);
-                            let galley = ui.painter().layout_no_wrap(
-                                text,
-                                egui::TextStyle::Body.resolve(ui.style()),
-                                ui.visuals().strong_text_color(),
-                            );
-                            let size = egui::vec2((galley.size().x + 10.0).max(20.0), ROW_HEIGHT - 6.0);
-                            let chip = egui::Rect::from_center_size(ui.max_rect().center(), size);
-                            let p = ui.painter();
-                            p.rect(chip, 3.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
-                            p.galley(chip.center() - galley.size() / 2.0, galley, ui.visuals().strong_text_color());
-                            return;
-                        }
-                        if c == Column::Name {
-                            // Its pencil at the cell's right end, as a group's (its box): lit
-                            // while the row is hovered, a click on it opening the box too.
-                            let hot = row_hovered(ui, clip);
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                // Its check box last, OpenCutList's: a double click checks
-                                // or unchecks the whole group.
-                                if let Some(checked) = checked.as_deref_mut() {
-                                    let (icon, tip) = if on {
-                                        (crate::kit::icons::CHECK_BOX_CHECKED, t!("parts_list.row_uncheck_tip", part = r.name))
-                                    } else {
-                                        (crate::kit::icons::CHECK_BOX, t!("parts_list.row_check_tip", part = r.name))
-                                    };
-                                    let r_check = crate::kit::widgets::IconButton::new(icon, MINI_SIDE, 14.0)
-                                        .look(crate::kit::widgets::Look::Mini { hot: on })
-                                        .show(ui)
-                                        .tip(tip);
-                                    crate::kit::handles::publish(|| format!("{handles}_row_check:{}", row_handle(r)), r_check.rect);
-                                    if r_check.double_clicked() {
-                                        checked.toggle_group(g);
-                                    } else if r_check.clicked() {
-                                        checked.toggle(g, r.key());
-                                    }
-                                }
-                                let tip = match &many {
-                                    Some(ids) => skraft_i18n::tp!("parts_list.row_edit_many_tip", ids.len()),
-                                    None => t!("parts_list.row_edit_tip", part = r.name),
-                                };
-                                let r_edit = crate::kit::widgets::IconButton::new(crate::kit::icons::EDIT, MINI_SIDE, 14.0)
-                                    .look(crate::kit::widgets::Look::Mini { hot })
-                                    .show(ui)
-                                    .tip(format!("{tip}…"));
-                                crate::kit::handles::publish(|| format!("{handles}_row_edit:{}", row_handle(r)), r_edit.rect);
-                                if r_edit.clicked() {
-                                    actions.push(edit());
-                                }
-                                // What it is, at the right end before the actions, a small
-                                // separator between (OpenCutList's): mirrored, and a warning
-                                // in its colour (its axes to check).
-                                if r.mirrored || r.suspect {
-                                    crate::kit::widgets::info_separator(ui);
-                                }
-                                if r.mirrored {
-                                    mirrored(ui);
-                                }
-                                if r.suspect {
-                                    warning(ui, t!("parts_list.suspect_tip"));
-                                }
-                                ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                                    ui.add(egui::Label::new(&r.name).selectable(false).truncate());
-                                });
-                            });
-                            return;
-                        }
-                        let text = egui::RichText::new(c.cell(r, g.cut, units));
-                        let text = if c.dim().is_some_and(|(_, cut)| cut) { text.strong() } else { text };
-                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.add_space(CELL_PAD);
-                            ui.add(egui::Label::new(text).selectable(false))
-                        });
-                    });
-                }
-                // A click opens its box, as OpenCutList's (decision 0069): the 3D selection
-                // filters the list, the list selects nothing; checked with others, theirs all.
-                let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
-                crate::kit::handles::publish(|| format!("{handles}_row:{}", row_handle(r)), response.rect);
-                if response.clicked() {
-                    actions.push(edit());
-                }
-                // Hovered: its parts marked in the view, as the navigator's rows.
-                if response.hovered() {
-                    // Checked, with others: theirs too, as OpenCutList's.
-                    let many = checked.as_deref().is_some_and(|c| on && c.count(gk) > 1);
-                    *hovered = Some(if many {
-                        g.rows.iter().filter(|x| checked.as_deref().is_some_and(|c| c.has(gk, x.key()))).flat_map(marks).collect()
-                    } else {
-                        marks(r)
-                    });
-                    if let Some(c) = checked.as_deref_mut() {
-                        c.hot |= many;
-                    }
-                    lit = Some(r.key());
+                if let Some(key) = block_row(&mut row, &cx, &columns, marks, hovered, checked.as_deref_mut(), actions) {
+                    lit = Some(key);
                 }
             });
         });
     lit
+}
+
+/// What a block's table draws with ([`block_table`]): its group and its key, its handles'
+/// prefix, the list's block it is, the units, the list's view (`clip`) and its last column.
+struct BlockCx<'a> {
+    g: &'a Group,
+    gk: egui::Id,
+    handles: &'a str,
+    block: Option<(usize, bool)>,
+    units: &'a Units,
+    clip: egui::Rect,
+    last: usize,
+}
+
+/// A block's header of the column `c`, centred but the name's; the name's, in the list,
+/// with the group's check box above its rows' (OpenCutList's). Its handles numbered by the
+/// block, the first block's also without.
+fn block_header(ui: &mut egui::Ui, cx: &BlockCx<'_>, c: Column, checked: Option<&mut Checked>) {
+    let (g, handles, block, units) = (cx.g, cx.handles, cx.block, cx.units);
+    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+        // Centred but the name.
+        if c.numeric() {
+            centre(ui, &c.header(units));
+        }
+        let label = egui::Label::new(egui::RichText::new(c.header(units)).strong()).selectable(false);
+        let response = ui.add(label);
+        let name = format!("{c:?}").to_lowercase();
+        // The group's check box above its rows' (OpenCutList's).
+        if c == Column::Name
+            && let (Some(checked), Some((k, _))) = (checked, block)
+        {
+            let count = checked.count(cx.gk);
+            let (icon, tip) = match count {
+                0 => (crate::kit::icons::CHECK_BOX, t!("parts_list.group_check_tip")),
+                n if n == g.rows.len() => (crate::kit::icons::CHECK_BOX_CHECKED, t!("parts_list.group_uncheck_tip")),
+                _ => (crate::kit::icons::CHECK_BOX_MIXED, t!("parts_list.group_uncheck_tip")),
+            };
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let r = crate::kit::widgets::IconButton::new(icon, MINI_SIDE, 14.0)
+                    .look(crate::kit::widgets::Look::Mini { hot: count > 0 })
+                    .show(ui)
+                    .tip(tip);
+                crate::kit::handles::publish(|| format!("{handles}_check:{k}"), r.rect);
+                if r.clicked() {
+                    checked.toggle_group(g);
+                }
+            });
+        }
+        match block {
+            Some((k, first)) => {
+                crate::kit::handles::publish(|| format!("{handles}_header:{k}:{name}"), response.rect);
+                if first {
+                    crate::kit::handles::publish(|| format!("{handles}_header:{name}"), response.rect);
+                }
+            }
+            None => crate::kit::handles::publish(|| format!("{handles}_header:{name}"), response.rect),
+        }
+    });
+}
+
+/// A block's row: its cells under `columns`, checked with the selection's fill; a click opens
+/// its box, hovered it marks its parts in the view. The key of the row when hovered.
+fn block_row(
+    row: &mut egui_extras::TableRow<'_, '_>,
+    cx: &BlockCx<'_>,
+    columns: &[Column],
+    marks: &dyn Fn(&Row) -> Vec<EntityPath>,
+    hovered: &mut Option<Vec<EntityPath>>,
+    mut checked: Option<&mut Checked>,
+    actions: &mut Vec<Action>,
+) -> Option<RowKey> {
+    let (g, gk, units, clip) = (cx.g, cx.gk, cx.units, cx.clip);
+    let bottom = row.index() + 1 == g.rows.len();
+    let r = &g.rows[row.index()];
+    // Checked, the selection's fill; lit with the row checked hovered.
+    let on = checked.as_deref().is_some_and(|c| c.has(gk, r.key()));
+    // Checked with others: its box edits them all (decision 0083).
+    let many = checked.as_deref().filter(|_| on).and_then(|c| checked_components(g, gk, c));
+    row.set_selected(on);
+    if on && checked.as_deref().is_some_and(|c| c.lit && c.count(gk) > 1) {
+        row.set_hovered(true);
+    }
+    for (i, c) in columns.iter().enumerate() {
+        let c = *c;
+        row.col(|ui| {
+            grid(ui, clip, i == cx.last, bottom);
+            match c {
+                // In the list, its letter alone; on a diagram's list, on its colour there,
+                // as a chip: the colours are the diagram's.
+                Column::Number if cx.block.is_some() => {
+                    let text = c.cell(r, g.cut, units);
+                    ui.centered_and_justified(|ui| ui.add(egui::Label::new(text).selectable(false)));
+                }
+                Column::Number => number_chip(ui, r, c.cell(r, g.cut, units)),
+                Column::Name => name_cell(ui, cx, r, on, many.as_deref(), checked.as_deref_mut(), actions),
+                _ => {
+                    let text = egui::RichText::new(c.cell(r, g.cut, units));
+                    let text = if c.dim().is_some_and(|(_, cut)| cut) { text.strong() } else { text };
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        ui.add_space(CELL_PAD);
+                        ui.add(egui::Label::new(text).selectable(false))
+                    });
+                }
+            }
+        });
+    }
+    // A click opens its box, as OpenCutList's (decision 0069): the 3D selection
+    // filters the list, the list selects nothing; checked with others, theirs all.
+    let response = row.response().on_hover_cursor(egui::CursorIcon::PointingHand);
+    crate::kit::handles::publish(|| format!("{}_row:{}", cx.handles, row_handle(r)), response.rect);
+    if response.clicked() {
+        actions.push(edit_action(r, many.as_deref()));
+    }
+    // Hovered: its parts marked in the view, as the navigator's rows.
+    if !response.hovered() {
+        return None;
+    }
+    // Checked, with others: theirs too, as OpenCutList's.
+    let many = checked.as_deref().is_some_and(|c| on && c.count(gk) > 1);
+    *hovered = Some(if many {
+        g.rows.iter().filter(|x| checked.as_deref().is_some_and(|c| c.has(gk, x.key()))).flat_map(marks).collect()
+    } else {
+        marks(r)
+    });
+    if let Some(c) = checked {
+        c.hot |= many;
+    }
+    Some(r.key())
+}
+
+/// The components of the rows of `g` (its key `gk`) `checked`, each once in their order, when
+/// more than one: what a checked row's box edits (decision 0083).
+fn checked_components(g: &Group, gk: egui::Id, checked: &Checked) -> Option<Vec<skraft_model::Id>> {
+    if checked.count(gk) <= 1 {
+        return None;
+    }
+    let mut ids: Vec<skraft_model::Id> = Vec::new();
+    for x in g.rows.iter().filter(|x| checked.has(gk, x.key())) {
+        if !ids.contains(&x.component) {
+            ids.push(x.component);
+        }
+    }
+    (ids.len() > 1).then_some(ids)
+}
+
+/// What a click on the row `r` or its pencil does: open its component's box, or the box of
+/// `many` (the components checked with it).
+fn edit_action(r: &Row, many: Option<&[skraft_model::Id]>) -> Action {
+    match many {
+        Some(ids) => Action::EditComponents(ids.to_vec()),
+        None => Action::EditComponent(r.component),
+    }
+}
+
+/// A row's letter `text` on a diagram's list, on its part's colour there, as a chip.
+fn number_chip(ui: &mut egui::Ui, r: &Row, text: String) {
+    let (fill, outline) = super::diagram::part_colors(ui, r.number);
+    let galley = ui.painter().layout_no_wrap(text, egui::TextStyle::Body.resolve(ui.style()), ui.visuals().strong_text_color());
+    let size = egui::vec2((galley.size().x + 10.0).max(20.0), ROW_HEIGHT - 6.0);
+    let chip = egui::Rect::from_center_size(ui.max_rect().center(), size);
+    let p = ui.painter();
+    p.rect(chip, 3.0, fill, egui::Stroke::new(1.0, outline), egui::StrokeKind::Inside);
+    p.galley(chip.center() - galley.size() / 2.0, galley, ui.visuals().strong_text_color());
+}
+
+/// A row's name cell: its name, then at its right end what it is (mirrored, a warning: its
+/// axes to check), its pencil — lit while the row is hovered, a click on it opening the box
+/// too — and, in the list, its check box (`on`: checked).
+fn name_cell(
+    ui: &mut egui::Ui,
+    cx: &BlockCx<'_>,
+    r: &Row,
+    on: bool,
+    many: Option<&[skraft_model::Id]>,
+    checked: Option<&mut Checked>,
+    actions: &mut Vec<Action>,
+) {
+    let handles = cx.handles;
+    // Its pencil at the cell's right end, as a group's (its box): lit
+    // while the row is hovered, a click on it opening the box too.
+    let hot = row_hovered(ui, cx.clip);
+    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+        // Its check box last, OpenCutList's: a double click checks
+        // or unchecks the whole group.
+        if let Some(checked) = checked {
+            let (icon, tip) = if on {
+                (crate::kit::icons::CHECK_BOX_CHECKED, t!("parts_list.row_uncheck_tip", part = r.name))
+            } else {
+                (crate::kit::icons::CHECK_BOX, t!("parts_list.row_check_tip", part = r.name))
+            };
+            let r_check = crate::kit::widgets::IconButton::new(icon, MINI_SIDE, 14.0)
+                .look(crate::kit::widgets::Look::Mini { hot: on })
+                .show(ui)
+                .tip(tip);
+            crate::kit::handles::publish(|| format!("{handles}_row_check:{}", row_handle(r)), r_check.rect);
+            if r_check.double_clicked() {
+                checked.toggle_group(cx.g);
+            } else if r_check.clicked() {
+                checked.toggle(cx.g, r.key());
+            }
+        }
+        let tip = match many {
+            Some(ids) => skraft_i18n::tp!("parts_list.row_edit_many_tip", ids.len()),
+            None => t!("parts_list.row_edit_tip", part = r.name),
+        };
+        let r_edit = crate::kit::widgets::IconButton::new(crate::kit::icons::EDIT, MINI_SIDE, 14.0)
+            .look(crate::kit::widgets::Look::Mini { hot })
+            .show(ui)
+            .tip(format!("{tip}…"));
+        crate::kit::handles::publish(|| format!("{handles}_row_edit:{}", row_handle(r)), r_edit.rect);
+        if r_edit.clicked() {
+            actions.push(edit_action(r, many));
+        }
+        // What it is, at the right end before the actions, a small
+        // separator between (OpenCutList's): mirrored, and a warning
+        // in its colour (its axes to check).
+        if r.mirrored || r.suspect {
+            crate::kit::widgets::info_separator(ui);
+        }
+        if r.mirrored {
+            mirrored(ui);
+        }
+        if r.suspect {
+            warning(ui, t!("parts_list.suspect_tip"));
+        }
+        ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+            ui.add(egui::Label::new(&r.name).selectable(false).truncate());
+        });
+    });
 }
 
 #[cfg(test)]
