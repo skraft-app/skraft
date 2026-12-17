@@ -386,4 +386,27 @@ mod tests {
         assert_eq!(painted.parts[0].1[0].1.top(), Some(oak));
         assert_ne!(painted.hash, content.hash, "drawn again");
     }
+
+    /// What the whole model's thumbnail draws, of 200 parts placed 25 times each, a few of
+    /// them hidden: the walk of its document (ignored; run with
+    /// `cargo nextest run --workspace --run-ignored only bench_thumbnail_content --no-capture`).
+    #[test]
+    #[ignore]
+    fn bench_thumbnail_content() {
+        let mut e = Editor::new(Document::new(), Box::new(Inline::default()));
+        let root = e.document().root();
+        let parts: Vec<Id> = (0..200).map(|i| add(&mut e, DVec3::new(20.0 * i as f64, 0.0, 0.0))).collect();
+        for k in 1..25 {
+            let transform = DAffine3::from_translation(DVec3::Y * 20.0 * k as f64);
+            e.apply(Operation::Duplicate { context: root, entities: parts.clone(), transform }).unwrap();
+        }
+        e.apply(Operation::SetHidden { context: root, entities: parts[..10].to_vec(), hidden: true }).unwrap();
+        let n = 200;
+        let t = std::time::Instant::now();
+        for _ in 0..n {
+            let content = Content::model(e.document());
+            assert_eq!(content.parts.iter().map(|(_, places)| places.len()).sum::<usize>(), 4990);
+        }
+        eprintln!("thumbnail content: {:>8.3} ms", t.elapsed().as_secs_f64() * 1e3 / n as f64);
+    }
 }
