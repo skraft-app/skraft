@@ -62,21 +62,12 @@ impl ImageAt {
     }
 }
 
-/// The same change of a source: two stretches deforming it alike, the axis taken the canonical
-/// way (its first component not negative), as a component's change is signed.
+/// The same change of a source: two stretches deforming it alike, each taken the canonical way
+/// ([`Stretch::canonical`]), as a component's change is keyed.
 fn same_change(a: &Stretch, b: &Stretch) -> bool {
-    fn canonical(s: &Stretch) -> (DVec3, Vec<f64>, Vec<f64>) {
-        let a = s.axis();
-        let flip = [a.x, a.y, a.z].into_iter().find(|x| x.abs() > 1e-6).is_some_and(|x| x < 0.0);
-        if flip {
-            (-a, s.cuts().iter().rev().map(|c| -c).collect(), s.moves().iter().rev().map(|m| -m).collect())
-        } else {
-            (a, s.cuts().to_vec(), s.moves().to_vec())
-        }
-    }
-    let (a, b) = (canonical(a), canonical(b));
+    let (a, b) = (a.canonical(), b.canonical());
     let close = |x: &[f64], y: &[f64]| x.len() == y.len() && x.iter().zip(y).all(|(x, y)| (x - y).abs() < 1e-6);
-    a.0.abs_diff_eq(b.0, 1e-9) && close(&a.1, &b.1) && close(&a.2, &b.2)
+    a.axis().abs_diff_eq(b.axis(), 1e-9) && close(a.cuts(), b.cuts()) && close(a.moves(), b.moves())
 }
 
 impl Document {

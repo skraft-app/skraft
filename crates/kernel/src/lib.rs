@@ -83,7 +83,7 @@ pub use snaps::{Plane, SnapCurve, SnapEdge, Snaps};
 pub use solidcore_record as record;
 pub use step::{StepBody, StepExcluded, StepImport, StepInstance, StepProduct};
 pub use step_export::StepExport;
-pub use stretch::{MeshMoves, Stretch, StretchError};
+pub use stretch::{MeshMoves, Stretch, StretchError, points_canonical};
 
 /// Why a kernel call failed. SolidCore's own messages stay as it words them (English).
 #[derive(Clone, Debug, Serialize, Deserialize)]

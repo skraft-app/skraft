@@ -415,14 +415,7 @@ impl Document {
     /// along that axis.
     fn signature(&self, c: Id, s: &Stretch, depth: usize) -> (Key, DVec3, f64) {
         // Along the axis pointing the canonical way: the same stretch, turned over.
-        let a = s.axis();
-        let flip = [a.x, a.y, a.z].into_iter().find(|x| x.abs() > 1e-6).is_some_and(|x| x < 0.0);
-        let turned = flip.then(|| {
-            let cuts = s.cuts().iter().rev().map(|c| -c).collect();
-            let moves = s.moves().iter().rev().map(|m| -m).collect();
-            Stretch::new(-a, cuts, moves).unwrap_or_else(|_| s.clone())
-        });
-        let s = turned.as_ref().unwrap_or(s);
+        let s = &s.canonical();
         let mut moves = Vec::new();
         self.piece_moves(c, s, &mut moves, depth);
         let first = moves.first().copied().unwrap_or(0.0);
