@@ -170,13 +170,13 @@ struct SheetLook<'a> {
     ppp: f32,
 }
 
-/// A sheet view's picture `w` drawn into `picture` (docs/ui/drawing.md#rendered-views): its
-/// parts, its lines over them, on the paper's white.
 /// How many of the texture images picture `w` shows are ready (they stay so once they are).
 fn images_ready(images: &crate::system::images::TextureImages, w: &crate::workspaces::drawing::sheet::Wanted) -> usize {
     w.images.iter().filter(|id| images.get(id).is_some()).count()
 }
 
+/// A sheet view's picture `w` drawn into `picture` (docs/ui/drawing.md#rendered-views): its
+/// parts, its lines over them, on the paper's white.
 fn draw_sheet_picture(
     renderer: &mut render::Renderer,
     state: &egui_wgpu::RenderState,
