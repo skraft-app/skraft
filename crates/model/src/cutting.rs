@@ -4,6 +4,8 @@
 //! material's formats or lengths and prices, and the settings. The solver (`skraft-packing`)
 //! never reads the document.
 
+use std::hash::{Hash, Hasher};
+
 use serde::{Deserialize, Serialize};
 use skraft_packing::linear::{Linear, LinearItem, LinearStock};
 use skraft_packing::sheet::guillotine::{self, FirstCuts as SolverFirstCuts, StageOrder as SolverStageOrder};
@@ -280,6 +282,48 @@ pub enum Instance {
     Bars { instance: skraft_packing::Instance<Linear>, rows: Vec<usize> },
 }
 
+/// Hashed field by field, the key a solution is cached under: the solver's types are not
+/// `Hash`. Each of them taken apart whole, a field it gains fails the build rather than going
+/// unhashed.
+impl Hash for Instance {
+    fn hash<H: Hasher>(&self, h: &mut H) {
+        use std::mem::discriminant;
+        fn sheets<H: Hasher>(stock: &[SheetStock], items: &[RectItem], h: &mut H) {
+            for &SheetStock { length, width, copies, cost, offcut } in stock {
+                (length, width, copies, cost, offcut).hash(h);
+            }
+            for &RectItem { length, width, copies, rotate } in items {
+                (length, width, copies, rotate).hash(h);
+            }
+        }
+        discriminant(self).hash(h);
+        match self {
+            Instance::Sheets { instance, rows } => {
+                let skraft_packing::Instance { stock, spacing, margin, keep, items, rules } = instance;
+                sheets(stock, items, h);
+                let guillotine::Guillotine { stages, first_cuts, skip_first_stage, order } = rules;
+                (spacing, margin, keep, rows, stages, skip_first_stage).hash(h);
+                (discriminant(first_cuts), discriminant(order)).hash(h);
+            }
+            Instance::Rectangle { instance, rows } => {
+                let skraft_packing::Instance { stock, spacing, margin, keep, items, rules: Rectangle } = instance;
+                sheets(stock, items, h);
+                (spacing, margin, keep, rows).hash(h);
+            }
+            Instance::Bars { instance, rows } => {
+                let skraft_packing::Instance { stock, spacing, margin, keep, items, rules: Linear } = instance;
+                for &LinearStock { length, copies, cost, offcut } in stock {
+                    (length, copies, cost, offcut).hash(h);
+                }
+                for &LinearItem { length, copies } in items {
+                    (length, copies).hash(h);
+                }
+                (spacing, margin, keep, rows).hash(h);
+            }
+        }
+    }
+}
+
 /// Why a group has no diagram.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoDiagram {
@@ -491,6 +535,14 @@ mod tests {
             CuttingSettings { guillotine: Guillotine { stage_order: StageOrder::Density, ..Guillotine::default() }, ..settings.clone() };
         let Ok(Instance::Sheets { instance: sorted, .. }) = super::instance(h.document(), &group, &dense, 0.5) else { panic!("sheets") };
         assert_eq!(sorted.rules.order, SolverStageOrder::Density);
+        // The key a solution is cached under: the same instance, the same; another, another.
+        let key = |settings: &CuttingSettings| {
+            let mut hasher = std::hash::DefaultHasher::new();
+            super::instance(h.document(), &group, settings, 0.5).unwrap().hash(&mut hasher);
+            hasher.finish()
+        };
+        assert_eq!(key(&settings), key(&settings.clone()));
+        assert_ne!(key(&settings), key(&dense), "the stage order told apart");
         // Cut as « Barre », the same parts by their lengths on the bars given.
         let strips = CuttingSettings {
             problem: Problem::Bars,

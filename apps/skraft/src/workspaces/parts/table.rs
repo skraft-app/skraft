@@ -651,7 +651,7 @@ impl PartsListState {
     ) -> Result<Vec<u8>, String> {
         let g = self.shown_group(editor).ok_or_else(|| t!("parts_list.diagram.none"))?;
         let checked = self.shown.map_or(0, |k| self.checked.count(k));
-        super::diagram::pdf(ctx, editor, &g, &mut self.solutions, defaults, document, page, colours, checked)
+        super::diagram::pdf(ctx, editor, g, &mut self.solutions, defaults, document, page, colours, checked)
     }
 
     /// The title of the diagram's face (« Calepinage · CP Bouleau / 18 »), and how many parts are
@@ -684,7 +684,7 @@ impl PartsListState {
         // A part hovered in the diagram: its occurrences marked in the view, as a row's.
         let mut hovered = None;
         if let Some(g) = self.shown_group(editor) {
-            super::diagram::show(ui, editor, &g, &mut self.solutions, &units, defaults, &mut hovered, actions);
+            super::diagram::show(ui, editor, g, &mut self.solutions, &units, defaults, &mut hovered, actions);
         }
         actions.push(Action::HoverParts(hovered.unwrap_or_default()));
     }

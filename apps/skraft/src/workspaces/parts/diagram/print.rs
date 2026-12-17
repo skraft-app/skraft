@@ -11,7 +11,7 @@ use skraft_i18n::{t, tp};
 use skraft_packing::Reason;
 
 use super::draw::{self, Frame, Look, mm};
-use super::{Bins, Ctx, Lit, Summary, alike, bin_group, bin_name, copies, dim, percent};
+use super::{Bins, Ctx, Diagram, Lit, Summary, bin_group, bin_name, dim, percent};
 use crate::kit::paper::{self, Canvas, Edges, Heading, Inks, Run, Table, TableCell, Title};
 
 /// The room around a layout's drawing in its cell; a bar's height on paper.
@@ -31,19 +31,24 @@ enum Item {
     Layout(usize),
 }
 
-/// `bins` laid out on pages `page` large (points), drawn as a PDF.
-pub fn pdf(egui_ctx: &egui::Context, bins: &dyn Bins, ctx: &Ctx, heading: &Heading, page: Vec2, colours: bool) -> Result<Vec<u8>, String> {
+/// `diagram`'s bins laid out on pages `page` large (points), drawn as a PDF.
+pub fn pdf(
+    egui_ctx: &egui::Context,
+    diagram: &mut Diagram,
+    ctx: &Ctx,
+    heading: &Heading,
+    page: Vec2,
+    colours: bool,
+) -> Result<Vec<u8>, String> {
     let look = Look::paper(colours);
-    let summary = Summary::of(bins, ctx);
-    let sets = alike((0..bins.count()).map(|k| bins.signature(k)));
-    let copy = copies((0..bins.count()).map(|k| bins.items(k).into_iter()));
+    let (bins, sets, copy, summary) = diagram.parts(ctx);
     let measure = egui::Painter::new(egui_ctx.clone(), egui::LayerId::background(), Rect::EVERYTHING);
     let full = paper::content(page, false);
     let landscape = page.x > page.y;
     let sheets = bins.stocks().first().is_some_and(|s| s.1.is_some());
 
     // Each layout's parts, and the width they take beside the drawing on a landscape page.
-    let parts: Vec<Table> = sets.iter().map(|set| parts_table(bins, ctx, set, &copy)).collect();
+    let parts: Vec<Table> = sets.iter().map(|set| parts_table(bins, ctx, set, copy)).collect();
     let parts_width = if landscape {
         let widest = parts.iter().map(|t| t.natural(&measure).iter().sum::<f32>()).fold(0.0, f32::max);
         widest.clamp(full.width() * 0.3, full.width() * 0.45)
@@ -76,7 +81,7 @@ pub fn pdf(egui_ctx: &egui::Context, bins: &dyn Bins, ctx: &Ctx, heading: &Headi
     };
 
     // Laid out page by page: the figures, the parts not placed, then the layouts.
-    let unplaced = unplaced_table(&summary, ctx);
+    let unplaced = unplaced_table(summary, ctx);
     let mut pages = paper::Pages::new(page);
     pages.put(paper::FIGURES_ROW, Item::Figures);
     if !summary.unplaced.is_empty() {
@@ -104,7 +109,7 @@ pub fn pdf(egui_ctx: &egui::Context, bins: &dyn Bins, ctx: &Ctx, heading: &Headi
 
     paper::print(egui_ctx, page, heading, &pages, |c, at, width, item| match item {
         Item::Figures => {
-            paper::figures(c, at, width, &figures(&summary, ctx));
+            paper::figures(c, at, width, &figures(summary, ctx));
         }
         Item::Unplaced(rows, on) => {
             let widths = unplaced.layout(c, width);
@@ -247,7 +252,7 @@ mod tests {
     use skraft_packing::sheet::guillotine::Guillotine;
     use skraft_packing::sheet::{RectItem, SheetStock};
 
-    use super::super::{Ctx, Solved, bins_of, solve};
+    use super::super::{Ctx, Diagram, solve};
     use crate::presets::Preset as _;
 
     /// A group of parts `sizes` (length, width, copies), its letters in order.
@@ -272,9 +277,9 @@ mod tests {
         Group { kind, category: Category::Sheet, cut: None, rows, total: None, mass: None, cost: None }
     }
 
-    /// The diagram's PDF of `solved` for `g`: its pages counted; written where
-    /// `SKRAFT_PRINT_SAMPLE` says (a folder), to be looked at.
-    fn printed(g: &Group, solved: &Solved, name: &str, page: egui::Vec2, colours: bool) -> usize {
+    /// The PDF of `diagram` for `g`: its pages counted; written where `SKRAFT_PRINT_SAMPLE` says
+    /// (a folder), to be looked at.
+    fn printed(g: &Group, diagram: &mut Diagram, name: &str, page: egui::Vec2, colours: bool) -> usize {
         let units = Units::default();
         let settings = CuttingSettings::origin(&units);
         let ctx = Ctx { group: g, units: &units, settings: &settings, currency: "€", lit: None };
@@ -285,8 +290,7 @@ mod tests {
             unit: "Millimètres".into(),
         };
         let egui_ctx = crate::kit::paper::tests::context();
-        let bins = bins_of(solved).unwrap();
-        let bytes = super::pdf(&egui_ctx, bins.as_ref(), &ctx, &heading, page, colours).unwrap();
+        let bytes = super::pdf(&egui_ctx, diagram, &ctx, &heading, page, colours).unwrap();
         assert!(bytes.starts_with(b"%PDF"));
         if let Ok(dir) = std::env::var("SKRAFT_PRINT_SAMPLE") {
             std::fs::write(std::path::Path::new(&dir).join(name), &bytes).unwrap();
@@ -312,18 +316,12 @@ mod tests {
                 .collect(),
             rules: Guillotine::default(),
         };
-        let solved = solve(skraft_model::cutting::Instance::Sheets { instance, rows: vec![0, 1, 2, 3] });
-        let layouts = match &solved {
-            Solved::Sheets { solution, .. } => {
-                let bins = bins_of(&solved).unwrap();
-                super::alike((0..solution.bins.len()).map(|k| bins.signature(k))).len()
-            }
-            _ => panic!("solved"),
-        };
+        let mut diagram = Diagram::of(solve(skraft_model::cutting::Instance::Sheets { instance, rows: vec![0, 1, 2, 3] })).unwrap();
+        let layouts = diagram.sets.len();
         let a4 = crate::kit::paper::Paper::A4;
-        let pages = printed(&g, &solved, "sheets.pdf", a4.points(true), true);
+        let pages = printed(&g, &mut diagram, "sheets.pdf", a4.points(true), true);
         assert_eq!(pages, layouts, "a page per layout, the figures over the first");
-        printed(&g, &solved, "sheets-portrait-mono.pdf", a4.points(false), false);
+        printed(&g, &mut diagram, "sheets-portrait-mono.pdf", a4.points(false), false);
     }
 
     #[test]
@@ -338,8 +336,8 @@ mod tests {
             items: g.rows.iter().map(|r| LinearItem { length: (r.dims.unwrap()[0] * 10.0) as i64, copies: r.quantity() as u32 }).collect(),
             rules: Linear,
         };
-        let solved = solve(skraft_model::cutting::Instance::Bars { instance, rows: vec![0, 1, 2] });
-        let pages = printed(&g, &solved, "bars.pdf", crate::kit::paper::Paper::A4.points(true), true);
+        let mut diagram = Diagram::of(solve(skraft_model::cutting::Instance::Bars { instance, rows: vec![0, 1, 2] })).unwrap();
+        let pages = printed(&g, &mut diagram, "bars.pdf", crate::kit::paper::Paper::A4.points(true), true);
         assert!(pages <= 3, "bars grouped: {pages} pages");
     }
 }
