@@ -97,7 +97,8 @@ point, moved by its `offset_px`), the system's white arrow edged in black
   Enter is not shown.
 
 `fit` (world points) cuts the region down to their box as the camera shows it, with a margin,
-the same for all the frames: the part filmed, not the empty view around it. `camera`
+the same for all the frames: the part filmed, not the empty view around it; a box out of the
+view is refused, named. `camera`
 (`view.camera`'s params) is the clip's own, closer to the gesture: the camera before it is read
 and set again after (its eye, target and projection), so that the scenario's next images stay
 as they were.
