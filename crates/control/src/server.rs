@@ -87,9 +87,9 @@ impl Control {
     pub fn start(port: u16, dir: Option<&Path>, wake: impl Fn() + Send + Sync + 'static) -> Result<Control, String> {
         let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|e| format!("127.0.0.1:{port} : {e}"))?;
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();
-        let token = match std::env::var("SKRAFT_CONTROL_TOKEN") {
-            Ok(t) if !t.trim().is_empty() => t.trim().to_owned(),
-            _ => new_token()?,
+        let token = match env_token() {
+            Some(t) => t,
+            None => new_token()?,
         };
         if let Some(dir) = dir {
             write_files(dir, port, &token).map_err(|e| format!("{} : {e}", dir.display()))?;
@@ -145,6 +145,11 @@ impl Drop for Control {
         // inbox is gone.
         let _ = TcpStream::connect_timeout(&(std::net::Ipv4Addr::LOCALHOST, self.port).into(), Duration::from_millis(200));
     }
+}
+
+/// The token `SKRAFT_CONTROL_TOKEN` gives, if any: the app's and its clients' alike.
+fn env_token() -> Option<String> {
+    std::env::var("SKRAFT_CONTROL_TOKEN").ok().map(|t| t.trim().to_owned()).filter(|t| !t.is_empty())
 }
 
 /// 32 random bytes, in hex.
@@ -336,9 +341,9 @@ pub fn discover(dir: &Path, port: Option<u16>) -> Result<(u16, String), String> 
             .and_then(|t| t.trim().parse().ok())
             .ok_or_else(|| format!("no running Skraft with its control channel on (no {})", port_path(dir).display()))?,
     };
-    let token = match std::env::var("SKRAFT_CONTROL_TOKEN") {
-        Ok(t) if !t.trim().is_empty() => t.trim().to_owned(),
-        _ => std::fs::read_to_string(token_path(dir, port))
+    let token = match env_token() {
+        Some(t) => t,
+        None => std::fs::read_to_string(token_path(dir, port))
             .map(|t| t.trim().to_owned())
             .map_err(|_| format!("no token for port {port} (no {})", token_path(dir, port).display()))?,
     };
