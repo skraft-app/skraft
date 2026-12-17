@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use serde_json::{Value, json};
-use skraft_control::{Answer, Call, Error, Method};
+use skraft_control::{Answer, Call, Method};
 
 use crate::backend::Backend;
 
@@ -50,7 +50,6 @@ pub fn tool_name(method: &str) -> String {
 
 pub struct Server<B: Backend> {
     backend: B,
-    initialized: bool,
     /// Where a relative path goes ([`files_folder`]).
     folder: PathBuf,
 }
@@ -63,7 +62,7 @@ impl<B: Backend> Server<B> {
 
     /// A server whose relative paths go to `folder`.
     pub fn in_folder(backend: B, folder: PathBuf) -> Self {
-        Server { backend, initialized: false, folder }
+        Server { backend, folder }
     }
 
     /// Answers one message (a line): the line to write back, none for a notification.
@@ -91,8 +90,7 @@ impl<B: Backend> Server<B> {
         })
     }
 
-    fn initialize(&mut self, params: &Value) -> Value {
-        self.initialized = true;
+    fn initialize(&self, params: &Value) -> Value {
         let asked = params.get("protocolVersion").and_then(Value::as_str).unwrap_or(PROTOCOLS[0]);
         let version = PROTOCOLS.iter().find(|p| **p == asked).copied().unwrap_or(PROTOCOLS[0]);
         json!({
@@ -151,7 +149,7 @@ impl<B: Backend> Server<B> {
                 "content": [{ "type": "image", "data": base64::engine::general_purpose::STANDARD.encode(&bytes), "mimeType": "image/png" }],
                 "isError": false,
             }),
-            Err(e) => json!({ "content": [{ "type": "text", "text": message(&e) }], "isError": true }),
+            Err(e) => json!({ "content": [{ "type": "text", "text": e.message() }], "isError": true }),
         })
     }
 }
@@ -205,10 +203,6 @@ fn resolve(folder: &Path, path: &str) -> PathBuf {
     }
 }
 
-fn message(e: &Error) -> String {
-    e.message()
-}
-
 fn error(id: Value, code: i64, message: &str) -> Value {
     json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
 }
@@ -216,7 +210,7 @@ fn error(id: Value, code: i64, message: &str) -> Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use skraft_control::Outcome;
+    use skraft_control::{Error, Outcome};
 
     /// A backend answering every editor method, recording what it was asked.
     #[derive(Default)]
