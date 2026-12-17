@@ -2007,6 +2007,8 @@ fn paint_marks(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, theme
 const CURSOR_CLEAR: f32 = 24.0;
 /// Between the cursor's drawing and its tooltip (points).
 const TIP_GAP: f32 = 4.0;
+/// The widest a tooltip's text runs before it wraps (points).
+const TIP_WIDTH: f32 = 300.0;
 /// The square around a cross or a marker (points) the lengths keep clear of.
 const MARK_CLEAR: f32 = 16.0;
 /// The room (points) a length being typed into leaves for its caret after the text.
@@ -2185,7 +2187,8 @@ fn cursor_tip(
         TipKind::Warning => toast(Level::Warning),
         TipKind::Error => toast(Level::Error),
     };
-    let galley = painter.layout_no_wrap(label, egui::FontId::proportional(12.0), text);
+    // A long text wrapped, never one line across the view.
+    let galley = painter.layout(label, egui::FontId::proportional(12.0), text, TIP_WIDTH);
     let bg = tip_place(view, cursor, footprint, galley.size() + 2.0 * PAD);
     painter.rect(bg, 3.0, fill, Stroke::new(1.0, border), egui::StrokeKind::Inside);
     painter.galley(bg.min + PAD, galley, text);
