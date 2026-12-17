@@ -15,7 +15,7 @@ Où : onglet « Construire », groupe « Dessiner ». Raccourci : P.
 2. Cliquer le premier point, puis chaque coin du contour. Une longueur se tape aussi : elle
    part dans la direction de la souris. Ici, une équerre en L de 300 sur 300, de 60 de large.
 
-   ![Le contour en cours de tracé](../images/fr/prism-02-profile.png)
+   ![Le geste : les coins cliqués un à un, le contour fermé, puis l'épaisseur, 18](../images/fr/prism-05-gesture.png)
 
 3. Fermer le contour : cliquer de nouveau un point déjà posé, double-cliquer, ou Entrée.
 4. Monter la souris pour l'épaisseur et cliquer, ou la taper : `18`, puis Entrée.

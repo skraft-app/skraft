@@ -144,8 +144,10 @@ const KEY_LEFT: f32 = -6.0;
 const KEY_TOP: f32 = 26.0;
 const KEY_DEPTH: f32 = 3.0;
 
-/// The measurements' digits in the app's mono font.
+/// The measurements' digits in the app's mono font; the keys' symbols it lacks (⌘ ⌥ ⇧ ⌫ ⇥) in the
+/// font the app takes them from (`kit::style::KEY_SYMBOLS`).
 const PLEX_MONO: &[u8] = include_bytes!("../../skraft/assets/fonts/ibm-plex-mono/IBMPlexMono-Regular.ttf");
+const KEY_SYMBOLS: &[u8] = include_bytes!("../../skraft/assets/fonts/dejavu-sans/DejaVuSans-KeySymbols.ttf");
 
 /// Draws `cursor` on a clip's frame `img`, the window's `region` (points) at `density` pixels
 /// per point: its halo, the arrow, the keys typed.
@@ -170,11 +172,16 @@ pub fn draw_cursor(img: &mut RgbaImage, region: Rect, density: f32, cursor: &Cur
 
 /// `text` on a dark key cap, its top left corner at `at` (points), kept inside `bounds`.
 fn key_cap(img: &mut RgbaImage, at: [f32; 2], text: &str, ppp: f32, bounds: Rect) -> Result<(), String> {
-    let font = FontRef::try_from_slice(PLEX_MONO).map_err(|e| format!("a clip's font: {e}"))?;
+    let font = |bytes| FontRef::try_from_slice(bytes).map_err(|e| format!("a clip's font: {e}"));
+    let fonts = [font(PLEX_MONO)?, font(KEY_SYMBOLS)?];
     let scale = PxScale::from(KEY_SIZE * ppp);
-    let scaled = font.as_scaled(scale);
-    let ids: Vec<ab_glyph::GlyphId> = text.chars().map(|c| font.glyph_id(c)).collect();
-    let width = ids.iter().map(|id| scaled.h_advance(*id)).sum::<f32>() / ppp;
+    let scaled = fonts[0].as_scaled(scale);
+    // Each character in the first font that has it.
+    let ids: Vec<(&FontRef, ab_glyph::GlyphId)> = text
+        .chars()
+        .map(|c| fonts.iter().map(|f| (f, f.glyph_id(c))).find(|(_, id)| id.0 != 0).unwrap_or((&fonts[0], fonts[0].glyph_id(c))))
+        .collect();
+    let width = ids.iter().map(|(f, id)| f.as_scaled(scale).h_advance(*id)).sum::<f32>() / ppp;
     let (ascent, descent) = (scaled.ascent() / ppp, scaled.descent() / ppp);
     let size = [width + 2.0 * KEY_PAD[0], ascent - descent + 2.0 * KEY_PAD[1]];
     let min = [
@@ -201,14 +208,14 @@ fn key_cap(img: &mut RgbaImage, at: [f32; 2], text: &str, ppp: f32, bounds: Rect
     let base = (min[1] + KEY_PAD[1] + ascent) * ppp;
     for shift in [0.0, 0.6 * ppp] {
         let mut pen = left + shift;
-        for id in &ids {
+        for (font, id) in &ids {
             let glyph = id.with_scale_and_position(scale, ab_glyph::point(pen, base));
             if let Some(outline) = font.outline_glyph(glyph) {
                 let b = outline.px_bounds();
                 outline
                     .draw(|gx, gy, c| blend(img, b.min.x as i64 + i64::from(gx), b.min.y as i64 + i64::from(gy), [255, 255, 255, 255], c));
             }
-            pen += scaled.h_advance(*id);
+            pen += font.as_scaled(scale).h_advance(*id);
         }
     }
     Ok(())

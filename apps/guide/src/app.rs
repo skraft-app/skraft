@@ -163,6 +163,9 @@ impl App {
         let m = f64::from(FIT_MARGIN);
         let rect = |i: usize| ((min[i] - m).max(fmin[i]) + m + origin[i], (max[i] + m).min(fmax[i]) - m + origin[i]);
         let (x, y) = (rect(0), rect(1));
+        if x.1 <= x.0 || y.1 <= y.0 {
+            return Err("fit: its box is out of the view (a clip's camera to show it)".into());
+        }
         Ok(Rect { min: [x.0 as f32, y.0 as f32], max: [x.1 as f32, y.1 as f32] })
     }
 

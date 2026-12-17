@@ -17,6 +17,8 @@ Où : onglet « Construire », groupe « Dessiner ». Raccourci : C.
    700 de haut.
 4. Sinon, monter la souris pour la hauteur et cliquer, ou la taper.
 
+   ![Le geste : le centre cliqué, la base qui suit la souris, puis 20;700 tapé](../images/fr/cylinder-04-gesture.png)
+
    ![Un pied de 40 de diamètre et 700 de haut](../images/fr/cylinder-02-leg.png)
 
 Comme le « Cuboïde », le cylindre est une pièce : sa longueur est sa hauteur, sa largeur et son
