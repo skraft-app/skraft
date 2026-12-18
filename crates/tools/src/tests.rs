@@ -242,7 +242,8 @@ fn shape_gauge_shows_offset_and_fillet() {
     assert!(askew(&lines(&mut e)));
 
     e.set_tool(ToolKind::Prism);
-    assert!(!past(&lines(&mut e)));
+    let l = lines(&mut e);
+    assert!(!past(&l) && !askew(&l), "an L, square to the plane's sides");
     e.input(ToolInput::Vcb("5x".into()));
     assert!(past(&lines(&mut e)));
 
