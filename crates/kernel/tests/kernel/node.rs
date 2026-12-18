@@ -688,3 +688,57 @@ fn a_large_discs_rim_is_found_from_its_display_mesh() {
     assert_eq!(r.refusal, None);
     assert_eq!(r.edges.len(), 1);
 }
+
+/// A hexagonal pyramid made of six wedges about X (a wedge copied round its axis in its part,
+/// `fixtures/pyramid-wedge.json`): the part's shape of the first wedge, its map as the base,
+/// the five others added. Each face keeps its own names: the base carries the six wedges'
+/// bottoms, each side its wedge's outer face — no name on two faces, none lost (SolidCore's
+/// union mixed them up, `solidcore_quirks.rs`).
+#[test]
+fn a_recipe_joining_added_positives_to_its_base_keeps_each_face_s_names() {
+    use skraft_kernel::names::{InputNames, RecipeNames};
+    let record = serde_json::from_str(include_str!("../fixtures/pyramid-wedge.json")).unwrap();
+    let wedge = Arc::new(Solid::from_record(record));
+    let turn = |i: u64| DAffine3::from_rotation_x(i as f64 * std::f64::consts::FRAC_PI_3);
+    // The first wedge alone, named: the part's shape and its map.
+    let first = Job {
+        inputs: vec![wedge.clone()],
+        tasks: vec![Task::Recipe {
+            base: None,
+            positives: vec![(0, turn(0))],
+            negatives: vec![],
+            intersects: vec![],
+            names: Some(RecipeNames { positives: vec![(1, InputNames::Recipe(None))], negatives: vec![], intersects: vec![], base: None }),
+        }],
+    };
+    let Some(Output::Recipe { solid: base, faces: Some(base_map), .. }) = run(&first).unwrap().pop() else { panic!("no face map") };
+    let job = Job {
+        inputs: vec![wedge.clone(), Arc::new(base)],
+        tasks: vec![Task::Recipe {
+            base: Some(1),
+            positives: (1..6).map(|i| (0, turn(i))).collect(),
+            negatives: vec![],
+            intersects: vec![],
+            names: Some(RecipeNames {
+                positives: (1..6).map(|i| (i + 1, InputNames::Recipe(None))).collect(),
+                negatives: vec![],
+                intersects: vec![],
+                base: Some(base_map),
+            }),
+        }],
+    };
+    let Some(Output::Recipe { solid, faces: Some(map), .. }) = run(&job).unwrap().pop() else { panic!("no face map") };
+    assert_eq!(solid.record().faces.len(), 7, "a hexagonal pyramid");
+    // Every name on one face at most, none lost: the 6 bottoms on one face, each outer side
+    // on its own.
+    let all: Vec<_> = map.iter().flatten().collect();
+    let mut unique = all.clone();
+    unique.sort();
+    unique.dedup();
+    assert_eq!(unique.len(), all.len(), "a name on two faces: {map:?}");
+    assert_eq!(all.len(), 12, "6 bottoms and 6 sides: {map:?}");
+    assert_eq!(map.iter().filter(|tags| tags.len() == 6).count(), 1, "the bottom carries the 6 wedges': {map:?}");
+    for body in 1..=6 {
+        assert_eq!(all.iter().filter(|t| t.path == [body]).count(), 2, "wedge {body}'s bottom and side: {map:?}");
+    }
+}

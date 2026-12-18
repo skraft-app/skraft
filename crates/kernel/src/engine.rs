@@ -702,7 +702,10 @@ fn recipe_session(
             }
             _ => to_kernel(&mut k, &base.record, call)?,
         };
-        shape = b::boolean_union(&mut k, base, shape).map_err(|e| kernel_err(call, e))?;
+        // The base second, read fresh from its record like every step's input: SolidCore's
+        // union mixes up the names of a second operand made by a union in the session
+        // (`crates/kernel/tests/kernel/solidcore_quirks.rs`), which the added positives are.
+        shape = b::boolean_union(&mut k, shape, base).map_err(|e| kernel_err(call, e))?;
         at.set(None);
     }
     // Named: its faces' names read with it.
