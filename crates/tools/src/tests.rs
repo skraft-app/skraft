@@ -11663,6 +11663,27 @@ fn a_box_is_panelled_by_dragging_over_its_dots() {
     assert!((size.x - 600.0).abs() < 1e-6 && (size.y - 400.0).abs() < 1e-6 && (size.z - 19.0).abs() < 1e-6, "{size}");
 }
 
+#[test]
+fn paneling_takes_its_thickness_before_a_part_is_taken() {
+    let (mut e, centre) = carcass_editor();
+    e.select(vec![]);
+    e.set_tool(ToolKind::Paneling);
+    // No part yet: the thickness shown, typed for the next.
+    assert_eq!(e.vcb().map(|v| v.0), Some("Épaisseur".into()));
+    e.input(ToolInput::Vcb("0".into()));
+    assert_eq!(e.last_notice(), "L'épaisseur doit être positive");
+    e.input(ToolInput::Vcb("25".into()));
+    assert_eq!(e.vcb().map(|v| v.1), Some("25".into()));
+    // The part clicked, its top's dot taken: lined at 25.
+    click(&mut e, centre(DVec3::Z));
+    click(&mut e, centre(DVec3::Z));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    let d = e.document();
+    let g = d.generators().last().unwrap_or_else(|| panic!("no generator: {}", e.status()));
+    let skraft_model::GeneratorKind::Paneling(p) = &g.kind else { panic!("{:?}", g.kind) };
+    assert_eq!(p.thickness, 25.0);
+}
+
 /// A face the part does not tell from another (its top cut in two by a groove across it: both
 /// pieces keep the top's name) is not taken: its dot red, a tip saying why over it, a click
 /// refused with it; the other faces taken as before.

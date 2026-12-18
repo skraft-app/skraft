@@ -60,7 +60,8 @@ le rend indépendant de sa source.
 ([Taper des valeurs](values.md))
 
 - **L'épaisseur** (« Épaisseur ») : `19`, l'épaisseur des panneaux ; `19x` aussi. Elle se tape
-  dès que la pièce est prise, avant ou après les faces.
+  à tout moment : avant de prendre la pièce, elle règle l'épaisseur des prochains panneaux ;
+  la pièce prise, avant ou après les faces. Elle reste pour les panneautages suivants.
 
 ## Les options
 

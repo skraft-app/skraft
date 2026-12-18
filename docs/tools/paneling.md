@@ -56,7 +56,10 @@ The steps bar: the part; the faces.
   red, at once, rather than computed into the same failure.
 
 **The measurements box** takes the thickness (« Épaisseur »), a length, a trailing `x` allowed
-(`18x`, OCL's offset typed); a negative one refused. **Enter**, or the ✓ of the steps bar, makes
+(`18x`, OCL's offset typed); a negative one refused. It shows from the start: typed before a
+part is taken, it sets the option, the thickness the next part is lined with. *Why:* as the
+rounds' size, a value typed at rest sets the next operation — Paneling is not the previous
+tool ([The previous tool](interaction.md#the-previous-tool)). **Enter**, or the ✓ of the steps bar, makes
 the panels; **Esc** lets the faces go and goes back to the part.
 
 ## Options

@@ -101,7 +101,9 @@ typed next goes to it, to do its operation again with the new value.
   spacings: one plane becomes planes spread, and back), Trim another distance on the same
   side, both from the parts and reference they cut (`CutPlane::kept`, the selection let go
   once they cut); the turning arc on their plane.
-- The other tools follow, one family at a time.
+- **Not** « Arrondir », « Chanfreiner », « Effiler », « Panneauter »: there a value typed at
+  rest sets the next operation's size (their option), right after Enter too.
+- The copy tools' own `retype` is to move onto it.
 
 Decision record: [The previous tool](../decisions/0090-the-previous-tool-takes-what-is-typed-after.md)
 

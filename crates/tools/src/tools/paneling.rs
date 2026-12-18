@@ -569,11 +569,7 @@ impl PanelingTool {
                 self.changed(cx)
             }
             ToolInput::Value(VcbValue::Lengths(l)) => {
-                let Some(t) = l.first().copied() else { return Vec::new() };
-                if t <= 0.0 {
-                    return vec![super::refuse(t!("tool.paneling.say.thickness"))];
-                }
-                self.params.thickness = t;
+                let Some(t) = self.thickness(l) else { return vec![super::refuse(t!("tool.paneling.say.thickness"))] };
                 let mut out = self.changed(cx);
                 if cx.generator_edit.is_none() {
                     out.push(Command::SetOption { key: THICKNESS, value: OptionValue::Length(t) });
@@ -632,8 +628,9 @@ impl Tool for PanelingTool {
         self.status_now()
     }
 
+    /// The thickness, from the start: typed before a part is taken, the next one's.
     fn vcb(&self) -> Option<Vcb> {
-        self.source.is_some().then(|| Vcb::new(t!("tool.paneling.vcb"), VcbKind::Lengths(vec![self.params.thickness])))
+        Some(Vcb::new(t!("tool.paneling.vcb"), VcbKind::Lengths(vec![self.params.thickness])))
     }
 
     fn busy(&self) -> bool {
@@ -802,6 +799,13 @@ impl Tool for PanelingTool {
 }
 
 impl PanelingTool {
+    /// The thickness typed `l` taken; none, refused, when not positive.
+    fn thickness(&mut self, l: &[f64]) -> Option<f64> {
+        let t = l.first().copied().filter(|t| *t > 0.0)?;
+        self.params.thickness = t;
+        Some(t)
+    }
+
     /// Still picking the part, out of a generator open.
     fn picking_now(&self, cx: &Cx<'_>) -> bool {
         super::kit::generator::picking(&self.picker, cx)
@@ -810,6 +814,13 @@ impl PanelingTool {
 
 impl PanelingTool {
     fn input_now(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        // No part yet: the thickness of the panels the next one is lined with.
+        if let (true, ToolInput::Value(VcbValue::Lengths(l))) = (self.picking_now(cx), input) {
+            return match self.thickness(l) {
+                Some(t) => vec![Command::SetOption { key: THICKNESS, value: OptionValue::Length(t) }],
+                None => vec![super::refuse(t!("tool.paneling.say.thickness"))],
+            };
+        }
         if self.picking_now(cx) {
             let out = self.picker.input(input, cx).0;
             if !self.picking_now(cx) {
