@@ -11,7 +11,7 @@ use glam::DVec3;
 use skraft_model::{EntityPath, GuidePath, Id};
 
 use super::{Editor, NoticeKind};
-use crate::tools::{Tool, ToolInput, ToolKind};
+use crate::tools::{Command, Tool, ToolInput, ToolKind};
 use crate::vcb;
 
 /// The tool done before the active one, and the selection it left.
@@ -20,6 +20,9 @@ pub(super) struct Previous {
     /// The history's revision and the selection once its operation was done; `None` while it is
     /// computed.
     left: Option<(u64, Selected)>,
+    /// Its operation is the history's last step (not undone by a value back where it started):
+    /// a value typed is played on the document before it.
+    own: bool,
 }
 
 type Selected = (Vec<Id>, Vec<EntityPath>, Vec<GuidePath>);
@@ -27,7 +30,7 @@ type Selected = (Vec<Id>, Vec<EntityPath>, Vec<GuidePath>);
 impl Editor {
     /// `tool`, done, kept as the previous one.
     pub(super) fn keep_previous(&mut self, tool: Box<dyn Tool>) {
-        self.previous = Some(Previous { tool, left: None });
+        self.previous = Some(Previous { tool, left: None, own: true });
         self.settle_previous();
     }
 
@@ -37,14 +40,20 @@ impl Editor {
         if self.quick_on_top() {
             return;
         }
-        let mut fresh = self.fresh(self.tool.restarted());
-        // Where the cursor is, at once: what it takes (the selection kept) shows before it moves.
+        let fresh = self.hovered_fresh(self.tool.restarted());
+        let done = std::mem::replace(&mut self.tool, fresh);
+        self.keep_previous(done);
+    }
+
+    /// `tool` [`Editor::fresh`], where the cursor is at once: what it takes (the selection
+    /// kept) shows before it moves.
+    fn hovered_fresh(&self, tool: Box<dyn Tool>) -> Box<dyn Tool> {
+        let mut fresh = self.fresh(tool);
         if let Some(px) = self.last_hover {
             let cx = self.cx_for(&*fresh);
             fresh.input(&ToolInput::Hover { px }, &cx);
         }
-        let done = std::mem::replace(&mut self.tool, fresh);
-        self.keep_previous(done);
+        fresh
     }
 
     /// The selection the previous tool leaves, once its operation is no longer computed.
@@ -89,12 +98,35 @@ impl Editor {
     pub(super) fn type_previous(&mut self, text: &str) -> bool {
         let Some(spec) = self.previous_taking().and_then(|t| t.vcb()) else { return false };
         let Ok(value) = vcb::read(&spec, text, &self.document().settings().units, &self.axes_transform()) else { return false };
-        let Some(Previous { mut tool, .. }) = self.previous.take() else { return false };
-        let cx = self.cx_for(&*tool);
+        let Some(Previous { mut tool, own, .. }) = self.previous.take() else { return false };
+        // Played where its operation started: on the document before its step, which it
+        // replaces (its parts as they were: a part sliced is a module after).
+        let doc = self.history.previous().filter(|_| own).unwrap_or(self.history.document());
+        let cx = self.cx_on(&*tool, doc);
         let commands = tool.input(&ToolInput::Value(value), &cx);
-        self.previous = Some(Previous { tool, left: None });
+        let own = match () {
+            _ if commands.iter().any(|c| matches!(c, Command::Apply(_) | Command::Replace { .. })) => true,
+            _ if commands.iter().any(|c| matches!(c, Command::Revert(_))) => false,
+            _ => own,
+        };
+        let renewed = (self.tool.kind() == tool.kind() && !self.tool.under_way()).then(|| tool.restarted());
+        self.previous = Some(Previous { tool, left: None, own });
         for c in commands {
             self.run(c);
+        }
+        // The active tool, its own kind at its first step, started again from the previous one
+        // once what it did is done (the selection as it leaves it): what it keeps across
+        // operations is the value typed now (Slice's planes spread, Trim's last distance,
+        // Stretch's measures).
+        if let Some(tool) = renewed
+            && !self.tool.under_way()
+        {
+            self.tool = self.hovered_fresh(tool);
+        }
+        // What it leaves noted once all its commands ran, not between them (a part made
+        // selected, then the selection let go).
+        if let Some(p) = &mut self.previous {
+            p.left = None;
         }
         self.settle_previous();
         true
