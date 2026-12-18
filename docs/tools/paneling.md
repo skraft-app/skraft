@@ -42,6 +42,13 @@ The steps bar: the part; the faces.
   the source's faces hidden; a panel along an arc is asked of the kernel, as « Trancher »'s
   slabs, and drawn once made, its face's dot carrying meanwhile a third of a ring turning
   round it. Made, it is remembered and the paneling applied takes it as it is.
+- **A face the part does not tell from another** — each of its names carried by another face
+  too (a face cut in two by a groove keeps its name on both pieces) — has no name of its own
+  to be taken by (`skraft_model::own_names`): its dot is red; over it, a tip in an
+  error's look says « Cette face ne peut pas être panneautée : la pièce ne la distingue pas
+  d'une autre face », and a click is refused with it, a drag or the copy modifier passing it
+  by. **Why:** a paneling takes a face by one name; one carried by two faces would line the
+  first one only, twice for two faces picked.
 - **A panel the kernel cannot make** (the settings giving it no solid): its dot and its face
   turn red and its dot stops turning; over the dot, a tip in an error's look says « Ce panneau
   ne peut pas être calculé avec ces réglages ». It is asked no more (a job of several failing,
@@ -130,7 +137,8 @@ in the order of the faces taken (« <source>#1 », « <source>#2 »…), as « T
 paneling is made or changed, or a panel splits ([Recomputing](../model/generators.md#recomputing)).
 
 **Refused**: no face taken, a thickness of 0 or less, a panel left with no area, a panel the
-kernel cannot make (its dot red).
+kernel cannot make (its dot red), a face named by a name another face of the source carries too
+(`Refusal::SharedFaceName`, `Paneling::check_faces`: the tool never gives one, a pilot might).
 
 ## Editing the paneling
 

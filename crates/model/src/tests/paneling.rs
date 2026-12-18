@@ -334,6 +334,30 @@ fn a_paneling_with_no_face_is_refused() {
     assert!(matches!(panel(&mut h, o, p), Err(Error::Invalid(Refusal::BadGenerator))));
 }
 
+/// The carcass's top cut in two by a groove across it: both pieces keep the top's name, so
+/// neither has a name of its own — not offered (`own_names`), and a paneling naming
+/// it refused, whose panel would line the first piece only.
+#[test]
+fn a_face_the_part_does_not_tell_from_another_is_refused() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+    let top = face(&faces(&h, part), DVec3::Z);
+    let primitive = Primitive::Box { origin: DVec3::new(250.0, -10.0, 280.0), size: DVec3::new(100.0, 420.0, 30.0) };
+    let target = EntityPath::root(o);
+    h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Negative, scope: Scope::All }).unwrap();
+    let p = h.document().part(part).unwrap();
+    let tags = source_face_tags(p);
+    let names = own_names(&tags);
+    let pieces: Vec<usize> = (0..tags.len()).filter(|&f| tags[f].contains(&top)).collect();
+    assert_eq!(pieces.len(), 2, "the top in two pieces: {tags:?}");
+    assert!(pieces.iter().all(|&f| names[f].is_none()), "{names:?}");
+    // Every other face keeps a name of its own.
+    assert_eq!(names.iter().filter(|n| n.is_some()).count(), tags.len() - 2, "{names:?}");
+    let p = Paneling { faces: vec![top], ..open_carcass(&h, part) };
+    assert!(matches!(panel(&mut h, o, p), Err(Error::Invalid(Refusal::SharedFaceName))));
+}
+
 /// A paneling changed (« Modifier le panneautage »): a face added gets its panel, sharing the
 /// part of the one it is equal to; a face taken out takes out its panel only, not the part it
 /// shared.

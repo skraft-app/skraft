@@ -18,7 +18,7 @@ use skraft_i18n::t;
 use skraft_kernel::Solid;
 use skraft_kernel::names::{EdgeName, FaceTag};
 use skraft_kernel::paneling::{Joint, Panel, PanelMesh, SourceError, panels};
-use skraft_model::{EntityPath, GeneratorKind, Operation, Paneling, source_face_tags};
+use skraft_model::{EntityPath, GeneratorKind, Operation, Paneling, own_names, source_face_tags};
 
 use super::kit::generator::picked;
 use super::kit::pick::Picker;
@@ -82,6 +82,9 @@ struct Source {
     mesh: PanelMesh,
     /// Each mesh face's names, as the generator names the source's faces.
     tags: Vec<Vec<FaceTag>>,
+    /// Each mesh face's name of its own, which the paneling takes it by: none when the part
+    /// does not tell it from another face (`skraft_model::own_names`), never taken.
+    own: Vec<Option<FaceTag>>,
     /// Each face's dot (its centroid, in the part's axes): none for a facet of a curved face.
     dots: Vec<Option<DVec3>>,
     /// Each face's outward unit normal (the part's axes): its dot lies in its plane.
@@ -114,6 +117,7 @@ impl Source {
         let (path, to_world, shape, part) = current(picker, cx)?;
         // Named as the generator will name them.
         let by_record = source_face_tags(part);
+        let own_by_record = own_names(&by_record);
         let (mesh, records) = match PanelMesh::from_record(shape.record()) {
             Ok(m) => m,
             Err(SourceError::Curved(_) | SourceError::CurvedEdge(_)) => {
@@ -134,6 +138,7 @@ impl Source {
             Err(_) => return None,
         };
         let tags = records.iter().map(|&r| by_record.get(r as usize).cloned().unwrap_or_default()).collect();
+        let own = records.iter().map(|&r| own_by_record.get(r as usize).cloned().flatten()).collect();
         let dots = (0..mesh.faces.len()).map(|f| (!mesh.is_facet(f)).then(|| centroid(&mesh, f))).collect();
         let normals = (0..mesh.faces.len()).map(|f| ring_normal(&mesh, f)).collect();
         // Each mesh edge with the faces along it: drawn between two faces of the solid.
@@ -149,7 +154,7 @@ impl Source {
             .map(|((a, b), _)| (mesh.points[*a], mesh.points[*b]))
             .collect();
         let names = skraft_model::slab_names(part, false);
-        Some(Source { path, to_world, shape, mesh, tags, dots, normals, edges, names })
+        Some(Source { path, to_world, shape, mesh, tags, own, dots, normals, edges, names })
     }
 
     fn ring(&self, f: usize) -> Vec<DVec3> {
@@ -157,7 +162,12 @@ impl Source {
     }
 
     fn name(&self, f: usize) -> Option<FaceTag> {
-        self.tags[f].first().cloned()
+        self.own[f].clone()
+    }
+
+    /// Has face `f` a name of its own, to be taken by?
+    fn has_name(&self, f: usize) -> bool {
+        self.own[f].is_some()
     }
 
     /// The face named `tag`, never a facet.
@@ -443,7 +453,7 @@ impl PanelingTool {
     fn take(&mut self, f: usize, taking: bool, alike: bool) {
         let Some(s) = &self.source else { return };
         let faces = if alike { s.alike(f) } else { vec![f] };
-        for g in faces {
+        for g in faces.into_iter().filter(|&g| s.has_name(g)) {
             let has = self.faces.contains(&g);
             if taking && !has {
                 self.faces.push(g);
@@ -510,6 +520,9 @@ impl PanelingTool {
                         let edges = self.edges_of(f);
                         self.switch(&edges);
                     } else {
+                        if self.source.as_ref().is_some_and(|s| !s.has_name(f)) {
+                            return vec![super::refuse(t!("tool.paneling.say.unnamed"))];
+                        }
                         let taking = !self.faces.contains(&f);
                         self.take(f, taking, mods.copy || cx.copy_down);
                     }
@@ -911,9 +924,13 @@ impl PanelingTool {
             }
         }
         // The dots, over everything: discs lying in their faces' planes (which face a dot is
-        // reads at once), 25 px across where they are; red, the panel the kernel cannot make,
-        // a tip by the cursor saying so over it; hollow, the panel detached, said over it too.
-        if self.hover.is_some_and(|f| failed.contains(&f)) {
+        // reads at once), 25 px across where they are; red, the panel the kernel cannot make or
+        // the face the part does not tell from another, a tip by the cursor saying so over it;
+        // hollow, the panel detached, said over it too.
+        if self.hover.is_some_and(|f| !s.has_name(f)) {
+            p.tip = Some(t!("tool.paneling.say.unnamed"));
+            p.tip_kind = super::TipKind::Error;
+        } else if self.hover.is_some_and(|f| failed.contains(&f)) {
             p.tip = Some(t!("tool.paneling.say.failed"));
             p.tip_kind = super::TipKind::Error;
         } else if self.hover.is_some_and(|f| detached.contains(&f)) {
@@ -922,7 +939,7 @@ impl PanelingTool {
         for (f, dot) in s.dots.iter().enumerate() {
             let Some(d) = dot else { continue };
             let taken = self.faces.contains(&f);
-            let fill = match (failed.contains(&f), taken, hovered.contains(&f)) {
+            let fill = match (failed.contains(&f) || !s.has_name(f), taken, hovered.contains(&f)) {
                 (true, _, true) => RED_DARK,
                 (true, _, false) => RED,
                 (false, _, true) => MAGENTA_DARK,

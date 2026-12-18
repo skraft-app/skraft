@@ -2127,6 +2127,7 @@ tool:
       no_face: "No face to panel"
       no_source: "This part has no planar face to panel"
       failed: "This panel cannot be computed with these settings"
+      unnamed: "This face cannot be lined: the part does not tell it apart from another face"
       detached: "Panel detached: this face still sets the others' joints, but its panel is no longer made. Leave it, then take it again, to make a panel again"
       refused: "A panel cannot be computed: change the thickness, the order of the faces or the joints"
     option:
@@ -2520,6 +2521,7 @@ error:
     bad_clearance: "invalid clearance"
     generated_body: "generated part: it follows its source part. Change the source part, or detach the part"
     bad_generator: "impossible generator: its settings are wrong, or the part is already a source"
+    shared_face_name: "a face cannot be lined: the part does not tell it apart from another face"
     not_generated: "this part was not made by a generator"
     not_at_path: "only an operation on instances applies at depth"
     turned_across: "a turned body only stretches along its axis, without cutting a half circle of its profile"

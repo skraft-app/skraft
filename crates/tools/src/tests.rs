@@ -11595,6 +11595,47 @@ fn a_box_is_panelled_by_dragging_over_its_dots() {
     assert!((size.x - 600.0).abs() < 1e-6 && (size.y - 400.0).abs() < 1e-6 && (size.z - 19.0).abs() < 1e-6, "{size}");
 }
 
+/// A face the part does not tell from another (its top cut in two by a groove across it: both
+/// pieces keep the top's name) is not taken: its dot red, a tip saying why over it, a click
+/// refused with it; the other faces taken as before.
+#[test]
+fn paneling_refuses_a_face_without_a_name_of_its_own() {
+    use crate::editor::NoticeKind;
+    let (mut e, centre) = carcass_editor();
+    let occurrence = e.document().root_module().occurrences()[0].id;
+    let primitive = Primitive::Box { origin: DVec3::new(250.0, -10.0, 280.0), size: DVec3::new(100.0, 420.0, 30.0) };
+    let target = EntityPath::root(occurrence);
+    e.apply(Operation::AddBody {
+        target,
+        primitive,
+        placement: glam::DAffine3::IDENTITY,
+        sign: skraft_model::Sign::Negative,
+        scope: Scope::All,
+    })
+    .unwrap();
+    while e.busy() {
+        e.poll();
+    }
+    e.select(vec![occurrence]);
+    e.set_tool(ToolKind::Paneling);
+    let piece = px(&e, DVec3::new(125.0, 200.0, 300.0));
+    e.input(ToolInput::Hover { px: piece });
+    assert!(e.preview().tip.is_some_and(|t| t.contains("ne la distingue pas")), "{:?}", e.preview().tip);
+    e.take_notices();
+    e.input(ToolInput::Click { px: piece, mods: Modifiers::default() });
+    let refused: Vec<String> = e.take_notices().into_iter().filter(|n| n.kind == NoticeKind::Error).map(|n| n.title).collect();
+    assert!(refused.iter().any(|t| t.contains("ne la distingue pas")), "{refused:?}");
+    // Nothing taken: Enter has no face to line; a side then is taken and lined.
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    assert!(e.document().generators().is_empty());
+    click(&mut e, centre(DVec3::X));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    while e.busy() || e.previewing() {
+        e.poll();
+    }
+    assert_eq!(e.document().generators().len(), 1, "{}", e.status());
+}
+
 /// « Panneauter » started again after a paneling validated (reported 2026-12-12): another part
 /// taken, its faces taken, its panels computed and made as the first time.
 #[test]

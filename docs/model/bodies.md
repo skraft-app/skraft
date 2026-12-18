@@ -628,7 +628,11 @@ sign of bodies, the mirror no node but a placement (decided 2026-11-20).
   `face_names_of`), when it is computed from several bodies: its recipe names its bodies as a
   composition's does; added positives joining the part as it is name it, the recipe's **base**, by its
   map (`RecipeNames::base`), and added negatives or intersections cutting it name it as their
-  first positive, its tags kept (`InputNames::Own`). A body without names (a composition whose solid
+  first positive, its tags kept (`InputNames::Own`). The base is joined **after** the added
+  positives, `union(added, base)`: **why**, SolidCore's union mixes up the names of a second
+  operand that a union of the session made (a side given its neighbour's name, a name lost,
+  `solidcore_quirks.rs`) — a wedge copied five times round its axis in its part named two sides
+  alike, 2026-12-18. A body without names (a composition whose solid
   came from elsewhere) leaves the shape without them. A change of axes keeps them (the faces in
   the same order); a part's bodies put in a composition give it the part's map (a union's machined
   target, a tool part brought as a composition, its children's ids following their copies'). Read by

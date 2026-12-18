@@ -2317,6 +2317,7 @@ tool:
       no_face: "Aucune face à panneauter"
       no_source: "Cette pièce n'a pas de face plane à panneauter"
       failed: "Ce panneau ne peut pas être calculé avec ces réglages"
+      unnamed: "Cette face ne peut pas être panneautée : la pièce ne la distingue pas d'une autre face"
       detached: "Panneau détaché : cette face règle encore les joints des autres, mais son panneau n'est plus fait. La laisser, puis la reprendre, refait un panneau"
       refused: "Un panneau ne peut pas être calculé : changer l'épaisseur, l'ordre des faces ou les joints"
     option:
@@ -2757,6 +2758,7 @@ error:
     # Generators (decision 0078).
     generated_body: "pièce produite : elle suit sa pièce source. Modifiez la pièce source, ou détachez la pièce"
     bad_generator: "générateur impossible : ses réglages ne vont pas, ou la pièce est déjà une source"
+    shared_face_name: "une face ne peut pas être panneautée : la pièce ne la distingue pas d'une autre face"
     not_generated: "cette pièce n'a pas été produite par un générateur"
     not_at_path: "seule une opération sur des exemplaires s'applique en profondeur"
     turned_across: "un corps tourné ne s'étire que le long de son axe, sans couper un demi-cercle de son profil"
