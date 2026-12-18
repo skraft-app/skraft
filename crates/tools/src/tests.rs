@@ -5639,6 +5639,60 @@ fn profile_corner_deleted_crossing_refused_disc_radius() {
 }
 
 #[test]
+fn a_value_typed_after_a_profile_gesture_does_it_again() {
+    let (mut e, id) = board_profile_editor();
+    let has = |e: &Editor, x: f64, y: f64| blank_profile(e, id).profile.iter().any(|c| c.p.distance(glam::DVec2::new(x, y)) < 1e-3);
+    // The far corner dropped 100 further along red; then 50: from where it was, along that move.
+    click(&mut e, DVec3::new(600.0, 300.0, 18.0));
+    click(&mut e, DVec3::new(700.0, 300.0, 18.0));
+    assert!(has(&e, 700.0, 300.0), "{:?}", blank_profile(&e, id));
+    assert_eq!(e.previous_tool(), Some(ToolKind::Profile));
+    assert_eq!(e.vcb().map(|v| v.1), Some("100".into()));
+    assert!(e.status().contains("refaire ce changement"), "{}", e.status());
+    e.input(ToolInput::Vcb("50".into()));
+    assert!(has(&e, 650.0, 300.0) && !has(&e, 700.0, 300.0), "{:?}", blank_profile(&e, id));
+    // 0: back as it was; then a point typed: there.
+    e.input(ToolInput::Vcb("0".into()));
+    assert!(has(&e, 600.0, 300.0), "{:?}", blank_profile(&e, id));
+    e.input(ToolInput::Vcb("<20;20;0>".into()));
+    assert!(has(&e, 620.0, 320.0), "{:?}", blank_profile(&e, id));
+
+    // A corner's fillet by its grip, 20; then 8.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(600.0, 0.0, 18.0)) });
+    let grip = e.overlay_points().into_iter().find(|p| p.radius == 4.0 && p.shape == PointShape::Round).expect("a fillet grip").at;
+    click(&mut e, grip);
+    e.input(ToolInput::Vcb("20".into()));
+    let fillet = |e: &Editor| blank_profile(e, id).profile.iter().map(|c| c.fillet).fold(0.0, f64::max);
+    assert_eq!(fillet(&e), 20.0);
+    e.input(ToolInput::Vcb("8".into()));
+    assert_eq!(fillet(&e), 8.0);
+    // One step to undo: sharp again.
+    e.undo();
+    assert_eq!(fillet(&e), 0.0);
+    assert!(has(&e, 620.0, 320.0));
+
+    // A corner inserted by a double-click on a side takes no value after it.
+    let at = px(&e, DVec3::new(150.0, 0.0, 18.0));
+    e.input(ToolInput::Hover { px: at });
+    e.input(ToolInput::Click { px: at, mods: Modifiers::default() });
+    e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+    assert_eq!(blank_profile(&e, id).profile.len(), 5);
+    assert_eq!(e.previous_tool(), None);
+
+    // A side's bulge by its diamond, 20 high; then 30; then by its radius, 200r.
+    let bulge = |e: &Editor| blank_profile(e, id).profile.iter().map(|c| c.bulge.abs()).fold(0.0, f64::max);
+    click(&mut e, DVec3::new(0.0, 150.0, 18.0));
+    e.input(ToolInput::Vcb("20".into()));
+    assert!((bulge(&e) - 2.0 * 20.0 / 300.0).abs() < 1e-9, "{}", bulge(&e));
+    e.input(ToolInput::Vcb("30".into()));
+    assert!((bulge(&e) - 2.0 * 30.0 / 300.0).abs() < 1e-9, "{}", bulge(&e));
+    e.input(ToolInput::Vcb("200r".into()));
+    // A radius of 200 on a chord of 300: its sagitta 200 − √(200² − 150²).
+    let sagitta = 200.0 - (200.0f64 * 200.0 - 150.0 * 150.0).sqrt();
+    assert!((bulge(&e) - 2.0 * sagitta / 300.0).abs() < 1e-9, "{}", bulge(&e));
+}
+
+#[test]
 fn profile_fillet_grip_rounds_a_corner_and_makes_it_sharp_again() {
     use skraft_model::kernel::profile;
     let (mut e, id) = board_profile_editor();

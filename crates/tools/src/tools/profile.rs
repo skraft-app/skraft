@@ -60,6 +60,7 @@ use skraft_kernel::{SnapCurve, SnapEdge, Snaps};
 use skraft_model::kernel::profile::{self, Corner, Mark, Side};
 use skraft_model::{BodyProfile, EntityPath, Id, Operation};
 
+use super::kit::again::{Made, keep_made, made_again};
 use super::kit::profile_grips::{
     SNAP_PX, asked, bend_sagitta, bend_way, fillet_dragged, fillet_grip, fillet_grip_drawn, fillet_met, guide_marks, lit_grip, reduced,
     sagitta_snapped, stop_marker, stop_tip,
@@ -106,6 +107,9 @@ pub struct ProfileTool {
     per_px: Vec<f64>,
     /// The body whose profile is edited; none: the open part's first profiled positive body.
     body: Option<Id>,
+    /// The gesture done: this tool is then the previous one, taking the value typed after it
+    /// (docs/tools/interaction.md#the-previous-tool).
+    done: Option<Made<State>>,
 }
 
 /// How near the axis (mm) a turned profile's corner lies on it.
@@ -591,12 +595,14 @@ impl ProfileTool {
         }
     }
 
-    /// The gesture done with `now`: the operation, or why not.
+    /// The gesture done with `now`: the operation, or why not; nothing when the profile is as
+    /// it was. Ending a grip's gesture, kept for a value typed after it.
     fn apply(&mut self, cx: &Cx<'_>, now: BodyProfile) -> Vec<Command> {
         let Some((target, body, _, _)) = open(cx, self.body) else {
             self.state = State::Idle;
             return vec![];
         };
+        let step = matches!(self.state, State::Moving { .. }).then(|| self.state.clone());
         // A corner dropped on a neighbour: merged into it.
         let now = match self.state {
             State::Moving { grip: Grip::Corner(i), .. } => merged(&now, i).unwrap_or(now),
@@ -610,8 +616,28 @@ impl ProfileTool {
         if !now.is_valid() {
             return vec![super::refuse(if now.is_folded() { t!("tool.profile.say.folded") } else { t!("tool.profile.say.crossed") })];
         }
+        if let State::Moving { base, .. } = &self.state
+            && **base == now
+        {
+            self.done();
+            return vec![];
+        }
         self.done();
-        vec![Command::Apply(Operation::SetProfile { target, body, profile: now, scope: cx.part_scope })]
+        let out = vec![Command::Apply(Operation::SetProfile { target, body, profile: now, scope: cx.part_scope })];
+        keep_made(out, step, &mut self.done)
+    }
+
+    /// A value typed after the gesture done (docs/tools/interaction.md#the-previous-tool): the
+    /// gesture done again with it from where it started, as if typed then, in its place.
+    fn again(&mut self, before: Made<State>, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        if !matches!(input, ToolInput::Value(_)) {
+            self.done = Some(before);
+            return Vec::new();
+        }
+        self.state = before.step.clone();
+        let out = self.input(input, cx);
+        self.state = State::Idle;
+        made_again(out, before, &mut self.done)
     }
 
     /// The side `i` bent as in `now` (from its diamond): the operation, its bend remembered.
@@ -701,8 +727,9 @@ impl ProfileTool {
                     return self.apply(cx, now);
                 }
             }
-            // A double-click on a straight side: a corner inserted there.
+            // A double-click on a straight side: a corner inserted there, no value to do again.
             (ToolInput::DoubleClick { .. }, State::Moving { grip: Grip::Side(i), base, from, .. }) if base.profile[i].bulge == 0.0 => {
+                self.done();
                 return self.apply(cx, inserted(&base, i, from.truncate()));
             }
             (ToolInput::DoubleClick { px, .. }, State::Idle | State::Over(_)) => {
@@ -940,6 +967,9 @@ impl Tool for ProfileTool {
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        if let Some(before) = self.done.take() {
+            return self.again(before, input, cx);
+        }
         // A double-click on another profiled body edits it.
         if let (ToolInput::DoubleClick { px, .. }, false) = (input, self.busy())
             && let Some(body) = cx.profiled_body_at(*px)
@@ -959,6 +989,9 @@ impl Tool for ProfileTool {
     }
 
     fn status(&self) -> String {
+        if self.done.is_some() {
+            return t!("tool.profile.hint.again");
+        }
         let key = copy_key();
         match &self.state {
             State::Moving { grip: Grip::Bulge(_), .. } if self.by_radius => t!("tool.profile.hint.bulge_radius", copy_key = key),
@@ -972,7 +1005,9 @@ impl Tool for ProfileTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
-        let State::Moving { grip, from, base, now, world, .. } = &self.state else { return None };
+        // Done: what its gesture took, as it ended (`again`).
+        let state = self.done.as_ref().map_or(&self.state, |m| &m.step);
+        let State::Moving { grip, from, base, now, world, .. } = state else { return None };
         let n = base.profile.len();
         match grip {
             Grip::Corner(_) | Grip::Side(_) => {
@@ -1008,6 +1043,19 @@ impl Tool for ProfileTool {
 
     fn busy(&self) -> bool {
         matches!(self.state, State::Moving { .. })
+    }
+
+    /// On the same body, its bends measured as they were (sagitta or radius).
+    fn restarted(&self) -> Box<dyn Tool> {
+        Box::new(ProfileTool { body: self.body, by_radius: self.by_radius, ..Default::default() })
+    }
+
+    /// The grip of the gesture done, where it went.
+    fn working_at(&self, _cx: &Cx<'_>) -> Option<DVec3> {
+        match self.done.as_ref().map(|m| &m.step) {
+            Some(State::Moving { world: (_, to), .. }) if *to != DVec3::ZERO => Some(*to),
+            _ => None,
+        }
     }
 
     fn takes_delete(&self) -> bool {

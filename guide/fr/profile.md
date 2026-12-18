@@ -106,6 +106,12 @@ applique ([Taper des valeurs](values.md)).
   choix reste pour les losanges suivants.
 - **Un congé** (« Congé ») : son rayon, `40`.
 - **Un disque** (« Rayon ») : le profil d'un cylindre n'a qu'une poignée, son rayon.
+- **Juste après un geste** : une autre valeur le refait depuis le profil d'avant, en une seule
+  étape à annuler. Par exemple, après le bombé de `30`, taper `50` : le côté se cintre de 50 au
+  lieu de 30. Cela vaut pour toutes les valeurs ci-dessus, et aussi après un double-clic qui a
+  repris le dernier bombé ou le dernier congé. La valeur de départ, une distance de `0` par
+  exemple, remet le profil comme avant. Un coin ajouté par un double-clic ou retiré par Suppr
+  ne se refait pas : rien n'y est tapé.
 
 ## Les touches
 
@@ -127,6 +133,7 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 
 ## Bon à savoir
 
+- Une poignée posée là où elle a été prise ne fait aucune étape à annuler.
 - Un congé trop grand pour ses côtés est réduit, et son rond devient une demi-lune. Au survol,
   sa cote dit les deux rayons, « 300 · demandé 400 », et l'arc demandé s'affiche en
   pointillés. Le rayon demandé est gardé et revient quand on redonne de la place.

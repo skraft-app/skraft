@@ -1923,6 +1923,7 @@ tool:
   profile:
     name: "Profile"
     hint:
+      again: "Type another value to make this change of the profile again"
       idle: "Click a corner to move it, a side to offset it, the diamond in a side's middle to bend it, the grip inside a corner for its fillet · double-click on a side: add a corner · Delete on a corner: remove it, on a fillet: make it sharp"
       corner: "Click the new place, or type a distance or a point · Shift held: keep its sides' direction · arrows: lock an axis · Esc: cancel"
       side: "Click the side's new place, or type a distance · the neighboring sides follow · Esc: cancel"

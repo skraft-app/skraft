@@ -84,6 +84,11 @@ typed next goes to it, to do its operation again with the new value.
   from where it started, its cutters as they were then, refused as it would be then; its grip
   carries the turning arc. The tools' kit holds what they share (`kit/again.rs`: `Made`,
   `keep_made`, `made_again`).
+- **And Profile**: after a gesture on a grip, another value redoes it from the profile as it
+  was — a corner's or side's distance along the move made (a corner's point too), a side's
+  bulge (sagitta or `r` radius), a fillet's or a circle's radius, also after a double-click
+  taking the last one. A corner inserted by a double-click and Delete, typing nothing, leave no
+  previous tool; a grip dropped where it was makes no step.
 - The other tools follow, one family at a time.
 
 Decision record: [The previous tool](../decisions/0090-the-previous-tool-takes-what-is-typed-after.md)
