@@ -233,7 +233,7 @@ impl CutPlane {
     fn face_reference(cx: &Cx<'_>, px: DVec2) -> Option<Reference> {
         let hit = cx.pick(px)?;
         let (point, normal) = plane_at(cx.scene, &hit)?;
-        let outline = Face::at(cx.scene, &hit).map(|f| f.sides.clone()).unwrap_or_default();
+        let outline = Face::at(cx.scene, &hit).map(|f| f.sides).unwrap_or_default();
         Some(Reference { point, normal, kind: Kind::Face, outline })
     }
 
