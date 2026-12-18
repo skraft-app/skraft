@@ -383,6 +383,8 @@ pub enum OptionSetting {
     Length(f64),
     /// An angle, degrees.
     Angle(f64),
+    /// A whole number (a regular prism's sides).
+    Count(u32),
 }
 
 /// `context.open`.

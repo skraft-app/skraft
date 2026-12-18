@@ -11,6 +11,7 @@ macro_rules! icon {
 icon!(SELECT, "select");
 icon!(CUBOID, "cuboid");
 icon!(CYLINDER, "cylinder");
+icon!(REGULAR_PRISM, "regular_prism");
 icon!(PRISM, "prism");
 icon!(TURN, "turn");
 icon!(EXTRUSION, "extrusion");
@@ -165,6 +166,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "tool.erase" => ERASE,
         "tool.cuboid" => CUBOID,
         "tool.cylinder" => CYLINDER,
+        "tool.regular_prism" => REGULAR_PRISM,
         "tool.prism" => PRISM,
         "tool.turn" => TURN,
         "tool.move" => MOVE,
@@ -282,6 +284,8 @@ pub fn option(name: &str) -> Option<ImageSource<'static>> {
         "rectangle_centered",
         "measure_radius",
         "measure_diameter",
+        "point_corner",
+        "point_side",
         "from_corner",
         "measure_reversed",
         "copy_measure_outside",

@@ -103,5 +103,7 @@ parallèle visés.
 
 - [Cuboïde](cuboid.md), [Prisme](prism.md) : les autres formes, avec les mêmes options
   partagées.
+- [Prisme régulier](regular-prism.md) : le même geste, pour une pièce hexagonale, octogonale
+  ou à n'importe quel nombre de côtés.
 - [Tournage](turn.md) : pour un pied fuselé ou mouluré plutôt que droit.
 - [Taper des valeurs](values.md) : unités, calculs, listes.

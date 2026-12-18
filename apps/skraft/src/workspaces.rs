@@ -109,8 +109,8 @@ pub const WORKSPACES: &[Workspace] = &[
                     group(
                         "draw",
                         || t!("ribbon.group.draw"),
-                        &["tool.cuboid", "tool.cylinder", "tool.prism", "tool.turn"],
-                        &["tool.cuboid", "tool.cylinder", "tool.prism", "tool.turn"],
+                        &["tool.cuboid", "tool.cylinder", "tool.regular_prism", "tool.prism", "tool.turn"],
+                        &["tool.cuboid", "tool.cylinder", "tool.regular_prism", "tool.prism", "tool.turn"],
                     ),
                     group(
                         "handle",

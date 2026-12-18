@@ -1,5 +1,5 @@
-//! Cuboid and Cylinder: click the base, then the height (SketchUp's rectangle then push/pull, in
-//! one tool). Values can be typed at each step: `600;400` or `600=` for the base, `@*2` for
+//! Cuboid, and Cylinder and Regular prism (their round base: `round.rs`): click the base, then
+//! the height (SketchUp's rectangle then push/pull, in one tool). Values can be typed at each step: `600;400` or `600=` for the base, `@*2` for
 //! twice the value so far; a typed length keeps the direction of the gesture. The height can
 //! come with the base (`600;400;19`, `600==` a cube; `r;h` for a cylinder): the shape is done.
 //! Esc goes back one step.
@@ -69,7 +69,9 @@ use crate::infer::{EdgeRef, InferKind, Inference, LineKind};
 use crate::vcb::{Vcb, VcbKind, VcbValue};
 
 mod prism;
+mod round;
 pub use prism::PrismTool;
+pub use round::{CylinderTool, RegularPrismTool};
 
 /// The smallest dimension built (mm).
 const MIN: f64 = 1e-3;
@@ -648,19 +650,43 @@ fn gauge_offset(cx: &Cx<'_>, w: f64) -> f64 {
 }
 
 /// The polygonal gauge before the first click, in the plane of `f`: the outline `drawn` (local,
-/// counter-clockwise), solid; or, when the tool changes it (offset `off`, rounded by `fillet`:
-/// the gauge's own lengths), dashed, and the outline made solid.
+/// counter-clockwise), and the one made when the tool changes it (offset `off`, rounded by
+/// `fillet`: the gauge's own lengths), as [`outlines`] draws them.
 fn gauge(d: &mut Drawer<'_>, f: &Frame, drawn: &[DVec2], off: f64, fillet: f64, color: [f32; 4]) {
     let drawn = profile::polygon(drawn);
-    let changed = off != 0.0 || fillet > 0.0;
-    // A polygon: each side dashed from its corners.
-    let r = ring(d, f, &drawn, 0.0);
-    d.pen(pen(color, changed)).polygon(&r);
-    if changed {
-        let made = profile::offset(&drawn, off).unwrap_or(drawn);
-        let r = ring(d, f, &profile::rounded(&profile::with_fillets(&made, fillet)), 0.0);
-        d.pen(pen(color, false)).curve(&r, true);
+    let made = if off != 0.0 || fillet > 0.0 { gauge_made(drawn.clone(), off, fillet) } else { drawn.clone() };
+    outlines(d, f, Some(&drawn), Some(&made), 0.0, color);
+}
+
+/// A shape's outline as drawn and as made, in the plane of `f` at the height `z`: the one drawn
+/// solid; or, when the tool changes it (an offset, a fillet), dashed, and the one made solid
+/// (`None`: nothing left of it).
+fn outlines(d: &mut Drawer<'_>, f: &Frame, drawn: Option<&[Corner]>, made: Option<&[Corner]>, z: f64, color: [f32; 4]) {
+    let changed = drawn != made;
+    if let Some(p) = drawn {
+        stroke(d, f, p, z, color, changed);
     }
+    if changed && let Some(p) = made {
+        stroke(d, f, p, z, color, false);
+    }
+}
+
+/// The closed outline `p` in the plane of `f` at the height `z`: a polygon's sides each dashed
+/// from its corners, a curve's along it.
+fn stroke(d: &mut Drawer<'_>, f: &Frame, p: &[Corner], z: f64, color: [f32; 4], dash: bool) {
+    // Its fillets as the arcs they make: the ring samples bulges only.
+    let r = ring(d, f, &profile::rounded(p), z);
+    if p.iter().all(|c| c.bulge == 0.0 && c.fillet == 0.0) {
+        d.pen(pen(color, dash)).polygon(&r);
+    } else {
+        d.pen(pen(color, dash)).curve(&r, true);
+    }
+}
+
+/// The gauge's outline made from the one `drawn`: moved by `off`, rounded by `fillet`.
+fn gauge_made(drawn: Vec<Corner>, off: f64, fillet: f64) -> Vec<Corner> {
+    let made = profile::offset(&drawn, off).unwrap_or(drawn);
+    profile::rounded(&profile::with_fillets(&made, fillet))
 }
 
 /// A toggle drawn as its icon (after OCL's Smart Draw, `get_action_option_btn_child`).
@@ -668,17 +694,20 @@ fn toggle(key: &'static str, label: String, tip: String, on: bool, saved: bool, 
     ToolOption { key, label, tip, value: OptionValue::Toggle(on), choices: Vec::new(), saved, icon: Some(icon), swatch: None }
 }
 
+/// The tools making a part, the « Dessiner » group's (docs/tools/draw-options.md): their part
+/// options, and in an open part the body's sign.
+pub const PART_TOOLS: &[ToolKind] = &[ToolKind::Cuboid, ToolKind::Cylinder, ToolKind::RegularPrism, ToolKind::Prism, ToolKind::Turn];
+
 /// The part creation tools a setting of one of them is shared with, after OpenCutList's
 /// `get_action_option_sync_actions` (Rectangle, Circle, Polygon): the offset and the centred
 /// height with the tools that have them, « Dessiner dans », « Pipette » and « Nommage des
-/// pièces » with all four; the solid tools' « Conserver A », « Conserver B » and broom with
+/// pièces » with all five; the solid tools' « Conserver A », « Conserver B » and broom with
 /// the three of them (docs/tools/solid-tools.md); none for the others.
 pub fn synced_with(key: &str) -> &'static [ToolKind] {
-    const DRAWN: &[ToolKind] = &[ToolKind::Cuboid, ToolKind::Cylinder, ToolKind::Prism];
-    const ALL: &[ToolKind] = &[ToolKind::Cuboid, ToolKind::Cylinder, ToolKind::Prism, ToolKind::Turn];
+    const DRAWN: &[ToolKind] = &[ToolKind::Cuboid, ToolKind::Cylinder, ToolKind::RegularPrism, ToolKind::Prism];
     match key {
         OFFSET | PULL_CENTERED => DRAWN,
-        DRAW_IN | PICK_MATERIAL | ASK_NAME => ALL,
+        DRAW_IN | PICK_MATERIAL | ASK_NAME => PART_TOOLS,
         super::boolean::KEEP_TARGETS | super::boolean::KEEP_TOOLS | super::boolean::DROP_UNUSED => super::boolean::SOLID_TOOLS,
         _ => &[],
     }
@@ -1241,406 +1270,8 @@ impl Tool for CuboidTool {
     }
 }
 
-// ---- Cylinder ----------------------------------------------------------------------------------
-
-#[derive(Default)]
-pub struct CylinderTool {
-    state: CylState,
-    first: First,
-    snap: Option<Inference>,
-    /// The height is centred ([`PULL_CENTERED`], as the editor last gave it).
-    pull_centered: bool,
-    /// The base is measured across, not from the centre ([`MEASURE`], as the editor last gave
-    /// it).
-    diameter: bool,
-    /// The cylinder made: this tool is then the previous one, taking the values typed after it.
-    made: Option<Made<CylState>>,
-}
-
-/// The cylinder's option: what the base's length is, the radius or the diameter (saved).
-const MEASURE: &str = "measure";
-const RADIUS: &str = "radius";
-const DIAMETER: &str = "diameter";
-
-#[derive(Default, Clone, Copy)]
-enum CylState {
-    #[default]
-    Center,
-    /// The centre (`f.o`) is set; the radius follows the cursor, at `rim` (local, in the plane).
-    Radius {
-        f: Frame,
-        rim: DVec3,
-    },
-    Height {
-        f: Frame,
-        rim: DVec3,
-        h: f64,
-    },
-}
-
-/// The frame of a cylinder's centre: the plane the first step gives, its sides the usual ones
-/// (a circle has none).
-fn center_frame(f: Frame) -> Frame {
-    Frame::new(f.o, f.n, None)
-}
-
-/// The cursor's rim point `p` snapped onto the red, green or blue axis through the centre
-/// (those lying in the plane) when it is drawn near it on screen; not on a plane seen nearly
-/// edge on, where every point of it is near the cursor.
-fn on_axis(cx: &Cx<'_>, px: DVec2, f: &Frame, p: DVec3) -> Option<DVec3> {
-    if cx.axes_ray(px).dir.dot(f.n).abs() < EDGE_ON {
-        return None;
-    }
-    [DVec3::X, DVec3::Y, DVec3::Z]
-        .into_iter()
-        .filter(|a| a.dot(f.n).abs() < SQUARE)
-        .map(|a| f.o + a * (p - f.o).dot(a))
-        .filter(|q| (*q - f.o).length() >= MIN)
-        .filter_map(|q| Some((q, cx.camera.project(cx.to_world(q), cx.size)?.distance(px))))
-        .filter(|&(_, d)| d <= SQUARE_PX)
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(q, _)| q)
-}
-
 /// The colour of the axis `d` runs along, if it does; `d` in the axes' coordinates, where the
 /// shapes are drawn.
 fn axis_color(d: DVec3) -> Option<[f32; 4]> {
     super::ink_along([DVec3::X, DVec3::Y, DVec3::Z], d, SQUARE)
-}
-
-impl CylinderTool {
-    fn finish(&mut self, cx: &Cx<'_>, f: Frame, r: f64, h: f64) -> Vec<Command> {
-        // The step it is made from, kept for a value typed after it.
-        let step = match self.state {
-            CylState::Height { f, rim, .. } => Some(CylState::Height { f, rim, h }),
-            _ => None,
-        };
-        self.state = CylState::Center;
-        let (z0, z1) = span(h, self.pull_centered);
-        if r < MIN || z1 - z0 < MIN {
-            return vec![super::refuse(t!("tool.cylinder.say.empty"))];
-        }
-        // The radius moved by the offset (in Diameter mode too: the outline moves).
-        let r = r + cx.length(OFFSET);
-        if r < MIN {
-            return vec![super::refuse(t!("tool.shape.say.offset_empty"))];
-        }
-        // The plane drawn on, the primitive's XY: where its profile lies (docs/tools/prism.md).
-        let (origin, placement) = if f.aligned() {
-            (DVec3::new(f.o.x, f.o.y, z0), DAffine3::from_translation(DVec3::Z * f.o.z))
-        } else {
-            (DVec3::new(0.0, 0.0, z0), f.placement())
-        };
-        let primitive = Primitive::Cylinder { origin, radius: r, height: z1 - z0 };
-        let out = vec![self.first.add_part(cx, primitive, placement), Command::RememberHeight(z1 - z0)];
-        keep_made(out, step, &mut self.made)
-    }
-
-    /// A value typed after the cylinder made (docs/tools/interaction.md#the-previous-tool):
-    /// alone, its height; two, its radius (or diameter) and height. Made again in its place, the
-    /// height unsigned, going the way it was drawn.
-    fn again(&mut self, before: Made<CylState>, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        let (ToolInput::Value(VcbValue::Lengths(v)), CylState::Height { f, rim, h }) = (input, before.step) else {
-            self.made = Some(before);
-            return Vec::new();
-        };
-        let whole_h = whole(h, self.pull_centered);
-        let value = match v.as_slice() {
-            [t] => {
-                self.state = CylState::Height { f, rim, h };
-                vec![sign(whole_h) * t]
-            }
-            [r, t, ..] => {
-                self.state = CylState::Radius { f, rim };
-                vec![r.abs(), sign(whole_h) * t]
-            }
-            [] => {
-                self.made = Some(before);
-                return Vec::new();
-            }
-        };
-        let out = self.input(&ToolInput::Value(VcbValue::Lengths(value)), cx);
-        self.state = CylState::Center;
-        made_again(out, before, &mut self.made)
-    }
-
-    /// The height step ends at `h`: the cylinder, or, without a height, a word and the step stays.
-    fn pulled(&mut self, cx: &Cx<'_>, h: f64) -> Vec<Command> {
-        let CylState::Height { f, rim, .. } = self.state else { return vec![] };
-        if h.abs() < MIN {
-            self.state = CylState::Height { f, rim, h };
-            return vec![super::refuse(t!("tool.cylinder.say.empty"))];
-        }
-        self.finish(cx, f, rim.length(), h)
-    }
-}
-
-impl Tool for CylinderTool {
-    fn kind(&self) -> ToolKind {
-        ToolKind::Cylinder
-    }
-
-    /// OCL's pencil, then its `STATE_PULL`.
-    fn cursor(&self, _cx: &Cx<'_>) -> Option<crate::tools::Cursor> {
-        Some(if matches!(self.state, CylState::Height { .. }) { crate::tools::Cursor::Pull } else { crate::tools::Cursor::PencilCircle })
-    }
-
-    fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        self.pull_centered = cx.toggle(PULL_CENTERED);
-        self.diameter = cx.choice(MEASURE) == Some(DIAMETER);
-        if let Some(before) = self.made.take() {
-            return self.again(before, input, cx);
-        }
-        match (input, self.state) {
-            (ToolInput::Key { key: Key::Copy, .. }, CylState::Height { .. }) => {
-                return vec![Command::SetOption { key: PULL_CENTERED, value: OptionValue::Toggle(!self.pull_centered) }];
-            }
-            // Shift tapped with the copy modifier held over a disc: that circle as the base.
-            (ToolInput::Key { key: Key::Shift, .. }, CylState::Center) if cx.copy_down => {
-                if let Some((c, r, n)) =
-                    self.first.at.as_ref().and_then(|s| s.face.as_ref()).and_then(|face| face.disc.map(|(c, r)| (c, r, face.normal)))
-                {
-                    let f = Frame::new(cx.to_axes(c), dir_to_axes(cx, n), None);
-                    self.state = CylState::Height { f, rim: DVec3::X * r, h: 0.0 };
-                    self.first.from_corner = false;
-                }
-            }
-            (ToolInput::Key { key, .. }, CylState::Center) => return first_key(*key, &self.first).into_iter().collect(),
-            (ToolInput::Hover { px }, CylState::Center) => self.first.hover(cx, *px),
-            (ToolInput::Hover { px }, CylState::Radius { f, .. }) => {
-                if let Some((p, snap)) = on_plane(cx, *px, &f) {
-                    // Not taken from a feature: drawn near an axis through the centre, along it.
-                    let p = if snapped(&snap) { p } else { on_axis(cx, *px, &f, p).unwrap_or(p) };
-                    self.state = CylState::Radius { f, rim: f.local(p) };
-                    self.snap = snap;
-                }
-            }
-            (ToolInput::Hover { px }, CylState::Height { f, rim, .. }) => {
-                let (h, snap) = pull_at(cx, *px, &f, f.at(rim), f.o, self.pull_centered);
-                self.state = CylState::Height { f, rim, h };
-                self.snap = snap;
-            }
-            (ToolInput::Click { px, .. }, CylState::Center) => {
-                if let Some(s) = start_at(cx, *px) {
-                    self.state = CylState::Radius { f: center_frame(s.f), rim: DVec3::ZERO };
-                    self.first.from_corner = false;
-                }
-            }
-            (ToolInput::Click { .. }, CylState::Radius { f, rim }) if rim.length() >= MIN => {
-                self.state = CylState::Height { f, rim, h: 0.0 };
-            }
-            (ToolInput::Click { .. }, CylState::Height { h, .. }) => return self.pulled(cx, h),
-            (ToolInput::DoubleClick { .. }, CylState::Height { .. }) => {
-                if let Some(last) = cx.last_height {
-                    return self.pulled(cx, pull_of(last, self.pull_centered));
-                }
-            }
-            (ToolInput::Value(VcbValue::Lengths(v)), CylState::Center) => {
-                if let Some((f, _)) = self.first.typed(v) {
-                    self.state = CylState::Radius { f: center_frame(f), rim: DVec3::ZERO };
-                    self.first.from_corner = false;
-                }
-            }
-            (ToolInput::Value(VcbValue::Lengths(v)), CylState::Radius { f, rim }) => {
-                let r = if self.diameter { v[0] / 2.0 } else { v[0] };
-                if r < MIN {
-                    return vec![super::refuse(t!("tool.cylinder.say.zero_radius"))];
-                }
-                // The typed radius, the way the cursor gave.
-                self.state = CylState::Height { f, rim: rim.try_normalize().unwrap_or(DVec3::X) * r, h: 0.0 };
-                if let Some(&h) = v.get(1) {
-                    return self.pulled(cx, pull_of(h, self.pull_centered));
-                }
-            }
-            (ToolInput::Value(VcbValue::Lengths(v)), CylState::Height { .. }) => return self.pulled(cx, pull_of(v[0], self.pull_centered)),
-            _ => {}
-        }
-        vec![]
-    }
-
-    fn preview(&self, cx: &Cx<'_>) -> Preview {
-        // The circle of radius `r` about `f.o` at the height `z`, as 48 chords.
-        let ring = |d: &mut Drawer<'_>, f: Frame, r: f64, z: f64, color, dash: bool| {
-            const N: usize = 48;
-            let pts: Vec<DVec3> = (0..N)
-                .map(|i| {
-                    let a = i as f64 / N as f64 * std::f64::consts::TAU;
-                    f.at(DVec3::new(a.cos() * r, a.sin() * r, z))
-                })
-                .collect();
-            d.pen(pen(color, dash)).curve(&pts, true);
-        };
-        let off = cx.length(OFFSET);
-        let mut drawing = Drawing::default();
-        let d = &mut cx.axes_drawer(&mut drawing);
-        // The module « Dessiner dans » draws in, at every step (docs/tools/draw-options.md).
-        self.first.container_preview(cx, d);
-        let mut inference = self.snap.clone();
-        // The disc made, of radius `r` about `f.o`, pulled over `span`: its body's ghost.
-        let disc = |f: &Frame, r: f64, span| {
-            const N: usize = 64;
-            let circle = || (0..N).map(|i| DVec2::from_angle(i as f64 / N as f64 * std::f64::consts::TAU) * r).collect();
-            (r >= MIN).then(|| cx.body_ghost(f.placement(), circle, span)).flatten()
-        };
-        let mut body = None;
-        match self.state {
-            CylState::Center => {
-                inference = self.first.inference();
-                if let Some(s) = &self.first.at {
-                    let f = s.f;
-                    // With an offset, the disc drawn dashed and the one made solid, its radius
-                    // grown or shrunk by a tenth of the diameter (OCL's `_preview_shape_start`).
-                    let color = plane_color(cx, &f);
-                    let w = d.px(f.o, GAUGE_PX);
-                    ring(d, f, w / 2.0, 0.0, color, off != 0.0);
-                    if off != 0.0 {
-                        ring(d, f, w / 2.0 + gauge_offset(cx, w), 0.0, color, false);
-                    }
-                }
-                self.first.preview(d);
-            }
-            CylState::Radius { f, rim } => {
-                let color = plane_color(cx, &f);
-                ring(d, f, rim.length(), 0.0, color, off != 0.0);
-                if off != 0.0 && rim.length() + off >= MIN {
-                    ring(d, f, rim.length() + off, 0.0, color, false);
-                }
-                body = disc(&f, rim.length() + off, None);
-                d.mark(f.o);
-                // Measured across: the whole diameter, through the centre.
-                let (o, p) = (if self.diameter { f.at(-rim) } else { f.o }, f.at(rim));
-                let color = axis_color(p - o).unwrap_or(INK);
-                d.pen(Pen::dimension(color)).line(o, p).length(o, p, color, Some(0));
-            }
-            CylState::Height { f, rim, h } => {
-                let (r, color) = (rim.length(), plane_color(cx, &f));
-                let (z0, z1) = span(h, self.pull_centered);
-                let solid = |d: &mut Drawer<'_>, r: f64, dash: bool| {
-                    ring(d, f, r, z0, color, dash);
-                    ring(d, f, r, z1, color, dash);
-                    let sides = [(1.0, 0.0), (0.0, 1.0), (-1.0, 0.0), (0.0, -1.0)].map(|(x, y)| f.at(DVec3::new(x * r, y * r, z0)));
-                    d.pen(pen(color, dash)).segments(sides.map(|a| (a, a + f.n * (z1 - z0))));
-                };
-                solid(d, r, off != 0.0);
-                if off != 0.0 && r + off >= MIN {
-                    solid(d, r + off, false);
-                }
-                body = disc(&f, r + off, (h.abs() >= MIN).then_some((z0, z1)));
-                d.length(f.at(rim + DVec3::Z * z0), f.at(rim + DVec3::Z * z1), BLUE, Some(0));
-            }
-        }
-        Preview { drawing, inference, body, ..Default::default() }
-    }
-
-    fn status(&self) -> String {
-        if self.made.is_some() {
-            let list = super::list_separator();
-            return if self.diameter {
-                t!("tool.cylinder.hint.again_diameter", list = list)
-            } else {
-                t!("tool.cylinder.hint.again", list = list)
-            };
-        }
-        match self.state {
-            CylState::Center => t!("tool.cylinder.hint.center", copy_key = copy_key(), alt_key = alt_key()),
-            CylState::Radius { .. } if self.diameter => t!("tool.cylinder.hint.diameter", list = super::list_separator()),
-            CylState::Radius { .. } => t!("tool.cylinder.hint.radius", list = super::list_separator()),
-            CylState::Height { .. } => t!("tool.shape.hint.height", copy_key = copy_key()),
-        }
-    }
-
-    fn vcb(&self) -> Option<Vcb> {
-        // Made: its height, then its radius (or diameter), unsigned (`again`).
-        if let Some(Made { step: CylState::Height { rim, h, .. }, .. }) = &self.made {
-            let across = if self.diameter { 2.0 * rim.length() } else { rim.length() };
-            let lengths = vec![whole(*h, self.pull_centered).abs(), across];
-            return Some(Vcb::new(t!("tool.cylinder.vcb.height"), VcbKind::Lengths(lengths)).optional(1));
-        }
-        match self.state {
-            CylState::Center => self.first.vcb(),
-            CylState::Radius { rim, .. } => {
-                let (label, len) = if self.diameter {
-                    (t!("tool.cylinder.vcb.diameter"), 2.0 * rim.length())
-                } else {
-                    (t!("tool.cylinder.vcb.radius"), rim.length())
-                };
-                Some(Vcb::new(label, VcbKind::Lengths(vec![len, 0.0])).optional(1))
-            }
-            CylState::Height { h, .. } => {
-                Some(Vcb::new(t!("tool.cylinder.vcb.height"), VcbKind::Lengths(vec![whole(h, self.pull_centered)])))
-            }
-        }
-    }
-
-    fn busy(&self) -> bool {
-        !matches!(self.state, CylState::Center)
-    }
-
-    fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
-        let value = if cx.choice(MEASURE) == Some(DIAMETER) { DIAMETER } else { RADIUS };
-        let mut options = vec![
-            offset_option(cx),
-            ToolOption {
-                key: MEASURE,
-                label: t!("tool.cylinder.option.measure"),
-                tip: t!("tool.cylinder.option.measure_tip"),
-                value: OptionValue::Choice(value.into()),
-                choices: vec![
-                    OptionChoice {
-                        value: RADIUS,
-                        label: t!("tool.cylinder.option.radius"),
-                        tip: t!("tool.cylinder.option.radius_tip"),
-                        icon: Some("measure_radius"),
-                    },
-                    OptionChoice {
-                        value: DIAMETER,
-                        label: t!("tool.cylinder.option.diameter"),
-                        tip: t!("tool.cylinder.option.diameter_tip"),
-                        icon: Some("measure_diameter"),
-                    },
-                ],
-                saved: true,
-                icon: None,
-                swatch: None,
-            },
-        ];
-        options.extend(shared_options(cx, &self.first));
-        options.extend(part_options(cx, &self.first));
-        options
-    }
-
-    fn set_option(&mut self, key: &str, value: &OptionValue) {
-        match (key, value) {
-            (MEASURE, OptionValue::Choice(v)) => self.diameter = v == DIAMETER,
-            (PULL_CENTERED, OptionValue::Toggle(on)) => self.pull_centered = *on,
-            (FROM_CORNER, OptionValue::Toggle(on)) => self.first.from_corner = *on,
-            _ => {}
-        }
-    }
-
-    fn down_locks_face(&self) -> bool {
-        matches!(self.state, CylState::Center)
-    }
-
-    fn drag_clicks(&self) -> DragClicks {
-        if matches!(self.state, CylState::Center) { DragClicks::PressAndRelease } else { DragClicks::Release }
-    }
-
-    fn leave(&mut self) {
-        self.first.leave();
-        self.snap = None;
-    }
-
-    fn back(&mut self) {
-        self.state = match self.state {
-            CylState::Height { f, rim, .. } => CylState::Radius { f, rim },
-            _ => CylState::Center,
-        };
-        self.snap = None;
-    }
-
-    fn reset(&mut self) {
-        self.state = CylState::Center;
-        self.snap = None;
-    }
 }

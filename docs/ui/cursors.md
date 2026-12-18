@@ -59,7 +59,7 @@ crosshair said nothing of the tool; one form, the system's pointer with a mark, 
 | Copy along a line / a grid, Distribute | `copy-line` / `copy-grid` / `distribute` (badge), picking and placing |
 | Stretch | `stretch` (badge) at every step |
 | Booleans | `select-unite-a` / `subtract-a` / `intersect-a` for the target, then `…-b` for the tool part |
-| Cuboid, Cylinder, Prism | `pencil-rectangle`, `pencil-circle`, `pencil-polygon`; `pull` (badge) for the height |
+| Cuboid, Cylinder and Regular prism, Prism | `pencil-rectangle`, `pencil-circle`, `pencil-polygon`; `pull` (badge) for the height |
 | Turn | `pencil-polygon` |
 | Paint | `paint-part` (occurrences), `paint-face-1` (faces), `picker` (« Prélever ») |
 | Erase, Measure, Section, Profile, Round, Chamfer, Taper, Reorient, Imprint, Capture | the tool's badge (Imprint « ± » while gathering; Round and Chamfer refused over a linked body, Taper over a face it refuses) |

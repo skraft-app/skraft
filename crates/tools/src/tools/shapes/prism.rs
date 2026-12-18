@@ -1259,16 +1259,18 @@ impl PrismTool {
     /// The first point: the plane it would take, and its inference.
     fn preview_start(&self, cx: &Cx<'_>, d: &mut Drawer<'_>) {
         if let Some(s) = &self.first.at {
-            // OCL's small trapezoid at the cursor, in the plane it would take: its first
-            // corner on the cursor, 40 × 20 px along the plane's red and green sides.
+            // A small L at the cursor, as the tool's icon, in the plane it would take: its
+            // outer corner on the cursor, ¾ of 40 px along the plane's red and green sides,
+            // its arms half as thick (OCL's is a trapezoid).
             // With an offset or a fillet, the one drawn dashed and the one made solid,
             // offset out or in and rounded (their signs, not their sizes; after OCL's
             // `_preview_shape_start`).
             let f = s.f;
-            let w = d.px(f.o, GAUGE_PX);
-            let trapezoid = [(0.0, 0.0), (w, 0.0), (w / 2.0, w / 2.0), (0.0, w / 2.0)].map(|(x, y)| DVec2::new(x, y));
-            let fillet = if cx.length(FILLET) > 0.0 { GAUGE_FILLET * w } else { 0.0 };
-            gauge(d, &f, &trapezoid, gauge_offset(cx, w), fillet, plane_color(cx, &f));
+            let g = d.px(f.o, GAUGE_PX);
+            let (w, h) = (0.75 * g, 0.375 * g);
+            let l = [(0.0, 0.0), (w, 0.0), (w, h), (h, h), (h, w), (0.0, w)].map(|(x, y)| DVec2::new(x, y));
+            let fillet = if cx.length(FILLET) > 0.0 { GAUGE_FILLET * g } else { 0.0 };
+            gauge(d, &f, &l, gauge_offset(cx, g), fillet, plane_color(cx, &f));
         }
         self.first.preview(d);
     }

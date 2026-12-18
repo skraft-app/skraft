@@ -124,5 +124,6 @@ fn option_code(v: &OptionValue) -> String {
         OptionValue::Toggle(b) => format!("OptionValue::Toggle({b})"),
         OptionValue::Length(l) => format!("OptionValue::Length({})", f(*l)),
         OptionValue::Angle(a) => format!("OptionValue::Angle({})", f(*a)),
+        OptionValue::Count(n) => format!("OptionValue::Count({n})"),
     }
 }

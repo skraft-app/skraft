@@ -1291,8 +1291,14 @@ impl Editor {
     pub fn type_tool_length(&mut self, key: &str, text: &str) {
         let Some(option) = self.tool_options().into_iter().find(|o| o.key == key) else { return };
         let read = match option.value {
-            OptionValue::Length(current) => measure::coordinate(text, &self.document().settings().units, current).map(OptionValue::Length),
-            OptionValue::Angle(current) => measure::angle(text, current).map(OptionValue::Angle),
+            OptionValue::Length(current) => {
+                measure::coordinate(text, &self.document().settings().units, current).map(OptionValue::Length).map_err(|e| e.to_string())
+            }
+            OptionValue::Angle(current) => measure::angle(text, current).map(OptionValue::Angle).map_err(|e| e.to_string()),
+            OptionValue::Count(_) => match text.trim().parse::<u32>() {
+                Ok(n) => Ok(OptionValue::Count(n)),
+                Err(_) => Err(t!("tool.vcb.not_count")),
+            },
             _ => return,
         };
         match read {

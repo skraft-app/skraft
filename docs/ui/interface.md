@@ -952,8 +952,7 @@ A choice's value or a toggle may name an icon (`icon`, a name the app maps to
 `apps/skraft/assets/icons/options/<name>.svg`, `icons::option`; `union` and `subtract` are the
 booleans' icons, shared with the open part's « Solide »); the bar then draws the icon, its label
 going into the tip. Drawn after OCL's motifs (`get_action_option_btn_child` of Smart Reshape and
-Smart Draw): Stretch, Cuboid, Cylinder; the radius and "from a corner" have none in OCL, drawn in
-the same style. The option's name stays as text before a choice. The card's items are centered
+Smart Draw): Stretch, Cuboid, Cylinder; the radius, "from a corner" and the regular prism's « Point » have none in OCL, drawn in the same style. The option's name stays as text before a choice. The card's items are centered
 in it.
 
 ### Look
@@ -982,3 +981,11 @@ back (as the entity info's: decided 2026-12-07, a value typed was lost by a clic
 dialog, unlike OCL. The measurements box sets it too, at any step: a text ending in `x` (`3x`,
 `-2mmx`) goes to the active tool's first length option (OCL's `_read_offset`), unless the box
 takes a count of copies (Move's `5x`).
+
+### Count options
+
+A whole number (the regular prism's « Côtés », [Regular prism](../tools/regular-prism.md)):
+`OptionValue::Count`, drawn as a length option, its field holding the number, its « × » putting
+back the tool's default (`Tool::option_default`). Typed in its field, or in the measurements box
+with the suffix the tool gives it (`Tool::length_suffix`, `6s`, OCL's segments); the tool keeps
+it within its bounds.

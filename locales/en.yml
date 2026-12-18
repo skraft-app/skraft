@@ -240,6 +240,7 @@ command_about:
     erase: "Erase what is under the pointer with a click, or all the mouse passes over while dragging. Shift: hide instead of erasing."
     cuboid: "Draw a rectangular part: its base on the ground or on a face, then its height."
     cylinder: "Draw a round part: the centre of its base, its radius, then its height."
+    regular_prism: "Draw a part with regular sides, hexagonal or octagonal for instance: the centre of its base, a corner or the middle of a side, then its height."
     prism: "Draw a part from a free outline, traced point by point, then given its thickness."
     turn: "Draw a part of revolution: its axis, then half its profile, turned a full turn."
     move: "Move a part or a module from one point to another, or place a copy of it."
@@ -1678,6 +1679,37 @@ tool:
       radius_tip: "From the center to the edge"
       diameter: "Diameter"
       diameter_tip: "From edge to edge, through the center"
+  regular_prism:
+    name: "Regular prism"
+    hint:
+      center: "Click the centre of the base · arrows: red, green, blue plane · ↓: the face's plane · %{copy_key} held: the face's centre, + Shift: whole disc · %{alt_key}: from a corner · type 6s: six sides"
+      corner: "Click a corner, or type %{length} (%{list}height) · type 6s: six sides"
+      side: "Click the middle of a side, or type %{length} (%{list}height) · type 6s: six sides"
+      # After a regular prism: typed values go to it (docs/tools/interaction.md#the-previous-tool).
+      again: "Type another height, or %{length}%{list}height, to make the prism again"
+    # What the length typed measures, as a hint says it.
+    length:
+      radius: "the radius"
+      diameter: "the diameter"
+      to_flat: "the distance from the centre to a flat"
+      across_flats: "the distance across flats"
+    vcb:
+      to_flat: "To flat"
+      across_flats: "Across flats"
+    say:
+      empty: "Empty prism: a dimension is zero"
+      fillet_too_big: "Fillet too big: less than the distance from the centre to a flat"
+    option:
+      sides: "Sides"
+      sides_tip: "The polygon's number of sides, 3 to 999 · click to type it, or type a number followed by s (6s)"
+      radius_tip: "From the centre to the point clicked: a corner, or the flat"
+      diameter_tip: "Twice that, through the centre: corner to corner, or across flats"
+      point: "Point"
+      point_tip: "What the point clicked on the rim is"
+      corner: "Corner"
+      corner_tip: "The point clicked is a corner"
+      side: "Middle"
+      side_tip: "The point clicked is the middle of a side"
   prism:
     name: "Prism"
     hint:
@@ -2184,6 +2216,7 @@ tool:
   vcb:
     refused: "%{label} — “%{text}”: %{error}"
     count_expected: "type 5x or /5"
+    not_count: "a whole number is expected"
 
 infer:
   endpoint: "Endpoint"

@@ -48,7 +48,7 @@ pub use rotate::RotateTool;
 pub use sample::SampleTool;
 pub use section::SectionTool;
 pub use select::SelectTool;
-pub use shapes::{CuboidTool, CylinderTool, PrismTool, synced_with};
+pub use shapes::{CuboidTool, CylinderTool, PART_TOOLS, PrismTool, RegularPrismTool, synced_with};
 pub use slice::SliceTool;
 pub use stretch::StretchTool;
 pub use taper::{ANGLE_OPTION as TAPER_ANGLE_OPTION, TaperTool, option_default as taper_option_default};
@@ -561,6 +561,9 @@ pub enum OptionValue {
     Length(f64),
     /// An angle (degrees), typed in place.
     Angle(f64),
+    /// A whole number (the regular prism's sides), typed in place (or with the tool's suffix in
+    /// the measurements box, `6s`).
+    Count(u32),
 }
 
 /// One of a choice's values, as the bar shows it.
@@ -677,6 +680,8 @@ pub enum ToolKind {
     /// Draws a rectangular base, then pulls it into a cuboid.
     Cuboid,
     Cylinder,
+    /// Draws a regular polygon from its centre, then pulls it into a prism (docs/tools/regular-prism.md).
+    RegularPrism,
     /// Draws an outline, then pulls it into a prism (docs/tools/prism.md).
     Prism,
     /// Sets an axis, draws a half profile, then turns it about the axis (docs/tools/turned-bodies.md).
@@ -736,10 +741,11 @@ impl ToolKind {
     }
 
     /// Every tool.
-    pub const ALL: [ToolKind; 30] = [
+    pub const ALL: [ToolKind; 31] = [
         ToolKind::Select,
         ToolKind::Cuboid,
         ToolKind::Cylinder,
+        ToolKind::RegularPrism,
         ToolKind::Prism,
         ToolKind::Turn,
         ToolKind::Move,
@@ -780,6 +786,7 @@ impl ToolKind {
             ToolKind::Select => "select",
             ToolKind::Cuboid => "cuboid",
             ToolKind::Cylinder => "cylinder",
+            ToolKind::RegularPrism => "regular_prism",
             ToolKind::Prism => "prism",
             ToolKind::Turn => "turn",
             ToolKind::Move => "move",
@@ -816,6 +823,7 @@ impl ToolKind {
             ToolKind::Select => t!("tool.select.name"),
             ToolKind::Cuboid => t!("tool.cuboid.name"),
             ToolKind::Cylinder => t!("tool.cylinder.name"),
+            ToolKind::RegularPrism => t!("tool.regular_prism.name"),
             ToolKind::Prism => t!("tool.prism.name"),
             ToolKind::Turn => t!("tool.turn.name"),
             ToolKind::Move => t!("tool.move.name"),
@@ -1524,6 +1532,14 @@ impl Cx<'_> {
         }
     }
 
+    /// The count option `key` saved, if any.
+    pub fn count(&self, key: &str) -> Option<u32> {
+        match self.options.get(key) {
+            Some(OptionValue::Count(n)) => Some(*n),
+            _ => None,
+        }
+    }
+
     /// The angle option `key` saved (degrees), 0 when there is none.
     pub fn angle(&self, key: &str) -> f64 {
         match self.options.get(key) {
@@ -1819,8 +1835,9 @@ pub trait Tool {
     fn takes_arrows(&self) -> bool {
         false
     }
-    /// The length option a value typed with this suffix sets (the prism tool's `r`, its fillet);
-    /// `x` is the first length option's otherwise (the offset).
+    /// The length or count option a value typed with this suffix sets (the prism tool's `r`, its
+    /// fillet; the regular prism's `s`, its sides); `x` is the first length option's otherwise
+    /// (the offset).
     fn length_suffix(&self, _suffix: char) -> Option<&'static str> {
         None
     }
@@ -2164,6 +2181,7 @@ pub fn make(kind: ToolKind) -> Box<dyn Tool> {
         ToolKind::Select => Box::new(SelectTool::default()),
         ToolKind::Cuboid => Box::new(CuboidTool::default()),
         ToolKind::Cylinder => Box::new(CylinderTool::default()),
+        ToolKind::RegularPrism => Box::new(RegularPrismTool::default()),
         ToolKind::Prism => Box::new(PrismTool::default()),
         ToolKind::Turn => Box::new(PrismTool::turning()),
         ToolKind::Move => Box::new(MoveTool::default()),

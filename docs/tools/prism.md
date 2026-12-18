@@ -53,7 +53,7 @@ it for the previews.
 
 ## The Prism tool
 
-« Prisme » (`tool.prism`, P, ribbon group Draw after the cylinder: what it makes is
+« Prisme » (`tool.prism`, P, ribbon group Draw after the regular prism: what it makes is
 a prism, the polygon only its outline). Its states are OCL's: the first point, the points, the
 height.
 

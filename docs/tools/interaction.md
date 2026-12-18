@@ -12,7 +12,7 @@ takes under the cursor) have their own page: [Inferences](inferences.md).
 
 ## Active tool and preview
 
-An **active tool** (`ToolKind`: Select, Cuboid, Cylinder, Prism, Turn, Move, Rotate, the
+An **active tool** (`ToolKind`: Select, Cuboid, Cylinder, Regular prism, Prism, Turn, Move, Rotate, the
 booleans, Erase, Paint, Sample, Section, Measure, Stretch, the copy tools, Profile) receives
 the viewport's events (hover, click, drag, keys) and produces, at the end, an `Operation`.
 During the interaction it exposes a **preview** (ghost geometry) without touching the document.
@@ -78,8 +78,9 @@ typed next goes to it, to do its operation again with the new value.
   the sense the cursor turned): both keep a `MotionDone`; copied, `5x` and `/5` make it an array
   ([Copies and arrays](#copies-and-arrays)).
 - **And the drawing tools**: Cuboid (alone, its height; two values, its base, the height kept;
-  three, both), Cylinder (its height; radius or diameter and height), Prism (its height, the
-  outline as drawn). Each keeps its last step as it ended (`shapes.rs`, `Made`) and plays the
+  three, both), Cylinder and Regular prism (its height; the base's length as measured, and
+  height), Prism (its height, the outline as drawn). Each keeps its last step as it ended
+  (`shapes.rs`, `shapes/round.rs`, `Made`) and plays the
   value through its own steps again, its `Apply` turned into the `Replace` (`keep_made`,
   `made_again`); the values unsigned, the sides going the way they were drawn. Made again, the
   part is offered the quick tools' card again, its name not asked again: the name it was given

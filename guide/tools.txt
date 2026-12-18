@@ -7,6 +7,7 @@ tool.select        select
 tool.erase         erase
 tool.cuboid        cuboid         say: tool.shape
 tool.cylinder      cylinder      say: tool.shape
+tool.regular_prism regular-prism say: tool.shape tool.cylinder.say.zero_radius
 tool.prism         prism         say: tool.shape
 tool.turn          turn          say: tool.prism.say.too_few tool.prism.say.crossed
 tool.move          move

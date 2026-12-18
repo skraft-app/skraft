@@ -55,7 +55,7 @@ The workspace shown is the document's, each with its own ribbon (its fixed group
 Each tab a list of groups, each group a list of commands of the registry
 ([Command registry and external driving](commands.md)) — a command may be in several groups:
 
-- **Build** « Construire »: Draw « Dessiner » (Cuboid, Cylinder, Prism, Turn), Manipulate
+- **Build** « Construire »: Draw « Dessiner » (Cuboid, Cylinder, Regular prism, Prism, Turn), Manipulate
   « Manipuler » (Move, Rotate, Flip, the copy tools: in line, in a grid, distribute), Reshape
   « Remodeler » (Reorient, Stretch; Round, Chamfer, Taper; Slice, Trim, Paneling; Union,
   Difference, Intersection; Stretch, Round, Chamfer, Union and Difference pinned), Appearance (Paint,

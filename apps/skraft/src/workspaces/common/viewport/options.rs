@@ -2,7 +2,7 @@
 
 use skraft_i18n::t;
 use skraft_model::{Scope, Sign};
-use skraft_tools::{Editor, Key, OptionValue, ToolKind, ToolOption};
+use skraft_tools::{Editor, Key, OptionValue, PART_TOOLS, ToolKind, ToolOption};
 
 use crate::commands::Action;
 use crate::kit::style::Tip;
@@ -53,7 +53,7 @@ fn deep_scope(editor: &Editor) -> bool {
 
 /// The open part's « Solide », while a shape is drawn in it (docs/model/bodies.md).
 fn shows_body_sign(editor: &Editor) -> bool {
-    editor.open_part().is_some() && matches!(editor.tool_kind(), ToolKind::Cuboid | ToolKind::Cylinder | ToolKind::Prism | ToolKind::Turn)
+    editor.open_part().is_some() && PART_TOOLS.contains(&editor.tool_kind())
 }
 
 /// A group's name before its buttons, after a separator but for the first of its card: grey, a
@@ -228,6 +228,8 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action
                     let degrees = |a: f64| skraft_tools::vcb::format_angle(a.to_radians()).replace(skraft_model::APPROX, "");
                     (degrees(v), degrees(v), degrees(d), v)
                 }
+                // Lit when not its default (a length's is 0, a count's the tool's).
+                OptionValue::Count(n) => (n.to_string(), n.to_string(), format!("{d}"), n as f64 - d),
                 OptionValue::Choice(_) => {
                     choice_option(ui, &mut first, o, listed, actions);
                     continue;
