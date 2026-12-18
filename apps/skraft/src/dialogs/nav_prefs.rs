@@ -193,7 +193,7 @@ fn mouse_drawing(ui: &mut egui::Ui, style: &NavStyle, picked: &mut Button, mac: 
     let (left_width, right_width) = (column_width(&left_blocks), column_width(&right_blocks));
     let whole = left_width + 2.0 * LEAD + MOUSE.x + right_width;
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width().max(whole), height), Sense::hover());
-    let held = received_over(ui, rect, picked, again);
+    let held = received_over(ui, rect, whole, picked, again);
     let painter = ui.painter_at(rect.expand(2.0));
     let x0 = rect.left() + ((rect.width() - whole) / 2.0).max(0.0);
 
@@ -359,9 +359,10 @@ struct MouseTest {
 
 /// The real mouse's buttons pressed over the drawing (`rect`): the one pressed is picked, and
 /// lit (returned) while held and a moment after. A key pressed there is told under the drawing,
-/// a driver maybe sending it in place of a button; else how to test. `again`: the drawing shown
-/// again, the test starts over.
-fn received_over(ui: &mut egui::Ui, rect: Rect, picked: &mut Button, again: bool) -> Option<Button> {
+/// a driver maybe sending it in place of a button; else how to test — in a caption's size, wrapped
+/// within the drawing's width `whole` (it would set the window's otherwise). `again`: the drawing
+/// shown again, the test starts over.
+fn received_over(ui: &mut egui::Ui, rect: Rect, whole: f32, picked: &mut Button, again: bool) -> Option<Button> {
     let id = egui::Id::unique("nav_mouse_test");
     let mut test = if again { MouseTest::default() } else { ui.data(|d| d.get_temp::<MouseTest>(id)).unwrap_or_default() };
     let now = ui.input(|i| i.time);
@@ -396,7 +397,11 @@ fn received_over(ui: &mut egui::Ui, rect: Rect, picked: &mut Button, again: bool
         Some(k) => (t!("prefs.navigation.mouse.received_key", key = k), ui.visuals().warn_fg_color),
         None => (t!("prefs.navigation.mouse.test"), ui.visuals().weak_text_color()),
     };
-    let line = ui.vertical_centered(|ui| ui.label(egui::RichText::new(text).size(12.0).color(color))).inner.rect;
+    let mut job = egui::text::LayoutJob::simple(text, egui::TextStyle::Small.resolve(ui.style()), color, whole.min(rect.width()));
+    job.halign = egui::Align::Center;
+    let galley = ui.painter().layout_job(job);
+    let (line, _) = ui.allocate_exact_size(vec2(rect.width(), galley.size().y), Sense::hover());
+    ui.painter().galley(pos2(line.center().x, line.top()), galley, color);
     crate::kit::handles::publish(|| "prefs.navigation:mouse".into(), rect.union(line));
     ui.data_mut(|d| d.insert_temp(id, test));
     held

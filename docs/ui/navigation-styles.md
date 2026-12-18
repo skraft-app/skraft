@@ -179,7 +179,8 @@ section, each section a semibold title and a thin line (`style::settings_section
   and a moment after (`LIT`, a click alone would not show). A key pressed there is told under
   the drawing as a shortcut, not a button (in the warning colour): a mouse's driver (3Dconnexion's
   3DxWare, Logitech's…) may send one in place of a button, per application, and Skraft never
-  sees the button. Otherwise the line says how to test; a button received has no words of its
+  sees the button. Otherwise the line says how to test (in a caption's size, wrapped within the
+  drawing's width: as long as it is, it would set the window's); a button received has no words of its
   own, its lit part says it — « Reçu : Bouton 4. » left on the line read as a state without
   meaning. The drawing shown again (the tab, the window) starts over: the middle button
   picked, no shortcut told (`received_over`). A button beyond the fifth is not told: egui drops
