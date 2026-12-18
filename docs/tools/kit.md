@@ -57,7 +57,8 @@ Prism's fillet grips, until they were shared).
 - **Done again** (`again.rs`, `Made`, `keep_made`, `made_again`): a tool's operation done again
   with a value typed after it — its last step kept as it ended, the value played through the
   tool's own steps, its `Apply` turned into the `Replace` of what it applied, or its `Revert`
-  when back where it started; the shapes, Stretch and Profile
+  when back where it started; the shapes, Stretch and Profile — Profile through `Replays` and
+  `typed_again` (its step put back, the value played through its own `input`)
   ([The previous tool](interaction.md#the-previous-tool)).
 - **`Carried`** (`carried.rs`): what Move and Rotate carry — taken from their picker, its parts
   and guides at any depth too; not inferred on while it moves unless copying; then moved, the

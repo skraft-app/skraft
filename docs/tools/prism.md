@@ -268,7 +268,7 @@ A gesture leaving the profile as it was (a grip dropped where it was taken) appl
 Right after a gesture, the tool is the previous tool ([The previous
 tool](interaction.md#the-previous-tool)): another value typed does the gesture again from the
 profile before it, in place of its step (`ProfileTool::done`, a `Made` of the gesture's step as
-it was taken; `again` plays the value through `input`) — any value the gesture took, a double-click's
+it was taken; `typed_again` plays the value through `input`) — any value the gesture took, a double-click's
 last bend or radius included; the profile it started from undoes the step. A corner inserted
 and Delete take no value and leave none. The tool started after is on the same body, measuring
 bulges as before (`restarted`); the grip is where the turning arc shows (`working_at`).

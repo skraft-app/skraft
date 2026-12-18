@@ -1,12 +1,39 @@
 //! A tool's operation done again with a value typed after it (docs/tools/interaction.md#the-previous-tool):
 //! the tool keeps its last step as it ended and plays the value through its own steps again,
-//! its `Apply` turned into the `Replace` of the operation done (one undo step). The shapes and
-//! Stretch use it.
+//! its `Apply` turned into the `Replace` of the operation done (one undo step). The shapes,
+//! Stretch and Profile use it; Profile through [`Replays`].
 
 use skraft_model::Operation;
 
 use crate::editor::NoticeKind;
-use crate::tools::{Command, replacing};
+use crate::tools::{Command, Cx, Tool, ToolInput, replacing};
+
+/// A tool whose step kept plays a value typed after it through its own `input`, as typed then
+/// ([`typed_again`]).
+pub(in crate::tools) trait Replays: Tool {
+    type Step: Clone;
+    /// The operation done, kept.
+    fn made(&mut self) -> &mut Option<Made<Self::Step>>;
+    /// Puts the step `step` back, to play the value through.
+    fn resume(&mut self, step: &Self::Step);
+    /// Back at rest once the value is played.
+    fn settle(&mut self);
+}
+
+/// The commands of a value typed after `tool`'s operation done, at the start of its `input`:
+/// none while it has none done. Its step put back, the value played through `input`, its
+/// commands turned by [`made_again`]; anything but a value leaves it as it is.
+pub(in crate::tools) fn typed_again<T: Replays>(tool: &mut T, input: &ToolInput, cx: &Cx<'_>) -> Option<Vec<Command>> {
+    let before = tool.made().take()?;
+    if !matches!(input, ToolInput::Value(_)) {
+        *tool.made() = Some(before);
+        return Some(Vec::new());
+    }
+    tool.resume(&before.step);
+    let out = tool.input(input, cx);
+    tool.settle();
+    Some(made_again(out, before, tool.made()))
+}
 
 /// An operation done, for the values typed after it: the tool's last step as it ended (its
 /// measure the one done), and the operation applied — none when a value typed brought it back
