@@ -61,9 +61,14 @@ cylindre ou un prisme, une autre mesure pour un étirement, un autre bombé, con
 déplacement pour un [profil](profile.md), un autre décalage pour un [guide](measure.md), une
 autre profondeur pour un [plan de coupe](section.md), une autre distance ou répartition pour
 [« Trancher »](slice.md) et [« Rogner »](trim.md). Une seule étape est à annuler. Cela
-vaut tant que l'outil n'a rien recommencé, que rien d'autre n'a été fait et qu'aucune autre pièce n'est sélectionnée ; Échap
-y met fin. Ce que l'outil ne prend pas en retour, comme le décalage `3x` d'une forme, va à
-l'outil comme d'habitude.
+vaut tant que l'outil n'a rien recommencé, que rien d'autre n'a été fait et qu'aucune autre
+pièce n'est sélectionnée ; Échap y met fin. Ce que l'outil ne prend pas en retour, comme le
+décalage `3x` d'une forme, va à l'outil comme d'habitude.
+
+Sauf dans [« Arrondir »](round.md), [« Chanfreiner »](chamfer.md), [« Effiler »](taper.md) et
+[« Panneauter »](paneling.md) : une valeur tapée sans rien de choisi, même juste après
+Entrée, règle la prochaine opération (le rayon, la distance, l'angle, l'épaisseur) ; elle ne
+refait pas la précédente.
 
 ## Dans les champs
 

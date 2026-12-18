@@ -2307,7 +2307,7 @@ tool:
   paneling:
     name: "Panneauter"
     hint:
-      pick: "Cliquer la pièce dont doubler les faces de panneaux · Maj : sélection multiple"
+      pick: "Cliquer la pièce dont doubler les faces de panneaux · Maj : sélection multiple · taper l'épaisseur des panneaux"
       faces: "Cliquer ou glisser sur les points pour prendre les faces à doubler, dans l'ordre des panneaux · %{copy_key} : toutes les faces de forme identique · cliquer une arête entre deux faces prises : joint plat ou coupe d'onglet · Maj sur un point : toutes les arêtes en contact · taper une épaisseur · Entrée pour panneauter · %{alt_key} : cette pièce ou toutes"
       edit: "Cliquer ou glisser sur les points pour prendre ou laisser des faces · %{copy_key} : toutes les faces de forme identique · cliquer une arête : joint plat ou coupe d'onglet · Maj sur un point : toutes les arêtes en contact · taper une épaisseur · cliquer hors de la pièce ou Entrée pour valider, Échap pour abandonner"
     step:

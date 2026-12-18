@@ -1,6 +1,6 @@
 # A tool done is kept as the previous tool, which takes what is typed after it
 
-- Status: accepted (2026-12-18; built for Move and Rotate; amended 2026-12-18: the drawing tools, Stretch, Profile, Measure and the section plane, Slice and Trim)
+- Status: accepted (2026-12-18; built for Move and Rotate; amended 2026-12-18: the drawing tools, Stretch, Profile, Measure and the section plane, Slice and Trim; not the rounds, the chamfers, the draft nor Paneling)
 - Design: [The previous tool](../tools/interaction.md#the-previous-tool)
 
 ## Context
@@ -121,6 +121,15 @@ something, on Esc, or on a reset.
   measures are the new ones.
 - **What it leaves is noted once all its commands ran**: a part made, selected as it lands,
   then the selection let go, no longer lets the previous tool go.
+
+## Amendment: the rounds, the chamfers, the draft and Paneling stay out (2026-12-18)
+
+- **« Arrondir », « Chanfreiner », « Effiler », « Panneauter » are not the previous tool**: a
+  value typed at rest — right after Enter too — sets the size of the next operation (the
+  tool's saved option), as it did. *Why:* with the value redoing the last one, how to set the
+  next would be hard to tell. The rule holds where a value typed at rest has no meaning of
+  its own.
+- **Paneling takes its thickness at rest**, before a part is taken, as the others take theirs.
 
 ## Alternatives considered
 
