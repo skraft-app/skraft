@@ -38,6 +38,9 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 - **Le décalage**, à tout moment : `3x`.
 - **Depuis un coin** : les distances du centre au coin, `20` le long d'une arête, `20;30` sur
   une face.
+- **Juste après le cylindre** : une autre hauteur, `500`, le refait à sa place ; `25;500` refait
+  son rayon (ou son diamètre) et sa hauteur. Il garde le nom qu'on vient de lui donner, et une
+  seule étape est à annuler.
 
 ## Les options
 

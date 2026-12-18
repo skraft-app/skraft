@@ -1803,6 +1803,8 @@ tool:
     hint:
       first: "Cliquer le premier coin de la base · flèches : plan rouge, vert, bleu · ↓ : plan de la face · %{copy_key} maintenu : centre de la face, + Maj : face entière · %{alt_key} : depuis un coin"
       base: "Cliquer le coin opposé, ou taper longueur%{list}largeur (%{list}hauteur) · flèches : bloquer le plan · %{copy_key} : centré · Échap : revenir"
+      # After a cuboid: typed values go to it (docs/tools/interaction.md#the-previous-tool).
+      again: "Taper une autre hauteur, ou longueur%{list}largeur (%{list}hauteur), pour refaire le cuboïde"
     vcb:
       dimensions: "$t(common.dimensions)"
       height: "$t(common.height)"
@@ -1820,6 +1822,9 @@ tool:
       center: "Cliquer le centre de la base · flèches : plan rouge, vert, bleu · ↓ : plan de la face · %{copy_key} maintenu : centre de la face, + Maj : disque entier · %{alt_key} : depuis un coin"
       radius: "Cliquer le rayon, ou taper rayon (%{list}hauteur)"
       diameter: "Cliquer le bord, ou taper diamètre (%{list}hauteur)"
+      # After a cylinder: typed values go to it (docs/tools/interaction.md#the-previous-tool).
+      again: "Taper une autre hauteur, ou rayon%{list}hauteur, pour refaire le cylindre"
+      again_diameter: "Taper une autre hauteur, ou diamètre%{list}hauteur, pour refaire le cylindre"
     vcb:
       radius: "Rayon"
       diameter: "Diamètre"
@@ -1842,6 +1847,8 @@ tool:
       # The diamond held, its radius measured and typed (the copy modifier tapped).
       bend_radius: "Cliquer le bombé du côté, ou taper son rayon (négatif : vers l'autre côté) · %{copy_key} : taper la flèche · près de la corde : droit · Échap : annuler"
       first: "Cliquer le premier point · flèches : plan rouge, vert, bleu · ↓ : plan de la face · %{copy_key} maintenu : centre de la face, + Maj : face entière · %{alt_key} : depuis un coin"
+      # After a prism: a typed height goes to it (docs/tools/interaction.md#the-previous-tool).
+      again: "Taper une autre hauteur pour refaire le prisme"
       corners: "Cliquer le point suivant, ou taper une longueur · tirer un rond posé pour arrondir un coin, un losange pour cintrer un côté · clic sur un point posé, double-clic ou Entrée : fermer · flèches : bloquer un axe · Maj : guide · %{copy_key} : inverser · Échap : retirer le dernier point"
     vcb:
       fillet: "Congé"

@@ -1,6 +1,6 @@
 # A tool done is kept as the previous tool, which takes what is typed after it
 
-- Status: accepted (2026-12-18; built for Move and Rotate)
+- Status: accepted (2026-12-18; built for Move and Rotate; amended 2026-12-18: the drawing tools)
 - Design: [The previous tool](../tools/interaction.md#the-previous-tool)
 
 ## Context
@@ -46,6 +46,25 @@ something, on Esc, or on a reset.
    the section; Stretch and the profile; « Trancher » and « Rogner »; the rounds, the chamfers,
    the draft and « Panneauter » (there, a value typed outside an operation sets the option of
    the next one, as now). The copy tools' own `retype` moves onto it.
+
+## Amendment: the drawing tools (2026-12-18)
+
+- **Cuboid, Cylinder, Prism** keep their last step as it ended and play the value typed after
+  them through their own steps again (no second way of making a shape): alone, the height; a
+  list, the base too (Cuboid: length;width[;height], Cylinder: radius or diameter;height). The
+  values are unsigned, the sides going the way they were drawn. « Tournage » has no value to
+  type again.
+- **A creation made again is followed as a creation**: `Command::Replace` takes what follows from
+  the same function as `Command::Apply` (`Editor::after_for`): the quick tools' card offered
+  again, the name not asked again. **The name given** in the naming dialog (within the creation's
+  step) is given again to the part made again, in its step.
+- **The guard also holds the history's revision**: another step done since (a name given by the
+  toast's button, an edit in a field) lets the previous tool go, rather than a `Replace` refused
+  with a message. A name joining the creation's step follows it.
+- **The active tool's own value first**: a tool taking a value at its first step (Cuboid and
+  Cylinder measuring from a corner) reads it; and **what the previous tool does not read** goes
+  on to the active tool and its options (`3x` after a shape sets the offset), its refusal said
+  only when none reads it.
 
 ## Alternatives considered
 

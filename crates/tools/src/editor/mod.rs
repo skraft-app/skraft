@@ -335,6 +335,9 @@ pub struct Editor {
     /// The tool done before the active one, which takes what is typed while the active one is
     /// at its first step (`editor/previous.rs`).
     previous: Option<previous::Previous>,
+    /// The name of the part a creation done again replaces, given again to the part it makes
+    /// (`Command::Replace`, docs/tools/interaction.md#the-previous-tool); taken when it lands.
+    name_again: Option<String>,
     /// The quick tools' card, offered on what a creation tool just made.
     card: Option<quick::Card>,
     /// The naming dialog the app is to open, on a part just made (docs/tools/quick-tools.md).
@@ -493,6 +496,7 @@ impl Editor {
             carry: None,
             stack: Vec::new(),
             previous: None,
+            name_again: None,
             card: None,
             naming: None,
             drag_click: None,
@@ -1501,6 +1505,27 @@ impl Editor {
         self.inside(|e| e.switch_tool(kind));
     }
 
+    /// What follows `op` applied (`again`: in place of the last step, a value typed after it,
+    /// docs/tools/interaction.md#the-previous-tool). What a boolean or a drawing tool makes is
+    /// not selected: the next shape is drawn straight away. What a drawing tool makes is offered
+    /// the quick tools' card (docs/tools/quick-tools.md); a part made, its name asked or offered
+    /// — not when made again: it keeps the name it was given (`name_again`).
+    fn after_for(&self, op: &Operation, again: bool) -> After {
+        let ask_name = (!again).then(|| self.cx().toggle(tools::ASK_NAME));
+        match op {
+            Operation::AddPrimitive { .. } | Operation::DrawPrimitive { .. } => After::Card { ask_name },
+            // A part made in another module (« Dessiner dans », docs/tools/draw-options.md).
+            Operation::At { op: made, .. } if matches!(**made, Operation::AddPrimitive { .. } | Operation::DrawPrimitive { .. }) => {
+                After::Card { ask_name }
+            }
+            Operation::AddBody { .. } => After::Card { ask_name: None },
+            Operation::Boolean { .. } | Operation::SetProfile { .. } => After::Nothing,
+            // At any depth (docs/tools/selection.md): what it makes is not in the active context.
+            Operation::At { .. } | Operation::Batch(_) => After::Nothing,
+            _ => After::Select,
+        }
+    }
+
     /// A new tool `kind`, its saved options read at once (what its status says before any
     /// input), started.
     pub(super) fn fresh_tool(&self, kind: ToolKind) -> Box<dyn Tool> {
@@ -1642,7 +1667,10 @@ impl Editor {
                     self.type_tool_length(key, &len);
                     return;
                 }
-                let Some(spec) = self.tool.vcb() else { return };
+                let Some(spec) = self.tool.vcb() else {
+                    self.previous_refuses(&text);
+                    return;
+                };
                 match vcb::read(&spec, &text, &self.document().settings().units, &self.axes_transform()) {
                     Ok(v) => ToolInput::Value(v),
                     Err(message) => {
@@ -2398,26 +2426,7 @@ impl Editor {
                     _ => false,
                 } && self.slab_shown;
                 let held_slab = slicing.then(|| self.slab_asked.clone()).flatten();
-                // What a boolean or a drawing tool makes is not selected: the next shape is
-                // drawn straight away.
-                // What a drawing tool makes is offered the quick tools' card (docs/tools/quick-tools.md); a
-                // part made, its name asked or offered (docs/tools/quick-tools.md).
-                let after = match op {
-                    Operation::AddPrimitive { .. } | Operation::DrawPrimitive { .. } => {
-                        After::Card { ask_name: Some(self.cx().toggle(tools::ASK_NAME)) }
-                    }
-                    // A part made in another module (« Dessiner dans », docs/tools/draw-options.md).
-                    Operation::At { op: ref made, .. }
-                        if matches!(**made, Operation::AddPrimitive { .. } | Operation::DrawPrimitive { .. }) =>
-                    {
-                        After::Card { ask_name: Some(self.cx().toggle(tools::ASK_NAME)) }
-                    }
-                    Operation::AddBody { .. } => After::Card { ask_name: None },
-                    Operation::Boolean { .. } | Operation::SetProfile { .. } => After::Nothing,
-                    // At any depth (docs/tools/selection.md): what it makes is not in the active context.
-                    Operation::At { .. } | Operation::Batch(_) => After::Nothing,
-                    _ => After::Select,
-                };
+                let after = self.after_for(&op, false);
                 // Hidden (the eraser with Shift), they leave the selection, unless the hidden
                 // are shown.
                 let hidden = match &op {
@@ -2522,10 +2531,12 @@ impl Editor {
             }
             Command::Restart => self.restart_tool(),
             Command::Replace { previous, op } => {
+                let name = self.made_by_last_step();
                 if self.history.undo_op() == Some(&*previous) && self.history.undo() {
                     self.after_change();
                     self.clear_locks();
-                    let after = if matches!(*op, Operation::At { .. } | Operation::Batch(_)) { After::Nothing } else { After::Select };
+                    let after = self.after_for(&op, true);
+                    self.name_again = name.filter(|_| matches!(after, After::Card { .. }));
                     let _ = self.start(*op, after, true);
                 } else {
                     self.notify(NoticeKind::Error, t!("status.copy_not_last"), None);

@@ -73,6 +73,8 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 - **L'épaisseur** (« Hauteur ») : `18`.
 - **Le décalage** et **le congé**, à tout moment : `3x`, `5r`.
 - **Depuis un coin** : les distances du premier point au coin, `20` ou `20;30`.
+- **Juste après le prisme** : une autre épaisseur, `22`, le refait à sa place, son contour
+  gardé. Il garde le nom qu'on vient de lui donner, et une seule étape est à annuler.
 
 ## Les options
 

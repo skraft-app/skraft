@@ -41,6 +41,9 @@ droite, et Entrée les applique.
 - **Le décalage**, à tout moment : `3x` (voir « Décalage » plus bas).
 - **Le congé**, à tout moment : `5r` (voir « Congé » plus bas).
 - **Depuis un coin** : les distances au coin, `20` le long d'une arête, `20;30` sur une face.
+- **Juste après le cuboïde** : une autre hauteur, `30`, le refait à sa place ; `600;300` refait
+  sa base, la hauteur gardée ; `600;300;30` les deux. Ses côtés restent du côté où ils ont été
+  tracés, et il garde le nom qu'on vient de lui donner. Une seule étape est à annuler.
 
 Une valeur tapée garde le sens du geste : la base s'étend du côté où va la souris. On peut
 taper un calcul : `600-2*18`, ou `@/2` pour la moitié de la valeur en cours. Les unités, les
