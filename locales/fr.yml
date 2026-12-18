@@ -889,6 +889,10 @@ prefs:
       wheel: "Molette"
       wheel_reversed: "inverser le sens"
       orbit: "Orbite"
+      # Under the mouse drawn: its real buttons pressed over it pick them.
+      test: "Appuyer sur un bouton de la souris au-dessus du dessin pour le tester et le choisir."
+      # {key}: a shortcut received in place of a button, as ⌘[ — sent by the mouse's driver.
+      received_key: "Reçu : %{key}, un raccourci clavier, pas un bouton : le pilote de la souris l'envoie peut-être à sa place."
     trackpad:
       scroll: "Deux doigts"
       # {shift}: ⇧ on macOS, the key's name elsewhere.

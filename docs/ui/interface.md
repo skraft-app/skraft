@@ -476,7 +476,10 @@ Elsewhere:
   width, where they open — each time centred across the screen as it is then (`WindowPlace`:
   the title bar at 15 % of its height, or the middle at its middle), never where they were
   left, the app's window may have shrunk since; movable while open —, held under the title bar
-  on a phone; `window_body`, their content
+  on a phone; closed by their ✕ or by Esc, one at a time, the one in front first
+  (`app_window_escape`: the top of the furniture's layer, else the last opened; called before
+  the tool gets the key, which a list open, a field typed in, a shortcut being set or a modal
+  box keep); `window_body`, their content
   as high as its content up to 80 % of the screen, then scrolled — egui's window keeps its
   last size, 420 pt at first, and a body scrolling within it would never make it grow), a modal box's place (`modal_place`), the width of what
   floats over a narrow screen (`window_width`, `fit_width`: the toasts, the modal boxes), a
@@ -876,6 +879,8 @@ Two levels, after SketchUp's styles.
   memory of the history), *Model* tab (document settings, with "Use for new models" / "Restore
   the default settings"), *Navigation*, *Interface* (theme, palette, [zoom](#interface-zoom), ribbon labels, panels), *Shortcuts*; on the desktop, *General* ends
   with the control channel's rows ([Command registry and external driving](commands.md)).
+  It opens on the tab shown last in the session (`App::prefs_last_tab`), at first on *Model*
+  with a document open, else *General*.
   The window is as wide as its tabs and the widest tab's content shown yet: its body scrolls
   rather than widen it, so what the body overflowed by (`window_body_overflow`) widens it at the
   next pass. Its tabs are the

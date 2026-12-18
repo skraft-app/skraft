@@ -119,8 +119,8 @@ pub enum WindowPlace {
 /// Each time it opens, it stands at `place` on the screen as it is then, never where it was left
 /// (the app's window may have shrunk since); the user may move it while it stays open. On a narrow
 /// screen it is held just under the title bar, and not to be moved. Its content goes in a
-/// [`window_body`] when it may be taller or wider than a phone. Closed by its ✕, it says so
-/// ([`app_window_closed`]).
+/// [`window_body`] when it may be taller or wider than a phone. Closed by its ✕, or by Esc
+/// ([`app_window_escape`]), it says so ([`app_window_closed`]).
 pub fn app_window<'a>(
     ctx: &egui::Context,
     title: impl Into<egui::WidgetText>,
@@ -134,6 +134,18 @@ pub fn app_window<'a>(
     let shown = shown_at_pass(id);
     let opening = ctx.data(|d| d.get_temp::<u64>(shown)).is_none_or(|last| last + 1 != pass);
     ctx.data_mut(|d| d.insert_temp(shown, pass));
+    // Esc closed it at this pass: as its ✕ would.
+    if ctx.data_mut(|d| d.remove_temp::<bool>(escaped(id))).is_some() {
+        *open = false;
+    }
+    if *open {
+        ctx.data_mut(|d| {
+            let windows = d.get_temp_mut_or_default::<Vec<OpenWindow>>(open_windows());
+            windows.retain(|w| w.id != id);
+            let since = if opening { pass } else { windows.iter().find(|w| w.id == id).map_or(pass, |w| w.since) };
+            windows.push(OpenWindow { id, since, shown: pass });
+        });
+    }
     // egui's windows are furniture (`Order::Middle`), kept over the cards and the steps bar.
     if *open {
         super::depth::keep_on_top(ctx, super::depth::FURNITURE, id);
@@ -174,6 +186,51 @@ pub fn app_window<'a>(
 /// would open where it was left.
 pub fn app_window_closed(ctx: &egui::Context, id: egui::Id) {
     ctx.data_mut(|d| d.remove_temp::<u64>(shown_at_pass(id)));
+}
+
+/// One of the app's windows open ([`app_window`]): since which pass, shown at which.
+#[derive(Clone, Copy, Debug)]
+struct OpenWindow {
+    id: egui::Id,
+    since: u64,
+    shown: u64,
+}
+
+/// Where [`app_window`] keeps the app's windows open.
+fn open_windows() -> egui::Id {
+    egui::Id::unique("app_windows_open")
+}
+
+/// Where [`app_window_escape`] tells the window `id` to close.
+fn escaped(id: egui::Id) -> egui::Id {
+    id.with("escaped")
+}
+
+/// Esc closes the app's window in front (docs/ui/interface.md#widgets): the one on top of the
+/// furniture's layer, else the last opened, of those shown at the last pass. To call before
+/// the tools get the keys, and only when nothing else takes Esc — a field typed in, a shortcut
+/// being set, a modal box; a list open keeps it here. Whether it took the key.
+pub fn app_window_escape(ctx: &egui::Context) -> bool {
+    let last = ctx.cumulative_pass_nr().saturating_sub(1);
+    let windows: Vec<OpenWindow> =
+        ctx.data(|d| d.get_temp::<Vec<OpenWindow>>(open_windows())).unwrap_or_default().into_iter().filter(|w| w.shown >= last).collect();
+    if windows.is_empty() || egui::Popup::is_any_open(ctx) {
+        return false;
+    }
+    let top = ctx.memory(|m| m.areas().top_layer_id(super::depth::FURNITURE));
+    let Some(front) = windows.iter().find(|w| top.is_some_and(|t| t.id == w.id)).or_else(|| windows.iter().max_by_key(|w| w.since)) else {
+        return false;
+    };
+    if !ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        return false;
+    }
+    let id = front.id;
+    ctx.data_mut(|d| {
+        d.insert_temp(escaped(id), true);
+        d.get_temp_mut_or_default::<Vec<OpenWindow>>(open_windows()).retain(|w| w.id != id);
+    });
+    ctx.request_repaint();
+    true
 }
 
 /// Where [`app_window`] keeps the last pass it showed the window `id` at.

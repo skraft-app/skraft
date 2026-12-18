@@ -27,9 +27,32 @@ tournant ; une vue standard la redresse d'un coup.
 
 ![La vue penchée par l'orbite libre](../images/fr/view-08-free-orbit.png)
 
-Dans les « Préférences », onglet « Navigation », d'autres styles reprennent les habitudes de
-Fusion 360, SolidWorks, Onshape, Rhino ou Blender, et chaque geste se change. Celui d'Onshape
-tourne librement au bouton droit, et garde la verticale avec Alt (⌥).
+## Régler la souris
+
+Dans les « Préférences », onglet « Navigation », le réglage « Comme » reprend les habitudes de
+SketchUp, Fusion 360, SolidWorks, Onshape, Rhino ou Blender. Celui d'Onshape tourne librement
+au bouton droit, et garde la verticale avec Alt (⌥).
+
+Chaque geste se change ensuite. Le dessin de la souris relie chaque bouton à ses gestes : le
+bouton du milieu, le bouton droit, et les deux boutons de côté, « Bouton 4 » et « Bouton 5 ».
+Le bouton gauche reste aux outils. On clique un bouton sur le dessin, ou son onglet sous le
+dessin. Chaque geste du bouton y tient sur une ligne, où l'on choisit les touches à tenir (⇧,
+⌃, ⌥, ⌘ sur Mac ; Maj, Ctrl, Alt ailleurs), le déclencheur (« Glisser », « Clic » ou
+« Double-clic ») et ce qu'il fait (« Orbite », « Panoramique », « Zoom étendu », « Vue
+précédente »…). « Ajouter un geste » en ajoute une ligne, la croix la supprime.
+Dès qu'un geste change, le style devient « Personnalisé » ; « Rétablir » revient à l'original.
+
+Pour tester sa souris, on appuie sur l'un de ses boutons, le pointeur au-dessus du dessin : le
+bouton reçu s'allume et devient celui qu'on règle. Si rien ne s'allume, Skraft ne reçoit pas ce
+bouton. Si un raccourci clavier arrive à sa place, la ligne sous le dessin le dit :
+
+![Un raccourci reçu à la place d'un bouton](../images/fr/view-12-mouse-shortcut.png)
+
+C'est alors le pilote de la souris qui l'envoie à la place du bouton : c'est le cas de certaines
+souris de CAO (3Dconnexion, Logitech…), dont le logiciel règle les boutons application par
+application. Dans ce logiciel, faire envoyer à Skraft un clic du bouton du milieu, ou les
+boutons « Précédent » et « Suivant » du navigateur pour les boutons de côté. Skraft ne reconnaît
+pas d'autres boutons que ces cinq-là.
 
 ## La barre de vue
 

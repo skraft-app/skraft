@@ -174,7 +174,18 @@ section, each section a semibold title and a thin line (`style::settings_section
   (« ⇧ Glisser → Panoramique »; « — » for none; a refused one in red): the side buttons' on the
   left, the middle and right ones' on the right. A click on a button, or on its gestures, picks
   it (filled, its title semibold and, with its line, in the accent colour; the middle button at
-  first). Under the drawing, a framed editor with **a tab per button** (the ribbon's tabs, named
+  first). **The real mouse tests itself there**: a button of the style's (middle, right, 4, 5)
+  pressed with the pointer over the drawing picks it, filled in the strong accent while held
+  and a moment after (`LIT`, a click alone would not show). A key pressed there is told under
+  the drawing as a shortcut, not a button (in the warning colour): a mouse's driver (3Dconnexion's
+  3DxWare, Logitech's…) may send one in place of a button, per application, and Skraft never
+  sees the button. Otherwise the line says how to test (in a caption's size, wrapped within the
+  drawing's width: as long as it is, it would set the window's); a button received has no words of its
+  own, its lit part says it — « Reçu : Bouton 4. » left on the line read as a state without
+  meaning. The drawing shown again (the tab, the window) starts over: the middle button
+  picked, no shortcut told (`received_over`). A button beyond the fifth is not told: egui drops
+  it (`MouseButton::Other` has no `PointerButton`).
+  Under the drawing, a framed editor with **a tab per button** (the ribbon's tabs, named
   as the buttons in the drawing; the frame, and so the window, as wide as they are), the tab shown and the button
   picked in the drawing being one: picking either picks the other. Its gestures, one row each
   across the frame: the modifiers as toggles (⇧ ⌃ ⌥ ⌘
@@ -191,8 +202,10 @@ section, each section a semibold title and a thin line (`style::settings_section
 - Any change switches the style to custom. Action names: « Orbite », « Orbite libre », « Panoramique », « Zoom »,
   « Zoom fenêtre », « Recentrer », « Zoom étendu », « Vue précédente », « Vue suivante ».
   Program names are not translated (i18n catalog, [Texts and languages](texts.md)).
-- Rows of combos rather than capturing a gesture by pressing it. **Why:** every button, the side
-  ones included, can be set without a mouse that has it.
+- Rows of combos rather than capturing a gesture by pressing it, the real mouse only picking
+  and testing in the drawing. **Why:** every button, the side ones included, can be set without
+  a mouse that has it; and the test tells a button the driver hides from Skraft (a tester's
+  CadMouse Pro sent nothing on its side buttons) from a setting that does not work.
 
 ## Code
 

@@ -305,8 +305,9 @@ impl SkraftApp {
                 true
             }
             "app.preferences" => {
+                // The tab shown last, else the document's settings when one is open.
                 let first = if self.docs.active().is_some() { PrefsTab::Model } else { PrefsTab::General };
-                self.prefs_window = Some(self.prefs_window.unwrap_or(first));
+                self.prefs_window = Some(self.prefs_window.or(self.prefs_last_tab).unwrap_or(first));
                 true
             }
             id if let Some(p) = PanelId::from_command(id) => {

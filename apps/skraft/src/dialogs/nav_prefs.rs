@@ -84,9 +84,15 @@ fn settings(ui: &mut egui::Ui, nav: &mut Navigation) {
         ui.end_row();
     });
     ui.add_space(10.0);
+    // The drawing shown again (the tab or the window opened again): the middle button picked,
+    // the test started over.
     let picked_id = egui::Id::unique("nav_picked_button");
-    let mut picked = ui.data(|d| d.get_temp::<Button>(picked_id)).unwrap_or(Button::Middle);
-    mouse_drawing(ui, &nav.style, &mut picked, mac);
+    let pass = ui.ctx().cumulative_pass_nr();
+    let shown_id = picked_id.with("shown_at_pass");
+    let again = ui.data(|d| d.get_temp::<u64>(shown_id)).is_none_or(|last| last + 1 != pass);
+    ui.data_mut(|d| d.insert_temp(shown_id, pass));
+    let mut picked = if again { Button::Middle } else { ui.data(|d| d.get_temp::<Button>(picked_id)).unwrap_or(Button::Middle) };
+    mouse_drawing(ui, &nav.style, &mut picked, mac, again);
     ui.add_space(6.0);
     button_gestures(ui, &mut nav.style, &mut picked, mac);
     ui.data_mut(|d| d.insert_temp(picked_id, picked));
@@ -166,7 +172,7 @@ impl Block {
 /// The mouse drawn: its buttons and wheel, the side buttons on its left; each button led by a
 /// line to its gestures (the side buttons' on the left, the others' on the right). A click on a
 /// button or on its gestures picks it; the picked one is filled.
-fn mouse_drawing(ui: &mut egui::Ui, style: &NavStyle, picked: &mut Button, mac: bool) {
+fn mouse_drawing(ui: &mut egui::Ui, style: &NavStyle, picked: &mut Button, mac: bool, again: bool) {
     let visuals = ui.visuals().clone();
     let font = FontId::proportional(13.0);
     let right_blocks = [Block::new(style, Button::Middle, mac), Block::new(style, Button::Right, mac)];
@@ -187,6 +193,7 @@ fn mouse_drawing(ui: &mut egui::Ui, style: &NavStyle, picked: &mut Button, mac: 
     let (left_width, right_width) = (column_width(&left_blocks), column_width(&right_blocks));
     let whole = left_width + 2.0 * LEAD + MOUSE.x + right_width;
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width().max(whole), height), Sense::hover());
+    let held = received_over(ui, rect, whole, picked, again);
     let painter = ui.painter_at(rect.expand(2.0));
     let x0 = rect.left() + ((rect.width() - whole) / 2.0).max(0.0);
 
@@ -216,7 +223,8 @@ fn mouse_drawing(ui: &mut egui::Ui, style: &NavStyle, picked: &mut Button, mac: 
 
     // Hover and clicks: on the parts, and on the gestures' blocks (laid out below).
     let mut hovered = None;
-    for b in Button::ALL {
+    // The wheel last: it lies over the right button, the last area sensed being the one hovered.
+    for b in [Button::Right, Button::Forward, Button::Back, Button::Middle] {
         let r = ui.interact(part(b).expand(2.0), ui.scope_id().with(("nav_part", b)), Sense::click());
         if r.hovered() {
             hovered = Some(b);
@@ -260,7 +268,9 @@ fn mouse_drawing(ui: &mut egui::Ui, style: &NavStyle, picked: &mut Button, mac: 
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     let fill = |b: Button| {
-        if *picked == b {
+        if held == Some(b) {
+            Some(accent_ink)
+        } else if *picked == b {
             Some(accent)
         } else if hovered == Some(b) {
             Some(hover_fill)
@@ -334,6 +344,67 @@ fn mouse_drawing(ui: &mut egui::Ui, style: &NavStyle, picked: &mut Button, mac: 
             painter.text(pos2(x, title_y + LINE_HEIGHT * (k + 1) as f32), align, text, font.clone(), color);
         }
     }
+}
+
+/// How long a button pressed over the drawing stays lit once let go (seconds).
+const LIT: f64 = 0.6;
+
+/// The test of the real mouse over the drawing (docs/ui/navigation-styles.md#interface): the
+/// button pressed last and when, a key received in place of a button.
+#[derive(Clone, Debug, Default)]
+struct MouseTest {
+    pressed: Option<(Button, f64)>,
+    key: Option<String>,
+}
+
+/// The real mouse's buttons pressed over the drawing (`rect`): the one pressed is picked, and
+/// lit (returned) while held and a moment after. A key pressed there is told under the drawing,
+/// a driver maybe sending it in place of a button; else how to test — in a caption's size, wrapped
+/// within the drawing's width `whole` (it would set the window's otherwise). `again`: the drawing
+/// shown again, the test starts over.
+fn received_over(ui: &mut egui::Ui, rect: Rect, whole: f32, picked: &mut Button, again: bool) -> Option<Button> {
+    let id = egui::Id::unique("nav_mouse_test");
+    let mut test = if again { MouseTest::default() } else { ui.data(|d| d.get_temp::<MouseTest>(id)).unwrap_or_default() };
+    let now = ui.input(|i| i.time);
+    let mut held = None;
+    if ui.rect_contains_pointer(rect) {
+        let mac = ui.ctx().os() == egui::os::OperatingSystem::Mac;
+        ui.input(|i| {
+            for (b, eb) in crate::workspaces::common::viewport::BUTTONS {
+                if i.pointer.button_pressed(eb) {
+                    *picked = b;
+                    test = MouseTest { pressed: Some((b, now)), key: None };
+                }
+                if i.pointer.button_down(eb) {
+                    held = Some(b);
+                }
+            }
+            if let Some((key, m)) = crate::commands::captured_key(&i.events) {
+                let shortcut = crate::commands::Shortcut { key, command: m.command, shift: m.shift, alt: m.alt };
+                test.key = Some(shortcut.display(mac));
+            }
+        });
+    }
+    // Lit a moment after it is let go: a click alone would not show.
+    if held.is_none()
+        && let Some((b, at)) = test.pressed
+        && now - at < LIT
+    {
+        held = Some(b);
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(LIT - (now - at)));
+    }
+    let (text, color) = match &test.key {
+        Some(k) => (t!("prefs.navigation.mouse.received_key", key = k), ui.visuals().warn_fg_color),
+        None => (t!("prefs.navigation.mouse.test"), ui.visuals().weak_text_color()),
+    };
+    let mut job = egui::text::LayoutJob::simple(text, egui::TextStyle::Small.resolve(ui.style()), color, whole.min(rect.width()));
+    job.halign = egui::Align::Center;
+    let galley = ui.painter().layout_job(job);
+    let (line, _) = ui.allocate_exact_size(vec2(rect.width(), galley.size().y), Sense::hover());
+    ui.painter().galley(pos2(line.center().x, line.top()), galley, color);
+    crate::kit::handles::publish(|| "prefs.navigation:mouse".into(), rect.union(line));
+    ui.data_mut(|d| d.insert_temp(id, test));
+    held
 }
 
 /// The gestures of the button picked in the drawing: a row each (the trigger, the modifiers as
