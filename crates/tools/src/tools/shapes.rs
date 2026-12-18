@@ -694,6 +694,10 @@ fn toggle(key: &'static str, label: String, tip: String, on: bool, saved: bool, 
     ToolOption { key, label, tip, value: OptionValue::Toggle(on), choices: Vec::new(), saved, icon: Some(icon), swatch: None }
 }
 
+/// The tools making a part, the « Dessiner » group's (docs/tools/draw-options.md): their part
+/// options, and in an open part the body's sign.
+pub const PART_TOOLS: &[ToolKind] = &[ToolKind::Cuboid, ToolKind::Cylinder, ToolKind::RegularPrism, ToolKind::Prism, ToolKind::Turn];
+
 /// The part creation tools a setting of one of them is shared with, after OpenCutList's
 /// `get_action_option_sync_actions` (Rectangle, Circle, Polygon): the offset and the centred
 /// height with the tools that have them, « Dessiner dans », « Pipette » and « Nommage des
@@ -701,10 +705,9 @@ fn toggle(key: &'static str, label: String, tip: String, on: bool, saved: bool, 
 /// the three of them (docs/tools/solid-tools.md); none for the others.
 pub fn synced_with(key: &str) -> &'static [ToolKind] {
     const DRAWN: &[ToolKind] = &[ToolKind::Cuboid, ToolKind::Cylinder, ToolKind::RegularPrism, ToolKind::Prism];
-    const ALL: &[ToolKind] = &[ToolKind::Cuboid, ToolKind::Cylinder, ToolKind::RegularPrism, ToolKind::Prism, ToolKind::Turn];
     match key {
         OFFSET | PULL_CENTERED => DRAWN,
-        DRAW_IN | PICK_MATERIAL | ASK_NAME => ALL,
+        DRAW_IN | PICK_MATERIAL | ASK_NAME => PART_TOOLS,
         super::boolean::KEEP_TARGETS | super::boolean::KEEP_TOOLS | super::boolean::DROP_UNUSED => super::boolean::SOLID_TOOLS,
         _ => &[],
     }

@@ -48,7 +48,7 @@ pub use rotate::RotateTool;
 pub use sample::SampleTool;
 pub use section::SectionTool;
 pub use select::SelectTool;
-pub use shapes::{CuboidTool, CylinderTool, PrismTool, RegularPrismTool, synced_with};
+pub use shapes::{CuboidTool, CylinderTool, PART_TOOLS, PrismTool, RegularPrismTool, synced_with};
 pub use slice::SliceTool;
 pub use stretch::StretchTool;
 pub use taper::{ANGLE_OPTION as TAPER_ANGLE_OPTION, TaperTool, option_default as taper_option_default};

@@ -2,7 +2,7 @@
 
 use skraft_i18n::t;
 use skraft_model::{Scope, Sign};
-use skraft_tools::{Editor, Key, OptionValue, ToolKind, ToolOption};
+use skraft_tools::{Editor, Key, OptionValue, PART_TOOLS, ToolKind, ToolOption};
 
 use crate::commands::Action;
 use crate::kit::style::Tip;
@@ -53,8 +53,7 @@ fn deep_scope(editor: &Editor) -> bool {
 
 /// The open part's « Solide », while a shape is drawn in it (docs/model/bodies.md).
 fn shows_body_sign(editor: &Editor) -> bool {
-    editor.open_part().is_some()
-        && matches!(editor.tool_kind(), ToolKind::Cuboid | ToolKind::Cylinder | ToolKind::RegularPrism | ToolKind::Prism | ToolKind::Turn)
+    editor.open_part().is_some() && PART_TOOLS.contains(&editor.tool_kind())
 }
 
 /// A group's name before its buttons, after a separator but for the first of its card: grey, a
