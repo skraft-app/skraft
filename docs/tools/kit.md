@@ -57,9 +57,9 @@ Prism's fillet grips, until they were shared).
 - **Done again** (`again.rs`, `Made`, `keep_made`, `made_again`): a tool's operation done again
   with a value typed after it — its last step kept as it ended, the value played through the
   tool's own steps, its `Apply` turned into the `Replace` of what it applied, or its `Revert`
-  when back where it started; the shapes, Stretch, Profile, Measure and the section plane — the
-  last three through `Replays` and `typed_again` (their step put back, the value played through
-  their own `input`)
+  when back where it started; the shapes, Stretch, Profile, Measure, the section plane, Slice
+  and Trim — the last five through `Replays` and `typed_again` (their step put back, the value
+  played through their own `input`, or `Replays::play` when the step needs more to end)
   ([The previous tool](interaction.md#the-previous-tool)).
 - **`Carried`** (`carried.rs`): what Move and Rotate carry — taken from their picker, its parts
   and guides at any depth too; not inferred on while it moves unless copying; then moved, the
@@ -73,9 +73,10 @@ Prism's fillet grips, until they were shared).
   parts by a plane share, after OpenCutList's `SmartReshapeSliceActionHandler` — the reference
   plane, a plane at a distance, the arrows, the generator open read again, the rest state, and
   their drawings (`draw_planes`, `draw_points`, `draw_reference`; a preview's first steps,
-  `preview_reference`), a cut committed or the tool started again (`committed`, `restarted`:
+  `preview_reference`), a cut committed or the tool started again (`committed`, `start_again`:
   in the generator open, pending and at rest; else applied, the tool afresh, keeping what it
-  keeps, `fresh`), and the `Tool` methods they answer alike (`cut_tool!`). « Trancher » and
+  keeps, `fresh`), the parts cut kept with the step a value typed after it plays again
+  (`CutPlane::kept`), and the `Tool` methods they answer alike (`cut_tool!`). « Trancher » and
   « Rogner »; each keeps its steps past the plane, its texts and what it makes
   ([Slice](slice.md), [Trim](trim.md)).
 

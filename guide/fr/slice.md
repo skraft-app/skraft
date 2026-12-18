@@ -65,6 +65,10 @@ plus la source. Retirer un de ses plans, puis le remettre, refait une tranche »
   référence.
 - **Des espacements** (« Espacements ») : `600;` donne au premier morceau 600, `;300` au
   dernier 300, `600;;300` les deux ; les autres se partagent le reste.
+- **Juste après la tranche** : une autre valeur la refait à sa place, sur les mêmes pièces et
+  depuis la même référence, en une seule étape à annuler. Par exemple, après `/4`, taper `/5` :
+  la planche est coupée en cinq au lieu de quatre. Une distance après une répartition ne met
+  qu'un plan, et `5x` après une distance répartit. La tranche suivante reprend ces valeurs.
 
 ## Les options
 

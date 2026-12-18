@@ -9,11 +9,12 @@
 //!   part crossed stays itself, shortened (a generator making one part makes it in the part,
 //!   docs/model/generators.md); those left wholly on the other side are erased.
 
-use glam::DVec2;
+use glam::{DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_kernel::Bound;
 use skraft_model::{EntityPath, Operation, Slice, frame_across};
 
+use super::kit::again::{Made, Replays, keep_made, typed_again};
 use super::kit::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, cut_tool, opened, rest_planes, rest_reference};
 use super::kit::generator::TakenPart;
 use super::{Command, Cursor, Cx, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
@@ -28,6 +29,9 @@ pub struct TrimTool {
     side: Option<Side>,
     /// The last trim's distance, which Shift takes again (OCL's `@@last_cut_distance`).
     last_cut: f64,
+    /// The trim done: this tool is then the previous one, taking the distance typed after it
+    /// (docs/tools/interaction.md#the-previous-tool), from the tool as it was then.
+    done: Option<Made<Box<TrimTool>>>,
 }
 
 /// The side of its plane a trim keeps: along the plane's normal (past the plane), or against it.
@@ -144,7 +148,9 @@ impl TrimTool {
         if matches!(op, Operation::SetGenerator { .. }) {
             self.siding = false;
         }
-        self.committed(op)
+        let step = Box::new(TrimTool { plane: self.plane.kept(cx), ..self.clone() });
+        let out = self.committed(op);
+        keep_made(out, Some(step), &mut self.done)
     }
 
     /// The plane placed: on to the side, one always chosen — at first the one towards the
@@ -202,6 +208,33 @@ impl CutTool for TrimTool {
     }
 }
 
+/// A distance typed after the trim (docs/tools/interaction.md#the-previous-tool): the plane
+/// placed again from the same parts and reference, the same side kept, in its place.
+impl Replays for TrimTool {
+    type Step = Box<TrimTool>;
+    fn made(&mut self) -> &mut Option<Made<Box<TrimTool>>> {
+        &mut self.done
+    }
+    fn resume(&mut self, step: &Box<TrimTool>) {
+        *self = (**step).clone();
+    }
+    fn settle(&mut self) {
+        let done = self.done.take();
+        *self = self.fresh();
+        self.done = done;
+    }
+    /// The side kept as chosen then: the trim at once.
+    fn play(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        match input {
+            ToolInput::Value(VcbValue::Lengths(l)) => {
+                self.plane.distance = l[0];
+                self.commit(cx)
+            }
+            _ => Vec::new(),
+        }
+    }
+}
+
 impl Tool for TrimTool {
     fn kind(&self) -> ToolKind {
         ToolKind::Trim
@@ -212,6 +245,9 @@ impl Tool for TrimTool {
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
+        }
         if let Some(out) = self.input_start(input, cx) {
             return out;
         }
@@ -306,6 +342,9 @@ impl Tool for TrimTool {
     }
 
     fn status(&self) -> String {
+        if self.done.is_some() {
+            return t!("tool.trim.hint.again");
+        }
         if let Some(s) = self.plane.status(t!("tool.trim.hint.pick"), t!("tool.trim.hint.reference")) {
             return s;
         }
@@ -319,11 +358,24 @@ impl Tool for TrimTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
-        (self.placing() || self.plane.stage == Stage::Rest)
-            .then(|| Vcb::new(t!("tool.cut_plane.vcb.distance"), VcbKind::Lengths(vec![self.plane.distance])))
+        // Done: the distance it trimmed at.
+        let distance = |d: f64| Vcb::new(t!("tool.cut_plane.vcb.distance"), VcbKind::Lengths(vec![d]));
+        if let Some(m) = &self.done {
+            return Some(distance(m.step.plane.distance));
+        }
+        (self.placing() || self.plane.stage == Stage::Rest).then(|| distance(self.plane.distance))
     }
 
     cut_tool!();
+
+    fn restarted(&self) -> Box<dyn Tool> {
+        Box::new(self.fresh())
+    }
+
+    /// The plane of the trim done, where it went.
+    fn working_at(&self, _cx: &Cx<'_>) -> Option<DVec3> {
+        self.done.as_ref()?.step.plane.plane_point()
+    }
 
     fn steps(&self) -> Option<Steps> {
         // OCL's: the parts, the reference, the plane, the side. In the generator open: no pick,
@@ -364,7 +416,7 @@ impl Tool for TrimTool {
     }
 
     fn reset(&mut self) {
-        self.restarted();
+        self.start_again();
     }
 }
 

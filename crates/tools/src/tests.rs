@@ -10732,6 +10732,74 @@ fn slice_spacings_pin_the_first_piece() {
 }
 
 #[test]
+fn a_value_typed_after_a_slice_slices_again() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Slice);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("300".into()));
+    while e.busy() || e.meshing() {
+        e.poll();
+    }
+    assert!(near_all(&sliced_lengths(&e).1, &[300.0, 700.0]), "{:?}", sliced_lengths(&e).1);
+    assert_eq!(e.previous_tool(), Some(ToolKind::Slice));
+    assert!(e.status().contains("refaire la tranche"), "{}", e.status());
+    // Another distance: from the same part and reference, in its place.
+    e.input(ToolInput::Vcb("400".into()));
+    while e.busy() || e.meshing() {
+        e.poll();
+    }
+    assert!(near_all(&sliced_lengths(&e).1, &[400.0, 600.0]), "{:?} {}", sliced_lengths(&e).1, e.status());
+    assert_eq!(e.document().generators().len(), 1);
+    // Pieces: spread at once; then a distance again: one plane.
+    e.input(ToolInput::Vcb("/4".into()));
+    while e.busy() || e.meshing() {
+        e.poll();
+    }
+    assert!(near_all(&sliced_lengths(&e).1, &[250.0; 4]), "{:?} {}", sliced_lengths(&e).1, e.status());
+    e.input(ToolInput::Vcb("500".into()));
+    while e.busy() || e.meshing() {
+        e.poll();
+    }
+    assert!(near_all(&sliced_lengths(&e).1, &[500.0, 500.0]), "{:?} {}", sliced_lengths(&e).1, e.status());
+    // One step to undo: the part whole.
+    e.undo();
+    while e.busy() || e.meshing() {
+        e.poll();
+    }
+    assert!(e.document().generators().is_empty());
+}
+
+#[test]
+fn a_distance_typed_after_a_trim_trims_again_on_the_same_side() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");
+    e.set_tool(ToolKind::Trim);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 100.0, 20.0)) });
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Vcb("250".into()));
+    click(&mut e, DVec3::new(800.0, 100.0, 20.0));
+    while e.busy() || e.meshing() {
+        e.poll();
+    }
+    assert!(near_all(&sliced_lengths(&e).1, &[750.0]), "{:?}", sliced_lengths(&e).1);
+    assert_eq!(e.previous_tool(), Some(ToolKind::Trim));
+    assert_eq!(e.vcb().map(|v| v.1), Some("250".into()));
+    e.input(ToolInput::Vcb("400".into()));
+    while e.busy() || e.meshing() {
+        e.poll();
+    }
+    assert!(near_all(&sliced_lengths(&e).1, &[600.0]), "{:?} {}", sliced_lengths(&e).1, e.status());
+    assert_eq!(e.document().generators().len(), 1);
+    e.undo();
+    while e.busy() || e.meshing() {
+        e.poll();
+    }
+    assert!(e.document().generators().is_empty());
+}
+
+#[test]
 fn cut_keeps_the_side_clicked() {
     let mut e = top_editor(Document::new());
     draw_box(&mut e, DVec3::ZERO, DVec3::new(1000.0, 200.0, 0.0), "20");

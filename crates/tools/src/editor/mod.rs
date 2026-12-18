@@ -1113,8 +1113,12 @@ impl Editor {
     /// What `tool` sees (its settings among it, the line it infers on): the active tool's, also
     /// while it is taken out for a call.
     fn cx_for(&self, tool: &dyn Tool) -> Cx<'_> {
+        self.cx_on(tool, self.history.document())
+    }
+
+    /// [`Editor::cx_for`] on the document `doc` (the previous tool's, before its step).
+    fn cx_on<'a>(&'a self, tool: &dyn Tool, doc: &'a Document) -> Cx<'a> {
         let kind = tool.kind();
-        let doc = self.history.document();
         Cx {
             now: self.now,
             doc,

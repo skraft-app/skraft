@@ -54,8 +54,10 @@ typed next goes to it, to do its operation again with the new value.
   there (Cuboid's distances from a corner do), goes to the previous tool first, when its
   `Tool::vcb` reads it: it does its operation again in place of the last one
   (`Command::Replace`, one undo step, followed as `Command::Apply` is: `Editor::after_for`).
-  The replacing operation is computed on the state before the last step
-  (`History::previous`), the document shown unchanged until it lands, when it takes the last
+  The value is played on the document before the step it replaces (its parts as they were
+  then; the one shown once a value back where it started undid it), and the replacing
+  operation computed on that state (`History::previous`), the document shown unchanged until
+  it lands, when it takes the last
   step's place (`History::replace_last`): nothing goes back on screen meanwhile, and nothing is
   to restore if it fails. While the kernel computes it, an arc turns where the previous tool
   says it works (`Tool::working_at`, `Drawer::turning_arc`, Panneauter's). The value it started
@@ -63,12 +65,14 @@ typed next goes to it, to do its operation again with the new value.
   after that applies it again from there. The measurements box shows its value and the status
   bar adds its hint (`Editor::previous_status`).
   What it does not read (`5x`, a shape's offset) goes on to the active tool and its options; read
-  by none, the previous tool's refusal is said.
+  by none, the previous tool's refusal is said. Once played, the active tool — its kind, at its
+  first step — is started again from the previous one, taking what it keeps from the value
+  typed now.
 - **Let go** when the active tool starts a gesture (`Tool::under_way`: its `busy` but for what
   is only aimed at, as Stretch's part clicked), on Esc (which does the rest of its work too), on an
   undo or a redo, when a tool is chosen, and when the selection or the history's revision is no
-  longer the one it left — noted once its operation is computed (`settle_previous`), compared at
-  each value typed. A name given in the creation's own step (the naming dialog) follows it
+  longer the one it left — noted once its operation is computed (`settle_previous`) and all
+  the commands of a value played have run, compared at each value typed. A name given in the creation's own step (the naming dialog) follows it
   (`follow_previous`); one given by the toast's button is a step of its own, which lets it go.
 - **Built for** Move (another distance, along the same direction) and Rotate (another angle, in
   the sense the cursor turned): both keep a `MotionDone`; copied, `5x` and `/5` make it an array
@@ -93,6 +97,10 @@ typed next goes to it, to do its operation again with the new value.
   same curve or point, on the side or along the direction the cursor gave then (a line through
   two points clicked, taking none, leaves no previous tool); another depth places the section
   plane again from the same face.
+- **And Slice, Trim**: Slice takes again any value of its plane step (a distance, `5x`, `/5`,
+  spacings: one plane becomes planes spread, and back), Trim another distance on the same
+  side, both from the parts and reference they cut (`CutPlane::kept`, the selection let go
+  once they cut); the turning arc on their plane.
 - The other tools follow, one family at a time.
 
 Decision record: [The previous tool](../decisions/0090-the-previous-tool-takes-what-is-typed-after.md)

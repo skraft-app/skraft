@@ -1,6 +1,6 @@
 # A tool done is kept as the previous tool, which takes what is typed after it
 
-- Status: accepted (2026-12-18; built for Move and Rotate; amended 2026-12-18: the drawing tools, Stretch, Profile, Measure and the section plane)
+- Status: accepted (2026-12-18; built for Move and Rotate; amended 2026-12-18: the drawing tools, Stretch, Profile, Measure and the section plane, Slice and Trim)
 - Design: [The previous tool](../tools/interaction.md#the-previous-tool)
 
 ## Context
@@ -104,6 +104,23 @@ something, on Esc, or on a reset.
   leaves no previous tool.
 - **The section plane** keeps its placing: another depth places it again from the same face.
 - Neither computes in the kernel: the result shows at once, no arc turning.
+
+## Amendment: Slice and Trim, the value played where the step started (2026-12-18)
+
+- **Slice** takes again any value its plane step takes — a distance, `5x`, `/5`, spacings —,
+  from the same parts and reference: a single plane can become planes spread, and back.
+  **Trim** takes another distance, the side kept as chosen, not asked again. Their step keeps
+  the parts they cut (`CutPlane::kept`): the selection is let go once they cut.
+- **Played on the document before the step it replaces** (`History::previous`), not the one
+  shown: what a tool reads of the document is then where its operation started (a part sliced
+  is a module after). The step undone by a value back where it started (`Command::Revert`),
+  the document shown is that one.
+- **The tool after it takes the value too**: once a value typed is played, the active tool, of
+  the same kind and at its first step, is started again from the previous one
+  (`Tool::restarted`) — Slice's planes spread, Trim's last distance for Shift, Stretch's
+  measures are the new ones.
+- **What it leaves is noted once all its commands ran**: a part made, selected as it lands,
+  then the selection let go, no longer lets the previous tool go.
 
 ## Alternatives considered
 
