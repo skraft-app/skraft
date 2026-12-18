@@ -74,6 +74,7 @@ impl SkraftApp {
             crate::kit::style::app_window_closed(ctx, prefs_window_id());
         }
         self.prefs_window = open.then_some(tab);
+        self.prefs_last_tab = Some(tab);
     }
 
     /// The General tab; on the desktop, its last rows the control channel's: its switch,

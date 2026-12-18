@@ -94,6 +94,8 @@ pub struct SkraftApp {
     /// The preferences as last stored: they are written again when they differ.
     stored_prefs: Preferences,
     prefs_window: Option<PrefsTab>,
+    /// The Preferences' tab shown last: they open again on it (this session only).
+    prefs_last_tab: Option<PrefsTab>,
     about_open: bool,
     /// The check for a new version (docs/ui/updates.md).
     #[cfg(not(target_arch = "wasm32"))]
@@ -400,6 +402,7 @@ impl SkraftApp {
             stored_prefs: prefs.clone(),
             prefs,
             prefs_window: None,
+            prefs_last_tab: None,
             about_open: false,
             #[cfg(not(target_arch = "wasm32"))]
             updates: crate::dialogs::update::Updates::new(&cc.egui_ctx),
