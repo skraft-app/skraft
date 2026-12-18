@@ -17,7 +17,7 @@ use skraft_model::{EntityPath, GeneratorKind, Operation, Slice};
 
 use crate::draw::{Brush, Drawer, Ends, Pen};
 use crate::tools::kit::face::{Face, plane_at};
-use crate::tools::kit::generator::{TakenPart, picked};
+use crate::tools::kit::generator::{TakenPart, picked, picked_paths, taken_parts};
 use crate::tools::kit::handle::{Axes, Target, dotted_box, draw_measure};
 use crate::tools::kit::pick::Picker;
 use crate::tools::{Command, Cursor, Cx, Key, OptionChoice, OptionValue, Preview, Tool, ToolInput, ToolOption, axis_ink};
@@ -129,6 +129,9 @@ pub(in crate::tools) struct CutPlane {
     /// Started in a generator open: read from the editor ([`Cx::generator_edit`]), never kept
     /// here — an option changed leaves it open.
     pub editing: bool,
+    /// The parts it cut, kept with its step for a value typed after it: the selection taken is
+    /// let go once it cuts (docs/tools/interaction.md#the-previous-tool).
+    pub kept: Option<Vec<EntityPath>>,
 }
 
 impl Default for CutPlane {
@@ -149,6 +152,7 @@ impl Default for CutPlane {
             aimed: false,
             by_points: false,
             editing: false,
+            kept: None,
         }
     }
 }
@@ -165,7 +169,7 @@ pub(in crate::tools) fn by_points(cx: &Cx<'_>) -> bool {
 impl CutPlane {
     /// Still picking the parts (none taken, or not aimed at yet), out of a generator open.
     pub fn picking(&self, cx: &Cx<'_>) -> bool {
-        crate::tools::kit::generator::picking(&self.picker, cx)
+        self.kept.is_none() && crate::tools::kit::generator::picking(&self.picker, cx)
     }
 
     /// An input while picking: to the picker.
@@ -197,7 +201,16 @@ impl CutPlane {
 
     /// The parts the tool cuts: those the selection holds, at any depth.
     pub fn parts(&self, cx: &Cx<'_>) -> Vec<TakenPart> {
-        picked(&self.picker, cx)
+        match &self.kept {
+            Some(paths) => taken_parts(cx, paths.clone()),
+            None => picked(&self.picker, cx),
+        }
+    }
+
+    /// This plane as it cuts now, its parts kept: the step a value typed after it plays again.
+    pub fn kept(&self, cx: &Cx<'_>) -> CutPlane {
+        let kept = self.kept.clone().unwrap_or_else(|| picked_paths(&self.picker, cx));
+        CutPlane { kept: Some(kept), ..self.clone() }
     }
 
     /// The selection's box in the axes chosen (the arrows' ends).
@@ -633,7 +646,7 @@ pub(in crate::tools) trait CutTool: Tool {
 
     /// Reset: the tool started again ([`CutTool::fresh`]); in the generator open, still editing
     /// it, at rest.
-    fn restarted(&mut self)
+    fn start_again(&mut self)
     where
         Self: Sized,
     {

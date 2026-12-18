@@ -2273,6 +2273,7 @@ tool:
       # The generator open (decision 0078), at rest.
       rest: "Cliquer le plan pour le déplacer, ou une face de la pièce pour une autre référence · taper une distance, 5x, /5 ou des espacements · Maj + / − : un plan de plus ou de moins · ←↑→ : depuis le bout le long d'un axe · cliquer hors de la pièce ou Échap pour sortir"
       distribute: "Cliquer pour trancher les pièces en %{count} morceaux, ou taper des espacements · Maj + / − : un plan de plus ou de moins"
+      again: "Taper une autre distance, 5x, /5 ou des espacements (600%{list}) pour refaire la tranche"
     step:
       pick: "Sélectionner les pièces à trancher"
     vcb:
@@ -2295,6 +2296,7 @@ tool:
       plane: "Cliquer pour placer le plan de coupe, ou taper une distance · Maj : reprendre la dernière mesure · ←↑→ : changer d'axe, ↓ : revenir au plan choisi · %{alt_key} : cette pièce ou toutes"
       side: "Cliquer du côté de la partie à conserver"
       rest: "Cliquer le plan pour le déplacer, ou une face de la pièce pour une autre référence · taper une distance · ←↑→ : depuis le bout le long d'un axe · cliquer hors de la pièce ou Échap pour sortir"
+      again: "Taper une autre distance pour refaire la coupe, du même côté"
     step:
       pick: "Sélectionner les pièces à rogner"
       side: "Choisir le côté à conserver"

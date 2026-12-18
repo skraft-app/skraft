@@ -152,6 +152,11 @@ fn parts_under(cx: &Cx<'_>, module: Id, at: &[Id], out: &mut Vec<EntityPath>) {
 /// part made it was opened on: what the tools reshaping parts take (« Trancher », « Rogner »,
 /// « Panneauter »).
 pub(in crate::tools) fn picked(picker: &Picker, cx: &Cx<'_>) -> Vec<TakenPart> {
+    taken_parts(cx, picked_paths(picker, cx))
+}
+
+/// The paths of the parts `picker` holds ([`picked`]).
+pub(in crate::tools) fn picked_paths(picker: &Picker, cx: &Cx<'_>) -> Vec<EntityPath> {
     let mut paths = Vec::new();
     // The generator open: the part made it was opened on, its source standing there.
     if let Some(e) = cx.generator_edit {
@@ -180,6 +185,11 @@ pub(in crate::tools) fn picked(picker: &Picker, cx: &Cx<'_>) -> Vec<TakenPart> {
             }
         }
     }
+    paths
+}
+
+/// The parts at `paths`, as they stand in `cx`'s document.
+pub(in crate::tools) fn taken_parts(cx: &Cx<'_>, paths: Vec<EntityPath>) -> Vec<TakenPart> {
     paths
         .into_iter()
         .filter_map(|path| {

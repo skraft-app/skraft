@@ -28,6 +28,13 @@ as [« Trancher »](slice.md#the-steps) has them —; then the side kept.
   modules made their own first, or all of them, by « Portée ». A click trims. Esc goes back to
   the plane.
 
+## Trimming again
+
+Right after it trims, the tool is the previous tool ([The previous
+tool](interaction.md#the-previous-tool)): another distance typed trims again in its place,
+from the parts and reference it trimmed, on the side kept (`TrimTool::done`; `Replays::play`
+trims at once, the side not asked again). Shift then takes that distance.
+
 ## What it makes
 
 `Operation::Generate`, one `Slice { frame, cuts: [At(d)], dropped: [k], reuse: false }` per

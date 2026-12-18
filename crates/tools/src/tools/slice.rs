@@ -20,6 +20,7 @@ use skraft_i18n::t;
 use skraft_kernel::Bound;
 use skraft_model::{GeneratorKind, Operation, Slice, frame_across};
 
+use super::kit::again::{Made, Replays, keep_made, typed_again};
 use super::kit::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, cut_tool, opened, rest_planes, rest_reference};
 use super::kit::generator::TakenPart;
 use super::kit::handle::count_step;
@@ -68,6 +69,9 @@ pub struct SliceTool {
     /// The planes spread (none: one plane at the cursor) and the spacings typed.
     number: u32,
     spacings: Vec<Option<f64>>,
+    /// The slicing done: this tool is then the previous one, taking the value typed after it
+    /// (docs/tools/interaction.md#the-previous-tool), from the tool as it was then.
+    done: Option<Made<Box<SliceTool>>>,
 }
 
 impl SliceTool {
@@ -160,7 +164,11 @@ impl SliceTool {
     /// Slices now: the tool starts again, the planes spread kept for the next (OCL's).
     fn commit(&mut self, cx: &Cx<'_>) -> Vec<Command> {
         match self.operation(cx) {
-            Ok(Some(op)) => self.committed(op),
+            Ok(Some(op)) => {
+                let step = Box::new(SliceTool { plane: self.plane.kept(cx), ..self.clone() });
+                let out = self.committed(op);
+                keep_made(out, Some(step), &mut self.done)
+            }
             Ok(None) => vec![super::refuse(t!("tool.cut_plane.say.nothing"))],
             Err(say) => vec![super::refuse(say)],
         }
@@ -286,6 +294,33 @@ impl CutTool for SliceTool {
     }
 }
 
+/// A value typed after the slicing (docs/tools/interaction.md#the-previous-tool): the planes
+/// placed again from the same parts and reference — a distance, or planes spread (`5x`, `/5`,
+/// spacings), whichever was done —, in its place.
+impl Replays for SliceTool {
+    type Step = Box<SliceTool>;
+    fn made(&mut self) -> &mut Option<Made<Box<SliceTool>>> {
+        &mut self.done
+    }
+    fn resume(&mut self, step: &Box<SliceTool>) {
+        *self = (**step).clone();
+    }
+    fn settle(&mut self) {
+        let done = self.done.take();
+        *self = self.fresh();
+        self.done = done;
+    }
+    fn play(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        // A distance after planes spread: one plane.
+        if let ToolInput::Value(VcbValue::Lengths(_)) = input {
+            (self.number, self.spacings) = (0, Vec::new());
+        }
+        let out = self.input(input, cx);
+        // Planes spread are ended by a click: at once.
+        if out.is_empty() && self.distributing() { self.commit(cx) } else { out }
+    }
+}
+
 impl Tool for SliceTool {
     fn kind(&self) -> ToolKind {
         ToolKind::Slice
@@ -296,6 +331,9 @@ impl Tool for SliceTool {
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
+        }
         if let Some(out) = self.input_start(input, cx) {
             return out;
         }
@@ -353,6 +391,9 @@ impl Tool for SliceTool {
     }
 
     fn status(&self) -> String {
+        if self.done.is_some() {
+            return t!("tool.slice.hint.again", list = super::list_separator());
+        }
         if let Some(s) = self.plane.status(t!("tool.slice.hint.pick"), t!("tool.slice.hint.reference")) {
             return s;
         }
@@ -366,6 +407,16 @@ impl Tool for SliceTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
+        // Done: its distance, or the planes spread (a distance taken too: one plane then).
+        if let Some(step) = self.done.as_ref().map(|m| &m.step) {
+            let vcb = if step.number == 0 {
+                Vcb::new(t!("tool.cut_plane.vcb.distance"), VcbKind::Lengths(vec![step.plane.distance]))
+            } else {
+                // Nothing shown: a distance read as typed.
+                Vcb::new(t!("tool.slice.vcb.spacings"), VcbKind::Lengths(vec![0.0])).optional(1)
+            };
+            return Some(vcb.counts(1).spacings());
+        }
         let distance = || Vcb::new(t!("tool.cut_plane.vcb.distance"), VcbKind::Lengths(vec![self.plane.distance])).counts(1).spacings();
         let spacings = || Vcb::new(t!("tool.slice.vcb.spacings"), VcbKind::Count).counts(1).spacings();
         match self.plane.stage {
@@ -378,6 +429,16 @@ impl Tool for SliceTool {
     }
 
     cut_tool!();
+
+    fn restarted(&self) -> Box<dyn Tool> {
+        Box::new(self.fresh())
+    }
+
+    /// The plane of the slicing done, where it went (its reference, planes spread).
+    fn working_at(&self, _cx: &Cx<'_>) -> Option<DVec3> {
+        let step = &self.done.as_ref()?.step;
+        if step.number == 0 { step.plane.plane_point() } else { step.plane.reference.as_ref().map(|r| r.point) }
+    }
 
     fn takes_counts(&self) -> bool {
         matches!(self.plane.stage, Stage::Plane | Stage::Rest)
@@ -445,7 +506,7 @@ impl Tool for SliceTool {
     }
 
     fn reset(&mut self) {
-        self.restarted();
+        self.start_again();
     }
 }
 

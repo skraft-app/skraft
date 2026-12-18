@@ -2083,6 +2083,7 @@ tool:
       slice: "Click to slice the parts, or type a distance · 5x: 5 planes, /5: 5 pieces, 600%{list}: spacings · Shift + / −: one plane more or fewer · ←↑→: change axis, ↓: back to the plane chosen · %{alt_key}: this part or all"
       rest: "Click the plane to move it, or a face of the part for another reference · type a distance, 5x, /5 or spacings · Shift + / −: one plane more or fewer · ←↑→: from the end along an axis · click off the part or Esc to leave"
       distribute: "Click to slice the parts in %{count} pieces, or type spacings · Shift + / −: one plane more or fewer"
+      again: "Type another distance, 5x, /5 or spacings (600%{list}) to slice again"
     step:
       pick: "Select the parts to slice"
     vcb:
@@ -2105,6 +2106,7 @@ tool:
       plane: "Click to place the cutting plane, or type a distance · Shift: the last measure again · ←↑→: change axis, ↓: back to the plane chosen · %{alt_key}: this part or all"
       side: "Click the side of the part to keep"
       rest: "Click the plane to move it, or a face of the part for another reference · type a distance · ←↑→: from the end along an axis · click off the part or Esc to leave"
+      again: "Type another distance to trim again, on the same side"
     step:
       pick: "Select the parts to trim"
       side: "Choose the side to keep"

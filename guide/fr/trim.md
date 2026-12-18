@@ -49,6 +49,8 @@ indépendante de sa source.
 ([Taper des valeurs](values.md))
 
 - **La distance** (« Distance ») : `250`, la distance du plan à la face de référence.
+- **Juste après la coupe** : une autre distance, `400`, la refait à sa place, du même côté,
+  sans redemander le côté, en une seule étape à annuler. Maj reprend ensuite cette distance.
 
 ## Les options
 

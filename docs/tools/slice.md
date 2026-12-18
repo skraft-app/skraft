@@ -55,6 +55,15 @@ the part's extent plus an offset —, so a top stretched keeps equal slats; over
 the planes where they are. The measure then runs the whole selection, a dot at its ends and at
 each plane.
 
+## Slicing again
+
+Right after it slices, the tool is the previous tool ([The previous
+tool](interaction.md#the-previous-tool)): another value typed — a distance, `5x`, `/5`,
+spacings — slices again in its place, from the parts and reference it sliced
+(`SliceTool::done`, the tool as it was, its parts kept: `CutPlane::kept`); a distance after
+planes spread makes one plane, planes spread are sliced at once (`Replays::play`). The next
+slicing keeps what was typed last.
+
 ## What it makes
 
 `Operation::Generate`, one `Slice { frame, cuts, dropped, reuse }` per part crossed, in the part's
