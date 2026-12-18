@@ -69,10 +69,8 @@ const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 /// A dot's chords.
 const DISC_SEGMENTS: usize = 32;
 /// The ring turning round a dot whose panel the kernel computes: its radius (a share of the
-/// dot's), its turns a second, its chords.
+/// dot's).
 const SPIN_RADIUS: f64 = 1.4;
-const SPIN_TURNS: f64 = 1.5;
-const SPIN_SEGMENTS: usize = 12;
 
 /// The part lined, as the tool reads it.
 #[derive(Clone)]
@@ -950,15 +948,7 @@ impl PanelingTool {
             }
             // Its panel computed still: a third of a ring turning round it.
             if pending.contains(&f) {
-                let n = s.normals[f];
-                let u = n.any_orthonormal_vector();
-                let v = n.cross(u);
-                let start = cx.now * SPIN_TURNS * std::f64::consts::TAU;
-                let at = |a: f64| *d + (u * a.cos() + v * a.sin()) * radius * SPIN_RADIUS;
-                let arc: Vec<DVec3> =
-                    (0..=SPIN_SEGMENTS).map(|k| at(start + std::f64::consts::TAU / 3.0 * k as f64 / SPIN_SEGMENTS as f64)).collect();
-                draw.pen(Pen::new(MAGENTA).width(3.0).over());
-                draw.segments(arc.windows(2).map(|w| (w[0], w[1])));
+                draw.pen(Pen::new(MAGENTA).width(3.0).over()).turning_arc(*d, s.normals[f], radius * SPIN_RADIUS, cx.now);
             }
         }
         p

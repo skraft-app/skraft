@@ -46,7 +46,8 @@ Strokes: `line` (and `line_phased`), `edge` (arrow heads at either end, `Ends`: 
 turn to come), boxes (`box_`, `box_styled`, `oriented_box`, `oriented_boxes`: corners option, px,
 clamped to half the edge; `shell_on_top`), `arrow`, `chevron`, `axes`, `guide` (a guide shape's
 strokes, each stipple at its phase). Fills: `fill_polygon`, `fill_triangles` (free triangles,
-Kuix's `Mesh`), `fill_rectangle`, `fill_disc`, `fill_box`, `fill_arrow`. Points and texts:
+Kuix's `Mesh`), `fill_rectangle`, `fill_disc`, `fill_box`, `fill_arrow`; `turning_arc`, a third
+of a ring turning with the time (what the kernel computes still). Points and texts:
 `grip`, `mark`, `length` (not written under 1 µm, nor under 30 px on screen unless its value is
 being typed),
 `length_always` (written however short on screen), `label` (any text along a segment, the
