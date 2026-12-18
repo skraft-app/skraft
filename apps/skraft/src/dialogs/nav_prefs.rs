@@ -223,7 +223,8 @@ fn mouse_drawing(ui: &mut egui::Ui, style: &NavStyle, picked: &mut Button, mac: 
 
     // Hover and clicks: on the parts, and on the gestures' blocks (laid out below).
     let mut hovered = None;
-    for b in Button::ALL {
+    // The wheel last: it lies over the right button, the last area sensed being the one hovered.
+    for b in [Button::Right, Button::Forward, Button::Back, Button::Middle] {
         let r = ui.interact(part(b).expand(2.0), ui.scope_id().with(("nav_part", b)), Sense::click());
         if r.hovered() {
             hovered = Some(b);
