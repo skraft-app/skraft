@@ -1,0 +1,15 @@
+{
+  "summary": "The Preferences' Navigation tab: a mouse's side button pressed over the drawing picks it and says it was received (guide/fr/view.md).",
+  "steps": [
+    { "call": "app.run", "params": { "id": "app.preferences" }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "call": "ui.click", "params": { "where": { "handle": "prefs.tab:navigation" } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "note": "Button 4 pressed over the drawing, as the user's mouse would: picked, its tab shown, « Reçu : Bouton 4. » under the drawing.",
+      "call": "ui.click", "params": { "where": { "handle": "prefs.navigation:mouse" }, "button": "back" }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "view-12-mouse-test", "around": ["prefs.navigation:mouse"] },
+    { "note": "Esc closes the Preferences, for the next scenario.",
+      "call": "ui.key", "params": { "key": "Escape" }, "window": true }
+  ]
+}
