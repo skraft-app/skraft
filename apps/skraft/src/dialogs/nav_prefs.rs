@@ -187,6 +187,7 @@ fn mouse_drawing(ui: &mut egui::Ui, style: &NavStyle, picked: &mut Button, mac: 
     let (left_width, right_width) = (column_width(&left_blocks), column_width(&right_blocks));
     let whole = left_width + 2.0 * LEAD + MOUSE.x + right_width;
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width().max(whole), height), Sense::hover());
+    let held = received_over(ui, rect, picked);
     let painter = ui.painter_at(rect.expand(2.0));
     let x0 = rect.left() + ((rect.width() - whole) / 2.0).max(0.0);
 
@@ -260,7 +261,9 @@ fn mouse_drawing(ui: &mut egui::Ui, style: &NavStyle, picked: &mut Button, mac: 
         ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
     }
     let fill = |b: Button| {
-        if *picked == b {
+        if held == Some(b) {
+            Some(accent_ink)
+        } else if *picked == b {
             Some(accent)
         } else if hovered == Some(b) {
             Some(hover_fill)
@@ -334,6 +337,58 @@ fn mouse_drawing(ui: &mut egui::Ui, style: &NavStyle, picked: &mut Button, mac: 
             painter.text(pos2(x, title_y + LINE_HEIGHT * (k + 1) as f32), align, text, font.clone(), color);
         }
     }
+}
+
+/// What the mouse drawing received last, the pointer over it (docs/ui/navigation-styles.md#interface):
+/// a button of the style's, or a key — a mouse's driver may send a shortcut instead of a
+/// button.
+#[derive(Clone, Debug)]
+enum Received {
+    Button(Button),
+    Key(String),
+}
+
+/// The real mouse's buttons pressed over the drawing (`rect`): the one pressed is picked, and
+/// held down it is lit (returned). A key pressed there is told, a driver maybe sending it in
+/// place of a button. Under the drawing, what came last since it is shown (the tab or the
+/// window opened again starts over), or how to test.
+fn received_over(ui: &mut egui::Ui, rect: Rect, picked: &mut Button) -> Option<Button> {
+    let id = egui::Id::unique("nav_received");
+    let pass = ui.ctx().cumulative_pass_nr();
+    let shown_id = id.with("shown_at_pass");
+    let shown_before = ui.data(|d| d.get_temp::<u64>(shown_id)).is_some_and(|last| last + 1 == pass);
+    ui.data_mut(|d| d.insert_temp(shown_id, pass));
+    let mut received = if shown_before { ui.data(|d| d.get_temp::<Option<Received>>(id)).flatten() } else { None };
+    let over = ui.rect_contains_pointer(rect);
+    let mut held = None;
+    if over {
+        let mac = ui.ctx().os() == egui::os::OperatingSystem::Mac;
+        ui.input(|i| {
+            for (b, eb) in crate::workspaces::common::viewport::BUTTONS {
+                if i.pointer.button_pressed(eb) {
+                    *picked = b;
+                    received = Some(Received::Button(b));
+                }
+                if i.pointer.button_down(eb) {
+                    held = Some(b);
+                }
+            }
+            if let Some((key, m)) = crate::commands::captured_key(&i.events) {
+                let shortcut = crate::commands::Shortcut { key, command: m.command, shift: m.shift, alt: m.alt };
+                received = Some(Received::Key(shortcut.display(mac)));
+            }
+        });
+    }
+    let text = match &received {
+        None => t!("prefs.navigation.mouse.test"),
+        Some(Received::Button(b)) => t!("prefs.navigation.mouse.received_button", button = button_name(*b)),
+        Some(Received::Key(k)) => t!("prefs.navigation.mouse.received_key", key = k),
+    };
+    let color = if matches!(received, Some(Received::Key(_))) { ui.visuals().warn_fg_color } else { ui.visuals().weak_text_color() };
+    let line = ui.vertical_centered(|ui| ui.label(egui::RichText::new(text).size(12.0).color(color))).inner.rect;
+    crate::kit::handles::publish(|| "prefs.navigation:mouse".into(), rect.union(line));
+    ui.data_mut(|d| d.insert_temp(id, received));
+    held
 }
 
 /// The gestures of the button picked in the drawing: a row each (the trigger, the modifiers as
