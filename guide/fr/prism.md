@@ -152,7 +152,8 @@ et un clic dessus ferme le contour. Il s'aligne aussi sur les points posés, le 
 
 ## Voir aussi
 
-- [Cuboïde](cuboid.md), [Cylindre](cylinder.md) : les formes simples.
+- [Cuboïde](cuboid.md), [Cylindre](cylinder.md), [Prisme régulier](regular-prism.md) : les
+  formes simples.
 - [Tournage](turn.md) : un contour tourné autour d'un axe plutôt qu'épaissi.
 - [Modifier un profil](profile.md) : déplacer les coins et les côtés, arrondir et cintrer après
   coup.

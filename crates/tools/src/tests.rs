@@ -217,6 +217,64 @@ fn cylinder_tool() {
 }
 
 #[test]
+fn regular_prism_tool() {
+    // docs/tools/regular-prism.md: a hexagon by default, the rim point a corner (the radius).
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::RegularPrism);
+    click(&mut e, DVec3::new(100.0, 100.0, 0.0));
+    hover(&mut e, DVec3::new(150.0, 100.0, 0.0));
+    e.input(ToolInput::Vcb("10;5".into()));
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(drawn(&e)));
+    let half = 10.0 * (std::f64::consts::PI / 3.0).sin();
+    assert!(close(lo, DVec3::new(90.0, 100.0 - half, 0.0)) && close(hi, DVec3::new(110.0, 100.0 + half, 5.0)), "{lo} {hi}");
+
+    // From the centre to a flat: the rim point a side's middle.
+    e.set_tool_option("point", OptionValue::Choice("side".into()));
+    click(&mut e, DVec3::new(100.0, 300.0, 0.0));
+    hover(&mut e, DVec3::new(150.0, 300.0, 0.0));
+    e.input(ToolInput::Vcb("10;5".into()));
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(drawn(&e)));
+    assert!((lo.x - 90.0).abs() < 1e-6 && (hi.x - 110.0).abs() < 1e-6, "{lo} {hi}");
+
+    // Across flats: the same point, the length typed between opposite sides.
+    e.set_tool_option("measure", OptionValue::Choice("diameter".into()));
+    click(&mut e, DVec3::new(300.0, 100.0, 0.0));
+    hover(&mut e, DVec3::new(350.0, 100.0, 0.0));
+    e.input(ToolInput::Vcb("20;5".into()));
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(drawn(&e)));
+    let corner = 10.0 / (std::f64::consts::PI / 6.0).cos();
+    assert!(close(lo, DVec3::new(290.0, 100.0 - corner, 0.0)) && close(hi, DVec3::new(310.0, 100.0 + corner, 5.0)), "{lo} {hi}");
+
+    // `4s`: four sides, a square across flats (OCL's segments typed).
+    e.input(ToolInput::Vcb("4s".into()));
+    assert_eq!(e.tool_options().iter().find(|o| o.key == "sides").map(|o| o.value.clone()), Some(OptionValue::Count(4)));
+    click(&mut e, DVec3::new(500.0, 100.0, 0.0));
+    hover(&mut e, DVec3::new(550.0, 100.0, 0.0));
+    e.input(ToolInput::Vcb("20;5".into()));
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(drawn(&e)));
+    assert!(close(lo, DVec3::new(490.0, 90.0, 0.0)) && close(hi, DVec3::new(510.0, 110.0, 5.0)), "{lo} {hi}");
+
+    // A fillet rounds its corners, in the preview already (askew segments on a square across
+    // flats); one as large as the apothem is refused, the step kept.
+    e.input(ToolInput::Vcb("3r".into()));
+    click(&mut e, DVec3::new(700.0, 100.0, 0.0));
+    hover(&mut e, DVec3::new(750.0, 100.0, 0.0));
+    let askew = |l: &[crate::draw::Line]| l.iter().any(|l| (l.a.x - l.b.x).abs() > 1e-6 && (l.a.y - l.b.y).abs() > 1e-6);
+    assert!(askew(&e.preview().drawing.lines), "the fillets drawn");
+    e.input(ToolInput::Vcb("20;5".into()));
+    let made = drawn(&e);
+    let b = blank_profile(&e, made);
+    assert!(b.profile.len() == 4 && b.profile.iter().all(|c| (c.fillet - 3.0).abs() < 1e-9), "{b:?}");
+    e.input(ToolInput::Vcb("10r".into()));
+    click(&mut e, DVec3::new(900.0, 100.0, 0.0));
+    hover(&mut e, DVec3::new(950.0, 100.0, 0.0));
+    e.input(ToolInput::Vcb("20;5".into()));
+    assert!(notices(&mut e).contains("Congé trop grand"), "refused");
+    assert_eq!(drawn(&e), made, "nothing made");
+    assert!(e.tool_under_way(), "the step stays");
+}
+
+#[test]
 fn shape_gauge_shows_offset_and_fillet() {
     let mut e = top_editor(Document::new());
     // Before the first click, the gauge at the cursor starts on it; an offset out grows it past

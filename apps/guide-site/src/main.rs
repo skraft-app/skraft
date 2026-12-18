@@ -767,7 +767,7 @@ mod tests {
         assert!(out.join("fonts/IBMPlexSans-Variable.woff2").is_file() && out.join("fonts/OFL.txt").is_file());
         // The images at their points: half their pixels.
         let html = std::fs::read_to_string(out.join("fr/modelling.html")).unwrap();
-        assert!(html.contains(r#"shelf-01-cuboid-tool.png" width="162" height="74""#), "{html}");
+        assert!(html.contains(r#"shelf-01-cuboid-tool.png" width="198" height="74""#), "{html}");
         // A clip, an animated PNG made at 1 pixel per point: its own size.
         let (w, h, animated) = png_size(&guide.join("images/fr/stretch-09-drag.png")).unwrap();
         assert!(animated);

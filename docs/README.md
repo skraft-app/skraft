@@ -55,7 +55,7 @@ decision replaced. What is not built yet is not described here.
 
 **Tools** — [Interaction](tools/interaction.md) · [The tools' kit](tools/kit.md) · [Inferences](tools/inferences.md) ·
 [Selection](tools/selection.md) · [Tape measure and guides](tools/tape-measure.md) ·
-[Prism and profiles](tools/prism.md) · [Turned bodies](tools/turned-bodies.md) ·
+[Prism and profiles](tools/prism.md) · [Regular prism](tools/regular-prism.md) · [Turned bodies](tools/turned-bodies.md) ·
 [Draw options](tools/draw-options.md) · [Stretch](tools/stretch.md) ·
 [Copy, cut and paste](tools/copy-paste.md) · [Copy arrays](tools/copy-array.md) ·
 [Solid tools](tools/solid-tools.md) · [Rounds and chamfers](tools/rounds.md) ·

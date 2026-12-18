@@ -91,7 +91,7 @@ system's file dialog, which a pilot cannot drive (2026-12-02).
 the `tools` tests (`click(e, p)`). Inputs: `hover`, `click`, `double_click`, `drag` (`from`,
 `to`, `steps`), `key` (`name`), `vcb` (typed, then Enter), `tool` (by its id,
 `ToolKind::from_id`), `option` (`key`, `value` as `tool.state` shows it: `{"choice": …}`,
-`{"toggle": …}`, `{"length": …}`; refused when the tool has no such option, or the value is
+`{"toggle": …}`, `{"length": …}`, `{"angle": …}`, `{"count": …}`; refused when the tool has no such option, or the value is
 not of its kind or among its choices) — each pointer at a world point (`at`) or a pixel (`px`, the viewport's
 points, origin top left), moved by `offset_px` if given (a grip drawn a set distance on screen
 from a point: a sharp corner's fillet grip); a click is a hover then the click, as the viewport gives them; the

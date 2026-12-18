@@ -142,6 +142,7 @@ page is in a part and every heading's French is its keys'.
 
 - [Cuboïde](fr/cuboid.md) · [Cuboid](en/cuboid.md)
 - [Cylindre](fr/cylinder.md) · [Cylinder](en/cylinder.md)
+- [Prisme régulier](fr/regular-prism.md) · [Regular prism](en/regular-prism.md)
 - [Prisme](fr/prism.md) · [Prism](en/prism.md)
 - [Tournage](fr/turn.md) · [Lathe](en/turn.md)
 - [Modifier un profil](fr/profile.md) · [Editing a profile](en/profile.md)

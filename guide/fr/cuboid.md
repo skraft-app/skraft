@@ -117,7 +117,8 @@ point ou d'une face parallèle visés.
 
 ## Voir aussi
 
-- [Cylindre](cylinder.md), [Prisme](prism.md), [Tournage](turn.md) : les autres formes, avec
+- [Cylindre](cylinder.md), [Prisme régulier](regular-prism.md), [Prisme](prism.md),
+  [Tournage](turn.md) : les autres formes, avec
   les mêmes options partagées.
 - [Le principe de modélisation](modelling.md) : pièces, solides, copies.
 - [Étirer](stretch.md) : changer après coup la longueur d'un cuboïde.

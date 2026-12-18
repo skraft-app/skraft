@@ -323,10 +323,11 @@ The rules in `tools/shapes.rs`, after OpenCutList's `SmartDrawShapeActionHandler
   plane seen edge on), its diagonal then drawn; its saved option "Centred" (the bar, or a tap
   of the copy modifier, through `Command::SetOption`) takes the first click as the centre of
   the base, typed lengths being the whole ones.
-- **Cylinder**: the radius snaps likewise to the red, green or blue axis through the centre,
-  and is dashed in that axis's colour when along it. Its saved option "Measure" (Radius or
-  Diameter, Tab to turn it over) sets the length shown and typed for the base; the diameter is
-  drawn across, through the centre.
+- **Cylinder** and **Regular prism** (their round base, [Regular prism](regular-prism.md)): the
+  rim point snaps likewise to the red, green or blue axis through the centre, and is dashed in
+  that axis's colour when along it. Their saved option "Measure" (Radius or Diameter, Tab to
+  turn it over) sets the length shown and typed for the base; the diameter is drawn across,
+  through the centre.
 
 ### First point and height
 

@@ -1,0 +1,44 @@
+{
+  "summary": "A hexagonal coffee table leg, 30 from the centre to a corner and 450 high, then an octagonal post 80 across flats with rounded edges (guide/fr/regular-prism.md).",
+  "steps": [
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "regular_prism" }] } },
+    { "shot": "regular-prism-01-tool", "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.regular_prism"], "mark": ["ribbon:tool.regular_prism"] },
+    { "shot": "regular-prism-02-options", "around": "tool_card",
+      "number": ["option:sides", "option:offset", "option:fillet", "option:measure:radius", "option:measure:diameter", "option:point:corner", "option:point:side", "option:pull_centered", "option:from_corner", "option:draw_in", "option:pick_material", "option:ask_name"] },
+    { "note": "The gesture filmed: the centre clicked on the ground, the hexagon turning with the mouse, then the radius typed with the height.",
+      "clip": "regular-prism-03-gesture", "around": "view", "fit": [[-80, -80, 0], [80, 80, 470]],
+      "camera": { "perspective": true, "eye": [700, -950, 900], "target": [0, 0, 220] }, "steps": [
+        { "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [0, 0, 0] } }] }, "hold": 0.6 },
+        { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 0, 0] } }] }, "hold": 0.3 },
+        { "glide": { "from": [30, -45, 0], "to": [55, 0, 0], "frames": 8 }, "hold": 0.4 },
+        { "call": "tool.input", "params": { "inputs": [{ "vcb": "30;450" }] }, "hold": 0.8 },
+        { "note": "Esc: the quick tools' card, shown after a creation, goes.",
+          "call": "tool.input", "params": { "inputs": [{ "key": { "name": "escape" } }] } }
+      ] },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "Its length its height, its width corner to corner along red (the rim on the red axis), its thickness across flats.",
+      "call": "model.geometry", "expect": { "/total": 1, "/parts/0/dims": [450, 60, 51.96152422706632] } },
+    { "note": "From above, close: its six sides seen.",
+      "call": "view.camera", "params": { "perspective": true, "eye": [600, -800, 1100], "target": [0, 0, 225], "fit": true } },
+    { "shot": "regular-prism-04-leg" },
+    { "note": "An octagonal post: 8 sides, measured across flats (the diameter, the point a side's middle), rounded by 4.",
+      "call": "tool.input", "params": { "inputs": [
+        { "tool": "regular_prism" }, { "vcb": "8s" }, { "vcb": "4r" },
+        { "option": { "key": "measure", "value": { "choice": "diameter" } } },
+        { "option": { "key": "point", "value": { "choice": "side" } } },
+        { "click": { "at": [300, 0, 0] } }, { "vcb": "80;300" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "expect": { "/total": 2, "/parts/1/dims": [300, 80, 80] } },
+    { "note": "The leg and the post, from above.",
+      "call": "view.camera", "params": { "perspective": true, "eye": [800, -1000, 1000], "target": [150, 0, 200], "fit": true } },
+    { "shot": "regular-prism-05-flats" },
+    { "note": "Another prism (40 across flats, the options kept), then 50 typed right after: its height made again (guide/fr/regular-prism.md).",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "regular_prism" }, { "click": { "at": [1000, 0, 0] } }, { "vcb": "40;100" }] } },
+    { "note": "In the app, the prism computed before the value typed after it.",
+      "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "vcb": "50" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "expect": { "/total": 3, "/parts/2/dims": [40, 40, 50] } }
+  ]
+}

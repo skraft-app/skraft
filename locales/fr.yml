@@ -278,6 +278,7 @@ command_about:
     erase: "Effacer d'un clic ce qui est sous le pointeur, ou tout ce que la souris survole en glissant. Maj : masquer au lieu d'effacer."
     cuboid: "Dessiner une pièce rectangulaire : sa base sur le sol ou sur une face, puis sa hauteur."
     cylinder: "Dessiner une pièce ronde : le centre de sa base, son rayon, puis sa hauteur."
+    regular_prism: "Dessiner une pièce à pans réguliers, hexagonale ou octogonale par exemple : le centre de sa base, un sommet ou le milieu d'un côté, puis sa hauteur."
     prism: "Dessiner une pièce d'un contour libre, tracé point par point, puis épaissi."
     turn: "Dessiner une pièce de révolution : son axe, puis la moitié de son profil, tourné d'un tour complet."
     move: "Déplacer une pièce ou un module d'un point à un autre, ou en poser une copie."
@@ -1843,6 +1844,37 @@ tool:
       radius_tip: "Du centre au bord"
       diameter: "Diamètre"
       diameter_tip: "D'un bord à l'autre, par le centre"
+  regular_prism:
+    name: "Prisme régulier"
+    hint:
+      center: "Cliquer le centre de la base · flèches : plan rouge, vert, bleu · ↓ : plan de la face · %{copy_key} maintenu : centre de la face, + Maj : disque entier · %{alt_key} : depuis un coin · taper 6s : six côtés"
+      corner: "Cliquer un sommet, ou taper %{length} (%{list}hauteur) · taper 6s : six côtés"
+      side: "Cliquer le milieu d'un côté, ou taper %{length} (%{list}hauteur) · taper 6s : six côtés"
+      # After a regular prism: typed values go to it (docs/tools/interaction.md#the-previous-tool).
+      again: "Taper une autre hauteur, ou %{length}%{list}hauteur, pour refaire le prisme"
+    # What the length typed measures, as a hint says it.
+    length:
+      radius: "le rayon"
+      diameter: "le diamètre"
+      to_flat: "la distance du centre au plat"
+      across_flats: "la distance sur plats"
+    vcb:
+      to_flat: "Au plat"
+      across_flats: "Sur plats"
+    say:
+      empty: "Prisme vide : une dimension est nulle"
+      fillet_too_big: "Congé trop grand : moins que la distance du centre au plat"
+    option:
+      sides: "Côtés"
+      sides_tip: "Le nombre de côtés du polygone, de 3 à 999 · cliquer pour le taper, ou taper nombre suivi de s (6s)"
+      radius_tip: "Du centre au point cliqué : un sommet, ou le plat"
+      diameter_tip: "Le double, par le centre : d'un sommet à l'autre, ou sur plats"
+      point: "Point"
+      point_tip: "Ce que le point cliqué sur le bord désigne"
+      corner: "Sommet"
+      corner_tip: "Le point cliqué est un sommet"
+      side: "Milieu"
+      side_tip: "Le point cliqué est le milieu d'un côté"
   prism:
     name: "Prisme"
     hint:
@@ -2376,6 +2408,7 @@ tool:
   vcb:
     refused: "%{label} — « %{text} » : %{error}"
     count_expected: "taper 5x ou /5"
+    not_count: "un nombre entier est attendu"
 
 # The inference tooltips (the point under the cursor).
 infer:

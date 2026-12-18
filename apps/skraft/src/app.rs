@@ -255,6 +255,7 @@ pub(crate) fn tool_of(id: &str) -> Option<ToolKind> {
         "tool.erase" => ToolKind::Erase,
         "tool.cuboid" => ToolKind::Cuboid,
         "tool.cylinder" => ToolKind::Cylinder,
+        "tool.regular_prism" => ToolKind::RegularPrism,
         "tool.prism" => ToolKind::Prism,
         "tool.turn" => ToolKind::Turn,
         "tool.move" => ToolKind::Move,
