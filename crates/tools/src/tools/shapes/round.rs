@@ -101,18 +101,6 @@ fn on_axis(cx: &Cx<'_>, px: DVec2, f: &Frame, p: DVec3) -> Option<DVec3> {
         .map(|(q, _)| q)
 }
 
-/// The closed outline `p` in the plane of `f` at the height `z`: a polygon's sides each dashed
-/// from its corners, a curve's along it.
-fn stroke(d: &mut Drawer<'_>, f: &Frame, p: &[Corner], z: f64, color: [f32; 4], dash: bool) {
-    // Its fillets as the arcs they make: the ring samples bulges only.
-    let r = ring(d, f, &profile::rounded(p), z);
-    if p.iter().all(|c| c.bulge == 0.0 && c.fillet == 0.0) {
-        d.pen(pen(color, dash)).polygon(&r);
-    } else {
-        d.pen(pen(color, dash)).curve(&r, true);
-    }
-}
-
 /// The measure option of a round shape: its choices (`choices`: value, label, tip, icon), the
 /// one saved (else the first).
 fn measure_option(cx: &Cx<'_>, choices: Vec<OptionChoice>) -> ToolOption {
@@ -300,20 +288,12 @@ impl<S: Round> Tool for RoundTool<S> {
         // The module « Dessiner dans » draws in, at every step (docs/tools/draw-options.md).
         self.first.container_preview(cx, d);
         let mut inference = self.snap.clone();
-        // The outline drawn (dashed when the one made differs: an offset, a fillet) and the one
-        // made, solid, at the heights `zs`.
-        let outlines = |d: &mut Drawer<'_>, f: &Frame, rim: DVec3, zs: &[f64]| {
-            let color = plane_color(cx, f);
+        // The outline drawn and the one made, at the heights `zs`.
+        let rims = |d: &mut Drawer<'_>, f: &Frame, rim: DVec3, zs: &[f64]| {
             let drawn = self.shape.outline(rim.truncate(), 0.0, false);
             let made = self.shape.outline(rim.truncate(), off, true);
-            let changed = drawn != made;
             for &z in zs {
-                if let Some(p) = &drawn {
-                    stroke(d, f, p, z, color, changed);
-                }
-                if changed && let Some(p) = &made {
-                    stroke(d, f, p, z, color, false);
-                }
+                outlines(d, f, drawn.as_deref(), made.as_deref(), z, plane_color(cx, f));
             }
             made
         };
@@ -327,16 +307,12 @@ impl<S: Round> Tool for RoundTool<S> {
                     let f = s.f;
                     let w = d.px(f.o, GAUGE_PX);
                     let (drawn, made) = self.shape.gauge(w, gauge_offset(cx, w));
-                    let (color, changed) = (plane_color(cx, &f), drawn != made);
-                    stroke(d, &f, &drawn, 0.0, color, changed);
-                    if changed {
-                        stroke(d, &f, &made, 0.0, color, false);
-                    }
+                    outlines(d, &f, Some(&drawn), Some(&made), 0.0, plane_color(cx, &f));
                 }
                 self.first.preview(d);
             }
             RoundState::Rim { f, rim } => {
-                let made = outlines(d, &f, rim, &[0.0]);
+                let made = rims(d, &f, rim, &[0.0]);
                 body = made.and_then(|p| body_ghost(cx, &f, &p, None));
                 d.mark(f.o);
                 // Measured across: the whole length, through the centre.
@@ -346,7 +322,7 @@ impl<S: Round> Tool for RoundTool<S> {
             }
             RoundState::Height { f, rim, h } => {
                 let (z0, z1) = span(h, self.pull_centered);
-                let made = outlines(d, &f, rim, &[z0, z1]);
+                let made = rims(d, &f, rim, &[z0, z1]);
                 if let Some(p) = &made {
                     let sides = self.shape.verticals(p).into_iter().map(|q| f.at(q.extend(z0)));
                     d.pen(pen(plane_color(cx, &f), false)).segments(sides.map(|a| (a, a + f.n * (z1 - z0))));

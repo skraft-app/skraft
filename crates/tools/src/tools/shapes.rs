@@ -650,17 +650,36 @@ fn gauge_offset(cx: &Cx<'_>, w: f64) -> f64 {
 }
 
 /// The polygonal gauge before the first click, in the plane of `f`: the outline `drawn` (local,
-/// counter-clockwise), solid; or, when the tool changes it (offset `off`, rounded by `fillet`:
-/// the gauge's own lengths), dashed, and the outline made solid.
+/// counter-clockwise), and the one made when the tool changes it (offset `off`, rounded by
+/// `fillet`: the gauge's own lengths), as [`outlines`] draws them.
 fn gauge(d: &mut Drawer<'_>, f: &Frame, drawn: &[DVec2], off: f64, fillet: f64, color: [f32; 4]) {
     let drawn = profile::polygon(drawn);
-    let changed = off != 0.0 || fillet > 0.0;
-    // A polygon: each side dashed from its corners.
-    let r = ring(d, f, &drawn, 0.0);
-    d.pen(pen(color, changed)).polygon(&r);
-    if changed {
-        let r = ring(d, f, &gauge_made(drawn, off, fillet), 0.0);
-        d.pen(pen(color, false)).curve(&r, true);
+    let made = if off != 0.0 || fillet > 0.0 { gauge_made(drawn.clone(), off, fillet) } else { drawn.clone() };
+    outlines(d, f, Some(&drawn), Some(&made), 0.0, color);
+}
+
+/// A shape's outline as drawn and as made, in the plane of `f` at the height `z`: the one drawn
+/// solid; or, when the tool changes it (an offset, a fillet), dashed, and the one made solid
+/// (`None`: nothing left of it).
+fn outlines(d: &mut Drawer<'_>, f: &Frame, drawn: Option<&[Corner]>, made: Option<&[Corner]>, z: f64, color: [f32; 4]) {
+    let changed = drawn != made;
+    if let Some(p) = drawn {
+        stroke(d, f, p, z, color, changed);
+    }
+    if changed && let Some(p) = made {
+        stroke(d, f, p, z, color, false);
+    }
+}
+
+/// The closed outline `p` in the plane of `f` at the height `z`: a polygon's sides each dashed
+/// from its corners, a curve's along it.
+fn stroke(d: &mut Drawer<'_>, f: &Frame, p: &[Corner], z: f64, color: [f32; 4], dash: bool) {
+    // Its fillets as the arcs they make: the ring samples bulges only.
+    let r = ring(d, f, &profile::rounded(p), z);
+    if p.iter().all(|c| c.bulge == 0.0 && c.fillet == 0.0) {
+        d.pen(pen(color, dash)).polygon(&r);
+    } else {
+        d.pen(pen(color, dash)).curve(&r, true);
     }
 }
 
