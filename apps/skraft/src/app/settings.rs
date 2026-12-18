@@ -50,7 +50,19 @@ impl SkraftApp {
             let wanted = crate::kit::widgets::TabStrip::needed(ui.painter(), &labels).max(content);
             let fits = wanted <= crate::kit::style::window_width(ui.ctx(), f32::INFINITY);
             let width = if fits { ui.available_width().max(wanted) } else { ui.available_width() };
-            if let Some(k) = crate::kit::widgets::TabStrip::new(&labels, &ids, shown).width(width).inset(inset).show(ui) {
+            if let Some(k) = crate::kit::widgets::TabStrip::new(&labels, &ids, shown)
+                .width(width)
+                .inset(inset)
+                .handles(&[
+                    "prefs.tab:general",
+                    "prefs.tab:model",
+                    "prefs.tab:navigation",
+                    "prefs.tab:interface",
+                    "prefs.tab:render",
+                    "prefs.tab:shortcuts",
+                ])
+                .show(ui)
+            {
                 tab = tabs[k].0;
             }
             ui.add_space(4.0);
