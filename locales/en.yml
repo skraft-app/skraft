@@ -801,7 +801,6 @@ prefs:
       wheel_reversed: "reverse direction"
       orbit: "Orbit"
       test: "A button of your mouse pressed over the drawing picks it."
-      received_button: "Received: %{button}."
       received_key: "Received: %{key}, a keyboard shortcut, not a button: the mouse's driver may be sending it in its place."
     trackpad:
       scroll: "Two fingers"

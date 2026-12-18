@@ -175,13 +175,15 @@ section, each section a semibold title and a thin line (`style::settings_section
   left, the middle and right ones' on the right. A click on a button, or on its gestures, picks
   it (filled, its title semibold and, with its line, in the accent colour; the middle button at
   first). **The real mouse tests itself there**: a button of the style's (middle, right, 4, 5)
-  pressed with the pointer over the drawing picks it, filled in the strong accent while held;
-  a key pressed there is told as a shortcut, not a button (in the warning colour): a mouse's
-  driver (3Dconnexion's 3DxWare, Logitech's…) may send one in place of a button, per
-  application, and Skraft never sees the button. A line under the drawing says what came last
-  since the drawing is shown (« Reçu : Bouton 4. »), or how to test before anything came: the
-  tab or the window opened again starts over (`received_over`). A button
-  beyond the fifth is not told: egui drops it (`MouseButton::Other` has no `PointerButton`).
+  pressed with the pointer over the drawing picks it, filled in the strong accent while held
+  and a moment after (`LIT`, a click alone would not show). A key pressed there is told under
+  the drawing as a shortcut, not a button (in the warning colour): a mouse's driver (3Dconnexion's
+  3DxWare, Logitech's…) may send one in place of a button, per application, and Skraft never
+  sees the button. Otherwise the line says how to test; a button received has no words of its
+  own, its lit part says it — « Reçu : Bouton 4. » left on the line read as a state without
+  meaning. The drawing shown again (the tab, the window) starts over: the middle button
+  picked, no shortcut told (`received_over`). A button beyond the fifth is not told: egui drops
+  it (`MouseButton::Other` has no `PointerButton`).
   Under the drawing, a framed editor with **a tab per button** (the ribbon's tabs, named
   as the buttons in the drawing; the frame, and so the window, as wide as they are), the tab shown and the button
   picked in the drawing being one: picking either picks the other. Its gestures, one row each
