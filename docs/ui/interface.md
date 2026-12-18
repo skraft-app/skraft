@@ -476,7 +476,10 @@ Elsewhere:
   width, where they open — each time centred across the screen as it is then (`WindowPlace`:
   the title bar at 15 % of its height, or the middle at its middle), never where they were
   left, the app's window may have shrunk since; movable while open —, held under the title bar
-  on a phone; `window_body`, their content
+  on a phone; closed by their ✕ or by Esc, one at a time, the one in front first
+  (`app_window_escape`: the top of the furniture's layer, else the last opened; called before
+  the tool gets the key, which a list open, a field typed in, a shortcut being set or a modal
+  box keep); `window_body`, their content
   as high as its content up to 80 % of the screen, then scrolled — egui's window keeps its
   last size, 420 pt at first, and a body scrolling within it would never make it grow), a modal box's place (`modal_place`), the width of what
   floats over a narrow screen (`window_width`, `fit_width`: the toasts, the modal boxes), a

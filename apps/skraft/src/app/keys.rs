@@ -48,6 +48,10 @@ impl SkraftApp {
         if ctx.egui_wants_keyboard_input() || self.capturing.is_some() || self.palette.is_some() {
             return;
         }
+        // Esc closes the app's window in front first (docs/ui/interface.md#widgets).
+        if crate::kit::style::app_window_escape(ctx) {
+            return;
+        }
         let events = ctx.input(|i| i.events.clone());
         for ev in tabs.into_iter().chain(events) {
             if let Some(id) = self.key_event(ctx, ev) {
