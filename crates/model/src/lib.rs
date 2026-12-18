@@ -45,7 +45,8 @@ pub use drawing::{
 };
 pub use fast_hash::{FastBuild, FastHasher, FastMap, FastSet};
 pub use generators::{
-    Generator, GeneratorKind, GeneratorOutput, OutputKey, Paneling, Slice, SourceStretched, frame_across, slab_names, source_face_tags,
+    Generator, GeneratorKind, GeneratorOutput, OutputKey, Paneling, Slice, SourceStretched, frame_across, own_names, slab_names,
+    source_face_tags,
 };
 pub use history::History;
 pub use io::assets::{Asset, ImageKind};
@@ -203,6 +204,9 @@ pub enum Refusal {
     /// every slab dropped), of another kind than the generator changed, or on a part already a
     /// generator's source.
     BadGenerator,
+    /// « Panneauter » given a face by a name another face carries too: its panel would be that
+    /// other face's ([`Paneling::check_faces`]).
+    SharedFaceName,
     /// « Détacher » a part no generator made.
     NotGenerated,
     /// A source's links ask one linked body for two places.
@@ -351,6 +355,7 @@ impl std::fmt::Display for Refusal {
             Refusal::LinkedBody => t!("error.model.linked_body"),
             Refusal::GeneratedBody => t!("error.model.generated_body"),
             Refusal::BadGenerator => t!("error.model.bad_generator"),
+            Refusal::SharedFaceName => t!("error.model.shared_face_name"),
             Refusal::NotGenerated => t!("error.model.not_generated"),
             Refusal::LinkConflict => t!("error.model.link_conflict"),
             Refusal::NothingToImprint => t!("error.model.nothing_to_imprint"),

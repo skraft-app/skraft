@@ -75,7 +75,10 @@ impl Document {
         }
         for (path, kind) in targets {
             kind.check()?;
-            self.resolve_part(path)?;
+            let (_, part, _) = self.resolve_part(path)?;
+            if let GeneratorKind::Paneling(p) = kind {
+                p.check_faces(part)?;
+            }
         }
         let ancestors = |path: &EntityPath| path.occurrences.split_last().map(|(last, rest)| EntityPath::new(rest.to_vec(), *last));
         if scope == Scope::This {
@@ -307,6 +310,9 @@ impl Document {
     pub(crate) fn set_generator(&mut self, generator: Id, kind: &GeneratorKind) -> Result<Outcome> {
         kind.check()?;
         let g = self.generator(generator).ok_or(Error::NotFound(generator))?.clone();
+        if let GeneratorKind::Paneling(p) = kind {
+            p.check_faces(&g.source)?;
+        }
         if std::mem::discriminant(&g.kind) != std::mem::discriminant(kind) {
             return Err(Error::Invalid(Refusal::BadGenerator));
         }

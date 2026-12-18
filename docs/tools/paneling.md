@@ -130,7 +130,8 @@ in the order of the faces taken (« <source>#1 », « <source>#2 »…), as « T
 paneling is made or changed, or a panel splits ([Recomputing](../model/generators.md#recomputing)).
 
 **Refused**: no face taken, a thickness of 0 or less, a panel left with no area, a panel the
-kernel cannot make (its dot red).
+kernel cannot make (its dot red), a face named by a name another face of the source carries too
+(`Refusal::SharedFaceName`, `Paneling::check_faces`: the tool never gives one, a pilot might).
 
 ## Editing the paneling
 

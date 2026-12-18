@@ -150,6 +150,18 @@ impl Paneling {
         Ok(())
     }
 
+    /// Each face it names leads to one face of `source` alone: refused when a name is carried
+    /// by several, which a paneling would take for the first only (the tool offers a face by a
+    /// name of its own, [`own_names`]).
+    pub(crate) fn check_faces(&self, source: &Part) -> Result<()> {
+        let tags = source_face_tags(source);
+        let faces = faces_by_name(&tags);
+        if self.faces.iter().any(|f| faces.get(f).is_some_and(|&n| n > 1)) {
+            return Err(Error::Invalid(Refusal::SharedFaceName));
+        }
+        Ok(())
+    }
+
     /// What two panelings of one part must share to be twins (docs/model/twins.md): all of it,
     /// in the part's names.
     fn twin_key(&self) -> Vec<i64> {
@@ -529,6 +541,25 @@ pub fn source_face_tags(p: &Part) -> Vec<Vec<FaceTag>> {
         SlabNames::Earlier | SlabNames::EarlierBody(_) => InputNames::Recipe(None),
     };
     skraft_kernel::paneling::source_tags(r, &names)
+}
+
+/// Each face's name among its names `tags` (a source's, [`source_face_tags`]) that no other face
+/// carries: its first such; none when each is another face's too — a face cut in two keeps its
+/// name on both pieces, and SolidCore's union has given one face's name to another
+/// (`crates/kernel/tests/kernel/solidcore_quirks.rs`). A generator takes a face by one name,
+/// which must lead to it alone: what « Panneauter » takes a face by.
+pub fn own_names(tags: &[Vec<FaceTag>]) -> Vec<Option<FaceTag>> {
+    let faces = faces_by_name(tags);
+    tags.iter().map(|f| f.iter().find(|t| faces[t] == 1).cloned()).collect()
+}
+
+/// How many faces carry each name, `tags` being each face's names.
+fn faces_by_name(tags: &[Vec<FaceTag>]) -> BTreeMap<&FaceTag, usize> {
+    let mut faces: BTreeMap<&FaceTag, usize> = BTreeMap::new();
+    for t in tags.iter().flat_map(|f| f.iter().collect::<BTreeSet<_>>()) {
+        *faces.entry(t).or_default() += 1;
+    }
+    faces
 }
 
 /// A frame whose Z is `normal` (a unit vector), at `origin`: its X and Y any square pair.
