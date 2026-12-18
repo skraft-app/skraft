@@ -118,6 +118,7 @@ impl Editor {
     /// Records `applied` (`op` done) in the history and follows up.
     pub(super) fn finish(&mut self, op: Operation, applied: Applied, after: After) -> Outcome {
         let Applied { document, outcome, displays } = applied;
+        let name_again = self.name_again.take();
         let carried = matches!(after, After::Carry(_)).then(|| op.clone());
         // A part made in another module (« Dessiner dans », docs/tools/draw-options.md): its path there.
         let made_in = match &op {
@@ -206,6 +207,9 @@ impl Editor {
             if let Some(ask) = ask_name {
                 self.offer_naming(&outcome, made_in.as_deref(), ask);
             }
+            if let Some(name) = name_again {
+                self.give_name_again(&outcome, made_in.as_deref(), &name);
+            }
         }
         if let (After::Carry(from), Some(op)) = (after, carried) {
             self.carry(from, op);
@@ -251,6 +255,7 @@ impl Editor {
     pub(super) fn fail(&mut self, op: &Operation, why: String, restore: bool) -> String {
         self.journal.log(Event::Failed { op: op.label(), error: why.clone() });
         let msg = t!("status.op_failed", op = op.label(), error = why);
+        self.name_again = None;
         if restore && self.history.redo() {
             self.after_change();
         }
@@ -460,6 +465,7 @@ impl Editor {
         self.queue.clear();
         self.collected.clear();
         self.made_unique.clear();
+        self.name_again = None;
         if p.restore && self.history.redo() {
             self.after_change();
         }

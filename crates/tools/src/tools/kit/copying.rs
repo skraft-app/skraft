@@ -172,8 +172,7 @@ pub(in crate::tools) fn count(r: Repeat) -> u32 {
 
 /// The copies made again by `op`, which replaces `last` in the history.
 pub(in crate::tools) fn redone(last: &mut Operation, op: Operation) -> Vec<Command> {
-    let previous = std::mem::replace(last, op.clone());
-    vec![Command::Replace { previous: Box::new(previous), op: Box::new(op) }, Command::Select(Vec::new())]
+    vec![crate::tools::replacing(last, op), Command::Select(Vec::new())]
 }
 
 /// The copy modifier tapped toggles the mirror (OCL's Alt / Command), which warns when it would

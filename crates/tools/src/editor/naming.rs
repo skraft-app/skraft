@@ -134,19 +134,41 @@ pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, 
 }
 
 impl Editor {
+    /// The component of the part `outcome` made (in the module `made_in` leads to, else the
+    /// context).
+    fn made_component(&self, outcome: &Outcome, made_in: Option<&[Id]>) -> Option<Id> {
+        let doc = self.document();
+        doc.module(doc.context_of(made_in.unwrap_or(&self.context)).unwrap_or(doc.root()))
+            .ok()
+            .and_then(|a| outcome.created.first().and_then(|id| a.occurrence(*id)))
+            .map(|o| o.component)
+    }
+
+    /// The name of the one part the last step of the history made (a creation a value typed
+    /// after does again, docs/tools/interaction.md#the-previous-tool).
+    pub(super) fn made_by_last_step(&self) -> Option<String> {
+        let before = self.history.previous()?;
+        let mut made = self.document().components().filter(|c| before.component(c.id).is_err());
+        let one = made.next()?;
+        made.next().is_none().then(|| one.name.clone())
+    }
+
+    /// `name` given again to the part `outcome` made in place of one that had it, within its
+    /// step (as the naming dialog does); not when another part has it now.
+    pub(super) fn give_name_again(&mut self, outcome: &Outcome, made_in: Option<&[Id]>, name: &str) {
+        let Some(component) = self.made_component(outcome, made_in) else { return };
+        let Some(naming) = self.naming_of(NameTarget::Component(component)) else { return };
+        let naming = Naming { revision: Some(self.history.revision()), ..naming };
+        if self.name_refusal(&naming, name).is_none() {
+            let _ = self.give_name(&naming, name);
+        }
+    }
+
     /// After a creation tool's operation: the part it made (`AddPrimitive`, one occurrence of
     /// a new part in the context, or in the module `made_in` leads to, docs/tools/draw-options.md) asked
     /// its name, or offered to be named by a toast.
     pub(super) fn offer_naming(&mut self, outcome: &Outcome, made_in: Option<&[Id]>, ask: bool) {
-        let doc = self.document();
-        let Some(component) = doc
-            .module(doc.context_of(made_in.unwrap_or(&self.context)).unwrap_or(doc.root()))
-            .ok()
-            .and_then(|a| outcome.created.first().and_then(|id| a.occurrence(*id)))
-            .map(|o| o.component)
-        else {
-            return;
-        };
+        let Some(component) = self.made_component(outcome, made_in) else { return };
         let target = NameTarget::Component(component);
         let Some(naming) = self.naming_of(target) else { return };
         if ask {
@@ -260,6 +282,8 @@ impl Editor {
                 if let Some(card) = &mut self.card {
                     card.follow(before, self.history.revision());
                 }
+                // So does the drawing tool done, kept to make it again (`editor/previous.rs`).
+                self.follow_previous(before, self.history.revision());
                 self.after_change();
                 return Ok(());
             }

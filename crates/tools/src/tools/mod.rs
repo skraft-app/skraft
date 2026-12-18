@@ -2129,9 +2129,15 @@ impl MotionDone {
 
     fn replaced(&mut self) -> Vec<Command> {
         let op = Self::operation(&self.moved, &self.entities, self.motion, self.copy, self.repeat);
-        let previous = std::mem::replace(&mut self.op, op.clone());
-        vec![Command::Replace { previous: Box::new(previous), op: Box::new(op) }]
+        vec![replacing(&mut self.op, op)]
     }
+}
+
+/// `op` in place of `last`, the operation a tool applied last (one undo step), and kept as it:
+/// a value typed after a tool's operation does it again (docs/tools/interaction.md#the-previous-tool).
+pub fn replacing(last: &mut Operation, op: Operation) -> Command {
+    let previous = std::mem::replace(last, op.clone());
+    Command::Replace { previous: Box::new(previous), op: Box::new(op) }
 }
 
 pub fn make(kind: ToolKind) -> Box<dyn Tool> {
