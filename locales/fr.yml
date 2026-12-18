@@ -2102,6 +2102,8 @@ tool:
   profile:
     name: "Profil"
     hint:
+      # After a grip's gesture: a typed value goes to it (docs/tools/interaction.md#the-previous-tool).
+      again: "Taper une autre valeur pour refaire ce changement du profil"
       idle: "Cliquer un coin pour le déplacer, un côté pour le décaler, le losange au milieu d'un côté pour le cintrer, la poignée à l'intérieur d'un coin pour son congé · double-clic sur un côté : ajouter un coin · Suppr sur un coin : le retirer, sur un congé : le rendre vif"
       corner: "Cliquer la nouvelle place, ou taper une distance ou un point · Maj maintenue : garder la direction de ses côtés · flèches : bloquer un axe · Échap : annuler"
       side: "Cliquer la nouvelle place du côté, ou taper une distance · les côtés voisins suivent · Échap : annuler"

@@ -1,6 +1,6 @@
 # A tool done is kept as the previous tool, which takes what is typed after it
 
-- Status: accepted (2026-12-18; built for Move and Rotate; amended 2026-12-18: the drawing tools, Stretch)
+- Status: accepted (2026-12-18; built for Move and Rotate; amended 2026-12-18: the drawing tools, Stretch, Profile)
 - Design: [The previous tool](../tools/interaction.md#the-previous-tool)
 
 ## Context
@@ -81,6 +81,19 @@ something, on Esc, or on a reset.
   Panneauter's arc, moved to the drawer).
 - **Back where it started**: a value that asks for nothing (a stretch typed back to its length)
   undoes the step (`Command::Revert`), the tool keeping it to be done again from there.
+
+## Amendment: Profile (2026-12-18)
+
+- **Every value its gestures take can be typed again**, through the same `kit/again.rs`: a
+  corner's or a side's distance (along the move made, by the mouse or typed) or a corner's
+  point, a side's bulge (sagitta, or radius with `r` or measured by its radius), a fillet's
+  radius, a whole circle's radius — after a double-click taking the last bend or radius too.
+  The value is played through the gesture's own step, kept as it was when taken, against the
+  profile as it was before.
+- **No value, no previous tool**: a corner inserted by a double-click and Delete type nothing;
+  they leave none. A grip dropped where it was taken makes no step (a profile unchanged
+  applies nothing).
+- **The new tool** is on the same body, its bulges measured as before (sagitta or radius).
 
 ## Alternatives considered
 
