@@ -2531,9 +2531,10 @@ impl Editor {
             }
             Command::Restart => self.restart_tool(),
             Command::Replace { previous, op } => {
-                let name = self.made_by_last_step();
-                if self.history.undo_op() == Some(&*previous) && self.history.undo() {
-                    self.after_change();
+                // Computed on the state before the last step, which stays shown until it lands
+                // (docs/tools/interaction.md#the-previous-tool).
+                if self.history.undo_op() == Some(&*previous) && !self.history.can_redo() {
+                    let name = self.made_by_last_step();
                     self.clear_locks();
                     let after = self.after_for(&op, true);
                     self.name_again = name.filter(|_| matches!(after, After::Card { .. }));

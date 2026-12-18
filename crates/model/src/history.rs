@@ -114,6 +114,20 @@ impl History {
         true
     }
 
+    /// Makes `next`, the document before the last step with `op` applied, the last step in its
+    /// place: a tool's operation done again with a value typed after it
+    /// (docs/tools/interaction.md#the-previous-tool), one step to undo. A new revision. False,
+    /// nothing done, without a step to replace or with steps undone.
+    pub fn replace_last(&mut self, next: Document, op: Operation) -> bool {
+        let Some(last) = self.past.last_mut().filter(|_| self.future.is_empty()) else { return false };
+        last.op = op;
+        last.weight = None;
+        self.current = next;
+        self.last_revision += 1;
+        self.revision = self.last_revision;
+        true
+    }
+
     pub fn can_undo(&self) -> bool {
         !self.past.is_empty()
     }

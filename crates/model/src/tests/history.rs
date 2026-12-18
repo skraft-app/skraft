@@ -77,3 +77,29 @@ fn forgetting_drops_the_farthest_state_and_keeps_one_step_to_undo() {
     assert!(h.undo());
     assert_eq!(h.document().components().count(), 2);
 }
+
+#[test]
+fn a_replaced_step_undoes_to_the_state_before_it() {
+    let mut h = History::new(Document::new());
+    let cube_op = |d: &Document, size: f64| Operation::AddPrimitive {
+        context: d.root(),
+        primitive: cube(DVec3::ZERO, size),
+        placement: glam::DAffine3::IDENTITY,
+        material: None,
+    };
+    let op = |d: &Document, size: f64| (d.apply(&cube_op(d, size)).unwrap().0, cube_op(d, size));
+    assert!(!h.replace_last(Document::new(), cube_op(&Document::new(), 5.0)), "no step to replace");
+    add(&mut h, cube(DVec3::ZERO, 10.0));
+    let made = h.revision();
+    let (next, again) = op(h.previous().unwrap(), 20.0);
+    assert!(h.replace_last(next, again.clone()));
+    assert_ne!(h.revision(), made, "another state");
+    assert_eq!(h.journal().count(), 1);
+    assert_eq!(h.undo_op(), Some(&again), "the step takes the operation done again");
+    assert!(h.undo());
+    assert!(h.document().root_module().occurrences().is_empty(), "one undo, back before it");
+    assert!(h.redo());
+    assert_eq!(h.document().root_module().occurrences().len(), 1);
+    assert!(h.undo());
+    assert!(!h.replace_last(Document::new(), cube_op(&Document::new(), 5.0)), "not with steps undone");
+}
