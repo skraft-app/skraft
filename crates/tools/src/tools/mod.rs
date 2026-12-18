@@ -225,6 +225,9 @@ pub enum Command {
         previous: Box<Operation>,
         op: Box<Operation>,
     },
+    /// Undoes the last step, which must be `previous`: a tool's operation done again with a value
+    /// typed after it, back to where it started (docs/tools/interaction.md#the-previous-tool).
+    Revert(Box<Operation>),
     /// The tool's operation is done: it is kept as it is, the previous tool, which takes the
     /// values typed while a new one of its kind starts (OCL's `_restart`,
     /// docs/tools/interaction.md#the-previous-tool).
@@ -1744,6 +1747,22 @@ pub trait Tool {
     }
     /// Is an operation under way (Esc cancels it rather than clearing the selection)?
     fn busy(&self) -> bool;
+    /// Is a gesture under way — more than something aimed at, as Stretch's part clicked? Then
+    /// the previous tool takes nothing more (docs/tools/interaction.md#the-previous-tool).
+    fn under_way(&self) -> bool {
+        self.busy()
+    }
+    /// The tool that starts in its place once its operation is done (`Command::Restart`), this
+    /// one kept as the previous tool: a new one of its kind, which may take what it keeps across
+    /// operations (OCL's handler reading its `previous_action_handler`).
+    fn restarted(&self) -> Box<dyn Tool> {
+        make(self.kind())
+    }
+    /// Where its operation done again with a value typed after it is, in the world: the turning
+    /// arc drawn there while the kernel computes it (docs/tools/interaction.md#the-previous-tool).
+    fn working_at(&self, _cx: &Cx<'_>) -> Option<DVec3> {
+        None
+    }
     /// The body of the part (or composition) open whose profile the tool edits, if any.
     fn profile_body(&self, _cx: &Cx<'_>) -> Option<Id> {
         None

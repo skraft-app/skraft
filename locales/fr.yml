@@ -2136,6 +2136,8 @@ tool:
   stretch:
     name: "Étirer"
     hint:
+      # After a stretch: a typed measure goes to it (docs/tools/interaction.md#the-previous-tool).
+      again: "Taper une autre mesure pour refaire l'étirement"
       pick: "Cliquer la pièce ou le module à étirer · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       # Shift held after a Shift click (OpenCutList's multiple selection).
       gather: "Sélection multiple : cliquer un exemplaire pour l'ajouter ou le retirer · relâcher Maj pour étirer la sélection"

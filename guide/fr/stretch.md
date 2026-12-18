@@ -45,6 +45,9 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 - **La longueur** : `800`, la « Cote hors-tout » avec la « Mesure » « Hors-tout », ou ce dont
   la pièce s'allonge (« Décalage ») avec « Décalage ».
 - **Une poignée entre deux plans** : la distance dont la matière se déplace.
+- **Juste après l'étirement** : une autre mesure, `700`, le refait depuis la pièce d'avant, en
+  une seule étape à annuler. La longueur de départ remet la pièce comme avant. Pendant le
+  calcul, la pièce reste affichée telle quelle, un arc tournant sur sa poignée.
 
 ## Les options
 

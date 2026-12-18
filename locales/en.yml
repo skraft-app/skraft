@@ -1955,6 +1955,7 @@ tool:
   stretch:
     name: "Stretch"
     hint:
+      again: "Type another measure to stretch again"
       pick: "Click the part or module to stretch · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       gather: "Multiple selection: click an instance to add or remove it · release Shift to stretch the selection"
       one_module: "The parts to stretch must be in the same module: choose others (Esc to release)"

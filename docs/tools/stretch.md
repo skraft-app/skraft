@@ -317,7 +317,9 @@ OCL's `STATE_STRETCH`:
 - Shift holds the last measure (its value; the way the cursor's), a double-click takes it again
   — kept per kind of measure; the copy modifier tapped centres, the other one tapped switches
   the scope (OCL's "make unique"). A typed value ends it; out of range, it is said (the minimal
-  length, the maximal compression). Then back to the grips on the same target, to chain.
+  length, the maximal compression). Then back to the grips on the same target, to chain; a
+  measure typed right after does the stretch again from where it started
+  ([The previous tool](interaction.md#the-previous-tool)).
 - **The sections' moves** follow OCL's profile: from 0 at the anchored end to the full move at
   the grip, proportional to their rank; centred, from minus to plus the move. Compression stops
   1 mm before the matter wholly in two sections meets (`Stretch::section_spans`, OCL's section

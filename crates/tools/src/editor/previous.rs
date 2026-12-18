@@ -7,6 +7,7 @@
 //! undo or a redo, another tool chosen — or when the selection or the history is no longer the
 //! one it left (another step done; a name given in the creation's own step follows it).
 
+use glam::DVec3;
 use skraft_model::{EntityPath, GuidePath, Id};
 
 use super::{Editor, NoticeKind};
@@ -36,7 +37,7 @@ impl Editor {
         if self.quick_on_top() {
             return;
         }
-        let mut fresh = self.fresh_tool(self.tool.kind());
+        let mut fresh = self.fresh(self.tool.restarted());
         // Where the cursor is, at once: what it takes (the selection kept) shows before it moves.
         if let Some(px) = self.last_hover {
             let cx = self.cx_for(&*fresh);
@@ -79,7 +80,7 @@ impl Editor {
         let (revision, (selection, deep, guides)) = p.left.as_ref()?;
         let same =
             *revision == self.history.revision() && *selection == self.selection && *deep == self.deep && *guides == self.deep_guides;
-        (same && !self.tool.busy()).then_some(&*p.tool)
+        (same && !self.tool.under_way()).then_some(&*p.tool)
     }
 
     /// `text` typed for the previous tool, if it takes it now: read for what it takes, then
@@ -116,6 +117,14 @@ impl Editor {
     /// What the previous tool says it takes, while it takes what is typed.
     pub(super) fn previous_status(&self) -> Option<String> {
         self.previous_taking().map(|t| t.status()).filter(|s| !s.is_empty())
+    }
+
+    /// Where the previous tool's operation done again is, while the kernel computes it: the
+    /// turning arc drawn there ([`Editor::preview`]), the view kept moving ([`Editor::tick`]).
+    pub(super) fn redoing_at(&self) -> Option<DVec3> {
+        let p = self.previous.as_ref()?;
+        self.pending.as_ref().filter(|j| j.replaces)?;
+        p.tool.working_at(&self.cx_for(&*p.tool))
     }
 
     /// The previous tool kept, if any (docs/tools/interaction.md#the-previous-tool).

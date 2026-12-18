@@ -53,10 +53,10 @@ Les unités se vérifient : `2m*3` se lit, `2m*3m` est refusé.
 
 ## Corriger après coup
 
-Juste après un déplacement, une rotation ou une forme dessinée, une valeur tapée refait
+Juste après un déplacement, une rotation, une forme dessinée ou un étirement, une valeur tapée refait
 l'opération avec elle, à la place de la précédente : une autre distance, un autre angle, un
 nombre de copies après une copie, une autre hauteur ou d'autres cotes pour un cuboïde, un
-cylindre ou un prisme. Une seule étape est à annuler. Cela vaut tant que l'outil n'a rien
+cylindre ou un prisme, une autre mesure pour un étirement. Une seule étape est à annuler. Cela vaut tant que l'outil n'a rien
 recommencé, que rien d'autre n'a été fait et qu'aucune autre pièce n'est sélectionnée ; Échap
 y met fin. Ce que l'outil ne prend pas en retour, comme le décalage `3x` d'une forme, va à
 l'outil comme d'habitude.

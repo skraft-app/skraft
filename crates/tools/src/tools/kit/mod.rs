@@ -2,6 +2,7 @@
 //! owner (docs/decisions/0089-one-logic-one-owner.md). A tool takes its picking, boxes, planes,
 //! options and node gestures from here; what two tools do alike moves here.
 
+pub(in crate::tools) mod again;
 pub(in crate::tools) mod body_ghost;
 pub(in crate::tools) mod box_grips;
 pub(in crate::tools) mod carried;

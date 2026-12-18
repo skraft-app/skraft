@@ -52,6 +52,7 @@ use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::{t, tp};
 use skraft_model::{Behavior, EntityPath, Id, Operation, Scope, StretchWarnings};
 
+use super::kit::again::{Made, keep_made, made_again};
 use super::kit::handle::{AXES, Axes, dotted_box, fills, square};
 use super::kit::pick::Picker;
 use super::translucent;
@@ -610,6 +611,27 @@ enum State {
     },
 }
 
+/// A stretch done, as it was before it (docs/tools/interaction.md#the-previous-tool): its
+/// stretch step, its move the one done, and the cutters then — what a value typed after it
+/// plays again; where its grip is shown (the turning arc's place while it is done again).
+#[derive(Clone)]
+struct Stretched {
+    state: State,
+    cutters: [Vec<f64>; 3],
+    synced: Option<(Keep, [Vec<f64>; 3])>,
+    shown: Option<DVec3>,
+}
+
+impl Stretched {
+    /// The grip (or interior handle) pulled, where the stretch took it (world).
+    fn grip(&self) -> Option<DVec3> {
+        let State::Stretch { target, k, side, handle, d, .. } = &self.state else { return None };
+        let mut at = handle.map_or_else(|| target.grip(*k, *side), |h| h.at);
+        at[*k] += side * d;
+        Some(target.world(at))
+    }
+}
+
 #[derive(Clone)]
 pub struct StretchTool {
     state: State,
@@ -661,6 +683,8 @@ pub struct StretchTool {
     /// The last target worked out, and what from: asked again at each input and preview,
     /// costly for many occurrences (their bounds).
     memo: RefCell<Option<(TargetKey, Option<Target>)>>,
+    /// The stretch done: this tool is then the previous one, taking the measure typed after it.
+    done: Option<Made<Stretched>>,
 }
 
 /// What a [`Target`] is worked out from, but the document and its meshes (the scene's
@@ -698,6 +722,7 @@ impl Default for StretchTool {
             centered: false,
             overall: true,
             memo: RefCell::new(None),
+            done: None,
         }
     }
 }
@@ -1091,6 +1116,11 @@ impl StretchTool {
     /// `exact` (typed, taken again, or snapped to a feature or a face): any length asked for is
     /// made, a tiny gap closed too.
     fn finish(&mut self, cx: &Cx<'_>, d: f64, exact: bool) -> Vec<Command> {
+        // The stretch as it is before it, kept for a value typed after it.
+        let mut before = Stretched { state: self.state.clone(), cutters: self.cutters.clone(), synced: self.synced.clone(), shown: None };
+        if let State::Stretch { d: done, .. } = &mut before.state {
+            *done = d;
+        }
         let overall = self.overall();
         let measure = match &self.state {
             State::Stretch { target, k, .. } => self.measure(target, *k, d),
@@ -1124,7 +1154,33 @@ impl StretchTool {
         } else {
             self.last_offset = Some(d);
         }
-        vec![Command::Apply(op)]
+        keep_made(vec![Command::Apply(op)], Some(before), &mut self.done)
+    }
+
+    /// A measure typed after the stretch done (docs/tools/interaction.md#the-previous-tool): it
+    /// is done again from where it started, as if typed then, in its place.
+    fn again(&mut self, before: Made<Stretched>, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        if !matches!(input, ToolInput::Value(VcbValue::Lengths(_))) {
+            self.done = Some(before);
+            return Vec::new();
+        }
+        let shown = before.step.shown.or_else(|| before.step.grip());
+        self.state = before.step.state.clone();
+        self.cutters = before.step.cutters.clone();
+        self.synced = before.step.synced.clone();
+        let out = self.input_state(input, cx);
+        self.state = State::Grips;
+        let out = made_again(out, before, &mut self.done);
+        if let Some(done) = &mut self.done {
+            done.step.shown = shown;
+            // Back to where it started: its measure the start's.
+            if done.op.is_none()
+                && let State::Stretch { d, .. } = &mut done.step.state
+            {
+                *d = 0.0;
+            }
+        }
+        out
     }
 
     /// A move asked for (typed, or taken again), within the range, else said why not.
@@ -1484,6 +1540,9 @@ impl Tool for StretchTool {
         } else {
             Mode::Normal
         };
+        if let Some(before) = self.done.take() {
+            return self.again(before, input, cx);
+        }
         let commands = self.input_state(input, cx);
         let target = self.target(cx);
         self.aimed = target.is_some();
@@ -1581,6 +1640,9 @@ impl Tool for StretchTool {
     }
 
     fn status(&self) -> String {
+        if self.done.is_some() {
+            return t!("tool.stretch.hint.again");
+        }
         match (&self.state, self.aimed, self.mode) {
             (State::Grips, false, _) if self.split => t!("tool.stretch.hint.one_module"),
             (State::Grips, false, _) => self.picker.status(t!("tool.stretch.hint.pick"), t!("tool.stretch.hint.gather")),
@@ -1601,13 +1663,38 @@ impl Tool for StretchTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
-        let State::Stretch { target, k, d, .. } = &self.state else { return None };
+        // Done: its measure, as typed at its stretch step (`again`).
+        let state = self.done.as_ref().map_or(&self.state, |m| &m.step.state);
+        let State::Stretch { target, k, d, .. } = state else { return None };
         let label = if self.overall() { t!("tool.stretch.vcb.overall") } else { t!("tool.stretch.vcb.offset") };
         Some(Vcb::new(label, VcbKind::Lengths(vec![self.measure(target, *k, *d)])))
     }
 
     fn busy(&self) -> bool {
         !matches!(self.state, State::Grips) || self.picked.is_some() || self.picker.busy()
+    }
+
+    /// A part clicked is only aimed at: the stretch done before still takes a measure typed.
+    fn under_way(&self) -> bool {
+        !matches!(self.state, State::Grips) || self.picker.busy()
+    }
+
+    /// On the same part, its cutters, its active axis and the last measures (a double-click or
+    /// Shift takes them again).
+    fn restarted(&self) -> Box<dyn Tool> {
+        Box::new(StretchTool {
+            picked: self.picked.clone(),
+            axis: self.axis,
+            cutters: self.cutters.clone(),
+            synced: self.synced.clone(),
+            last_overall: self.last_overall,
+            last_offset: self.last_offset,
+            ..StretchTool::default()
+        })
+    }
+
+    fn working_at(&self, _cx: &Cx<'_>) -> Option<DVec3> {
+        self.done.as_ref().and_then(|m| m.step.shown.or_else(|| m.step.grip()))
     }
 
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {

@@ -1,6 +1,6 @@
 # A tool done is kept as the previous tool, which takes what is typed after it
 
-- Status: accepted (2026-12-18; built for Move and Rotate; amended 2026-12-18: the drawing tools)
+- Status: accepted (2026-12-18; built for Move and Rotate; amended 2026-12-18: the drawing tools, Stretch)
 - Design: [The previous tool](../tools/interaction.md#the-previous-tool)
 
 ## Context
@@ -65,6 +65,22 @@ something, on Esc, or on a reset.
   Cylinder measuring from a corner) reads it; and **what the previous tool does not read** goes
   on to the active tool and its options (`3x` after a shape sets the offset), its refusal said
   only when none reads it.
+
+## Amendment: Stretch, and a redo computed before it is shown (2026-12-18)
+
+- **Stretch** follows the shapes' way (`kit/again.rs`, shared): its stretch step kept as it was
+  before, its cutters with it; a measure typed after plays through `finish_checked`, refused as
+  it would be then. A part only clicked (not selected) stays its target: a tool tells a gesture
+  under way (`Tool::under_way`) from what it only aims at, the previous tool let go by the first
+  only. The new tool is the old one's `Tool::restarted`: on the same part, with its cutters,
+  axis and last measures (double-click, Shift), as OCL's handler reads its previous one.
+- **A `Replace` is computed on the state before the last step**, the document shown as it is
+  until the result lands and takes the step's place (`History::replace_last`) — rather than
+  undone first, which put the part back as it was while the kernel computed. Nothing to restore
+  on a failure. Meanwhile an arc turns where the tool works (`Tool::working_at`, Stretch's grip;
+  Panneauter's arc, moved to the drawer).
+- **Back where it started**: a value that asks for nothing (a stretch typed back to its length)
+  undoes the step (`Command::Revert`), the tool keeping it to be done again from there.
 
 ## Alternatives considered
 
