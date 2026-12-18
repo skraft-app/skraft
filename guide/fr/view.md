@@ -43,12 +43,12 @@ précédente »…). « Ajouter un geste » en ajoute une ligne, la croix la sup
 Dès qu'un geste change, le style devient « Personnalisé » ; « Rétablir » revient à l'original.
 
 Pour tester sa souris, on appuie sur l'un de ses boutons, le pointeur au-dessus du dessin : le
-bouton reçu s'allume, devient celui qu'on règle, et la ligne sous le dessin le nomme.
+bouton reçu s'allume et devient celui qu'on règle. Si rien ne s'allume, Skraft ne reçoit pas ce
+bouton. Si un raccourci clavier arrive à sa place, la ligne sous le dessin le dit :
 
-![Le bouton 4 reçu, choisi sur le dessin](../images/fr/view-12-mouse-test.png)
+![Un raccourci reçu à la place d'un bouton](../images/fr/view-12-mouse-shortcut.png)
 
-Si rien ne s'allume, Skraft ne reçoit pas ce bouton. Si la ligne parle d'un raccourci clavier,
-c'est le pilote de la souris qui l'envoie à la place du bouton : c'est le cas de certaines
+C'est alors le pilote de la souris qui l'envoie à la place du bouton : c'est le cas de certaines
 souris de CAO (3Dconnexion, Logitech…), dont le logiciel règle les boutons application par
 application. Dans ce logiciel, faire envoyer à Skraft un clic du bouton du milieu, ou les
 boutons « Précédent » et « Suivant » du navigateur pour les boutons de côté. Skraft ne reconnaît
