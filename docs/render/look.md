@@ -312,7 +312,10 @@ lines as edges ([Depth of lines](display.md#depth-of-lines)). Document setting
 
 **One plane** in the document settings: `display.section: Option<Section { origin, normal }>`
 in world coordinates, and `display.section_active`. What lies on the side the normal points to
-is cut away. Changing it is a `SetSettings` (undoable). The **cut** is made in the fragment
+is cut away. Changing it is a `SetSettings` (undoable). The « Plan de coupe » tool
+(`tools/section.rs`) places it on a face clicked, sunk to a depth; once placed, it is the previous
+tool ([The previous tool](../tools/interaction.md#the-previous-tool)), another depth typed placing
+it again from the same face, in its step's place. The **cut** is made in the fragment
 shader (faces, edges, silhouettes); the plane is passed in camera coordinates (computed in
 `f64`). **Picking and inferences** ignore what is cut away.
 

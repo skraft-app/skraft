@@ -60,7 +60,7 @@ use skraft_kernel::{SnapCurve, SnapEdge, Snaps};
 use skraft_model::kernel::profile::{self, Corner, Mark, Side};
 use skraft_model::{BodyProfile, EntityPath, Id, Operation};
 
-use super::kit::again::{Made, keep_made, made_again};
+use super::kit::again::{Made, Replays, keep_made, typed_again};
 use super::kit::profile_grips::{
     SNAP_PX, asked, bend_sagitta, bend_way, fillet_dragged, fillet_grip, fillet_grip_drawn, fillet_met, guide_marks, lit_grip, reduced,
     sagitta_snapped, stop_marker, stop_tip,
@@ -81,7 +81,7 @@ const STEP: f64 = 0.06;
 
 /// A grip of the outline.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Grip {
+pub(in crate::tools) enum Grip {
     Corner(usize),
     /// A side, taken anywhere along it: moved across itself.
     Side(usize),
@@ -116,7 +116,7 @@ pub struct ProfileTool {
 const ON_AXIS: f64 = 1e-6;
 
 #[derive(Default, Clone)]
-enum State {
+pub(in crate::tools) enum State {
     #[default]
     Idle,
     /// The grip under the cursor.
@@ -627,19 +627,6 @@ impl ProfileTool {
         keep_made(out, step, &mut self.done)
     }
 
-    /// A value typed after the gesture done (docs/tools/interaction.md#the-previous-tool): the
-    /// gesture done again with it from where it started, as if typed then, in its place.
-    fn again(&mut self, before: Made<State>, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        if !matches!(input, ToolInput::Value(_)) {
-            self.done = Some(before);
-            return Vec::new();
-        }
-        self.state = before.step.clone();
-        let out = self.input(input, cx);
-        self.state = State::Idle;
-        made_again(out, before, &mut self.done)
-    }
-
     /// The side `i` bent as in `now` (from its diamond): the operation, its bend remembered.
     fn set_bend(&mut self, cx: &Cx<'_>, now: BodyProfile, i: usize) -> Vec<Command> {
         let bend = bend_of(&now, i);
@@ -953,6 +940,21 @@ impl ProfileTool {
     }
 }
 
+/// A value typed after the gesture done (docs/tools/interaction.md#the-previous-tool): the
+/// gesture done again with it from where it started, as if typed then, in its place.
+impl Replays for ProfileTool {
+    type Step = State;
+    fn made(&mut self) -> &mut Option<Made<State>> {
+        &mut self.done
+    }
+    fn resume(&mut self, step: &State) {
+        self.state = step.clone();
+    }
+    fn settle(&mut self) {
+        self.state = State::Idle;
+    }
+}
+
 impl Tool for ProfileTool {
     fn kind(&self) -> ToolKind {
         ToolKind::Profile
@@ -967,8 +969,8 @@ impl Tool for ProfileTool {
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        if let Some(before) = self.done.take() {
-            return self.again(before, input, cx);
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
         }
         // A double-click on another profiled body edits it.
         if let (ToolInput::DoubleClick { px, .. }, false) = (input, self.busy())

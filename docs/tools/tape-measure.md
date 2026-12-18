@@ -148,6 +148,15 @@ Lines are inferred from the first point (axes, parallel and perpendicular to the
 tangent and radial to the arc), so that a guide is offset square to its edge. Esc goes back to
 the first click. `EdgeRef::Arc` carries the arc's centre and radius for this.
 
+### Laid again
+
+A guide laid, the tool is the previous tool ([The previous
+tool](interaction.md#the-previous-tool)): it keeps the step and the point the cursor gave then
+(`MeasureTool::done`, a `Made<Laid>`), and another value typed lays the guide again from them, in
+place of its step — an offset from the same curve on the same side (negative, the other), a
+guide point's length along the same direction, as typed then. A line through two points
+clicked takes no value: none is kept (`MeasureTool::add`).
+
 ## Inferences on guides
 
 - The display scene keeps every guide placed in the world (`DisplayScene::guides`,

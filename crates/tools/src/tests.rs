@@ -2992,6 +2992,71 @@ fn the_tape_lays_guide_points_from_a_point() {
 }
 
 #[test]
+fn a_value_typed_after_a_guide_lays_it_again() {
+    use skraft_model::GuideShape;
+    let mut e = top_editor(Document::new());
+    let root = e.document().root();
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0), "100");
+    e.select(vec![]);
+    let guides = |e: &Editor| e.document().component(root).unwrap().guides.iter().map(|g| g.shape).collect::<Vec<_>>();
+    let line_x = |e: &Editor| match guides(e)[..] {
+        [GuideShape::Line { origin, .. }] => origin.x,
+        _ => panic!("{:?}", guides(e)),
+    };
+    e.set_tool(ToolKind::Measure);
+
+    // A guide parallel to the right edge, clicked 50 out; then 80: from the edge, on that side.
+    click(&mut e, DVec3::new(300.0, 50.0, 100.0));
+    click(&mut e, DVec3::new(350.0, 120.0, 100.0));
+    assert!((line_x(&e) - 350.0).abs() < 1e-6, "{:?}", guides(&e));
+    assert_eq!(e.previous_tool(), Some(ToolKind::Measure));
+    assert_eq!(e.vcb().map(|v| v.1), Some("50".into()));
+    assert!(e.status().contains("refaire ce guide"), "{}", e.status());
+    e.input(ToolInput::Vcb("80".into()));
+    assert!((line_x(&e) - 380.0).abs() < 1e-6, "{:?}", guides(&e));
+    // Negative: the other side.
+    e.input(ToolInput::Vcb("-30".into()));
+    assert!((line_x(&e) - 270.0).abs() < 1e-6, "{:?}", guides(&e));
+    // One step to undo: no guide.
+    e.undo();
+    assert!(guides(&e).is_empty());
+
+    // A guide point measured from a corner, then 100: that far along the same direction.
+    click(&mut e, DVec3::new(0.0, 0.0, 100.0));
+    click(&mut e, DVec3::new(120.0, 90.0, 100.0));
+    e.input(ToolInput::Vcb("100".into()));
+    let [GuideShape::Point { at }] = guides(&e)[..] else { panic!("{:?}", guides(&e)) };
+    assert!(close(at, DVec3::new(80.0, 60.0, 100.0)), "{at}");
+    e.undo();
+
+    // A line through two points clicked takes no value after it.
+    e.set_tool_option("guide", OptionValue::Choice("line".into()));
+    click(&mut e, DVec3::new(0.0, 0.0, 100.0));
+    click(&mut e, DVec3::new(160.0, 120.0, 100.0));
+    assert_eq!(guides(&e).len(), 1);
+    assert_eq!(e.previous_tool(), None);
+}
+
+#[test]
+fn a_depth_typed_after_a_section_plane_places_it_again() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "100");
+    e.set_tool(ToolKind::Section);
+    let z = |e: &Editor| e.document().settings().display.active_section().map(|s| (s.origin.z * 1e6).round() / 1e6);
+    click(&mut e, DVec3::new(50.0, 50.0, 100.0));
+    e.input(ToolInput::Vcb("30".into()));
+    assert_eq!(z(&e), Some(70.0));
+    assert_eq!(e.previous_tool(), Some(ToolKind::Section));
+    assert!(e.status().contains("plan de coupe"), "{}", e.status());
+    // 50: from the same face.
+    e.input(ToolInput::Vcb("50".into()));
+    assert_eq!(z(&e), Some(50.0));
+    // One step to undo: no plane.
+    e.undo();
+    assert_eq!(z(&e), None);
+}
+
+#[test]
 fn at_a_crossing_the_other_modifier_picks_the_guide() {
     use skraft_model::GuideShape;
     let mut e = top_editor(Document::new());
