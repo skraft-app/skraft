@@ -1489,6 +1489,77 @@ fn rotate_tool_by_clicks_and_typed_angle() {
 }
 
 #[test]
+fn rotate_types_the_angle_in_the_sense_the_cursor_turned() {
+    let at = |e: &Editor, x: f64, y: f64| ToolInput::Hover { px: px(e, DVec3::new(x, y, 50.0)) };
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "50");
+    e.set_tool(ToolKind::Rotate);
+    click(&mut e, DVec3::new(1.0, 1.0, 50.0));
+    click(&mut e, DVec3::new(150.0, 0.0, 50.0));
+    // Clockwise about Z: shown unsigned, and 90 typed turns that way.
+    e.input(at(&e, 0.0, -150.0));
+    assert_eq!(e.vcb().map(|v| v.1), Some("90°".into()));
+    e.input(ToolInput::Vcb("90".into()));
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(a));
+    assert!(close(lo, DVec3::new(0.0, -200.0, 0.0)) && close(hi, DVec3::new(100.0, 0.0, 50.0)), "{lo} {hi}");
+
+    // Counter-clockwise on past the half turn: 270°, not -90°; -90 typed turns back.
+    e.set_tool(ToolKind::Rotate);
+    click(&mut e, DVec3::new(1.0, -1.0, 50.0));
+    click(&mut e, DVec3::new(150.0, 0.0, 50.0));
+    for (x, y) in [(0.0, 150.0), (-150.0, 0.0), (0.0, -150.0)] {
+        e.input(at(&e, x, y));
+    }
+    assert_eq!(e.vcb().map(|v| v.1), Some("270°".into()));
+    e.input(ToolInput::Vcb("-90".into()));
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(a));
+    assert!(close(lo, DVec3::new(-200.0, -100.0, 0.0)) && close(hi, DVec3::new(0.0, 0.0, 50.0)), "{lo} {hi}");
+}
+
+#[test]
+fn a_value_typed_after_a_turn_or_a_move_does_it_again_until_the_selection_changes() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "50");
+    let b = draw_box(&mut e, DVec3::new(0.0, 400.0, 0.0), DVec3::new(100.0, 500.0, 0.0), "50");
+    e.select(vec![a]);
+    // Turned a quarter clockwise by clicks, then 45 typed: the turn done again, clockwise, in
+    // place of the first (one undo step).
+    e.set_tool(ToolKind::Rotate);
+    click(&mut e, DVec3::new(1.0, 1.0, 50.0));
+    click(&mut e, DVec3::new(150.0, 0.0, 50.0));
+    click(&mut e, DVec3::new(0.0, -150.0, 50.0));
+    assert_eq!(e.previous_tool(), Some(ToolKind::Rotate));
+    assert_eq!(e.vcb().map(|v| v.1), Some("90°".into()), "the angle to type again");
+    e.input(ToolInput::Vcb("45".into()));
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(a));
+    let r = 200.0 / 2f64.sqrt();
+    assert!(close(lo, DVec3::new(0.0, -r, 0.0)) && close(hi, DVec3::new(1.5 * r, r / 2.0, 50.0)), "{lo} {hi}");
+    e.input(ToolInput::Vcb("-30".into()));
+    let (lo, _) = bounds_of(&e, &EntityPath::root(a));
+    assert!(lo.y.abs() < 1e-6 && lo.x < -1.0, "-30: the other way, {lo}");
+    e.undo();
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(a));
+    assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(200.0, 100.0, 50.0)), "one step: {lo} {hi}");
+    assert_eq!(e.previous_tool(), None, "an undo lets it go");
+
+    // Moved 50 along red, then 80 typed: moved 80 from where it was.
+    e.set_tool(ToolKind::Move);
+    click(&mut e, DVec3::new(0.0, 0.0, 50.0));
+    e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 0.0, 50.0)) });
+    e.input(ToolInput::Vcb("50".into()));
+    assert!((bounds_of(&e, &EntityPath::root(a)).0.x - 50.0).abs() < 1e-6);
+    e.input(ToolInput::Vcb("80".into()));
+    assert!((bounds_of(&e, &EntityPath::root(a)).0.x - 80.0).abs() < 1e-6);
+
+    // Another part selected: a value typed no longer does the move again.
+    e.select(vec![b]);
+    e.input(ToolInput::Vcb("10".into()));
+    assert!((bounds_of(&e, &EntityPath::root(a)).0.x - 80.0).abs() < 1e-6);
+    assert!(bounds_of(&e, &EntityPath::root(b)).0.x.abs() < 1e-6);
+}
+
+#[test]
 fn rotate_preview_keeps_the_last_tracked_point_only_when_copying() {
     for copy in [false, true] {
         let mut e = top_editor(Document::new());
@@ -6818,7 +6889,7 @@ fn a_quick_tool_hands_back_to_the_creation_tool_and_takes_what_is_typed_next() {
     assert_eq!(occurrences(&e), 2);
     assert_eq!(e.tool_kind(), ToolKind::Cuboid);
     assert!(!e.quick_tool_running());
-    assert_eq!(e.quick_tool_aside(), Some(ToolKind::CopyLine));
+    assert_eq!(e.previous_tool(), Some(ToolKind::CopyLine));
     assert_eq!(e.vcb().map(|v| v.1), Some("500".to_owned()), "the copy's measure shown");
     // Typed before the next shape: the copies redone, one undo step (not the Box's offset).
     let steps = e.history().journal().count();
@@ -6828,7 +6899,7 @@ fn a_quick_tool_hands_back_to_the_creation_tool_and_takes_what_is_typed_next() {
     assert_eq!(e.tool_kind(), ToolKind::Cuboid);
     // The next shape started: the tool aside let go.
     click(&mut e, DVec3::new(0.0, 500.0, 0.0));
-    assert_eq!(e.quick_tool_aside(), None);
+    assert_eq!(e.previous_tool(), None);
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     assert_eq!(e.tool_kind(), ToolKind::Cuboid);
 }
@@ -6842,7 +6913,7 @@ fn escape_gives_a_quick_tool_up_and_a_tool_chosen_drops_the_return() {
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(500.0, 60.0, 0.0)) });
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     assert_eq!(e.tool_kind(), ToolKind::Cuboid);
-    assert_eq!(e.quick_tool_aside(), None, "nothing done, nothing aside");
+    assert_eq!(e.previous_tool(), None, "nothing done, nothing aside");
     assert_eq!(e.history().journal().count(), steps);
 
     // Another tool chosen meanwhile: no return.
@@ -6857,9 +6928,9 @@ fn escape_gives_a_quick_tool_up_and_a_tool_chosen_drops_the_return() {
     e.start_quick_tool(ToolKind::CopyLine);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(500.0, 60.0, 0.0)) });
     e.input(ToolInput::Click { px: px(&e, DVec3::new(500.0, 60.0, 0.0)), mods: Modifiers::default() });
-    assert_eq!(e.quick_tool_aside(), Some(ToolKind::CopyLine));
+    assert_eq!(e.previous_tool(), Some(ToolKind::CopyLine));
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
-    assert_eq!(e.quick_tool_aside(), None);
+    assert_eq!(e.previous_tool(), None);
     assert_eq!(e.tool_kind(), ToolKind::Cuboid);
 }
 
@@ -6892,7 +6963,7 @@ fn distribute_and_paint_started_as_quick_tools_hand_back_at_their_action() {
     e.input(ToolInput::Click { px: px(&e, DVec3::new(700.0, 160.0, 0.0)), mods: Modifiers::default() });
     assert_eq!(e.document().root_module().occurrences().len(), 3);
     assert_eq!(e.tool_kind(), ToolKind::Cuboid);
-    assert_eq!(e.quick_tool_aside(), Some(ToolKind::Distribute));
+    assert_eq!(e.previous_tool(), Some(ToolKind::Distribute));
     e.input(ToolInput::Vcb("4x".into()));
     assert_eq!(e.document().root_module().occurrences().len(), 4, "{}", e.status());
     e.undo();

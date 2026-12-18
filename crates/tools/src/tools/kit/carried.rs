@@ -1,12 +1,13 @@
 //! What Move and Rotate carry (docs/tools/selection.md): taken from their picker at the first
 //! click, left out of the inferences while it moves (unless copying: the original stays in
-//! place), then moved or copied, the copy made last kept for a count typed after it.
+//! place), then moved or copied: what was done kept for a value typed after it
+//! (docs/tools/interaction.md#the-previous-tool).
 
 use skraft_model::{EntityPath, GuidePath, Id};
 
 use super::pick::Picker;
 use crate::scene::Owner;
-use crate::tools::{Command, Cx, LastCopy, Motion};
+use crate::tools::{Command, Cx, Motion, MotionDone};
 
 /// What a move or a turn carries: the selection taken and, at any depth (« Parts »), its parts
 /// and guides.
@@ -34,18 +35,19 @@ impl Carried {
         copy || !(cx.is_moving(o, &self.entities) || cx.is_moving_deep(o, &self.paths) || cx.is_moving_guide(o, &self.guides))
     }
 
-    /// This carried by `motion`, applied: moved, the selection kept (taken again, the next click
-    /// starts again); copied (`copy`), the copies kept in `last` for a count typed after, the
-    /// selection let go, the tool picking again (OCL's restart).
-    pub(in crate::tools) fn applied(self, cx: &Cx<'_>, copy: bool, motion: Motion, last: &mut Option<LastCopy>) -> Vec<Command> {
+    /// This carried by `motion`, applied, and what was done, for a value typed after it: moved,
+    /// the selection kept (taken again, the next click starts again); copied (`copy`), the
+    /// selection let go, the tool picking again (OCL's restart). The tool then restarts
+    /// (`Command::Restart`), kept as the previous one.
+    pub(in crate::tools) fn applied(self, cx: &Cx<'_>, copy: bool, motion: Motion) -> (MotionDone, Vec<Command>) {
         let Carried { entities, paths, guides } = self;
         let moved = if paths.is_empty() && guides.is_empty() { cx.moved() } else { cx.moved_deep(&paths, &guides) };
+        let done = MotionDone::new(moved, entities, motion, copy);
+        let mut out = vec![Command::Apply(done.op.clone())];
         if copy {
-            let copied = LastCopy::new(moved, entities, motion);
-            let op = copied.op.clone();
-            *last = Some(copied);
-            return vec![Command::Apply(op), Command::Select(Vec::new())];
+            out.push(Command::Select(Vec::new()));
         }
-        vec![Command::Apply(moved.transform(entities, motion.part(1.0)))]
+        out.push(Command::Restart);
+        (done, out)
     }
 }

@@ -56,8 +56,9 @@ Prism's fillet grips, until they were shared).
   (`protractor_ink`).
 - **`Carried`** (`carried.rs`): what Move and Rotate carry — taken from their picker, its parts
   and guides at any depth too; not inferred on while it moves unless copying; then moved, the
-  selection kept, or copied, the copies kept for a count typed after and the selection let go
-  ([Selection](selection.md)).
+  selection kept, or copied, the selection let go ([Selection](selection.md)); what was done
+  (`MotionDone`) kept by the tool for a value typed after it
+  ([The previous tool](interaction.md#the-previous-tool)).
 
 ## Planes
 

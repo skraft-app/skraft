@@ -47,8 +47,9 @@ As OCL's: the tool started from the card runs **over** the creation tool, which 
 as it is (the [tool stack](interaction.md#tool-stack), `Over::Quick`). The tool started from the
 card hands back to the creation tool as soon as its action is done (the
 copies' click, Distribute's second click), or on Esc without doing anything. Back in the creation
-tool, the tool that handed back is kept **aside**: what is typed before the first click of the
-next shape goes to it, so `x5` or a distance redoes the copies (`Command::Replace`, one undo
+tool, the tool that handed back is kept as the **previous tool**
+([The previous tool](interaction.md#the-previous-tool)): what is typed before the first click
+of the next shape goes to it, so `x5` or a distance redoes the copies (`Command::Replace`, one undo
 step), as OCL's draw tool hands its text to `previous_action_handler`. The card is not shown again
 after such a return; given up (Esc, nothing done), the card and the selection are back as they
 were (a deviation: OCL drops its card on any return).
@@ -64,12 +65,12 @@ As built (`editor/quick.rs`):
   **Why**: no tool tells when it is done; the editor sees it act (copy tools at their click or
   typed distance, Move and Rotate at their last click, Stretch at its last click or drag's end,
   Paint at its first click).
-- Esc that leaves it at its first step (or at it already) hands back without anything aside, the
-  card it was started from offered again and the selection as it was (kept in `Over::Quick`).
-- The tool aside takes what is typed while the creation tool is at its first step (before its own
-  options' `<length>x`), and the measurements box shows its value; it is let go when the creation
-  tool gets busy (the next shape's first click), on Esc, or when a tool is chosen. Choosing a tool
-  empties the stack too.
+- Esc that leaves it at its first step (or at it already) hands back without any previous
+  tool, the card it was started from offered again and the selection as it was (kept in `Over::Quick`).
+- The previous tool takes what is typed while the creation tool is at its first step (before
+  its own options' `<length>x`), and the measurements box shows its value; it is let go when
+  the creation tool gets busy (the next shape's first click), on Esc, an undo, another
+  selection, or when a tool is chosen. Choosing a tool empties the stack too.
 
 ### The card
 

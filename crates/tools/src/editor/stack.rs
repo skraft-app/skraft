@@ -4,8 +4,8 @@
 //! - a tool **held** by the other modifier (« Prélever » over « Peindre »): it hands back when
 //!   the key is released, or with Esc;
 //! - a **quick tool** started from the card after a creation (docs/tools/quick-tools.md): it
-//!   hands back once its action is done — the tool that ran kept aside, taking what is typed
-//!   until the next shape — or given up (Esc at its first step), the card and the selection
+//!   hands back once its action is done — the tool that ran kept as the previous one, taking
+//!   what is typed until the next shape (`editor/previous.rs`) — or given up (Esc at its first step), the card and the selection
 //!   put back as they were.
 //!
 //! Choosing a tool (the ribbon, a key, a command) empties it.
@@ -13,7 +13,7 @@
 use skraft_model::Id;
 
 use super::{Editor, journal, quick};
-use crate::tools::{self, Tool, ToolKind};
+use crate::tools::{Tool, ToolKind};
 
 /// A tool waiting under the active one, as it was.
 pub(super) struct Suspended {
@@ -37,13 +37,7 @@ impl Editor {
         self.note(journal::Event::Tool(kind), Some(journal::Step::Tool(kind)));
         // A paste carried is given up, as by any other tool.
         self.settle_carry(true);
-        let mut tool = tools::make(kind);
-        // Its saved options, read at once (as `switch_tool`).
-        for option in tool.options(&self.cx_for(&*tool)) {
-            tool.set_option(option.key, &option.value);
-        }
-        let cx = self.cx_for(&*tool);
-        tool.started(&cx);
+        let tool = self.fresh_tool(kind);
         let mut under = std::mem::replace(&mut self.tool, tool);
         under.leave();
         self.stack.push(Suspended { tool: under, over });
@@ -54,7 +48,7 @@ impl Editor {
     }
 
     /// The tool waiting under the active one back, as it was. `done`: the tool over it did its
-    /// action (a quick tool is then kept aside); else it was given up.
+    /// action (a quick tool is then kept as the previous one); else it was given up.
     pub(super) fn pop_tool(&mut self, done: bool) {
         let Some(s) = self.stack.pop() else { return };
         let ran = std::mem::replace(&mut self.tool, s.tool);
@@ -62,7 +56,7 @@ impl Editor {
             Over::Held => {}
             Over::Quick { card, selection } => {
                 if done {
-                    self.aside = Some(ran);
+                    self.keep_previous(ran);
                 } else {
                     self.card = card;
                     self.set_selection(selection);

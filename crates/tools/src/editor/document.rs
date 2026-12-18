@@ -405,6 +405,7 @@ impl Editor {
         // A display tier come is drawn now, the next asked.
         self.refine_display();
         self.settle_load();
+        self.settle_previous();
         true
     }
 
@@ -724,6 +725,7 @@ impl Editor {
             return;
         }
         self.tool.reset();
+        self.previous = None;
         self.clear_locks();
         if self.history.undo() {
             self.after_change();
@@ -747,6 +749,7 @@ impl Editor {
             return;
         }
         self.tool.reset();
+        self.previous = None;
         self.clear_locks();
         if self.history.redo() {
             self.after_change();

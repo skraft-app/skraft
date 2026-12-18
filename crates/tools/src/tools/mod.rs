@@ -225,6 +225,10 @@ pub enum Command {
         previous: Box<Operation>,
         op: Box<Operation>,
     },
+    /// The tool's operation is done: it is kept as it is, the previous tool, which takes the
+    /// values typed while a new one of its kind starts (OCL's `_restart`,
+    /// docs/tools/interaction.md#the-previous-tool).
+    Restart,
     /// Asks the kernel what `sources` imprint in `receivers` and the copies placed alike (paths
     /// of occurrences from the model): « Empreindre »'s confirmation.
     Imprint {
@@ -2065,31 +2069,66 @@ impl Moved {
     }
 }
 
-/// A copy just made: typing `5x` (or `*5`) right after makes it an array of 5 at the same
-/// step, `/5` 5 copies spread over the same way; retyping corrects (SketchUp).
+/// A move or a turn done (docs/tools/interaction.md#the-previous-tool): what was carried, by
+/// which motion, moved or copied, and the operation applied last for it, the one a value typed
+/// after replaces: another motion does it again; copied, `5x` (or `*5`) makes an array of 5 at
+/// the same step, `/5` 5 copies spread over it (SketchUp's).
 #[derive(Clone, Debug)]
-pub struct LastCopy {
+pub struct MotionDone {
     pub moved: Moved,
     pub entities: Vec<Id>,
     pub motion: Motion,
-    /// The operation applied last for it (the one a new count replaces).
+    pub copy: bool,
+    /// The count typed after a copy.
+    pub repeat: Option<Repeat>,
+    /// The operation applied last for it (the one a new value replaces).
     pub op: Operation,
 }
 
-impl LastCopy {
-    /// The operation for the copy itself.
-    pub fn new(moved: Moved, entities: Vec<Id>, motion: Motion) -> Self {
-        let op = moved.duplicate(entities.clone(), motion.part(1.0));
-        LastCopy { moved, entities, motion, op }
+impl MotionDone {
+    pub fn new(moved: Moved, entities: Vec<Id>, motion: Motion, copy: bool) -> Self {
+        let op = Self::operation(&moved, &entities, motion, copy, None);
+        MotionDone { moved, entities, motion, copy, repeat: None, op }
     }
 
-    /// A typed count: the commands replacing the copy (or the last array) by the new array.
-    pub fn retype(&mut self, repeat: Repeat) -> Vec<Command> {
-        let (fraction, count) = match repeat {
-            Repeat::Times(n) => (1.0, n),
-            Repeat::Divide(n) => (1.0 / n as f64, n),
+    fn operation(moved: &Moved, entities: &[Id], motion: Motion, copy: bool, repeat: Option<Repeat>) -> Operation {
+        let entities = entities.to_vec();
+        match (copy, repeat) {
+            (false, _) => moved.transform(entities, motion.part(1.0)),
+            (true, None) => moved.duplicate(entities, motion.part(1.0)),
+            (true, Some(Repeat::Times(n))) => moved.array(entities, motion.part(1.0), n),
+            (true, Some(Repeat::Divide(n))) => moved.array(entities, motion.part(1.0 / n as f64), n),
+        }
+    }
+
+    /// Done again by `motion` (a distance or an angle typed after), the count typed kept.
+    pub fn redo(&mut self, motion: Motion) -> Vec<Command> {
+        self.motion = motion;
+        self.replaced()
+    }
+
+    /// `input`, if it is a count typed (alone, or with lengths or an angle): the commands
+    /// making the copy an array ([`MotionDone::retype`]).
+    pub fn typed_count(&mut self, input: &ToolInput) -> Option<Vec<Command>> {
+        let repeat = match input {
+            ToolInput::Value(VcbValue::Count(r)) => *r,
+            ToolInput::Value(VcbValue::Counts(c)) => (*c.first()?)?,
+            _ => return None,
         };
-        let op = self.moved.array(self.entities.clone(), self.motion.part(fraction), count);
+        Some(self.retype(repeat))
+    }
+
+    /// A count typed after a copy: the commands replacing it (or the last array) by the array.
+    pub fn retype(&mut self, repeat: Repeat) -> Vec<Command> {
+        if !self.copy {
+            return Vec::new();
+        }
+        self.repeat = Some(repeat);
+        self.replaced()
+    }
+
+    fn replaced(&mut self) -> Vec<Command> {
+        let op = Self::operation(&self.moved, &self.entities, self.motion, self.copy, self.repeat);
         let previous = std::mem::replace(&mut self.op, op.clone());
         vec![Command::Replace { previous: Box::new(previous), op: Box::new(op) }]
     }

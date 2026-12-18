@@ -1,8 +1,8 @@
 //! The quick tools after a creation (docs/tools/quick-tools.md): a tool started from
 //! the card hands back to the creation tool once its action is done; the tool that handed back
-//! is kept aside, and what is typed before the next shape starts goes to it (OCL's
-//! `callback_action_handler` and `previous_action_handler`). The card itself is shown by the
-//! app where [`Editor::quick_card`] says.
+//! is kept as the previous one (`editor/previous.rs`), and what is typed before the next shape
+//! starts goes to it (OCL's `callback_action_handler` and `previous_action_handler`). The card
+//! itself is shown by the app where [`Editor::quick_card`] says.
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_model::{EntityPath, Id, Operation, Outcome};
@@ -10,8 +10,7 @@ use skraft_model::{EntityPath, Id, Operation, Outcome};
 use super::Editor;
 use super::stack::Over;
 use crate::tools::kit::handle;
-use crate::tools::{Command, Key, Tool, ToolInput, ToolKind};
-use crate::vcb;
+use crate::tools::{Command, Key, ToolKind};
 
 /// What a creation tool just made, the quick tools' card offered on it.
 pub(super) struct Card {
@@ -121,7 +120,7 @@ impl Editor {
                 None => self.set_selection(c.made.clone()),
             }
         }
-        self.aside = None;
+        self.previous = None;
         self.push_tool(kind, Over::Quick { card, selection });
     }
 
@@ -130,13 +129,8 @@ impl Editor {
         self.quick_on_top()
     }
 
-    /// Is a tool kept aside, taking what is typed before the next shape starts?
-    pub fn quick_tool_aside(&self) -> Option<ToolKind> {
-        self.aside.as_ref().map(|t| t.kind())
-    }
-
-    /// A quick tool running: back to the creation tool; the tool that ran kept aside when it
-    /// did something.
+    /// A quick tool running: back to the creation tool; the tool that ran kept as the previous
+    /// one when it did something.
     pub(super) fn hand_back(&mut self, done: bool) {
         if self.quick_on_top() {
             self.pop_tool(done);
@@ -151,36 +145,5 @@ impl Editor {
             Command::Replace { .. } => true,
             _ => false,
         })
-    }
-
-    /// The tool aside, if what is typed goes to it now: the active tool at its first step.
-    fn aside_taking(&self) -> Option<&dyn Tool> {
-        self.aside.as_deref().filter(|_| !self.tool.busy())
-    }
-
-    /// `text` typed for the tool aside, if it takes it now: read for what it takes, then given
-    /// to it (its copies redone). `false`: the active tool reads it.
-    pub(super) fn type_aside(&mut self, text: &str) -> bool {
-        let Some(spec) = self.aside_taking().and_then(|t| t.vcb()) else { return false };
-        let value = match vcb::read(&spec, text, &self.document().settings().units, &self.axes_transform()) {
-            Ok(v) => v,
-            Err(message) => {
-                self.notify(super::NoticeKind::Error, message, None);
-                return true;
-            }
-        };
-        let Some(mut aside) = self.aside.take() else { return false };
-        let cx = self.cx_for(&*aside);
-        let commands = aside.input(&ToolInput::Value(value), &cx);
-        self.aside = Some(aside);
-        for c in commands {
-            self.run(c);
-        }
-        true
-    }
-
-    /// The measurements box of the tool aside, while it takes what is typed.
-    pub(super) fn aside_vcb(&self) -> Option<vcb::Vcb> {
-        self.aside_taking().and_then(|t| t.vcb())
     }
 }

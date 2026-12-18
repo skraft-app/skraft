@@ -1,0 +1,61 @@
+# A tool done is kept as the previous tool, which takes what is typed after it
+
+- Status: accepted (2026-12-18; built for Move and Rotate)
+- Design: [The previous tool](../tools/interaction.md#the-previous-tool)
+
+## Context
+
+SketchUp and OpenCutList let a value be typed **after** an operation to correct it: a move of
+50 done, `80` typed, and the part is moved 80 instead, in one undo step. Skraft had it in pieces
+only: the copies' count after a copy in Move and Rotate (`LastCopy`, kept by each tool), the
+copy tools' own `retype`, and the quick tools' card, whose tool, once it handed back, was kept
+**aside** to take what was typed next ([0022](0022-quick-tool-return-slot.md),
+[0036](0036-tool-stack.md)). A tool restarted after its operation forgot it: an angle typed after
+a turn was lost.
+
+OpenCutList does it once for all its tools (`smart_tool.rb`): when an action handler is done,
+`_restart` starts a new handler of its class, the old one passed to it as its
+`previous_action_handler`; while the new one is at its startup state, `onToolUserText` hands
+the text to the previous one first, which reads it in its final state — every bit of its
+context still there — and does its operation again. The link is cut when the new handler starts
+something, on Esc, or on a reset.
+
+## Decision
+
+1. **A tool done restarts through the editor.** Its operation applied, a tool says so
+   (`Command::Restart`): the editor keeps it as it is, in its done state, as the **previous
+   tool**, and starts a new tool of its kind in its place (`Editor::fresh_tool`, the same start
+   as choosing it). A quick tool handing back is kept so too: the quick tools' « aside » is the
+   same thing (`editor/previous.rs`).
+2. **What is typed goes to the previous tool first**, while the active tool is at its first
+   step (not busy), if the previous one takes a value then (`Tool::vcb` in its done state); it
+   does its operation again with it, in place of the last one (`Command::Replace`, which checks
+   that this is still the last step: one undo step). The measurements box shows its value, the
+   status bar adds its hint. Otherwise the active tool reads the text, as before.
+3. **It is let go** when the active tool starts something (busy), on Esc (which then does what
+   it does besides: Esc after a move also lets the selection go), on an undo or a redo, when a
+   tool is chosen — and **when the selection is no longer the one it left**, from wherever it
+   changed (a click, the navigator, Select all): the editor notes the selection once the
+   previous tool's operation is computed, and compares it. A tool does not watch the selection
+   itself.
+4. **A tool keeps in its done state what its operation needs to be done again.** Move and Rotate
+   keep a `MotionDone` (what was carried, the motion, copied or not, the count typed, the
+   operation applied), which replaces `LastCopy`; Rotate keeps the sense the cursor turned in,
+   so that a typed angle turns that way and a negative one the other.
+5. **Every tool where it makes sense follows**, one family per branch: the shapes, the tape and
+   the section; Stretch and the profile; « Trancher » and « Rogner »; the rounds, the chamfers,
+   the draft and « Panneauter » (there, a value typed outside an operation sets the option of
+   the next one, as now). The copy tools' own `retype` moves onto it.
+
+## Alternatives considered
+
+- **A « last operation » record kept by each tool** (a kit type holding what was done, the
+  operation and the selection it left). It keeps less than the tool's whole state, so each tool
+  chooses again what to keep, and the selection guard is repeated in every tool; OpenCutList's
+  handler chain keeps the whole context for free and the guard in one place.
+- **The tool resetting itself and keeping a `last` field** (what Move and Rotate did for the
+  copies' count). A second state inside the tool, beside its steps, cleared by hand at each
+  pick; the quick tools already needed the editor to keep a whole tool aside.
+- **Esc only letting the previous tool go** (what the quick tools' aside did). After a move, two
+  Esc were then needed to let the selection go; the previous tool is let go by the Esc that
+  does the rest.

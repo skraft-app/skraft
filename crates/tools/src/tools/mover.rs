@@ -2,7 +2,9 @@
 //! follows the red, green and blue axes from the start, and edges' parallels; the arrow keys
 //! lock an axis (→ red X, ← green Y, ↑ blue Z, ↓ unlock) and Shift holds the line inferred. A
 //! tap of the copy modifier (Option on macOS, Ctrl elsewhere), before or while moving, toggles
-//! copying; right after a copy, `5x` makes an array of 5 at the same step and `/5` spreads 5
+//! copying. Once done, the tool restarts, kept as the previous one
+//! (docs/tools/interaction.md#the-previous-tool): a distance typed then moves again along the
+//! same direction, and after a copy `5x` makes an array of 5 at the same step, `/5` spreads 5
 //! copies over the same distance. A typed distance finishes the move along the current
 //! direction (`@/2`: half the way so far), a typed point at it (`[x;y;z]` in the context's
 //! axes, `<dx;dy;dz>` from the start). What is moved is picked first (docs/tools/selection.md, [`Picker`]):
@@ -23,7 +25,7 @@ use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::{Id, Operation};
 
-use super::{Command, Cx, INK, Key, LastCopy, Motion, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color};
+use super::{Command, Cx, INK, Key, Motion, MotionDone, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color};
 use crate::draw::{Drawing, Ends, Pen};
 use crate::infer::Inference;
 use crate::vcb::{PointRef, Vcb, VcbKind, VcbValue};
@@ -39,8 +41,8 @@ pub struct MoveTool {
     carried: Carried,
     cursor: Option<DVec3>,
     snap: Option<Inference>,
-    /// The copy just made, which a typed count turns into an array.
-    last: Option<LastCopy>,
+    /// The move done: this tool is then the previous one, taking the values typed after it.
+    done: Option<MotionDone>,
     /// The paste carried: the click replaces it by itself moved.
     pasted: Option<Box<Operation>>,
     /// A component carried from the library, the pointer off the view: not drawn.
@@ -57,6 +59,21 @@ enum State {
         from: DVec3,
         to: DVec3,
     },
+}
+
+/// A value typed after the move `done`: a distance moves again along the same direction (a
+/// negative one the other way), a count makes the copy an array.
+fn moved_again(done: &mut MotionDone, input: &ToolInput) -> Vec<Command> {
+    if let Some(out) = done.typed_count(input) {
+        return out;
+    }
+    match (input, done.motion) {
+        (ToolInput::Value(VcbValue::Lengths(v)), Motion::Translate(by)) => {
+            let Some(dir) = by.try_normalize() else { return Vec::new() };
+            done.redo(Motion::Translate(dir * v[0]))
+        }
+        _ => Vec::new(),
+    }
 }
 
 impl MoveTool {
@@ -100,29 +117,29 @@ impl MoveTool {
             return vec![Command::Replace { previous: pasted, op: Box::new(op) }];
         }
         // Moved, the selection is kept, taken again: the next click starts another move; copied,
-        // it is let go and the tool picks again (OCL's restart), docs/tools/selection.md.
-        let out = carried.applied(cx, self.copy, Motion::Translate(to - from), &mut self.last);
-        self.copy = false;
+        // it is let go and the tool picks again (OCL's restart), docs/tools/selection.md. The
+        // tool restarts, this one kept for the values typed after.
+        let (done, out) = carried.applied(cx, self.copy, Motion::Translate(to - from));
+        self.done = Some(done);
         out
     }
 }
 
 impl MoveTool {
     fn input_state(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        if let Some(done) = &mut self.done {
+            return moved_again(done, input);
+        }
         self.picker.shift_released(cx);
         let picking = matches!(self.state, State::Start) && self.pasted.is_none() && !self.picker.taken(cx);
         match (input, self.state) {
             // A paste carried is placed, not copied.
             (ToolInput::Key { key: Key::Copy, .. }, _) if self.pasted.is_none() => self.copy = !self.copy,
-            (ToolInput::Value(VcbValue::Count(r)), State::Start) => {
-                let Some(last) = &mut self.last else { return vec![] };
-                return last.retype(*r);
-            }
             // Picking (docs/tools/selection.md): what moves becomes the selection.
             _ if picking => {
                 self.snap = None;
                 self.cursor = None;
-                return self.picker.input_forgetting(input, cx, &mut self.last);
+                return self.picker.input(input, cx).0;
             }
             (ToolInput::Hover { px }, State::Start) => {
                 let (ids, deep) = (self.picker.selection(cx), self.picker.deep(cx));
@@ -136,7 +153,6 @@ impl MoveTool {
                 self.snap = snap;
             }
             (ToolInput::Click { px, .. }, State::Start) => {
-                self.last = None;
                 let carried = Carried::taken(cx, &self.picker);
                 let snap = self.grips.infer_corners(cx, *px, &carried.entities, &carried.paths);
                 let Some(from) = snap.map(|i| i.point) else { return vec![] };
@@ -219,8 +235,10 @@ impl Tool for MoveTool {
     }
 
     fn status(&self) -> String {
+        if let Some(done) = &self.done {
+            return if done.copy { t!("tool.move.hint.array") } else { t!("tool.move.hint.again") };
+        }
         let hint = match self.state {
-            State::Start if self.last.is_some() && !self.picker.busy() => return t!("tool.move.hint.array"),
             State::Start if self.picking() => self.picker.status(t!("tool.move.hint.pick"), t!("tool.move.hint.gather")),
             State::Start => t!("tool.move.hint.start", copy_key = super::copy_key()),
             // A component placed from the library (docs/ui/components-library.md#placing), or a paste.
@@ -232,6 +250,11 @@ impl Tool for MoveTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
+        if let Some(done) = &self.done {
+            let Motion::Translate(by) = done.motion else { return None };
+            let vcb = Vcb::new(t!("tool.move.vcb.distance"), VcbKind::Lengths(vec![by.length()]));
+            return Some(if done.copy { vcb.counts(1) } else { vcb });
+        }
         match self.state {
             // A component placed: no distance to type.
             State::Moving { .. } if self.placing() => None,
@@ -239,7 +262,7 @@ impl Tool for MoveTool {
                 point: Some(PointRef { from, to }),
                 ..Vcb::new(t!("tool.move.vcb.distance"), VcbKind::Lengths(vec![(to - from).length()]))
             }),
-            State::Start => self.last.as_ref().map(|_| Vcb::new(t!("tool.move.vcb.copies"), VcbKind::Count)),
+            State::Start => None,
         }
     }
 
@@ -316,7 +339,7 @@ impl Tool for MoveTool {
         self.picker = Picker::default();
         self.state = State::Start;
         self.copy = false;
-        self.last = None;
+        self.done = None;
         self.carried = Carried::default();
         self.snap = None;
         self.pasted = None;

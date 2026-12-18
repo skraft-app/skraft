@@ -1,0 +1,103 @@
+//! The previous tool (docs/tools/interaction.md#the-previous-tool, OCL's
+//! `previous_action_handler`): a tool whose operation is done is kept as it is — its context,
+//! what it did — while a new one of its kind starts (`Command::Restart`), or while the creation
+//! tool a quick tool handed back to waits (docs/tools/quick-tools.md). What is typed while the
+//! active tool is at its first step goes to it first: it does its operation again with the value
+//! (`Command::Replace`, one undo step). Let go when the active tool starts something, on Esc, an
+//! undo or a redo, another tool chosen — or when the selection is no longer the one it left.
+
+use skraft_model::{EntityPath, GuidePath, Id};
+
+use super::{Editor, NoticeKind};
+use crate::tools::{Tool, ToolInput, ToolKind};
+use crate::vcb;
+
+/// The tool done before the active one, and the selection it left.
+pub(super) struct Previous {
+    tool: Box<dyn Tool>,
+    /// The selection once its operation was done; `None` while it is computed.
+    left: Option<Selected>,
+}
+
+type Selected = (Vec<Id>, Vec<EntityPath>, Vec<GuidePath>);
+
+impl Editor {
+    /// `tool`, done, kept as the previous one.
+    pub(super) fn keep_previous(&mut self, tool: Box<dyn Tool>) {
+        self.previous = Some(Previous { tool, left: None });
+        self.settle_previous();
+    }
+
+    /// The active tool's operation done: it is kept as the previous one, a new one of its kind
+    /// started in its place — unless a quick tool, which hands back instead (and is kept so).
+    pub(super) fn restart_tool(&mut self) {
+        if self.quick_on_top() {
+            return;
+        }
+        let mut fresh = self.fresh_tool(self.tool.kind());
+        // Where the cursor is, at once: what it takes (the selection kept) shows before it moves.
+        if let Some(px) = self.last_hover {
+            let cx = self.cx_for(&*fresh);
+            fresh.input(&ToolInput::Hover { px }, &cx);
+        }
+        let done = std::mem::replace(&mut self.tool, fresh);
+        self.keep_previous(done);
+    }
+
+    /// The selection the previous tool leaves, once its operation is no longer computed.
+    pub(super) fn settle_previous(&mut self) {
+        if self.pending.is_some() {
+            return;
+        }
+        let selected = (self.selection.clone(), self.deep.clone(), self.deep_guides.clone());
+        if let Some(p) = self.previous.as_mut().filter(|p| p.left.is_none()) {
+            p.left = Some(selected);
+        }
+    }
+
+    /// The previous tool, if what is typed goes to it now: the active tool at its first step,
+    /// the selection the one it left.
+    fn previous_taking(&self) -> Option<&dyn Tool> {
+        let p = self.previous.as_ref()?;
+        let (selection, deep, guides) = p.left.as_ref()?;
+        let same = *selection == self.selection && *deep == self.deep && *guides == self.deep_guides;
+        (same && !self.tool.busy()).then_some(&*p.tool)
+    }
+
+    /// `text` typed for the previous tool, if it takes it now: read for what it takes, then
+    /// given to it (its operation done again). `false`: the active tool reads it.
+    pub(super) fn type_previous(&mut self, text: &str) -> bool {
+        let Some(spec) = self.previous_taking().and_then(|t| t.vcb()) else { return false };
+        let value = match vcb::read(&spec, text, &self.document().settings().units, &self.axes_transform()) {
+            Ok(v) => v,
+            Err(message) => {
+                self.notify(NoticeKind::Error, message, None);
+                return true;
+            }
+        };
+        let Some(Previous { mut tool, .. }) = self.previous.take() else { return false };
+        let cx = self.cx_for(&*tool);
+        let commands = tool.input(&ToolInput::Value(value), &cx);
+        self.previous = Some(Previous { tool, left: None });
+        for c in commands {
+            self.run(c);
+        }
+        self.settle_previous();
+        true
+    }
+
+    /// The measurements box of the previous tool, while it takes what is typed.
+    pub(super) fn previous_vcb(&self) -> Option<vcb::Vcb> {
+        self.previous_taking().and_then(|t| t.vcb())
+    }
+
+    /// What the previous tool says it takes, while it takes what is typed.
+    pub(super) fn previous_status(&self) -> Option<String> {
+        self.previous_taking().map(|t| t.status()).filter(|s| !s.is_empty())
+    }
+
+    /// The previous tool kept, if any (docs/tools/interaction.md#the-previous-tool).
+    pub fn previous_tool(&self) -> Option<ToolKind> {
+        self.previous.as_ref().map(|p| p.tool.kind())
+    }
+}

@@ -18,8 +18,9 @@ Où : onglet « Construire », groupe « Manipuler ». Raccourci : Q.
    ![Le rapporteur au coin de la planche : la planche tourne avec la souris](../images/fr/rotate-02-protractor.png)
 
 4. Cliquer l'origine de l'angle : un point dans la direction d'où l'on part.
-5. Cliquer l'angle, ou le taper en degrés : `90`, puis Entrée. Dans le rapporteur, l'angle
-   accroche tous les 15° ; au-delà, il suit les points et les arêtes visés.
+5. Cliquer l'angle, ou le taper en degrés : `90`, puis Entrée. La pièce tourne dans le sens
+   où la souris a tourné. Dans le rapporteur, l'angle accroche tous les 15° ; au-delà, il suit
+   les points et les arêtes visés.
 
    ![La planche tournée d'un quart de tour](../images/fr/rotate-03-turned.png)
 
@@ -31,6 +32,10 @@ face et l'origine à la poignée. Une flèche du clavier qui bloque l'axe retire
 La pièce reste sélectionnée : un nouveau clic est un nouveau centre, pour la tourner encore.
 Échap la lâche, et l'outil attend une autre pièce.
 
+Juste après, un autre angle tapé refait la rotation à sa place, dans le même sens : `45` après
+un quart de tour donne un huitième de tour, en une seule étape à annuler. Cela vaut tant
+qu'aucune autre pièce n'est sélectionnée et qu'aucun nouveau centre n'est cliqué.
+
 Pour tourner une copie, l'original restant en place, taper la touche de copie (Option sur Mac,
 Ctrl ailleurs) avant l'angle. Juste après, `5x` en fait cinq copies au même angle, et `/6`
 répartit six copies sur l'angle donné, la dernière à l'angle entier. Six chaises autour d'une
@@ -41,10 +46,13 @@ table ronde : une copie à `60`, puis `5x`.
 Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entrée les applique
 ([Taper des valeurs](values.md)).
 
-- **L'angle** (« Angle ») : `90`, en degrés. Le sens ne suit pas la souris : `-90` tourne
-  dans l'autre sens.
-- **Après une copie** (« Copies ») : `5x` pour cinq copies au même angle, `/6` pour six copies
-  sur l'angle.
+- **L'angle** (« Angle ») : `90`, en degrés, dans le sens où la souris a tourné depuis
+  l'origine ; `-90` tourne dans l'autre sens. L'angle affiché suit la souris au-delà du
+  demi-tour : `200°`, pas `-160°`. Avant que la souris ait tourné, le sens est l'inverse des
+  aiguilles d'une montre autour de l'axe.
+- **Après une rotation** (« Angle ») : un autre angle refait la rotation, dans le même sens.
+- **Après une copie** : un autre angle refait la copie, `5x` en fait cinq au même angle, `/6`
+  six copies sur l'angle.
 
 ## Les options
 
