@@ -1489,6 +1489,34 @@ fn rotate_tool_by_clicks_and_typed_angle() {
 }
 
 #[test]
+fn rotate_types_the_angle_in_the_sense_the_cursor_turned() {
+    let at = |e: &Editor, x: f64, y: f64| ToolInput::Hover { px: px(e, DVec3::new(x, y, 50.0)) };
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "50");
+    e.set_tool(ToolKind::Rotate);
+    click(&mut e, DVec3::new(1.0, 1.0, 50.0));
+    click(&mut e, DVec3::new(150.0, 0.0, 50.0));
+    // Clockwise about Z: shown unsigned, and 90 typed turns that way.
+    e.input(at(&e, 0.0, -150.0));
+    assert_eq!(e.vcb().map(|v| v.1), Some("90°".into()));
+    e.input(ToolInput::Vcb("90".into()));
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(a));
+    assert!(close(lo, DVec3::new(0.0, -200.0, 0.0)) && close(hi, DVec3::new(100.0, 0.0, 50.0)), "{lo} {hi}");
+
+    // Counter-clockwise on past the half turn: 270°, not -90°; -90 typed turns back.
+    e.set_tool(ToolKind::Rotate);
+    click(&mut e, DVec3::new(1.0, -1.0, 50.0));
+    click(&mut e, DVec3::new(150.0, 0.0, 50.0));
+    for (x, y) in [(0.0, 150.0), (-150.0, 0.0), (0.0, -150.0)] {
+        e.input(at(&e, x, y));
+    }
+    assert_eq!(e.vcb().map(|v| v.1), Some("270°".into()));
+    e.input(ToolInput::Vcb("-90".into()));
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(a));
+    assert!(close(lo, DVec3::new(-200.0, -100.0, 0.0)) && close(hi, DVec3::new(0.0, 0.0, 50.0)), "{lo} {hi}");
+}
+
+#[test]
 fn rotate_preview_keeps_the_last_tracked_point_only_when_copying() {
     for copy in [false, true] {
         let mut e = top_editor(Document::new());

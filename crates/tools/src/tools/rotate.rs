@@ -4,7 +4,8 @@
 //! 15° graduations, and the radii reach them; past it, to what is inferred (points, and the
 //! axes and edges' parallels through the centre), and the radii reach the cursor; the reference point is marked, and
 //! where it turns to. The angle can be
-//! typed in degrees (`360/7`, `@/2`: half the angle so far). A tap of the copy modifier (Option on macOS, Ctrl elsewhere) toggles
+//! typed in degrees (`360/7`, `@/2`: half the angle so far), in the sense the cursor turned
+//! (a negative angle the other way; before the cursor turned, counter-clockwise about the axis). A tap of the copy modifier (Option on macOS, Ctrl elsewhere) toggles
 //! copying; right after a copy, `6x` makes a circular array of 6 at the same angle and `/6`
 //! spreads 6 copies over it. What turns is picked first (docs/tools/selection.md, [`Picker`]): the
 //! selection, else a click, Shift clicks or a rectangle; once turned, the selection is kept and
@@ -67,6 +68,8 @@ enum State {
         reference_reach: f64,
         /// The point inferred for the reference, which may lie off the plane.
         reference_aim: Option<DVec3>,
+        /// Signed about `axis`, as the cursor turned from the reference: past a half turn it
+        /// grows on rather than flipping sign; its sign is the sense a typed angle turns in.
         angle: f64,
         /// How far from the centre the cursor is.
         reach: f64,
@@ -168,11 +171,11 @@ impl RotateTool {
                 self.state = State::Reference { center, axis, dir };
                 self.snap = snap;
             }
-            (ToolInput::Hover { px }, State::Angle { center, axis, reference, reference_reach, reference_aim, .. }) => {
+            (ToolInput::Hover { px }, State::Angle { center, axis, reference, reference_reach, reference_aim, angle: before, .. }) => {
                 // The graduations count from the reference.
                 let (dir, snap) = self.direction(cx, *px, center, axis, reference);
                 if let Some((d, reach)) = dir {
-                    let angle = axis.dot(reference.cross(d)).atan2(reference.dot(d));
+                    let angle = followed(before, axis.dot(reference.cross(d)).atan2(reference.dot(d)));
                     self.state = State::Angle { center, axis, reference, reference_reach, reference_aim, angle, reach };
                 }
                 self.snap = snap;
@@ -213,8 +216,11 @@ impl RotateTool {
             (ToolInput::Click { .. }, State::Angle { center, axis, angle, .. }) => {
                 return self.finish(cx, center, axis, angle);
             }
-            (ToolInput::Value(VcbValue::Angle(angle)), State::Reference { center, axis, .. } | State::Angle { center, axis, .. }) => {
-                return self.finish(cx, center, axis, *angle);
+            (ToolInput::Value(VcbValue::Angle(typed)), State::Reference { center, axis, .. }) => {
+                return self.finish(cx, center, axis, *typed);
+            }
+            (ToolInput::Value(VcbValue::Angle(typed)), State::Angle { center, axis, angle, .. }) => {
+                return self.finish(cx, center, axis, sense(angle) * typed);
             }
             _ => {}
         }
@@ -252,6 +258,21 @@ fn gives_direction(inf: &Inference, center: DVec3, axis: DVec3) -> bool {
         InferKind::OnGuide | InferKind::OnEdge => false,
         k => k.is_feature(),
     }
+}
+
+/// The angle `now` (within ±π, from the reference) on the turn the cursor followed from the
+/// angle `before`: the shortest step from it, so that past a half turn the angle grows on
+/// instead of flipping sign; kept within a whole turn, its sign is the sense the cursor turned.
+fn followed(before: f64, now: f64) -> f64 {
+    use std::f64::consts::{PI, TAU};
+    let angle = before + (now - before + PI).rem_euclid(TAU) - PI;
+    if angle.abs() >= TAU - 1e-12 { angle - TAU * angle.signum() } else { angle }
+}
+
+/// The sense a typed angle turns in, from the angle the cursor turned: counter-clockwise about
+/// the axis until the cursor turns the other way.
+fn sense(angle: f64) -> f64 {
+    if angle < 0.0 { -1.0 } else { 1.0 }
 }
 
 /// The point the reference was given at: the one inferred, which may lie off the protractor's
@@ -342,7 +363,8 @@ impl Tool for RotateTool {
                 // only while the angle is typed.
                 let mid = DQuat::from_axis_angle(axis, angle / 2.0) * reference;
                 let (a, b) = (center + mid * r * 0.6, center + mid * r * 1.1);
-                d.label(a, b, vcb::format_angle(angle), color, Some(0), angle.abs() <= 1e-9).mark(center);
+                // Unsigned: the sense is the cursor's, the ghost shows it.
+                d.label(a, b, vcb::format_angle(angle.abs()), color, Some(0), angle.abs() <= 1e-9).mark(center);
                 Preview { drawing, ghost: Some(rotation_about(center, axis, angle)), inference: self.snap.clone(), ..Default::default() }
             }
         }
@@ -363,7 +385,7 @@ impl Tool for RotateTool {
         match self.state {
             State::Center => self.last.as_ref().map(|_| Vcb::new(t!("tool.rotate.vcb.copies"), VcbKind::Count)),
             State::Reference { .. } => Some(Vcb::new(t!("tool.rotate.vcb.angle"), VcbKind::Angle(0.0))),
-            State::Angle { angle, .. } => Some(Vcb::new(t!("tool.rotate.vcb.angle"), VcbKind::Angle(angle))),
+            State::Angle { angle, .. } => Some(Vcb::new(t!("tool.rotate.vcb.angle"), VcbKind::Angle(angle.abs()))),
         }
     }
 
@@ -441,6 +463,18 @@ impl Tool for RotateTool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_angle_follows_the_cursor_past_a_half_turn() {
+        let deg = f64::to_radians;
+        let close = |a: f64, b: f64| (a - b).abs() < 1e-9;
+        assert!(close(followed(deg(170.0), deg(-170.0)), deg(190.0)));
+        assert!(close(followed(deg(-170.0), deg(170.0)), deg(-190.0)));
+        assert!(close(followed(deg(10.0), deg(-10.0)), deg(-10.0)), "back past the reference");
+        assert!(close(followed(deg(350.0), deg(15.0)), deg(15.0)), "a whole turn on: within it");
+        assert!(close(followed(deg(-350.0), deg(-15.0)), deg(-15.0)));
+        assert_eq!((sense(deg(-30.0)), sense(0.0), sense(deg(30.0))), (-1.0, 1.0, 1.0));
+    }
 
     #[test]
     fn a_link_only_for_a_point_off_the_plane() {

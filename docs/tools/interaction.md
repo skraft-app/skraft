@@ -232,7 +232,9 @@ typing a value sets the dimension. One can type:
 
 A bare number is in the document's unit: the computation is done in it, so `@*3` and `@-2`
 both read. Units are checked strictly (`2m*3m` and `@/@` are refused). A typed length keeps
-the direction of the gesture. `;` always separates a list; `,` does too on a system whose list
+the direction of the gesture; a typed angle (Rotate) the sense the cursor turned from the
+reference, followed past a half turn (200°, not -160°), shown unsigned, a negative angle the
+other way, counter-clockwise about the axis before the cursor turned. `;` always separates a list; `,` does too on a system whose list
 separator it is (decimal `.`: `10,5` is two values), otherwise `,` and `.` are both decimal
 points. A list only splits outside parentheses and brackets.
 
