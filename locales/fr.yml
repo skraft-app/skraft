@@ -2317,6 +2317,7 @@ tool:
       no_face: "Aucune face à panneauter"
       no_source: "Cette pièce n'a pas de face plane à panneauter"
       failed: "Ce panneau ne peut pas être calculé avec ces réglages"
+      unnamed: "Cette face ne peut pas être panneautée : la pièce ne la distingue pas d'une autre face"
       detached: "Panneau détaché : cette face règle encore les joints des autres, mais son panneau n'est plus fait. La laisser, puis la reprendre, refait un panneau"
       refused: "Un panneau ne peut pas être calculé : changer l'épaisseur, l'ordre des faces ou les joints"
     option:
