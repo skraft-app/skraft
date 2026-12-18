@@ -48,16 +48,29 @@ typed next goes to it, to do its operation again with the new value.
 - **Restart**: a tool done says so (`Command::Restart`); the editor keeps it as the previous
   tool and starts a new one of its kind (`Editor::fresh_tool`). A quick tool handing back is
   kept the same way ([Quick tools](quick-tools.md#the-return)).
-- **What is typed** while the active tool is at its first step goes to the previous tool first,
-  when its `Tool::vcb` takes a value: it does its operation again in place of the last one
-  (`Command::Replace`, one undo step). The measurements box shows its value and the status bar
-  adds its hint (`Editor::previous_status`); otherwise the active tool reads the text.
+- **What is typed** while the active tool is at its first step, taking no value of its own
+  there (Cuboid's distances from a corner do), goes to the previous tool first, when its
+  `Tool::vcb` reads it: it does its operation again in place of the last one
+  (`Command::Replace`, one undo step, followed as `Command::Apply` is: `Editor::after_for`). The
+  measurements box shows its value and the status bar adds its hint (`Editor::previous_status`).
+  What it does not read (`5x`, a shape's offset) goes on to the active tool and its options; read
+  by none, the previous tool's refusal is said.
 - **Let go** when the active tool gets busy, on Esc (which does the rest of its work too), on an
-  undo or a redo, when a tool is chosen, and when the selection is no longer the one it left —
-  noted once its operation is computed (`settle_previous`), compared at each value typed.
+  undo or a redo, when a tool is chosen, and when the selection or the history's revision is no
+  longer the one it left — noted once its operation is computed (`settle_previous`), compared at
+  each value typed. A name given in the creation's own step (the naming dialog) follows it
+  (`follow_previous`); one given by the toast's button is a step of its own, which lets it go.
 - **Built for** Move (another distance, along the same direction) and Rotate (another angle, in
   the sense the cursor turned): both keep a `MotionDone`; copied, `5x` and `/5` make it an array
-  ([Copies and arrays](#copies-and-arrays)). The other tools follow, one family at a time.
+  ([Copies and arrays](#copies-and-arrays)).
+- **And the drawing tools**: Cuboid (alone, its height; two values, its base, the height kept;
+  three, both), Cylinder (its height; radius or diameter and height), Prism (its height, the
+  outline as drawn). Each keeps its last step as it ended (`shapes.rs`, `Made`) and plays the
+  value through its own steps again, its `Apply` turned into the `Replace` (`keep_made`,
+  `made_again`); the values unsigned, the sides going the way they were drawn. Made again, the
+  part is offered the quick tools' card again, its name not asked again: the name it was given
+  is given to the part made again, in its step (`name_again`).
+- The other tools follow, one family at a time.
 
 Decision record: [The previous tool](../decisions/0090-the-previous-tool-takes-what-is-typed-after.md)
 

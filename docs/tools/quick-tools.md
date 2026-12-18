@@ -68,14 +68,19 @@ As built (`editor/quick.rs`):
 - Esc that leaves it at its first step (or at it already) hands back without any previous
   tool, the card it was started from offered again and the selection as it was (kept in `Over::Quick`).
 - The previous tool takes what is typed while the creation tool is at its first step (before
-  its own options' `<length>x`), and the measurements box shows its value; it is let go when
-  the creation tool gets busy (the next shape's first click), on Esc, an undo, another
-  selection, or when a tool is chosen. Choosing a tool empties the stack too.
+  its own options' `<length>x`, which get what it does not read), and the measurements box
+  shows its value; it is let go when the creation tool gets busy (the next shape's first
+  click), on Esc, an undo, another step or selection, or when a tool is chosen. Choosing a
+  tool empties the stack too. The creation tool itself, once its shape is made, is a previous
+  tool too: a height typed then makes the shape again
+  ([The previous tool](interaction.md#the-previous-tool)); a quick tool started from the card
+  takes its place.
 
 ### The card
 
 In the editor (`editor/quick.rs`): an `AddPrimitive` or `AddBody` applied by a tool ends with
-`After::Card { ask_name }` (nothing selected), which offers the card on what it made — the
+`After::Card { ask_name }` (nothing selected; made again by a value typed after it, the same
+without `ask_name`, `Editor::after_for`), which offers the card on what it made — the
 occurrences created, or in an open part the bodies, unless its machinings are hidden (they could
 not be selected). Its anchor is the centre of their box in the context's axes
 (`handle::occurrences_bounds` / `bodies_bounds`, the copy tools' box), in world;

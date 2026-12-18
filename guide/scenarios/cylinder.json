@@ -19,6 +19,10 @@
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.geometry", "expect": { "/total": 1, "/parts/0/dims": [700, 40, 40] } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
-    { "shot": "cylinder-02-leg" }
+    { "shot": "cylinder-02-leg" },
+    { "note": "Another cylinder, then 50 typed right after: its height made again (guide/fr/cylinder.md).",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cylinder" }, { "click": { "at": [1000, 0, 0] } }, { "vcb": "20;100" }, { "vcb": "50" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "expect": { "/total": 2, "/parts/1/dims": [50, 40, 40] } }
   ]
 }

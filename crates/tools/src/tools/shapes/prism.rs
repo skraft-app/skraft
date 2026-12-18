@@ -134,6 +134,8 @@ pub struct PrismTool {
     /// normal of the plane through it and that point.
     aim: Option<DVec3>,
     aim_n: Option<DVec3>,
+    /// The prism made: this tool is then the previous one, taking the height typed after it.
+    made: Option<Made<State>>,
 }
 
 /// The axis a half profile is turned about (axes): from `a` to `b` (`d` the unit way); `n`, the
@@ -806,6 +808,13 @@ impl PrismTool {
 
     /// The prism on `profile` (in `f`'s plane), pulled to `h`.
     fn finish(&mut self, cx: &Cx<'_>, f: Frame, outline: Vec<Corner>, h: f64) -> Vec<Command> {
+        // The step it is made from, kept for a height typed after it.
+        let step = match &self.state {
+            State::Height { corners, f, profile, end, .. } => {
+                Some(State::Height { corners: corners.clone(), f: *f, profile: profile.clone(), end: *end, h })
+            }
+            _ => None,
+        };
         let (z0, z1) = span(h, self.pull_centered);
         if z1 - z0 < MIN {
             return vec![crate::tools::refuse(t!("tool.prism.say.empty"))];
@@ -824,7 +833,22 @@ impl PrismTool {
         } else {
             (Primitive::Prism { origin: DVec3::new(0.0, 0.0, z0), profile: outline, height: z1 - z0 }, f.placement())
         };
-        vec![self.first.add_part(cx, primitive, placement), Command::RememberHeight(z1 - z0)]
+        let out = vec![self.first.add_part(cx, primitive, placement), Command::RememberHeight(z1 - z0)];
+        keep_made(out, step, &mut self.made)
+    }
+
+    /// A height typed after the prism made (docs/tools/interaction.md#the-previous-tool): made
+    /// again in its place, unsigned, going the way it was drawn; its outline stays as drawn.
+    fn again(&mut self, before: Made<State>, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        let (ToolInput::Value(VcbValue::Lengths(v)), State::Height { h, .. }) = (input, &before.step) else {
+            self.made = Some(before);
+            return Vec::new();
+        };
+        let value = vec![sign(whole(*h, self.pull_centered)) * v[0]];
+        self.state = before.step.clone();
+        let out = self.input_pulled(&ToolInput::Value(VcbValue::Lengths(value)), cx);
+        self.state = State::First;
+        made_again(out, before, &mut self.made)
     }
 
     /// The height step ends at `h`.
@@ -1003,6 +1027,9 @@ impl PrismTool {
     fn input_pulled(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.pull_centered = cx.toggle(PULL_CENTERED);
         self.reversed = cx.toggle(REVERSED);
+        if let Some(before) = self.made.take() {
+            return self.again(before, input, cx);
+        }
         // Moved away from where the outline was closed.
         if let ToolInput::Hover { px } = input
             && self.closed_at.is_some_and(|c| c.distance(*px) > 0.5)
@@ -1524,6 +1551,9 @@ impl Tool for PrismTool {
     }
 
     fn status(&self) -> String {
+        if self.made.is_some() {
+            return t!("tool.prism.hint.again");
+        }
         match &self.state {
             State::First if self.turning => match (self.axis_start, self.axis) {
                 (None, _) => t!("tool.turn.hint.axis_start"),
@@ -1542,6 +1572,10 @@ impl Tool for PrismTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
+        // Made: its height, unsigned (`again`).
+        if let Some(Made { step: State::Height { h, .. }, .. }) = &self.made {
+            return Some(Vcb::new(t!("tool.prism.vcb.height"), VcbKind::Lengths(vec![whole(*h, self.pull_centered).abs()])));
+        }
         match &self.state {
             State::First if self.turning => match (self.axis_start, self.axis, self.aim) {
                 (Some(a), None, aim) => {

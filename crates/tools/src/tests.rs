@@ -255,6 +255,64 @@ fn shape_gauge_shows_offset_and_fillet() {
 }
 
 #[test]
+fn a_value_typed_after_a_shape_makes_it_again() {
+    let mut e = top_editor(Document::new());
+    let parts = |e: &Editor| e.document().root_module().occurrences().len();
+    // A cuboid 300 × 200 × 150, then 50: its height; then two values: its base, the height kept;
+    // then three: both. The base drawn right to left stays so: the lengths are unsigned.
+    let (lo, hi) = box_bounds(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(0.0, 200.0, 0.0), "150");
+    assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(300.0, 200.0, 150.0)), "{lo} {hi}");
+    assert_eq!(e.previous_tool(), Some(ToolKind::Cuboid));
+    assert_eq!(e.vcb().map(|v| v.1), Some("150".into()), "its height");
+    assert!(e.quick_card().is_some());
+    e.input(ToolInput::Vcb("50".into()));
+    let bounds = |e: &Editor| bounds_of(e, &EntityPath::root(drawn(e)));
+    assert!(close(bounds(&e).1, DVec3::new(300.0, 200.0, 50.0)), "{:?}", bounds(&e));
+    assert!(e.quick_card().is_some(), "the card offered on it again");
+    e.input(ToolInput::Vcb("400;100".into()));
+    assert!(close(bounds(&e).0, DVec3::new(-100.0, 0.0, 0.0)) && close(bounds(&e).1, DVec3::new(300.0, 100.0, 50.0)), "{:?}", bounds(&e));
+    e.input(ToolInput::Vcb("100;100;20".into()));
+    assert!(close(bounds(&e).0, DVec3::new(200.0, 0.0, 0.0)) && close(bounds(&e).1, DVec3::new(300.0, 100.0, 20.0)), "{:?}", bounds(&e));
+    assert_eq!(parts(&e), 1);
+    e.undo();
+    assert_eq!(parts(&e), 0, "one step");
+
+    // The offset typed after a shape still goes to the tool's option.
+    e.set_tool(ToolKind::Cuboid);
+    box_bounds(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "10");
+    e.input(ToolInput::Vcb("5x".into()));
+    assert_eq!(e.tool_options().into_iter().find(|o| o.key == "offset").map(|o| o.value), Some(OptionValue::Length(5.0)));
+    assert!(close(bounds(&e).1, DVec3::new(100.0, 100.0, 10.0)), "not made again");
+    e.input(ToolInput::Vcb("0x".into()));
+
+    // A cylinder of radius 50, 100 high: 30, its height; 20;40, its radius and height.
+    e.set_tool(ToolKind::Cylinder);
+    click(&mut e, DVec3::new(500.0, 500.0, 0.0));
+    e.input(ToolInput::Vcb("50;100".into()));
+    e.input(ToolInput::Vcb("30".into()));
+    assert!((bounds(&e).1.z - 30.0).abs() < 1e-6, "{:?}", bounds(&e));
+    e.input(ToolInput::Vcb("20;40".into()));
+    assert!((bounds(&e).0.x - 520.0).abs() < 1e-3 && (bounds(&e).1.z - 40.0).abs() < 1e-6, "{:?}", bounds(&e));
+
+    // A prism: its height alone.
+    e.set_tool(ToolKind::Prism);
+    corners(&mut e, &[(0.0, 600.0), (200.0, 600.0), (200.0, 700.0), (0.0, 600.0)]);
+    e.input(ToolInput::Vcb("18".into()));
+    e.input(ToolInput::Vcb("36".into()));
+    assert!((bounds(&e).1.z - 36.0).abs() < 1e-6 && bounds(&e).0.z.abs() < 1e-6, "{:?}", bounds(&e));
+
+    // Its name given in the dialog is kept by the part made again.
+    e.set_tool_option(tools::ASK_NAME, OptionValue::Toggle(true));
+    box_bounds(&mut e, DVec3::new(0.0, 900.0, 0.0), DVec3::new(100.0, 1000.0, 0.0), "10");
+    let naming = e.take_naming().expect("asked");
+    e.give_name(&naming, "Côté").unwrap();
+    e.input(ToolInput::Vcb("30".into()));
+    assert!((bounds(&e).1.z - 30.0).abs() < 1e-6, "{:?}", bounds(&e));
+    assert_eq!(e.document().component(part_of(&e, drawn(&e))).unwrap().name, "Côté");
+    assert!(e.take_naming().is_none(), "not asked again");
+}
+
+#[test]
 fn shape_offset_moves_the_outline() {
     let mut e = top_editor(Document::new());
     // `5x` at the first step sets the box's offset (saved, shared): the base drawn from

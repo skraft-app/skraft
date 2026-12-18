@@ -55,12 +55,12 @@
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::kernel::profile::{self, Corner};
-use skraft_model::{EntityPath, Id, Primitive};
+use skraft_model::{EntityPath, Id, Operation, Primitive};
 
 use super::kit::face::{self, Face};
 use super::{
     ASK_NAME, BLUE, Command, Cx, DRAW_IN, DragClicks, GREEN, INK, Key, MAGENTA, OptionChoice, OptionValue, PICK_MATERIAL, Preview, RED,
-    Tool, ToolInput, ToolKind, ToolOption, alt_key, copy_key,
+    Tool, ToolInput, ToolKind, ToolOption, alt_key, copy_key, replacing,
 };
 use crate::camera::Ray;
 use crate::draw::{BoxStyle, Drawer, Drawing, Pen};
@@ -323,6 +323,51 @@ fn meet(p: DVec3, a: DVec3, q: DVec3, b: DVec3) -> Option<DVec3> {
     let (w, c) = (p - q, a.dot(b));
     let det = 1.0 - c * c;
     (det > 1e-12).then(|| p + a * ((c * b.dot(w) - a.dot(w)) / det))
+}
+
+/// A shape made, for the values typed after it (docs/tools/interaction.md#the-previous-tool):
+/// the tool's last step as it ended, its height the one made, and the operation applied.
+struct Made<S> {
+    step: S,
+    op: Operation,
+}
+
+/// A shape's commands `out`, made from the step `step` (its last): the operation they apply
+/// kept in `made`, the tool restarting — this one kept as the previous tool.
+fn keep_made<S>(mut out: Vec<Command>, step: Option<S>, made: &mut Option<Made<S>>) -> Vec<Command> {
+    let op = out.iter().find_map(|c| match c {
+        Command::Apply(op) => Some(op.clone()),
+        _ => None,
+    });
+    if let (Some(step), Some(op)) = (step, op) {
+        *made = Some(Made { step, op });
+        out.push(Command::Restart);
+    }
+    out
+}
+
+/// The commands `out` of the shape `before` made again with a value typed after it: what they
+/// apply replaces what `before` applied (one undo step), and nothing restarts. Refused (nothing
+/// made), `before` stays.
+fn made_again<S>(out: Vec<Command>, before: Made<S>, made: &mut Option<Made<S>>) -> Vec<Command> {
+    let Some(now) = made else {
+        *made = Some(before);
+        return out;
+    };
+    let mut last = before.op;
+    out.into_iter()
+        .filter(|c| !matches!(c, Command::Restart))
+        .map(|c| match c {
+            Command::Apply(op) if op == now.op => replacing(&mut last, op),
+            c => c,
+        })
+        .collect()
+}
+
+/// The sign of `x`, as a factor: what a value typed after a shape is given back, the box showing
+/// it unsigned.
+fn sign(x: f64) -> f64 {
+    if x < 0.0 { -1.0 } else { 1.0 }
 }
 
 /// The first step, the same for both tools: what the cursor gives there, and the corner the
@@ -778,6 +823,8 @@ pub struct CuboidTool {
     /// base ([`CENTERED`]); the height is centred ([`PULL_CENTERED`]).
     centered: bool,
     pull_centered: bool,
+    /// The cuboid made: this tool is then the previous one, taking the values typed after it.
+    made: Option<Made<CuboidState>>,
 }
 
 #[derive(Default, Clone, Copy)]
@@ -847,6 +894,11 @@ fn face_base(cx: &Cx<'_>, face: &Face) -> Option<(Frame, DVec3, Option<DVec3>)> 
 impl CuboidTool {
     /// The cuboid on the base `f.o`–`p2` (its first corner and the opposite one), pulled to `h`.
     fn finish(&mut self, cx: &Cx<'_>, f: Frame, p2: DVec3, h: f64) -> Vec<Command> {
+        // The step it is made from, kept for a value typed after it.
+        let step = match self.state {
+            CuboidState::Height { f, dir, p2, centered, .. } => Some(CuboidState::Height { f, dir, p2, centered, h }),
+            _ => None,
+        };
         let d = f.local(p2);
         let (z0, z1) = span(h, self.pull_centered);
         // The base grown by the offset on every side.
@@ -877,7 +929,37 @@ impl CuboidTool {
             Some(profile) => Primitive::Prism { origin, profile, height: size.z },
             None => Primitive::Box { origin, size },
         };
-        vec![self.first.add_part(cx, primitive, placement), Command::RememberHeight(z1 - z0)]
+        let out = vec![self.first.add_part(cx, primitive, placement), Command::RememberHeight(z1 - z0)];
+        keep_made(out, step, &mut self.made)
+    }
+
+    /// A value typed after the cuboid made (docs/tools/interaction.md#the-previous-tool): alone,
+    /// its height; two, its base (length, width); three, both. Made again in its place, the
+    /// values unsigned, the sides going the way they were drawn.
+    fn again(&mut self, before: Made<CuboidState>, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        let (ToolInput::Value(VcbValue::Lengths(v)), CuboidState::Height { f, dir, p2, centered, h }) = (input, before.step) else {
+            self.made = Some(before);
+            return Vec::new();
+        };
+        let d = f.local(p2) * if centered { 2.0 } else { 1.0 };
+        let whole_h = whole(h, self.pull_centered);
+        let value = match v.as_slice() {
+            [t] => {
+                self.state = CuboidState::Height { f, dir, p2, centered, h };
+                vec![sign(whole_h) * t]
+            }
+            [w, l, rest @ ..] => {
+                self.state = CuboidState::Base { f, dir, p2 };
+                vec![sign(d.x) * w, sign(d.y) * l, rest.first().map_or(whole_h, |t| sign(whole_h) * t)]
+            }
+            [] => {
+                self.made = Some(before);
+                return Vec::new();
+            }
+        };
+        let out = self.input(&ToolInput::Value(VcbValue::Lengths(value)), cx);
+        self.state = CuboidState::First;
+        made_again(out, before, &mut self.made)
     }
 
     /// The height step ends at `h`: the cuboid, or, without a height, a word and the step stays.
@@ -909,6 +991,9 @@ impl Tool for CuboidTool {
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.centered = cx.toggle(CENTERED);
         self.pull_centered = cx.toggle(PULL_CENTERED);
+        if let Some(before) = self.made.take() {
+            return self.again(before, input, cx);
+        }
         match (input, self.state) {
             // The copy modifier tapped: the base centred, or the height.
             (ToolInput::Key { key: Key::Copy, .. }, CuboidState::Base { .. }) => {
@@ -1100,6 +1185,9 @@ impl Tool for CuboidTool {
     }
 
     fn status(&self) -> String {
+        if self.made.is_some() {
+            return t!("tool.cuboid.hint.again", list = super::list_separator());
+        }
         match self.state {
             CuboidState::First => t!("tool.cuboid.hint.first", copy_key = copy_key(), alt_key = alt_key()),
             CuboidState::Base { .. } => t!("tool.cuboid.hint.base", copy_key = copy_key(), list = super::list_separator()),
@@ -1108,6 +1196,12 @@ impl Tool for CuboidTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
+        // Made: its height, then its base's lengths, unsigned (`again`).
+        if let Some(Made { step: CuboidState::Height { f, p2, centered, h, .. }, .. }) = &self.made {
+            let d = f.local(*p2) * if *centered { 2.0 } else { 1.0 };
+            let lengths = vec![whole(*h, self.pull_centered).abs(), d.x.abs(), d.y.abs()];
+            return Some(Vcb::new(t!("tool.cuboid.vcb.height"), VcbKind::Lengths(lengths)).optional(2));
+        }
         match self.state {
             CuboidState::First => self.first.vcb(),
             CuboidState::Base { f, p2, .. } => {
@@ -1197,6 +1291,8 @@ pub struct CylinderTool {
     /// The base is measured across, not from the centre ([`MEASURE`], as the editor last gave
     /// it).
     diameter: bool,
+    /// The cylinder made: this tool is then the previous one, taking the values typed after it.
+    made: Option<Made<CylState>>,
 }
 
 /// The cylinder's option: what the base's length is, the radius or the diameter (saved).
@@ -1252,6 +1348,11 @@ fn axis_color(d: DVec3) -> Option<[f32; 4]> {
 
 impl CylinderTool {
     fn finish(&mut self, cx: &Cx<'_>, f: Frame, r: f64, h: f64) -> Vec<Command> {
+        // The step it is made from, kept for a value typed after it.
+        let step = match self.state {
+            CylState::Height { f, rim, .. } => Some(CylState::Height { f, rim, h }),
+            _ => None,
+        };
         self.state = CylState::Center;
         let (z0, z1) = span(h, self.pull_centered);
         if r < MIN || z1 - z0 < MIN {
@@ -1269,7 +1370,36 @@ impl CylinderTool {
             (DVec3::new(0.0, 0.0, z0), f.placement())
         };
         let primitive = Primitive::Cylinder { origin, radius: r, height: z1 - z0 };
-        vec![self.first.add_part(cx, primitive, placement), Command::RememberHeight(z1 - z0)]
+        let out = vec![self.first.add_part(cx, primitive, placement), Command::RememberHeight(z1 - z0)];
+        keep_made(out, step, &mut self.made)
+    }
+
+    /// A value typed after the cylinder made (docs/tools/interaction.md#the-previous-tool):
+    /// alone, its height; two, its radius (or diameter) and height. Made again in its place, the
+    /// height unsigned, going the way it was drawn.
+    fn again(&mut self, before: Made<CylState>, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        let (ToolInput::Value(VcbValue::Lengths(v)), CylState::Height { f, rim, h }) = (input, before.step) else {
+            self.made = Some(before);
+            return Vec::new();
+        };
+        let whole_h = whole(h, self.pull_centered);
+        let value = match v.as_slice() {
+            [t] => {
+                self.state = CylState::Height { f, rim, h };
+                vec![sign(whole_h) * t]
+            }
+            [r, t, ..] => {
+                self.state = CylState::Radius { f, rim };
+                vec![r.abs(), sign(whole_h) * t]
+            }
+            [] => {
+                self.made = Some(before);
+                return Vec::new();
+            }
+        };
+        let out = self.input(&ToolInput::Value(VcbValue::Lengths(value)), cx);
+        self.state = CylState::Center;
+        made_again(out, before, &mut self.made)
     }
 
     /// The height step ends at `h`: the cylinder, or, without a height, a word and the step stays.
@@ -1296,6 +1426,9 @@ impl Tool for CylinderTool {
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.pull_centered = cx.toggle(PULL_CENTERED);
         self.diameter = cx.choice(MEASURE) == Some(DIAMETER);
+        if let Some(before) = self.made.take() {
+            return self.again(before, input, cx);
+        }
         match (input, self.state) {
             (ToolInput::Key { key: Key::Copy, .. }, CylState::Height { .. }) => {
                 return vec![Command::SetOption { key: PULL_CENTERED, value: OptionValue::Toggle(!self.pull_centered) }];
@@ -1438,6 +1571,14 @@ impl Tool for CylinderTool {
     }
 
     fn status(&self) -> String {
+        if self.made.is_some() {
+            let list = super::list_separator();
+            return if self.diameter {
+                t!("tool.cylinder.hint.again_diameter", list = list)
+            } else {
+                t!("tool.cylinder.hint.again", list = list)
+            };
+        }
         match self.state {
             CylState::Center => t!("tool.cylinder.hint.center", copy_key = copy_key(), alt_key = alt_key()),
             CylState::Radius { .. } if self.diameter => t!("tool.cylinder.hint.diameter", list = super::list_separator()),
@@ -1447,6 +1588,12 @@ impl Tool for CylinderTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
+        // Made: its height, then its radius (or diameter), unsigned (`again`).
+        if let Some(Made { step: CylState::Height { rim, h, .. }, .. }) = &self.made {
+            let across = if self.diameter { 2.0 * rim.length() } else { rim.length() };
+            let lengths = vec![whole(*h, self.pull_centered).abs(), across];
+            return Some(Vcb::new(t!("tool.cylinder.vcb.height"), VcbKind::Lengths(lengths)).optional(1));
+        }
         match self.state {
             CylState::Center => self.first.vcb(),
             CylState::Radius { rim, .. } => {
