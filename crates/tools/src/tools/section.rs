@@ -4,6 +4,7 @@
 //! while the plane is being placed.
 
 use super::DragClicks;
+use super::kit::again::{Made, Replays, keep_made, typed_again};
 use glam::{DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::{Operation, Section};
@@ -13,7 +14,7 @@ use crate::draw::{Drawing, Pen};
 use crate::vcb::{Vcb, VcbKind, VcbValue};
 
 #[derive(Clone, Copy, Debug)]
-struct Placing {
+pub(in crate::tools) struct Placing {
     /// The point clicked on the face, and the face's outward normal (world).
     origin: DVec3,
     normal: DVec3,
@@ -32,6 +33,9 @@ pub struct SectionTool {
     /// The face under the cursor: a point and its normal facing the eye (world).
     hover: Option<(DVec3, DVec3)>,
     placing: Option<Placing>,
+    /// The plane placed: this tool is then the previous one, taking the depth typed after it
+    /// (docs/tools/interaction.md#the-previous-tool).
+    done: Option<Made<Placing>>,
 }
 
 impl SectionTool {
@@ -40,7 +44,7 @@ impl SectionTool {
         let mut settings = cx.doc.settings().clone();
         settings.display.section = Some(p.section());
         settings.display.section_active = true;
-        vec![Command::Apply(Operation::SetSettings(settings))]
+        keep_made(vec![Command::Apply(Operation::SetSettings(settings))], Some(p), &mut self.done)
     }
 }
 
@@ -93,12 +97,30 @@ fn plane_in_box(origin: DVec3, normal: DVec3, lo: DVec3, hi: DVec3) -> Vec<DVec3
     points
 }
 
+/// A depth typed after the plane placed (docs/tools/interaction.md#the-previous-tool): the plane
+/// placed again at it, on the same face, in its place.
+impl Replays for SectionTool {
+    type Step = Placing;
+    fn made(&mut self) -> &mut Option<Made<Placing>> {
+        &mut self.done
+    }
+    fn resume(&mut self, step: &Placing) {
+        self.placing = Some(*step);
+    }
+    fn settle(&mut self) {
+        self.placing = None;
+    }
+}
+
 impl Tool for SectionTool {
     fn kind(&self) -> ToolKind {
         ToolKind::Section
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
+        }
         match input {
             ToolInput::Hover { px } => match &mut self.placing {
                 Some(p) => p.depth = -along(cx, *px, p.origin, p.normal),
@@ -155,6 +177,9 @@ impl Tool for SectionTool {
     }
 
     fn status(&self) -> String {
+        if self.done.is_some() {
+            return t!("tool.section.hint.again");
+        }
         match self.placing {
             None => t!("tool.section.hint.face"),
             Some(_) => t!("tool.section.hint.depth"),
@@ -162,7 +187,8 @@ impl Tool for SectionTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
-        self.placing.map(|p| Vcb::new(t!("tool.section.vcb.depth"), VcbKind::Lengths(vec![p.depth])))
+        // Done: the depth it was placed at (`again`).
+        self.done.as_ref().map(|m| m.step).or(self.placing).map(|p| Vcb::new(t!("tool.section.vcb.depth"), VcbKind::Lengths(vec![p.depth])))
     }
 
     /// A drag takes the face at the press, the depth at the release.

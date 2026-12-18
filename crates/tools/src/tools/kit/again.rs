@@ -1,7 +1,7 @@
 //! A tool's operation done again with a value typed after it (docs/tools/interaction.md#the-previous-tool):
 //! the tool keeps its last step as it ended and plays the value through its own steps again,
 //! its `Apply` turned into the `Replace` of the operation done (one undo step). The shapes,
-//! Stretch and Profile use it; Profile through [`Replays`].
+//! Stretch, Profile, Measure and the section plane use it; the last three through [`Replays`].
 
 use skraft_model::Operation;
 

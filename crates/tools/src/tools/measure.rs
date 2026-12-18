@@ -8,6 +8,7 @@
 //! turns them over after the first click.
 
 use super::DragClicks;
+use super::kit::again::{Made, Replays, keep_made, typed_again};
 use glam::{DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::{GuideShape, Operation};
@@ -63,6 +64,14 @@ enum State {
 /// A guide the first click may start, with the curve it refers to (none for the fallback).
 type Start = (Option<(EdgeRef, Curve)>, State);
 
+/// A guide laid, for a value typed after it: the step it ended, and the point the cursor gave
+/// then (the side an offset goes to, the direction a guide point is measured along).
+#[derive(Clone)]
+pub(in crate::tools) struct Laid {
+    state: State,
+    hover: Option<Inference>,
+}
+
 pub struct MeasureTool {
     state: State,
     /// The point under the cursor.
@@ -79,6 +88,9 @@ pub struct MeasureTool {
     px: Option<DVec2>,
     /// An option changed in between: start over from the first click at the next input.
     restart: bool,
+    /// The guide laid: this tool is then the previous one, taking the value typed after it
+    /// (docs/tools/interaction.md#the-previous-tool).
+    done: Option<Made<Laid>>,
 }
 
 impl Default for MeasureTool {
@@ -92,6 +104,7 @@ impl Default for MeasureTool {
             pick: 0,
             px: None,
             restart: false,
+            done: None,
         }
     }
 }
@@ -214,27 +227,7 @@ impl MeasureTool {
     /// square to the edge, to the guide; for a circle, from the point clicked along its radius
     /// (centred on the point clicked, along the radius through the cursor).
     fn guide_through(&self, p: DVec3) -> Option<(GuideShape, f64, (DVec3, DVec3))> {
-        match self.state {
-            State::Parallel { at, dir, .. } => {
-                let off = (p - at) - dir * (p - at).dot(dir);
-                Some((GuideShape::Line { origin: p, dir }, off.length(), (at, at + off)))
-            }
-            State::Concentric { at, center, normal, radius } => {
-                let q = p - normal * (p - center).dot(normal);
-                let r = (q - center).length();
-                // From the point clicked along its radius, wherever the cursor is around; centred
-                // on the point clicked, along the radius through the cursor.
-                let a = at - normal * (at - center).dot(normal);
-                let out =
-                    (a - center).try_normalize().filter(|_| radius > MIN).or_else(|| (q - center).try_normalize()).unwrap_or(DVec3::ZERO);
-                Some((GuideShape::Circle { center, normal, radius: r }, r - radius, (center + out * radius, center + out * r)))
-            }
-            State::Through { from } => {
-                let dir = (p - from).try_normalize()?;
-                Some((GuideShape::Line { origin: from, dir }, (p - from).length(), (from, p)))
-            }
-            _ => None,
-        }
+        guide_through(self.state, p)
     }
 
     /// The guide at the typed offset `d` towards where the cursor is (a negative one, the
@@ -276,20 +269,48 @@ impl MeasureTool {
 
     /// The commands adding the guide `shape` (world) to the active context, back to the first
     /// click.
+    /// A line through two points clicked takes no value: kept for none.
     fn add(&mut self, cx: &Cx<'_>, shape: GuideShape) -> Vec<Command> {
+        let through = matches!((self.state, &shape), (State::Through { .. }, GuideShape::Line { .. }));
+        let step = (!through).then(|| Laid { state: self.state, hover: self.hover.clone() });
         self.reset();
         let (component, frame) = cx.guide_owner();
-        vec![Command::Apply(Operation::AddGuide { component, shape: shape.transformed(&frame.inverse()) })]
+        let out = vec![Command::Apply(Operation::AddGuide { component, shape: shape.transformed(&frame.inverse()) })];
+        keep_made(out, step, &mut self.done)
     }
+}
 
-    /// The length the measurements box shows now.
-    fn length(&self) -> f64 {
-        let Some(p) = self.hover.as_ref().map(|h| h.point) else { return 0.0 };
-        match self.state {
-            State::Idle => 0.0,
-            State::Measure { from, .. } | State::Through { from } => (p - from).length(),
-            _ => self.guide_through(p).map_or(0.0, |(_, off, _)| off.abs()),
+/// [`MeasureTool::guide_through`] at the step `state`.
+fn guide_through(state: State, p: DVec3) -> Option<(GuideShape, f64, (DVec3, DVec3))> {
+    match state {
+        State::Parallel { at, dir, .. } => {
+            let off = (p - at) - dir * (p - at).dot(dir);
+            Some((GuideShape::Line { origin: p, dir }, off.length(), (at, at + off)))
         }
+        State::Concentric { at, center, normal, radius } => {
+            let q = p - normal * (p - center).dot(normal);
+            let r = (q - center).length();
+            // From the point clicked along its radius, wherever the cursor is around; centred
+            // on the point clicked, along the radius through the cursor.
+            let a = at - normal * (at - center).dot(normal);
+            let out = (a - center).try_normalize().filter(|_| radius > MIN).or_else(|| (q - center).try_normalize()).unwrap_or(DVec3::ZERO);
+            Some((GuideShape::Circle { center, normal, radius: r }, r - radius, (center + out * radius, center + out * r)))
+        }
+        State::Through { from } => {
+            let dir = (p - from).try_normalize()?;
+            Some((GuideShape::Line { origin: from, dir }, (p - from).length(), (from, p)))
+        }
+        _ => None,
+    }
+}
+
+/// The length the measurements box shows at the step `state`, the cursor at `hover`.
+fn length_at(state: State, hover: Option<&Inference>) -> f64 {
+    let Some(p) = hover.map(|h| h.point) else { return 0.0 };
+    match state {
+        State::Idle => 0.0,
+        State::Measure { from, .. } | State::Through { from } => (p - from).length(),
+        _ => guide_through(state, p).map_or(0.0, |(_, off, _)| off.abs()),
     }
 }
 
@@ -363,12 +384,30 @@ fn measure(d: &mut Drawer<'_>, a: DVec3, b: DVec3, color: [f32; 4]) {
     d.pen(Pen::new(color).over()).arrow_heads(a, b, Ends::Both).length(a, b, color, Some(0));
 }
 
+/// A value typed after the guide laid (docs/tools/interaction.md#the-previous-tool): the guide
+/// laid again with it from the same step, as if typed then, in its place.
+impl Replays for MeasureTool {
+    type Step = Laid;
+    fn made(&mut self) -> &mut Option<Made<Laid>> {
+        &mut self.done
+    }
+    fn resume(&mut self, step: &Laid) {
+        (self.state, self.hover) = (step.state, step.hover.clone());
+    }
+    fn settle(&mut self) {
+        self.reset();
+    }
+}
+
 impl Tool for MeasureTool {
     fn kind(&self) -> ToolKind {
         ToolKind::Measure
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
+        }
         self.set_shape(shape_of(cx));
         if std::mem::take(&mut self.restart)
             && self.state != State::Idle
@@ -486,6 +525,9 @@ impl Tool for MeasureTool {
     }
 
     fn status(&self) -> String {
+        if self.done.is_some() {
+            return t!("tool.measure.hint.again");
+        }
         let hint = match self.state {
             State::Idle => match self.shape {
                 Shape::Auto => t!("tool.measure.hint.first"),
@@ -507,13 +549,18 @@ impl Tool for MeasureTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
-        let label = match self.state {
+        // Done: what the guide laid took, as it ended (`again`).
+        let (state, hover) = match &self.done {
+            Some(m) => (m.step.state, m.step.hover.as_ref()),
+            None => (self.state, self.hover.as_ref()),
+        };
+        let label = match state {
             State::Idle => return None,
             State::Measure { .. } | State::Through { .. } => t!("tool.measure.vcb.length"),
             State::Concentric { radius, .. } if radius < MIN => t!("tool.measure.vcb.radius"),
             State::Parallel { .. } | State::Concentric { .. } => t!("tool.measure.vcb.offset"),
         };
-        Some(Vcb::new(label, VcbKind::Lengths(vec![self.length()])))
+        Some(Vcb::new(label, VcbKind::Lengths(vec![length_at(state, hover)])))
     }
 
     /// A drag measures (or offsets a guide) from the press to the release.

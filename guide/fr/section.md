@@ -26,6 +26,8 @@ commandes »](palette.md).
 
 - **La profondeur** (« Profondeur ») : `100`, de combien le plan s'enfonce depuis la face
   cliquée ([Taper des valeurs](values.md)).
+- **Juste après avoir posé le plan** : une autre profondeur, `60`, le déplace depuis la même
+  face, en une seule étape à annuler.
 
 ## Les options
 

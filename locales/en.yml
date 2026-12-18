@@ -1816,6 +1816,7 @@ tool:
     hint:
       face: "Click a face: the section plane lands on it"
       depth: "Move to push the plane in, or type the depth; click to place it"
+      again: "Type another depth to place the section plane again"
     vcb:
       depth: "Depth"
   capture:
@@ -1859,6 +1860,7 @@ tool:
       through: "Guide through two points: click the second point, or type a distance for a guide point · Esc: back"
       centered: "Centered circle: click to place it, or type its radius · Esc: back"
       other: "%{alt_key}: other guide"
+      again: "Type another value to make this guide again"
     vcb:
       length: "Length"
       offset: "Offset"

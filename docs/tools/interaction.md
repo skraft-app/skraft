@@ -89,6 +89,10 @@ typed next goes to it, to do its operation again with the new value.
   bulge (sagitta or `r` radius), a fillet's or a circle's radius, also after a double-click
   taking the last one. A corner inserted by a double-click and Delete, typing nothing, leave no
   previous tool; a grip dropped where it was makes no step.
+- **And Measure, the section plane**: another offset or length lays the guide again from the
+  same curve or point, on the side or along the direction the cursor gave then (a line through
+  two points clicked, taking none, leaves no previous tool); another depth places the section
+  plane again from the same face.
 - The other tools follow, one family at a time.
 
 Decision record: [The previous tool](../decisions/0090-the-previous-tool-takes-what-is-typed-after.md)

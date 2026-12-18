@@ -37,6 +37,11 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 - **Le rayon d'un cercle centré** (« Rayon ») : `40`.
 - **Un point guide** (« Longueur ») : `250`, du premier point vers la souris, en « Auto » comme
   en « Ligne ».
+- **Juste après le guide** : une autre valeur le refait à sa place, en une seule étape à
+  annuler. Par exemple, après un décalage de `100`, taper `150` : le guide passe à 150 de
+  l'arête, du même côté ; une valeur négative le met de l'autre côté. Un point guide se refait
+  à la nouvelle distance, dans la même direction. Une ligne par deux points cliqués ne se
+  refait pas : rien n'y est tapé.
 
 ## Les options
 

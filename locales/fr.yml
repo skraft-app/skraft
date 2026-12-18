@@ -1993,6 +1993,7 @@ tool:
     hint:
       face: "Cliquer une face : le plan de coupe s'y pose"
       depth: "Déplacer pour enfoncer le plan, ou taper la profondeur ; cliquer pour le poser"
+      again: "Taper une autre profondeur pour déplacer de nouveau le plan de coupe"
     vcb:
       depth: "Profondeur"
   capture:
@@ -2036,6 +2037,7 @@ tool:
       through: "Guide par deux points : cliquer le second point, ou taper une distance pour un point guide · Échap : revenir"
       centered: "Cercle centré : cliquer pour le poser, ou taper son rayon · Échap : revenir"
       other: "%{alt_key} : autre guide"
+      again: "Taper une autre valeur pour refaire ce guide"
     vcb:
       length: "Longueur"
       offset: "Décalage"

@@ -1,6 +1,6 @@
 # A tool done is kept as the previous tool, which takes what is typed after it
 
-- Status: accepted (2026-12-18; built for Move and Rotate; amended 2026-12-18: the drawing tools, Stretch, Profile)
+- Status: accepted (2026-12-18; built for Move and Rotate; amended 2026-12-18: the drawing tools, Stretch, Profile, Measure and the section plane)
 - Design: [The previous tool](../tools/interaction.md#the-previous-tool)
 
 ## Context
@@ -94,6 +94,16 @@ something, on Esc, or on a reset.
   they leave none. A grip dropped where it was taken makes no step (a profile unchanged
   applies nothing).
 - **The new tool** is on the same body, its bulges measured as before (sagitta or radius).
+
+## Amendment: Measure and the section plane (2026-12-18)
+
+- **Measure** keeps the guide's step and the point the cursor gave then (`Laid`): another
+  offset lays a parallel, tangent or concentric guide again from the same curve, on the side
+  the cursor was (negative, the other), clicked or typed first; another length lays a guide
+  point again along the same direction. A line through two points clicked takes no value and
+  leaves no previous tool.
+- **The section plane** keeps its placing: another depth places it again from the same face.
+- Neither computes in the kernel: the result shows at once, no arc turning.
 
 ## Alternatives considered
 
