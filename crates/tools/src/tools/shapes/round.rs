@@ -10,12 +10,16 @@ use super::*;
 /// A shape drawn from its centre and a point on its rim: its outline and what it makes.
 pub trait Round: Default {
     fn kind(&self) -> ToolKind;
-    /// Its options read again from the editor's (each input).
-    fn read(&mut self, cx: &Cx<'_>);
+    /// Its options past the measure read again from the editor's (each input).
+    fn read(&mut self, _cx: &Cx<'_>) {}
+    /// Is the base's length measured through the centre (a diameter), not from it ([`MEASURE`],
+    /// read by the round base)?
+    fn diameter(&self) -> bool;
+    fn set_diameter(&mut self, on: bool);
     /// The base's length shown and typed for a rim at `r` from the centre.
-    fn across(&self, r: f64) -> f64;
-    /// Is that length measured through the centre (a diameter), not from it?
-    fn whole(&self) -> bool;
+    fn across(&self, r: f64) -> f64 {
+        if self.diameter() { 2.0 * r } else { r }
+    }
     /// The outline drawn (`made` false: the rim's, as clicked) or made (`made`: moved by the
     /// offset `off`, rounded), about the centre, the rim at `rim` (local): `None` when nothing is
     /// left of it.
@@ -30,7 +34,8 @@ pub trait Round: Default {
     fn primitive(&self, origin: DVec3, rim: DVec2, off: f64) -> Result<Primitive, String>;
     /// Its options before the shared ones, the offset among them where it reads best.
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption>;
-    fn set_option(&mut self, key: &str, value: &OptionValue);
+    /// One of its options past the measure set.
+    fn set_option(&mut self, _key: &str, _value: &OptionValue) {}
     fn length_suffix(&self, suffix: char) -> Option<&'static str>;
     /// Its texts: the first step's hint, the rim step's, after the shape made, the rim's box,
     /// the height's box, nothing made, no rim.
@@ -207,6 +212,7 @@ impl<S: Round> Tool for RoundTool<S> {
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.pull_centered = cx.toggle(PULL_CENTERED);
+        self.shape.set_diameter(cx.choice(MEASURE) == Some(DIAMETER));
         self.shape.read(cx);
         if let Some(before) = self.made.take() {
             return self.again(before, input, cx);
@@ -316,7 +322,7 @@ impl<S: Round> Tool for RoundTool<S> {
                 body = made.and_then(|p| body_ghost(cx, &f, &p, None));
                 d.mark(f.o);
                 // Measured across: the whole length, through the centre.
-                let (o, p) = (if self.shape.whole() { f.at(-rim) } else { f.o }, f.at(rim));
+                let (o, p) = (if self.shape.diameter() { f.at(-rim) } else { f.o }, f.at(rim));
                 let color = axis_color(p - o).unwrap_or(INK);
                 d.pen(Pen::dimension(color)).line(o, p).length(o, p, color, Some(0));
             }
@@ -375,6 +381,7 @@ impl<S: Round> Tool for RoundTool<S> {
         match (key, value) {
             (PULL_CENTERED, OptionValue::Toggle(on)) => self.pull_centered = *on,
             (FROM_CORNER, OptionValue::Toggle(on)) => self.first.from_corner = *on,
+            (MEASURE, OptionValue::Choice(v)) => self.shape.set_diameter(v == DIAMETER),
             _ => self.shape.set_option(key, value),
         }
     }
@@ -419,7 +426,7 @@ impl<S: Round> Tool for RoundTool<S> {
 /// The cylinder: a disc, measured by its radius or its diameter.
 #[derive(Default)]
 pub struct Circle {
-    /// Measured across, not from the centre ([`MEASURE`], as the editor last gave it).
+    /// Measured across, not from the centre ([`MEASURE`], as the round base last read it).
     diameter: bool,
 }
 
@@ -436,16 +443,12 @@ impl Round for Circle {
         ToolKind::Cylinder
     }
 
-    fn read(&mut self, cx: &Cx<'_>) {
-        self.diameter = cx.choice(MEASURE) == Some(DIAMETER);
-    }
-
-    fn across(&self, r: f64) -> f64 {
-        if self.diameter { 2.0 * r } else { r }
-    }
-
-    fn whole(&self) -> bool {
+    fn diameter(&self) -> bool {
         self.diameter
+    }
+
+    fn set_diameter(&mut self, on: bool) {
+        self.diameter = on;
     }
 
     fn outline(&self, rim: DVec2, off: f64, made: bool) -> Option<Vec<Corner>> {
@@ -474,12 +477,6 @@ impl Round for Circle {
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
         let choices = radius_diameter(t!("tool.cylinder.option.radius_tip"), t!("tool.cylinder.option.diameter_tip"));
         vec![offset_option(cx), measure_option(cx, choices.into())]
-    }
-
-    fn set_option(&mut self, key: &str, value: &OptionValue) {
-        if let (MEASURE, OptionValue::Choice(v)) = (key, value) {
-            self.diameter = v == DIAMETER;
-        }
     }
 
     fn length_suffix(&self, _suffix: char) -> Option<&'static str> {
@@ -597,17 +594,16 @@ impl Round for Polygon {
 
     fn read(&mut self, cx: &Cx<'_>) {
         self.sides = cx.count(SIDES).unwrap_or(DEFAULT_SIDES).clamp(MIN_SIDES, MAX_SIDES);
-        self.diameter = cx.choice(MEASURE) == Some(DIAMETER);
         self.side = cx.choice(POINT) == Some(SIDE);
         self.fillet = cx.length(FILLET);
     }
 
-    fn across(&self, r: f64) -> f64 {
-        if self.diameter { 2.0 * r } else { r }
+    fn diameter(&self) -> bool {
+        self.diameter
     }
 
-    fn whole(&self) -> bool {
-        self.diameter
+    fn set_diameter(&mut self, on: bool) {
+        self.diameter = on;
     }
 
     fn outline(&self, rim: DVec2, off: f64, made: bool) -> Option<Vec<Corner>> {
@@ -687,7 +683,6 @@ impl Round for Polygon {
     fn set_option(&mut self, key: &str, value: &OptionValue) {
         match (key, value) {
             (SIDES, OptionValue::Count(n)) => self.sides = (*n).clamp(MIN_SIDES, MAX_SIDES),
-            (MEASURE, OptionValue::Choice(v)) => self.diameter = v == DIAMETER,
             (POINT, OptionValue::Choice(v)) => self.side = v == SIDE,
             (FILLET, OptionValue::Length(r)) => self.fillet = *r,
             _ => {}
