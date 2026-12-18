@@ -6,8 +6,10 @@
 //! where it turns to. The angle can be
 //! typed in degrees (`360/7`, `@/2`: half the angle so far), in the sense the cursor turned
 //! (a negative angle the other way; before the cursor turned, counter-clockwise about the axis). A tap of the copy modifier (Option on macOS, Ctrl elsewhere) toggles
-//! copying; right after a copy, `6x` makes a circular array of 6 at the same angle and `/6`
-//! spreads 6 copies over it. What turns is picked first (docs/tools/selection.md, [`Picker`]): the
+//! copying. Once done, the tool restarts, kept as the previous one
+//! (docs/tools/interaction.md#the-previous-tool): an angle typed then turns again, in the same
+//! sense, and after a copy `6x` makes a circular array of 6 at the same angle, `/6` spreads 6
+//! copies over it. What turns is picked first (docs/tools/selection.md, [`Picker`]): the
 //! selection, else a click, Shift clicks or a rectangle; once turned, the selection is kept and
 //! taken again (Esc lets it go), once copied, it is let go and the tool picks again. The box of what turns gives its corners, its faces' centres and
 //! four grips per face, a grip going straight to the angle (docs/tools/inferences.md#selection-box).
@@ -25,7 +27,7 @@ use glam::{DQuat, DVec2, DVec3};
 use skraft_i18n::t;
 
 use super::{
-    Command, Cx, INK, Key, LastCopy, Motion, OptionValue, PointMarker, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color,
+    Command, Cx, INK, Key, Motion, MotionDone, OptionValue, PointMarker, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color,
 };
 use crate::draw::{Drawer, Drawing, Pen};
 
@@ -44,8 +46,8 @@ pub struct RotateTool {
     /// Where the protractor would go, and its axis, before the first click.
     cursor: Option<(DVec3, DVec3)>,
     snap: Option<Inference>,
-    /// The copy just made, which a typed count turns into an array.
-    last: Option<LastCopy>,
+    /// The turn done: this tool is then the previous one, taking the values typed after it.
+    done: Option<Turned>,
     /// The box of what turns.
     grips: BoxGrips,
 }
@@ -74,6 +76,36 @@ enum State {
         /// How far from the centre the cursor is.
         reach: f64,
     },
+}
+
+/// A turn done, for the values typed after it.
+struct Turned {
+    /// The sense the cursor turned in, a typed angle's (±1, about the axis).
+    sense: f64,
+    motion: MotionDone,
+}
+
+impl Turned {
+    fn angle(&self) -> f64 {
+        match self.motion.motion {
+            Motion::Rotate { angle, .. } => angle,
+            Motion::Translate(_) => 0.0,
+        }
+    }
+
+    /// A value typed after the turn: an angle turns again (in the cursor's sense), a count
+    /// makes the copy an array.
+    fn input(&mut self, input: &ToolInput) -> Vec<Command> {
+        if let Some(out) = self.motion.typed_count(input) {
+            return out;
+        }
+        match (input, self.motion.motion) {
+            (ToolInput::Value(VcbValue::Angle(typed)), Motion::Rotate { center, axis, .. }) => {
+                self.motion.redo(Motion::Rotate { center, axis, angle: self.sense * typed })
+            }
+            _ => Vec::new(),
+        }
+    }
 }
 
 impl RotateTool {
@@ -137,29 +169,30 @@ impl RotateTool {
             .unwrap_or_else(|| axis.any_orthonormal_vector())
     }
 
-    fn finish(&mut self, cx: &Cx<'_>, center: DVec3, axis: DVec3, angle: f64) -> Vec<Command> {
+    /// The turn by `angle` applied, in the sense `sense` a typed angle turns in; the tool
+    /// restarts, this one kept for the values typed after. Turned, the selection is kept, taken
+    /// again: the next click starts another turn; copied, it is let go and the tool picks again
+    /// (OCL's restart), docs/tools/selection.md.
+    fn finish(&mut self, cx: &Cx<'_>, center: DVec3, axis: DVec3, angle: f64, sense: f64) -> Vec<Command> {
         let carried = std::mem::take(&mut self.carried);
-        let copy = self.copy;
-        self.reset();
-        // Turned, the selection is kept, taken again: the next click starts another turn; copied,
-        // it is let go and the tool picks again (OCL's restart), docs/tools/selection.md.
-        carried.applied(cx, copy, Motion::Rotate { center, axis, angle }, &mut self.last)
+        let (motion, out) = carried.applied(cx, self.copy, Motion::Rotate { center, axis, angle });
+        self.done = Some(Turned { sense, motion });
+        out
     }
 
     fn input_state(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        if let Some(done) = &mut self.done {
+            return done.input(input);
+        }
         self.picker.shift_released(cx);
         let picking = matches!(self.state, State::Center) && !self.picker.taken(cx);
         match (input, self.state) {
             (ToolInput::Key { key: Key::Copy, .. }, _) => self.copy = !self.copy,
-            (ToolInput::Value(VcbValue::Count(r)), State::Center) => {
-                let Some(last) = &mut self.last else { return vec![] };
-                return last.retype(*r);
-            }
             // Picking (docs/tools/selection.md): what turns becomes the selection.
             _ if picking => {
                 self.snap = None;
                 self.cursor = None;
-                return self.picker.input_forgetting(input, cx, &mut self.last);
+                return self.picker.input(input, cx).0;
             }
             (ToolInput::Hover { px }, State::Center) => {
                 let c = self.center_at(cx, *px);
@@ -181,7 +214,6 @@ impl RotateTool {
                 self.snap = snap;
             }
             (ToolInput::Click { px, .. }, State::Center) => {
-                self.last = None;
                 let Some((center, axis, _)) = self.center_at(cx, *px) else { return vec![] };
                 self.carried = Carried::taken(cx, &self.picker);
                 self.state = match self.grips.turn() {
@@ -214,13 +246,13 @@ impl RotateTool {
                 return vec![self.tracked_while_turning()];
             }
             (ToolInput::Click { .. }, State::Angle { center, axis, angle, .. }) => {
-                return self.finish(cx, center, axis, angle);
+                return self.finish(cx, center, axis, angle, sense(angle));
             }
             (ToolInput::Value(VcbValue::Angle(typed)), State::Reference { center, axis, .. }) => {
-                return self.finish(cx, center, axis, *typed);
+                return self.finish(cx, center, axis, *typed, 1.0);
             }
             (ToolInput::Value(VcbValue::Angle(typed)), State::Angle { center, axis, angle, .. }) => {
-                return self.finish(cx, center, axis, sense(angle) * typed);
+                return self.finish(cx, center, axis, sense(angle) * typed, sense(angle));
             }
             _ => {}
         }
@@ -371,8 +403,10 @@ impl Tool for RotateTool {
     }
 
     fn status(&self) -> String {
+        if let Some(done) = &self.done {
+            return if done.motion.copy { t!("tool.rotate.hint.array") } else { t!("tool.rotate.hint.again") };
+        }
         let hint = match self.state {
-            State::Center if self.last.is_some() && !self.picker.busy() => return t!("tool.rotate.hint.array"),
             State::Center if self.picking() => self.picker.status(t!("tool.rotate.hint.pick"), t!("tool.rotate.hint.gather")),
             State::Center => t!("tool.rotate.hint.center", copy_key = super::copy_key()),
             State::Reference { .. } => return t!("tool.rotate.hint.reference"),
@@ -382,8 +416,13 @@ impl Tool for RotateTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
+        if let Some(done) = &self.done {
+            // The angle as it would be typed again: in the cursor's sense.
+            let vcb = Vcb::new(t!("tool.rotate.vcb.angle"), VcbKind::Angle(done.sense * done.angle()));
+            return Some(if done.motion.copy { vcb.counts(1) } else { vcb });
+        }
         match self.state {
-            State::Center => self.last.as_ref().map(|_| Vcb::new(t!("tool.rotate.vcb.copies"), VcbKind::Count)),
+            State::Center => None,
             State::Reference { .. } => Some(Vcb::new(t!("tool.rotate.vcb.angle"), VcbKind::Angle(0.0))),
             State::Angle { angle, .. } => Some(Vcb::new(t!("tool.rotate.vcb.angle"), VcbKind::Angle(angle.abs()))),
         }
@@ -453,7 +492,7 @@ impl Tool for RotateTool {
         self.picker = Picker::default();
         self.state = State::Center;
         self.copy = false;
-        self.last = None;
+        self.done = None;
         self.carried = Carried::default();
         self.snap = None;
         self.grips = BoxGrips::default();

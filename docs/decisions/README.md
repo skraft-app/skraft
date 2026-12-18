@@ -96,3 +96,4 @@ state and link the records behind it.
 | 0087 | [Modified documents are saved automatically, and offered back at launch](0087-autosave-and-recovery.md) | accepted (2026-12-15; built) |
 | 0088 | [A solid seen closely is drawn from a finer mesh](0088-display-meshes-refined-by-the-view.md) | accepted (2026-12-16; built) |
 | 0089 | [One logic, one owner](0089-one-logic-one-owner.md) | accepted (2026-12-17) |
+| 0090 | [A tool done is kept as the previous tool, which takes what is typed after it](0090-the-previous-tool-takes-what-is-typed-after.md) | accepted (2026-12-18; built for Move and Rotate) |

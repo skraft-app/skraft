@@ -35,6 +35,7 @@ mod naming;
 mod navigation;
 mod node_menu;
 mod object_menu;
+mod previous;
 mod quick;
 mod selection;
 mod stack;
@@ -331,8 +332,9 @@ pub struct Editor {
     /// The tools waiting under the active one, the nearest last (the tool stack,
     /// docs/tools/interaction.md#tool-stack).
     stack: Vec<stack::Suspended>,
-    /// The tool that handed back to it: what is typed before the next shape goes to it.
-    aside: Option<Box<dyn Tool>>,
+    /// The tool done before the active one, which takes what is typed while the active one is
+    /// at its first step (`editor/previous.rs`).
+    previous: Option<previous::Previous>,
     /// The quick tools' card, offered on what a creation tool just made.
     card: Option<quick::Card>,
     /// The naming dialog the app is to open, on a part just made (docs/tools/quick-tools.md).
@@ -490,7 +492,7 @@ impl Editor {
             paint_family: skraft_model::Family::Material,
             carry: None,
             stack: Vec::new(),
-            aside: None,
+            previous: None,
             card: None,
             naming: None,
             drag_click: None,
@@ -940,6 +942,10 @@ impl Editor {
         }
         self.message.clone().unwrap_or_else(|| {
             let mut s = self.tool.status();
+            // What the previous tool takes, typed now (docs/tools/interaction.md#the-previous-tool).
+            if let Some(again) = self.previous_status() {
+                s = format!("{s} · {again}");
+            }
             // Why the round previewed is refused (« 25 mm au plus »).
             if let Some(note) = &self.blend_note {
                 s = format!("{s} · {note}");
@@ -992,7 +998,7 @@ impl Editor {
     /// The measurements box's label and the value it shows while nothing is typed, when the
     /// tool takes one.
     pub fn vcb(&self) -> Option<(String, String)> {
-        self.aside_vcb().or_else(|| self.tool.vcb()).map(|v| {
+        self.previous_vcb().or_else(|| self.tool.vcb()).map(|v| {
             let shown = vcb::display(&v, &self.document().settings().units);
             (v.label, shown)
         })
@@ -1001,7 +1007,7 @@ impl Editor {
     /// Does the measurements box take a typed value now: what the tool takes at this step, or
     /// a length option's `<length>x`?
     pub fn takes_typing(&self) -> bool {
-        self.aside_vcb().is_some()
+        self.previous_vcb().is_some()
             || self.tool.vcb().is_some()
             || self.tool_options().iter().any(|o| matches!(o.value, OptionValue::Length(_)))
     }
@@ -1014,7 +1020,7 @@ impl Editor {
 
     /// Does the measurements box take a count of copies now (`x5` as well as `*5`)?
     pub fn takes_count(&self) -> bool {
-        self.tool.vcb().is_some_and(|v| v.kind == vcb::VcbKind::Count || v.counts > 0)
+        self.previous_vcb().or_else(|| self.tool.vcb()).is_some_and(|v| v.kind == vcb::VcbKind::Count || v.counts > 0)
     }
 
     pub fn set_viewport_size(&mut self, size: DVec2) {
@@ -1495,6 +1501,18 @@ impl Editor {
         self.inside(|e| e.switch_tool(kind));
     }
 
+    /// A new tool `kind`, its saved options read at once (what its status says before any
+    /// input), started.
+    pub(super) fn fresh_tool(&self, kind: ToolKind) -> Box<dyn Tool> {
+        let mut tool = tools::make(kind);
+        for option in tool.options(&self.cx_for(&*tool)) {
+            tool.set_option(option.key, &option.value);
+        }
+        let cx = self.cx_for(&*tool);
+        tool.started(&cx);
+        tool
+    }
+
     fn switch_tool(&mut self, kind: ToolKind) {
         // An Enter waiting for its preview: given now, the tool left (what it took no longer
         // matters), its operation applied or failing as before.
@@ -1509,21 +1527,14 @@ impl Editor {
         if self.generator_edit.as_ref().is_some_and(|e| kind != tools::generator_tool(&e.kind)) {
             self.generator_edit = None;
         }
-        let mut tool = tools::make(kind);
-        // Its saved options, read at once: what its status says before any input.
-        for option in tool.options(&self.cx_for(&*tool)) {
-            tool.set_option(option.key, &option.value);
-        }
-        let cx = self.cx_for(&*tool);
-        tool.started(&cx);
-        self.tool = tool;
+        self.tool = self.fresh_tool(kind);
         // Erase lets the selection go when it starts: it erases what its clicks take, never
         // the selection (docs/tools/selection.md).
         if kind == ToolKind::Erase {
             self.clear_selection();
         }
         self.stack.clear();
-        self.aside = None;
+        self.previous = None;
         self.card = None;
         self.message = None;
         self.clear_locks();
@@ -1623,7 +1634,7 @@ impl Editor {
         // A typed value is read for what the tool takes now (vcb.rs).
         let input = match input {
             ToolInput::Vcb(text) => {
-                if self.type_aside(&text) {
+                if self.type_previous(&text) {
                     return;
                 }
                 if let Some((key, len)) = self.length_typed(&text) {
@@ -1679,6 +1690,9 @@ impl Editor {
                     self.drag_click = Some(DragClick::Dropped);
                 }
                 self.clear_locks();
+                // The previous tool let go, along with what Esc does besides
+                // (docs/tools/interaction.md#the-previous-tool).
+                self.previous = None;
                 // A tool at its first step stays active (only Space goes back to Select): Esc
                 // only drops the locks.
                 if self.tool.busy() {
@@ -1700,8 +1714,6 @@ impl Editor {
                     // At its first step, a tool over another hands back (docs/tools/interaction.md#tool-stack).
                     self.pop_tool(false);
                     self.rehover();
-                } else if self.aside.take().is_some() {
-                    // The tool aside let go first.
                 } else if self.tool.picks_first() && self.anything_selected() {
                     // What the tool would act on let go: it picks again (docs/tools/selection.md).
                     self.clear_selection();
@@ -1789,9 +1801,9 @@ impl Editor {
         if acted {
             self.hand_back(true);
         }
-        // The next shape started: the tool aside takes nothing more, the card goes.
+        // The next shape started: the previous tool takes nothing more, the card goes.
         if self.tool.busy() {
-            self.aside = None;
+            self.previous = None;
             self.card = None;
         }
         self.update_preview_mesh();
@@ -2508,6 +2520,7 @@ impl Editor {
                 self.dwell = None;
                 self.rehover();
             }
+            Command::Restart => self.restart_tool(),
             Command::Replace { previous, op } => {
                 if self.history.undo_op() == Some(&*previous) && self.history.undo() {
                     self.after_change();

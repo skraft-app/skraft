@@ -22,6 +22,11 @@ Où : onglet « Construire », groupe « Manipuler ». Raccourci : M.
 La pièce reste sélectionnée : un nouveau clic est un nouveau point de départ, pour la déplacer
 encore. Échap la lâche, et l'outil attend une autre pièce.
 
+Juste après, une autre distance tapée refait le déplacement à sa place, dans la même
+direction : `300` après `200`, et la pièce est à 300 de son départ, en une seule étape à
+annuler. Cela vaut tant qu'aucune autre pièce n'est sélectionnée et qu'aucun nouveau point de
+départ n'est cliqué.
+
 Pour copier au lieu de déplacer, taper la touche de copie (Option sur Mac, Ctrl ailleurs) avant
 la destination. Juste après, `4x` aligne quatre copies au même pas, et `/4` en met quatre sur
 la distance donnée. Les copies d'une pièce sont des exemplaires de la même pièce : elles
@@ -36,8 +41,9 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 
 - **La distance** (« Distance ») : `200`, dans la direction de la souris.
 - **Un point** : `[0;200;0]` dans les axes du contexte, `<0;200;0>` depuis le point de départ.
-- **Après une copie** (« Copies ») : `4x` pour quatre copies au même pas, `/4` pour quatre
-  copies sur la distance.
+- **Après un déplacement** (« Distance ») : une autre distance refait le déplacement.
+- **Après une copie** : une autre distance refait la copie, `4x` en fait quatre au même pas,
+  `/4` quatre copies sur la distance.
 
 ## Les options
 

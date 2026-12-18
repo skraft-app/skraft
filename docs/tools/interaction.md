@@ -39,6 +39,28 @@ hands back (`editor/stack.rs`, `Editor::stack`, each entry with what it waits fo
 
 Decision record: [A tool stack](../decisions/0036-tool-stack.md)
 
+## The previous tool
+
+OpenCutList's `previous_action_handler` (`editor/previous.rs`, `Editor::previous`): a tool
+whose operation is done is kept as it is — in its done state, its context whole — and what is
+typed next goes to it, to do its operation again with the new value.
+
+- **Restart**: a tool done says so (`Command::Restart`); the editor keeps it as the previous
+  tool and starts a new one of its kind (`Editor::fresh_tool`). A quick tool handing back is
+  kept the same way ([Quick tools](quick-tools.md#the-return)).
+- **What is typed** while the active tool is at its first step goes to the previous tool first,
+  when its `Tool::vcb` takes a value: it does its operation again in place of the last one
+  (`Command::Replace`, one undo step). The measurements box shows its value and the status bar
+  adds its hint (`Editor::previous_status`); otherwise the active tool reads the text.
+- **Let go** when the active tool gets busy, on Esc (which does the rest of its work too), on an
+  undo or a redo, when a tool is chosen, and when the selection is no longer the one it left —
+  noted once its operation is computed (`settle_previous`), compared at each value typed.
+- **Built for** Move (another distance, along the same direction) and Rotate (another angle, in
+  the sense the cursor turned): both keep a `MotionDone`; copied, `5x` and `/5` make it an array
+  ([Copies and arrays](#copies-and-arrays)). The other tools follow, one family at a time.
+
+Decision record: [The previous tool](../decisions/0090-the-previous-tool-takes-what-is-typed-after.md)
+
 ## Navigation
 
 SketchUp's navigation: middle button = orbit around the point aimed at, Shift+middle = pan,
@@ -276,7 +298,8 @@ thickness).
 SketchUp's, in Move and Rotate: a short tap of the copy modifier (Option on macOS, Ctrl
 elsewhere), alone, toggles copying, before or during the gesture; the cursor carries a "+" and
 copying drops once done. Right after a copy, typing `5x` (or `x5`, `*5`) makes it an array of 5 with
-the same step, `/5` spreads 5 copies over the same way; one can retype to correct. The array
+the same step, `/5` spreads 5 copies over the same way; one can retype to correct, a count or
+another distance or angle ([The previous tool](#the-previous-tool)). The array
 is an operation (`Operation::Array`: `count` copies, the k-th transformed k times by `step`),
 which replaces the copy in the history (`Command::Replace`): a single undo step. Translation
 as well as rotation (circular array).

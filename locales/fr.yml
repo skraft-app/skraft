@@ -26,7 +26,6 @@ common:
   redo: "Rétablir"
   erase: "Effacer"
   copy: "Copier"
-  copies: "Copies"
   move: "Déplacer"
   rotate: "Faire pivoter"
   paint: "Peindre"
@@ -1708,7 +1707,7 @@ status:
   group_one_module: "Les éléments à grouper doivent être dans un même module"
   no_guides: "Aucun guide ici"
   # Typing a count after a copy, when the copy was undone or replaced since.
-  copy_not_last: "Le dernier pas n'est plus cette copie"
+  copy_not_last: "Le dernier pas n'est plus cette opération"
   # In the view, when the GPU cannot draw.
   no_wgpu: "wgpu indisponible"
   debug:
@@ -1873,7 +1872,9 @@ tool:
   move:
     name: "$t(common.move)"
     hint:
-      array: "Taper 5x pour un réseau de 5 copies, ou /5 pour 5 copies sur la distance"
+      # After a move: typed values go to it (docs/tools/interaction.md#the-previous-tool).
+      again: "Taper une autre distance pour refaire le déplacement"
+      array: "Taper une autre distance, 5x pour un réseau de 5 copies, ou /5 pour 5 copies sur la distance"
       pick: "Cliquer la pièce ou le module à déplacer · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       # Shift held after a Shift click (OpenCutList's multiple selection).
       gather: "Sélection multiple : cliquer un exemplaire pour l'ajouter ou le retirer · relâcher Maj pour déplacer la sélection"
@@ -1885,14 +1886,15 @@ tool:
       place: "Cliquer où poser le composant · Échap : abandonner"
     vcb:
       distance: "Distance"
-      copies: "$t(common.copies)"
     option:
       copy: "$t(common.copy)"
       copy_tip: "Copier au lieu de déplacer (%{copy_key} : basculer)"
   rotate:
     name: "$t(common.rotate)"
     hint:
-      array: "Taper 6x pour un réseau de 6 copies, ou /6 pour 6 copies sur l'angle"
+      # After a turn: typed values go to it (docs/tools/interaction.md#the-previous-tool).
+      again: "Taper un autre angle pour refaire la rotation"
+      array: "Taper un autre angle, 6x pour un réseau de 6 copies, ou /6 pour 6 copies sur l'angle"
       pick: "Cliquer la pièce ou le module à faire pivoter · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       # Shift held after a Shift click (OpenCutList's multiple selection).
       gather: "Sélection multiple : cliquer un exemplaire pour l'ajouter ou le retirer · relâcher Maj pour faire pivoter la sélection"
@@ -1900,7 +1902,6 @@ tool:
       reference: "Cliquer l'origine de l'angle"
       angle: "Cliquer l'angle (pas de 15° dans le rapporteur), ou le taper en degrés"
     vcb:
-      copies: "$t(common.copies)"
       angle: "Angle"
     option:
       copy: "$t(common.copy)"

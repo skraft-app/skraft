@@ -32,6 +32,10 @@ face et l'origine à la poignée. Une flèche du clavier qui bloque l'axe retire
 La pièce reste sélectionnée : un nouveau clic est un nouveau centre, pour la tourner encore.
 Échap la lâche, et l'outil attend une autre pièce.
 
+Juste après, un autre angle tapé refait la rotation à sa place, dans le même sens : `45` après
+un quart de tour donne un huitième de tour, en une seule étape à annuler. Cela vaut tant
+qu'aucune autre pièce n'est sélectionnée et qu'aucun nouveau centre n'est cliqué.
+
 Pour tourner une copie, l'original restant en place, taper la touche de copie (Option sur Mac,
 Ctrl ailleurs) avant l'angle. Juste après, `5x` en fait cinq copies au même angle, et `/6`
 répartit six copies sur l'angle donné, la dernière à l'angle entier. Six chaises autour d'une
@@ -46,8 +50,9 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
   l'origine ; `-90` tourne dans l'autre sens. L'angle affiché suit la souris au-delà du
   demi-tour : `200°`, pas `-160°`. Avant que la souris ait tourné, le sens est l'inverse des
   aiguilles d'une montre autour de l'axe.
-- **Après une copie** (« Copies ») : `5x` pour cinq copies au même angle, `/6` pour six copies
-  sur l'angle.
+- **Après une rotation** (« Angle ») : un autre angle refait la rotation, dans le même sens.
+- **Après une copie** : un autre angle refait la copie, `5x` en fait cinq au même angle, `/6`
+  six copies sur l'angle.
 
 ## Les options
 

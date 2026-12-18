@@ -51,6 +51,13 @@ Les unités se vérifient : `2m*3` se lit, `2m*3m` est refusé.
 - Un point : `[100;0;50]` donne ses coordonnées dans les axes du contexte ouvert ;
   `<100;0;50>` le décalage depuis le point de départ, pour un déplacement.
 
+## Corriger après coup
+
+Juste après un déplacement ou une rotation, une valeur tapée refait l'opération avec elle, à la
+place de la précédente : une autre distance, un autre angle, ou un nombre de copies après une
+copie. Une seule étape est à annuler. Cela vaut tant que l'outil n'a rien recommencé et
+qu'aucune autre pièce n'est sélectionnée ; Échap y met fin.
+
 ## Dans les champs
 
 Les champs de la carte de l'outil, des « Infos sur l'entité » et des fenêtres prennent les
