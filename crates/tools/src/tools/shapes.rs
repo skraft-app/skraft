@@ -55,12 +55,13 @@
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::kernel::profile::{self, Corner};
-use skraft_model::{EntityPath, Id, Operation, Primitive};
+use skraft_model::{EntityPath, Id, Primitive};
 
+use super::kit::again::{Made, keep_made, made_again};
 use super::kit::face::{self, Face};
 use super::{
     ASK_NAME, BLUE, Command, Cx, DRAW_IN, DragClicks, GREEN, INK, Key, MAGENTA, OptionChoice, OptionValue, PICK_MATERIAL, Preview, RED,
-    Tool, ToolInput, ToolKind, ToolOption, alt_key, copy_key, replacing,
+    Tool, ToolInput, ToolKind, ToolOption, alt_key, copy_key,
 };
 use crate::camera::Ray;
 use crate::draw::{BoxStyle, Drawer, Drawing, Pen};
@@ -323,45 +324,6 @@ fn meet(p: DVec3, a: DVec3, q: DVec3, b: DVec3) -> Option<DVec3> {
     let (w, c) = (p - q, a.dot(b));
     let det = 1.0 - c * c;
     (det > 1e-12).then(|| p + a * ((c * b.dot(w) - a.dot(w)) / det))
-}
-
-/// A shape made, for the values typed after it (docs/tools/interaction.md#the-previous-tool):
-/// the tool's last step as it ended, its height the one made, and the operation applied.
-struct Made<S> {
-    step: S,
-    op: Operation,
-}
-
-/// A shape's commands `out`, made from the step `step` (its last): the operation they apply
-/// kept in `made`, the tool restarting — this one kept as the previous tool.
-fn keep_made<S>(mut out: Vec<Command>, step: Option<S>, made: &mut Option<Made<S>>) -> Vec<Command> {
-    let op = out.iter().find_map(|c| match c {
-        Command::Apply(op) => Some(op.clone()),
-        _ => None,
-    });
-    if let (Some(step), Some(op)) = (step, op) {
-        *made = Some(Made { step, op });
-        out.push(Command::Restart);
-    }
-    out
-}
-
-/// The commands `out` of the shape `before` made again with a value typed after it: what they
-/// apply replaces what `before` applied (one undo step), and nothing restarts. Refused (nothing
-/// made), `before` stays.
-fn made_again<S>(out: Vec<Command>, before: Made<S>, made: &mut Option<Made<S>>) -> Vec<Command> {
-    let Some(now) = made else {
-        *made = Some(before);
-        return out;
-    };
-    let mut last = before.op;
-    out.into_iter()
-        .filter(|c| !matches!(c, Command::Restart))
-        .map(|c| match c {
-            Command::Apply(op) if op == now.op => replacing(&mut last, op),
-            c => c,
-        })
-        .collect()
 }
 
 /// The sign of `x`, as a factor: what a value typed after a shape is given back, the box showing

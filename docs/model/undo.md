@@ -16,6 +16,10 @@ memory budget. For anyone touching `History` or adding something the document ho
 - Undo = going back to the previous document; redo = going forward. No inverse to write.
 - The operation applied is kept with each state (for debugging, and for parametric modelling
   if it comes).
+- A step can be **amended** (`History::amend`: a name joining a creation) or **replaced**
+  (`History::replace_last`: a tool's operation done again with a value typed after it,
+  computed on the state before it, docs/tools/interaction.md#the-previous-tool): still one step
+  to undo, a new revision.
 
 ## Memory cap
 

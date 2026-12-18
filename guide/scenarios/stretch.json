@@ -31,6 +31,13 @@
         { "glide": { "from": [600, 40, 10], "to": [780, 40, 10], "frames": 14 }, "hold": 0.6 },
         { "call": "tool.input", "params": { "inputs": [{ "vcb": "800" }] } }
       ] },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "700 typed right after: the stretch done again from the rail as it was (guide/fr/stretch.md); then 800 again.",
+      "call": "tool.input", "params": { "inputs": [{ "vcb": "700" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "expect": { "/parts/0/dims": [700, 80, 20], "/parts/0/bodies/2/placement/translation": [650, 40, 0] } },
+    { "call": "tool.input", "params": { "inputs": [{ "vcb": "800" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "800 long, each hole still 50 from its end.",

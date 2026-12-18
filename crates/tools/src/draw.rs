@@ -410,6 +410,10 @@ pub struct Drawer<'a> {
     brush: Brush,
 }
 
+/// The turns a second of [`Drawer::turning_arc`], and its chords.
+pub const TURNING_ARC_TURNS: f64 = 1.5;
+const TURNING_ARC_SEGMENTS: usize = 12;
+
 impl<'a> Drawer<'a> {
     /// Drawing for `camera` in a `size` viewport, lengths written in `units`; black pen and
     /// brush, in the world's axes.
@@ -769,6 +773,20 @@ impl<'a> Drawer<'a> {
     pub fn fill_disc(&mut self, center: DVec3, normal: DVec3, radius: f64, segments: usize) -> &mut Self {
         let pts = circle_points(center, normal, radius, segments);
         self.fill_polygon(&pts)
+    }
+
+    /// A third of a ring of `radius` about `center`, in the plane of `normal`, turning
+    /// [`TURNING_ARC_TURNS`] times a second at `now` (seconds), with the pen: what the kernel
+    /// computes still (a panel of « Panneauter », a value typed after a tool,
+    /// docs/tools/interaction.md#the-previous-tool).
+    pub fn turning_arc(&mut self, center: DVec3, normal: DVec3, radius: f64, now: f64) -> &mut Self {
+        let u = normal.any_orthonormal_vector();
+        let v = normal.cross(u);
+        let start = now * TURNING_ARC_TURNS * std::f64::consts::TAU;
+        let at = |a: f64| center + (u * a.cos() + v * a.sin()) * radius;
+        let third = std::f64::consts::TAU / 3.0;
+        let arc: Vec<DVec3> = (0..=TURNING_ARC_SEGMENTS).map(|k| at(start + third * k as f64 / TURNING_ARC_SEGMENTS as f64)).collect();
+        self.segments(arc.windows(2).map(|w| (w[0], w[1])))
     }
 
     /// The faces of the box `lo`..`hi` turned to the eye (Kuix's `BoxFillMotif3d`): its back

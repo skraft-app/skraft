@@ -3535,6 +3535,48 @@ fn stretch_tool_pulls_a_grip() {
 }
 
 #[test]
+fn a_measure_typed_after_a_stretch_does_it_again() {
+    let (mut e, a) = drilled_board_editor(&[100.0, 250.0, 500.0]);
+    click(&mut e, DVec3::new(600.0, 150.0, 18.0));
+    e.input(ToolInput::Vcb("800".into()));
+    assert_eq!(stretched(&e, a), ((0.0, 800.0), vec![100.0, 250.0, 700.0]));
+    assert_eq!(e.previous_tool(), Some(ToolKind::Stretch));
+    assert_eq!(e.vcb().map(|v| v.1), Some("800".into()), "its measure");
+    assert!(e.status().contains("refaire l'étirement"), "{}", e.status());
+    // 700: done again from where it started, its cutter as it was then.
+    e.input(ToolInput::Vcb("700".into()));
+    assert_eq!(stretched(&e, a), ((0.0, 700.0), vec![100.0, 250.0, 600.0]));
+    // Too short: said, the stretch kept.
+    e.input(ToolInput::Vcb("100".into()));
+    assert!(e.last_notice().contains("longueur minimale"), "{}", e.last_notice());
+    assert_eq!(stretched(&e, a), ((0.0, 700.0), vec![100.0, 250.0, 600.0]));
+    // 600, the length it started from: back as it was; then 750, from there again.
+    e.input(ToolInput::Vcb("600".into()));
+    assert_eq!(stretched(&e, a), ((0.0, 600.0), vec![100.0, 250.0, 500.0]));
+    assert_eq!(e.vcb().map(|v| v.1), Some("600".into()));
+    e.input(ToolInput::Vcb("750".into()));
+    assert_eq!(stretched(&e, a), ((0.0, 750.0), vec![100.0, 250.0, 650.0]));
+    // One step to undo; the grips still on the part.
+    e.undo();
+    assert_eq!(stretched(&e, a), ((0.0, 600.0), vec![100.0, 250.0, 500.0]));
+    click(&mut e, DVec3::new(600.0, 150.0, 18.0));
+    e.input(ToolInput::Vcb("650".into()));
+    assert_eq!(stretched(&e, a), ((0.0, 650.0), vec![100.0, 250.0, 550.0]));
+
+    // Nothing selected, the part clicked: aimed at only, the stretch done still takes a measure.
+    e.set_tool(ToolKind::Select);
+    e.select(vec![]);
+    e.set_tool(ToolKind::Stretch);
+    click(&mut e, DVec3::new(300.0, 150.0, 18.0));
+    click(&mut e, DVec3::new(650.0, 150.0, 18.0));
+    e.input(ToolInput::Vcb("750".into()));
+    assert_eq!(stretched(&e, a).0, (0.0, 750.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(300.0, 150.0, 18.0)) });
+    e.input(ToolInput::Vcb("720".into()));
+    assert_eq!(stretched(&e, a).0, (0.0, 720.0));
+}
+
+#[test]
 fn stretch_tool_cutters_are_dragged_added_and_removed() {
     let (mut e, a) = drilled_board_editor(&[]);
     // The cutters' planes, by where they cross the board (seen from the top: a line each).

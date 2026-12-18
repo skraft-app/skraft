@@ -46,16 +46,26 @@ whose operation is done is kept as it is — in its done state, its context whol
 typed next goes to it, to do its operation again with the new value.
 
 - **Restart**: a tool done says so (`Command::Restart`); the editor keeps it as the previous
-  tool and starts a new one of its kind (`Editor::fresh_tool`). A quick tool handing back is
-  kept the same way ([Quick tools](quick-tools.md#the-return)).
+  tool and starts the one `Tool::restarted` gives in its place — a new one of its kind, which
+  may take what it keeps across operations (Stretch: its part, cutters, axis, last measures) —,
+  its options read and started (`Editor::fresh`). A quick tool handing back is kept the same
+  way ([Quick tools](quick-tools.md#the-return)).
 - **What is typed** while the active tool is at its first step, taking no value of its own
   there (Cuboid's distances from a corner do), goes to the previous tool first, when its
   `Tool::vcb` reads it: it does its operation again in place of the last one
-  (`Command::Replace`, one undo step, followed as `Command::Apply` is: `Editor::after_for`). The
-  measurements box shows its value and the status bar adds its hint (`Editor::previous_status`).
+  (`Command::Replace`, one undo step, followed as `Command::Apply` is: `Editor::after_for`).
+  The replacing operation is computed on the state before the last step
+  (`History::previous`), the document shown unchanged until it lands, when it takes the last
+  step's place (`History::replace_last`): nothing goes back on screen meanwhile, and nothing is
+  to restore if it fails. While the kernel computes it, an arc turns where the previous tool
+  says it works (`Tool::working_at`, `Drawer::turning_arc`, Panneauter's). The value it started
+  from (a stretch typed back to its length) undoes its step (`Command::Revert`); a value typed
+  after that applies it again from there. The measurements box shows its value and the status
+  bar adds its hint (`Editor::previous_status`).
   What it does not read (`5x`, a shape's offset) goes on to the active tool and its options; read
   by none, the previous tool's refusal is said.
-- **Let go** when the active tool gets busy, on Esc (which does the rest of its work too), on an
+- **Let go** when the active tool starts a gesture (`Tool::under_way`: its `busy` but for what
+  is only aimed at, as Stretch's part clicked), on Esc (which does the rest of its work too), on an
   undo or a redo, when a tool is chosen, and when the selection or the history's revision is no
   longer the one it left — noted once its operation is computed (`settle_previous`), compared at
   each value typed. A name given in the creation's own step (the naming dialog) follows it
@@ -70,6 +80,10 @@ typed next goes to it, to do its operation again with the new value.
   `made_again`); the values unsigned, the sides going the way they were drawn. Made again, the
   part is offered the quick tools' card again, its name not asked again: the name it was given
   is given to the part made again, in its step (`name_again`).
+- **And Stretch**: another measure (overall or offset, as at its stretch step) does it again
+  from where it started, its cutters as they were then, refused as it would be then; its grip
+  carries the turning arc. The tools' kit holds what they share (`kit/again.rs`: `Made`,
+  `keep_made`, `made_again`).
 - The other tools follow, one family at a time.
 
 Decision record: [The previous tool](../decisions/0090-the-previous-tool-takes-what-is-typed-after.md)

@@ -373,6 +373,9 @@ pub const TRACK_AFTER: f64 = 0.5;
 /// How many points are tracked at once.
 pub const MAX_TRACKED: usize = 2;
 
+/// The radius of the arc turning where a value typed after a tool's operation is computed
+/// (pixels, docs/tools/interaction.md#the-previous-tool).
+const REDO_ARC_PX: f64 = 14.0;
 impl Editor {
     /// An editor of `doc`, its kernel run by `kernel`.
     pub fn new(doc: Document, kernel: Box<dyn KernelService>) -> Self {
@@ -1415,7 +1418,7 @@ impl Editor {
     /// even without input.
     pub fn tick(&mut self, now: f64) -> bool {
         let tracking = self.track(now);
-        tracking || self.panel_job.is_some()
+        tracking || self.panel_job.is_some() || self.redoing_at().is_some()
     }
 
     /// [`Editor::tick`]'s point hovered towards being tracked.
@@ -1529,7 +1532,11 @@ impl Editor {
     /// A new tool `kind`, its saved options read at once (what its status says before any
     /// input), started.
     pub(super) fn fresh_tool(&self, kind: ToolKind) -> Box<dyn Tool> {
-        let mut tool = tools::make(kind);
+        self.fresh(tools::make(kind))
+    }
+
+    /// `tool`, new, its saved options read at once, started.
+    pub(super) fn fresh(&self, mut tool: Box<dyn Tool>) -> Box<dyn Tool> {
         for option in tool.options(&self.cx_for(&*tool)) {
             tool.set_option(option.key, &option.value);
         }
@@ -1830,8 +1837,10 @@ impl Editor {
             self.hand_back(true);
         }
         // The next shape started: the previous tool takes nothing more, the card goes.
-        if self.tool.busy() {
+        if self.tool.under_way() {
             self.previous = None;
+        }
+        if self.tool.busy() {
             self.card = None;
         }
         self.update_preview_mesh();
@@ -2530,10 +2539,19 @@ impl Editor {
                 self.rehover();
             }
             Command::Restart => self.restart_tool(),
-            Command::Replace { previous, op } => {
-                let name = self.made_by_last_step();
-                if self.history.undo_op() == Some(&*previous) && self.history.undo() {
+            Command::Revert(previous) => {
+                if self.history.undo_op() == Some(&*previous) && !self.history.can_redo() && self.history.undo() {
                     self.after_change();
+                    self.clear_locks();
+                } else {
+                    self.notify(NoticeKind::Error, t!("status.copy_not_last"), None);
+                }
+            }
+            Command::Replace { previous, op } => {
+                // Computed on the state before the last step, which stays shown until it lands
+                // (docs/tools/interaction.md#the-previous-tool).
+                if self.history.undo_op() == Some(&*previous) && !self.history.can_redo() {
+                    let name = self.made_by_last_step();
                     self.clear_locks();
                     let after = self.after_for(&op, true);
                     self.name_again = name.filter(|_| matches!(after, After::Card { .. }));
@@ -2581,6 +2599,13 @@ impl Editor {
     fn preview_now(&self) -> Preview {
         let mut p = self.tool_preview();
         p.hides.extend(self.source_siblings.iter().cloned());
+        // A value typed after a tool's operation, computed still: an arc turning where it is.
+        if let Some(at) = self.redoing_at() {
+            let cx = self.cx();
+            let mut d = cx.drawer(&mut p.drawing);
+            let radius = d.px(at, REDO_ARC_PX);
+            d.pen(crate::draw::Pen::new(tools::MAGENTA).width(3.0).over()).turning_arc(at, self.camera.forward(), radius, self.now);
+        }
         p
     }
 

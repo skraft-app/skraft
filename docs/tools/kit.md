@@ -54,6 +54,11 @@ Prism's fillet grips, until they were shared).
 - **The protractor** (`protractor.rs`): SketchUp's, drawn by Rotate and by the box's grips —
   its radius fixed on screen, its 15° graduations (`SNAP_STEP`), its colour the axis's
   (`protractor_ink`).
+- **Done again** (`again.rs`, `Made`, `keep_made`, `made_again`): a tool's operation done again
+  with a value typed after it — its last step kept as it ended, the value played through the
+  tool's own steps, its `Apply` turned into the `Replace` of what it applied, or its `Revert`
+  when back where it started; the shapes and Stretch
+  ([The previous tool](interaction.md#the-previous-tool)).
 - **`Carried`** (`carried.rs`): what Move and Rotate carry — taken from their picker, its parts
   and guides at any depth too; not inferred on while it moves unless copying; then moved, the
   selection kept, or copied, the selection let go ([Selection](selection.md)); what was done

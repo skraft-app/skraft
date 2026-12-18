@@ -56,9 +56,9 @@ pub(super) struct Pending {
     pub(super) job: JobId,
     pub(super) op: Operation,
     pub(super) after: After,
-    /// The last step was undone to make way for this one (`Command::Replace`): redo it if
-    /// this one fails or is abandoned.
-    pub(super) restore: bool,
+    /// It replaces the last step (`Command::Replace`): computed on the state before it, the
+    /// document shown unchanged until it lands.
+    pub(super) replaces: bool,
     /// The job sent (kept for the journal: a failure's repro) and when.
     pub(super) sent: Job,
     /// What its first pass took from the slabs and panels previewed: its second takes the same.
@@ -77,22 +77,25 @@ impl Editor {
         self.start(op, After::Nothing, false)
     }
 
-    pub(super) fn start(&mut self, op: Operation, after: After, restore: bool) -> Result<Option<Outcome>, String> {
+    /// Applies `op` as [`Editor::apply`], followed by `after`; `replaces`: in place of the last
+    /// step (`Command::Replace`, docs/tools/interaction.md#the-previous-tool), computed on the
+    /// state before it while the document shown stays as it is.
+    pub(super) fn start(&mut self, op: Operation, after: After, replaces: bool) -> Result<Option<Outcome>, String> {
         if self.pending.is_some() {
             let msg = t!("status.busy");
             self.notify(NoticeKind::Warning, msg.clone(), None);
             return Err(msg);
         }
-        match self.document().prepare(&op) {
-            Err(e) => Err(self.fail(&op, e.to_string(), restore)),
-            Ok(Prepared::Done(applied)) => Ok(Some(self.finish(op, *applied, after))),
+        match self.base(replaces).prepare(&op) {
+            Err(e) => Err(self.fail(&op, e.to_string())),
+            Ok(Prepared::Done(applied)) => Ok(Some(self.finish(op, *applied, after, replaces))),
             Ok(Prepared::Kernel(job, previewed)) => {
                 let id = self.job_id();
                 self.pending = Some(Pending {
                     job: id,
                     op,
                     after,
-                    restore,
+                    replaces,
                     sent: job.clone(),
                     previewed,
                     at: Instant::now(),
@@ -110,13 +113,23 @@ impl Editor {
         }
     }
 
+    /// The document an operation is computed on: the current one, or the one before the last
+    /// step for one replacing it (`Command::Replace` checked there is one).
+    fn base(&self, replaces: bool) -> &Document {
+        match self.history.previous() {
+            Some(before) if replaces => before,
+            _ => self.document(),
+        }
+    }
+
     pub(super) fn job_id(&mut self) -> JobId {
         self.next_job += 1;
         self.next_job
     }
 
-    /// Records `applied` (`op` done) in the history and follows up.
-    pub(super) fn finish(&mut self, op: Operation, applied: Applied, after: After) -> Outcome {
+    /// Records `applied` (`op` done) in the history — in place of the last step, `replaces` —
+    /// and follows up.
+    pub(super) fn finish(&mut self, op: Operation, applied: Applied, after: After, replaces: bool) -> Outcome {
         let Applied { document, outcome, displays } = applied;
         let name_again = self.name_again.take();
         let carried = matches!(after, After::Carry(_)).then(|| op.clone());
@@ -148,7 +161,9 @@ impl Editor {
         };
         let label = op.label();
         let links_before = self.link_status.clone();
-        self.history.push(document, op);
+        if !(replaces && self.history.replace_last(document.clone(), op.clone())) {
+            self.history.push(document, op);
+        }
         self.journal.log(Event::Applied { op: label, revision: self.history.revision() });
         for w in &outcome.welds {
             self.journal.log(Event::Welded { part: w.part.0, body: w.body.0, reference: w.reference.0, distance: w.distance });
@@ -251,14 +266,11 @@ impl Editor {
         }
     }
 
-    /// Says why `op` failed; puts back the step it replaced. Returns the message.
-    pub(super) fn fail(&mut self, op: &Operation, why: String, restore: bool) -> String {
+    /// Says why `op` failed (a step it was to replace stays). Returns the message.
+    pub(super) fn fail(&mut self, op: &Operation, why: String) -> String {
         self.journal.log(Event::Failed { op: op.label(), error: why.clone() });
         let msg = t!("status.op_failed", op = op.label(), error = why);
         self.name_again = None;
-        if restore && self.history.redo() {
-            self.after_change();
-        }
         self.notify(NoticeKind::Error, t!("notice.op_failed", op = op.label()), Some(why));
         self.follow_cursor();
         msg
@@ -360,12 +372,13 @@ impl Editor {
                 let now = self.journal.origin().clone();
                 self.journal.set_origin(p.origin.clone());
                 self.journal_job(&p, &result);
-                let applied = result.map_err(Into::into).and_then(|outputs| self.document().commit(&p.op, outputs, p.previewed.clone()));
+                let applied =
+                    result.map_err(Into::into).and_then(|outputs| self.base(p.replaces).commit(&p.op, outputs, p.previewed.clone()));
                 self.last = Some(match applied {
-                    Ok(a) => Ok(self.finish(p.op, a, p.after)),
+                    Ok(a) => Ok(self.finish(p.op, a, p.after, p.replaces)),
                     Err(e) => {
                         self.seek_steepest(&p.op, &e);
-                        Err(self.fail(&p.op, e.to_string(), p.restore))
+                        Err(self.fail(&p.op, e.to_string()))
                     }
                 });
                 // The operations queued after it (a batch) are theirs too.
@@ -466,9 +479,6 @@ impl Editor {
         self.collected.clear();
         self.made_unique.clear();
         self.name_again = None;
-        if p.restore && self.history.redo() {
-            self.after_change();
-        }
         self.notify(NoticeKind::Info, t!("notice.abandoned", op = p.op.label()), None);
     }
 
