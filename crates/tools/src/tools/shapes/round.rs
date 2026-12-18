@@ -2,8 +2,7 @@
 //! OpenCutList's `SmartDrawCircleActionHandler` — the centre, a point on the rim, then the
 //! height; the rim snapped to the axes through the centre, its length measured as the shape says
 //! (« Mesure », Tab), a value typed after the shape made taken by it. Each shape ([`Round`])
-//! keeps its outline, its options past the measure, its texts and what it makes, with no test of
-//! a mode.
+//! keeps its outline, its options, its texts and what it makes, with no test of a mode.
 
 use super::*;
 
@@ -29,14 +28,18 @@ pub trait Round: Default {
     /// The gauge at the cursor before the first click, `w` across: the outline drawn and the
     /// one made (the offset `off` and a fillet shown by their signs, not their sizes).
     fn gauge(&self, w: f64, off: f64) -> (Vec<Corner>, Vec<Corner>);
-    /// What it makes, its centre at `origin`, the rim at `rim` (local), the offset `off`; else
-    /// why not (the step stays).
-    fn primitive(&self, origin: DVec3, rim: DVec2, off: f64) -> Result<Primitive, String>;
+    /// What it makes, its centre at `origin`, the rim at `rim` (local), the offset `off`, its
+    /// `height`; else why not (the step stays).
+    fn primitive(&self, origin: DVec3, rim: DVec2, off: f64, height: f64) -> Result<Primitive, String>;
     /// Its options before the shared ones, the offset among them where it reads best.
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption>;
     /// One of its options past the measure set.
     fn set_option(&mut self, _key: &str, _value: &OptionValue) {}
     fn length_suffix(&self, suffix: char) -> Option<&'static str>;
+    /// The default of one of its options, when not 0 (a field lit off it).
+    fn option_default(&self, _key: &str) -> Option<f64> {
+        None
+    }
     /// Its texts: the first step's hint, the rim step's, after the shape made, the rim's box,
     /// the height's box, nothing made, no rim.
     fn hint_center(&self) -> String;
@@ -149,9 +152,7 @@ impl<S: Round> RoundTool<S> {
             (DVec3::new(0.0, 0.0, z0), f.placement())
         };
         // The outline moved by the offset (measured as the diameter too: the outline moves).
-        let primitive = match self.shape.primitive(origin, rim.truncate(), cx.length(OFFSET)) {
-            Ok(Primitive::Prism { origin, profile, .. }) => Primitive::Prism { origin, profile, height: z1 - z0 },
-            Ok(Primitive::Cylinder { origin, radius, .. }) => Primitive::Cylinder { origin, radius, height: z1 - z0 },
+        let primitive = match self.shape.primitive(origin, rim.truncate(), cx.length(OFFSET), z1 - z0) {
             Ok(p) => p,
             // Refused for its outline (a fillet too big): the step stays, to change it.
             Err(why) => return vec![super::super::refuse(why)],
@@ -391,7 +392,7 @@ impl<S: Round> Tool for RoundTool<S> {
     }
 
     fn option_default(&self, key: &str) -> Option<f64> {
-        (key == SIDES).then_some(DEFAULT_SIDES as f64)
+        self.shape.option_default(key)
     }
 
     fn down_locks_face(&self) -> bool {
@@ -466,12 +467,12 @@ impl Round for Circle {
         (disc(w / 2.0), disc(w / 2.0 + off))
     }
 
-    fn primitive(&self, origin: DVec3, rim: DVec2, off: f64) -> Result<Primitive, String> {
+    fn primitive(&self, origin: DVec3, rim: DVec2, off: f64, height: f64) -> Result<Primitive, String> {
         let radius = rim.length() + off;
         if radius < MIN {
             return Err(t!("tool.shape.say.offset_empty"));
         }
-        Ok(Primitive::Cylinder { origin, radius, height: 0.0 })
+        Ok(Primitive::Cylinder { origin, radius, height })
     }
 
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
@@ -521,6 +522,11 @@ const SIDES: &str = "sides";
 const DEFAULT_SIDES: u32 = 6;
 const MIN_SIDES: u32 = 3;
 const MAX_SIDES: u32 = 999;
+
+/// The sides `n` saved, within bounds (6 when none is).
+fn sides_of(n: Option<u32>) -> u32 {
+    n.unwrap_or(DEFAULT_SIDES).clamp(MIN_SIDES, MAX_SIDES)
+}
 /// Its rim point (saved): a corner, or the middle of a side — the radius then the centre's
 /// distance to a side, the diameter the distance across flats.
 const POINT: &str = "point";
@@ -593,7 +599,7 @@ impl Round for Polygon {
     }
 
     fn read(&mut self, cx: &Cx<'_>) {
-        self.sides = cx.count(SIDES).unwrap_or(DEFAULT_SIDES).clamp(MIN_SIDES, MAX_SIDES);
+        self.sides = sides_of(cx.count(SIDES));
         self.side = cx.choice(POINT) == Some(SIDE);
         self.fillet = cx.length(FILLET);
     }
@@ -627,7 +633,7 @@ impl Round for Polygon {
         (drawn.clone(), gauge_made(drawn, off, fillet))
     }
 
-    fn primitive(&self, origin: DVec3, rim: DVec2, off: f64) -> Result<Primitive, String> {
+    fn primitive(&self, origin: DVec3, rim: DVec2, off: f64, height: f64) -> Result<Primitive, String> {
         let a = self.apothem(rim.length()) + off;
         if a < MIN {
             return Err(t!("tool.shape.say.offset_empty"));
@@ -638,7 +644,7 @@ impl Round for Polygon {
         }
         let profile = profile::polygon(&self.corners(rim, a));
         let profile = if self.fillet > 0.0 { profile::with_fillets(&profile, self.fillet) } else { profile };
-        Ok(Primitive::Prism { origin, profile, height: 0.0 })
+        Ok(Primitive::Prism { origin, profile, height })
     }
 
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
@@ -646,7 +652,7 @@ impl Round for Polygon {
             key: SIDES,
             label: t!("tool.regular_prism.option.sides"),
             tip: t!("tool.regular_prism.option.sides_tip"),
-            value: OptionValue::Count(cx.count(SIDES).unwrap_or(DEFAULT_SIDES).clamp(MIN_SIDES, MAX_SIDES)),
+            value: OptionValue::Count(sides_of(cx.count(SIDES))),
             choices: Vec::new(),
             saved: true,
             icon: None,
@@ -682,11 +688,16 @@ impl Round for Polygon {
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {
         match (key, value) {
-            (SIDES, OptionValue::Count(n)) => self.sides = (*n).clamp(MIN_SIDES, MAX_SIDES),
+            (SIDES, OptionValue::Count(n)) => self.sides = sides_of(Some(*n)),
             (POINT, OptionValue::Choice(v)) => self.side = v == SIDE,
             (FILLET, OptionValue::Length(r)) => self.fillet = *r,
             _ => {}
         }
+    }
+
+    /// Its sides' (6).
+    fn option_default(&self, key: &str) -> Option<f64> {
+        (key == SIDES).then_some(DEFAULT_SIDES as f64)
     }
 
     /// `6s` its sides (OCL's segments), `3x` its offset, `5r` its fillet.
