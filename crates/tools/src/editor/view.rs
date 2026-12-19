@@ -331,6 +331,16 @@ impl Editor {
         if let Some(b) = self.profile_body().and_then(|id| self.body_bounds(id)) {
             return Some(b);
         }
+        // A part made entered to its generator's source: the source's axes, where it lies at
+        // the part made's place, as when its generator is open (docs/model/generators.md#reaching-the-source).
+        if let Some(path) = self.open_part_path().filter(|p| !p.composition.is_empty()) {
+            let doc = self.document();
+            if let Some((_, _, placed)) = doc.sources_through(&path).pop() {
+                let index = ContextIndex::new(doc, &self.context)?;
+                let (_, _, part) = doc.resolve_part(&path).ok()?;
+                return self.content_box(part * placed, DAffine3::IDENTITY, &index.solids_under(path.entity));
+            }
+        }
         match (self.open_part, self.context.split_last()) {
             (Some(id), _) => self.content_bounds(&ContextIndex::new(self.document(), &self.context)?, id, DAffine3::IDENTITY),
             (None, Some((&id, parent))) => self.content_bounds(&ContextIndex::new(self.document(), parent)?, id, DAffine3::IDENTITY),

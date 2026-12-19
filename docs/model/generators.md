@@ -299,7 +299,9 @@ module are hidden — the one it was opened through (its shape), the others too 
 `source_siblings`, in the preview's `hides`): neither drawn, picked nor inferred on, whatever
 « Masquer le reste du modèle » says. *Why*: together they fill the source's volume, faded over
 the bodies being edited, and tell nothing the source does not; as the generator open and a
-stretch reaching them hide them.
+stretch reaching them hide them. The grey box goes around the source in its own axes, where it
+lies (the deepest source's, `context_bounds`), as with its generator open, not in the part
+made's: a panel's axes turn with its face, a sloped one's would lean the box.
 
 **Sources within sources** (generators chained: a panel panelled again): the path goes on, a
 generated body in a source entering that one's generator's source, and so on
