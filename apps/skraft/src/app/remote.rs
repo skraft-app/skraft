@@ -599,16 +599,23 @@ impl SkraftApp {
                     flash: 0.0,
                     error: None,
                     token_file: None,
+                    console: None,
                 }),
-                Status::On { port, served, flash, token_file } => {
+                Status::On { port, served, flash, token_file, console } => {
                     if flash > 0.0 {
                         ctx.request_repaint();
                     }
-                    Some(titlebar::RemoteMark { on: true, port, served, flash, error: None, token_file })
+                    Some(titlebar::RemoteMark { on: true, port, served, flash, error: None, token_file, console: Some(console) })
                 }
-                Status::Failed { port, error } => {
-                    Some(titlebar::RemoteMark { on: true, port, served: 0, flash: 0.0, error: Some(error), token_file: None })
-                }
+                Status::Failed { port, error } => Some(titlebar::RemoteMark {
+                    on: true,
+                    port,
+                    served: 0,
+                    flash: 0.0,
+                    error: Some(error),
+                    token_file: None,
+                    console: None,
+                }),
             }
         }
     }

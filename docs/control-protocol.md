@@ -1,6 +1,6 @@
 ---
 status: built
-code: [skills/skraft-modeling/SKILL.md, apps/skraft-mcp/src/docs.rs, apps/skraft-mcp/build.rs, crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/awake.rs, apps/skraft/src/app/remote.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/lib.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft/src/main.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh, .air/apps/skraft-instances.mjs]
+code: [skills/skraft-modeling/SKILL.md, apps/skraft-mcp/src/docs.rs, apps/skraft-mcp/build.rs, crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/console.rs, crates/control/src/console.html, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/awake.rs, apps/skraft/src/app/remote.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/lib.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft/src/main.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh, .air/apps/skraft-instances.mjs]
 ---
 
 # Control protocol
@@ -43,7 +43,7 @@ Decision record: [One control protocol, several transports](decisions/0020-contr
 
 | Namespace | Methods | Headless |
 |---|---|---|
-| `app.*` | `ping`, `methods` (names, descriptions, schemas), `state` (the active document — name, path, modified, revision, busy, idle, workspace —, tool, status, selection, the level open — `context`, `open_part`, `open_composition` —, `body_sign`, `links` (the sources `off`, the linked bodies `broken`, the seated parts in `overlaps`), toasts, `instance`; its document's part, `editor::document_state` — the editor's, `editor::state`, with modified, path and id —, shared with a headless session), `instances`, `wait` (`revision` other than n, and / or `idle`, with a timeout: 10 s by default, 2 min at most), `save` (below), `commands` (the registry: id, label, enabled, checked, shortcut), `run` (a command id, available in the document's workspace), `docs` (`action`: list, new, switch, close — `index`, `force`), `workspace` (the workspaces listed — id, label, under way, stage — and the active document's; `id`: shows it in that one, [Workspaces](ui/workspaces.md)), `screenshot` (the viewport, PNG: as drawn, at the screen's density; with `size` — `[width, height]` pixels, desktop — rendered again off screen as « Capturer » renders it, [Capture](ui/capture.md), framed by the largest frame of its ratio centred in the view's free part, with no margin: where zoom extents puts the model) | `ping`, `methods`, `state`, `instances`, `wait`, `save` |
+| `app.*` | `ping`, `methods` (names, descriptions, schemas, whether each only `reads`, headless or not), `state` (the active document — name, path, modified, revision, busy, idle, workspace —, tool, status, selection, the level open — `context`, `open_part`, `open_composition` —, `body_sign`, `links` (the sources `off`, the linked bodies `broken`, the seated parts in `overlaps`), toasts, `instance`; its document's part, `editor::document_state` — the editor's, `editor::state`, with modified, path and id —, shared with a headless session), `instances`, `wait` (`revision` other than n, and / or `idle`, with a timeout: 10 s by default, 2 min at most), `save` (below), `commands` (the registry: id, label, enabled, checked, shortcut), `run` (a command id, available in the document's workspace), `docs` (`action`: list, new, switch, close — `index`, `force`), `workspace` (the workspaces listed — id, label, under way, stage — and the active document's; `id`: shows it in that one, [Workspaces](ui/workspaces.md)), `screenshot` (the viewport, PNG: as drawn, at the screen's density; with `size` — `[width, height]` pixels, desktop — rendered again off screen as « Capturer » renders it, [Capture](ui/capture.md), framed by the largest frame of its ratio centred in the view's free part, with no margin: where zoom extents puts the model) | `ping`, `methods`, `state`, `instances`, `wait`, `save` |
 | `model.*` | `document` (the recipe: the document's JSON, B-reps inline — `Document::to_json` —, not saved; `brep` for the records in full, else their counts), `components` (the library: every part and module, its count in the model, unused or not, the one chosen), `materials` (the catalog: every material, covering and finish — id, name, family, kind, colour, texture with its image, real size and rotation, description, URL, how many placed parts show it —, the one « Peindre » lays), `geometry` (per placed part: path, part, name, occurrence name, hidden, material, finish, world transform, pieces, topology counts, bounds local and world, volume, bodies — each its `nature` (`extrusion`, `revolution`, `solid`, `composition`, `round`, `chamfer`) and name, a composition's `children`, a body node's `node`: blend, size, edges, `refused` —; `ids` / `selection` filters, `offset` / `limit` paging — 100 by default, 2 000 at most —, `stale` while the kernel computes; `brep`: the SolidCore record; `mesh`: the display mesh, an approximation) | yes |
 | `components.*` | the document's components library ([Components library](ui/components-library.md)): `place` (`component`: carried at the cursor by the origin of its axes, put down by a `tool.input` click), `select` (its occurrences under the active context), `replace` (the selection by it), `delete` (with all its occurrences), `purge` (the unused), `rename` (`component`, `name`: trimmed, never empty, unique — `Operation::RenameComponent`); `model.components` lists them (id, name, kind, named, source — `made`, `bought`, `existing` —, count in the model, unused) | yes |
 | `materials.*` | the document's catalog ([Catalog](ui/catalog.md)), as the « Matières » card and an item's box change it, each call one undo: `add` (`name`, `kind` — its family's type, default `generic` —, `color` — default a wood's —; answers its id), `edit` (any of `name`, `color` — refused while textured —, `kind` within its family, `description`, `url`, `texture`: an image from `path` or base64 `data`, its real `size` in mm and `rotation_deg`, or `null` to take it off), `choose` (what « Peindre » lays; none: « Aucune »), `delete`, `purge` (what nothing refers to) | yes |
@@ -222,9 +222,9 @@ Not yet published as handles: entity info's fields, the palette, the preferences
 ### Desktop: HTTP on the loopback interface
 
 The server of [Command registry and external driving](ui/commands.md), kept for `curl`:
-`POST /call` with `{method, params}` as body, the only route. The reply has a status: 400 bad
-parameters, 404 no such method, 422 refused, 503 unavailable; `app.ping` is answered by the
-server, without the UI. Off by default.
+`POST /call` with `{method, params}` as body, the methods' only route. The reply has a status:
+400 bad parameters, 404 no such method, 422 refused, 503 unavailable; `app.ping` is answered by
+the server, without the UI. `GET /` gives the [console](#console)'s page. Off by default.
 
 - **Token**: at each start the server makes a random 256-bit token and writes it, as one line of
   hex, to `control/<port>.token` in the app's data folder (`dirs::data_dir()/Skraft`; folder
@@ -233,6 +233,11 @@ server, without the UI. Off by default.
   `X-Skraft: 1` stays (CSRF guard: a page in a browser cannot send it without a preflight the
   server never answers). A client finds the running app by these two files.
   `SKRAFT_CONTROL_TOKEN` gives a token for a launch (tests, a sandbox).
+- **Host**: a request naming another host than `127.0.0.1` or `localhost` (its port aside) is
+  refused (403), the page as the calls; one without `Host` is no browser's, and goes on. **Why:**
+  a site whose name an attacker points at 127.0.0.1 (DNS rebinding) would be the page's origin,
+  free to read it and to call with its headers; the token already stops the calls, the check
+  stops the rest before anything is read.
 - **A hidden window still answers.** The calls are served in `App::logic`
   (`SkraftApp::serve_control`, after the kernel's results are taken in), which eframe runs
   before `App::ui` at each frame, and alone while the window is minimized or wholly covered:
@@ -250,6 +255,40 @@ server, without the UI. Off by default.
   pid: brings it to the front, saves its active document, stops it — refused while one of its
   documents is modified or while it does not answer — or launches a worktree's debug build with
   its channel on a free port of 7900–7949 (`SKRAFT_LAUNCHER` « Air · Instances »).
+
+### Console
+
+A page to try the methods by hand, served by the desktop's server at `GET /`
+(`crates/control/src/console.rs`, the page `console.html`: its style and script inside, no
+library, nothing loaded from elsewhere); the title bar's mark opens it while the channel runs
+(« Ouvrir la console », [External driving](ui/commands.md#external-driving)).
+
+- **The token** comes in its address's fragment, `http://127.0.0.1:<port>/#<token>`
+  (`console::url`), which a browser never sends: the page takes it, keeps it in the tab's
+  `sessionStorage` and takes it out of the address bar. The page itself holds no secret and is
+  served without the token. Its calls are the clients' (`POST /call`, `Authorization`,
+  `X-Skraft`, `X-Skraft-Client: console`, which the journal shows), from its own origin: no
+  preflight. A 401 (the app started again since, a new token) says to open it from the app
+  again; opened again on the same tab, the new fragment is taken.
+- **Served** with a policy allowing its inline script and style and calls to its origin only,
+  no frame around it (`frame-ancestors 'none'`, `X-Frame-Options`), no referrer, no cache;
+  neither counted nor flashed by the mark, being no call.
+- **What it shows**: the methods of `app.methods` by namespace, filtered, each with its badges
+  (`reads` or not, headless); a form made from the method's parameters' JSON Schema — `$ref`s,
+  nullable types as optional, `enum`s and `oneOf`s of `const`s as a choice, `oneOf`s of objects
+  of one key as a choice of variant (`tool.input`'s inputs), arrays of 2 to 4 numbers as a
+  vector, other arrays as a list, the rest as JSON — or the parameters as JSON, either way
+  kept when switching; the answer as a tree, an image for `app.screenshot`, its status and
+  time; the calls made (the browser's `localStorage`, 50), to load again. The header: the
+  document shown (`app.docs` `list`, again on the window's focus and after a call that changes).
+- **Texts**: the catalog's `console.*`, in the app's language, put into the page at each load
+  (`Control::start`'s `texts`, `system::control::console_texts`); their placeholders left for
+  the page to fill. The methods' and parameters' descriptions are the schemas', in English.
+
+**Why** a page served by the app, not a window of its own nor a tool beside it: every desktop
+has a browser, the schemas make the forms, so a new method needs nothing; a window would be an
+interface more to keep in the kit, shipped to every user, and a tool beside it (the Air app's)
+would need it installed.
 
 ### Web: `window.skraft`
 
@@ -382,7 +421,8 @@ doing from the pilot's.
 
 - `crates/control` — `skraft-control`: the requests and replies (types, schemas), the dispatch
   of a request to a handler, the token and discovery files, the registry of running apps, the
-  loopback server and a client, the recording written as a test. No UI toolkit. The handlers
+  loopback server and a client, the console's page, the recording written as a test. No UI
+  toolkit. The handlers
   that need only an `Editor` (`model.*`, `tool.*`, `view.*`, `journal.*`) live there
   (`editor.rs`) so that both the app and the headless backend call them.
 - `apps/skraft/src/system/control.rs`, `driving.rs`, `web.rs` and `apps/skraft/src/kit/handles.rs`:

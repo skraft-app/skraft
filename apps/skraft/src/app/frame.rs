@@ -248,7 +248,7 @@ impl SkraftApp {
             // The guide's images show the mark as a reader first sees it: off.
             remote: self.remote_mark(ctx).map(|m| {
                 if guide_shots() {
-                    titlebar::RemoteMark { on: false, served: 0, flash: 0.0, error: None, token_file: None, ..m }
+                    titlebar::RemoteMark { on: false, served: 0, flash: 0.0, error: None, token_file: None, console: None, ..m }
                 } else {
                     m
                 }

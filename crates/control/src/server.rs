@@ -1,10 +1,16 @@
 //! The loopback HTTP server of the desktop (docs/control-protocol.md): it admits a
 //! request by its token and hands it to the UI thread, which answers at its next frame.
 //!
-//! One route: `POST /call` with `{"method": "…", "params": {…}}` as body, any method. The
-//! reply is `{"ok": true, "result": …}` (an image for `app.screenshot`) or `{"ok": false,
-//! "error": "…"}` with a status: 400 bad parameters, 404 no such method, 422 refused, 503
-//! unavailable. `app.ping` is answered here, without the UI.
+//! One route for the methods: `POST /call` with `{"method": "…", "params": {…}}` as body, any
+//! method. The reply is `{"ok": true, "result": …}` (an image for `app.screenshot`) or `{"ok":
+//! false, "error": "…"}` with a status: 400 bad parameters, 404 no such method, 422 refused, 503
+//! unavailable. `app.ping` is answered here, without the UI. And `GET /`, the console
+//! ([`crate::console`]): a page holding no secret, served without the token, which it is given
+//! in its address's fragment and sends as every client does.
+//!
+//! **Host**: a request naming another host than the loopback's (`127.0.0.1`, `localhost`) is
+//! refused, so that a site whose name an attacker points at 127.0.0.1 (DNS rebinding) reaches
+//! nothing, not even the console's page.
 //!
 //! **Token**: each start makes a random 256-bit token (or takes `SKRAFT_CONTROL_TOKEN`)
 //! and writes it, as one line of hex, to `<dir>/<port>.token`, readable by the user alone, and
@@ -32,6 +38,8 @@ use crate::{Answer, Call, Error, Outcome};
 
 const GUARD: &str = "x-skraft";
 const CLIENT: &str = "x-skraft-client";
+/// The hosts a request may name (the `Host` header, its port aside).
+const HOSTS: [&str; 2] = ["127.0.0.1", "localhost"];
 /// The longest client's name kept.
 pub const MAX_CLIENT: usize = 80;
 /// The largest body read (a batch of operations, later).
@@ -83,8 +91,9 @@ pub struct Control {
 
 impl Control {
     /// Starts it on `port` (0: any free one), its files in `dir` (none: no files, the token
-    /// given some other way). `wake` asks the UI for a frame.
-    pub fn start(port: u16, dir: Option<&Path>, wake: impl Fn() + Send + Sync + 'static) -> Result<Control, String> {
+    /// given some other way). `texts`: the console's texts in the app's language, asked at each
+    /// load of its page ([`crate::console::page`]). `wake` asks the UI for a frame.
+    pub fn start(port: u16, dir: Option<&Path>, texts: fn() -> Value, wake: impl Fn() + Send + Sync + 'static) -> Result<Control, String> {
         let listener = TcpListener::bind(("127.0.0.1", port)).map_err(|e| format!("127.0.0.1:{port} : {e}"))?;
         let port = listener.local_addr().map_err(|e| e.to_string())?.port();
         let token = match env_token() {
@@ -109,7 +118,7 @@ impl Control {
                         break;
                     }
                     let (tx, wake, count, expected) = (tx.clone(), wake.clone(), count.clone(), expected.clone());
-                    std::thread::spawn(move || serve(stream, &tx, &*wake, &count, &expected));
+                    std::thread::spawn(move || serve(stream, &tx, &*wake, &count, &expected, texts));
                 }
             })
             .map_err(|e| e.to_string())?;
@@ -194,44 +203,63 @@ fn remove_files(dir: &Path, port: u16, token: &str) {
     }
 }
 
-/// A request as read: a call for the UI, or a ping answered here.
+/// A request as read: a call for the UI, a ping answered here, or the console's page.
 #[derive(Debug, PartialEq)]
 enum Parsed {
     Ping,
     Call(Call),
+    Page,
 }
 
 /// An HTTP answer.
 struct Response {
     status: u16,
     content_type: &'static str,
+    /// Headers of its own, each ending with CRLF.
+    headers: &'static str,
     body: Vec<u8>,
 }
 
 impl Response {
     fn json(status: u16, value: Value) -> Self {
-        Response { status, content_type: "application/json", body: value.to_string().into_bytes() }
+        Response { status, content_type: "application/json", headers: "", body: value.to_string().into_bytes() }
+    }
+
+    /// The console's page: nothing loaded from elsewhere, no frame around it, no referrer.
+    fn page(html: String) -> Self {
+        Response {
+            status: 200,
+            content_type: "text/html; charset=utf-8",
+            headers: concat!(
+                "Content-Security-Policy: default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; ",
+                "img-src blob:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\r\n",
+                "X-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\nCache-Control: no-store\r\n",
+            ),
+            body: html.into_bytes(),
+        }
     }
 
     fn of(outcome: Outcome) -> Self {
         match outcome {
             Ok(Answer::Json(v)) => Response::json(200, json!({ "ok": true, "result": v })),
-            Ok(Answer::Png(bytes)) => Response { status: 200, content_type: "image/png", body: bytes },
+            Ok(Answer::Png(bytes)) => Response { status: 200, content_type: "image/png", headers: "", body: bytes },
             Err(e) => Response::json(e.status(), json!({ "ok": false, "error": e.message() })),
         }
     }
 }
 
-fn serve(mut stream: TcpStream, tx: &mpsc::Sender<Pending>, wake: &dyn Fn(), served: &AtomicU64, token: &str) {
+fn serve(mut stream: TcpStream, tx: &mpsc::Sender<Pending>, wake: &dyn Fn(), served: &AtomicU64, token: &str, texts: fn() -> Value) {
     let _ = stream.set_read_timeout(Some(Duration::from_secs(5)));
     let request = read_request(&stream, token);
-    if request.is_ok() {
+    // The page is no request to the app: neither counted nor flashed.
+    if request.as_ref().is_ok_and(|r| *r != Parsed::Page) {
         served.fetch_add(1, Ordering::Relaxed);
         // The title bar flashes.
         wake();
     }
     let response = match request {
         Ok(Parsed::Ping) => Response::of(Ok(Answer::Json(json!({})))),
+        Ok(Parsed::Page) => Response::page(crate::console::page(&texts())),
         Ok(Parsed::Call(call)) => {
             let timeout = match call.method.as_str() {
                 "app.wait" => call.params::<WaitParams>().map_or(UI_TIMEOUT, |w| w.timeout() + Duration::from_secs(5)),
@@ -250,16 +278,18 @@ fn serve(mut stream: TcpStream, tx: &mpsc::Sender<Pending>, wake: &dyn Fn(), ser
         Err((status, error)) => Response::json(status, json!({ "ok": false, "error": error })),
     };
     let head = format!(
-        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{}Connection: close\r\n\r\n",
         response.status,
         if response.status < 300 { "OK" } else { "Error" },
         response.content_type,
-        response.body.len()
+        response.body.len(),
+        response.headers
     );
     let _ = stream.write_all(head.as_bytes()).and_then(|_| stream.write_all(&response.body));
 }
 
-/// Reads one request: its line, its headers (the guard and the token among them) and its body.
+/// Reads one request: its line, its headers (the host, the guard and the token among them) and
+/// its body.
 fn read_request(stream: &TcpStream, token: &str) -> Result<Parsed, (u16, String)> {
     let mut r = BufReader::new(stream);
     let mut line = String::new();
@@ -269,6 +299,7 @@ fn read_request(stream: &TcpStream, token: &str) -> Result<Parsed, (u16, String)
     let (mut guarded, mut authorized) = (false, false);
     let mut length = 0usize;
     let mut client = None;
+    let mut host = None;
     loop {
         let mut h = String::new();
         r.read_line(&mut h).map_err(|e| (400, e.to_string()))?;
@@ -283,6 +314,7 @@ fn read_request(stream: &TcpStream, token: &str) -> Result<Parsed, (u16, String)
                 "authorization" => authorized = value.strip_prefix("Bearer ").is_some_and(|t| same(t.trim(), token)),
                 "content-length" => length = value.parse().unwrap_or(0),
                 CLIENT if !value.is_empty() => client = Some(value.chars().take(MAX_CLIENT).collect()),
+                "host" => host = Some(value.to_owned()),
                 _ => {}
             }
         }
@@ -294,6 +326,13 @@ fn read_request(stream: &TcpStream, token: &str) -> Result<Parsed, (u16, String)
     // gets the reset, not the answer.
     let mut body = vec![0; length];
     r.read_exact(&mut body).map_err(|e| (400, e.to_string()))?;
+    // No header: not a browser, which always sends it.
+    if let Some(h) = host.filter(|h| !loopback(h)) {
+        return Err((403, format!("the host {h:?}: only 127.0.0.1 or localhost")));
+    }
+    if method == "GET" && path.split(['?', '#']).next() == Some("/") {
+        return Ok(Parsed::Page);
+    }
     if !guarded {
         return Err((403, format!("the {GUARD}: 1 header is required")));
     }
@@ -304,6 +343,12 @@ fn read_request(stream: &TcpStream, token: &str) -> Result<Parsed, (u16, String)
         Parsed::Call(call) => Ok(Parsed::Call(call.from_client(client))),
         ping => Ok(ping),
     }
+}
+
+/// `Host` names the loopback (its port aside).
+fn loopback(host: &str) -> bool {
+    let name = host.rsplit_once(':').filter(|(_, p)| p.bytes().all(|b| b.is_ascii_digit())).map_or(host, |(n, _)| n);
+    HOSTS.iter().any(|h| name.eq_ignore_ascii_case(h))
 }
 
 /// Compares tokens in a time that does not tell how much of them matched.
@@ -429,7 +474,7 @@ mod tests {
 
     #[test]
     fn requests_need_the_guard_and_the_token_and_reach_the_ui() {
-        let control = Control::start(0, None, || {}).unwrap();
+        let control = Control::start(0, None, || Value::Null, || {}).unwrap();
         let (port, token) = (control.port, control.token().to_owned());
         assert_eq!(token.len(), 64);
         // The "UI": answers what comes, as a frame would.
@@ -485,9 +530,56 @@ mod tests {
     }
 
     #[test]
+    fn requests_naming_another_host_are_refused() {
+        let control = Control::start(0, None, || Value::Null, || {}).unwrap();
+        let (port, token) = (control.port, control.token().to_owned());
+        let ping = "{\"method\":\"app.ping\"}";
+        let with_host = |host: &str| {
+            send(
+                port,
+                &format!(
+                    "POST /call HTTP/1.1\r\nHost: {host}\r\nX-Skraft: 1\r\nAuthorization: Bearer {token}\r\nContent-Length: {}\r\n\r\n{ping}",
+                    ping.len()
+                ),
+            )
+        };
+        // A name pointed at 127.0.0.1 by someone else (DNS rebinding): refused, token or not.
+        for host in ["evil.example", &format!("evil.example:{port}"), "127.0.0.1.evil.example"] {
+            let rebound = with_host(host);
+            assert!(rebound.starts_with("HTTP/1.1 403") && rebound.contains("host"), "{host}: {rebound}");
+        }
+        // The loopback's names, with the port or not, in any case.
+        for host in ["127.0.0.1", &format!("127.0.0.1:{port}"), &format!("LOCALHOST:{port}")] {
+            assert!(with_host(host).contains("\"ok\":true"), "{host}");
+        }
+        // No header: not a browser.
+        assert!(post(port, &token, "/call", ping).contains("\"ok\":true"));
+    }
+
+    #[test]
+    fn the_console_is_served_without_the_token_and_holds_none() {
+        let control = Control::start(0, None, || json!({ "title": "Console" }), || {}).unwrap();
+        let (port, token) = (control.port, control.token().to_owned());
+        let page = send(port, &format!("GET / HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"));
+        assert!(page.starts_with("HTTP/1.1 200"), "{page}");
+        assert!(page.contains("Content-Type: text/html") && page.contains("frame-ancestors 'none'"), "{page}");
+        assert!(page.contains(r#"{"title":"Console"}"#) && !page.contains(&token));
+        let with_query = send(port, &format!("GET /?x=1 HTTP/1.1\r\nHost: localhost:{port}\r\n\r\n"));
+        assert!(with_query.starts_with("HTTP/1.1 200"), "{with_query}");
+        // Neither counted nor flashed: no call to the app.
+        assert_eq!(control.served(), 0);
+        // Not to another host either.
+        let rebound = send(port, &format!("GET / HTTP/1.1\r\nHost: evil.example:{port}\r\n\r\n"));
+        assert!(rebound.starts_with("HTTP/1.1 403"), "{rebound}");
+        // Other paths still need the token.
+        let other = send(port, &format!("GET /state HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\n\r\n"));
+        assert!(other.starts_with("HTTP/1.1 403"), "{other}");
+    }
+
+    #[test]
     fn its_files_are_private_and_go_with_it() {
         let dir = temp_dir("files");
-        let control = Control::start(0, Some(&dir), || {}).unwrap();
+        let control = Control::start(0, Some(&dir), || Value::Null, || {}).unwrap();
         let token_file = control.token_file().unwrap();
         assert_eq!(std::fs::read_to_string(&token_file).unwrap().trim(), control.token());
         assert_eq!(std::fs::read_to_string(port_path(&dir)).unwrap().trim(), control.port.to_string());
@@ -498,7 +590,7 @@ mod tests {
             assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
         }
         // A second server started since: the discovery file is its, and stays.
-        let second = Control::start(0, Some(&dir), || {}).unwrap();
+        let second = Control::start(0, Some(&dir), || Value::Null, || {}).unwrap();
         drop(control);
         assert!(!token_file.exists());
         assert_eq!(std::fs::read_to_string(port_path(&dir)).unwrap().trim(), second.port.to_string());
@@ -522,7 +614,7 @@ mod tests {
     #[test]
     fn the_client_finds_the_app_and_calls_it() {
         let dir = temp_dir("client");
-        let control = Control::start(0, Some(&dir), || {}).unwrap();
+        let control = Control::start(0, Some(&dir), || Value::Null, || {}).unwrap();
         let (port, token) = discover(&dir, None).unwrap();
         assert_eq!((port, token.as_str()), (control.port, control.token()));
         let ui = std::thread::spawn(move || {

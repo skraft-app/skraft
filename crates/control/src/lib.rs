@@ -12,6 +12,7 @@
 //!
 //! [`Editor`]: skraft_tools::Editor
 
+pub mod console;
 pub mod editor;
 pub mod instances;
 pub mod json;
@@ -420,7 +421,15 @@ pub fn methods_json() -> Value {
     Value::Array(
         methods()
             .into_iter()
-            .map(|m| serde_json::json!({ "name": m.name, "summary": m.summary, "headless": m.headless, "params": (m.params)() }))
+            .map(|m| {
+                serde_json::json!({
+                    "name": m.name,
+                    "summary": m.summary,
+                    "headless": m.headless,
+                    "reads": m.effect == Effect::Reads,
+                    "params": (m.params)(),
+                })
+            })
             .collect(),
     )
 }

@@ -37,10 +37,33 @@ n'accepte que les programmes de l'ordinateur lui-même. Dans la version web, il 
 Sa marque, dans la barre de titre à gauche des « Préférences », est grise tant qu'il est
 arrêté ; un clic ouvre son menu : « Activer le pilotage distant », « Copier la configuration
 MCP » ou la page « Connecter un assistant d'IA ». Actif, la marque est verte et clignote à
-chaque requête ; son menu propose alors de « Copier une commande de test » ou la configuration
-MCP, d'ouvrir le « Journal » ou d'« Arrêter le pilotage distant ». Il se règle aussi dans les
+chaque requête ; son menu propose alors d'« Ouvrir la console », de « Copier une commande de
+test » ou la configuration MCP, d'ouvrir le « Journal » ou d'« Arrêter le pilotage distant ». Il se règle aussi dans les
 « Préférences », onglet « Général » : « Pilotage distant » et « Port du pilotage distant ». Dans le journal, ce que le pilote a fait est marqué comme
 tel.
 
 Un assistant d'IA s'y branche une fois pour toutes, puis modélise dans Skraft :
 [Connecter un assistant d'IA](ai-assistant.md).
+
+### La console de pilotage
+
+« Ouvrir la console » ouvre, dans le navigateur, la « Console de pilotage » : de quoi essayer à
+la main ce qu'un programme peut demander à Skraft, sans rien écrire ni installer.
+
+- À gauche, les « Méthodes » du pilotage, rangées par famille (`app`, `model`, `tool`…), avec
+  le champ « Filtrer ». Chacune dit si elle ne fait que lire (« lecture ») ou si elle change
+  quelque chose (« modifie »).
+- Au centre, la méthode choisie : ce qu'elle fait, puis ses paramètres dans un « Formulaire »
+  (un point se saisit en trois nombres, une liste s'allonge avec « Ajouter »), ou en « JSON »
+  pour qui préfère l'écrire. « Envoyer » (⌘ Entrée, ou Ctrl Entrée) l'exécute dans Skraft,
+  comme si un programme l'avait demandé : ce qu'elle fait se voit dans la fenêtre et s'annule
+  comme le reste.
+- Dessous, la « Réponse » de Skraft, dépliable ; pour `app.screenshot`, l'image de la vue.
+- L'« Historique » garde les derniers appels : un clic en recharge un, ses paramètres compris.
+
+Par exemple, `tool.input` avec les entrées `tool` → `cuboid`, deux `click` aux points
+`0, 0, 0` et `600, 400, 0`, puis `vcb` → `18` dessine un panneau de 600 × 400 × 18 mm.
+
+La console ne marche que tant que le pilotage distant est actif, et seulement ouverte depuis ce
+menu : l'adresse qu'il ouvre contient la clé que Skraft change à chaque démarrage. Si Skraft a
+été relancé, la console le dit ; il suffit de la rouvrir depuis le menu.

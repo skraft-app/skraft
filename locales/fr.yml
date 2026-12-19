@@ -390,6 +390,8 @@ titlebar:
     copied_mcp: "Configuration MCP copiée dans le presse-papiers"
     journal: "$t(menu.edit.journal)"
     retry: "Réessayer"
+    # Opens the control console in the browser (docs/control-protocol.md#console).
+    console: "Ouvrir la console"
     stop: "Arrêter le pilotage distant"
   # A dev build's badge after the app's name: which build runs (several may, one per worktree).
   instance:
@@ -410,6 +412,55 @@ titlebar:
     days: "%{n} j"
 
 # The file tabs in the title bar, one per open document.
+# The control console: a page in the browser, opened from the remote control mark's menu, to
+# try the control protocol's methods by hand (docs/control-protocol.md#console). The methods'
+# names and descriptions are the protocol's, in English.
+console:
+  title: "Console de pilotage"
+  open_from_app: "Ouvrez la console depuis Skraft : menu de la marque Pilotage distant, dans la barre de titre, puis « Ouvrir la console »."
+  connected: "Connectée"
+  disconnected: "Skraft ne répond plus"
+  network_error: "Skraft ne répond pas : %{error}"
+  # Before the active document's name in the page's header.
+  document: "Document"
+  no_document: "Aucun document ouvert"
+  methods: "Méthodes"
+  history: "Historique"
+  history_empty: "Aucun appel pour l'instant."
+  filter: "Filtrer"
+  clear: "Effacer"
+  # A method's badges.
+  reads: "lecture"
+  reads_tip: "Ne fait que lire : le document, la vue et l'interface restent tels quels."
+  changes: "modifie"
+  changes_tip: "Change le document, la vue ou l'interface."
+  headless: "sans fenêtre"
+  headless_tip: "Répond aussi sans fenêtre (session headless, serveur MCP seul)."
+  pick_method: "Choisissez une méthode à gauche."
+  no_params: "Cette méthode ne prend pas de paramètre."
+  # The two ways to give the parameters.
+  form: "Formulaire"
+  json: "JSON"
+  json_invalid: "JSON invalide : %{error}"
+  as_json: "Valeur en JSON"
+  optional: "facultatif"
+  default: "Par défaut : %{value}"
+  # An optional value left out, or a choice not made yet.
+  unset: "—"
+  variant: "Choisir"
+  add: "Ajouter"
+  remove: "Retirer"
+  bool_yes: "Oui"
+  bool_no: "Non"
+  send: "Envoyer"
+  send_tip: "⌘ Entrée ou Ctrl Entrée"
+  response: "Réponse"
+  waiting: "En attente de la réponse"
+  # The answer's HTTP status and how long it took.
+  status: "Statut %{status} · %{ms} ms"
+  copy: "Copier"
+  copied: "Copié"
+  image: "Image de la vue"
 tabs:
   close_tip: "Fermer l'onglet"
   new_tip: "Nouveau document"

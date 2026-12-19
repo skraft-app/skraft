@@ -69,8 +69,9 @@ has its own page ([Control protocol](../control-protocol.md)).
   - off: what it is for, start it, copy the MCP configuration (this executable with `--mcp`, as
     Claude Desktop's file takes it; an AppImage's own path: an assistant starts its own app, the
     channel need not run), the guide's page « Connecter un assistant d'IA »;
-  - on: the address and requests served, copy a `curl` calling `app.ping` (reading the token
-    file), copy the MCP configuration, the journal, stop (or try again).
+  - on: the address and requests served, open the console in the browser (its token in the
+    address, [Console](../control-protocol.md#console)), copy a `curl` calling `app.ping`
+    (reading the token file), copy the MCP configuration, the journal, stop (or try again).
 
   A copy says so in a toast. **Why** always there: connecting an AI assistant is a feature of
   the product, and a mark only shown once on left the way to start it to those who knew it;
