@@ -5717,8 +5717,11 @@ fn profile_side_offsets_the_whole_outline_while_shift_is_held() {
     click(&mut e, fillet);
     e.input(ToolInput::Vcb("20".into()));
     let ids: Vec<u32> = blank_profile(&e, id).profile.iter().map(|c| c.id).collect();
-    // The bottom side hovered, Shift held: said at the cursor.
+    // A corner hovered, Shift held: its sides kept, said at the cursor.
     e.set_shift(true);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(0.0, 0.0, 18.0)) });
+    assert_eq!(e.preview().tip.as_deref(), Some("Côtés gardés"));
+    // The bottom side hovered, Shift held: said at the cursor.
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, 0.0, 18.0)) });
     assert_eq!(e.preview().tip.as_deref(), Some("Décaler le contour"));
     // Taken, moved out, 10 typed: the outline offset outward by 10, the fillet R30, the sides'

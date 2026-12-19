@@ -2160,7 +2160,7 @@ tool:
       no_fillet: "Ce coin ne peut pas être arrondi : ses côtés s'y suivent déjà sans angle"
       radius_too_small: "Rayon trop petit pour ce côté : au moins %{min}"
       too_few: "Il faut au moins trois coins, ou un côté cintré : non appliqué"
-    # Shift held while a corner moves: its sides keep their direction (docs/tools/prism.md).
+    # Shift held over a corner or while it moves: its sides keep their direction (docs/tools/prism.md).
     kept: "Côtés gardés"
     # A side hovered or moved, Shift held: the whole outline offset (docs/tools/prism.md).
     offset: "Décaler le contour"

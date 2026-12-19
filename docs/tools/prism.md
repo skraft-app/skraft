@@ -224,8 +224,8 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
   it was and brought onto the cap's plane (a feature along its normal, over a face where the
   cursor's ray meets it: [Inferences](inferences.md)); Shift **held** (pressed or released during the
   gesture: the editor hovers again) keeps its two sides' directions instead ([Sides keep
-  their direction](#sides-keep-their-direction)), the cursor carrying « Côtés gardés »; Shift
-  then holds no inferred line. Typed: a
+  their direction](#sides-keep-their-direction)), its two sides lit (magenta) and the cursor
+  carrying « Côtés gardés » from the hover on; Shift then holds no inferred line. Typed: a
   distance along the move, or a point. The corners and sides of the profile that stay (all
   but the corner moved and its two sides; with Shift, its neighbours too) are inferred on, the
   rest of the part shown or hidden: their ends, middles, thirds, centres, as a solid's, their
@@ -369,7 +369,8 @@ to two questions.
 **Why Shift on a side** (and not a grip of its own, tried and dropped 2026-12-19: a second
 target at the side's middle, too close to the diamond, far to reach, and saying nothing of
 moving the whole outline): Shift on a corner already means « sides keep their direction »;
-on a side, every side keeping its direction is the offset. The whole outline lit shows what moves before the gesture. On a side Shift held the inferred line,
+on a side, every side keeping its direction is the offset. The whole outline lit, as a corner's
+two sides are, shows what moves before the gesture. On a side Shift held the inferred line,
 of little use for a move bound to the side's normal anyway; the arrows still lock an axis.
 
 ### Tangencies kept by rules

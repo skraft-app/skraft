@@ -34,7 +34,8 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
 
 - **Un coin** (carré) se déplace seul : ses deux côtés pivotent pour le suivre. Avec Maj
   maintenue, ses deux côtés gardent leur direction et se décalent avec lui : un rectangle reste
-  un rectangle. Le pointeur l'indique : « Côtés gardés ».
+  un rectangle. Dès le survol, ces deux côtés s'allument et le pointeur l'indique : « Côtés
+  gardés ».
   Il s'accroche aux autres coins du profil, au milieu et aux tiers de ses côtés droits ou
   cintrés, au centre de ses arcs, même avec « Masquer le reste de la pièce » ; un coin survolé
   un instant est suivi, pour s'aligner ensuite sur lui.

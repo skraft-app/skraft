@@ -13,7 +13,8 @@
 - Amended 2026-12-15: the round grip also snaps where its fillet reaches a sharp corner and
   where it ends on a guide crossing a side (point 3)
 - Amended 2026-12-19: Shift held on a side offsets the whole outline (point 3,
-  [Offsetting the profile](../tools/prism.md#offsetting-the-profile))
+  [Offsetting the profile](../tools/prism.md#offsetting-the-profile)); on a corner its two
+  sides are lit from the hover on
 
 ## Context
 

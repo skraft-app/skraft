@@ -13,8 +13,8 @@
 //! - A corner (a square) follows the cursor alone, its sides pivoting, inferred with the lines
 //!   through where it was and brought onto the cap's plane. Shift held (pressed or released
 //!   during the gesture) keeps its two sides' directions instead: translated through it, the
-//!   corners beyond sliding along their sides (a rectangle stays one); Shift then holds no
-//!   inferred line. Typed: a distance along the move, or a point.
+//!   corners beyond sliding along their sides (a rectangle stays one), the two sides lit from
+//!   the hover on; Shift then holds no inferred line. Typed: a distance along the move, or a point.
 //! - A side, taken anywhere along it (straight or bent), moves across itself, its neighbours
 //!   extended; a bent side keeps its sagitta. A double-click on a straight side inserts a
 //!   corner there. Shift held (pressed or released during the gesture, as on a corner: every
@@ -971,9 +971,11 @@ impl ProfileTool {
         {
             d.pen(Pen::new(MAGENTA).over().bold()).curve(&r, true);
         } else {
+            // A corner, Shift held: its two sides, which keep their direction.
             let n = b.profile.len();
             let lit: Vec<usize> = match over {
                 Some(Grip::Side(i)) => vec![i],
+                Some(Grip::Corner(i)) if self.keep && i < n => vec![(i + n - 1) % n, i],
                 _ => Vec::new(),
             };
             for i in lit {
@@ -1007,7 +1009,7 @@ impl ProfileTool {
         }
         let tip = match &self.state {
             State::Moving { grip: Grip::Corner(i), now, .. } if merged(now, *i).is_some() => Some(t!("tool.profile.merged")),
-            State::Moving { grip: Grip::Corner(_), .. } if self.keep => Some(t!("tool.profile.kept")),
+            State::Over(Grip::Corner(_)) | State::Moving { grip: Grip::Corner(_), .. } if self.keep => Some(t!("tool.profile.kept")),
             State::Over(g @ Grip::Side(_)) | State::Moving { grip: g @ Grip::Side(_), .. } if self.offsets(*g, b) => {
                 Some(t!("tool.profile.offset"))
             }
