@@ -131,6 +131,17 @@ impl Frame {
         DAffine3::from_cols(self.u, self.v, self.n, self.o)
     }
 
+    /// Where a primitive drawn on this plane lies, its XY on it (docs/tools/prism.md): its origin
+    /// `z0` high, at `world` in the axes (as clicked, no rounding through a frame), else at
+    /// `local` in the frame; and its placement.
+    fn origin(&self, world: DVec2, local: DVec2, z0: f64) -> (DVec3, DAffine3) {
+        if self.aligned() {
+            (world.extend(z0), DAffine3::from_translation(DVec3::Z * self.o.z))
+        } else {
+            (local.extend(z0), self.placement())
+        }
+    }
+
     /// `p` brought along the normal onto the plane.
     fn flatten(&self, p: DVec3) -> DVec3 {
         p - self.n * (p - self.o).dot(self.n)
@@ -376,6 +387,20 @@ impl First {
     /// options say.
     fn add_part(&self, cx: &Cx<'_>, primitive: Primitive, placement: DAffine3) -> Command {
         Command::Apply(cx.add_part(primitive, placement, self.picked.as_ref()))
+    }
+
+    /// A shape made: `primitive` added at `placement`, its `height` remembered, kept with its
+    /// `step` in `made` for a value typed after it.
+    fn made<S>(
+        &self,
+        cx: &Cx<'_>,
+        primitive: Primitive,
+        placement: DAffine3,
+        height: f64,
+        step: Option<S>,
+        made: &mut Option<Made<S>>,
+    ) -> Vec<Command> {
+        keep_made(vec![self.add_part(cx, primitive, placement), Command::RememberHeight(height)], step, made)
     }
 
     /// The box of the module « Dessiner dans » draws in, as OCL's: dark grey corners and a
@@ -907,21 +932,13 @@ impl CuboidTool {
         if size.x < MIN || size.y < MIN {
             return vec![super::refuse(t!("tool.shape.say.offset_empty"))];
         }
-        // The plane drawn on, the primitive's XY: where its profile lies (docs/tools/prism.md).
-        let (origin, placement) = if f.aligned() {
-            // In the axes: corners as clicked, no rounding through a frame.
-            let lo = f.o.min(p2);
-            (DVec3::new(lo.x - off, lo.y - off, z0), DAffine3::from_translation(DVec3::Z * f.o.z))
-        } else {
-            (DVec3::new(d.x.min(0.0) - off, d.y.min(0.0) - off, z0), f.placement())
-        };
+        let (origin, placement) = f.origin(f.o.min(p2).truncate() - off, d.truncate().min(DVec2::ZERO) - off, z0);
         // Filleted, a prism: the rectangle with a radius on each corner (docs/tools/prism.md).
         let primitive = match filleted(size.x, size.y, r) {
             Some(profile) => Primitive::Prism { origin, profile, height: size.z },
             None => Primitive::Box { origin, size },
         };
-        let out = vec![self.first.add_part(cx, primitive, placement), Command::RememberHeight(z1 - z0)];
-        keep_made(out, step, &mut self.made)
+        self.first.made(cx, primitive, placement, z1 - z0, step, &mut self.made)
     }
 
     /// The height step ends at `h`: the cuboid, or, without a height, a word and the step stays.

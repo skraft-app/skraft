@@ -145,12 +145,7 @@ impl<S: Round> RoundTool<S> {
             self.state = RoundState::Center;
             return vec![super::super::refuse(self.shape.say_empty())];
         }
-        // The plane drawn on, the primitive's XY: where its profile lies (docs/tools/prism.md).
-        let (origin, placement) = if f.aligned() {
-            (DVec3::new(f.o.x, f.o.y, z0), DAffine3::from_translation(DVec3::Z * f.o.z))
-        } else {
-            (DVec3::new(0.0, 0.0, z0), f.placement())
-        };
+        let (origin, placement) = f.origin(f.o.truncate(), DVec2::ZERO, z0);
         // The outline moved by the offset (measured as the diameter too: the outline moves).
         let primitive = match self.shape.primitive(origin, rim.truncate(), cx.length(OFFSET), z1 - z0) {
             Ok(p) => p,
@@ -158,8 +153,7 @@ impl<S: Round> RoundTool<S> {
             Err(why) => return vec![super::super::refuse(why)],
         };
         self.state = RoundState::Center;
-        let out = vec![self.first.add_part(cx, primitive, placement), Command::RememberHeight(z1 - z0)];
-        keep_made(out, step, &mut self.made)
+        self.first.made(cx, primitive, placement, z1 - z0, step, &mut self.made)
     }
 
     /// The height step ends at `h`: the shape, or, without a height, a word and the step stays.
