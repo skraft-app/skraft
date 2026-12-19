@@ -644,20 +644,8 @@ fn typed_row(
     width: f32,
 ) -> Option<skraft_model::Value> {
     field_label(ui, label);
-    let f = Field {
-        hint: None,
-        tip: None,
-        width,
-        align: egui::Align2::RIGHT_CENTER,
-        lit: false,
-        bad: false,
-        addon: None,
-        blur_applies: true,
-        empty_applies: false,
-        handle: Some(format!("drawing_value:{}:{}", key.0.0, key.1)),
-        // Its « × »: back to 0.
-        reset: Some("0"),
-    };
+    // Its « × »: back to 0.
+    let f = Field { handle: Some(format!("drawing_value:{}:{}", key.0.0, key.1)), ..Field::number(width, "0") };
     let id = ui.make_persistent_id(("drawing_typed", key));
     // Exact: on paper a line of 0.25 mm is no « ~ 0 », whatever the precision of the model's.
     let exact = value.exact(units);
@@ -726,19 +714,8 @@ fn value_rows(ui: &mut egui::Ui, doc: &Document, on: &ValuesOn<'_>, names: Vec<S
         let hint = above.map(|v| v.shown(units));
         let shown = own.map_or_else(String::new, |v| v.shown(units));
         let exact = own.map_or_else(String::new, |v| v.exact(units));
-        let f = Field {
-            hint: hint.as_deref(),
-            tip: None,
-            width,
-            align: egui::Align2::LEFT_CENTER,
-            lit: false,
-            bad: false,
-            addon: None,
-            blur_applies: true,
-            empty_applies: true,
-            handle: Some(format!("drawing_field_value:{name}")),
-            reset: None,
-        };
+        let f =
+            Field { hint: hint.as_deref(), empty_applies: true, handle: Some(format!("drawing_field_value:{name}")), ..Field::text(width) };
         let id = ui.make_persistent_id(("drawing_field_value", owner, &key));
         let typed = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, f)).inner;
         ui.end_row();

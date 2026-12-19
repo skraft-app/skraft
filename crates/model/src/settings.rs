@@ -201,6 +201,17 @@ impl Units {
         format!("{}{}", self.number(mm), self.suffix())
     }
 
+    /// A length in mm, to the precision of the lengths shown (for editing it), with its symbol
+    /// when shown: `12,346 cm`, never marked rounded.
+    pub fn exact(&self, mm: f64) -> String {
+        format!("{}{}", self.exact_number(mm), self.suffix())
+    }
+
+    /// A box's three sizes, as shown, the symbol once: `600 × 400 × 18 mm`.
+    pub fn size3(&self, size: DVec3) -> String {
+        format!("{} × {} × {}{}", self.number(size.x), self.number(size.y), self.number(size.z), self.suffix())
+    }
+
     /// Does showing `mm` with these decimals round it?
     pub fn is_rounded(&self, mm: f64) -> bool {
         (self.rounded(mm) * self.length.mm() - mm).abs() > PRECISION

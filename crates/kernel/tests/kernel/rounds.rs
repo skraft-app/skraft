@@ -229,10 +229,9 @@ fn a_rounded_board_and_a_chamfered_one_overlapping() {
 
 // ── Round, cut, round again ─────────────────────────────────────────────────────────────────────
 
-#[test]
-fn a_node_over_a_rounded_board_notched() {
-    // Group: the rounded node minus a notch across its round; a node over it rounds the
-    // notch's upright edges (sharp, from the side to the notch's walls).
+/// A 100 × 60 × 20 board, its top edges rounded by `R` in a node, notched by a 20 mm box at
+/// x 40 across its front round: its inputs (the board, the notch) and the group.
+fn rounded_board_notched() -> (Arc<Solid>, Arc<Solid>, TreeBody) {
     let b = board(100.0, 60.0, 20.0);
     let solid = Arc::new(b.build().unwrap());
     let notch = Arc::new(Solid::new_box(DVec3::ZERO, DVec3::new(20.0, 20.0, 20.0)).unwrap());
@@ -254,6 +253,14 @@ fn a_node_over_a_rounded_board_notched() {
             op: None,
         },
     };
+    (solid, notch, notched)
+}
+
+#[test]
+fn a_node_over_a_rounded_board_notched() {
+    // Group: the rounded node minus a notch across its round; a node over it rounds the
+    // notch's upright edges (sharp, from the side to the notch's walls).
+    let (solid, notch, notched) = rounded_board_notched();
     let op = NodeOp::blend_of(Blend::Round, 2.0, Vec::new());
     let picks = vec![[40.0, 0.0, 10.0], [60.0, 0.0, 10.0]];
     let job = Job { inputs: vec![solid, notch], tasks: vec![Task::Node { children: vec![notched], op, picks }] };
@@ -270,27 +277,7 @@ fn a_node_over_a_rounded_board_notched() {
 #[test]
 fn a_round_over_the_edge_where_a_notch_meets_the_round() {
     // The notch's wall meets the round's face along an arc: that arc rounded in turn.
-    let b = board(100.0, 60.0, 20.0);
-    let solid = Arc::new(b.build().unwrap());
-    let notch = Arc::new(Solid::new_box(DVec3::ZERO, DVec3::new(20.0, 20.0, 20.0)).unwrap());
-    let (_, names) = blended(100.0, 60.0, 20.0, Blend::Round, R, top_edges(100.0, 60.0, 20.0));
-    let rounded_node = TreeBody {
-        id: 5,
-        negative: false,
-        intersect: false,
-        placement: DAffine3::IDENTITY,
-        node: TreeNode::Group { children: vec![leaf(1, DVec3::ZERO, 0, Some(b))], op: Some(NodeOp::blend_of(Blend::Round, R, names)) },
-    };
-    let notched = TreeBody {
-        id: 6,
-        negative: false,
-        intersect: false,
-        placement: DAffine3::IDENTITY,
-        node: TreeNode::Group {
-            children: vec![rounded_node, TreeBody { negative: true, ..leaf(2, DVec3::new(40.0, -10.0, 5.0), 1, None) }],
-            op: None,
-        },
-    };
+    let (solid, notch, notched) = rounded_board_notched();
     // The arc on the wall x = 40, round's axis at (y 5, z 15): its middle at 45°.
     let s = std::f64::consts::FRAC_1_SQRT_2 * R;
     let picks = vec![[40.0, R - s, 20.0 - R + s]];

@@ -1089,9 +1089,40 @@ struct SummaryCx<'a> {
     has_cost: bool,
 }
 
-/// A sum of money, or a mass, with two decimals.
+/// A sum of money, or a mass, with two decimals (on screen and on paper).
 fn money(x: f64) -> String {
     skraft_i18n::number(&format!("{x:.2}"))
+}
+
+/// The summary's cells of group `g` after its title, on screen and on paper: its count, its
+/// total in its column of `kinds` (empty in the others), its mass and its cost when the summary
+/// has their columns.
+fn summary_cells(g: &Group, kinds: &[(usize, String)], units: &Units, has_mass: bool, has_cost: bool) -> Vec<String> {
+    let mut cells = vec![g.quantity().to_string()];
+    cells.extend(
+        kinds.iter().map(|(kind, _)| g.total.filter(|t| total_kind(*t) == *kind).map_or(String::new(), |t| total_value(t, units).0)),
+    );
+    if has_mass {
+        cells.push(g.mass.map_or(String::new(), money));
+    }
+    if has_cost {
+        cells.push(g.cost.map_or(String::new(), money));
+    }
+    cells
+}
+
+/// The summary's totals, on screen and on paper: the groups' masses summed, their costs, those
+/// the summary has a column for.
+fn summary_sums(groups: &[Group], has_mass: bool, has_cost: bool) -> Vec<String> {
+    let sum = |f: fn(&Group) -> Option<f64>| money(groups.iter().filter_map(f).sum::<f64>());
+    let mut sums = Vec::new();
+    if has_mass {
+        sums.push(sum(|g| g.mass));
+    }
+    if has_cost {
+        sums.push(sum(|g| g.cost));
+    }
+    sums
 }
 
 /// The summary's table: its headers, a row per group, then the totals' row when the groups
@@ -1154,15 +1185,9 @@ fn summary_table(
 
 /// The summary's totals' row: the mass and the cost summed, in bold.
 fn summary_totals(row: &mut egui_extras::TableRow<'_, '_>, cx: &SummaryCx<'_>, clip: egui::Rect) {
-    let total = |f: fn(&Group) -> Option<f64>| cx.groups.iter().filter_map(f).sum::<f64>();
     let mut cells = vec![(String::new(), false), (t!("parts_list.summary_total"), false), (String::new(), true)];
     cells.extend(cx.kinds.iter().map(|_| (String::new(), true)));
-    if cx.has_mass {
-        cells.push((money(total(|g| g.mass)), true));
-    }
-    if cx.has_cost {
-        cells.push((money(total(|g| g.cost)), true));
-    }
+    cells.extend(summary_sums(cx.groups, cx.has_mass, cx.has_cost).into_iter().map(|s| (s, true)));
     let n = cells.len();
     for (i, (text, right)) in cells.into_iter().enumerate() {
         row.col(|ui| {
@@ -1211,16 +1236,7 @@ fn summary_row(
         grid(ui, clip, false, bottom);
         summary_title(ui, cx, k, clip, shown, hidden, scroll_to, actions);
     });
-    let mut cells = vec![g.quantity().to_string()];
-    cells.extend(
-        cx.kinds.iter().map(|(kind, _)| g.total.filter(|t| total_kind(*t) == *kind).map_or(String::new(), |t| total_value(t, units).0)),
-    );
-    if cx.has_mass {
-        cells.push(g.mass.map_or(String::new(), money));
-    }
-    if cx.has_cost {
-        cells.push(g.cost.map_or(String::new(), money));
-    }
+    let cells = summary_cells(g, &cx.kinds, units, cx.has_mass, cx.has_cost);
     let n = cells.len();
     for (i, text) in cells.into_iter().enumerate() {
         row.col(|ui| {

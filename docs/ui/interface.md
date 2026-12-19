@@ -352,7 +352,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   shown, faint at rest, OpenCutList's reset button; a menu's chevron; a link's « ↗ »), what is
   typed between them; a square tool the same room above, under and beside it. Every field of the
   kit is drawn in it, typed two ways: **`framed_field`** applies a value once typed (Enter or a
-  click away; Esc puts it back: the entity info, the tool options), **`live_field`** keeps each
+  click away; Esc puts it back: the entity info, the tool options; `Field::number` and
+  `Field::text` its two usual settings, the rest changed by struct update), **`live_field`** keeps each
   keystroke for a modal box that checks what is typed as it comes (« Empreindre »'s lengths, a
   name). **Its « × »**: a number's (`Field::reset`, `FieldLook::reset`) puts back its default,
   at once — a tool option's `Tool::option_default` (a round's size), else 0; a text's empties it

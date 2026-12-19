@@ -8,7 +8,6 @@
 
 use egui::{Align, Color32, FontId, Rect, Stroke, Vec2, pos2, vec2};
 use skraft_i18n::{t, tp};
-use skraft_packing::Reason;
 
 use super::draw::{self, Frame, Look, mm};
 use super::{Bins, Ctx, Diagram, Lit, Summary, bin_group, bin_name, dim, percent};
@@ -204,11 +203,12 @@ fn unplaced_table(summary: &Summary, ctx: &Ctx) -> Table {
             .iter()
             .map(|(row, n, reason)| {
                 let row = &ctx.group.rows[*row];
-                let why = match reason {
-                    Reason::TooLarge => t!("parts_list.diagram.too_large"),
-                    Reason::OutOfStock => t!("parts_list.diagram.out_of_stock"),
-                };
-                vec![TableCell::strong(row.letter()), TableCell::new(row.name.clone()), TableCell::new(n.to_string()), TableCell::weak(why)]
+                vec![
+                    TableCell::strong(row.letter()),
+                    TableCell::new(row.name.clone()),
+                    TableCell::new(n.to_string()),
+                    TableCell::weak(super::reason_text(reason)),
+                ]
             })
             .collect(),
         align: vec![Align::Center, Align::Min, Align::Max, Align::Min],

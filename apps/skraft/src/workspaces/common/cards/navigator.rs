@@ -546,11 +546,13 @@ fn occurrence_line(
         // What it tells of itself, left of the eye in the info ink, a separator between
         // (the parts list's, OpenCutList's): never clicked.
         let generator = doc.generator_of(o.component).map(|(g, _)| (g.kind.clone(), g.named.then(|| g.name.clone())));
-        let source_mark = match doc.component(o.component).map_or(Source::Made, |c| c.source) {
+        let source = doc.component(o.component).map_or(Source::Made, |c| c.source);
+        let source_mark = match source {
             Source::Made => None,
-            Source::Bought => Some((icons::BOUGHT, t!("panel.entity_info.source_bought"))),
-            Source::Existing => Some((icons::EXISTING, t!("panel.entity_info.source_existing"))),
-        };
+            Source::Bought => Some(icons::BOUGHT),
+            Source::Existing => Some(icons::EXISTING),
+        }
+        .map(|icon| (icon, source_label(source)));
         if links.shapes.is_some() || generator.is_some() || source_mark.is_some() {
             crate::kit::widgets::info_separator(ui);
         }
@@ -752,14 +754,18 @@ fn material_marks(ui: &mut egui::Ui, doc: &Document, p: &skraft_model::Part, gre
     let own = |m: &Option<Id>| m.filter(|m| doc.material(*m).is_ok());
     let swatches: Vec<Id> = [own(&p.material), own(&p.finish)].into_iter().flatten().collect();
     // The faces' own items, the most used first, those the part shows already left out.
+    // Counted by an index, kept in the order first met: a tie keeps its order frame after frame.
     let mut faces: Vec<(Id, usize)> = Vec::new();
+    let mut index: FastMap<Id, usize> = FastMap::default();
     for m in p.coverings.values().chain(p.faces.values()) {
-        if Some(*m) == p.material || Some(*m) == p.finish || doc.material(*m).is_err() {
+        if Some(*m) == p.material || Some(*m) == p.finish {
             continue;
         }
-        match faces.iter_mut().find(|(f, _)| f == m) {
-            Some((_, n)) => *n += 1,
-            None => faces.push((*m, 1)),
+        if let Some(&k) = index.get(m) {
+            faces[k].1 += 1;
+        } else if doc.material(*m).is_ok() {
+            index.insert(*m, faces.len());
+            faces.push((*m, 1));
         }
     }
     faces.sort_by_key(|f| std::cmp::Reverse(f.1));
@@ -1782,7 +1788,7 @@ pub(crate) fn node_value(op: &skraft_model::kernel::names::NodeOp, units: &skraf
                 Blend::Chamfer => t!("panel.navigator.chamfer_size", size = size),
             }
         }
-        NodeOp::Taper(d) => skraft_tools::vcb::format_angle(d.angle.to_radians()).replace(skraft_model::APPROX, ""),
+        NodeOp::Taper(d) => skraft_tools::vcb::exact_angle(d.angle.to_radians()),
     }
 }
 

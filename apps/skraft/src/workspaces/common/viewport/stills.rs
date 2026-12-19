@@ -172,10 +172,11 @@ pub const ISO_EYE: DVec3 = DVec3::new(1.0, -1.0, 1.0);
 /// The palette's colours, their textures and overlays, as [`render::Style`] takes them.
 type StillColours<'a> = (&'a [[f32; 4]], &'a [[f32; 4]], &'a [[f32; 4]]);
 
-/// A still picture's frame (a thumbnail, a box's view, the file's picture): the view's colours
+/// A still picture's frame (a thumbnail, a box's view, the file's picture, a sheet's view's
+/// picture): the view's colours
 /// and palette, its meshes `batches` alone, its edges at `pixels_per_point`; a caller wanting
 /// another ground sets its `background`.
-fn still_frame<'a>(
+pub(super) fn still_frame<'a>(
     theme: &Theme,
     (palette, textures, overlays): StillColours<'a>,
     view: DMat4,
@@ -184,37 +185,19 @@ fn still_frame<'a>(
     pixels_per_point: f32,
 ) -> render::Frame<'a> {
     let [r, g, b, _] = theme.ui.view;
-    render::Frame {
-        view,
-        proj,
-        background: [r, g, b],
-        style: render::Style {
-            face_front: rgb(theme.face_front),
-            face_back: rgb(theme.face_back),
-            edge: rgb(theme.edge),
-            grid: rgb(theme.grid),
-            palette,
-            textures,
-            overlays,
-            silhouettes: true,
-            section: None,
-            ..render::Style::default()
-        },
-        batches,
-        highlights: &[],
-        lines: &[],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &[],
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point,
-        model_per_point: 1.0,
-    }
+    let style = render::Style {
+        face_front: rgb(theme.face_front),
+        face_back: rgb(theme.face_back),
+        edge: rgb(theme.edge),
+        grid: rgb(theme.grid),
+        palette,
+        textures,
+        overlays,
+        silhouettes: true,
+        section: None,
+        ..render::Style::default()
+    };
+    render::Frame::new(view, proj, [r, g, b], style, batches, pixels_per_point)
 }
 
 /// A still picture's camera: a parallel view looking from the direction `eye` (from `bounds`'

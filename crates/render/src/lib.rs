@@ -555,6 +555,34 @@ pub struct Frame<'a> {
     pub model_per_point: f64,
 }
 
+impl<'a> Frame<'a> {
+    /// A frame of `batches` alone on `background`, as `style` draws them: no highlight, line,
+    /// box, fill, grid nor axes; a model unit a point at the focus. A caller wanting more sets
+    /// it (`Frame { lines, ..Frame::new(…) }`).
+    pub fn new(view: DMat4, proj: Mat4, background: [f32; 3], style: Style<'a>, batches: &'a [Batch], pixels_per_point: f32) -> Frame<'a> {
+        Frame {
+            view,
+            proj,
+            background,
+            style,
+            batches,
+            highlights: &[],
+            lines: &[],
+            axis_lines: &[],
+            faint_lines: &[],
+            boxes: &[],
+            overlay: &[],
+            hidden_lines: &[],
+            fills: &[],
+            grid: None,
+            axes: false,
+            axes_frame: DMat4::IDENTITY,
+            pixels_per_point,
+            model_per_point: 1.0,
+        }
+    }
+}
+
 /// Line widths, in points.
 pub const EDGE_WIDTH: f32 = 1.5;
 pub const LINE_WIDTH: f32 = 1.5;
@@ -1969,8 +1997,6 @@ impl Renderer {
     /// edges' width, is left out: most of a large model's when seen closely
     /// (docs/render/display.md#in-view).
     fn write_instances(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame<'_>, size: [u32; 2]) -> (Instances, u64) {
-        let origin = |key: u64| self.meshes.get(&key).map_or(DVec3::ZERO, |m| m.origin);
-        let model_view = |t: &DMat4, key: u64| frame.view * *t * DMat4::from_translation(origin(key));
         let proj = frame.proj.as_dmat4();
         let margin = [IN_VIEW_MARGIN_PX * 2.0 / f64::from(size[0]), IN_VIEW_MARGIN_PX * 2.0 / f64::from(size[1])];
         let mut culled = 0u32;
@@ -1995,10 +2021,15 @@ impl Renderer {
         }
         // Highlights by runs of the same part, each run drawn in one call (a selection can
         // hold tens of thousands): its face instances, then its edge instances. Runs keep the
-        // highlights' order.
+        // highlights' order. A run's mesh looked up once (they share it), its model-views in
+        // one buffer for them all.
         let mut runs: Vec<HighlightRun> = Vec::new();
+        let mut mvs: Vec<DMat4> = Vec::new();
         for chunk in frame.highlights.chunk_by(|a, b| a.key == b.key && a.part == b.part && a.ghost == b.ghost && a.face == b.face) {
-            let mvs: Vec<DMat4> = chunk.iter().map(|h| model_view(&h.transform, h.key)).collect();
+            let origin = self.meshes.get(&chunk[0].key).map_or(DVec3::ZERO, |m| m.origin);
+            let at = DMat4::from_translation(origin);
+            mvs.clear();
+            mvs.extend(chunk.iter().map(|h| frame.view * h.transform * at));
             let faces = raw.len() as u32;
             // A single face takes its highlight's colour over its own paint.
             let face_material = |h: &Highlight| match h.face {
@@ -2008,14 +2039,18 @@ impl Renderer {
                 Some(_) if h.material == NO_MATERIAL => FORCED | (NO_MATERIAL >> 2),
                 Some(_) => FORCED | h.material,
             };
-            raw.extend(chunk.iter().zip(&mvs).map(|(h, mv)| {
-                InstanceRaw::new(mv, h.face_tint, face_material(h), 0.0, h.key, texture_axes(h.texture.as_ref(), origin(h.key)))
-            }));
+            raw.extend(
+                chunk.iter().zip(&mvs).map(|(h, mv)| {
+                    InstanceRaw::new(mv, h.face_tint, face_material(h), 0.0, h.key, texture_axes(h.texture.as_ref(), origin))
+                }),
+            );
             let edges = raw.len() as u32;
             raw.extend(
-                chunk.iter().zip(&mvs).filter(|(h, _)| h.edge_tint[3] > 0.0).map(|(h, mv)| {
-                    InstanceRaw::new(mv, h.edge_tint, h.material, 0.0, h.key, texture_axes(h.texture.as_ref(), origin(h.key)))
-                }),
+                chunk
+                    .iter()
+                    .zip(&mvs)
+                    .filter(|(h, _)| h.edge_tint[3] > 0.0)
+                    .map(|(h, mv)| InstanceRaw::new(mv, h.edge_tint, h.material, 0.0, h.key, texture_axes(h.texture.as_ref(), origin))),
             );
             runs.push(HighlightRun {
                 key: chunk[0].key,
@@ -2661,43 +2696,72 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
         }
     }
     // Each struct taken apart: a field added to one does not compile until it is hashed here.
+    let Frame {
+        view,
+        proj,
+        background,
+        style,
+        batches,
+        highlights,
+        lines,
+        axis_lines,
+        faint_lines,
+        boxes,
+        overlay,
+        hidden_lines,
+        fills,
+        grid,
+        axes,
+        axes_frame,
+        pixels_per_point,
+        model_per_point,
+    } = frame;
     let mut h = H(Default::default());
     (size, generation).hash(&mut h.0);
-    h.m(&frame.view);
-    h.fs(&frame.proj.to_cols_array());
-    h.fs(&frame.background);
-    let s = &frame.style;
-    h.fs(&s.face_front);
-    h.fs(&s.face_back);
-    h.fs(&s.edge);
-    h.fs(&s.grid);
-    h.fs(&[s.cap_shade, s.hatch_opacity, s.ghost_opacity, s.ghost_edge_opacity]);
-    s.palette.len().hash(&mut h.0);
-    for c in s.palette {
-        h.fs(c);
+    h.m(view);
+    h.fs(&proj.to_cols_array());
+    h.fs(background);
+    let Style {
+        face_front,
+        face_back,
+        edge,
+        grid: grid_color,
+        palette,
+        textures,
+        overlays,
+        edges,
+        silhouettes,
+        section,
+        cap_shade,
+        hatch_opacity,
+        ghost_opacity,
+        ghost_edge_opacity,
+    } = style;
+    h.fs(face_front);
+    h.fs(face_back);
+    h.fs(edge);
+    h.fs(grid_color);
+    h.fs(&[*cap_shade, *hatch_opacity, *ghost_opacity, *ghost_edge_opacity]);
+    for colors in [palette, textures, overlays] {
+        colors.len().hash(&mut h.0);
+        for c in colors.iter() {
+            h.fs(c);
+        }
     }
-    s.textures.len().hash(&mut h.0);
-    for t in s.textures {
-        h.fs(t);
-    }
-    s.overlays.len().hash(&mut h.0);
-    for o in s.overlays {
-        h.fs(o);
-    }
-    s.edges.hash(&mut h.0);
-    s.silhouettes.hash(&mut h.0);
-    match s.section {
-        Some(sec) => {
+    edges.hash(&mut h.0);
+    silhouettes.hash(&mut h.0);
+    match section {
+        Some(Section { origin, normal }) => {
             1u8.hash(&mut h.0);
-            h.v(sec.origin);
-            h.v(sec.normal);
+            h.v(*origin);
+            h.v(*normal);
         }
         None => 0u8.hash(&mut h.0),
     }
-    frame.batches.len().hash(&mut h.0);
-    for b in frame.batches {
-        (b.key, b.placements.len(), b.ghost, b.faint_edges, b.dashed_edges, b.faces_only, b.over).hash(&mut h.0);
-        for Placement { transform, tint, material, opacity, texture } in b.placements.iter() {
+    batches.len().hash(&mut h.0);
+    for Batch { key, placements, ghost, faint_edges, dashed_edges, faces_only, over } in batches.iter() {
+        (key, placements.len(), ghost, faint_edges, dashed_edges, faces_only, over).hash(&mut h.0);
+        for Placement { transform, tint, material, opacity, texture } in placements {
             h.m(transform);
             h.fs(tint);
             h.fs(&[*opacity]);
@@ -2705,8 +2769,8 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
             h.om(texture);
         }
     }
-    frame.highlights.len().hash(&mut h.0);
-    for Highlight { key, part, transform, face_tint, edge_tint, material, ghost, face, texture } in frame.highlights {
+    highlights.len().hash(&mut h.0);
+    for Highlight { key, part, transform, face_tint, edge_tint, material, ghost, face, texture } in highlights.iter() {
         (key, part, material, ghost, face).hash(&mut h.0);
         h.m(transform);
         h.fs(face_tint);
@@ -2714,9 +2778,9 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
         h.om(texture);
     }
     let dash = |h: &mut H, d: &Option<Dash>| match d {
-        Some(d) => {
-            h.fs(&d.pattern);
-            match d.lay {
+        Some(Dash { pattern, lay }) => {
+            h.fs(pattern);
+            match lay {
                 Lay::Model(phase) => (1u8, phase.to_bits()).hash(&mut h.0),
                 Lay::Anchored => 2u8.hash(&mut h.0),
                 Lay::Screen(phase) => (3u8, phase.to_bits()).hash(&mut h.0),
@@ -2724,44 +2788,44 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
         }
         None => 0u8.hash(&mut h.0),
     };
-    for lines in [frame.lines, frame.axis_lines, frame.faint_lines, frame.overlay, frame.hidden_lines] {
+    for lines in [lines, axis_lines, faint_lines, overlay, hidden_lines] {
         lines.len().hash(&mut h.0);
-        for l in lines {
-            h.v(l.a);
-            h.v(l.b);
-            h.fs(&l.color);
-            h.fs(&[l.width]);
-            dash(&mut h, &l.dash);
+        for Line { a, b, color, dash: d, width } in lines.iter() {
+            h.v(*a);
+            h.v(*b);
+            h.fs(color);
+            h.fs(&[*width]);
+            dash(&mut h, d);
         }
     }
-    frame.boxes.len().hash(&mut h.0);
-    for BoxOutline { transform, color, width, dash: d, corners, shell_on_top, over, grow } in frame.boxes {
+    boxes.len().hash(&mut h.0);
+    for BoxOutline { transform, color, width, dash: d, corners, shell_on_top, over, grow } in boxes.iter() {
         h.m(transform);
         h.fs(color);
         h.fs(&[*width, corners.unwrap_or(0.0), *grow]);
         dash(&mut h, d);
         (shell_on_top, over).hash(&mut h.0);
     }
-    frame.fills.len().hash(&mut h.0);
-    for f in frame.fills {
-        f.corners.len().hash(&mut h.0);
-        for c in &f.corners {
+    fills.len().hash(&mut h.0);
+    for Fill { corners, color, triangles, over, cull_back } in fills.iter() {
+        corners.len().hash(&mut h.0);
+        for c in corners {
             h.v(*c);
         }
-        h.fs(&f.color);
-        (f.triangles, f.over, f.cull_back).hash(&mut h.0);
+        h.fs(color);
+        (triangles, over, cull_back).hash(&mut h.0);
     }
-    match frame.grid {
-        Some(g) => {
-            (1u8, g.count).hash(&mut h.0);
-            h.f(g.spacing);
+    match grid {
+        Some(Grid { spacing, count }) => {
+            (1u8, count).hash(&mut h.0);
+            h.f(*spacing);
         }
         None => 0u8.hash(&mut h.0),
     }
-    frame.axes.hash(&mut h.0);
-    h.m(&frame.axes_frame);
-    h.fs(&[frame.pixels_per_point]);
-    frame.model_per_point.to_bits().hash(&mut h.0);
+    axes.hash(&mut h.0);
+    h.m(axes_frame);
+    h.fs(&[*pixels_per_point]);
+    model_per_point.to_bits().hash(&mut h.0);
     h.0.finish()
 }
 

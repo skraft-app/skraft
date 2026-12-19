@@ -3,13 +3,12 @@
 
 use std::collections::HashMap;
 
-use glam::DMat4;
 use skraft_model::Seen;
 use skraft_render as render;
 use skraft_theme::Theme;
 use skraft_tools::Editor;
 
-use super::{Viewport, batches_of, rgb};
+use super::{Viewport, batches_of};
 
 /// A view's picture on a sheet, drawn for `stamp` with `images` of its textures ready, last asked
 /// for at frame `seen`.
@@ -209,39 +208,11 @@ fn draw_sheet_picture(
             }
         }
     }
-    let frame = render::Frame {
-        view: w.camera.0,
-        proj: w.camera.1,
-        // The paper's.
-        background: [1.0, 1.0, 1.0],
-        style: render::Style {
-            face_front: rgb(theme.face_front),
-            face_back: rgb(theme.face_back),
-            edge: rgb(theme.edge),
-            grid: rgb(theme.grid),
-            palette,
-            textures,
-            overlays,
-            edges: w.edges,
-            silhouettes: true,
-            section: None,
-            ..render::Style::default()
-        },
-        batches: &batches,
-        highlights: &[],
-        lines: &[],
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes: &[],
-        overlay: &overlay,
-        hidden_lines: &[],
-        fills: &[],
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: ppp,
-        model_per_point: 1.0,
-    };
+    let mut frame = super::stills::still_frame(theme, (palette, textures, overlays), w.camera.0, w.camera.1, &batches, ppp);
+    // The paper's ground; its lines over the picture.
+    frame.background = [1.0, 1.0, 1.0];
+    frame.style.edges = w.edges;
+    frame.overlay = &overlay;
     if w.clear {
         renderer.render_picture_clear(&state.device, &state.queue, &frame, picture);
     } else {

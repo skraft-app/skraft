@@ -11,19 +11,7 @@ pub(crate) fn text_field(ui: &mut egui::Ui, key: (Id, u8), current: &str, width:
 
 /// A [`text_field`], its text emptied applying too when `empty` (to clear a name).
 fn name_field(ui: &mut egui::Ui, key: (Id, u8), current: &str, width: f32, empty: bool) -> Option<String> {
-    let field = Field {
-        hint: None,
-        tip: None,
-        width,
-        align: egui::Align2::LEFT_CENTER,
-        lit: false,
-        bad: false,
-        addon: None,
-        blur_applies: true,
-        empty_applies: empty,
-        handle: None,
-        reset: None,
-    };
+    let field = Field { empty_applies: empty, ..Field::text(width) };
     // The ui's id: the caller's, salted by its document, keeps fields of documents apart.
     let id = ui.make_persistent_id(("info_field", key));
     // Laid out as the label beside it (`field_label`): level with it.
@@ -37,14 +25,21 @@ pub(crate) const INFO_SPACING: egui::Vec2 = egui::vec2(8.0, 6.0);
 /// the entity. Its grids share one id and an egui `Grid` lays a frame out with the column widths
 /// of the frame before: sized by its own labels, the column took another entity's width for one
 /// frame when the selection changed kind (or a row came or went), the values sliding sideways.
+/// Measured once per language, font and scale: the cards ask for it several times a frame.
 pub(crate) fn info_label_width(ui: &egui::Ui) -> f32 {
     let font = egui::TextStyle::Body.resolve(ui.style());
+    let key = egui::Id::unique(("info_label_width", skraft_i18n::locale(), &font, ui.ctx().pixels_per_point().to_bits()));
+    if let Some(width) = ui.ctx().data(|d| d.get_temp::<f32>(key)) {
+        return width;
+    }
     let painter = ui.painter();
-    INFO_LABELS
+    let width = INFO_LABELS
         .iter()
         .map(|key| painter.layout_no_wrap(skraft_i18n::translate(key, &[]), font.clone(), egui::Color32::PLACEHOLDER).size().x)
         .fold(0.0, f32::max)
-        .ceil()
+        .ceil();
+    ui.ctx().data_mut(|d| d.insert_temp(key, width));
+    width
 }
 
 /// Every label of an entity info's label column, whatever the card. One missing, and longer
@@ -128,11 +123,6 @@ pub(crate) fn field_label(ui: &mut egui::Ui, text: String) {
     });
 }
 
-fn dims(lo: DVec3, hi: DVec3, units: &Units) -> String {
-    let d = hi - lo;
-    format!("{} × {} × {}{}", units.number(d.x), units.number(d.y), units.number(d.z), units.suffix())
-}
-
 /// What is selected: an occurrence (a part, a module), a guide; a part open, a body or a
 /// composition of its bodies, in it or in the composition open (docs/model/bodies.md) — nothing shown for the part itself,
 /// the selection empty.
@@ -209,49 +199,15 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
             let Ok(c) = doc.component(o.component) else { return };
             let field = info_field_width(ui);
             info_grid(ui).show(ui, |ui| {
-                ui.label(t!("panel.entity_info.type"));
-                ui.label(if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_module") });
-                ui.end_row();
-                field_label(ui, t!("panel.entity_info.name"));
-                if let Some(name) = text_field(ui, (c.id, 1), &c.name, field) {
-                    actions.push(Action::Apply(Operation::RenameComponent { component: c.id, name }));
-                }
-                ui.end_row();
-                source_row(ui, c, field, actions);
-                if let ComponentKind::Part(p) = &c.kind {
-                    // What the part is made of and what it looks like: every copy of it shows
-                    // them (docs/render/look.md#palette-and-materials).
-                    let targets = || vec![EntityPath::new(editor.context().to_vec(), o.id)];
-                    field_label(ui, t!("panel.entity_info.material"));
-                    let on_part = |m: &skraft_model::Material| m.family() == Family::Material;
-                    if let Some(m) =
-                        material_choice(ui, doc, ("part_material", c.id), p.material, field, on_part, t!("panel.materials.none_material"))
-                    {
-                        let op = Operation::PaintParts { targets: targets(), layer: Family::Material, material: m, scope: Scope::All };
-                        actions.push(Action::Apply(op));
-                    }
-                    ui.end_row();
-                    field_label(ui, t!("panel.entity_info.finish"));
-                    let seen = |m: &skraft_model::Material| m.family() == Family::Finish;
-                    if let Some(m) = material_choice(ui, doc, ("part_finish", c.id), p.finish, field, seen, t!("panel.materials.none")) {
-                        let op = Operation::PaintParts { targets: targets(), layer: Family::Finish, material: m, scope: Scope::All };
-                        actions.push(Action::Apply(op));
-                    }
-                    ui.end_row();
-                    // In the part's own axes: length, width, thickness as the part lies; the
-                    // final shape's exact box, once the kernel has given it (docs/model/bodies.md). None for a
-                    // part in several pieces, or empty: an error to correct.
-                    if let Some(error) = pieces_error(p.pieces()) {
-                        ui.label(t!("panel.entity_info.dimensions"));
-                        let text = egui::RichText::new(error).color(ui.visuals().error_fg_color);
-                        cut_label(ui, text, field);
-                        ui.end_row();
-                    } else if let Some((lo, hi)) = editor.scene().bounds_of(p.shape()) {
-                        ui.label(t!("panel.entity_info.dimensions"));
-                        cut_label(ui, dims(lo, hi, units), field);
-                        ui.end_row();
-                    }
-                }
+                // Painted on this occurrence's part, every copy of it showing it
+                // (docs/render/look.md#palette-and-materials).
+                let paint = |layer, material| Operation::PaintParts {
+                    targets: vec![EntityPath::new(editor.context().to_vec(), o.id)],
+                    layer,
+                    material,
+                    scope: Scope::All,
+                };
+                component_rows(ui, editor, c, field, paint, actions);
             });
             edit_button(ui, c.id, actions);
             // The definition's rows above, the occurrence's own below.
@@ -271,27 +227,15 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
                 let mut t = o.transform.translation;
                 let before = t;
                 // Their « × »: back to 0.
-                let zero = format!("{}{}", units.exact_number(0.0), units.suffix());
+                let zero = units.exact(0.0);
                 ui.vertical(|ui| {
                     let axes = [skraft_theme::AXIS_X, skraft_theme::AXIS_Y, skraft_theme::AXIS_Z];
                     for (k, (v, axis)) in [&mut t.x, &mut t.y, &mut t.z].into_iter().zip(axes).enumerate() {
                         let letter = ["X", "Y", "Z"][k];
                         let shown = units.format(*v);
-                        let exact = format!("{}{}", units.exact_number(*v), units.suffix());
+                        let exact = units.exact(*v);
                         let addon = Some((letter, crate::kit::style::color(axis)));
-                        let f = Field {
-                            hint: None,
-                            tip: None,
-                            width: field,
-                            align: egui::Align2::RIGHT_CENTER,
-                            lit: false,
-                            bad: false,
-                            addon,
-                            blur_applies: true,
-                            empty_applies: false,
-                            handle: None,
-                            reset: Some(&zero),
-                        };
+                        let f = Field { addon, ..Field::number(field, &zero) };
                         let id = ui.make_persistent_id(("info_position", o.id, k));
                         if let Some(text) = framed_field(ui, id, &shown, &exact, f)
                             && let Ok(mm) = measure::coordinate(&text, units, *v)
@@ -320,17 +264,69 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
     }
 }
 
+/// A part's or a module's rows, in an entity info's grid: its nature, its name, its source, a
+/// part's material, finish and dimensions; `paint` is the operation a material picked applies
+/// (on an occurrence's part, on a library's).
+fn component_rows(
+    ui: &mut egui::Ui,
+    editor: &Editor,
+    c: &skraft_model::Component,
+    field: f32,
+    paint: impl Fn(Family, Option<Id>) -> Operation,
+    actions: &mut Vec<Action>,
+) {
+    let doc = editor.document();
+    ui.label(t!("panel.entity_info.type"));
+    ui.label(if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_module") });
+    ui.end_row();
+    field_label(ui, t!("panel.entity_info.name"));
+    if let Some(name) = text_field(ui, (c.id, 1), &c.name, field) {
+        actions.push(Action::Apply(Operation::RenameComponent { component: c.id, name }));
+    }
+    ui.end_row();
+    source_row(ui, c, field, actions);
+    let ComponentKind::Part(p) = &c.kind else { return };
+    field_label(ui, t!("panel.entity_info.material"));
+    let on_part = |m: &skraft_model::Material| m.family() == Family::Material;
+    if let Some(m) = material_choice(ui, doc, ("part_material", c.id), p.material, field, on_part, t!("panel.materials.none_material")) {
+        actions.push(Action::Apply(paint(Family::Material, m)));
+    }
+    ui.end_row();
+    field_label(ui, t!("panel.entity_info.finish"));
+    let seen = |m: &skraft_model::Material| m.family() == Family::Finish;
+    if let Some(m) = material_choice(ui, doc, ("part_finish", c.id), p.finish, field, seen, t!("panel.materials.none")) {
+        actions.push(Action::Apply(paint(Family::Finish, m)));
+    }
+    ui.end_row();
+    // In the part's own axes: length, width, thickness as the part lies; the final shape's exact
+    // box, once the kernel has given it (docs/model/bodies.md). None for a part in several
+    // pieces, or empty: an error to correct.
+    if let Some(error) = pieces_error(p.pieces()) {
+        ui.label(t!("panel.entity_info.dimensions"));
+        cut_label(ui, egui::RichText::new(error).color(ui.visuals().error_fg_color), field);
+        ui.end_row();
+    } else if let Some((lo, hi)) = editor.scene().bounds_of(p.shape()) {
+        ui.label(t!("panel.entity_info.dimensions"));
+        cut_label(ui, doc.settings().units.size3(hi - lo), field);
+        ui.end_row();
+    }
+}
+
+/// A source's name: in the entity info, the component dialog, a navigator row's mark's tip.
+pub(crate) fn source_label(s: Source) -> String {
+    match s {
+        Source::Made => t!("panel.entity_info.source_made"),
+        Source::Bought => t!("panel.entity_info.source_bought"),
+        Source::Existing => t!("panel.entity_info.source_existing"),
+    }
+}
+
 /// Where a part or a module comes from, chosen: what the parts list counts of it
 /// (docs/ui/parts-list.md#rows).
 fn source_row(ui: &mut egui::Ui, c: &skraft_model::Component, width: f32, actions: &mut Vec<Action>) {
     field_label(ui, t!("panel.entity_info.source"));
-    let label = |s: Source| match s {
-        Source::Made => t!("panel.entity_info.source_made"),
-        Source::Bought => t!("panel.entity_info.source_bought"),
-        Source::Existing => t!("panel.entity_info.source_existing"),
-    };
-    let labels = Source::ALL.map(label);
-    let current = label(c.source);
+    let labels = Source::ALL.map(source_label);
+    let current = source_label(c.source);
     let id = ui.make_persistent_id(("info_source", c.id));
     let picked = ui.scope(|ui| crate::kit::widgets::choice_field(ui, id, Some(&current), &labels, width)).inner;
     if let Some(k) = picked.and_then(|p| labels.iter().position(|l| *l == p))
@@ -347,7 +343,6 @@ fn source_row(ui: &mut egui::Ui, c: &skraft_model::Component, width: f32, action
 fn component_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions: &mut Vec<Action>) {
     let doc = editor.document();
     let Ok(c) = doc.component(id) else { return };
-    let units = &doc.settings().units;
     let field = info_field_width(ui);
     // Its materials and finishes, the part's and its faces'; in the order of the document's.
     let mut used: FastSet<Id> = FastSet::default();
@@ -356,42 +351,9 @@ fn component_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions: &mut Vec<
     }
     let materials: Vec<&str> = doc.materials().filter(|(m, _)| used.contains(m)).map(|(_, m)| m.name.as_str()).collect();
     info_grid(ui).show(ui, |ui| {
-        ui.label(t!("panel.entity_info.type"));
-        ui.label(if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_module") });
-        ui.end_row();
-        field_label(ui, t!("panel.entity_info.name"));
-        if let Some(name) = text_field(ui, (c.id, 1), &c.name, field) {
-            actions.push(Action::Apply(Operation::RenameComponent { component: c.id, name }));
-        }
-        ui.end_row();
-        source_row(ui, c, field, actions);
-        if let ComponentKind::Part(p) = &c.kind {
-            // The part's own, placed or not: every occurrence of it shows them.
-            field_label(ui, t!("panel.entity_info.material"));
-            let on_part = |m: &skraft_model::Material| m.family() == Family::Material;
-            if let Some(m) =
-                material_choice(ui, doc, ("part_material", c.id), p.material, field, on_part, t!("panel.materials.none_material"))
-            {
-                actions.push(Action::Apply(Operation::PaintPart { part: c.id, layer: Family::Material, material: m }));
-            }
-            ui.end_row();
-            field_label(ui, t!("panel.entity_info.finish"));
-            let seen = |m: &skraft_model::Material| m.family() == Family::Finish;
-            let none = t!("panel.materials.none");
-            if let Some(m) = material_choice(ui, doc, ("part_finish", c.id), p.finish, field, seen, none) {
-                actions.push(Action::Apply(Operation::PaintPart { part: c.id, layer: Family::Finish, material: m }));
-            }
-            ui.end_row();
-            if let Some(error) = pieces_error(p.pieces()) {
-                ui.label(t!("panel.entity_info.dimensions"));
-                cut_label(ui, egui::RichText::new(error).color(ui.visuals().error_fg_color), field);
-                ui.end_row();
-            } else if let Some((lo, hi)) = editor.scene().bounds_of(p.shape()) {
-                ui.label(t!("panel.entity_info.dimensions"));
-                cut_label(ui, dims(lo, hi, units), field);
-                ui.end_row();
-            }
-        }
+        // The part's own, placed or not: every occurrence of it shows them.
+        let paint = |layer, material| Operation::PaintPart { part: c.id, layer, material };
+        component_rows(ui, editor, c, field, paint, actions);
         if !materials.is_empty() {
             ui.label(t!("panel.entity_info.materials"));
             cut_label(ui, materials.join(", "), field);
@@ -563,24 +525,12 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
             let c = r.clearance;
             let rows =
                 [("around", t!("panel.entity_info.imprint_around"), c.around), ("deep", t!("panel.entity_info.imprint_deep"), c.deep)];
-            let zero = format!("{}{}", units.exact_number(0.0), units.suffix());
+            let zero = units.exact(0.0);
             for (key, label, value) in rows {
                 field_label(ui, label);
                 let shown = units.format(value);
-                let exact = format!("{}{}", units.exact_number(value), units.suffix());
-                let f = Field {
-                    hint: None,
-                    tip: None,
-                    width: field,
-                    align: egui::Align2::RIGHT_CENTER,
-                    lit: false,
-                    bad: false,
-                    addon: None,
-                    blur_applies: true,
-                    empty_applies: false,
-                    handle: Some(format!("info:imprint_{key}")),
-                    reset: Some(&zero),
-                };
+                let exact = units.exact(value);
+                let f = Field { handle: Some(format!("info:imprint_{key}")), ..Field::number(field, &zero) };
                 let id = ui.make_persistent_id(("info_imprint", key, b.id));
                 if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, f)).inner
                     && let Ok(v) = measure::length(&text, units, value)
@@ -606,7 +556,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
         // Its solid's exact box, in its own axes, once the kernel has given it.
         if let Some((lo, hi)) = editor.scene().bounds_of(&def.solid) {
             ui.label(t!("panel.entity_info.dimensions"));
-            cut_label(ui, dims(lo, hi, units), field);
+            cut_label(ui, units.size3(hi - lo), field);
             ui.end_row();
         }
         let copies = p.copies_of(b.def);
@@ -646,23 +596,11 @@ fn node_settings(
         };
         field_label(ui, label);
         let shown = units.format(op.size);
-        let exact = format!("{}{}", units.exact_number(op.size), units.suffix());
+        let exact = units.exact(op.size);
         let size = skraft_tools::tools::blend_option_default(skraft_tools::tools::SIZE_OPTION).unwrap_or(0.0);
-        let size_default = format!("{}{}", units.exact_number(size), units.suffix());
-        let f = Field {
-            hint: None,
-            tip: None,
-            width: field,
-            align: egui::Align2::RIGHT_CENTER,
-            lit: false,
-            bad: false,
-            addon: None,
-            blur_applies: true,
-            empty_applies: false,
-            handle: Some("info:blend_size".into()),
-            // Its « × »: the size the tool starts with.
-            reset: Some(&size_default),
-        };
+        let size_default = units.exact(size);
+        // Its « × »: the size the tool starts with.
+        let f = Field { handle: Some("info:blend_size".into()), ..Field::number(field, &size_default) };
         let id = ui.make_persistent_id(("info_blend_size", b.id));
         if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, f)).inner
             && let Ok(size) = measure::length(&text, units, op.size)
@@ -679,23 +617,11 @@ fn node_settings(
     // A taper node's angle, edited here (docs/tools/taper.md).
     if let Some(op) = def.op().and_then(|o| o.taper()) {
         field_label(ui, t!("tool.taper.vcb"));
-        let degrees = |a: f64| skraft_tools::vcb::format_angle(a.to_radians()).replace(skraft_model::APPROX, "");
+        let degrees = |a: f64| skraft_tools::vcb::exact_angle(a.to_radians());
         let shown = degrees(op.angle);
         let start = degrees(skraft_tools::tools::taper_option_default(skraft_tools::tools::TAPER_ANGLE_OPTION).unwrap_or(0.0));
-        let f = Field {
-            hint: None,
-            tip: None,
-            width: field,
-            align: egui::Align2::RIGHT_CENTER,
-            lit: false,
-            bad: false,
-            addon: None,
-            blur_applies: true,
-            empty_applies: false,
-            handle: Some("info:taper_angle".into()),
-            // Its « × »: the angle the tool starts with.
-            reset: Some(&start),
-        };
+        // Its « × »: the angle the tool starts with.
+        let f = Field { handle: Some("info:taper_angle".into()), ..Field::number(field, &start) };
         let id = ui.make_persistent_id(("info_taper_angle", b.id));
         if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &shown, f)).inner
             && let Ok(angle) = skraft_model::measure::angle(&text, op.angle)

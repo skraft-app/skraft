@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use glam::{DAffine2, DAffine3, DMat4, DVec2, DVec3};
 use skraft_i18n::t;
+use skraft_model::drawing::dims::{LINE_STEP_EM, text_width};
 use skraft_model::{
     Container, DimKind, Dimension, Direction, Drawing, ElementKind, Entity, EntityPath, Found, Id, Look, Operation, Orient, Paper, Place,
     Projection, Resolved, SeenBoard, Sheet, Side, Subject, View, ViewKind, ViewStyle,
@@ -18,6 +19,15 @@ use skraft_tools::{Cursor, Editor};
 use crate::kit::overlay::{self, Marker};
 use crate::workspaces::drawing::dialogs::view_picker::{Purpose, ViewPicker, subject_of_paths};
 use crate::workspaces::drawing::sheet::board::{Board, Column};
+
+/// Line widths on paper (millimetres), the sheet's on screen and the PDF's: a view's visible and
+/// hidden lines, a free line's (lines, rectangles, circles, the border), a dimension's; the
+/// hidden lines' dash and gap.
+pub const LINE_MM: f64 = 0.35;
+pub const HIDDEN_MM: f64 = 0.18;
+pub const THIN_MM: f64 = 0.25;
+pub const DIM_MM: f64 = 0.18;
+pub const DASH_MM: [f64; 2] = [2.0, 1.0];
 
 /// A document's sheet shown and how it is seen (the sheet and the camera kept in its file,
 /// [`skraft_model::SeenBoard`]).
@@ -181,9 +191,10 @@ fn element_box(e: &Editor, el: &skraft_model::Element, projection: Projection) -
         ElementKind::Line { from, to } => (from.min(*to), from.max(*to)),
         ElementKind::Circle { center, radius } => (*center - DVec2::splat(*radius), *center + DVec2::splat(*radius)),
         ElementKind::Text { at, text, size } => {
-            let columns = text.lines().map(|l| l.chars().count()).max().unwrap_or(1) as f64;
+            let longest = text.lines().max_by_key(|l| l.chars().count()).unwrap_or("x");
+            let width = text_width(longest, *size);
             let rows = text.lines().count().max(1) as f64;
-            (*at, *at + DVec2::new(columns * size * 0.55, rows * size * 1.25))
+            (*at, *at + DVec2::new(width, rows * size * LINE_STEP_EM))
         }
         ElementKind::View(_) => view_frame(e, &e.document().drawing().resolve_as(el.id, projection)?),
         ElementKind::Dimension(dim) => dim_shape(e, dim, projection)?.bounds(),
@@ -226,8 +237,8 @@ pub fn sketch_of(e: &Editor, id: Id, projection: Projection) -> Option<Sketch> {
             ElementKind::Line { from, to: end } => s.segments.push((to.transform_point2(*from), to.transform_point2(*end))),
             ElementKind::Text { at, text, size } => {
                 for (k, line) in text.lines().enumerate() {
-                    let y = at.y + size * (0.5 + 1.25 * (text.lines().count() - 1 - k) as f64);
-                    let width = line.chars().count() as f64 * size * 0.55;
+                    let y = at.y + size * (0.5 + LINE_STEP_EM * (text.lines().count() - 1 - k) as f64);
+                    let width = text_width(line, *size);
                     s.segments.push((to.transform_point2(DVec2::new(at.x, y)), to.transform_point2(DVec2::new(at.x + width, y))));
                 }
             }

@@ -15,11 +15,13 @@ const GAP_MM: f64 = 1.0;
 const PAST_MM: f64 = 1.5;
 /// A text's width per character, in its height (IBM Plex Sans' figures, a little over).
 const CHAR_EM: f64 = 0.55;
+/// The step from a line of text to the next, in its height: the sheet's and the PDF's.
+pub const LINE_STEP_EM: f64 = 1.25;
 /// The room left between a text and the arrows beside it, on a text of the default height.
 const TEXT_ROOM_MM: f64 = 1.0;
 
-/// A dimension's text's width on paper (millimetres), `text_mm` high: estimated by its
-/// characters, the same for the sheet's placing and the PDF.
+/// A text's width on paper (millimetres), `text_mm` high (a line of it: a dimension's, a text
+/// element's): estimated by its characters, the same for the sheet's placing and the PDF.
 pub fn text_width(text: &str, text_mm: f64) -> f64 {
     text.chars().count() as f64 * text_mm * CHAR_EM
 }
@@ -573,6 +575,13 @@ pub fn chamfer_text(c: &crate::ChamferSize, len: impl Fn(f64) -> String) -> Stri
     }
 }
 
+/// A radius dimension's value, the diameter's when `diameter`, and its text, marked `R` or `Ø`:
+/// `Ø 40 mm`.
+fn radius_text(units: &crate::Units, radius: f64, diameter: bool) -> (f64, String) {
+    let (value, mark) = if diameter { (2.0 * radius, "Ø") } else { (radius, "R") };
+    (value, format!("{mark} {}", units.format(value)))
+}
+
 /// Dimension `dim` through view `r` (its subject's box centred at `centre`, in its frame), as
 /// the model is now.
 pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -> DimShape {
@@ -630,11 +639,10 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             // A cylinder's straight edge (a round seen across its axis): a leader to it.
             let found = doc.find_cylinder(r.subject, edge);
             let radius = found.map_or(0.0, |(radius, _)| radius);
-            let value = if *diameter { 2.0 * radius } else { radius };
-            let mark = if *diameter { "Ø" } else { "R" };
+            let (value, text) = radius_text(units, radius, *diameter);
             leader(&mut s, see(found.map_or(edge.at, |(_, q)| q)), *at, k);
             s.value = found.map(|_| value);
-            s.text = format!("{mark} {}", units.format(value));
+            s.text = text;
             orphan |= found.is_none();
         }
         DimKind::Chamfer { edge, at } => {
@@ -694,10 +702,9 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
                 s.lines.push([c, end]);
                 s.arrows.push(arrow(rim, dir, k));
             }
-            let value = if *diameter { 2.0 * radius } else { radius };
+            let (value, text) = radius_text(units, radius, *diameter);
             s.value = circle.map(|_| value);
-            let mark = if *diameter { "Ø" } else { "R" };
-            s.text = format!("{mark} {}", units.format(value));
+            s.text = text;
             // Along its leader when slanted.
             let dir = slanted.map_or(dir, |rim| (text_at - rim).normalize_or(dir));
             s.text_at = text_at + dir.perp() * (text_mm * 0.8);

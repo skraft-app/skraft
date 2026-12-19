@@ -383,7 +383,7 @@ fn tip(a: &Aim, cx: &Cx<'_>) -> Option<String> {
     }
     if let (true, Some((lo, hi))) = (c.is_part(), a.target.bounds) {
         let (s, units) = (hi - lo, cx.units());
-        lines.push(format!("{} × {} × {}{}", units.number(s.x), units.number(s.y), units.number(s.z), units.suffix()));
+        lines.push(units.size3(s));
     }
     if a.target.count > 1 {
         lines.push(t!("tool.reorient.more_occurrences", count = a.target.count));

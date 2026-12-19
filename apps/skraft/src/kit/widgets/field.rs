@@ -69,6 +69,32 @@ pub(crate) struct Field<'a> {
     pub(crate) reset: Option<&'a str>,
 }
 
+impl<'a> Field<'a> {
+    /// A number's field, `width` wide: to the right, applied by a click away too, its « × »
+    /// applying `reset`.
+    pub(crate) fn number(width: f32, reset: &'a str) -> Field<'a> {
+        Field { align: egui::Align2::RIGHT_CENTER, reset: Some(reset), ..Field::text(width) }
+    }
+
+    /// A text's field, `width` wide: to the left, applied by a click away too (an empty text
+    /// puts the value back), its « × » emptying it.
+    pub(crate) fn text(width: f32) -> Field<'a> {
+        Field {
+            hint: None,
+            tip: None,
+            width,
+            align: egui::Align2::LEFT_CENTER,
+            lit: false,
+            bad: false,
+            addon: None,
+            blur_applies: true,
+            empty_applies: false,
+            handle: None,
+            reset: None,
+        }
+    }
+}
+
 /// The outline of a [`framed_field`] (and of a [`material_choice`]): the border's colour at rest,
 /// the hovered ink's when hovered, the selection's when lit, twice as thick when focused (or open).
 pub(crate) fn field_stroke(visuals: &egui::Visuals, focused: bool, lit: bool, hovered: bool) -> egui::Stroke {
@@ -357,19 +383,7 @@ mod clear_tests {
         let mut out = None;
         let id = egui::Id::unique("t");
         ctx.run_ui(input, |ui| {
-            let f = Field {
-                hint: None,
-                tip: None,
-                width: 80.0,
-                align: egui::Align2::RIGHT_CENTER,
-                lit: true,
-                bad: false,
-                addon: None,
-                blur_applies: false,
-                empty_applies: false,
-                handle: Some("option:t".into()),
-                reset,
-            };
+            let f = Field { lit: true, blur_applies: false, handle: Some("option:t".into()), reset, ..Field::number(80.0, "0") };
             out = framed_field(ui, id, shown, shown, f);
         })
         .textures_delta

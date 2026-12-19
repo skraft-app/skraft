@@ -13,19 +13,14 @@ use krilla::{Data, Document};
 use skraft_model::{ElementKind, View, ViewKind, ViewStyle};
 use skraft_tools::Editor;
 
-use crate::workspaces::drawing::sheet::{Fields, Wanted};
+use skraft_model::drawing::dims::{LINE_STEP_EM, text_width};
+
+use crate::workspaces::drawing::sheet::{DASH_MM, DIM_MM, Fields, HIDDEN_MM, LINE_MM, THIN_MM, Wanted};
 
 /// The pictures' resolution, dots per inch.
 pub const DPI: f64 = 200.0;
 /// Points (PDF units) per millimetre.
 const PT: f64 = 72.0 / 25.4;
-
-/// Line widths on paper (millimetres): a view's visible and hidden lines, a free line's; the
-/// hidden lines' dash and gap.
-const LINE_MM: f64 = 0.35;
-const HIDDEN_MM: f64 = 0.18;
-const THIN_MM: f64 = 0.25;
-const DASH_MM: [f64; 2] = [2.0, 1.0];
 
 /// Presentation `presentation` of `e`'s document as a PDF, each of its sheets a page; `title`
 /// its `{document}` field; `picture` draws a view's picture (RGBA, rows top first).
@@ -116,7 +111,7 @@ pub fn drawing_pdf(
                         let n = lines.len().max(1);
                         // Bottom anchored, as on the sheet: the last line's baseline a descent up.
                         for (i, line) in lines.iter().enumerate() {
-                            let baseline = base.y + 0.25 * size + (n - 1 - i) as f64 * 1.25 * size;
+                            let baseline = base.y + 0.25 * size + (n - 1 - i) as f64 * LINE_STEP_EM * size;
                             surface.draw_text(
                                 at(DVec2::new(base.x, baseline)),
                                 font.clone(),
@@ -141,7 +136,7 @@ pub fn drawing_pdf(
                         let Some(s) = crate::workspaces::drawing::sheet::dim_shape(e, dim, shown.projection) else { break 'element };
                         let grey = if s.orphan { 0 } else { 25 };
                         let lines: Vec<Vec<DVec2>> = s.lines.iter().map(|[a, b]| vec![*a, *b]).collect();
-                        polylines(&mut surface, &lines, |q| at(*q), stroke(HIDDEN_MM, grey, None));
+                        polylines(&mut surface, &lines, |q| at(*q), stroke(DIM_MM, grey, None));
                         // The arrows filled.
                         let mut pb = PathBuilder::new();
                         for [t, a, b] in &s.arrows {
@@ -158,7 +153,7 @@ pub fn drawing_pdf(
                         }
                         // The text about its middle, turned (the page's y down).
                         let size = (s.text_mm * PT) as f32;
-                        let width = (skraft_model::drawing::dims::text_width(&s.text, s.text_mm) * PT) as f32;
+                        let width = (text_width(&s.text, s.text_mm) * PT) as f32;
                         let c = at(s.text_at);
                         surface.push_transform(&Transform::from_row(1.0, 0.0, 0.0, 1.0, c.x, c.y));
                         surface.push_transform(&Transform::from_rotate(-(s.text_angle.to_degrees() as f32)));

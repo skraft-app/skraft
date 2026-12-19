@@ -15,7 +15,7 @@ use crate::commands::Action;
 use crate::docs::DocId;
 use crate::kit::style::Tip;
 use crate::kit::widgets::{FieldLook, ModalBox, confirm_buttons, form, live_area, live_field, live_link};
-use crate::workspaces::common::cards::{material_choice, material_choice_mixed, props};
+use crate::workspaces::common::cards::{material_choice, material_choice_mixed, props, source_label};
 
 /// The description's height, in lines.
 const DESCRIPTION_ROWS: usize = 3;
@@ -607,15 +607,6 @@ fn common_by<T, V: PartialEq>(items: &[T], f: impl Fn(&T) -> V) -> Option<V> {
 /// The text all `components` share, if they do.
 fn common<'a>(components: &[&'a Component], f: fn(&Component) -> &String) -> Option<&'a String> {
     common_by(components, |c| f(c)).filter(|_| !components.is_empty())
-}
-
-/// A source's name in the list.
-fn source_label(s: Source) -> String {
-    match s {
-        Source::Made => t!("panel.entity_info.source_made"),
-        Source::Bought => t!("panel.entity_info.source_bought"),
-        Source::Existing => t!("panel.entity_info.source_existing"),
-    }
 }
 
 /// Where it comes from: made, bought or there already (docs/ui/parts-list.md#rows).

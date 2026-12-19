@@ -283,8 +283,14 @@ pub fn format_angle(a: f64) -> String {
     let d = (a.to_degrees() * 10.0).round() / 10.0;
     // Below 1e-4° (under 2 µm at a metre, as precise as the lengths), float noise.
     let approx = if (d - a.to_degrees()).abs() > 1e-4 { skraft_model::APPROX } else { "" };
+    format!("{approx}{}", exact_angle(a))
+}
+
+/// An angle (radians), in degrees to a tenth, never marked rounded (for editing it): `22,5°`.
+pub fn exact_angle(a: f64) -> String {
+    let d = (a.to_degrees() * 10.0).round() / 10.0;
     let d = if d == 0.0 { 0.0 } else { d };
-    skraft_i18n::number(&format!("{approx}{d}°"))
+    skraft_i18n::number(&format!("{d}°"))
 }
 
 #[cfg(test)]

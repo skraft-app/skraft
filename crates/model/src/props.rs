@@ -526,7 +526,7 @@ impl Value {
             Value::Int(n) => n.to_string(),
             Value::Real(x) => plain(*x, digits),
             Value::Text(s) | Value::Choice(s) => s.clone(),
-            Value::Length(mm) if exact => format!("{}{}", units.exact_number(*mm), units.suffix()),
+            Value::Length(mm) if exact => units.exact(*mm),
             Value::Length(mm) => units.format(*mm),
             Value::Area(a) => format!("{} {symbol}²", plain(a / (unit * unit), digits)),
             Value::Volume(v) => format!("{} {symbol}³", plain(v / (unit * unit * unit), digits)),

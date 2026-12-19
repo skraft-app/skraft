@@ -792,14 +792,10 @@ impl Summary {
                             .map(|(row, n, reason)| {
                                 let row = &ctx.group.rows[*row];
                                 let name = format!("{} · {}", row.letter(), row.name);
-                                let why = match reason {
-                                    Reason::TooLarge => t!("parts_list.diagram.too_large"),
-                                    Reason::OutOfStock => t!("parts_list.diagram.out_of_stock"),
-                                };
                                 vec![
                                     Cell { text: name, weak: false },
                                     Cell { text: n.to_string(), weak: false },
-                                    Cell { text: why, weak: true },
+                                    Cell { text: reason_text(reason), weak: true },
                                 ]
                             })
                             .collect();
@@ -1356,6 +1352,14 @@ impl Bins for Bars {
             under(c, r, dim(units, length), if cut[0] != 0.0 { look.error } else { look.ink });
         }
         paint_kerfs(c, look, frame, &self.kerfs(k), false, false, lit.cut);
+    }
+}
+
+/// Why a part is left out of the diagram, on screen and on paper.
+fn reason_text(reason: &Reason) -> String {
+    match reason {
+        Reason::TooLarge => t!("parts_list.diagram.too_large"),
+        Reason::OutOfStock => t!("parts_list.diagram.out_of_stock"),
     }
 }
 
