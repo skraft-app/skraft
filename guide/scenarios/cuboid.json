@@ -23,7 +23,10 @@
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
     { "shot": "cuboid-01-made" },
     { "note": "Another box, then 30 typed right after: its height made again (guide/fr/cuboid.md).",
-      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [1000, 0, 0] } }, { "vcb": "100;100;10" }, { "vcb": "30" }, { "tool": "select" }] } },
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [1000, 0, 0] } }, { "vcb": "100;100;10" }] } },
+    { "note": "In the app, the box computed before the value typed after it.",
+      "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [{ "vcb": "30" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.geometry", "expect": { "/total": 2, "/parts/1/dims": [100, 100, 30] } }
   ]
