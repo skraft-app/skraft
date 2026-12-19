@@ -32,9 +32,39 @@ pub fn today() -> String {
     format(days(SystemTime::now()))
 }
 
+/// A duration in the largest unit that fits it, rounded down: what « il y a 5 min » or « 3 h »
+/// says, each screen with its own words.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Span {
+    Seconds(u64),
+    Minutes(u64),
+    Hours(u64),
+    Days(u64),
+}
+
+/// `seconds` as a [`Span`]: under a minute in seconds, under an hour in minutes, under a day in
+/// hours, else in days.
+pub fn span(seconds: u64) -> Span {
+    match seconds {
+        s if s < 60 => Span::Seconds(s),
+        s if s < 3600 => Span::Minutes(s / 60),
+        s if s < 86_400 => Span::Hours(s / 3600),
+        s => Span::Days(s / 86_400),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spans() {
+        assert_eq!(span(59), Span::Seconds(59));
+        assert_eq!(span(60), Span::Minutes(1));
+        assert_eq!(span(3599), Span::Minutes(59));
+        assert_eq!(span(7200), Span::Hours(2));
+        assert_eq!(span(86_400 * 3 + 5), Span::Days(3));
+    }
 
     #[test]
     fn dates() {

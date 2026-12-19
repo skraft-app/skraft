@@ -377,11 +377,12 @@ fn instance_badge(ui: &mut egui::Ui, i: &skraft_control::instances::Instance, se
 
 /// A duration, `seconds` long, as the hover says it: in the largest unit that fits.
 fn ago(seconds: u64) -> String {
-    match seconds {
-        s if s < 60 => t!("titlebar.instance.seconds", n = s),
-        s if s < 3600 => t!("titlebar.instance.minutes", n = s / 60),
-        s if s < 86_400 => t!("titlebar.instance.hours", n = s / 3600),
-        s => t!("titlebar.instance.days", n = s / 86_400),
+    use crate::system::dates::Span;
+    match crate::system::dates::span(seconds) {
+        Span::Seconds(n) => t!("titlebar.instance.seconds", n = n),
+        Span::Minutes(n) => t!("titlebar.instance.minutes", n = n),
+        Span::Hours(n) => t!("titlebar.instance.hours", n = n),
+        Span::Days(n) => t!("titlebar.instance.days", n = n),
     }
 }
 
