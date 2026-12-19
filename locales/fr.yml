@@ -2138,9 +2138,11 @@ tool:
     hint:
       # After a grip's gesture: a typed value goes to it (docs/tools/interaction.md#the-previous-tool).
       again: "Taper une autre valeur pour refaire ce changement du profil"
-      idle: "Cliquer un coin pour le déplacer, un côté pour le décaler, le losange au milieu d'un côté pour le cintrer, la poignée à l'intérieur d'un coin pour son congé · double-clic sur un côté : ajouter un coin · Suppr sur un coin : le retirer, sur un congé : le rendre vif"
+      idle: "Cliquer un coin pour le déplacer, un côté pour le déplacer (Maj : décaler tout le contour), le losange au milieu d'un côté pour le cintrer, la poignée à l'intérieur d'un coin pour son congé · double-clic sur un côté : ajouter un coin · Suppr sur un coin : le retirer, sur un congé : le rendre vif"
       corner: "Cliquer la nouvelle place, ou taper une distance ou un point · Maj maintenue : garder la direction de ses côtés · flèches : bloquer un axe · Échap : annuler"
-      side: "Cliquer la nouvelle place du côté, ou taper une distance · les côtés voisins suivent · Échap : annuler"
+      side: "Cliquer la nouvelle place du côté, ou taper une distance · les côtés voisins suivent · Maj maintenue : décaler tout le contour · Échap : annuler"
+      # A side moved, Shift held: the whole outline offset (docs/tools/prism.md#offsetting-the-profile).
+      offset: "Cliquer la nouvelle place du contour, ou taper la distance · les congés suivent, les coins vifs restent vifs · Maj relâchée : déplacer le côté seul · Échap : annuler"
       bulge: "Cliquer le bombé du côté, ou taper sa flèche (négative : vers l'autre côté), ou son rayon suivi de r · %{copy_key} : taper le rayon · près de la corde : droit · Échap : annuler"
       # The diamond held, its radius measured and typed (the copy modifier tapped).
       bulge_radius: "Cliquer le bombé du côté, ou taper son rayon (négatif : vers l'autre côté) · %{copy_key} : taper la flèche · près de la corde : droit · Échap : annuler"
@@ -2151,6 +2153,7 @@ tool:
       bulge: "Flèche"
       radius: "Rayon"
       fillet: "Congé"
+      offset: "Décalage"
     say:
       crossed: "Le contour se croiserait, ou n'aurait plus d'aire : non appliqué"
       folded: "Un coin n'aurait plus d'angle, son arc tangent au côté voisin : non appliqué"
@@ -2159,6 +2162,8 @@ tool:
       too_few: "Il faut au moins trois coins, ou un côté cintré : non appliqué"
     # Shift held while a corner moves: its sides keep their direction (docs/tools/prism.md).
     kept: "Côtés gardés"
+    # A side hovered or moved, Shift held: the whole outline offset (docs/tools/prism.md).
+    offset: "Décaler le contour"
     # A corner dropped on a neighbour merges into it (docs/tools/prism.md).
     merged: "Fusionner les coins"
     # A fillet made smaller than its radius: the radius made, then the one asked (docs/tools/prism.md).

@@ -5708,6 +5708,53 @@ fn profile_grips_say_how_they_move() {
 }
 
 #[test]
+fn profile_side_offsets_the_whole_outline_while_shift_is_held() {
+    use crate::tools::PointShape;
+    let (mut e, id) = board_profile_editor();
+    // The far corner rounded, R20.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(600.0, 300.0, 18.0)) });
+    let fillet = e.overlay_points().into_iter().find(|p| p.radius == 4.0 && p.shape == PointShape::Round).unwrap().at;
+    click(&mut e, fillet);
+    e.input(ToolInput::Vcb("20".into()));
+    let ids: Vec<u32> = blank_profile(&e, id).profile.iter().map(|c| c.id).collect();
+    // The bottom side hovered, Shift held: said at the cursor.
+    e.set_shift(true);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, 0.0, 18.0)) });
+    assert_eq!(e.preview().tip.as_deref(), Some("Décaler le contour"));
+    // Taken, moved out, 10 typed: the outline offset outward by 10, the fillet R30, the sides'
+    // ids kept.
+    click(&mut e, DVec3::new(150.0, 0.0, 18.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, -100.0, 18.0)) });
+    assert!(e.vcb().is_some_and(|(l, _)| l == "Décalage"), "{:?}", e.vcb());
+    e.input(ToolInput::Vcb("10".into()));
+    let b = blank_profile(&e, id);
+    assert_eq!(b.profile.iter().map(|c| c.id).collect::<Vec<_>>(), ids);
+    let has = |x: f64, y: f64, r: f64| b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(x, y)) < 1e-6 && c.fillet == r);
+    assert!(has(-10.0, -10.0, 0.0) && has(610.0, -10.0, 0.0) && has(610.0, 310.0, 30.0) && has(-10.0, 310.0, 0.0), "{b:?}");
+    // Moved in, 10 typed: inward (the way the move went), back to where it was.
+    click(&mut e, DVec3::new(150.0, -10.0, 18.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, 100.0, 18.0)) });
+    e.input(ToolInput::Vcb("10".into()));
+    let b = blank_profile(&e, id);
+    assert!(b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(600.0, 300.0)) < 1e-6 && c.fillet == 20.0), "{b:?}");
+    // Inward past the middle: refused, nothing changed.
+    click(&mut e, DVec3::new(150.0, 0.0, 18.0));
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, 100.0, 18.0)) });
+    e.input(ToolInput::Vcb("200".into()));
+    key(&mut e, Key::Escape);
+    assert_eq!(blank_profile(&e, id), b);
+    // Shift released during the gesture: the side alone again.
+    click(&mut e, DVec3::new(150.0, 0.0, 18.0));
+    e.set_shift(false);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(150.0, -100.0, 18.0)) });
+    assert!(e.vcb().is_some_and(|(l, _)| l == "Distance"), "{:?}", e.vcb());
+    e.input(ToolInput::Vcb("50".into()));
+    let b = blank_profile(&e, id);
+    assert!(b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(0.0, -50.0)) < 1e-6), "{b:?}");
+    assert!(b.profile.iter().any(|c| c.p.distance(glam::DVec2::new(0.0, 300.0)) < 1e-6), "{b:?}");
+}
+
+#[test]
 fn profile_corner_deleted_crossing_refused_disc_radius() {
     let (mut e, id) = board_profile_editor();
     // A corner dragged alone (free) across the bottom side: refused, said; nothing changes.

@@ -224,8 +224,8 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
   it was and brought onto the cap's plane (a feature along its normal, over a face where the
   cursor's ray meets it: [Inferences](inferences.md)); Shift **held** (pressed or released during the
   gesture: the editor hovers again) keeps its two sides' directions instead ([Sides keep
-  their direction](#sides-keep-their-direction)), the cursor carrying « Côtés gardés »; on a
-  corner, Shift then holds no inferred line (on a side it does, as elsewhere). Typed: a
+  their direction](#sides-keep-their-direction)), the cursor carrying « Côtés gardés »; Shift
+  then holds no inferred line. Typed: a
   distance along the move, or a point. The corners and sides of the profile that stay (all
   but the corner moved and its two sides; with Shift, its neighbours too) are inferred on, the
   rest of the part shown or hidden: their ends, middles, thirds, centres, as a solid's, their
@@ -246,7 +246,12 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
 - a side, taken anywhere along it, straight or bent, moves across itself, its neighbours
   extended; a bent side moves whole, its sagitta kept, inferred on the corners and sides that
   stay (all but its two corners and the sides they end); a double-click on a straight side
-  inserts a corner where it was clicked;
+  inserts a corner where it was clicked. Shift **held** (pressed or released during the
+  gesture) offsets the whole outline instead, by the distance across that side ([Offsetting
+  the profile](#offsetting-the-profile)): every side lit from the hover on, the cursor carrying
+  « Décaler le contour », the measurements box « Décalage » (typed: the distance, the way the
+  move went); Shift then holds no inferred line. Not on a turned body's half profile, whose
+  side on the axis would leave it: there the side moves alone;
 - a side's middle sets its bulge (the arc through the cursor), snapping to the half circle
   and to straight (the chord) within 10 px: a straight side bent, a bent one straightened.
   Typed: its height (sagitta) — on a straight side outwards, negative the other way — or its
@@ -333,7 +338,39 @@ scaling), the corner moves alone. A side taken moves parallel to itself (to its 
 one), its neighbours extended (1 degree: the cursor's point taken along the side's normal,
 typed as a distance). A neighbour that cannot meet the moved side any more refuses the move.
 Without the modifier, a corner moves alone, its sides pivoting. Built by
-`kernel::profile::{shift_sides, corner_moved, side_moved}`.
+`kernel::profile::{shift_sides, corner_moved, side_moved}`. A side, Shift held, carries the rule
+to every side: the outline is offset ([Offsetting the profile](#offsetting-the-profile)).
+
+### Offsetting the profile
+
+A side taken with Shift held offsets the whole outline (`kernel::profile::offset_made`): the
+outline **as made**, its fillets arcs ([`rounded`](#fillets-are-radii)), moved by the distance,
+then read back as corners with radii. Every line moves along its normal, every arc — a free
+one or a fillet — becomes the concentric one, so a fillet keeps its centre: its radius grows by
+the offset on a corner turning outward, shrinks on one turning inward, and the result is at
+the distance from the part everywhere but at its sharp corners, which stay sharp (mitred, as
+OpenCutList's offset and the Prism's). The radius offset is the one made: a fillet reduced for
+room is offset as reduced. The corners keep their sides' ids (0042's names follow).
+
+A fillet the offset shrinks to nothing leaves a sharp corner where its neighbours' offsets
+meet. Next to a side used up by fillets (an ogee), that point lies on the next fillet's arc, off
+the control sides: its control sides become the tangents to the arcs there, each keeping the
+id of the side it stands for. Offsetting the control polygon and moving each radius by the
+offset would put that corner where the old control sides meet instead, off by a few
+millimetres (tried on the mockup « Décalage de profil », 2026-12-19).
+
+**Why two offsets** (« one logic, one owner » kept: both in `kernel::profile`, sharing the
+moves of the sides): the Prism's « Décalage » (`profile::offset`) offsets the outline being
+drawn, sharp, its radii applied after at the radius asked — the line offset *is* the part's
+profile, so its fillets take the radius the user asked for. The Profile tool offsets a part
+already made: a parallel to it, whose fillets follow by the distance. Same moves, two answers
+to two questions.
+
+**Why Shift on a side** (and not a grip of its own, tried and dropped 2026-12-19: a second
+target at the side's middle, too close to the diamond, far to reach, and saying nothing of
+moving the whole outline): Shift on a corner already means « sides keep their direction »;
+on a side, every side keeping its direction is the offset. The whole outline lit shows what moves before the gesture. On a side Shift held the inferred line,
+of little use for a move bound to the side's normal anyway; the arrows still lock an axis.
 
 ### Tangencies kept by rules
 
