@@ -362,6 +362,10 @@ pub enum Input {
     /// Sets an option of the active tool, as its bar does (`tool.state` lists them, with their
     /// choices).
     Option(OptionInput),
+    /// Shift held down (`true`) or let go (`false`): held for the inputs after, until let go,
+    /// whatever the window's keyboard says (a gesture's variant, as a profile side offsetting
+    /// the whole outline).
+    Shift(bool),
 }
 
 /// An option of the active tool set: its key, its value.

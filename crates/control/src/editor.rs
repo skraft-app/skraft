@@ -712,7 +712,7 @@ fn expand(e: &Editor, input: &Input) -> Result<Vec<ToolInput>, Error> {
         }
         Input::Key(k) => vec![ToolInput::Key { key: key(k.name), mods: mods(k.toggle, k.copy) }],
         Input::Vcb(text) => vec![ToolInput::Vcb(text.clone())],
-        Input::Tool(_) | Input::Option(_) => Vec::new(),
+        Input::Tool(_) | Input::Option(_) | Input::Shift(_) => Vec::new(),
     })
 }
 
@@ -761,6 +761,11 @@ fn tool_input(e: &mut Editor, p: &ToolInputParams) -> Outcome {
             let kind = ToolKind::from_id(id).ok_or_else(|| refused(Error::BadParams(format!("no tool {id:?}"))))?;
             e.set_tool(kind);
             done.push(json!({ "tool": id }));
+            continue;
+        }
+        if let Input::Shift(down) = *input {
+            e.hold_shift(down);
+            done.push(json!({ "shift": down, "status": e.status() }));
             continue;
         }
         if let Input::Option(o) = input {

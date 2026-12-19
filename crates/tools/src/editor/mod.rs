@@ -295,6 +295,8 @@ pub struct Editor {
     /// The normal ↓ locks for the shape tools (world): the face's under the cursor.
     face_lock: Option<DVec3>,
     shift: bool,
+    /// Shift held by a pilot (the control protocol's `shift` input): held whatever the app tells.
+    pilot_shift: bool,
     /// The copy modifier held (Option on macOS, Ctrl elsewhere).
     copy: bool,
     /// The other modifier held (Command on macOS, Alt elsewhere).
@@ -480,6 +482,7 @@ impl Editor {
             axis_lock: None,
             face_lock: None,
             shift: false,
+            pilot_shift: false,
             copy: false,
             alt: false,
             shift_lock: None,
@@ -1357,6 +1360,7 @@ impl Editor {
     /// Shift pressed or released (the app tells every frame): pressed on a linear inference,
     /// it holds that line until released.
     pub fn set_shift(&mut self, down: bool) {
+        let down = down || self.pilot_shift;
         if down == self.shift {
             return;
         }
@@ -1373,6 +1377,13 @@ impl Editor {
             None
         };
         self.rehover();
+    }
+
+    /// Shift held down or let go by a pilot (docs/control-protocol.md#tool-input-and-the-view):
+    /// held until let go, whatever the app tells every frame.
+    pub fn hold_shift(&mut self, down: bool) {
+        self.pilot_shift = down;
+        self.set_shift(down);
     }
 
     /// The copy modifier pressed or released (the app tells every frame): the tool follows the
