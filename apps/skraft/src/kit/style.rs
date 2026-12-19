@@ -132,6 +132,10 @@ pub fn app_window<'a>(
     // Opening: not shown at the pass before this one, or closed at it.
     let pass = ctx.cumulative_pass_nr();
     let opening = shown_again(ctx, id);
+    // Shown for the first time: egui lays it out where it is not yet (its handles not kept).
+    if *open && egui::AreaState::load(ctx, id).is_none() {
+        crate::kit::handles::unsettled();
+    }
     // Esc closed it at this pass: as its ✕ would.
     if ctx.data_mut(|d| d.remove_temp::<bool>(escaped(id))).is_some() {
         *open = false;
