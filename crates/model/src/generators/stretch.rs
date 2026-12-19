@@ -1,6 +1,7 @@
 //! A stretch reaching parts made stretches their sources (docs/model/generators.md#the-parts-made).
 
 use super::*;
+use crate::FastSet;
 use crate::stretch::{StretchPlan, anchor_move, change_numbers, relative};
 
 /// A generator's source a stretch reaches through the parts it made (docs/decisions/0078-generators-parts-made-from-a-source.md):
@@ -212,6 +213,7 @@ impl Document {
         let generators: BTreeSet<Id> = images.iter().map(|i| i.generator).collect();
         for generator in generators {
             let mine: Vec<&MadeImage> = images.iter().filter(|i| i.generator == generator).collect();
+            let reached: FastSet<(Id, Id)> = mine.iter().flat_map(|i| &i.members).filter_map(|path| self.held_at(context, path)).collect();
             let source = self.generator(generator).ok_or(Error::NotFound(generator))?.source.clone();
             // Its changes, each with the images taking it: keyed as a component's, by what the
             // stretch does to the source's pieces up to a move (docs/model/twins.md); the
@@ -267,6 +269,7 @@ impl Document {
             }
             if let Some(k) = in_place {
                 self.on_source(generator, |d, id| d.stretch_part(id, &changes[k].stretch, solver))?;
+                self.shift_unreached(generator, &reached, changes[k].anchor)?;
             }
             // Each image's parts moved as far as its source's anchor, and past it when it took
             // a change made for another.
@@ -279,6 +282,40 @@ impl Document {
                         }
                     }
                 }
+            }
+        }
+        Ok(())
+    }
+
+    /// The module holding the occurrence `path` leads to from the module `context` leads into,
+    /// and that occurrence.
+    fn held_at(&self, context: &[Id], path: &[Id]) -> Option<(Id, Id)> {
+        let (&occurrence, inner) = path.split_last()?;
+        let at: Vec<Id> = context.iter().chain(inner).copied().collect();
+        Some((self.context_of(&at).ok()?, occurrence))
+    }
+
+    /// Moves the parts `generator` made the stretch does not reach (not in `reached`, by their
+    /// modules and occurrences) by its source's anchor move `by`, in their own axes: they show
+    /// its source's change in place as the parts reached do, as a component's occurrences the
+    /// walk does not reach (`move_unreached`, docs/tools/stretch.md#anchors).
+    fn shift_unreached(&mut self, generator: Id, reached: &FastSet<(Id, Id)>, by: DVec3) -> Result<()> {
+        if by.length() <= 1e-12 {
+            return Ok(());
+        }
+        let moves: Vec<(Id, Id, DVec3)> = self
+            .components
+            .values()
+            .filter_map(|c| Some((c.id, c.as_module()?)))
+            .flat_map(|(module, a)| a.occurrences().iter().map(move |o| (module, o)))
+            .filter(|(module, o)| {
+                !reached.contains(&(*module, o.id)) && self.standing_for(o.component).is_some_and(|(g, _)| g.id == generator)
+            })
+            .map(|(module, o)| (module, o.id, o.transform.transform_vector3(self.source_in_part(o).transform_vector3(by))))
+            .collect();
+        for (module, occurrence, v) in moves {
+            if let Some(o) = self.module_mut(module)?.occurrence_mut(occurrence) {
+                o.transform = DAffine3::from_translation(v) * o.transform;
             }
         }
         Ok(())
