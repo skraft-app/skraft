@@ -108,7 +108,8 @@ its preview has come — otherwise the next tool chosen applies it then, while i
 find the editor busy. On a sheet, it waits for its views' lines and pictures as well.
 Each input of a `tool.input` call is given once the editor is idle — what the one before it made
 computed, meshed, previewed —, as a user waits to see it before going on
-(`skraft_control::editor::ToolInputRun`): in the window, a call waiting is taken up again at the
+(`skraft_control::editor::ToolInputRun`); its answer says each input's `status` the first time
+only (a call drawing four legs says each step once). In the window, a call waiting is taken up again at the
 frame the editor is idle, as an `app.wait`; 2 minutes in all at most (`TOOL_INPUT_WAIT`), then
 refused naming the input waited for, those after it not given. A headless session's kernel runs
 inline: nothing to wait for. **Why:** in the window the kernel computes in the background; an

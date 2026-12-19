@@ -822,7 +822,15 @@ impl ToolInputRun {
 
     fn give(&mut self, e: &mut Editor) -> Result<(), Error> {
         let i = self.next;
-        let done = tool_input_one(e, &self.params.inputs[i]).map_err(|err| Error::Failed(format!("input {i}: {}", err.message())))?;
+        let mut done = tool_input_one(e, &self.params.inputs[i]).map_err(|err| Error::Failed(format!("input {i}: {}", err.message())))?;
+        // A status said once per call: a call drawing four legs says each step once, not four
+        // times (the answer's own `status` is the last).
+        if let Some(status) = done.get("status").cloned()
+            && self.done.iter().any(|d| d.get("status") == Some(&status))
+            && let Some(o) = done.as_object_mut()
+        {
+            o.remove("status");
+        }
         self.done.push(done);
         self.next += 1;
         Ok(())
@@ -864,7 +872,10 @@ fn tool_input_one(e: &mut Editor, input: &Input) -> Result<Value, Error> {
             for t in inputs {
                 e.input(t);
             }
-            Ok(json!({ "px": px, "status": e.status() }))
+            Ok(match px {
+                Some(px) => json!({ "px": px, "status": e.status() }),
+                None => json!({ "status": e.status() }),
+            })
         }
     }
 }
