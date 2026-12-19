@@ -310,7 +310,7 @@ OCL's `STATE_STRETCH`:
   too, its edges no longer on it (a deviation from OCL, which draws none) —, the measure line
   dashed with its ends and its length — from the opposite face for the overall dimension, from the grip for the
   offset.
-- The cursor within 40 px of the start snaps back to it; else an inferred point that tells a
+- The cursor within 15 px of the start snaps back to it; else an inferred point that tells a
   place along the axis — a point, an edge across it, a face facing it, not the opposite face's
   plane, not the part itself — projected on it; else the closest point of the axis to the
   cursor's ray.

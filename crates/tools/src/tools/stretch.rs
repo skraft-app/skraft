@@ -87,7 +87,7 @@ const ARROW_PX: f64 = 10.0;
 /// How far the cutters stand out of the box (pixels).
 const INFLATE_PX: f64 = 50.0;
 /// How near the start point the cursor snaps back to it (pixels).
-const START_PX: f64 = 40.0;
+const START_PX: f64 = 15.0;
 /// What a compression leaves between the matter of two sections (mm), as OpenCutList does.
 const KEEP: f64 = 1.0;
 /// Shorter than this (mm), nothing.
