@@ -279,7 +279,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   but its tip still shown (a linked body's sign, which says why), `Framed` egui's frame (the entity info's; lit, a segment chosen's frame and its icon in the accent: the navigator's by name), `Veil` a veil of its ink when
   hovered or pressed (the title bar, the tabs; `show_at` for a strip laid out by hand), `Bar` the
   floating bars' (the view bar, the quick tools): it senses drags even when it cannot run, so it
-  is dimmed rather than disabled. `untabbed`: Tab passes it by (a list's « − » and « + », a
+  is dimmed rather than disabled; `size` makes it other than square (their ▾, the small
+  chevron, `icons::SMALL_CHEVRON`); its frame (`bar_frame`) is also the ribbon's buttons'. `untabbed`: Tab passes it by (a list's « − » and « + », a
   picture's badges). `natural` keeps an icon's own colours (the app's mark in the
   compact title bar); `inert`, a `Plain` one only tells, neither clicked, veiled nor dimmed (a
   size list's « ? »). `Mini { hot }`, a table row's mini-tool, OpenCutList's: no frame, its icon

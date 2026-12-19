@@ -2,7 +2,7 @@
 //! buttons at the centre of what was made, each starting a tool on it; the user pins the
 //! commands it shows, as the ribbon's.
 
-use egui::{Rect, Sense, StrokeKind, vec2};
+use egui::{Rect, vec2};
 use skraft_i18n::t;
 
 use crate::commands::{Action, CommandView};
@@ -96,13 +96,9 @@ const PIN_TEXTS: PinTexts =
 
 /// The ▾ button: every command the card can show, each with its pin.
 fn more(ui: &mut egui::Ui, pinned: &[&'static str], views: &[CommandView], actions: &mut Vec<Action>) {
-    let (rect, response) = ui.allocate_exact_size(vec2(MORE, BUTTON), Sense::click());
+    let response = IconButton::new(icons::CHEVRON_DOWN, BUTTON, icons::SMALL_CHEVRON).size(vec2(MORE, BUTTON)).look(Look::Bar).show(ui);
+    let rect = response.rect;
     crate::kit::handles::publish(|| "quick:more".into(), rect);
-    let visuals = ui.style().interact(&response);
-    if response.hovered() {
-        ui.painter().rect(rect, visuals.corner_radius, visuals.weak_bg_fill, visuals.bg_stroke, StrokeKind::Inside);
-    }
-    crate::window::ribbon::chevron(ui, rect.center(), ui.visuals().text_color());
     let response = response.tip(t!("quick_tools.choose"));
     let menu = PinMenu { id: egui::Id::unique("quick_tools_menu"), align: None, checks: false, texts: PIN_TEXTS };
     let items = || {

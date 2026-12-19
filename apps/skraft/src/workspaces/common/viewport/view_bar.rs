@@ -332,13 +332,9 @@ fn views_button(
 
 /// The ▾ button: every command the bar can show, each with its pin. True while it is open.
 fn more(ui: &mut egui::Ui, side: Dock, pinned: &[&'static str], views: &[CommandView], actions: &mut Vec<Action>) -> bool {
-    let (rect, response) = ui.allocate_exact_size(vec2(BUTTON, MORE), Sense::click());
+    let response = IconButton::new(icons::CHEVRON_DOWN, BUTTON, icons::SMALL_CHEVRON).size(vec2(BUTTON, MORE)).look(Look::Bar).show(ui);
+    let rect = response.rect;
     crate::kit::handles::publish(|| "view_bar:more".into(), rect);
-    let visuals = ui.style().interact(&response);
-    if response.hovered() {
-        ui.painter().rect(rect, visuals.corner_radius, visuals.weak_bg_fill, visuals.bg_stroke, StrokeKind::Inside);
-    }
-    crate::window::ribbon::chevron(ui, rect.center(), ui.visuals().text_color());
     let id = egui::Id::unique("view_bar_more_menu");
     let open = Popup::is_id_open(ui.ctx(), id);
     let response = if open { response } else { response.tip(t!("view_bar.choose")) };

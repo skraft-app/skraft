@@ -348,6 +348,8 @@ pub(crate) enum Look {
 pub(crate) struct IconButton {
     icon: egui::ImageSource<'static>,
     side: f32,
+    /// Not square: a [`Look::Bar`]'s ▾.
+    size: Option<egui::Vec2>,
     glyph: f32,
     look: Look,
     ink: Option<egui::Color32>,
@@ -362,7 +364,14 @@ pub(crate) struct IconButton {
 impl IconButton {
     pub(crate) fn new(icon: egui::ImageSource<'static>, side: f32, glyph: f32) -> Self {
         let (ink, natural, lit, enabled, inert, tab) = (None, false, false, true, false, true);
-        IconButton { icon, side, glyph, look: Look::Plain, ink, natural, lit, enabled, inert, tab }
+        IconButton { icon, side, size: None, glyph, look: Look::Plain, ink, natural, lit, enabled, inert, tab }
+    }
+
+    /// `size` rather than a square: a floating bar's ▾, narrower than its buttons (the
+    /// [`icons::CHEVRON_DOWN`] [`icons::SMALL_CHEVRON`] wide). A [`Look::Bar`] only.
+    pub(crate) fn size(mut self, size: egui::Vec2) -> Self {
+        self.size = Some(size);
+        self
     }
 
     /// Tab passes it by, going from a field to the next (a form's list's « − » and « + »,
@@ -515,12 +524,13 @@ impl IconButton {
     }
 
     fn bar(self, ui: &mut egui::Ui) -> egui::Response {
-        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), egui::Sense::click_and_drag());
+        let size = self.size.unwrap_or(egui::Vec2::splat(self.side));
+        let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
         let visuals = ui.style().interact(&response);
         if self.lit {
             ui.painter().rect_filled(rect, visuals.corner_radius, ui.visuals().selection.bg_fill);
         } else if self.enabled && response.hovered() {
-            ui.painter().rect(rect, visuals.corner_radius, visuals.weak_bg_fill, visuals.bg_stroke, egui::StrokeKind::Inside);
+            bar_frame(ui, rect, visuals);
         }
         let mut ink = self.ink.unwrap_or_else(|| if self.lit { ui.visuals().selection.stroke.color } else { ui.visuals().text_color() });
         if !self.enabled {
@@ -529,6 +539,12 @@ impl IconButton {
         egui::Image::new(self.icon).tint(ink).paint_at(ui, egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(self.glyph)));
         response
     }
+}
+
+/// A bar's button's frame in `rect`, in its state's `visuals` (hovered, or chosen): a
+/// [`Look::Bar`]'s, the ribbon's buttons laid out by hand.
+pub(crate) fn bar_frame(ui: &egui::Ui, rect: egui::Rect, visuals: &egui::style::WidgetVisuals) {
+    ui.painter().rect(rect, visuals.corner_radius, visuals.weak_bg_fill, visuals.bg_stroke, egui::StrokeKind::Inside);
 }
 
 /// The height of the option bar's buttons; an icon's button is a square of it.
