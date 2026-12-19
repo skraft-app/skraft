@@ -163,14 +163,15 @@ impl Paneling {
     }
 
     /// What two panelings of one part must share to be twins (docs/model/twins.md): all of it,
-    /// in the part's names.
+    /// in the part's names, its thickness to a millionth of a millimetre.
     fn twin_key(&self) -> Vec<i64> {
-        let text = serde_json::to_string(self).unwrap_or_default();
+        let rest = Paneling { thickness: 0.0, ..self.clone() };
+        let text = serde_json::to_string(&rest).unwrap_or_default();
         let mut h: u64 = 0xcbf2_9ce4_8422_2325;
         for b in text.bytes() {
             h = (h ^ b as u64).wrapping_mul(0x0000_0100_0000_01b3);
         }
-        vec![h as i64]
+        vec![crate::twins::micro(self.thickness), h as i64]
     }
 
     /// The kernel's task for the panel of `key`, equal maybe to one of `candidates`.
