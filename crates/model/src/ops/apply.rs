@@ -495,7 +495,7 @@ impl Document {
             Operation::RenameOccurrence { context, occurrence, name } => {
                 self.occurrences_of(*context, &[*occurrence])?;
                 if let Some(o) = self.module_mut(*context)?.occurrence_mut(*occurrence) {
-                    o.name = name.clone();
+                    o.name = name.trim().to_owned();
                 }
                 Ok(Outcome::default())
             }
@@ -504,11 +504,11 @@ impl Document {
                     return Err(Error::Invalid(Refusal::RootRenamed));
                 }
                 self.component(*component)?;
-                if self.components().any(|c| c.id != *component && c.name == *name) {
-                    return Err(Error::Invalid(Refusal::NameTaken));
+                if let Some(why) = self.component_name_refusal(*component, name) {
+                    return Err(Error::Invalid(why));
                 }
                 let c = self.component_mut(*component)?;
-                c.name = name.clone();
+                c.name = name.trim().to_owned();
                 c.named = true;
                 Ok(Outcome::default())
             }

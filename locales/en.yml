@@ -1524,7 +1524,6 @@ naming:
   title_body: "Body Name"
   ok: "OK"
   cancel: "Cancel"
-  empty: "the name is empty"
   gone: "it no longer exists"
 
 generator:
@@ -2537,6 +2536,7 @@ error:
     root_renamed: "the model cannot be renamed"
     root_source: "the model has no source: its parts have one"
     name_taken: "another part or module has this name"
+    name_empty: "the name is empty"
     empty_module: "nothing to put in the module"
     not_ungrouped: "only a module or a composition can be ungrouped"
     root_placed: "the model cannot be placed"

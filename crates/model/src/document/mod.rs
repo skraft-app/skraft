@@ -16,7 +16,7 @@ use skraft_i18n::t;
 use crate::settings::Settings;
 use skraft_kernel::Solid;
 
-use crate::{Error, Result};
+use crate::{Error, Refusal, Result};
 
 mod body;
 mod component;
@@ -189,6 +189,17 @@ impl Document {
     /// Every component but the root, in id order.
     pub fn components(&self) -> impl Iterator<Item = &Component> {
         self.components.values().map(|c| &**c).filter(|c| c.id != self.root)
+    }
+
+    /// Why `name` cannot name the component `id`: empty once trimmed, or another component's
+    /// (docs/model/bodies.md#automatic-names). `None` when it can, its own name too: the rule
+    /// `Operation::RenameComponent` applies, and the naming dialog checks as it is typed.
+    pub fn component_name_refusal(&self, id: Id, name: &str) -> Option<Refusal> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Some(Refusal::NameEmpty);
+        }
+        self.components().any(|c| c.id != id && c.name == name).then_some(Refusal::NameTaken)
     }
 
     pub(crate) fn fresh_id(&mut self) -> Id {

@@ -114,6 +114,8 @@ pub enum Refusal {
     RootSource,
     /// Another part or module has that name.
     NameTaken,
+    /// A name is empty: a part's or a module's never is.
+    NameEmpty,
     /// Nothing to put in the module.
     EmptyModule,
     /// Only a module or a composition is ungrouped.
@@ -330,6 +332,7 @@ impl std::fmt::Display for Refusal {
             Refusal::RootRenamed => t!("error.model.root_renamed"),
             Refusal::RootSource => t!("error.model.root_source"),
             Refusal::NameTaken => t!("error.model.name_taken"),
+            Refusal::NameEmpty => t!("error.model.name_empty"),
             Refusal::EmptyModule => t!("error.model.empty_module"),
             Refusal::NotUngrouped => t!("error.model.not_ungrouped"),
             Refusal::RootPlaced => t!("error.model.root_placed"),
