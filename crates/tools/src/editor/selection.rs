@@ -69,24 +69,28 @@ impl Editor {
     }
 
     pub fn select_all(&mut self) {
-        let guides = self.shown_guides();
-        if self.open_part.is_some() {
-            self.selection =
-                self.scene.recipe().filter(|_| self.showing_machinings()).map(|r| r.bodies().map(|t| t.body).collect()).unwrap_or_default();
-            self.selection.extend(guides);
-            return;
+        if self.open_part.is_none() {
+            self.deep.clear();
+            self.deep_guides.clear();
         }
-        let ctx = self.context_definition();
-        // Not those hidden, unless the hidden are shown.
-        let show_hidden = self.document().settings().display.show_hidden;
-        self.deep.clear();
-        self.deep_guides.clear();
-        self.selection = self
-            .document()
-            .module(ctx)
-            .map(|a| a.occurrences().iter().filter(|o| show_hidden || !o.hidden).map(|o| o.id).collect())
-            .unwrap_or_default();
-        self.selection.extend(guides);
+        self.selection = self.selectable_here();
+    }
+
+    /// What can be selected at the level open (Select all's, the control's `context.select`):
+    /// the bodies of the part open while its machinings are shown, else the occurrences of the
+    /// module edited — not those hidden, unless the hidden are shown —; its guides shown.
+    pub fn selectable_here(&self) -> Vec<Id> {
+        let mut ids: Vec<Id> = if self.open_part.is_some() {
+            self.scene.recipe().filter(|_| self.showing_machinings()).map(|r| r.bodies().map(|t| t.body).collect()).unwrap_or_default()
+        } else {
+            let show_hidden = self.document().settings().display.show_hidden;
+            self.document()
+                .module(self.context_definition())
+                .map(|a| a.occurrences().iter().filter(|o| show_hidden || !o.hidden).map(|o| o.id).collect())
+                .unwrap_or_default()
+        };
+        ids.extend(self.shown_guides());
+        ids
     }
 
     /// The component guides are drawn in now (docs/tools/tape-measure.md): the open part's, else the
