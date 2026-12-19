@@ -268,7 +268,7 @@ pub(super) fn picks_needed(tool: SheetTool) -> usize {
 /// its box on screen.
 pub(super) fn draw_dim(painter: &egui::Painter, pv: &Paperview, s: &skraft_model::drawing::dims::DimShape) -> egui::Rect {
     let color = if s.orphan { PAPER_ERROR } else { egui::Color32::from_gray(25) };
-    let stroke = egui::Stroke::new((0.18 * pv.zoom).max(1.0) as f32, color);
+    let stroke = egui::Stroke::new((super::DIM_MM * pv.zoom).max(1.0) as f32, color);
     for [a, b] in &s.lines {
         painter.line_segment([pv.to_screen(*a), pv.to_screen(*b)], stroke);
     }

@@ -65,13 +65,6 @@ pub struct PictureLines {
     pub dash: [f32; 2],
 }
 
-/// Line widths on paper (millimetres): visible, hidden; the hidden lines' dash and gap.
-const LINE_MM: f64 = 0.35;
-
-const HIDDEN_MM: f64 = 0.18;
-
-const DASH_MM: [f64; 2] = [2.0, 1.0];
-
 /// The widest the lines get on screen (points): visible, hidden. Zoomed in past their width on
 /// paper, they stay this fine, for what is aimed at to show (the PDF keeps the paper's).
 const LINE_PT: f64 = 1.5;

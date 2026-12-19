@@ -286,7 +286,7 @@ pub(super) fn draw_elements(
     let ppp = painter.ctx().pixels_per_point();
     let paper_ink = egui::Color32::from_gray(30);
     let frame_ink = level.accent;
-    let thin = egui::Stroke::new((0.25 * pv.zoom).max(1.0) as f32, paper_ink);
+    let thin = egui::Stroke::new((super::THIN_MM * pv.zoom).max(1.0) as f32, paper_ink);
     let accent = egui::Stroke::new(2.0, frame_ink);
     let ink = Ink { painter, e, d, level, ready, fields, paper_ink, frame_ink, thin, accent, ppp };
     let mut pictures = Pictures { lines, views, wanted, asked };
