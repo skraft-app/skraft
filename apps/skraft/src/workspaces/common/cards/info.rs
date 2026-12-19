@@ -209,49 +209,15 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
             let Ok(c) = doc.component(o.component) else { return };
             let field = info_field_width(ui);
             info_grid(ui).show(ui, |ui| {
-                ui.label(t!("panel.entity_info.type"));
-                ui.label(if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_module") });
-                ui.end_row();
-                field_label(ui, t!("panel.entity_info.name"));
-                if let Some(name) = text_field(ui, (c.id, 1), &c.name, field) {
-                    actions.push(Action::Apply(Operation::RenameComponent { component: c.id, name }));
-                }
-                ui.end_row();
-                source_row(ui, c, field, actions);
-                if let ComponentKind::Part(p) = &c.kind {
-                    // What the part is made of and what it looks like: every copy of it shows
-                    // them (docs/render/look.md#palette-and-materials).
-                    let targets = || vec![EntityPath::new(editor.context().to_vec(), o.id)];
-                    field_label(ui, t!("panel.entity_info.material"));
-                    let on_part = |m: &skraft_model::Material| m.family() == Family::Material;
-                    if let Some(m) =
-                        material_choice(ui, doc, ("part_material", c.id), p.material, field, on_part, t!("panel.materials.none_material"))
-                    {
-                        let op = Operation::PaintParts { targets: targets(), layer: Family::Material, material: m, scope: Scope::All };
-                        actions.push(Action::Apply(op));
-                    }
-                    ui.end_row();
-                    field_label(ui, t!("panel.entity_info.finish"));
-                    let seen = |m: &skraft_model::Material| m.family() == Family::Finish;
-                    if let Some(m) = material_choice(ui, doc, ("part_finish", c.id), p.finish, field, seen, t!("panel.materials.none")) {
-                        let op = Operation::PaintParts { targets: targets(), layer: Family::Finish, material: m, scope: Scope::All };
-                        actions.push(Action::Apply(op));
-                    }
-                    ui.end_row();
-                    // In the part's own axes: length, width, thickness as the part lies; the
-                    // final shape's exact box, once the kernel has given it (docs/model/bodies.md). None for a
-                    // part in several pieces, or empty: an error to correct.
-                    if let Some(error) = pieces_error(p.pieces()) {
-                        ui.label(t!("panel.entity_info.dimensions"));
-                        let text = egui::RichText::new(error).color(ui.visuals().error_fg_color);
-                        cut_label(ui, text, field);
-                        ui.end_row();
-                    } else if let Some((lo, hi)) = editor.scene().bounds_of(p.shape()) {
-                        ui.label(t!("panel.entity_info.dimensions"));
-                        cut_label(ui, dims(lo, hi, units), field);
-                        ui.end_row();
-                    }
-                }
+                // Painted on this occurrence's part, every copy of it showing it
+                // (docs/render/look.md#palette-and-materials).
+                let paint = |layer, material| Operation::PaintParts {
+                    targets: vec![EntityPath::new(editor.context().to_vec(), o.id)],
+                    layer,
+                    material,
+                    scope: Scope::All,
+                };
+                component_rows(ui, editor, c, field, paint, actions);
             });
             edit_button(ui, c.id, actions);
             // The definition's rows above, the occurrence's own below.
@@ -320,6 +286,54 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
     }
 }
 
+/// A part's or a module's rows, in an entity info's grid: its nature, its name, its source, a
+/// part's material, finish and dimensions; `paint` is the operation a material picked applies
+/// (on an occurrence's part, on a library's).
+fn component_rows(
+    ui: &mut egui::Ui,
+    editor: &Editor,
+    c: &skraft_model::Component,
+    field: f32,
+    paint: impl Fn(Family, Option<Id>) -> Operation,
+    actions: &mut Vec<Action>,
+) {
+    let doc = editor.document();
+    ui.label(t!("panel.entity_info.type"));
+    ui.label(if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_module") });
+    ui.end_row();
+    field_label(ui, t!("panel.entity_info.name"));
+    if let Some(name) = text_field(ui, (c.id, 1), &c.name, field) {
+        actions.push(Action::Apply(Operation::RenameComponent { component: c.id, name }));
+    }
+    ui.end_row();
+    source_row(ui, c, field, actions);
+    let ComponentKind::Part(p) = &c.kind else { return };
+    field_label(ui, t!("panel.entity_info.material"));
+    let on_part = |m: &skraft_model::Material| m.family() == Family::Material;
+    if let Some(m) = material_choice(ui, doc, ("part_material", c.id), p.material, field, on_part, t!("panel.materials.none_material")) {
+        actions.push(Action::Apply(paint(Family::Material, m)));
+    }
+    ui.end_row();
+    field_label(ui, t!("panel.entity_info.finish"));
+    let seen = |m: &skraft_model::Material| m.family() == Family::Finish;
+    if let Some(m) = material_choice(ui, doc, ("part_finish", c.id), p.finish, field, seen, t!("panel.materials.none")) {
+        actions.push(Action::Apply(paint(Family::Finish, m)));
+    }
+    ui.end_row();
+    // In the part's own axes: length, width, thickness as the part lies; the final shape's exact
+    // box, once the kernel has given it (docs/model/bodies.md). None for a part in several
+    // pieces, or empty: an error to correct.
+    if let Some(error) = pieces_error(p.pieces()) {
+        ui.label(t!("panel.entity_info.dimensions"));
+        cut_label(ui, egui::RichText::new(error).color(ui.visuals().error_fg_color), field);
+        ui.end_row();
+    } else if let Some((lo, hi)) = editor.scene().bounds_of(p.shape()) {
+        ui.label(t!("panel.entity_info.dimensions"));
+        cut_label(ui, dims(lo, hi, &doc.settings().units), field);
+        ui.end_row();
+    }
+}
+
 /// Where a part or a module comes from, chosen: what the parts list counts of it
 /// (docs/ui/parts-list.md#rows).
 fn source_row(ui: &mut egui::Ui, c: &skraft_model::Component, width: f32, actions: &mut Vec<Action>) {
@@ -347,7 +361,6 @@ fn source_row(ui: &mut egui::Ui, c: &skraft_model::Component, width: f32, action
 fn component_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions: &mut Vec<Action>) {
     let doc = editor.document();
     let Ok(c) = doc.component(id) else { return };
-    let units = &doc.settings().units;
     let field = info_field_width(ui);
     // Its materials and finishes, the part's and its faces'; in the order of the document's.
     let mut used: FastSet<Id> = FastSet::default();
@@ -356,42 +369,9 @@ fn component_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions: &mut Vec<
     }
     let materials: Vec<&str> = doc.materials().filter(|(m, _)| used.contains(m)).map(|(_, m)| m.name.as_str()).collect();
     info_grid(ui).show(ui, |ui| {
-        ui.label(t!("panel.entity_info.type"));
-        ui.label(if c.is_part() { t!("panel.entity_info.type_part") } else { t!("panel.entity_info.type_module") });
-        ui.end_row();
-        field_label(ui, t!("panel.entity_info.name"));
-        if let Some(name) = text_field(ui, (c.id, 1), &c.name, field) {
-            actions.push(Action::Apply(Operation::RenameComponent { component: c.id, name }));
-        }
-        ui.end_row();
-        source_row(ui, c, field, actions);
-        if let ComponentKind::Part(p) = &c.kind {
-            // The part's own, placed or not: every occurrence of it shows them.
-            field_label(ui, t!("panel.entity_info.material"));
-            let on_part = |m: &skraft_model::Material| m.family() == Family::Material;
-            if let Some(m) =
-                material_choice(ui, doc, ("part_material", c.id), p.material, field, on_part, t!("panel.materials.none_material"))
-            {
-                actions.push(Action::Apply(Operation::PaintPart { part: c.id, layer: Family::Material, material: m }));
-            }
-            ui.end_row();
-            field_label(ui, t!("panel.entity_info.finish"));
-            let seen = |m: &skraft_model::Material| m.family() == Family::Finish;
-            let none = t!("panel.materials.none");
-            if let Some(m) = material_choice(ui, doc, ("part_finish", c.id), p.finish, field, seen, none) {
-                actions.push(Action::Apply(Operation::PaintPart { part: c.id, layer: Family::Finish, material: m }));
-            }
-            ui.end_row();
-            if let Some(error) = pieces_error(p.pieces()) {
-                ui.label(t!("panel.entity_info.dimensions"));
-                cut_label(ui, egui::RichText::new(error).color(ui.visuals().error_fg_color), field);
-                ui.end_row();
-            } else if let Some((lo, hi)) = editor.scene().bounds_of(p.shape()) {
-                ui.label(t!("panel.entity_info.dimensions"));
-                cut_label(ui, dims(lo, hi, units), field);
-                ui.end_row();
-            }
-        }
+        // The part's own, placed or not: every occurrence of it shows them.
+        let paint = |layer, material| Operation::PaintPart { part: c.id, layer, material };
+        component_rows(ui, editor, c, field, paint, actions);
         if !materials.is_empty() {
             ui.label(t!("panel.entity_info.materials"));
             cut_label(ui, materials.join(", "), field);
