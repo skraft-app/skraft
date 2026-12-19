@@ -96,7 +96,7 @@ impl SkraftApp {
             "view.show_all" => e.has_hidden(),
             // The 3D selection; a sheet has its own (docs/ui/navigation-styles.md#zoom-selection).
             "view.zoom_selection" => d.workspace.stage != Stage::Sheet && e.anything_selected(),
-            "edit.delete_guides" => e.document().component(e.guide_component()).is_ok_and(|c| !c.guides.is_empty()),
+            "edit.delete_guides" => e.has_guides_under(),
             "components.purge" => e.can_purge_unused(),
             "debug.crash_kernel" | "debug.crash_app" | "debug.kit_gallery" => self.debug_menu,
             "view.next_tab" | "view.previous_tab" => self.docs.len() > 1,

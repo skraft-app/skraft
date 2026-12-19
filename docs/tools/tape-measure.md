@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/measure.rs, crates/model/src/document/component.rs, crates/tools/src/guides.rs, crates/tools/src/draw.rs, crates/tools/src/scene.rs, crates/tools/src/infer/curves.rs, crates/tools/src/tools/mod.rs, crates/tools/src/tools/select.rs]
+code: [crates/tools/src/tools/measure.rs, crates/model/src/document/component.rs, crates/model/src/document/placed.rs, crates/tools/src/guides.rs, crates/tools/src/draw.rs, crates/tools/src/scene.rs, crates/tools/src/infer/curves.rs, crates/tools/src/tools/mod.rs, crates/tools/src/tools/select.rs]
 ---
 
 # Tape measure and guides
@@ -23,6 +23,14 @@ occurrences, with no kernel.
   for it. A guide drawn with no part open belongs to the module and does not follow a part
   moved later. Copying a component (separate part) copies its guides; ungrouping a module
   hands its guides to the context, placed as it was.
+- **Edit › Delete guides** (« Supprimer les guides ») erases those of the active context and
+  of everything under it, at any depth, shown or not (`Cx::guides_under`, from
+  `Document::placed_guides_under`), each once, in one step (`Cx::erase_guides`): as SketchUp
+  does, the scope of picking aside; a shared module's or part's go from all its occurrences,
+  none made separate for it. Greyed when there are none (`Document::has_guides_under`: each
+  definition once, stopping at the first guide, as the ribbon asks each frame). **Why:** the
+  guides under the context are drawn in full (below); erasing only the context's own left drawn
+  guides behind (issue #57).
 - **Ids**: from the document's counter, unique within their component, never equal to an
   occurrence's (module) or a machining's (part) of the same component: the selection holds
   them with those, and `Delete`, `Transform`, `Duplicate` take them.
@@ -47,11 +55,11 @@ occurrences, with no kernel.
 - An infinite line is never inside a selection rectangle: only a crossing one takes it. A point
   is inside one or not.
 - The axes are drawn the same way, across the view (their negative halves faded).
-- Those of the active context in the theme's `guide`, the others (outside it, or in another
-  occurrence of the open part) faded as their parts are (`ThemeColor::FadedGuide`, blended).
-  Under the « Parts » selection scope, those at any depth under the active context are within
-  reach of a click: half faded (`ThemeColor::HalfFadedGuide`, half the fade;
-  [Selection](selection.md#selection-scope)).
+- Those of the active context and of everything under it, at any depth, in the theme's
+  `guide` (`SceneGuide::is_under`), the others (above or beside it, or in another occurrence of
+  the open part) faded as their parts are (`ThemeColor::FadedGuide`, blended), as SketchUp
+  draws them. A click takes those under the context only under the « Parts » selection scope
+  ([Selection](selection.md#selection-scope)).
 - The selected guides in the selection's colour, those hovered (or in the marquee) in the
   hover's; while moving, the selected ones are drawn where they go, and where they were only
   when copying.

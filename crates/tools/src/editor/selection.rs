@@ -436,19 +436,31 @@ impl Editor {
         any
     }
 
-    /// Erases every guide of the active context (Edit › Delete guides), shown or not.
+    /// Erases every guide of the active context and under it, shown or not (Edit › Delete
+    /// guides, docs/tools/tape-measure.md#guides-in-the-document), in one step.
     pub fn delete_guides(&mut self) {
         if self.busy() {
             return;
         }
-        let guides: Vec<Id> =
-            self.document().component(self.guide_component()).map(|c| c.guides.iter().map(|g| g.id).collect()).unwrap_or_default();
+        let (guides, op, here) = {
+            let cx = self.cx();
+            let guides = cx.guides_under();
+            let op = cx.erase_guides(&guides);
+            (guides, op, cx.guide_path())
+        };
         if guides.is_empty() {
             self.notify(super::NoticeKind::Error, t!("status.no_guides"), None);
             return;
         }
-        self.selection.retain(|id| !guides.contains(id));
-        self.erase(guides);
+        let own: Vec<Id> = guides.iter().filter(|g| g.occurrences == here).map(|g| g.guide).collect();
+        self.selection.retain(|id| !own.contains(id));
+        let _ = self.start(op, After::Nothing, false);
+    }
+
+    /// Are there guides in the active context or under it (« Supprimer les guides » greyed
+    /// without)?
+    pub fn has_guides_under(&self) -> bool {
+        self.document().has_guides_under(&self.cx().guide_path())
     }
 
     /// Puts the selection in a new module; in an open part, groups its bodies selected.

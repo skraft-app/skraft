@@ -3261,13 +3261,13 @@ fn a_guide_drawn_in_an_open_part_is_the_part_s() {
     assert!((origin.x - 325.0).abs() < 1e-3 && (origin.z - 50.0).abs() < 1e-3, "{origin}");
     let v = e.view();
     assert!(!guides_in(&v, ThemeColor::Guide).is_empty() && guides_in(&v, ThemeColor::FadedGuide).is_empty());
-    // Closed, the part's guide is outside the context: faded.
+    // Closed, the part's guide is under the context: still drawn in full.
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     e.set_tool(ToolKind::Select);
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     assert_eq!(e.open_part(), None);
     let v = e.view();
-    assert!(guides_in(&v, ThemeColor::Guide).is_empty() && !guides_in(&v, ThemeColor::FadedGuide).is_empty());
+    assert!(!guides_in(&v, ThemeColor::Guide).is_empty() && guides_in(&v, ThemeColor::FadedGuide).is_empty());
 }
 
 fn hover(e: &mut Editor, p: DVec3) {
@@ -8060,6 +8060,46 @@ fn drawers_editor() -> (Editor, [Id; 5]) {
     (e, [a, b, c, g, g2])
 }
 
+#[test]
+fn delete_guides_takes_the_context_and_what_is_under_it() {
+    use skraft_model::GuideShape;
+    let (mut e, [a, _, _, g, g2]) = drawers_editor();
+    let root = e.document().root();
+    let line = |y: f64| GuideShape::Line { origin: DVec3::new(0.0, y, 0.0), dir: DVec3::X };
+    let add = |e: &mut Editor, component: Id, shape| e.apply(Operation::AddGuide { component, shape }).unwrap().unwrap();
+    let module = e.document().resolve(&EntityPath::root(g)).unwrap().component;
+    let part = e.document().resolve(&EntityPath::new(vec![g], a)).unwrap().component;
+    add(&mut e, root, line(-300.0));
+    add(&mut e, module, line(-100.0));
+    add(&mut e, part, line(80.0));
+    let count = |e: &Editor| [root, module, part].map(|c| e.document().component(c).unwrap().guides.len());
+    let faded = |e: &Editor| guides_in(&e.view(), ThemeColor::FadedGuide).len();
+
+    // At the top: all of them, the shared module's and part's once, in one step, none of them
+    // made separate.
+    assert!(e.has_guides_under());
+    e.delete_guides();
+    assert_eq!(count(&e), [0, 0, 0]);
+    assert_eq!(e.document().resolve(&EntityPath::root(g2)).unwrap().component, module);
+    assert!(!e.has_guides_under());
+    e.undo();
+    assert_eq!(count(&e), [1, 1, 1]);
+
+    // In the module: its own and its part's; the model's and the other copy's faded.
+    e.enter(g);
+    assert_eq!(faded(&e), 3, "the model's, the copy's module and part guides");
+    e.delete_guides();
+    assert_eq!(count(&e), [1, 0, 0]);
+    e.undo();
+
+    // In the part open: its own only, the rest faded.
+    e.enter(a);
+    assert_eq!(e.open_part(), Some(a));
+    assert_eq!(faded(&e), 4);
+    e.delete_guides();
+    assert_eq!(count(&e), [1, 1, 0]);
+}
+
 /// What the part `path` leads to shows: its finish, else its material.
 fn part_material(e: &Editor, path: &EntityPath) -> Option<Id> {
     e.document().resolve_part(path).ok().and_then(|(_, p, _)| p.shown().top())
@@ -8132,10 +8172,12 @@ fn guides_are_selected_with_parts_at_any_depth() {
         e.input(ToolInput::Click { px: px(e, p), mods: shift });
     };
 
-    // Under « Context », the deeper guides are faded; under « Parts », half faded.
-    assert!(guides_in(&e.view(), ThemeColor::HalfFadedGuide).is_empty());
+    // The deeper guides drawn in full whatever the scope: the model's, the module's and the
+    // part's, in both copies.
+    assert_eq!(guides_in(&e.view(), ThemeColor::Guide).len(), 5);
     parts_scope(&mut e);
-    assert_eq!(guides_in(&e.view(), ThemeColor::HalfFadedGuide).len(), 4, "the module's and the part's, in both copies");
+    assert_eq!(guides_in(&e.view(), ThemeColor::Guide).len(), 5);
+    assert!(guides_in(&e.view(), ThemeColor::FadedGuide).is_empty());
 
     // A click near a guide takes it, at any depth, hovered first; Shift adds guides and parts.
     hover(&mut e, DVec3::new(100.0, 203.0, 0.0));

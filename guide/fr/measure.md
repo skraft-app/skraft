@@ -73,9 +73,13 @@ celui que le clic prendra (guide tangent, guide parallèle…), et Cmd passe au 
 
 ## Bon à savoir
 
+- Un guide appartient à ce qui est ouvert quand on le trace : le modèle, un module, ou une
+  pièce ouverte, dont il suit les déplacements. Ceux de ce qui est ouvert et de tout ce qu'il
+  contient s'affichent en plein ; les autres, au-dessus ou à côté, s'estompent.
 - Un guide se sélectionne, se déplace et s'efface comme une pièce. « Supprimer les guides »
-  (groupe « Mesurer ») les efface tous d'un coup, et « Guides », dans la barre de vue ou la
-  [« Palette de commandes »](palette.md), les masque sans les effacer.
+  (groupe « Mesurer ») efface d'un coup ceux de ce qui est ouvert et de tout ce qu'il contient,
+  et « Guides », dans la barre de vue ou la [« Palette de commandes »](palette.md), les masque
+  sans les effacer.
 - Le guide est mesuré à angle droit de son arête ; dans le vide, la souris se lit dans le plan
   horizontal du premier point.
 - « Pointer le côté où décaler le guide » : la valeur tapée ne dit pas de quel côté ; amener la

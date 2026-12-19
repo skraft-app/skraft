@@ -857,28 +857,26 @@ impl Editor {
         }
     }
 
-    /// The guides: the active context's (the open part's occurrence, else the context) —
-    /// selected, hovered or not —, and the others faded.
-    /// Under « Parts », those at any depth under the context too, half faded
-    /// (docs/tools/selection.md).
+    /// The guides: the active context's (the open part's occurrence, else the context) and
+    /// those under it in full — selected, hovered or not —, the others faded
+    /// (docs/tools/tape-measure.md#display). A click reaches those under the context only
+    /// under « Parts » (docs/tools/selection.md).
     fn draw_guides(&self, f: &ViewFrame<'_>, v: &mut View) {
         let preview = f.preview;
         let (selected, selecting, toggle) = (&f.drawing.set, f.selecting, f.toggle);
         let d = &mut Drawer::new(&self.camera, self.size, &f.doc.settings().units, &mut v.drawing);
         let active = &f.active;
-        let parts = self.picks_parts_now();
         let marquee_hits: skraft_model::FastSet<Id> = preview.marquee.iter().flat_map(|m| m.hits.iter().copied()).collect();
         let at = |g: &crate::scene::SceneGuide| skraft_model::GuidePath::new(g.path.clone(), g.id);
         let in_marquee = |g: &crate::scene::SceneGuide| preview.marquee.as_ref().is_some_and(|m| m.guides.contains(&at(g)));
         let guide = |c: ThemeColor| Pen::guide(Color::Theme(c));
         let faded = guide(ThemeColor::FadedGuide).blended();
         for g in self.scene.guides().iter().filter(|_| !preview.left_out.guides) {
-            let here = g.path == *active;
-            let reached = parts && g.path.starts_with(&self.context);
-            if !here && !reached {
+            if !g.is_under(active) {
                 d.pen(faded).guide(&g.shape);
                 continue;
             }
+            let here = g.path == *active;
             let was_selected = (here && selected.contains(&g.id)) || self.deep_guides.contains(&at(g));
             let taken = (here && marquee_hits.contains(&g.id)) || in_marquee(g);
             // A rectangle under way: the guides selected it would drop, no longer; those it adds, hovered.
@@ -891,7 +889,7 @@ impl Editor {
                 || preview.hover_guide.as_ref() == Some(&at(g))
                 || (taken && !(selecting.is_some() && toggle && was_selected));
             let erased = (here && f.erasing.contains(&g.id)) || preview.erasing_guides.contains(&at(g));
-            let rest = if here { guide(ThemeColor::Guide) } else { guide(ThemeColor::HalfFadedGuide).blended() };
+            let rest = guide(ThemeColor::Guide);
             if is_selected && let Some(t) = preview.ghost {
                 d.pen(guide(ThemeColor::Selected)).guide(&g.shape.transformed(&t));
                 if !f.hide_original {

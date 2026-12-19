@@ -1080,7 +1080,7 @@ impl Cx<'_> {
         if self.open_part.is_some() {
             return None;
         }
-        self.nearest_guide(px, |g| g.path.starts_with(self.context)).map(|g| GuidePath::new(g.path.clone(), g.id))
+        self.nearest_guide(px, |g| g.is_under(self.context)).map(|g| GuidePath::new(g.path.clone(), g.id))
     }
 
     /// The guide `keep` keeps near `px` (within [`GUIDE_PICK_PX`], not hidden by the model),
@@ -1215,6 +1215,27 @@ impl Cx<'_> {
     pub fn erase_deep(&self, paths: &[EntityPath], guides: &[GuidePath]) -> Operation {
         let Moved::Deep { groups, unique } = self.moved_deep(paths, guides) else { unreachable!() };
         Moved::at_each(&groups, unique, |_, entities| Operation::Delete { context: Id(0), entities })
+    }
+
+    /// Every guide of the active context and under it, shown or not, by its path from the
+    /// root, each once (a component reached through several occurrences: its first): what
+    /// « Supprimer les guides » erases (docs/tools/tape-measure.md#guides-in-the-document).
+    pub fn guides_under(&self) -> Vec<GuidePath> {
+        let mut seen = skraft_model::FastSet::default();
+        self.doc
+            .placed_guides_under(&self.guide_path())
+            .into_iter()
+            .filter(|g| seen.insert((g.component, g.guide.id)))
+            .map(|g| GuidePath::new(g.path, g.guide.id))
+            .collect()
+    }
+
+    /// The operation erasing the guides `guides` (from [`Self::guides_under`]) in their
+    /// components, in one step: a guide changes no geometry, so the scope is ignored and no
+    /// module or part is made separate for it.
+    pub fn erase_guides(&self, guides: &[GuidePath]) -> Operation {
+        let Moved::Deep { groups, .. } = self.moved_deep(&[], guides) else { unreachable!() };
+        Moved::at_each(&groups, false, |_, entities| Operation::Delete { context: Id(0), entities })
     }
 
     /// `op` of the occurrences selected in each parent module of the parts `paths`, applied
