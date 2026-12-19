@@ -947,6 +947,16 @@ mod tests {
         assert_eq!(hidden_dash(capped as f64), [9.0, 2.25]);
     }
 
+    /// The pattern runs on along a polyline: each segment starts where the one before left it, so
+    /// that a curve cut into short segments stays dashed.
+    #[test]
+    fn hidden_dashes_run_on_along_a_polyline() {
+        let poly = [DVec2::ZERO, DVec2::new(1.0, 0.0), DVec2::new(1.0, 2.0), DVec2::new(1.0, 10.0)];
+        // 2 points a unit, a period of 5 points: 0, then 2, then 2 + 4 = 6 → 1.
+        let phases: Vec<f32> = dash_phases(&poly, 2.0, [4.0, 1.0]).collect();
+        assert_eq!(phases, [0.0, 2.0, 1.0]);
+    }
+
     /// An A4 sheet holding a composition — a 40 × 20 rectangle left of its origin and a line — placed
     /// at 10 mm from the paper's bottom right corner.
     fn sheet_with_a_composition() -> (Editor, Id, Id) {
