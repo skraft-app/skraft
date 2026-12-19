@@ -14,6 +14,7 @@
 //! In Claude Code: `claude mcp add skraft -- <path>/skraft --mcp`.
 
 mod backend;
+mod docs;
 mod mcp;
 
 use std::io::{BufRead, Write};

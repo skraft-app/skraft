@@ -20,12 +20,15 @@ const INSTRUCTIONS: &str = "\
 Skraft: a simple direct-modelling 3D app on real solids (exact B-reps; parts with \
 OpenCutList-like cut list dimensions). Every tool is a method of its control protocol (docs/control-protocol.md \
 of the Skraft repository).
+- First, read the skill: `skill_read` with `{\"skill\": \"skraft-modeling\"}` — the way to model here, the checks, the traps.
 - Units: millimetres; world Z up. A part's `dims` are its length, width, thickness (along its red, green, blue axes).
 - Drive tools as a user does, with `tool_input`: a list of `inputs` at world points (`at`, taken \
 exactly; `snap: true` to snap as a cursor) — e.g. a cuboid: `{\"inputs\": [{\"tool\": \"cuboid\"}, \
 {\"click\": {\"at\": [0, 0, 0]}}, {\"click\": {\"at\": [600, 400, 0]}}, {\"vcb\": \"18\"}]}`: the \
 tool, the base's two corners, its height typed. Each input waits for the kernel to be done with \
 the one before: one call can make several parts.
+- `tool_list` gives every tool's id and its page in the user guide; `guide_read` reads that page \
+(the whole gesture, its keys, its options). `tool_state`'s `status` says the next step and what to type.
 - The kernel computes in the background in the app: after a change, `app_wait` with \
 `{\"idle\": true}` before reading geometry or picking what it made.
 - Read the model with `model_geometry` (summary; `brep`, `mesh` on demand), `model_document` \
@@ -114,6 +117,13 @@ impl<B: Backend> Server<B> {
     }
 
     fn tools(&self) -> Vec<Value> {
+        let mut tools = crate::docs::tools();
+        tools.extend(self.method_tools());
+        tools
+    }
+
+    /// The tools of the methods the backend serves.
+    fn method_tools(&self) -> Vec<Value> {
         self.methods()
             .into_iter()
             .map(|m| {
@@ -135,6 +145,12 @@ impl<B: Backend> Server<B> {
 
     fn call_tool(&mut self, params: &Value) -> Result<Value, (i64, String)> {
         let name = params.get("name").and_then(Value::as_str).ok_or((-32602, "tools/call: no `name`".to_owned()))?;
+        if let Some(read) = crate::docs::call(name, params.get("arguments").unwrap_or(&Value::Null)) {
+            return Ok(match read {
+                Ok(text) => json!({ "content": [{ "type": "text", "text": text }], "isError": false }),
+                Err(e) => json!({ "content": [{ "type": "text", "text": e }], "isError": true }),
+            });
+        }
         let Some(method) = self.methods().into_iter().find(|m| tool_name(m.name) == name) else {
             return Err((-32602, format!("unknown tool {name:?}")));
         };

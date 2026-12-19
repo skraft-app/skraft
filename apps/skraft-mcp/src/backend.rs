@@ -216,6 +216,25 @@ mod tests {
         assert!(matches!(b.call(&Call::new("app.screenshot", Value::Null)), Err(Error::Unavailable(_))));
     }
 
+    /// The skill's worked example (skills/skraft-modeling/SKILL.md) makes what it says.
+    #[test]
+    fn the_modelling_skill_s_example_builds_as_written() {
+        let skill = crate::docs::SKILLS.iter().find(|s| s.0 == "skraft-modeling" && s.1 == "SKILL.md").unwrap().2;
+        let example = skill.split("## Worked example").nth(1).expect("its worked example");
+        let block = example.split("```json").nth(1).and_then(|b| b.split("```").next()).expect("its call");
+        let mut b = Headless::new(None).unwrap();
+        json_of(&mut b, "tool.input", serde_json::from_str(block).unwrap());
+        let g = json_of(&mut b, "model.geometry", json!({ "volume": false }));
+        let bounds = |i: usize| -> [[f64; 3]; 2] {
+            let w = &g["parts"][i]["bounds"]["world"];
+            serde_json::from_value(json!([w["min"], w["max"]])).unwrap()
+        };
+        assert_eq!(g["total"], 5, "{g}");
+        assert_eq!(bounds(0), [[0.0, 0.0, 720.0], [1200.0, 800.0, 750.0]]);
+        assert_eq!(bounds(1), [[50.0, 50.0, 0.0], [110.0, 110.0, 720.0]]);
+        assert_eq!(bounds(4), [[1090.0, 690.0, 0.0], [1150.0, 750.0, 720.0]]);
+    }
+
     #[test]
     fn headless_opens_a_file() {
         let mut b = Headless::new(None).unwrap();

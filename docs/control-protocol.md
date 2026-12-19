@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/awake.rs, apps/skraft/src/app/remote.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/lib.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft/src/main.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh, .air/apps/skraft-instances.mjs]
+code: [skills/skraft-modeling/SKILL.md, apps/skraft-mcp/src/docs.rs, apps/skraft-mcp/build.rs, crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/awake.rs, apps/skraft/src/app/remote.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/lib.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft/src/main.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh, .air/apps/skraft-instances.mjs]
 ---
 
 # Control protocol
@@ -283,9 +283,12 @@ call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
   result is a text block, compact (indented, a part's bounds and axes took a line per number:
   three times the tokens), a PNG an image block (base64), a method's refusal a result with
   `isError` and its message (for the model to correct), an unknown tool a JSON-RPC error.
-  `initialize` gives instructions: units, `tool_input` at exact world
-  points (a cuboid as an example) waiting for the kernel between inputs, `app_wait` after a change, the reading tools, « Pilotage distant » to work in
+  `initialize` gives instructions: the skill to read first, units, `tool_input` at exact world
+  points (a cuboid as an example) waiting for the kernel between inputs, `tool_list` and
+  `guide_read`, `app_wait` after a change, the reading tools, « Pilotage distant » to work in
   the user's window, several apps; then which backend serves and the folder of relative paths.
+- **Its own tools**, which read no document ([Agent skills](#agent-skills)): `skill_read` and
+  `guide_read`, strict as the methods are.
 - **Paths** (`app.save`'s, a texture's, `ui.drop`'s) made absolute before the call: `~/…` in
   the home folder, a relative one in the folder the client started the server in when it is
   under the home folder (Claude Code's project), else in the user's Documents. **Why:** a
@@ -305,6 +308,33 @@ call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
   Claude Code: `claude mcp add skraft -- <that executable> --mcp`; from a checkout,
   `claude mcp add skraft -- <repository>/target/debug/skraft-mcp`. Connecting an agent, for the
   user: the guide's [Connecter un assistant d'IA](../guide/fr/ai-assistant.md).
+
+### Agent skills
+
+What an agent needs to model through the server beyond the methods' schemas, served by it, of
+its own version ([0091](decisions/0091-agents-learn-skraft-from-the-server.md)):
+
+- **The way and the traps**: the skills of `skills/` (the [Agent Skills](https://agentskills.io)
+  format: a `SKILL.md` with a name and a description, its references beside it), read with
+  `skill_read` (`skill`, `file`; without `skill`, the list). `skraft-modeling`: plan in numbers,
+  draw with the tools at exact points, check with `model_geometry`, the traps an agent met
+  (directions from the cursor, picks where the camera sees, option keys and not labels).
+- **A tool's whole gesture**: its page in the user guide, read with `guide_read` (`page`: a
+  page's name or a tool's id, `guide/tools.txt` mapping them; `language`, English by default,
+  the French reference when a translation lags), without its images nor its translation marks.
+  The guide is the tools' description already kept up to date with them
+  ([coverage](guide.md#coverage)): no second one written for agents.
+- **Built in** (`apps/skraft-mcp/build.rs`: every page of every language, every skill's files),
+  as `include_str!`: an installed app serves those of its version; ~0.5 MB in the desktop
+  binary, none in the web's (the MCP server is the desktop's).
+- **Kept true by tests**: the skill's worked example is played headless and its bounds checked
+  (`the_modelling_skill_s_example_builds_as_written`); every tool and tool id a skill names
+  exists (`the_skills_name_only_real_tools`); every tool's page is built in.
+- `skills/README.md` says how to install them in Claude Code by hand, for an agent driving the
+  control protocol without this server.
+
+Measured with an agent knowing only the server, on a table, a stool, a fillet, a bookshelf
+(2026-12-19): ~72 calls and 3 redone parts before, 33 calls and one pick corrected after.
 
 ## Several apps, and who did what
 

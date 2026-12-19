@@ -112,9 +112,9 @@ decision replaced. What is not built yet is not described here.
 | `apps/kernel-worker` | The kernel in a web worker: runs the jobs the web UI posts. | `kernel` |
 | `apps/packing-worker` | The cutting solvers in a web worker: solves the diagrams the web UI posts. | `skraft-packing` |
 | `apps/import` — `skraft-import` | Converts a SketchUp (`.skp`) or STEP file to a `.skraft` file, as the app imports it, with counts and timings. | `model`, `kernel` |
-| `apps/skraft-mcp` | An MCP server (stdio) over the control protocol: the running app, or an editor of its own without a window. A library the app serves as `skraft --mcp`, and a binary for a checkout. | `control`, `tools`, `model`, `kernel` |
+| `apps/skraft-mcp` | An MCP server (stdio) over the control protocol: the running app, or an editor of its own without a window; the agent skills (`skills/`) and the guide's pages built in, read out to agents. A library the app serves as `skraft --mcp`, and a binary for a checkout. | `control`, `tools`, `model`, `kernel`, `guide-files` |
 | `apps/guide` — `skraft-guide` | The user guide's scenarios (`guide/scenarios`) played over the control protocol: headless as tests ([User guide](guide.md)). | `control`, `tools`, `model`, `kernel`, `guide-files` |
-| `crates/guide-files` — `skraft-guide-files` | Where the user guide's files are (its folder, its languages), its images' densities, each tool's page (`guide/tools.txt`, built in): shared by `apps/guide`, the guide's site (`apps/guide-site`), which has none of the guide's dependencies, and the control protocol's `tool.list`. | none |
+| `crates/guide-files` — `skraft-guide-files` | Where the user guide's files are (its folder, its languages), its images' densities, each tool's page (`guide/tools.txt`, built in): shared by `apps/guide`, the guide's site (`apps/guide-site`), which has none of the guide's dependencies, the control protocol's `tool.list` and the MCP server. | none |
 
 The cutting solvers, `skraft-packing`, are a repository of their own
 ([Cutting solvers](model/packing.md)), which `model` and the app take as a pinned dependency.
