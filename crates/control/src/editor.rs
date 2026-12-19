@@ -474,8 +474,7 @@ fn material_delete(e: &mut Editor, p: &MaterialParams) -> Outcome {
 }
 
 fn material_purge(e: &mut Editor) -> Outcome {
-    let referenced = e.document().materials_referenced();
-    if e.document().materials().all(|(id, _)| referenced.contains(&id)) {
+    if !e.document().materials_unused() {
         return Err(Error::Failed("nothing to purge".into()));
     }
     apply(e, Operation::PurgeMaterials)?;
