@@ -458,7 +458,9 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   **`linked_badge`**, the same chain small on the corner of a linked body's sign.
 - **`info_mark`**, a mark that only tells what a row is, in the info ink (`info_ink`,
   OpenCutList's blue info icons), its tip under the pointer: a mirrored row of the parts list,
-  a navigator row's chain, generator, bought or existing source; **`info_separator`**, the short
+  a navigator row's chain, generator, bought or existing source; **`warning_mark`**, the same
+  mark as a ⚠ in the warning's colour (a part's axes to check, a block off standard);
+  **`info_separator`**, the short
   line between a row's marks and its buttons, only when it has some.
 - **`badge`**, an icon on a disc cutting what is under it, the one badge: `linked_badge`; over a
   picture (`picture_badge`, `badge_button`: a disc of the panel's colour in a corner), a locked

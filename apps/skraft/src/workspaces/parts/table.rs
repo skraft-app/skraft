@@ -1291,7 +1291,7 @@ fn summary_title(
                 ui.allocate_ui(vec2(width, ui.available_height()), |ui| ui.add(egui::Label::new(job).selectable(false).truncate())).inner;
             crate::kit::handles::publish(|| format!("parts_list_summary:{k}"), r.rect);
             if off {
-                warning(ui, t!("parts_list.group.off_tip"));
+                crate::kit::widgets::warning_mark(ui, t!("parts_list.group.off_tip"));
             }
         });
     });
@@ -1400,13 +1400,6 @@ fn mirrored(ui: &mut egui::Ui) {
     if let Some(icon) = crate::kit::icons::option("mirror") {
         crate::kit::widgets::info_mark(ui, icon, t!("parts_list.mirrored_tip"));
     }
-}
-
-/// The warning mark, `tip` under the pointer.
-fn warning(ui: &mut egui::Ui, tip: String) {
-    let (rect, mark) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
-    egui::Image::new(crate::kit::icons::WARNING).tint(ui.visuals().warn_fg_color).paint_at(ui, rect);
-    mark.on_hover_text(tip);
 }
 
 /// A block's title: its eye first, its swatch, its material and its dimension in bold
@@ -1761,7 +1754,7 @@ fn name_cell(
             mirrored(ui);
         }
         if r.suspect {
-            warning(ui, t!("parts_list.suspect_tip"));
+            crate::kit::widgets::warning_mark(ui, t!("parts_list.suspect_tip"));
         }
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             ui.add(egui::Label::new(&r.name).selectable(false).truncate());
