@@ -347,6 +347,8 @@ titlebar:
     copied_mcp: "MCP configuration copied to the clipboard"
     journal: "$t(menu.edit.journal)"
     retry: "Retry"
+    # Opens the control console in the browser (docs/control-protocol.md#console).
+    console: "Open the Console"
     stop: "Stop Remote Control"
   instance:
     title: "Development build “%{label}”"
@@ -365,6 +367,55 @@ titlebar:
     hours: "%{n} h"
     days: "%{n} d"
 
+# The control console: a page in the browser, opened from the remote control mark's menu, to
+# try the control protocol's methods by hand (docs/control-protocol.md#console). The methods'
+# names and descriptions are the protocol's, in English.
+console:
+  title: "Control Console"
+  open_from_app: "Open the console from Skraft: the Remote Control mark's menu, in the title bar, then “Open the Console”."
+  connected: "Connected"
+  disconnected: "Skraft no longer answers"
+  network_error: "Skraft does not answer: %{error}"
+  # Before the active document's name in the page's header.
+  document: "Document"
+  no_document: "No document open"
+  methods: "Methods"
+  history: "History"
+  history_empty: "No call yet."
+  filter: "Filter"
+  clear: "Clear"
+  # A method's badges.
+  reads: "reads"
+  reads_tip: "Only reads: the document, the view and the interface stay as they are."
+  changes: "changes"
+  changes_tip: "Changes the document, the view or the interface."
+  headless: "headless"
+  headless_tip: "Also answers without a window (a headless session, the MCP server alone)."
+  pick_method: "Pick a method on the left."
+  no_params: "This method takes no parameter."
+  # The two ways to give the parameters.
+  form: "Form"
+  json: "JSON"
+  json_invalid: "Invalid JSON: %{error}"
+  as_json: "Value as JSON"
+  optional: "optional"
+  default: "Default: %{value}"
+  # An optional value left out, or a choice not made yet.
+  unset: "—"
+  variant: "Choose"
+  add: "Add"
+  remove: "Remove"
+  bool_yes: "Yes"
+  bool_no: "No"
+  send: "Send"
+  send_tip: "⌘ Enter or Ctrl Enter"
+  response: "Response"
+  waiting: "Waiting for the response"
+  # The answer's HTTP status and how long it took.
+  status: "Status %{status} · %{ms} ms"
+  copy: "Copy"
+  copied: "Copied"
+  image: "The view's image"
 tabs:
   close_tip: "Close Tab"
   new_tip: "New Document"

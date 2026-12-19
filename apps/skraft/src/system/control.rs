@@ -50,6 +50,54 @@ fn mcp_config_of(exe: &std::path::Path) -> String {
     serde_json::to_string_pretty(&config).unwrap_or_default()
 }
 
+/// The console's texts in the app's language, by their last name (`skraft_control::console`,
+/// its page's script reads them so). Their placeholders are left to the page, which fills them.
+fn console_texts() -> serde_json::Value {
+    use skraft_i18n::t;
+    serde_json::json!({
+        "title": t!("console.title"),
+        "open_from_app": t!("console.open_from_app"),
+        "connected": t!("console.connected"),
+        "disconnected": t!("console.disconnected"),
+        "network_error": t!("console.network_error", error = "%{error}"),
+        "document": t!("console.document"),
+        "no_document": t!("console.no_document"),
+        "methods": t!("console.methods"),
+        "history": t!("console.history"),
+        "history_empty": t!("console.history_empty"),
+        "filter": t!("console.filter"),
+        "clear": t!("console.clear"),
+        "reads": t!("console.reads"),
+        "reads_tip": t!("console.reads_tip"),
+        "changes": t!("console.changes"),
+        "changes_tip": t!("console.changes_tip"),
+        "headless": t!("console.headless"),
+        "headless_tip": t!("console.headless_tip"),
+        "pick_method": t!("console.pick_method"),
+        "no_params": t!("console.no_params"),
+        "form": t!("console.form"),
+        "json": t!("console.json"),
+        "json_invalid": t!("console.json_invalid", error = "%{error}"),
+        "as_json": t!("console.as_json"),
+        "optional": t!("console.optional"),
+        "default": t!("console.default", value = "%{value}"),
+        "unset": t!("console.unset"),
+        "variant": t!("console.variant"),
+        "add": t!("console.add"),
+        "remove": t!("console.remove"),
+        "bool_yes": t!("console.bool_yes"),
+        "bool_no": t!("console.bool_no"),
+        "send": t!("console.send"),
+        "send_tip": t!("console.send_tip"),
+        "response": t!("console.response"),
+        "waiting": t!("console.waiting"),
+        "status": t!("console.status", status = "%{status}", ms = "%{ms}"),
+        "copy": t!("console.copy"),
+        "copied": t!("console.copied"),
+        "image": t!("console.image"),
+    })
+}
+
 /// How long the title bar's mark flashes after a request.
 pub const FLASH: Duration = Duration::from_millis(600);
 
@@ -81,6 +129,8 @@ pub enum Status {
         flash: f32,
         /// Its token file, if written.
         token_file: Option<PathBuf>,
+        /// The console's address, its token in it ([`skraft_control::console::url`]).
+        console: String,
     },
     Failed {
         port: u16,
@@ -120,7 +170,7 @@ impl Remote {
             return Ok(());
         }
         let wake = self.wake.clone();
-        match Control::start(self.port, self.dir.as_deref(), move || wake()) {
+        match Control::start(self.port, self.dir.as_deref(), console_texts, move || wake()) {
             Ok(c) => {
                 log::info!("control channel on 127.0.0.1:{}", c.port);
                 self.seen = c.served();
@@ -163,7 +213,7 @@ impl Remote {
             self.last = Some(Instant::now());
         }
         let flash = self.last.map_or(0.0, |t| 1.0 - (t.elapsed().as_secs_f32() / FLASH.as_secs_f32()).min(1.0));
-        Status::On { port: c.port, served, flash, token_file: c.token_file() }
+        Status::On { port: c.port, served, flash, token_file: c.token_file(), console: skraft_control::console::url(c.port, c.token()) }
     }
 }
 
@@ -207,7 +257,7 @@ mod tests {
         // The listener is gone: the port can be taken again.
         let mut again = None;
         for _ in 0..50 {
-            if let Ok(c) = Control::start(port, None, || {}) {
+            if let Ok(c) = Control::start(port, None, || serde_json::Value::Null, || {}) {
                 again = Some(c);
                 break;
             }
@@ -218,7 +268,7 @@ mod tests {
 
     #[test]
     fn a_port_taken_leaves_it_failed_but_on() {
-        let first = Control::start(0, None, || {}).unwrap();
+        let first = Control::start(0, None, || serde_json::Value::Null, || {}).unwrap();
         let mut remote = Remote::new(first.port, None, || {});
         assert!(remote.set(true).is_err());
         assert!(remote.is_on());
@@ -238,7 +288,7 @@ mod tests {
         assert_eq!(remote.control().unwrap().port, first);
         // Off: the port is only noted.
         remote.set(false).unwrap();
-        let taken = Control::start(0, None, || {}).unwrap();
+        let taken = Control::start(0, None, || serde_json::Value::Null, || {}).unwrap();
         remote.set_port(taken.port).unwrap();
         assert!(!remote.is_on());
         // On, to a port taken: failed, still on; back to a free one: running.

@@ -12,6 +12,7 @@
 //!
 //! [`Editor`]: skraft_tools::Editor
 
+pub mod console;
 pub mod editor;
 pub mod instances;
 pub mod json;

@@ -70,8 +70,8 @@ pub struct Bar<'a> {
 
 /// The control channel's mark (docs/ui/commands.md#external-driving): faint while it is off,
 /// green while it runs, flashing at each request; in red when it could not start. Its menu: off,
-/// what it is for, start it, copy the MCP configuration, the guide's page; on, the address, copy
-/// a test command or the MCP configuration, the journal, stop (or try again).
+/// what it is for, start it, copy the MCP configuration, the guide's page; on, the address, open
+/// the console, copy a test command or the MCP configuration, the journal, stop (or try again).
 pub struct RemoteMark {
     /// Asked for (running, or failed to start).
     pub on: bool,
@@ -84,6 +84,8 @@ pub struct RemoteMark {
     pub error: Option<String>,
     /// Its token file (docs/control-protocol.md), which the test command reads.
     pub token_file: Option<std::path::PathBuf>,
+    /// The console's address, its token in it (docs/control-protocol.md#console).
+    pub console: Option<String>,
 }
 
 /// The running channel's mark: a green readable on the bar's dark ground, whatever the palette.
@@ -471,11 +473,16 @@ fn remote_mark(ui: &mut egui::Ui, mark: &RemoteMark, actions: &mut Vec<Action>) 
         }
         ui.weak(&tip);
         ui.separator();
-        if mark.error.is_some() {
-            if crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.retry")).show(ui) {
-                actions.push(Action::RemoteRetry);
-            }
-        } else if crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.copy_ping")).show(ui) {
+        if mark.error.is_some() && crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.retry")).show(ui) {
+            actions.push(Action::RemoteRetry);
+        }
+        // Running only: its address holds the token.
+        if let Some(console) = &mark.console
+            && crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.console")).show(ui)
+        {
+            crate::system::open::url(ui.ctx(), console.clone());
+        }
+        if mark.error.is_none() && crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.copy_ping")).show(ui) {
             let token =
                 mark.token_file.as_ref().map_or_else(|| "$SKRAFT_CONTROL_TOKEN".to_owned(), |f| format!("$(cat '{}')", f.display()));
             actions.push(Action::Copy {
