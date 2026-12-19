@@ -18,23 +18,35 @@ pub(crate) struct Fold {
 /// `folds`, its document's). `salt` (the document's navigator) keeps its click and turn apart
 /// from another document's row of the same ids.
 pub(crate) fn fold_toggle(ui: &mut egui::Ui, salt: egui::Id, fold: Fold, folds: &mut FastSet<egui::Id>) {
-    let (_, rect) = ui.allocate_space(egui::vec2(ui.spacing().indent, ui.spacing().icon_width));
-    let id = salt.with(fold.key);
-    let response = ui.interact(rect, id, egui::Sense::click());
-    let mut open = fold.open;
-    if response.clicked() {
-        open = !open;
-        if open {
-            folds.insert(fold.key);
-        } else {
+    if fold_chevron(ui, salt.with(fold.key), fold.open) {
+        if fold.open {
             folds.remove(&fold.key);
+        } else {
+            folds.insert(fold.key);
         }
+    }
+}
+
+/// A row's fold chevron, one indent wide, under the key `id`, `open` or not: the [`fold_toggle`]
+/// of a tree keeping its folds itself (the view picker's). True when clicked: the row's fold
+/// changes, the chevron turning to it.
+pub(crate) fn fold_chevron(ui: &mut egui::Ui, id: egui::Id, open: bool) -> bool {
+    let (_, rect) = ui.allocate_space(egui::vec2(ui.spacing().indent, ui.spacing().icon_width));
+    let response = ui.interact(rect, id, egui::Sense::click());
+    let clicked = response.clicked();
+    if clicked {
         ui.ctx().request_repaint();
     }
-    let openness = ui.ctx().animate_bool_responsive(id, open);
+    let openness = ui.ctx().animate_bool_responsive(id, open != clicked);
     let color = ui.style().interact(&response).fg_stroke.color;
     let center = egui::pos2(rect.left() + ui.spacing().indent / 2.0, rect.center().y);
     icons::chevron(ui, center, 14.0, color, -(1.0 - openness) * std::f32::consts::FRAC_PI_2);
+    clicked
+}
+
+/// The room of a [`fold_chevron`], for a row that has none (a leaf), so that the rows line up.
+pub(crate) fn fold_room(ui: &mut egui::Ui) {
+    ui.allocate_space(egui::vec2(ui.spacing().indent, ui.spacing().icon_width));
 }
 
 /// The background of a part's bodies in the navigator: white in the light theme, in the dark one
@@ -139,7 +151,7 @@ pub(crate) fn tree_line<T, L>(
         ui.add_space(ui.spacing().indent * depth as f32);
         match fold {
             Some(fold) => fold_toggle(ui, salt, fold, folds),
-            None => ui.add_space(ui.spacing().indent),
+            None => fold_room(ui),
         }
         ui.spacing_mut().item_spacing.x = spacing;
         ui.add(icon);

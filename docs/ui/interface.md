@@ -434,8 +434,10 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   Esc stay the box's.
 - **`tree_row`** and the drag ghost, the rows of the navigators and the lists; **`tree_line`**,
   a tree's line in its row (indents, fold, icon, what its right end holds, its name), the
-  navigator's and the sheets' alike; **`path_rail`**, the accent bar at the card's edge beside
-  the rows of a tree's path (the navigator's active path); **`drop_mark`**, where what is
+  navigator's and the sheets' alike; **`fold_chevron`**, a row's fold (the
+  panels' chevron, turning as it opens, one indent wide; `fold_room` the same room without it)
+  for a tree keeping its folds itself, the view picker's; **`path_rail`**, the accent bar at the
+  card's edge beside the rows of a tree's path (the navigator's active path); **`drop_mark`**, where what is
   dragged over a row would go (the row framed, or a line above or under it), the navigator's and
   the sheets' alike.
 - **`tick`**, the check box: egui's, the Preferences' look, with a third state (`Covered`,
