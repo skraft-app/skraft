@@ -22,12 +22,12 @@ use skraft_model::Operation;
 use super::kit::again::typed_again;
 use super::kit::copying::{Copying, copying_replays, copying_tool, count, handle_copy_tool, mirror_key, mirror_warning};
 use super::kit::handle::{
-    MIRROR, Measure, Target, count_step, draw_axes, draw_box, draw_measure, measure, minimums, mirror_badge, reflection, repeat_stepped,
-    rotation_about,
+    MIRROR, Measure, Target, at_least, count_step, draw_axes, draw_box, draw_measure, measure, minimums, mirror_badge, reflection,
+    repeat_stepped, rotation_about,
 };
 use super::{BLACK, Command, Cx, OptionValue, PointShape, Preview, Tool, ToolInput, ToolKind, ToolOption, WHITE, axis_ink, copy_key};
 use crate::infer::InferKind;
-use crate::vcb::{self, Repeat, Vcb, VcbKind, VcbValue};
+use crate::vcb::{Repeat, Vcb, VcbKind, VcbValue};
 
 /// The grid's axes in the target's (columns: its red side, its green side, the normal), for the
 /// plane normal to the target's axis `k` (OCL's `_get_handle_axes`: the red axis, or the green
@@ -200,11 +200,7 @@ impl CopyGridTool {
         let dv = d.dpe - d.dps;
         let mut out = d.dps;
         for i in 0..2 {
-            let side = sides.get(i).copied().unwrap_or(dv[i]).abs();
-            if side < d.dmin[i] - 1e-9 {
-                let f = |v: f64| vcb::format(v, cx.units());
-                return Err(t!("tool.handle.say.min_distance", value = f(side), min = f(d.dmin[i])));
-            }
+            let side = at_least(cx, sides.get(i).copied().unwrap_or(dv[i]), d.dmin[i])?;
             out[i] += side.max(d.dmin[i]) * if dv[i] < 0.0 { -1.0 } else { 1.0 };
         }
         Ok(out)

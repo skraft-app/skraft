@@ -24,12 +24,12 @@ use skraft_model::Operation;
 use super::kit::again::typed_again;
 use super::kit::copying::{Copying, copying_replays, copying_tool, count, handle_copy_tool, mirror_key, mirror_warning};
 use super::kit::handle::{
-    MIRROR, Measure, Target, count_step, draw_axes, draw_boxes, draw_measure, half_along, leaving_axis, measure, minimums, mirror_badge,
-    nearest_axis_on_screen, reflection, repeat_stepped,
+    MIRROR, Measure, Target, at_least, count_step, draw_axes, draw_boxes, draw_measure, half_along, leaving_axis, measure, minimums,
+    mirror_badge, nearest_axis_on_screen, reflection, repeat_stepped,
 };
 use super::{Command, Cx, OptionValue, PointShape, Preview, Tool, ToolInput, ToolKind, ToolOption, WHITE, axis_ink, copy_key};
 use crate::infer::InferKind;
-use crate::vcb::{self, Repeat, Vcb, VcbKind, VcbValue};
+use crate::vcb::{Repeat, Vcb, VcbKind, VcbValue};
 
 /// Where the copies go, worked out in the target's axes (OCL's `_get_move_def`): from the
 /// centre of the box, `mps`, the last copy's centre `mpe`; the measure from `dps` to `dpe`,
@@ -148,12 +148,7 @@ impl CopyLineTool {
     /// The end point for a typed distance, or why it is refused.
     fn typed_end(cx: &Cx<'_>, t: &Target, end: DVec3, repeat: Repeat, distance: f64) -> Result<DVec3, String> {
         let d = line_def(t, end, repeat, measure(cx, Measure::Outside));
-        let distance = distance.abs();
-        if distance < d.dmin - 1e-9 {
-            let f = |v: f64| vcb::format(v, cx.units());
-            return Err(t!("tool.handle.say.min_distance", value = f(distance), min = f(d.dmin)));
-        }
-        Ok(d.dps + d.u * distance)
+        Ok(d.dps + d.u * at_least(cx, distance, d.dmin)?)
     }
 
     fn finish(&mut self, cx: &Cx<'_>, target: Target, end: DVec3) -> Vec<Command> {

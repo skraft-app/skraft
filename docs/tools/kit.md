@@ -40,7 +40,8 @@ Prism's fillet grips, until they were shared).
 
 - **`handle.rs`**: OpenCutList's Smart Handle — what the copy tools copy, its box in the chosen
   axes (`occurrences_bounds`, `bodies_bounds`: the Stretch's, the quick tools' and the shapes'
-  too), the measure, the mirror, boxes and axes drawn; `Target` and its `Memo`; the world's
+  too), the measure and its least value typed (`minimums`, `at_least`), the mirror, boxes and
+  axes drawn; `Target` and its `Memo`; the world's
   `reflection` across a plane and `rotation_about` a line (Rotate's, the copies' arrays).
 - **`Copying`** (`copying.rs`): around the handle, what the copy tools share — picked and aimed
   at, the copies made (`done`, kept for a value typed after them), the mirror's key
