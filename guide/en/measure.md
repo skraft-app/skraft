@@ -96,10 +96,13 @@ take (tangent guide, parallel guide…), and Cmd goes to the next one.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 06bb348d2e79 -->
-- A guide is selected, moved and erased as a part is. “Delete Guides” (“Measure” group) erases
-  them all at once, and “Guides”, in the view bar or the [“Command Palette”](palette.md), hides
-  them without erasing them.
+<!-- src: 390624833827 -->
+- A guide belongs to what is open when it is drawn: the model, a module, or an open part, whose
+  moves it follows. Those of what is open and of everything it holds show in full; the others,
+  above or beside it, fade.
+- A guide is selected, moved and erased as a part is. “Delete Guides” (“Measure” group) erases at
+  once those of what is open and of everything it holds, and “Guides”, in the view bar or the
+  [“Command Palette”](palette.md), hides them without erasing them.
 - The guide is measured square to its edge; in the void, the mouse is read in the horizontal
   plane of the first point.
 - “Point to the side to offset the guide to”: the value typed does not say on which side; bring
