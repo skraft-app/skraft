@@ -280,7 +280,8 @@ call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
   `model_geometry`; `app.ping` and `app.methods` left out, MCP has its own), its `inputSchema`
   the method's parameters' (schemars), `readOnlyHint` for the methods that only read (each method's
   `Effect`, where `methods()` lists it); a JSON
-  result is a text block, a PNG an image block (base64), a method's refusal a result with
+  result is a text block, compact (indented, a part's bounds and axes took a line per number:
+  three times the tokens), a PNG an image block (base64), a method's refusal a result with
   `isError` and its message (for the model to correct), an unknown tool a JSON-RPC error.
   `initialize` gives instructions: units, `tool_input` at exact world
   points (a cuboid as an example) waiting for the kernel between inputs, `app_wait` after a change, the reading tools, « Pilotage distant » to work in

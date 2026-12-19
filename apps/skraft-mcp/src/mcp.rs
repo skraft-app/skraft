@@ -142,8 +142,10 @@ impl<B: Backend> Server<B> {
         absolute_paths(&self.folder, method.name, &mut arguments);
         let outcome = self.backend.call(&Call::new(method.name, arguments));
         Ok(match outcome {
+            // Compact: indented, a part's bounds and axes take a line per number, three times
+            // the tokens of an agent's context for nothing it reads better.
             Ok(Answer::Json(v)) => json!({
-                "content": [{ "type": "text", "text": serde_json::to_string_pretty(&v).unwrap_or_default() }],
+                "content": [{ "type": "text", "text": serde_json::to_string(&v).unwrap_or_default() }],
                 "isError": false,
             }),
             Ok(Answer::Png(bytes)) => json!({
