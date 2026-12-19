@@ -3550,6 +3550,7 @@ name = "skraft-guide-site"
 version = "0.0.18"
 dependencies = [
  "pulldown-cmark",
+ "serde_json",
  "skraft-guide-files",
  "skraft-i18n",
 ]
