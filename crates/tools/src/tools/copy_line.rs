@@ -325,19 +325,7 @@ impl Tool for CopyLineTool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::tools::Moved;
-    use skraft_model::Id;
-
-    fn target() -> Target {
-        Target {
-            entities: vec![Id(1)],
-            moved: Moved::Occurrences { context: Id(0), frame: DAffine3::IDENTITY },
-            frame: DAffine3::IDENTITY,
-            lo: DVec3::ZERO,
-            hi: DVec3::new(100.0, 40.0, 20.0),
-            filled: false,
-        }
-    }
+    use crate::tools::kit::handle::tests::target;
 
     #[test]
     fn the_measure_says_where_the_copies_go() {

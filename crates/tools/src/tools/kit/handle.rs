@@ -573,8 +573,21 @@ pub(in crate::tools) fn options(cx: &Cx<'_>, measures: &[Measure], mirror: bool)
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::tools) mod tests {
     use super::*;
+
+    /// A box 100 × 40 × 20 from the origin, one occurrence of the root, in the world's axes:
+    /// the copy tools' tests' target.
+    pub(in crate::tools) fn target() -> Target {
+        Target {
+            entities: vec![Id(1)],
+            moved: Moved::Occurrences { context: Id(0), frame: DAffine3::IDENTITY },
+            frame: DAffine3::IDENTITY,
+            lo: DVec3::ZERO,
+            hi: DVec3::new(100.0, 40.0, 20.0),
+            filled: false,
+        }
+    }
 
     #[test]
     fn rotation_keeps_the_centre() {
