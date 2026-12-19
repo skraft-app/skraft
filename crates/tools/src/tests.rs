@@ -6884,6 +6884,11 @@ fn copy_along_a_line_by_a_click_then_a_count_and_a_distance() {
     assert_eq!(e.history().journal().count(), steps, "in place of the copy");
     e.undo();
     assert_eq!(occurrences(&e), 1);
+    // Undone: the copies are no longer there to make again; a value typed makes none.
+    assert_eq!(e.previous_tool(), None);
+    e.input(ToolInput::Vcb("/2".into()));
+    assert_eq!(occurrences(&e), 1);
+    assert!(e.take_notices().iter().all(|n| !n.title.contains("dernier pas")), "no refusal");
 
     // Nothing selected: a click picks; the mirror makes one copy, mirrored.
     e.select(vec![]);

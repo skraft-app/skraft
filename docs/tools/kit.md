@@ -23,8 +23,7 @@ Prism's fillet grips, until they were shared).
 - **`Picker`** (`pick.rs`): what a tool acts on, picked before it acts, as OpenCutList's
   `SmartSelectActionHandler` — the selection, else a click, Shift clicks, a rectangle
   ([Selection](selection.md#select-first)). Move, Rotate, the copy tools, the Stretch and the
-  cut tools; `input_forgetting` for those that copy, what it takes forgetting the copies made
-  last.
+  cut tools.
 - **The rectangle and the toggles** (`marquee.rs`): what a rectangle dragged takes — the
   entities of the context (`marquee_hits`), at any depth its parts (`marquee_parts`) and guides
   (`marquee_guides`) —, and a selection toggled by a Shift click or rectangle (`toggled`,
@@ -44,8 +43,9 @@ Prism's fillet grips, until they were shared).
   too), the measure, the mirror, boxes and axes drawn; `Target` and its `Memo`; the world's
   `reflection` across a plane and `rotation_about` a line (Rotate's, the copies' arrays).
 - **`Copying`** (`copying.rs`): around the handle, what the copy tools share — picked and aimed
-  at, the copies last made and the value typed that makes them again, the mirror's key
+  at, the copies made (`done`, kept for a value typed after them), the mirror's key
   ([Copy arrays](copy-array.md)); the `Tool` methods they all answer alike (`copying_tool!`),
+  their `Replays` (`copying_replays!`),
   and those of the two placing their copies by a point aimed along the handle — « Copier en
   ligne », « Copier en grille » — (`handle_copy_tool!`).
 - **`BoxGrips`** (`box_grips.rs`): the box of what Move and Rotate take, its corners inferred on,
@@ -57,8 +57,8 @@ Prism's fillet grips, until they were shared).
 - **Done again** (`again.rs`, `Made`, `keep_made`, `made_again`): a tool's operation done again
   with a value typed after it — its last step kept as it ended, the value played through the
   tool's own steps, its `Apply` turned into the `Replace` of what it applied, or its `Revert`
-  when back where it started; the shapes, Stretch, Profile, Measure, the section plane, Slice
-  and Trim — the last five through `Replays` and `typed_again` (their step put back, the value
+  when back where it started; the shapes, Stretch, Profile, Measure, the section plane, Slice,
+  Trim and the copy tools — the last eight through `Replays` and `typed_again` (their step put back, the value
   played through their own `input`, or `Replays::play` when the step needs more to end)
   ([The previous tool](interaction.md#the-previous-tool)).
 - **`Carried`** (`carried.rs`): what Move and Rotate carry — taken from their picker, its parts

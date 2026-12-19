@@ -14,7 +14,8 @@
 //!   distributed is drawn where it goes only.
 //! - **Typed**: a count `5x` (5 pieces in all) or `/5` (5 intervals: 4 pieces), a distance (the
 //!   end point along the line), a list of spacings `30; 50` (the first gaps fixed, the rest
-//!   spread; `;; 30` fixes the last); then, the pieces placed, any of them again redoes it.
+//!   spread; `;; 30` fixes the last); then, the pieces placed, the tool is the previous one
+//!   (docs/tools/interaction.md#the-previous-tool): any of them typed after makes it again.
 //! - **Double-click**: the last distribute again, on what is picked now.
 
 use super::DragClicks;
@@ -22,7 +23,8 @@ use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::Operation;
 
-use super::kit::copying::{Copying, copying_tool, redone};
+use super::kit::again::typed_again;
+use super::kit::copying::{Copying, copying_replays, copying_tool};
 use super::kit::handle::{
     Measure, Target, count_step, draw_axes, draw_boxes, draw_measure, half_along, measure, nearest_axis_on_screen, stepped,
 };
@@ -91,13 +93,11 @@ fn slots(t: &Target, p: &Params, measure: Measure) -> Option<Slots> {
     Some(Slots { lps, lpe, centers: at.into_iter().map(|l| mps + u * l).collect() })
 }
 
-/// The pieces just placed: a value typed then places them again.
+/// The pieces placed: a value typed after them places them again.
 #[derive(Clone, Debug)]
-struct Last {
+pub(in crate::tools) struct Last {
     target: Target,
     params: Params,
-    /// The operation applied last for them (the one a new value replaces).
-    op: Operation,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -122,6 +122,8 @@ pub struct DistributeTool {
     /// The last distribute, which a double-click repeats on what is picked now (OCL's previous
     /// handler's).
     previous: Option<Params>,
+    /// The pieces placed a value typed after them plays on.
+    replaying: Option<Last>,
 }
 
 impl Default for DistributeTool {
@@ -134,6 +136,7 @@ impl Default for DistributeTool {
             number: 1,
             spacings: Vec::new(),
             previous: None,
+            replaying: None,
         }
     }
 }
@@ -215,7 +218,7 @@ impl DistributeTool {
         self.state = State::Start;
         self.cursor = None;
         self.ray_hit = None;
-        self.base.made(Last { target, params, op: op.clone() }, op)
+        self.base.made(Last { target, params }, op)
     }
 
     /// A count typed: the pieces, or the refusal.
@@ -230,9 +233,9 @@ impl DistributeTool {
         Some(p.start + u * d.abs())
     }
 
-    /// A value typed once the pieces are placed: they are placed again.
+    /// A value typed after the pieces placed: they are placed again.
     fn retype(&mut self, cx: &Cx<'_>, v: &VcbValue) -> Vec<Command> {
-        let Some(last) = &mut self.base.last else { return vec![] };
+        let Some(last) = self.replaying.clone() else { return vec![] };
         let mut p = last.params.clone();
         match v {
             VcbValue::Counts(c) => match c.first().copied().flatten().map(Self::count) {
@@ -248,13 +251,13 @@ impl DistributeTool {
             _ => return vec![],
         }
         let Some(op) = Self::operation(cx, &last.target, &p) else { return vec![] };
-        let out = redone(&mut last.op, op);
-        last.params = p.clone();
         (self.number, self.spacings) = (p.number, p.spacings.clone());
-        self.previous = Some(p);
-        out
+        self.previous = Some(p.clone());
+        self.base.made(Last { params: p, ..last }, op)
     }
 }
+
+copying_replays!(DistributeTool);
 
 impl Tool for DistributeTool {
     fn kind(&self) -> ToolKind {
@@ -267,14 +270,14 @@ impl Tool for DistributeTool {
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
+        }
         self.base.shift_released(cx);
         let Some(t) = self.base.aim(cx) else {
             self.state = State::Start;
             self.cursor = None;
             self.base.snap = None;
-            if let ToolInput::Value(v) = input {
-                return self.retype(cx, v);
-            }
             return self.base.pick(input, cx);
         };
         // The last distribute again (OCL's double-click), on what is picked now.
@@ -367,12 +370,13 @@ impl Tool for DistributeTool {
     }
 
     fn status(&self) -> String {
+        // Done (the previous tool): what it takes after.
+        if self.base.done.is_some() {
+            return t!("tool.distribute.hint.again", list = super::list_separator());
+        }
         match (self.base.aimed, self.state) {
             (true, State::Start) => t!("tool.distribute.hint.start"),
             (true, State::End { .. }) => t!("tool.distribute.hint.end", copy_key = copy_key(), list = super::list_separator()),
-            (false, _) if self.base.last.is_some() && !self.base.picker.busy() => {
-                t!("tool.distribute.hint.again", list = super::list_separator())
-            }
             (false, _) => self.base.picker.status(t!("tool.distribute.hint.pick"), t!("tool.handle.hint.gather")),
         }
     }
@@ -380,13 +384,15 @@ impl Tool for DistributeTool {
     fn vcb(&self) -> Option<Vcb> {
         let label = t!("tool.distribute.vcb.distance");
         let vcb = |d: f64| Some(Vcb::new(label.clone(), VcbKind::Lengths(vec![d])).counts(1).spacings());
+        if let Some(m) = &self.base.done {
+            return vcb((m.step.params.end - m.step.params.start).length());
+        }
         if self.base.aimed {
             let State::End { start } = self.state else { return None };
             let d = self.cursor.map_or(0.0, |(end, _)| (end - start).length());
             return vcb(d);
         }
-        let last = self.base.last.as_ref()?;
-        vcb((last.params.end - last.params.start).length())
+        None
     }
 
     /// At the second point (OCL's `STATE_HANDLE`).
@@ -440,6 +446,16 @@ impl Tool for DistributeTool {
     fn reset(&mut self) {
         let previous = self.previous.take();
         *self = DistributeTool { previous, ..DistributeTool::default() };
+    }
+
+    /// The next pieces as last typed, the last distribute for a double-click.
+    fn restarted(&self) -> Box<dyn Tool> {
+        Box::new(DistributeTool {
+            number: self.number,
+            spacings: self.spacings.clone(),
+            previous: self.previous.clone(),
+            ..DistributeTool::default()
+        })
     }
 }
 

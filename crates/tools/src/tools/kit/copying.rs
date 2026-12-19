@@ -1,31 +1,34 @@
 //! What the copy tools (docs/tools/copy-array.md) share around their handle: what is picked and
-//! aimed at, the copies last made and the value typed that makes them again, the mirror's key.
+//! aimed at, the copies made — kept for the value typed after them, which makes them again
+//! (docs/tools/interaction.md#the-previous-tool) —, the mirror's key.
 //! Each tool keeps where its copies go and how it shows them.
 
 use skraft_i18n::t;
 use skraft_model::Operation;
 
 use crate::infer::Inference;
+use crate::tools::kit::again::{Made, keep_made};
 use crate::tools::kit::handle::{MIRROR, Memo, Target};
 use crate::tools::kit::pick::Picker;
 use crate::tools::{Command, Cursor, Cx, Key, OptionValue, ToolInput};
 use crate::vcb::Repeat;
 
-/// A copy tool's picking and its last copies, `L` what it keeps of them.
+/// A copy tool's picking and its copies made, `L` what it keeps of them.
 #[derive(Clone)]
 pub(in crate::tools) struct Copying<L> {
     pub picker: Picker,
     memo: Memo,
     pub snap: Option<Inference>,
-    /// The copies just made: a value typed then makes them again.
-    pub last: Option<L>,
+    /// The copies made: the tool is then the previous one, a value typed after them making them
+    /// again.
+    pub done: Option<Made<L>>,
     /// There was something to copy at the last input (for the hints).
     pub aimed: bool,
 }
 
 impl<L> Default for Copying<L> {
     fn default() -> Self {
-        Copying { picker: Picker::default(), memo: Memo::default(), snap: None, last: None, aimed: false }
+        Copying { picker: Picker::default(), memo: Memo::default(), snap: None, done: None, aimed: false }
     }
 }
 
@@ -38,11 +41,9 @@ impl<L> Copying<L> {
         self.memo.target(cx)
     }
 
-    /// Shift released: the selection made is taken, the last copies let go.
+    /// Shift released: the selection made is taken.
     pub fn shift_released(&mut self, cx: &Cx<'_>) {
-        if self.picker.shift_released(cx) {
-            self.last = None;
-        }
+        self.picker.shift_released(cx);
     }
 
     /// The target at this input.
@@ -54,15 +55,15 @@ impl<L> Copying<L> {
 
     /// An input while nothing is aimed at: it picks.
     pub fn pick(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        self.picker.input_forgetting(input, cx, &mut self.last)
+        self.picker.input(input, cx).0
     }
 
-    /// The copies made (OCL lets them go: the next click picks something else).
-    pub fn made(&mut self, last: L, op: Operation) -> Vec<Command> {
-        self.last = Some(last);
+    /// The copies made by `op`, `step` kept for a value typed after them (OCL lets them go: the
+    /// next tool picks something else).
+    pub fn made(&mut self, step: L, op: Operation) -> Vec<Command> {
         self.picker.drop();
         self.snap = None;
-        vec![Command::Apply(op), Command::Select(Vec::new())]
+        keep_made(vec![Command::Apply(op), Command::Select(Vec::new())], Some(step), &mut self.done)
     }
 
     /// Everything let go: nothing aimed at any more, no longer busy (a quick tool then hands
@@ -70,7 +71,6 @@ impl<L> Copying<L> {
     pub fn forget(&mut self) {
         self.picker.drop();
         self.snap = None;
-        self.last = None;
         self.aimed = false;
     }
 
@@ -80,7 +80,7 @@ impl<L> Copying<L> {
     }
 
     pub fn busy(&self) -> bool {
-        self.aimed || self.picker.busy() || self.last.is_some()
+        self.aimed || self.picker.busy()
     }
 
     /// The cursor: `pick`'s while picking, then `placing`.
@@ -163,16 +163,39 @@ macro_rules! handle_copy_tool {
 }
 pub(in crate::tools) use handle_copy_tool;
 
+/// A copy tool as the previous tool (docs/tools/interaction.md#the-previous-tool): a value typed
+/// after its copies makes them again, in their place — its `retype` from the step kept in
+/// `self.replaying` (its `Last`, what it keeps of them) — through the shared
+/// [`Replays`](crate::tools::kit::again::Replays).
+macro_rules! copying_replays {
+    ($tool:ty) => {
+        impl crate::tools::kit::again::Replays for $tool {
+            type Step = Last;
+            fn made(&mut self) -> &mut Option<crate::tools::kit::again::Made<Last>> {
+                &mut self.base.done
+            }
+            fn resume(&mut self, step: &Last) {
+                self.replaying = Some(step.clone());
+            }
+            fn settle(&mut self) {
+                self.replaying = None;
+            }
+            fn play(&mut self, input: &crate::tools::ToolInput, cx: &crate::tools::Cx<'_>) -> Vec<crate::tools::Command> {
+                match input {
+                    crate::tools::ToolInput::Value(v) => self.retype(cx, v),
+                    _ => Vec::new(),
+                }
+            }
+        }
+    };
+}
+pub(in crate::tools) use copying_replays;
+
 /// The copies a count asks for.
 pub(in crate::tools) fn count(r: Repeat) -> u32 {
     match r {
         Repeat::Times(n) | Repeat::Divide(n) => n,
     }
-}
-
-/// The copies made again by `op`, which replaces `last` in the history.
-pub(in crate::tools) fn redone(last: &mut Operation, op: Operation) -> Vec<Command> {
-    vec![crate::tools::replacing(last, op), Command::Select(Vec::new())]
 }
 
 /// The copy modifier tapped toggles the mirror (OCL's Alt / Command), which warns when it would

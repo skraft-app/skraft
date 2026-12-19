@@ -17,8 +17,8 @@ Three commands — `tool.copy_line` (« Copier en ligne »), `tool.copy_grid` (�
 and `tool.distribute` (« Répartir ») — sharing one module, `tools/kit/handle.rs` (picking, box and its
 centre, axes option, snapping on the nearest axis, arrow locks, counts typed, measure, preview);
 the tools are `tools/copy_line.rs`, `tools/copy_grid.rs`, `tools/distribute.rs`, around one base,
-`tools/kit/copying.rs` (`Copying`: what is picked and aimed at, the last copies and the value typed
-that makes them again, the mirror's key); each keeps where its copies go and how it shows them.
+`tools/kit/copying.rs` (`Copying`: what is picked and aimed at, the copies made, kept for a value
+typed after them, the mirror's key); each keeps where its copies go and how it shows them.
 OCL has them as
 actions of one tool; here a command is a tool. In the ribbon's **Handle** group of Build,
 after Rotate; **no default shortcut**. Each tool keeps its own options (OCL shares
@@ -71,7 +71,9 @@ As OCL's, one step: no first click.
   slot = 1 copy, `x3=` both ways); Shift with `+` / `−` changes the count ([Counts with
   Shift](#counts-with-shift)); default `/1`.
 - **After the click**, typing a distance or a count again redoes the copies (`Command::Replace`:
-  one undo step), as OCL's `STATE_HANDLE_COPIES`.
+  one undo step), as OCL's `STATE_HANDLE_COPIES`: the tool done is the previous tool
+  ([The previous tool](interaction.md#the-previous-tool)), let go on an undo, Esc, another
+  selection or tool; the next copies keep the count typed.
 - **Mirror** (one copy): line — the copy mirrored across the plane through its centre normal to
   the move (OCL's scaling by −1 then half turn about the move: that reflection); grid — the
   corner copy turned half a turn about the normal, the two side copies mirrored as on a line
@@ -101,7 +103,8 @@ As OCL's, two steps.
   with `+` / `−` changes it; a distance sets the end point along the line; a **list of spacings**
   `30; 50` (two items at least, `30=` is two) fixes the first gaps, empty slots first (`;; 30`)
   fix the last ones, the rest spread (`_get_move_def`'s start / end spacings); after the click,
-  typing a count or spacings again redoes it (`Command::Replace`).
+  typing a count, spacings or a distance again redoes it (`Command::Replace`, the previous
+  tool, as above).
 - **Option held**: a ray from the start point along the line; the end point snaps to the first
   thing it hits (`DisplayScene::pick` with any ray), drawn as an arrow (OCL's raytest), so as to
   spread up to the next part without aiming at it. The ray follows the next cursor move.

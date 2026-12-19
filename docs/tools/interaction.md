@@ -104,7 +104,14 @@ typed next goes to it, to do its operation again with the new value.
   once they cut); the turning arc on their plane.
 - **Not** « Arrondir », « Chanfreiner », « Effiler », « Panneauter »: there a value typed at
   rest sets the next operation's size (their option), right after Enter too.
-- The copy tools' own `retype` is to move onto it.
+- **And the copy tools**: « Copier en ligne », « Copier en grille », « Répartir » take again
+  what their placing step takes — a distance (the grid: two), a count `5x` or `/5`, Distribute's
+  spacings — from the same parts, axes, direction and measure (`kit/copying.rs`, `Copying::done`);
+  the next copies keep the count typed. A part clicked then is the next tool's, as after any
+  previous tool.
+- **Its own commands do not let it go**: while what a value typed does runs (the parts made
+  again selected as they land, then let go; the active tool aiming meanwhile), the previous
+  tool is kept aside; what it leaves is noted after them.
 
 Decision record: [The previous tool](../decisions/0090-the-previous-tool-takes-what-is-typed-after.md)
 

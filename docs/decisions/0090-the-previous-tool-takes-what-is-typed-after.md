@@ -1,6 +1,6 @@
 # A tool done is kept as the previous tool, which takes what is typed after it
 
-- Status: accepted (2026-12-18; built for Move and Rotate; amended 2026-12-18: the drawing tools, Stretch, Profile, Measure and the section plane, Slice and Trim; not the rounds, the chamfers, the draft nor Paneling)
+- Status: accepted (2026-12-18; built for Move and Rotate; amended 2026-12-18: the drawing tools, Stretch, Profile, Measure and the section plane, Slice and Trim, the copy tools; not the rounds, the chamfers, the draft nor Paneling)
 - Design: [The previous tool](../tools/interaction.md#the-previous-tool)
 
 ## Context
@@ -130,6 +130,20 @@ something, on Esc, or on a reset.
   next would be hard to tell. The rule holds where a value typed at rest has no meaning of
   its own.
 - **Paneling takes its thickness at rest**, before a part is taken, as the others take theirs.
+
+## Amendment: the copy tools (2026-12-18)
+
+- **« Copier en ligne », « Copier en grille », « Répartir » leave their own `retype`** (a
+  `last` kept by the tool, its `Replace` built by hand, the picker forgetting it on a click) for
+  the previous tool: their copies made are kept as the others' steps (`kit/again.rs`,
+  `Copying::done`), any value their placing step takes is played again from the same parts,
+  axes, direction and measure. The next tool keeps the count typed (`Tool::restarted`).
+- **Let go as every previous tool**: an undo, Esc, another selection or tool; a value typed
+  then is read by the active tool, no longer refused with « Le dernier pas n'est plus cette
+  opération ». A part clicked after the copies is the next tool's.
+- **The previous tool is kept aside while its own commands run**: the copies made again are
+  selected as they land, then let go, and the active tool aims meanwhile; neither lets it go.
+  What it leaves is noted after them.
 
 ## Alternatives considered
 
