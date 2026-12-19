@@ -1997,8 +1997,6 @@ impl Renderer {
     /// edges' width, is left out: most of a large model's when seen closely
     /// (docs/render/display.md#in-view).
     fn write_instances(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame<'_>, size: [u32; 2]) -> (Instances, u64) {
-        let origin = |key: u64| self.meshes.get(&key).map_or(DVec3::ZERO, |m| m.origin);
-        let model_view = |t: &DMat4, key: u64| frame.view * *t * DMat4::from_translation(origin(key));
         let proj = frame.proj.as_dmat4();
         let margin = [IN_VIEW_MARGIN_PX * 2.0 / f64::from(size[0]), IN_VIEW_MARGIN_PX * 2.0 / f64::from(size[1])];
         let mut culled = 0u32;
@@ -2023,10 +2021,15 @@ impl Renderer {
         }
         // Highlights by runs of the same part, each run drawn in one call (a selection can
         // hold tens of thousands): its face instances, then its edge instances. Runs keep the
-        // highlights' order.
+        // highlights' order. A run's mesh looked up once (they share it), its model-views in
+        // one buffer for them all.
         let mut runs: Vec<HighlightRun> = Vec::new();
+        let mut mvs: Vec<DMat4> = Vec::new();
         for chunk in frame.highlights.chunk_by(|a, b| a.key == b.key && a.part == b.part && a.ghost == b.ghost && a.face == b.face) {
-            let mvs: Vec<DMat4> = chunk.iter().map(|h| model_view(&h.transform, h.key)).collect();
+            let origin = self.meshes.get(&chunk[0].key).map_or(DVec3::ZERO, |m| m.origin);
+            let at = DMat4::from_translation(origin);
+            mvs.clear();
+            mvs.extend(chunk.iter().map(|h| frame.view * h.transform * at));
             let faces = raw.len() as u32;
             // A single face takes its highlight's colour over its own paint.
             let face_material = |h: &Highlight| match h.face {
@@ -2036,14 +2039,18 @@ impl Renderer {
                 Some(_) if h.material == NO_MATERIAL => FORCED | (NO_MATERIAL >> 2),
                 Some(_) => FORCED | h.material,
             };
-            raw.extend(chunk.iter().zip(&mvs).map(|(h, mv)| {
-                InstanceRaw::new(mv, h.face_tint, face_material(h), 0.0, h.key, texture_axes(h.texture.as_ref(), origin(h.key)))
-            }));
+            raw.extend(
+                chunk.iter().zip(&mvs).map(|(h, mv)| {
+                    InstanceRaw::new(mv, h.face_tint, face_material(h), 0.0, h.key, texture_axes(h.texture.as_ref(), origin))
+                }),
+            );
             let edges = raw.len() as u32;
             raw.extend(
-                chunk.iter().zip(&mvs).filter(|(h, _)| h.edge_tint[3] > 0.0).map(|(h, mv)| {
-                    InstanceRaw::new(mv, h.edge_tint, h.material, 0.0, h.key, texture_axes(h.texture.as_ref(), origin(h.key)))
-                }),
+                chunk
+                    .iter()
+                    .zip(&mvs)
+                    .filter(|(h, _)| h.edge_tint[3] > 0.0)
+                    .map(|(h, mv)| InstanceRaw::new(mv, h.edge_tint, h.material, 0.0, h.key, texture_axes(h.texture.as_ref(), origin))),
             );
             runs.push(HighlightRun {
                 key: chunk[0].key,
