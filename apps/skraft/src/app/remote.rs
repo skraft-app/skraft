@@ -76,6 +76,15 @@ impl SkraftApp {
         use skraft_control::Error;
         use skraft_control::params::{UiDragParams, UiKeyParams, UiPointerParams, UiScrollParams, UiTextParams, UiTouchParams, WaitParams};
         let call = &asker.call;
+        // Real input and the window's image need a frame drawn, which a hidden window has not
+        // (`App::logic`): said at once rather than after the server's wait.
+        if (call.method.starts_with("ui.") && call.method != "ui.handles" && call.method != "ui.messages")
+            && ctx.input(|i| i.viewport().visible() == Some(false))
+        {
+            let error = format!("{}: the window is hidden (minimized or covered): show it first", call.method);
+            asker.answer(Err(Error::Unavailable(error)));
+            return;
+        }
         let frames = match call.method.as_str() {
             "app.wait" => match call.params::<WaitParams>() {
                 Ok(params) => {

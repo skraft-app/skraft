@@ -7,7 +7,8 @@
 //! `app.remote_control`, its preference), or at launch by `SKRAFT_CONTROL=1`. Its port:
 //! a preference (default 7858), `SKRAFT_CONTROL_PORT` for one launch. The title bar
 //! shows it while it is on. The methods and the routes: `skraft_control::server`; the
-//! app answers them at its next frame (`SkraftApp::serve_control`).
+//! app answers them at its next frame (`SkraftApp::serve_control`, in `App::logic`: the window
+//! shown or not).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -64,6 +65,9 @@ pub struct Remote {
     /// The served count last seen, and when it last grew.
     seen: u64,
     last: Option<Instant>,
+    /// No App Nap while it runs: a covered window still answers (`system::awake`).
+    #[cfg(target_os = "macos")]
+    awake: Option<super::awake::Awake>,
 }
 
 /// What the title bar shows of it.
@@ -86,7 +90,17 @@ pub enum Status {
 
 impl Remote {
     pub fn new(port: u16, dir: Option<PathBuf>, wake: impl Fn() + Send + Sync + 'static) -> Self {
-        Remote { control: None, error: None, port, dir, wake: Arc::new(wake), seen: 0, last: None }
+        Remote {
+            control: None,
+            error: None,
+            port,
+            dir,
+            wake: Arc::new(wake),
+            seen: 0,
+            last: None,
+            #[cfg(target_os = "macos")]
+            awake: None,
+        }
     }
 
     /// Asked for: running, or failed to start.
@@ -98,6 +112,10 @@ impl Remote {
     pub fn set(&mut self, on: bool) -> Result<(), String> {
         self.control = None;
         self.error = None;
+        #[cfg(target_os = "macos")]
+        {
+            self.awake = None;
+        }
         if !on {
             return Ok(());
         }
@@ -107,6 +125,10 @@ impl Remote {
                 log::info!("control channel on 127.0.0.1:{}", c.port);
                 self.seen = c.served();
                 self.control = Some(c);
+                #[cfg(target_os = "macos")]
+                {
+                    self.awake = Some(super::awake::Awake::begin());
+                }
                 Ok(())
             }
             Err(e) => {

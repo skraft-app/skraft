@@ -5,6 +5,8 @@
 //! driving.
 
 pub(crate) mod autosave;
+#[cfg(target_os = "macos")]
+pub(crate) mod awake;
 pub(crate) mod clipboard;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod control;
