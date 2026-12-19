@@ -4,7 +4,7 @@
 use glam::{DMat3, DVec2, DVec3};
 use serde_json::{Value, json};
 use skraft_model::{Asset, Id, Material, Operation, PlacedPart};
-use skraft_tools::{Editor, Key, Modifiers, OptionValue, Projection, StandardView, ToolInput, ToolKind};
+use skraft_tools::{Editor, Key, Modifiers, OptionValue, PilotPoint, Projection, StandardView, ToolInput, ToolKind};
 
 use crate::json::{self, v3};
 use crate::params::{
@@ -717,14 +717,15 @@ fn expand(e: &Editor, input: &Input) -> Result<Vec<ToolInput>, Error> {
 }
 
 /// The world points `input` gives (`at`), with their pixels: inferred there, they are taken
-/// exactly, not as the pixel's round trip gives them back (docs/control-protocol.md).
-fn pilot_points(e: &Editor, input: &Input) -> Vec<(DVec2, DVec3)> {
+/// exactly, not as the pixel's round trip or a snap near them gives them back, unless they
+/// snap (docs/control-protocol.md).
+fn pilot_points(e: &Editor, input: &Input) -> Vec<PilotPoint> {
     let pointers: Vec<&Pointer> = match input {
         Input::Hover(p) | Input::Click(p) | Input::DoubleClick(p) => vec![p],
         Input::Drag(d) => vec![&d.from, &d.to],
         _ => Vec::new(),
     };
-    pointers.into_iter().filter_map(|p| Some((pixel(e, p).ok()?, DVec3::from_array(p.at?)))).collect()
+    pointers.into_iter().filter_map(|p| Some(PilotPoint { px: pixel(e, p).ok()?, at: DVec3::from_array(p.at?), snap: p.snap })).collect()
 }
 
 /// An option of the active tool set, as its bar does: refused when the tool has no such
@@ -1161,6 +1162,45 @@ mod tests {
         assert!(both.is_err());
         let tool = call(&mut e, &Call::new("tool.input", json!({ "inputs": [{ "tool": "hammer" }] }))).unwrap();
         assert!(tool.is_err());
+    }
+
+    /// The world bounds of the first part, `[min, max]`.
+    fn first_bounds(e: &mut Editor) -> [[f64; 3]; 2] {
+        let g = json_of(e, "model.geometry", json!({ "volume": false }));
+        let w = &g["parts"][0]["bounds"]["world"];
+        serde_json::from_value(json!([w["min"], w["max"]])).unwrap_or_else(|_| panic!("{g}"))
+    }
+
+    fn near(a: [[f64; 3]; 2], b: [[f64; 3]; 2]) -> bool {
+        a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| (x - y).abs() < 1e-9)
+    }
+
+    #[test]
+    fn world_points_are_taken_exactly_unless_they_snap() {
+        // Far away: 50 mm from an axis is a few pixels, which the axis would snap.
+        let mut e = editor();
+        let far = json!({ "perspective": true, "eye": [6000, -6000, 5000], "target": [0, 0, 0] });
+        json_of(&mut e, "view.camera", far.clone());
+        // Snapping, the corner goes onto the axis.
+        let s =
+            json_of(&mut e, "tool.input", json!({ "inputs": [{ "tool": "cuboid" }, { "hover": { "at": [50, 50, 0], "snap": true } }] }));
+        assert_ne!(s["inference"]["point"], json!([50.0, 50.0, 0.0]), "{s}");
+        // Not snapping, a leg near the origin, exactly where it was meant.
+        json_of(
+            &mut e,
+            "tool.input",
+            json!({ "inputs": [{ "click": { "at": [50, 50, 0] } }, { "click": { "at": [110, 110, 0] } }, { "vcb": "720" }] }),
+        );
+        assert!(near(first_bounds(&mut e), [[50.0, 50.0, 0.0], [110.0, 110.0, 720.0]]), "{:?}", first_bounds(&mut e));
+        // A point in empty space stays there: a seat drawn in the air, not on the ground.
+        let mut e = editor();
+        json_of(&mut e, "view.camera", far);
+        json_of(
+            &mut e,
+            "tool.input",
+            json!({ "inputs": [{ "tool": "cylinder" }, { "click": { "at": [3000, 0, 420] } }, { "vcb": "175;30" }] }),
+        );
+        assert!(near(first_bounds(&mut e), [[2825.0, -175.0, 420.0], [3175.0, 175.0, 450.0]]), "{:?}", first_bounds(&mut e));
     }
 
     #[test]

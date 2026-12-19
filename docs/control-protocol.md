@@ -118,13 +118,21 @@ level, and a tool's options and the bodies' sign could only be set through the w
 on itself, to 1e-9. **Why:** going through the GPU's `f32` matrix, a box clicked at 600 × 400
 came out 599.99995.
 
-What the tool infers at a world point's pixel is that point, exactly, when it lands within a
-thousandth of a pixel of it (`Editor::set_pilot_points`, in `Cx::query`): a box clicked at
-400 × 300 is 400 × 300, not 399.99999999999955. Farther, the inference stands (an endpoint
-snapped to, a face before the point). The tools' own rays (Stretch's grips, Rotate's
-protractor, Copy along a grid, Measure) still go through the pixel. **Why:** the round trip,
-exact to 1e-9, still left its dust in the B-rep and the cut list dimensions (issue #7,
-2026-11-27).
+What the tool infers at a world point's pixel is that point, exactly (`Editor::set_pilot_points`,
+`Inference::piloted`, in `Cx::query`): a box clicked at 400 × 300 is 400 × 300, not
+399.99999999999955. Inferred within a thousandth of a pixel of it, the inference is kept with
+the point (an endpoint's kind, its edge, its lines); farther — an axis or a vertex snapped to
+near it, the ground behind empty space, a face before it —, the point is taken alone, on the
+face hit when it lies on its plane (the tools orient themselves on it), else on none (the tool's
+plane's orientation, at the point's height). `snap: true` on a pointer keeps the inference as the
+pixel gives it, a cursor's: the point only where the inference lands on it. A point kept on a
+line or a plane — an axis lock, Rotate's protractor — stays inferred. The tools' own rays
+(Stretch's grips, Rotate's protractor, Copy along a grid, Measure) still go through the pixel.
+**Why:** the round trip, exact to 1e-9, still left its dust in the B-rep and the cut list
+dimensions (issue #7, 2026-11-27); and taking the inference farther made an agent's points land
+elsewhere — a table leg's corner 50 mm from the origin snapped onto the red axis seen from afar,
+a stool's seat clicked in the air built on the ground (2026-12-19). A pilot means its numbers;
+picks (an edge, a face) still take what the camera sees at the pixel.
 
 ### Journal and recording
 
@@ -266,9 +274,9 @@ call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
   `Effect`, where `methods()` lists it); a JSON
   result is a text block, a PNG an image block (base64), a method's refusal a result with
   `isError` and its message (for the model to correct), an unknown tool a JSON-RPC error.
-  `initialize` gives instructions: units, `tool_input` at world points (a cuboid as an
-  example), `app_wait` after a change, the reading tools, « Pilotage distant » to work in the
-  user's window, several apps; then which backend serves and the folder of relative paths.
+  `initialize` gives instructions: units, `tool_input` at exact world
+  points (a cuboid as an example), `app_wait` after a change, the reading tools, « Pilotage distant » to work in
+  the user's window, several apps; then which backend serves and the folder of relative paths.
 - **Paths** (`app.save`'s, a texture's, `ui.drop`'s) made absolute before the call: `~/…` in
   the home folder, a relative one in the folder the client started the server in when it is
   under the home folder (Claude Code's project), else in the user's Documents. **Why:** a

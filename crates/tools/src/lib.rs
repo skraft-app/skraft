@@ -31,7 +31,7 @@ pub use editor::{
     Clip, Content, Editor, LinkAct, LoadEnd, LoadKind, Loading, Look, Mark, MenuTarget, NameTarget, Naming, NodeMenu, Notice, NoticeAction,
     NoticeKind, ObjectMenu, OrientedBox, SectionCut, Tree, TreeRow, View, ViewHighlight, ViewPlacement, cap_histories,
 };
-pub use infer::{Curve, EdgeRef, InferKind, Inference, LineKind};
+pub use infer::{Curve, EdgeRef, InferKind, Inference, LineKind, PilotPoint};
 pub use scene::{DefinitionMesh, DisplayScene, Hit, Owner, PartMesh, Piece, Placement, RecipeMeshes, RecipeTool, SceneGuide};
 pub use tools::{
     Cursor, Key, Marquee, Modifiers, OptionChoice, OptionValue, OptionValues, PART_TOOLS, PointMarker, PointShape, PreviewLabel, StepBadge,

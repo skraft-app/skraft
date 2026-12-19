@@ -322,7 +322,7 @@ pub struct Editor {
     /// Where the cursor last was: the tool follows it again when a lock changes.
     last_hover: Option<DVec2>,
     /// The world points a pilot meant at pixels ([`Editor::set_pilot_points`]).
-    pilot_points: Vec<(DVec2, DVec3)>,
+    pilot_points: Vec<crate::infer::PilotPoint>,
     /// The tools' saved settings (the option bar's, docs/ui/interface.md), by tool id.
     tool_settings: BTreeMap<String, OptionValues>,
     /// The material the paint tool paints with (docs/render/look.md).
@@ -1061,9 +1061,9 @@ impl Editor {
     }
 
     /// The world points a pilot meant at the pixels it gives (`tool.input` at world points,
-    /// docs/control-protocol.md): a point inferred at one of these pixels within a thousandth
-    /// of a pixel of its world point is that point, exactly. Kept until the next ones.
-    pub fn set_pilot_points(&mut self, points: Vec<(DVec2, DVec3)>) {
+    /// docs/control-protocol.md): what is inferred at one of these pixels is that point,
+    /// exactly, unless it snaps ([`crate::Inference::piloted`]). Kept until the next ones.
+    pub fn set_pilot_points(&mut self, points: Vec<crate::infer::PilotPoint>) {
         self.pilot_points = points;
     }
 

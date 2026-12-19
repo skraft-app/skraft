@@ -21,10 +21,10 @@ Skraft: a simple direct-modelling 3D app on real solids (exact B-reps; parts wit
 OpenCutList-like cut list dimensions). Every tool is a method of its control protocol (docs/control-protocol.md \
 of the Skraft repository).
 - Units: millimetres; world Z up. A part's `dims` are its length, width, thickness (along its red, green, blue axes).
-- Drive tools with `tool_input`, a list of `inputs` at world points (`at`: exact) — e.g. a \
-cuboid: `{\"inputs\": [{\"tool\": \"cuboid\"}, {\"click\": {\"at\": [0, 0, 0]}}, {\"click\": \
-{\"at\": [600, 400, 0]}}, {\"vcb\": \"18\"}]}`: the tool, the base's two corners, its height \
-typed.
+- Drive tools as a user does, with `tool_input`: a list of `inputs` at world points (`at`, taken \
+exactly; `snap: true` to snap as a cursor) — e.g. a cuboid: `{\"inputs\": [{\"tool\": \"cuboid\"}, \
+{\"click\": {\"at\": [0, 0, 0]}}, {\"click\": {\"at\": [600, 400, 0]}}, {\"vcb\": \"18\"}]}`: the \
+tool, the base's two corners, its height typed.
 - The kernel computes in the background in the app: after a change, `app_wait` with \
 `{\"idle\": true}` before reading geometry or picking what it made.
 - Read the model with `model_geometry` (summary; `brep`, `mesh` on demand), `model_document` \

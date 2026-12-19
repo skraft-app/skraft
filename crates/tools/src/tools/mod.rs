@@ -940,10 +940,10 @@ pub struct Cx<'a> {
     /// A line the tool draws itself and infers on ([`Tool::infer_line`]), in the axes.
     pub tool_line: Option<(DVec3, DVec3)>,
     /// The world points a pilot meant at pixels ([`Editor::set_pilot_points`]): what is
-    /// inferred there is them, exactly.
+    /// inferred there is them, exactly ([`Inference::piloted`]).
     ///
     /// [`Editor::set_pilot_points`]: crate::Editor::set_pilot_points
-    pub pilot_points: &'a [(DVec2, DVec3)],
+    pub pilot_points: &'a [crate::infer::PilotPoint],
     /// The generator open its kind's tool edits (« Modifier le tranchage »), if it was started so.
     pub generator_edit: Option<&'a GeneratorEdit>,
     /// The panels the kernel made for « Panneauter »'s preview ([`PanelsPreview`]).
@@ -954,8 +954,9 @@ pub struct Cx<'a> {
 }
 
 /// How near on screen, in pixels, a point inferred at a pilot's pixel must be to the world
-/// point it meant to be taken as it: far below what a screen tells apart, far above the
-/// rounding of the pixel's round trip (docs/control-protocol.md).
+/// point it meant to keep the inference (its kind, edge, lines), or a point to lie on the face
+/// hit to be on it: far below what a screen tells apart, far above the rounding of the
+/// pixel's round trip (docs/control-protocol.md).
 const PILOT_PX: f64 = 1e-3;
 
 impl Cx<'_> {
@@ -1523,13 +1524,14 @@ impl Cx<'_> {
             tool_points,
             tool_snaps,
         };
-        let mut inferred = infer::infer(self.scene, self.camera, self.size, px, &q)?;
-        if let Some(&(_, at)) = self.pilot_points.iter().find(|(p, _)| *p == px)
-            && inferred.point.distance(at) <= self.camera.world_per_pixel(self.size, at) * PILOT_PX
-        {
-            inferred.point = at;
-        }
-        Some(inferred)
+        let inferred = infer::infer(self.scene, self.camera, self.size, px, &q)?;
+        Some(match self.pilot_points.iter().find(|p| p.px == px) {
+            Some(pilot) => {
+                let tol = self.camera.world_per_pixel(self.size, pilot.at) * PILOT_PX;
+                inferred.piloted(pilot, tol, lock.is_some() || in_plane)
+            }
+            None => inferred,
+        })
     }
 
     /// The saved value of the toggle `key` (off when never set).
