@@ -110,24 +110,20 @@ impl Editor {
             _ => own,
         };
         let renewed = (self.tool.kind() == tool.kind() && !self.tool.under_way()).then(|| tool.restarted());
-        self.previous = Some(Previous { tool, left: None, own });
+        // Kept aside while its own commands run: what they do on their way (the parts made
+        // selected as they land, then let go; the active tool hovered meanwhile) does not let it go.
         for c in commands {
             self.run(c);
         }
         // The active tool, its own kind at its first step, started again from the previous one
         // once what it did is done (the selection as it leaves it): what it keeps across
         // operations is the value typed now (Slice's planes spread, Trim's last distance,
-        // Stretch's measures).
-        if let Some(tool) = renewed
-            && !self.tool.under_way()
-        {
+        // Stretch's measures, the copies' counts).
+        if let Some(tool) = renewed {
             self.tool = self.hovered_fresh(tool);
         }
-        // What it leaves noted once all its commands ran, not between them (a part made
-        // selected, then the selection let go).
-        if let Some(p) = &mut self.previous {
-            p.left = None;
-        }
+        // What it leaves noted once all its commands ran.
+        self.previous = Some(Previous { tool, left: None, own });
         self.settle_previous();
         true
     }

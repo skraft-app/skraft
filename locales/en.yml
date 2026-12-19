@@ -2190,7 +2190,7 @@ tool:
     hint:
       pick: "Click the part or module to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       place: "Click to place the copies, or type a distance · 5x: 5 copies at the same step, /5: 5 copies over the distance · Shift + / −: one copy more or less · arrows: lock an axis · %{copy_key}: mirrored copy"
-      again: "Type a distance, 5x or /5 to redo the copies · or click another part or module to copy"
+      again: "Type a distance, 5x or /5 to redo the copies"
     vcb:
       distance: "Distance"
   copy_grid:
@@ -2198,7 +2198,7 @@ tool:
     hint:
       pick: "Click the part or module to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       place: "Click to place the copies, or type two distances (x%{list}y) · 3x%{list}/4: number of copies per side · Shift + / −: one copy more or less per side · arrows: lock the plane's normal · %{copy_key}: mirrored copy"
-      again: "Type two distances (x%{list}y) or two numbers (3x%{list}/4) to redo the copies · or click another part or module to copy"
+      again: "Type two distances (x%{list}y) or two numbers (3x%{list}/4) to redo the copies"
     vcb:
       size: "Dimensions"
   distribute:
@@ -2207,7 +2207,7 @@ tool:
       pick: "Click the part or module to distribute · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       start: "Click the first measuring point · double-click: repeat the last distribution"
       end: "Click the second measuring point, or type a distance · 5x: 5 parts, /5: 5 intervals · Shift + / −: one part more or less · 30%{list}50: spacings · arrows: lock an axis · hold %{copy_key}: up to the next obstacle"
-      again: "Type a number (5x, /5), spacings (30%{list}50) or a distance to redo the distribution · or click another part or module to distribute"
+      again: "Type a number (5x, /5), spacings (30%{list}50) or a distance to redo the distribution"
     vcb:
       distance: "Distance"
     say:

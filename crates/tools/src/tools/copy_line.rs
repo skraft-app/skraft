@@ -12,15 +12,17 @@
 //! - **Typed**: a distance (what the measure option says: edge to edge, centre to centre,
 //!   between the copies), a count `5x` (5 copies at the step) or `/5` (5 copies over the way;
 //!   `/1` by default). The copy modifier tapped toggles the mirror (one copy only).
-//! - **Then**: the copies made, a distance or a count typed again redoes them, in their place in
-//!   the history (OCL's `STATE_HANDLE_COPIES`); a click picks something else.
+//! - **Then**: the copies made, the tool is the previous one (docs/tools/interaction.md#the-previous-tool):
+//!   a distance or a count typed after them makes them again, in their place in the history
+//!   (OCL's `STATE_HANDLE_COPIES`); the new tool picks something else.
 
 use super::DragClicks;
 use glam::{DAffine3, DVec3};
 use skraft_i18n::t;
 use skraft_model::Operation;
 
-use super::kit::copying::{Copying, copying_tool, count, handle_copy_tool, mirror_key, mirror_warning, redone};
+use super::kit::again::typed_again;
+use super::kit::copying::{Copying, copying_replays, copying_tool, count, handle_copy_tool, mirror_key, mirror_warning};
 use super::kit::handle::{
     MIRROR, Measure, Target, count_step, draw_axes, draw_boxes, draw_measure, half_along, leaving_axis, measure, minimums, mirror_badge,
     nearest_axis_on_screen, reflection, repeat_stepped,
@@ -83,16 +85,14 @@ fn placements(t: &Target, d: &LineDef, repeat: Repeat, mirror: bool) -> Vec<DAff
         .collect()
 }
 
-/// The copies just made: a value typed then redoes them.
+/// The copies made: a value typed after them makes them again.
 #[derive(Clone, Debug)]
-struct Last {
+pub(in crate::tools) struct Last {
     target: Target,
     end: DVec3,
     repeat: Repeat,
     /// The measure they were made at.
     distance: f64,
-    /// The operation applied last for them (the one a new value replaces).
-    op: Operation,
 }
 
 #[derive(Clone)]
@@ -103,11 +103,13 @@ pub struct CopyLineTool {
     repeat: Repeat,
     /// The measure shown, as the last input left it.
     distance: f64,
+    /// The copies made a value typed after them plays on.
+    replaying: Option<Last>,
 }
 
 impl Default for CopyLineTool {
     fn default() -> Self {
-        CopyLineTool { base: Copying::default(), end: None, repeat: Repeat::Divide(1), distance: 0.0 }
+        CopyLineTool { base: Copying::default(), end: None, repeat: Repeat::Divide(1), distance: 0.0, replaying: None }
     }
 }
 
@@ -157,14 +159,14 @@ impl CopyLineTool {
     fn finish(&mut self, cx: &Cx<'_>, target: Target, end: DVec3) -> Vec<Command> {
         let op = Self::operation(cx, &target, end, self.repeat);
         let distance = Self::measured(cx, &target, end, self.repeat);
-        let last = Last { target, end, repeat: self.repeat, distance, op: op.clone() };
+        let last = Last { target, end, repeat: self.repeat, distance };
         self.end = None;
         self.base.made(last, op)
     }
 
-    /// A value typed once the copies are made: they are made again.
+    /// A value typed after the copies made: they are made again.
     fn retype(&mut self, cx: &Cx<'_>, v: &VcbValue) -> Vec<Command> {
-        let Some(last) = &mut self.base.last else { return vec![] };
+        let Some(last) = self.replaying.clone() else { return vec![] };
         let (end, repeat) = match v {
             VcbValue::Counts(c) => match c.first() {
                 Some(Some(r)) => (last.end, *r),
@@ -177,9 +179,9 @@ impl CopyLineTool {
             _ => return vec![],
         };
         let op = Self::operation(cx, &last.target, end, repeat);
-        let mut out = redone(&mut last.op, op);
-        (last.end, last.repeat) = (end, repeat);
-        last.distance = Self::measured(cx, &last.target, end, repeat);
+        let distance = Self::measured(cx, &last.target, end, repeat);
+        self.repeat = repeat;
+        let mut out = self.base.made(Last { end, repeat, distance, ..last }, op);
         out.extend(mirror_warning(cx, count(repeat) != 1));
         out
     }
@@ -190,6 +192,8 @@ impl CopyLineTool {
         (d.dpe - d.dps).length()
     }
 }
+
+copying_replays!(CopyLineTool);
 
 impl Tool for CopyLineTool {
     fn kind(&self) -> ToolKind {
@@ -202,6 +206,9 @@ impl Tool for CopyLineTool {
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
+        }
         self.base.shift_released(cx);
         if let Some(out) = mirror_key(input, cx, count(self.repeat) != 1) {
             return out;
@@ -209,9 +216,6 @@ impl Tool for CopyLineTool {
         let Some(t) = self.base.aim(cx) else {
             self.end = None;
             self.base.snap = None;
-            if let ToolInput::Value(v) = input {
-                return self.retype(cx, v);
-            }
             return self.base.pick(input, cx);
         };
         // Shift with + / −: one copy more or fewer (OCL's), `x` or `/` kept.
@@ -287,23 +291,27 @@ impl Tool for CopyLineTool {
     }
 
     fn status(&self) -> String {
+        // Done (the previous tool): what it takes after.
+        if self.base.done.is_some() {
+            return t!("tool.copy_line.hint.again");
+        }
         if self.base.aimed {
             return t!("tool.copy_line.hint.place", copy_key = copy_key());
-        }
-        if self.base.last.is_some() && !self.base.picker.busy() {
-            return t!("tool.copy_line.hint.again");
         }
         self.base.picker.status(t!("tool.copy_line.hint.pick"), t!("tool.handle.hint.gather"))
     }
 
     fn vcb(&self) -> Option<Vcb> {
         let label = t!("tool.copy_line.vcb.distance");
+        if let Some(m) = &self.base.done {
+            return Some(Vcb::new(label, VcbKind::Lengths(vec![m.step.distance])).counts(1));
+        }
         if self.base.aimed {
             // Before any move, the cursor's point is the box's centre.
             let distance = self.end.map_or(0.0, |_| self.distance);
             return Some(Vcb::new(label, VcbKind::Lengths(vec![distance])).counts(1));
         }
-        self.base.last.as_ref().map(|l| Vcb::new(label, VcbKind::Lengths(vec![l.distance])).counts(1))
+        None
     }
 
     copying_tool!();
@@ -311,6 +319,11 @@ impl Tool for CopyLineTool {
 
     fn reset(&mut self) {
         *self = CopyLineTool::default();
+    }
+
+    /// The next copies by the count last typed.
+    fn restarted(&self) -> Box<dyn Tool> {
+        Box::new(CopyLineTool { repeat: self.repeat, ..CopyLineTool::default() })
     }
 }
 

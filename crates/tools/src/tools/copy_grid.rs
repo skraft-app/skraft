@@ -10,15 +10,17 @@
 //! - **Typed**: two distances `x; y` (what the measure says), two counts `3x; /4` (an empty one
 //!   is one copy); `/1; /1` by default. The copy modifier tapped toggles the mirror (one copy
 //!   per side only): the side copies mirrored, the corner one turned half a turn.
-//! - **Then**: the copies made, two distances or two counts typed again redo them, in their
-//!   place in the history; a click picks something else.
+//! - **Then**: the copies made, the tool is the previous one (docs/tools/interaction.md#the-previous-tool):
+//!   two distances or two counts typed after them make them again, in their place in the
+//!   history; the new tool picks something else.
 
 use super::DragClicks;
 use glam::{DAffine3, DMat3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::Operation;
 
-use super::kit::copying::{Copying, copying_tool, count, handle_copy_tool, mirror_key, mirror_warning, redone};
+use super::kit::again::typed_again;
+use super::kit::copying::{Copying, copying_replays, copying_tool, count, handle_copy_tool, mirror_key, mirror_warning};
 use super::kit::handle::{
     MIRROR, Measure, Target, count_step, draw_axes, draw_box, draw_measure, measure, minimums, mirror_badge, reflection, repeat_stepped,
     rotation_about,
@@ -125,15 +127,14 @@ fn placements(t: &Target, h: &DMat3, d: &GridDef, r: [Repeat; 2], mirror: bool) 
     (0..=nx).flat_map(|x| (0..=ny).map(move |y| (x, y))).filter(|c| *c != (0, 0)).map(|(x, y)| cell(t, h, d, r, mirror, x, y)).collect()
 }
 
-/// The copies just made: a value typed then redoes them.
+/// The copies made: a value typed after them makes them again.
 #[derive(Clone, Debug)]
-struct Last {
+pub(in crate::tools) struct Last {
     target: Target,
     k: usize,
     end: DVec3,
     repeat: [Repeat; 2],
     size: DVec2,
-    op: Operation,
 }
 
 #[derive(Clone)]
@@ -144,11 +145,13 @@ pub struct CopyGridTool {
     repeat: [Repeat; 2],
     /// The rectangle's sides, as the last input left them.
     size: DVec2,
+    /// The copies made a value typed after them plays on.
+    replaying: Option<Last>,
 }
 
 impl Default for CopyGridTool {
     fn default() -> Self {
-        CopyGridTool { base: Copying::default(), end: None, repeat: [Repeat::Divide(1); 2], size: DVec2::ZERO }
+        CopyGridTool { base: Copying::default(), end: None, repeat: [Repeat::Divide(1); 2], size: DVec2::ZERO, replaying: None }
     }
 }
 
@@ -220,13 +223,14 @@ impl CopyGridTool {
     fn finish(&mut self, cx: &Cx<'_>, target: Target, k: usize, end: DVec3) -> Vec<Command> {
         let op = Self::operation(cx, &target, k, end, self.repeat);
         let size = Self::size(cx, &target, k, end, self.repeat);
-        let last = Last { target, k, end, repeat: self.repeat, size, op: op.clone() };
+        let last = Last { target, k, end, repeat: self.repeat, size };
         self.end = None;
         self.base.made(last, op)
     }
 
+    /// A value typed after the copies made: they are made again.
     fn retype(&mut self, cx: &Cx<'_>, v: &VcbValue) -> Vec<Command> {
-        let Some(last) = &mut self.base.last else { return vec![] };
+        let Some(last) = self.replaying.clone() else { return vec![] };
         let (end, repeat) = match v {
             VcbValue::Counts(c) => (last.end, Self::counts(c)),
             VcbValue::Lengths(l) => match Self::typed_end(cx, &last.target, last.k, last.end, last.repeat, l) {
@@ -236,13 +240,15 @@ impl CopyGridTool {
             _ => return vec![],
         };
         let op = Self::operation(cx, &last.target, last.k, end, repeat);
-        let mut out = redone(&mut last.op, op);
-        (last.end, last.repeat) = (end, repeat);
-        last.size = Self::size(cx, &last.target, last.k, end, repeat);
+        let size = Self::size(cx, &last.target, last.k, end, repeat);
+        self.repeat = repeat;
+        let mut out = self.base.made(Last { end, repeat, size, ..last }, op);
         out.extend(mirror_warning(cx, Self::several(repeat)));
         out
     }
 }
+
+copying_replays!(CopyGridTool);
 
 impl Tool for CopyGridTool {
     fn kind(&self) -> ToolKind {
@@ -255,6 +261,9 @@ impl Tool for CopyGridTool {
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
+        }
         self.base.shift_released(cx);
         if let Some(out) = mirror_key(input, cx, Self::several(self.repeat)) {
             return out;
@@ -262,9 +271,6 @@ impl Tool for CopyGridTool {
         let Some(t) = self.base.aim(cx) else {
             self.end = None;
             self.base.snap = None;
-            if let ToolInput::Value(v) = input {
-                return self.retype(cx, v);
-            }
             return self.base.pick(input, cx);
         };
         // Shift with + / −: one copy more or fewer on both sides (OCL's), `x` or `/` kept.
@@ -360,11 +366,12 @@ impl Tool for CopyGridTool {
     }
 
     fn status(&self) -> String {
+        // Done (the previous tool): what it takes after.
+        if self.base.done.is_some() {
+            return t!("tool.copy_grid.hint.again", list = super::list_separator());
+        }
         if self.base.aimed {
             return t!("tool.copy_grid.hint.place", copy_key = copy_key(), list = super::list_separator());
-        }
-        if self.base.last.is_some() && !self.base.picker.busy() {
-            return t!("tool.copy_grid.hint.again", list = super::list_separator());
         }
         self.base.picker.status(t!("tool.copy_grid.hint.pick"), t!("tool.handle.hint.gather"))
     }
@@ -372,10 +379,10 @@ impl Tool for CopyGridTool {
     fn vcb(&self) -> Option<Vcb> {
         let label = t!("tool.copy_grid.vcb.size");
         let vcb = |s: DVec2| Some(Vcb::new(label.clone(), VcbKind::Lengths(vec![s.x, s.y])).counts(2));
-        if self.base.aimed {
-            return vcb(if self.end.is_some() { self.size } else { DVec2::ZERO });
+        if let Some(m) = &self.base.done {
+            return vcb(m.step.size);
         }
-        vcb(self.base.last.as_ref()?.size)
+        self.base.aimed.then(|| vcb(if self.end.is_some() { self.size } else { DVec2::ZERO }))?
     }
 
     copying_tool!();
@@ -383,6 +390,11 @@ impl Tool for CopyGridTool {
 
     fn reset(&mut self) {
         *self = CopyGridTool::default();
+    }
+
+    /// The next copies by the counts last typed.
+    fn restarted(&self) -> Box<dyn Tool> {
+        Box::new(CopyGridTool { repeat: self.repeat, ..CopyGridTool::default() })
     }
 }
 
