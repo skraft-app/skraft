@@ -66,12 +66,12 @@ impl History {
         &self.current
     }
 
-    /// The current document's revision (0 for the one the history started with).
     /// The document before the last step, if any.
     pub fn previous(&self) -> Option<&Document> {
         self.past.last().map(|s| &s.doc)
     }
 
+    /// The current document's revision (0 for the one the history started with).
     pub fn revision(&self) -> u64 {
         self.revision
     }
@@ -121,11 +121,7 @@ impl History {
     pub fn replace_last(&mut self, next: Document, op: Operation) -> bool {
         let Some(last) = self.past.last_mut().filter(|_| self.future.is_empty()) else { return false };
         last.op = op;
-        last.weight = None;
-        self.current = next;
-        self.last_revision += 1;
-        self.revision = self.last_revision;
-        true
+        self.amend(next)
     }
 
     pub fn can_undo(&self) -> bool {

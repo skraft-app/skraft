@@ -462,6 +462,64 @@ fn slabs_side_by_side_widened_alike_by_two_cutters_share_their_generator() {
     assert_eq!(d.generators().len(), 1, "one generator still");
 }
 
+/// The spans along X of the parts the root places, in order.
+fn root_spans(h: &History) -> Vec<(f64, f64)> {
+    let d = h.document();
+    let mut spans: Vec<(f64, f64)> = d
+        .module(d.root())
+        .unwrap()
+        .occurrences()
+        .iter()
+        .map(|x| {
+            let (lo, hi) = d.part(x.component).unwrap().shape().vertex_bounds().unwrap();
+            let (a, b) = (x.transform.transform_point3(lo).x, x.transform.transform_point3(hi).x);
+            (a.min(b), a.max(b))
+        })
+        .collect();
+    spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+    spans
+}
+
+/// Two sets of a board's slabs side by side, the first stretched from its low end under « all
+/// occurrences »: the source changed in place, its anchor moved; the second set, which the
+/// stretch does not reach, shows the same change in its own axes and moves as far as the
+/// anchor, as a component's occurrences the walk does not reach (docs/tools/stretch.md#anchors).
+#[test]
+fn slabs_a_stretch_does_not_reach_follow_their_source_s_anchor() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
+    let root = h.document().root();
+    let t = DAffine3::from_translation(DVec3::X * 2000.0);
+    let o2 = h.apply(Operation::Duplicate { context: root, entities: vec![o], transform: t }).unwrap().created[0];
+    h.apply(Operation::Ungroup { context: root, occurrence: o }).unwrap();
+    h.apply(Operation::Ungroup { context: root, occurrence: o2 }).unwrap();
+    // The first set: the slabs starting before the second's.
+    let d = h.document();
+    let starts = |x: &&Occurrence| {
+        let (lo, _) = d.part(x.component).unwrap().shape().vertex_bounds().unwrap();
+        x.transform.transform_point3(lo).x
+    };
+    let first: Vec<Id> = d.module(root).unwrap().occurrences().iter().filter(|x| starts(x) < 1000.0).map(|x| x.id).collect();
+    assert_eq!(first.len(), 2);
+    // The second slab cut at 600, its low side and the first slab pulled back 100.
+    h.apply(Operation::Stretch {
+        context: Vec::new(),
+        occurrences: first,
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::X,
+        cuts: vec![600.0],
+        moves: vec![-100.0, 0.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    let spans = root_spans(&h);
+    let want = [(-100.0, 200.0), (200.0, 1000.0), (1900.0, 2200.0), (2200.0, 3000.0)];
+    assert!(spans.iter().zip(want).all(|(a, b)| close(a.0, b.0) && close(a.1, b.1)), "{spans:?}");
+    assert_eq!(h.document().generators().len(), 1, "one generator still");
+}
+
 #[test]
 fn ungrouping_the_module_keeps_the_generator() {
     let mut h = History::new(Document::new());

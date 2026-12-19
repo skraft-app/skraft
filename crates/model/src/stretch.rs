@@ -84,10 +84,16 @@ pub(crate) fn change_numbers(s: &Stretch, pieces: impl FnOnce(&Stretch, &mut Vec
     let mut moves = Vec::new();
     pieces(s, &mut moves);
     let first = moves.first().copied().unwrap_or(0.0);
-    let round = |x: f64| (x * 1e6).round() as i64;
     let axis = s.axis();
-    let numbers = [axis.x, axis.y, axis.z].into_iter().chain(moves.iter().map(|m| m - first)).map(round).collect();
+    let numbers = [axis.x, axis.y, axis.z].into_iter().chain(moves.iter().map(|m| m - first)).map(crate::twins::micro).collect();
     (numbers, axis, first)
+}
+
+/// How far, along `axis`, something whose first piece moves by `first` moves past one keyed
+/// alike whose first piece moved by `made_first` ([`change_numbers`]'s axis and first moves):
+/// what it moves by to show the change made for the other.
+pub(crate) fn further(axis: DVec3, first: f64, made_first: f64) -> DVec3 {
+    axis * (first - made_first)
 }
 
 /// The move of the anchor of something spanning `lo..=hi` along `s`'s axis, `0` its origin:
@@ -517,7 +523,7 @@ impl Document {
         let Change { stretch: s, anchor, key, axis, first, inner } = change;
         let to_anchor = s.axis() * anchor;
         if let Some((id, made_first)) = walk.twins.made(key) {
-            return Ok((*id, to_anchor + *axis * (first - made_first)));
+            return Ok((*id, to_anchor + further(*axis, *first, *made_first)));
         }
         let in_place = walk.twins.in_place(c, key);
         let id = if in_place { c } else { self.copy_from(walk.before, c)? };
@@ -690,6 +696,27 @@ pub struct DefChange {
     pub in_place: bool,
 }
 
+impl BodyStretch {
+    /// Places `bodies` as the stretch leaves them: each body a change reaches on its
+    /// definition's copy `copies[k]` (`None`: the change made in place) and shifted as the
+    /// change says, each body in one section moved.
+    pub fn place(&self, bodies: &mut [crate::Body], copies: &[Option<Id>]) {
+        for (c, copy) in self.changes.iter().zip(copies) {
+            for b in bodies.iter_mut().filter(|b| c.bodies.contains(&b.id)) {
+                if let Some(copy) = copy {
+                    b.def = *copy;
+                }
+                b.placement = c.placement_of(b);
+            }
+        }
+        for b in bodies {
+            if let Some((_, t)) = self.moved.iter().find(|(id, _)| *id == b.id) {
+                b.placement = *t;
+            }
+        }
+    }
+}
+
 impl DefChange {
     /// The placement of the body `b` once changed: shifted or as it is.
     pub fn placement_of(&self, b: &crate::Body) -> DAffine3 {
@@ -789,9 +816,9 @@ pub(crate) fn bodies_stretch(defs: &[crate::BodyDef], bodies: &[crate::Body], id
         match out.changes.iter().zip(&keys).position(|(c, (ck, _))| c.def == b.def && *ck == k) {
             Some(i) => {
                 out.changes[i].bodies.push(b.id);
-                let by = first - keys[i].1;
-                if by.abs() > 1e-12 {
-                    out.changes[i].placed.push((b.id, b.placement * DAffine3::from_translation(axis * by)));
+                let by = further(axis, first, keys[i].1);
+                if by.length() > 1e-12 {
+                    out.changes[i].placed.push((b.id, b.placement * DAffine3::from_translation(by)));
                 }
             }
             None => {

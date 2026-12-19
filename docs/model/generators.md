@@ -241,7 +241,9 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   each change goes is the rule of [Twins](twins.md), at the generator: under « all
   occurrences » the change most images take is made in place, the others on copies of the
   generator — every change on a copy when an image is only moved, which keeps the source as
-  it was; under « Celle-ci » (`Scope::This`) in place only when it is the generator's one
+  it was; the parts of a source changed in place the stretch does not reach move as far as its
+  anchor, in their own axes, as a component's occurrences the walk does not reach
+  (`shift_unreached`, [Anchors](../tools/stretch.md#anchors)); under « Celle-ci » (`Scope::This`) in place only when it is the generator's one
   change and its parts are placed nowhere else (a module copied, made its own by the
   stretch). A copy (`copy_generator`) has the images taking it place its parts (a module on
   the way still shared copied onto them, `copy_module_onto`), its source stretched. *Why*:

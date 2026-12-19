@@ -1,7 +1,8 @@
 //! A stretch reaching parts made stretches their sources (docs/model/generators.md#the-parts-made).
 
 use super::*;
-use crate::stretch::{StretchPlan, anchor_move, change_numbers, relative};
+use crate::FastSet;
+use crate::stretch::{StretchPlan, anchor_move, change_numbers, further, relative};
 
 /// A generator's source a stretch reaches through the parts it made (docs/decisions/0078-generators-parts-made-from-a-source.md):
 /// what a stretch's preview draws — the source stretched where it lies, the parts made hidden.
@@ -69,25 +70,38 @@ struct SourceChange<'a> {
     key: Vec<i64>,
     /// The source's stretch, relative to its anchor.
     stretch: Stretch,
-    /// The canonical axis, and the first piece's move of the image it was made for.
+    /// The canonical axis, and the first piece's move, relative to its anchor, of the image it
+    /// was made for.
     axis: DVec3,
     first: f64,
-    /// How far the anchor of that image moves.
-    anchor: DVec3,
-    /// The images taking it, each with its first piece's move.
-    with: Vec<(&'a MadeImage, f64)>,
+    /// The images taking it, each with its first piece's move relative to its anchor, and how
+    /// far its anchor moves.
+    with: Vec<(&'a MadeImage, f64, DVec3)>,
 }
 
 impl SourceChange<'_> {
     /// How far, in the source's axes, the parts of an image whose first piece moves by `first`
-    /// move to show the change: its anchor's move, and the rest when it was made for another.
-    fn moved(&self, first: f64) -> DVec3 {
-        self.anchor + self.axis * (first - self.first)
+    /// past its anchor, moving by `anchor`, move to show the change: its anchor's move, and the
+    /// rest when it was made for another.
+    fn moved(&self, first: f64, anchor: DVec3) -> DVec3 {
+        anchor + further(self.axis, first, self.first)
+    }
+
+    /// How far the anchor of the image the change was made for moves.
+    fn anchor(&self) -> DVec3 {
+        self.with[0].2
     }
 
     fn size(&self) -> usize {
-        self.with.iter().map(|(i, _)| i.members.len()).sum()
+        self.with.iter().map(|(i, _, _)| i.members.len()).sum()
     }
+}
+
+/// The path from the model of the occurrence `path` (from the module `context` leads into)
+/// leads to.
+fn member_path(context: &[Id], path: &[Id]) -> Option<EntityPath> {
+    let (&entity, inner) = path.split_last()?;
+    Some(EntityPath::new(context.iter().chain(inner).copied().collect(), entity))
 }
 
 impl Document {
@@ -167,10 +181,7 @@ impl Document {
         // The stretch's axis in the world: the modules on the way move their origins along it.
         let along = (self.transform_of(context)? * plan.frame).transform_vector3(plan.stretch.axis());
         let images = &plan.images;
-        let path_of = |path: &[Id]| {
-            let (&entity, inner) = path.split_last()?;
-            Some(EntityPath::new(context.iter().chain(inner).copied().collect(), entity))
-        };
+        let path_of = |path: &[Id]| member_path(context, path);
         let reached: Vec<EntityPath> = images.iter().flat_map(|i| i.members.iter().filter_map(|m| path_of(m))).collect();
         let mut out: Vec<SourceStretched> = Vec::new();
         for image in images {
@@ -212,22 +223,21 @@ impl Document {
         let generators: BTreeSet<Id> = images.iter().map(|i| i.generator).collect();
         for generator in generators {
             let mine: Vec<&MadeImage> = images.iter().filter(|i| i.generator == generator).collect();
-            let source = self.generator(generator).ok_or(Error::NotFound(generator))?.source.clone();
+            let reached: FastSet<(Id, Id)> = mine.iter().flat_map(|i| &i.members).filter_map(|path| self.held_at(context, path)).collect();
+            let source = &self.generator(generator).ok_or(Error::NotFound(generator))?.source;
             // Its changes, each with the images taking it: keyed as a component's, by what the
             // stretch does to the source's pieces up to a move (docs/model/twins.md); the
             // source's origin following its anchor, as a component's (docs/tools/stretch.md#anchors).
             let mut changes: Vec<SourceChange> = Vec::new();
             for image in &mine {
                 let Some((_, s)) = &image.stretch else { continue };
-                let (key, axis, first) = change_numbers(s, |s, out| source.piece_moves(s, out));
+                let anchor = s.extent(source.shape()).map_or(0.0, |(lo, hi)| anchor_move(s, lo, hi));
+                let stretch = relative(s, anchor);
+                let (key, axis, first) = change_numbers(&stretch, |s, out| source.piece_moves(s, out));
+                let anchor = s.axis() * anchor;
                 match changes.iter_mut().find(|c| c.key == key) {
-                    Some(c) => c.with.push((image, first)),
-                    None => {
-                        let anchor = s.extent(source.shape()).map_or(0.0, |(lo, hi)| anchor_move(s, lo, hi));
-                        let stretch = relative(s, anchor);
-                        let anchor = s.axis() * anchor;
-                        changes.push(SourceChange { key, stretch, axis, first, anchor, with: vec![(image, first)] });
-                    }
+                    Some(c) => c.with.push((image, first, anchor)),
+                    None => changes.push(SourceChange { key, stretch, axis, first, with: vec![(image, first, anchor)] }),
                 }
             }
             if changes.is_empty() {
@@ -244,11 +254,9 @@ impl Document {
                     let here = changes[0]
                         .with
                         .iter()
-                        .flat_map(|(i, _)| &i.members)
+                        .flat_map(|(i, _, _)| &i.members)
                         .filter(|path| {
-                            let (&entity, inner) = path.split_last().expect("a path is not empty");
-                            let at: Vec<Id> = context.iter().chain(inner).copied().collect();
-                            self.resolve(&EntityPath::new(at, entity)).is_ok_and(|o| parts.contains(&o.component))
+                            member_path(context, path).is_some_and(|p| self.resolve(&p).is_ok_and(|o| parts.contains(&o.component)))
                         })
                         .count() as u64;
                     (!moved && changes.len() == 1 && placed <= here).then_some(0)
@@ -260,19 +268,20 @@ impl Document {
                     continue;
                 }
                 let (copy, parts) = self.copy_generator(generator)?;
-                for path in c.with.iter().flat_map(|(i, _)| &i.members) {
+                for path in c.with.iter().flat_map(|(i, _, _)| &i.members) {
                     self.place_copies(context, path, &parts)?;
                 }
                 self.on_source(copy, |d, id| d.stretch_part(id, &c.stretch, solver))?;
             }
             if let Some(k) = in_place {
                 self.on_source(generator, |d, id| d.stretch_part(id, &changes[k].stretch, solver))?;
+                self.shift_unreached(generator, &reached, changes[k].anchor())?;
             }
             // Each image's parts moved as far as its source's anchor, and past it when it took
             // a change made for another.
             for c in &changes {
-                for (image, first) in &c.with {
-                    let by = c.moved(*first);
+                for (image, first, anchor) in &c.with {
+                    let by = c.moved(*first, *anchor);
                     if by.length() > 1e-12 {
                         for path in &image.members {
                             self.shift_made(context, path, by)?;
@@ -284,12 +293,44 @@ impl Document {
         Ok(())
     }
 
+    /// The module holding the occurrence `path` leads to from the module `context` leads into,
+    /// and that occurrence.
+    fn held_at(&self, context: &[Id], path: &[Id]) -> Option<(Id, Id)> {
+        let p = member_path(context, path)?;
+        Some((self.context_of(&p.occurrences).ok()?, p.entity))
+    }
+
+    /// Moves the parts `generator` made the stretch does not reach (not in `reached`, by their
+    /// modules and occurrences) by its source's anchor move `by`, in their own axes: they show
+    /// its source's change in place as the parts reached do, as a component's occurrences the
+    /// walk does not reach (`move_unreached`, docs/tools/stretch.md#anchors).
+    fn shift_unreached(&mut self, generator: Id, reached: &FastSet<(Id, Id)>, by: DVec3) -> Result<()> {
+        if by.length() <= 1e-12 {
+            return Ok(());
+        }
+        let moves: Vec<(Id, Id, DVec3)> = self
+            .components
+            .values()
+            .filter_map(|c| Some((c.id, c.as_module()?)))
+            .flat_map(|(module, a)| a.occurrences().iter().map(move |o| (module, o)))
+            .filter(|(module, o)| {
+                !reached.contains(&(*module, o.id)) && self.standing_for(o.component).is_some_and(|(g, _)| g.id == generator)
+            })
+            .map(|(module, o)| (module, o.id, o.transform.transform_vector3(self.source_in_part(o).transform_vector3(by))))
+            .collect();
+        for (module, occurrence, v) in moves {
+            if let Some(o) = self.module_mut(module)?.occurrence_mut(occurrence) {
+                o.transform = DAffine3::from_translation(v) * o.transform;
+            }
+        }
+        Ok(())
+    }
+
     /// Moves the occurrence `path` leads to from the module `context` leads into by `by`, in
     /// the axes of the source of the generator it stands for.
     fn shift_made(&mut self, context: &[Id], path: &[Id], by: DVec3) -> Result<()> {
-        let Some((&occurrence, inner)) = path.split_last() else { return Ok(()) };
-        let at: Vec<Id> = context.iter().chain(inner).copied().collect();
-        let module = self.context_of(&at)?;
+        let Some(EntityPath { occurrences, entity: occurrence, .. }) = member_path(context, path) else { return Ok(()) };
+        let module = self.context_of(&occurrences)?;
         let o = self.module(module)?.occurrence(occurrence).ok_or(Error::NotFound(occurrence))?;
         let v = o.transform.transform_vector3(self.source_in_part(o).transform_vector3(by));
         if let Some(o) = self.module_mut(module)?.occurrence_mut(occurrence) {

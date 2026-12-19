@@ -3,7 +3,7 @@
 use skraft_kernel::Stretch;
 
 use crate::document::{BodyDef, Document, Id};
-use crate::stretch::{BodyStretch, StretchPlan};
+use crate::stretch::StretchPlan;
 use crate::{Error, Refusal, Result};
 
 use super::Solver;
@@ -26,11 +26,12 @@ impl Document {
     /// too —, the others go to copies; all of them do when a body reached keeps the shape (only
     /// moved). The part is not computed again.
     pub(super) fn stretch_bodies(&mut self, part: Id, ids: Option<&[Id]>, stretch: &Stretch, solver: &mut dyn Solver) -> Result<()> {
-        let p = self.part(part)?.clone();
-        let BodyStretch { moved, changes } = p.body_stretch(ids, stretch);
+        let mut p = self.part(part)?.clone();
+        let plan = p.body_stretch(ids, stretch);
         let mut defs = p.defs.clone();
-        let mut bodies = p.bodies.clone();
-        for c in &changes {
+        let mut bodies = std::mem::take(&mut p.bodies);
+        let mut copies = Vec::with_capacity(plan.changes.len());
+        for c in &plan.changes {
             let def = p.def(c.def).ok_or(Error::NotFound(c.def))?;
             let (stretched, inner) = self.stretched_def(&p.defs, def, &c.local, solver)?;
             defs.extend(inner);
@@ -38,23 +39,15 @@ impl Document {
                 if let Some(d) = defs.iter_mut().find(|d| d.id == c.def) {
                     *d = stretched;
                 }
+                copies.push(None);
             } else {
                 let id = self.fresh_id();
                 let copy = self.renamed_children(BodyDef { id, ..stretched });
-                for b in bodies.iter_mut().filter(|b| c.bodies.contains(&b.id)) {
-                    b.def = copy.id;
-                }
+                copies.push(Some(copy.id));
                 defs.push(copy);
             }
-            for b in bodies.iter_mut().filter(|b| c.bodies.contains(&b.id)) {
-                b.placement = c.placement_of(b);
-            }
         }
-        for b in &mut bodies {
-            if let Some((_, t)) = moved.iter().find(|(id, _)| *id == b.id) {
-                b.placement = *t;
-            }
-        }
+        plan.place(&mut bodies, &copies);
         let p = self.part_mut(part)?;
         (p.defs, p.bodies) = (defs, bodies);
         p.drop_unused_defs();
@@ -86,26 +79,20 @@ impl Document {
             };
             return Ok((BodyDef { solid, profile, ..def.clone() }, Vec::new()));
         };
-        let BodyStretch { moved, changes } = crate::stretch::bodies_stretch(defs, &g.children, None, local);
+        let plan = crate::stretch::bodies_stretch(defs, &g.children, None, local);
         let mut children = g.children.clone();
         let mut extra: Vec<BodyDef> = Vec::new();
-        for c in &changes {
+        let mut copies = Vec::with_capacity(plan.changes.len());
+        for c in &plan.changes {
             let inner = defs.iter().find(|d| d.id == c.def).ok_or(Error::NotFound(c.def))?;
             let (stretched, more) = self.stretched_def(defs, inner, &c.local, solver)?;
             let id = self.fresh_id();
             let copy = self.renamed_children(BodyDef { id, ..stretched });
-            for b in children.iter_mut().filter(|b| c.bodies.contains(&b.id)) {
-                b.def = copy.id;
-                b.placement = c.placement_of(b);
-            }
+            copies.push(Some(copy.id));
             extra.extend(more);
             extra.push(copy);
         }
-        for b in &mut children {
-            if let Some((_, t)) = moved.iter().find(|(id, _)| *id == b.id) {
-                b.placement = *t;
-            }
-        }
+        plan.place(&mut children, &copies);
         let all: Vec<BodyDef> = defs.iter().chain(&extra).cloned().collect();
         let group = crate::BodyComposition { children, ..def.composition.clone().unwrap_or_default() };
         // Its children stretched first (`stretched_def`), each computed on its own: no node
