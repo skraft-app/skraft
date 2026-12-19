@@ -27,17 +27,19 @@ impl SkraftApp {
             let workspace = self.workspace().id;
             // The ribbon's tabs (as the journal window's), their band across the window
             // under its title bar.
+            // Each tab, its label and its handle.
             let tabs = [
-                (PrefsTab::General, t!("prefs.tab.general")),
-                (PrefsTab::Model, t!("prefs.tab.model")),
-                (PrefsTab::Navigation, t!("prefs.tab.navigation")),
-                (PrefsTab::Interface, t!("prefs.tab.interface")),
-                (PrefsTab::Render, t!("prefs.tab.render")),
-                (PrefsTab::Shortcuts, t!("prefs.tab.shortcuts")),
+                (PrefsTab::General, t!("prefs.tab.general"), "prefs.tab:general"),
+                (PrefsTab::Model, t!("prefs.tab.model"), "prefs.tab:model"),
+                (PrefsTab::Navigation, t!("prefs.tab.navigation"), "prefs.tab:navigation"),
+                (PrefsTab::Interface, t!("prefs.tab.interface"), "prefs.tab:interface"),
+                (PrefsTab::Render, t!("prefs.tab.render"), "prefs.tab:render"),
+                (PrefsTab::Shortcuts, t!("prefs.tab.shortcuts"), "prefs.tab:shortcuts"),
             ];
-            let labels: Vec<String> = tabs.iter().map(|(_, l)| l.clone()).collect();
-            let ids: Vec<egui::Id> = tabs.iter().map(|(k, _)| egui::Id::unique(("prefs_tab", *k as u8))).collect();
-            let shown = tabs.iter().position(|(k, _)| *k == tab);
+            let labels: Vec<String> = tabs.iter().map(|(_, l, _)| l.clone()).collect();
+            let ids: Vec<egui::Id> = tabs.iter().map(|(k, _, _)| egui::Id::unique(("prefs_tab", *k as u8))).collect();
+            let handles: Vec<&str> = tabs.iter().map(|(_, _, h)| *h).collect();
+            let shown = tabs.iter().position(|(k, _, _)| *k == tab);
             // Up to the title bar's line: the window's margin and a spacing above the content.
             let m = ui.style().spacing.window_margin;
             let inset = egui::Margin { top: m.top + ui.spacing().item_spacing.y as i8, ..m };
@@ -50,19 +52,7 @@ impl SkraftApp {
             let wanted = crate::kit::widgets::TabStrip::needed(ui.painter(), &labels).max(content);
             let fits = wanted <= crate::kit::style::window_width(ui.ctx(), f32::INFINITY);
             let width = if fits { ui.available_width().max(wanted) } else { ui.available_width() };
-            if let Some(k) = crate::kit::widgets::TabStrip::new(&labels, &ids, shown)
-                .width(width)
-                .inset(inset)
-                .handles(&[
-                    "prefs.tab:general",
-                    "prefs.tab:model",
-                    "prefs.tab:navigation",
-                    "prefs.tab:interface",
-                    "prefs.tab:render",
-                    "prefs.tab:shortcuts",
-                ])
-                .show(ui)
-            {
+            if let Some(k) = crate::kit::widgets::TabStrip::new(&labels, &ids, shown).width(width).inset(inset).handles(&handles).show(ui) {
                 tab = tabs[k].0;
             }
             ui.add_space(4.0);
