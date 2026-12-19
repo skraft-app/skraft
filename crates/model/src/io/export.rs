@@ -302,10 +302,8 @@ mod tests {
         assert!(Document::new().export(&[], "Vide", crate::ExportFormat::Step).is_none());
     }
 
-    /// Two copies of a part and a mirrored one: one product per hand, placed three times, its
-    /// colour the part's material under its finish.
-    #[test]
-    fn copies_share_their_product_a_mirror_makes_a_twin() {
+    /// A red box, a copy of it 100 mm along y and a mirrored one 300 mm along -x.
+    fn mirrored_red_boxes() -> History {
         let mut h = History::new(Document::new());
         let first = add_box(&mut h);
         let root = h.document().root();
@@ -320,6 +318,14 @@ mod tests {
             .material
             .unwrap();
         h.apply(Operation::PaintPart { part, layer: Family::Material, material: Some(red) }).unwrap();
+        h
+    }
+
+    /// Two copies of a part and a mirrored one: one product per hand, placed three times, its
+    /// colour the part's material under its finish.
+    #[test]
+    fn copies_share_their_product_a_mirror_makes_a_twin() {
+        let h = mirrored_red_boxes();
 
         let doc = h.document();
         let text = written(doc);
@@ -431,20 +437,7 @@ mod tests {
     #[test]
     fn a_3mf_places_twins_for_mirrors() {
         use skraft_kernel::Facets;
-        let mut h = History::new(Document::new());
-        let first = add_box(&mut h);
-        let root = h.document().root();
-        let part = h.document().root_module().occurrence(first).unwrap().component;
-        let mirrored = DAffine3::from_translation(DVec3::new(-300.0, 0.0, 0.0)) * skraft_kernel::MIRROR;
-        for transform in [DAffine3::from_translation(DVec3::new(0.0, 100.0, 0.0)), mirrored] {
-            h.apply(Operation::Duplicate { context: root, entities: vec![first], transform }).unwrap();
-        }
-        let red = h
-            .apply(Operation::AddMaterial { name: "Rouge".into(), color: [255, 0, 0], kind: Some(MaterialKind::Generic), spec: None })
-            .unwrap()
-            .material
-            .unwrap();
-        h.apply(Operation::PaintPart { part, layer: Family::Material, material: Some(red) }).unwrap();
+        let h = mirrored_red_boxes();
         let plan = h.document().export(&[], "Meuble", crate::ExportFormat::ThreeMf { facets: Facets::Normal }).unwrap();
         assert_eq!(plan.parts, 3);
         let Task::ExportMesh { export } = &plan.job.tasks[0] else { panic!() };

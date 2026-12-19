@@ -119,17 +119,25 @@ fn a_carcass_is_lined_by_its_panels_equal_ones_sharing_a_part() {
     }
 }
 
-/// The panels a preview made, remembered: the operation takes them as they are, built no
-/// more — asking the kernel only which candidate each is equal to
-/// (docs/decisions/0078-generators-parts-made-from-a-source.md).
-#[test]
-fn panels_previewed_are_taken_as_they_are() {
+/// A carcass's paneling, each panel computed and named as a preview would (no candidates),
+/// remembered: the history, the carcass, its paneling, its part's solid and names, the panels
+/// remembered, and the operation making them.
+struct Previewed {
+    h: History,
+    o: Id,
+    p: Paneling,
+    shape: std::sync::Arc<Solid>,
+    given: kernel::SlabNames,
+    remembered: Vec<std::sync::Arc<Solid>>,
+    op: Operation,
+}
+
+fn previewed_carcass() -> Previewed {
     let mut h = History::new(Document::new());
     let o = carcass(&mut h);
     let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
     let shape = h.document().part(part).unwrap().shape().clone();
     let p = open_carcass(&h, part);
-    // Each panel computed and named as a preview would (no candidates), remembered.
     let given = slab_names(h.document().part(part).unwrap(), false);
     let kernel::SlabNames::Leaf { body, recipe } = &given else { panic!("a carcass, one body: {given:?}") };
     let names = kernel::names::InputNames::Map(kernel::names::leaf_map(shape.record(), recipe.as_ref(), *body));
@@ -148,6 +156,15 @@ fn panels_previewed_are_taken_as_they_are() {
         targets: vec![(EntityPath::root(o), GeneratorKind::Paneling(p.clone()))],
         scope: Scope::This,
     };
+    Previewed { h, o, p, shape, given, remembered, op }
+}
+
+/// The panels a preview made, remembered: the operation takes them as they are, built no
+/// more — asking the kernel only which candidate each is equal to
+/// (docs/decisions/0078-generators-parts-made-from-a-source.md).
+#[test]
+fn panels_previewed_are_taken_as_they_are() {
+    let Previewed { mut h, o, p, remembered, op, .. } = previewed_carcass();
     let Ok(Prepared::Kernel(job, _)) = h.document().prepare(&op) else { panic!("which panels are equal, asked of the kernel") };
     assert!(job.tasks.iter().all(|t| matches!(t, kernel::Task::PanelMade { .. })), "a panel built again: {:?}", job.tasks);
     // Made: the parts the preview's solids, equal ones sharing a part as ever.
@@ -180,29 +197,7 @@ fn panels_previewed_are_taken_as_they_are() {
 /// previews): the second pass takes what the first did.
 #[test]
 fn panels_previewed_and_forgotten_between_the_passes_are_still_taken() {
-    let mut h = History::new(Document::new());
-    let o = carcass(&mut h);
-    let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
-    let shape = h.document().part(part).unwrap().shape().clone();
-    let p = open_carcass(&h, part);
-    let given = slab_names(h.document().part(part).unwrap(), false);
-    let kernel::SlabNames::Leaf { body, recipe } = &given else { panic!("a carcass, one body: {given:?}") };
-    let names = kernel::names::InputNames::Map(kernel::names::leaf_map(shape.record(), recipe.as_ref(), *body));
-    let mut remembered = Vec::new();
-    for key in &p.faces {
-        let task = p.task(key.clone(), Vec::new());
-        let (panel, faces, made) = shape.panel_named(&names, &task).unwrap();
-        let panel = std::sync::Arc::new(panel);
-        let display = panel.display().map_err(|e| e.to_string());
-        remember_panel(&shape, &given, &task, panel.clone(), display, faces, made.frame);
-        remembered.push(panel);
-    }
-    let op = Operation::Generate {
-        kept: Vec::new(),
-        removed: Vec::new(),
-        targets: vec![(EntityPath::root(o), GeneratorKind::Paneling(p.clone()))],
-        scope: Scope::This,
-    };
+    let Previewed { h, p, shape, given, remembered, op, .. } = previewed_carcass();
     let Ok(Prepared::Kernel(job, previewed)) = h.document().prepare(&op) else { panic!("which panels are equal, asked of the kernel") };
     let outputs = kernel::run(&job).unwrap();
     for k in 0..80 {

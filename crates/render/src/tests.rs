@@ -630,6 +630,24 @@ fn dashed_edges_leave_gaps() {
     assert!(dashed * 10 > solid * 4 && dashed * 10 < solid * 8, "{solid} → {dashed}");
 }
 
+/// Looking down -Z, a pixel a unit, the plane z = 0 at depth 10 in a 5–15 range, 200 × 40 px:
+/// the size, view and projection, and a black line dashed by 5 laid `lay`, across the picture
+/// from 50 px left of it; where the device clamps depth, past the depth range.
+fn dashed_line(device: &wgpu::Device, lay: Lay) -> ([u32; 2], DMat4, glam::Mat4, Line) {
+    let view = glam::dcamera::rh::view::look_at_mat4(DVec3::new(0.0, 0.0, 10.0), DVec3::ZERO, DVec3::Y);
+    let proj = glam::camera::rh::proj::directx::orthographic(-100.0, 100.0, -20.0, 20.0, 15.0, 5.0);
+    let clamped = device.features().contains(wgpu::Features::DEPTH_CLIP_CONTROL);
+    let z = if clamped { 1000.0 } else { 2.0 };
+    let line = Line {
+        a: DVec3::new(-150.0, 0.0, -z),
+        b: DVec3::new(150.0, 0.0, z),
+        color: [0.0, 0.0, 0.0, 1.0],
+        dash: Some(Dash::even(5.0, lay)),
+        width: LINE_WIDTH,
+    };
+    ([200, 40], view, proj, line)
+}
+
 /// A dashed line on screen (a guide's): dashes and gaps as long as asked, the pattern where it
 /// is said to be at the line's start. Where the device clamps depth, past the parallel
 /// projection's depth range too.
@@ -640,19 +658,7 @@ fn dashed_lines_are_dashed_on_screen() {
         return;
     };
     let mut r = Renderer::new(&device);
-    // Looking down -Z, a pixel a unit, the plane z = 0 at depth 10 in a 5–15 range.
-    let size = [200, 40];
-    let view = glam::dcamera::rh::view::look_at_mat4(DVec3::new(0.0, 0.0, 10.0), DVec3::ZERO, DVec3::Y);
-    let proj = glam::camera::rh::proj::directx::orthographic(-100.0, 100.0, -20.0, 20.0, 15.0, 5.0);
-    let clamped = device.features().contains(wgpu::Features::DEPTH_CLIP_CONTROL);
-    let z = if clamped { 1000.0 } else { 2.0 };
-    let line = Line {
-        a: DVec3::new(-150.0, 0.0, -z),
-        b: DVec3::new(150.0, 0.0, z),
-        color: [0.0, 0.0, 0.0, 1.0],
-        dash: Some(Dash::even(5.0, Lay::Screen(2.0))),
-        width: LINE_WIDTH,
-    };
+    let (size, view, proj, line) = dashed_line(&device, Lay::Screen(2.0));
     let frame = Frame { view, proj, lines: &[line], ..flat_frame(&[], &[], &[], &[]) };
     let px = draw(&mut r, &device, &queue, size, &frame);
     save(&px, size, "dashes_on_screen");
@@ -684,19 +690,7 @@ fn dashed_lines_are_laid_in_model_units() {
         return;
     };
     let mut r = Renderer::new(&device);
-    // Looking down -Z, a pixel a unit, the plane z = 0 at depth 10 in a 5–15 range.
-    let size = [200, 40];
-    let view = glam::dcamera::rh::view::look_at_mat4(DVec3::new(0.0, 0.0, 10.0), DVec3::ZERO, DVec3::Y);
-    let proj = glam::camera::rh::proj::directx::orthographic(-100.0, 100.0, -20.0, 20.0, 15.0, 5.0);
-    let clamped = device.features().contains(wgpu::Features::DEPTH_CLIP_CONTROL);
-    let z = if clamped { 1000.0 } else { 2.0 };
-    let line = Line {
-        a: DVec3::new(-150.0, 0.0, -z),
-        b: DVec3::new(150.0, 0.0, z),
-        color: [0.0, 0.0, 0.0, 1.0],
-        dash: Some(Dash::even(5.0, Lay::Model(2.0))),
-        width: LINE_WIDTH,
-    };
+    let (size, view, proj, line) = dashed_line(&device, Lay::Model(2.0));
     let frame = Frame {
         view,
         proj,
