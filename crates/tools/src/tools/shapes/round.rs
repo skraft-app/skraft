@@ -581,6 +581,13 @@ impl Polygon {
         p
     }
 
+    /// The polygon of apothem `a` ([`Polygon::corners`]), its corners rounded by the fillet when
+    /// `rounded`.
+    fn shape(&self, rim: DVec2, a: f64, rounded: bool) -> Vec<Corner> {
+        let p = profile::polygon(&self.corners(rim, a));
+        if rounded && self.fillet > 0.0 { profile::with_fillets(&p, self.fillet) } else { p }
+    }
+
     /// What the length typed measures, as a box's label and as said in a hint.
     fn length_names(&self) -> (String, String) {
         match (self.side, self.diameter) {
@@ -616,9 +623,8 @@ impl Round for Polygon {
         if a < MIN {
             return None;
         }
-        let p = profile::polygon(&self.corners(rim, a));
         // A fillet too big draws sharp: the click is refused (`primitive`).
-        Some(if made && self.fillet > 0.0 && self.fillet < a { profile::with_fillets(&p, self.fillet) } else { p })
+        Some(self.shape(rim, a, made && self.fillet < a))
     }
 
     /// Its corners, or both ends of each rounded one.
@@ -641,9 +647,7 @@ impl Round for Polygon {
         if self.fillet >= a - MIN {
             return Err(t!("tool.regular_prism.say.fillet_too_big"));
         }
-        let profile = profile::polygon(&self.corners(rim, a));
-        let profile = if self.fillet > 0.0 { profile::with_fillets(&profile, self.fillet) } else { profile };
-        Ok(Primitive::Prism { origin, profile, height })
+        Ok(Primitive::Prism { origin, profile: self.shape(rim, a, true), height })
     }
 
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
