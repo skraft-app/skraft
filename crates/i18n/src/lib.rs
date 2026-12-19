@@ -49,6 +49,9 @@ macro_rules! tp {
     };
 }
 
+mod keys;
+pub use keys::Key;
+
 /// Behind [`t!`]. A missing key shows as itself (the tests make sure none is).
 #[doc(hidden)]
 pub fn translate(key: &str, args: &[(&str, String)]) -> String {

@@ -55,6 +55,10 @@ key:
   command: "Cmd"
   space: "Space"
   delete: "Del"
+  # Searched by their names too (crates/i18n/src/keys.rs).
+  escape: "Esc"
+  enter: "Enter"
+  tab: "Tab"
 
 window:
   untitled: "Untitled"
