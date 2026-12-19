@@ -84,6 +84,11 @@ montants en chêne".
 
 ## Bon à savoir
 
+- L'assistant apprend Skraft auprès de Skraft lui-même : la façon de modéliser, ses pièges, et
+  les pages de ce guide, celles de la version installée. Rien d'autre à lui donner ; pour qu'il
+  s'y mette tout de suite, il suffit de lui demander de "lire le skill de Skraft".
+- Il place les points aux cotes qu'il a calculées, au millimètre, sans s'accrocher à ce qui
+  passe à côté : ses pièces tombent où il l'a prévu.
 - Le pilotage distant n'accepte que les programmes de l'ordinateur lui-même, jamais ceux du
   réseau. Il est arrêté par défaut.
 
