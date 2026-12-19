@@ -123,9 +123,10 @@ winresource = "0.1"
 [target.'cfg(target_os = "macos")'.dependencies]
 # The native menu bar (src/window/native_menu.rs): the same commands as the ☰ menu elsewhere.
 muda = { version = "0.22", default-features = false }
-# The documents the system asks to open (src/system/opened.rs): an Apple Event handler.
+# The documents the system asks to open (src/system/opened.rs): an Apple Event handler; no App
+# Nap while the control channel is on (src/system/awake.rs).
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData", "NSLocale", "NSNotification", "NSString", "NSURL"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSData", "NSLocale", "NSNotification", "NSProcessInfo", "NSString", "NSURL"] }
 # The window's title bar is the app's (src/lib.rs, `app_drags_window`): AppKit's own drag in it is
 # turned off.
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSView", "NSWindow", "NSPrintOperation", "NSPrintInfo"] }

@@ -75,4 +75,5 @@ has its own page ([Control protocol](../control-protocol.md)).
   a menu rather than a switch, as a server started by a stray click would say nothing of what
   it opens.
 - Its requests, token and methods: [Control protocol](../control-protocol.md) (one route,
-  `POST /call`). Each request is handed to the UI thread, which answers at its next frame.
+  `POST /call`). Each request is handed to the UI thread, which answers at its next frame, the window shown
+  or not ([Control protocol](../control-protocol.md#desktop-http-on-the-loopback-interface)).

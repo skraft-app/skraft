@@ -550,6 +550,15 @@ impl eframe::App for SkraftApp {
         }
     }
 
+    /// Every frame, before `ui`, and alone while the window is hidden (minimized, or covered by
+    /// others: eframe runs no `ui` then): what the kernel finished, then the control channel's
+    /// calls, so that a pilot is answered whether the window shows or not
+    /// (docs/control-protocol.md).
+    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        self.poll_documents();
+        self.serve_control(ctx, frame);
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         crate::kit::handles::frame_start();
@@ -579,7 +588,6 @@ impl eframe::App for SkraftApp {
         self.apply_theme(&ctx);
         self.apply_zoom(&ctx);
         crate::kit::widgets::color::sync_favorites(&ctx, &mut self.prefs.favorite_colors);
-        self.poll_documents();
         self.take_notices(&ctx);
         self.end_cancelled_loads();
         // Closing the window (its button, the OS) asks about the modified documents first.
@@ -592,7 +600,6 @@ impl eframe::App for SkraftApp {
         if self.keys_to_tools(&ctx) {
             self.keyboard(&ctx);
         }
-        self.serve_control(&ctx, frame);
         self.reveal_materials();
         self.show_window_title(&ctx);
         let views = self.command_views();

@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/lib.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft/src/main.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh, .air/apps/skraft-instances.mjs]
+code: [crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/awake.rs, apps/skraft/src/app/remote.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/lib.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft/src/main.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh, .air/apps/skraft-instances.mjs]
 ---
 
 # Control protocol
@@ -169,7 +169,8 @@ kept down) as a touch screen gives them ([Touch screens](ui/touch.md)). They are
 (`apps/skraft/src/system/driving.rs`, one pointer event per frame, as SolidCraft; `raw_input_hook`
 feeds them, the modifiers as `ModifiersChanged` events, egui 0.37 having no modifiers in
 `RawInput`) and answered at the frame after the last one, once the widgets took them in; the
-window need not have the focus. They test the real interface — ribbon, panels, the translation
+window need not have the focus, but it must show: hidden (below), they and `ui.screenshot`
+are refused at once (503), `ui.handles` and `ui.messages` answering from the last frame drawn. They test the real interface — ribbon, panels, the translation
 of egui events into `ToolInput`s. Being egui points (`f32`), a box clicked this way measures
 599.99993: `tool.input` stays the exact path, `ui.*` the real interface's.
 
@@ -209,6 +210,16 @@ server, without the UI. Off by default.
   `X-Skraft: 1` stays (CSRF guard: a page in a browser cannot send it without a preflight the
   server never answers). A client finds the running app by these two files.
   `SKRAFT_CONTROL_TOKEN` gives a token for a launch (tests, a sandbox).
+- **A hidden window still answers.** The calls are served in `App::logic`
+  (`SkraftApp::serve_control`, after the kernel's results are taken in), which eframe runs
+  before `App::ui` at each frame, and alone while the window is minimized or wholly covered:
+  it then draws no frame, but ticks the logic every 250 ms. On macOS, a covered window of an
+  app not frontmost gets App Nap, which puts those ticks off until the user brings it back;
+  while the channel is on, the app holds an activity that keeps it from napping
+  (`system/awake.rs`, `NSProcessInfo`; the Mac may still sleep when idle). Hidden, a call
+  takes up to a tick; what needs a frame drawn is refused (the `ui.*` input, the window's
+  image), `app.screenshot` with a `size` renders off screen as shown, and one without, or a
+  document never shown yet, has nothing drawn to give.
 - `scripts/control.sh <method> [params]` calls one from a shell (it finds the port and the
   token); `control.sh instances` lists the running apps.
 - In the Air IDE, the project's app `.air/apps/skraft-instances` shows the running apps (port,
