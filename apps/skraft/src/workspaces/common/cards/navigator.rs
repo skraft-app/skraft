@@ -754,14 +754,18 @@ fn material_marks(ui: &mut egui::Ui, doc: &Document, p: &skraft_model::Part, gre
     let own = |m: &Option<Id>| m.filter(|m| doc.material(*m).is_ok());
     let swatches: Vec<Id> = [own(&p.material), own(&p.finish)].into_iter().flatten().collect();
     // The faces' own items, the most used first, those the part shows already left out.
+    // Counted by an index, kept in the order first met: a tie keeps its order frame after frame.
     let mut faces: Vec<(Id, usize)> = Vec::new();
+    let mut index: FastMap<Id, usize> = FastMap::default();
     for m in p.coverings.values().chain(p.faces.values()) {
-        if Some(*m) == p.material || Some(*m) == p.finish || doc.material(*m).is_err() {
+        if Some(*m) == p.material || Some(*m) == p.finish {
             continue;
         }
-        match faces.iter_mut().find(|(f, _)| f == m) {
-            Some((_, n)) => *n += 1,
-            None => faces.push((*m, 1)),
+        if let Some(&k) = index.get(m) {
+            faces[k].1 += 1;
+        } else if doc.material(*m).is_ok() {
+            index.insert(*m, faces.len());
+            faces.push((*m, 1));
         }
     }
     faces.sort_by_key(|f| std::cmp::Reverse(f.1));
