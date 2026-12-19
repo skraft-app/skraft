@@ -383,7 +383,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   their labels raised as a `TextButton`'s.
 - **A card's title bar** (`card.rs`): **`card_title`**, the band of a side panel's or the parts
   list's header, the title semibold at its left, cut with « … » before the tools laid from its
-  right end (framed buttons on a band's ground, as a block's title's). **`card_slides`**, a
+  right end (framed buttons on a band's ground, as a block's title's); **`card_chevron`**, the
+  chevron at its right end (a side card's fold, a risen card's height). **`card_slides`**, a
   card's content as a stack of faces, each sliding in from the right over the one under it, its
   title bar included (decision 0068); it gives the deepest level still drawn, its caller keeping
   what a level shows until it has slid out. **`card_slide`**, one face over the card's own

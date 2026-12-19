@@ -50,6 +50,13 @@ pub(crate) fn card_title(
     band
 }
 
+/// A card's chevron at the right end of its title bar's row `head`, turned by `angle` (down: 0):
+/// a side card's fold, a risen card's height.
+pub(crate) fn card_chevron(ui: &egui::Ui, head: egui::Rect, angle: f32) {
+    let color = ui.visuals().strong_text_color();
+    crate::kit::icons::chevron(ui, egui::pos2(head.right() - 8.0, head.center().y), 14.0, color, angle);
+}
+
 /// Which face of a card [`card_slide`] asks for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Face {
