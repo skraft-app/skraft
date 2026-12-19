@@ -76,6 +76,10 @@ impl ModalBox {
         // backdrop alone fades in.
         let backdrop = egui::Color32::from_black_alpha((f32::from(BACKDROP_ALPHA) * backdrop_in(ctx, id)).round() as u8);
         let shown = egui::Modal::new(id).area(area.fade_in(false)).backdrop_color(backdrop).frame(frame).show(ctx, |ui| {
+            // Shown for the first time: laid out where it is not yet (its handles not kept).
+            if ui.is_sizing_pass() {
+                crate::kit::handles::unsettled();
+            }
             ui.set_width(width + 2.0 * f32::from(MARGIN));
             // The parts touch; each one's content keeps the app's spacing.
             let spacing = std::mem::take(&mut ui.spacing_mut().item_spacing);
