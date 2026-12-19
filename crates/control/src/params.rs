@@ -281,8 +281,13 @@ impl GeometryParams {
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Pointer {
-    /// A world point (mm).
+    /// A world point (mm), taken exactly whatever is near it (an axis, an endpoint, the ground
+    /// behind empty space; on the face under it when it lies on its plane), unless `snap`.
     pub at: Option<[f64; 3]>,
+    /// `at` inferred as the user's cursor would be there: snapped to the endpoint, axis or face
+    /// the pixel infers, `at` itself only when that lands on it.
+    #[serde(default)]
+    pub snap: bool,
     /// A pixel of the viewport.
     pub px: Option<[f64; 2]>,
     /// Pixels added to where `at` or `px` lands (x right, y down): a grip drawn at a set
@@ -439,6 +444,16 @@ pub enum SignName {
     Negative,
     /// An intersection (∩, docs/decisions/0045-intersection-a-third-sign.md).
     Intersect,
+}
+
+/// `tool.state`.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ToolStateParams {
+    /// Its preview as drawn too (`preview`: lines with their pens, lengths, marks): heavy, for
+    /// checking what is drawn; the inference and the measurements box are there without it.
+    #[serde(default)]
+    pub preview: bool,
 }
 
 /// `tool.input`.

@@ -62,28 +62,7 @@ fn every_command_has_its_page() {
 /// The sections of a page on the tool template, in order (docs/guide.md#tool-pages).
 const TOOL_SECTIONS: [&str; 6] = ["Pas à pas", "Taper les cotes", "Les options", "Les touches", "Bon à savoir", "Voir aussi"];
 
-/// A line of `guide/tools.txt`: a tool's command, its page, whether that page waits for the
-/// template, the catalog groups whose messages it also quotes.
-struct ToolPage {
-    command: String,
-    page: String,
-    waiting: bool,
-    shared: Vec<String>,
-}
-
-fn tool_pages() -> Vec<ToolPage> {
-    let path = skraft_guide::guide_dir().join("tools.txt");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    text.lines()
-        .map(|l| l.split('#').next().unwrap_or_default().trim())
-        .filter(|l| !l.is_empty())
-        .map(|l| {
-            let words: Vec<&str> = l.split_whitespace().collect();
-            let shared = words.iter().skip_while(|w| **w != "say:").skip(1).map(|w| w.to_string()).collect();
-            ToolPage { command: words[0].to_owned(), page: words[1].to_owned(), waiting: words.contains(&"waiting"), shared }
-        })
-        .collect()
-}
+use skraft_guide::tool_pages;
 
 /// What `kind` shows in its card at its first step, in a new document: its options' names and
 /// their choices'.

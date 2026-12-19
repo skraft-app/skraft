@@ -4,12 +4,12 @@
 use glam::{DMat3, DVec2, DVec3};
 use serde_json::{Value, json};
 use skraft_model::{Asset, Id, Material, Operation, PlacedPart};
-use skraft_tools::{Editor, Key, Modifiers, OptionValue, Projection, StandardView, ToolInput, ToolKind};
+use skraft_tools::{Editor, Key, Modifiers, OptionValue, PilotPoint, Projection, StandardView, ToolInput, ToolKind};
 
 use crate::json::{self, v3};
 use crate::params::{
     CameraParams, ComponentParams, DocumentParams, GeometryParams, Input, KeyName, NoParams, PickParams, Pointer, ProjectParams,
-    ToolInputParams, ViewName,
+    ToolInputParams, ToolStateParams, ViewName,
 };
 use crate::params::{CloseParams, OpenParams, OptionInput, OptionSetting, SelectParams, SignName, SignParams};
 use crate::params::{FailuresParams, LogParams, RecordAction, RecordParams};
@@ -44,8 +44,13 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
         "context.close" => call.params().map(|p| close(e, &p)),
         "context.select" => call.params().and_then(|p| select(e, &p)),
         "context.sign" => call.params().map(|p| sign(e, &p)),
-        "tool.state" => call.params::<NoParams>().map(|_| tool_state(e)),
-        "tool.input" => call.params().and_then(|p| tool_input(e, &p)),
+        "tool.list" => call.params::<NoParams>().map(|_| tool_list()),
+        "tool.state" => call.params::<ToolStateParams>().map(|p| tool_state(e, p.preview)),
+        "tool.input" => call.params().and_then(|p| match ToolInputRun::new(p).step(e) {
+            Step::Done(outcome) => outcome,
+            // The kernel runs inline in a session without a window: nothing left to wait for.
+            Step::Waiting(run) => run.go_on(e),
+        }),
         "view.camera" => call.params().and_then(|p| camera(e, &p)),
         "view.project" => call.params().map(|p| project(e, &p)),
         "view.pick" => call.params().map(|p| pick(e, &p)),
@@ -615,7 +620,21 @@ fn volume(_: &skraft_model::kernel::Solid) -> Option<f64> {
     None
 }
 
-fn tool_state(e: &Editor) -> Answer {
+/// Every tool, with its page in the user guide (`guide/tools.txt`, its owner).
+fn tool_list() -> Answer {
+    let pages = skraft_guide_files::tool_pages();
+    let tools: Vec<Value> = ToolKind::ALL
+        .into_iter()
+        .map(|k| {
+            let command = format!("tool.{}", k.id());
+            let page = pages.iter().find(|p| p.command == command).map(|p| p.page.clone());
+            json!({ "id": k.id(), "name": k.label(), "page": page })
+        })
+        .collect();
+    Answer::Json(json!({ "tools": tools }))
+}
+
+fn tool_state(e: &Editor, with_preview: bool) -> Answer {
     let preview = e.preview();
     let options: Vec<Value> = e
         .tool_options()
@@ -647,7 +666,7 @@ fn tool_state(e: &Editor) -> Answer {
         "awaits_validation": e.tool_awaits_validation(),
         "selection": json::ids(e.selection()),
         "inference": preview.inference.as_ref().map(json::inference),
-        "preview": json::preview(&preview),
+        "preview": with_preview.then(|| json::preview(&preview)),
     }))
 }
 
@@ -717,14 +736,15 @@ fn expand(e: &Editor, input: &Input) -> Result<Vec<ToolInput>, Error> {
 }
 
 /// The world points `input` gives (`at`), with their pixels: inferred there, they are taken
-/// exactly, not as the pixel's round trip gives them back (docs/control-protocol.md).
-fn pilot_points(e: &Editor, input: &Input) -> Vec<(DVec2, DVec3)> {
+/// exactly, not as the pixel's round trip or a snap near them gives them back, unless they
+/// snap (docs/control-protocol.md).
+fn pilot_points(e: &Editor, input: &Input) -> Vec<PilotPoint> {
     let pointers: Vec<&Pointer> = match input {
         Input::Hover(p) | Input::Click(p) | Input::DoubleClick(p) => vec![p],
         Input::Drag(d) => vec![&d.from, &d.to],
         _ => Vec::new(),
     };
-    pointers.into_iter().filter_map(|p| Some((pixel(e, p).ok()?, DVec3::from_array(p.at?)))).collect()
+    pointers.into_iter().filter_map(|p| Some(PilotPoint { px: pixel(e, p).ok()?, at: DVec3::from_array(p.at?), snap: p.snap })).collect()
 }
 
 /// An option of the active tool set, as its bar does: refused when the tool has no such
@@ -753,43 +773,126 @@ fn set_option(e: &mut Editor, o: &OptionInput) -> Result<(), Error> {
     Ok(())
 }
 
-fn tool_input(e: &mut Editor, p: &ToolInputParams) -> Outcome {
-    let mut done = Vec::new();
-    for (i, input) in p.inputs.iter().enumerate() {
-        let refused = |err: Error| Error::Failed(format!("input {i}: {}", err.message()));
-        if let Input::Tool(id) = input {
-            let kind = ToolKind::from_id(id).ok_or_else(|| refused(Error::BadParams(format!("no tool {id:?}"))))?;
-            e.set_tool(kind);
-            done.push(json!({ "tool": id }));
-            continue;
-        }
-        if let Input::Shift(down) = *input {
-            e.hold_shift(down);
-            done.push(json!({ "shift": down, "status": e.status() }));
-            continue;
-        }
-        if let Input::Option(o) = input {
-            set_option(e, o).map_err(refused)?;
-            done.push(json!({ "option": o.key, "status": e.status() }));
-            continue;
-        }
-        let inputs = expand(e, input).map_err(refused)?;
-        e.set_pilot_points(pilot_points(e, input));
-        let px = inputs.iter().find_map(|t| match t {
-            ToolInput::Hover { px } => Some(json::v2(*px)),
-            _ => None,
-        });
-        for t in inputs {
-            e.input(t);
-        }
-        done.push(json!({ "px": px, "status": e.status() }));
+/// How long a `tool.input` call waits in all for the kernel between its inputs: an
+/// `app.wait`'s longest.
+pub const TOOL_INPUT_WAIT: std::time::Duration = std::time::Duration::from_secs(120);
+
+/// A `tool.input` call under way: each input is given once the editor is idle — what the one
+/// before it made computed, meshed, previewed —, as a user waits to see it before going on.
+/// **Why:** in the window the kernel computes in the background; a click given while it did
+/// was lost, unsaid (a table's four legs in one call made none; 2026-12-19).
+pub struct ToolInputRun {
+    params: ToolInputParams,
+    /// The next input to give.
+    next: usize,
+    /// What the inputs given answered.
+    done: Vec<Value>,
+}
+
+/// Where a [`ToolInputRun`] stands after a step.
+pub enum Step {
+    /// Answered: every input given, or one refused.
+    Done(Outcome),
+    /// Waiting for the editor to be idle before its next input ([`idle`]).
+    Waiting(ToolInputRun),
+}
+
+impl ToolInputRun {
+    pub fn new(params: ToolInputParams) -> Self {
+        ToolInputRun { params, next: 0, done: Vec::new() }
     }
-    let mut v = match tool_state(e) {
-        Answer::Json(v) => v,
-        Answer::Png(_) => unreachable!(),
-    };
-    v["inputs"] = Value::Array(done);
-    Ok(Answer::Json(v))
+
+    /// Gives the inputs in turn while the editor is idle: answered at the last, or waiting.
+    pub fn step(mut self, e: &mut Editor) -> Step {
+        while self.next < self.params.inputs.len() {
+            e.poll();
+            if !idle(e) {
+                return Step::Waiting(self);
+            }
+            if let Err(err) = self.give(e) {
+                return Step::Done(Err(err));
+            }
+        }
+        Step::Done(self.answer(e))
+    }
+
+    /// Gives the inputs left whatever the editor is doing: a session without a window, whose
+    /// kernel runs inline, has nothing to wait for.
+    pub fn go_on(mut self, e: &mut Editor) -> Outcome {
+        while self.next < self.params.inputs.len() {
+            e.poll();
+            self.give(e)?;
+        }
+        self.answer(e)
+    }
+
+    /// The input waited for, said when the wait ran out.
+    pub fn timed_out(&self) -> Error {
+        Error::Failed(format!(
+            "input {}: the kernel is still computing after {} s; the inputs from this one on were not given",
+            self.next,
+            TOOL_INPUT_WAIT.as_secs()
+        ))
+    }
+
+    fn give(&mut self, e: &mut Editor) -> Result<(), Error> {
+        let i = self.next;
+        let mut done = tool_input_one(e, &self.params.inputs[i]).map_err(|err| Error::Failed(format!("input {i}: {}", err.message())))?;
+        // A status said once per call: a call drawing four legs says each step once, not four
+        // times (the answer's own `status` is the last).
+        if let Some(status) = done.get("status").cloned()
+            && self.done.iter().any(|d| d.get("status") == Some(&status))
+            && let Some(o) = done.as_object_mut()
+        {
+            o.remove("status");
+        }
+        self.done.push(done);
+        self.next += 1;
+        Ok(())
+    }
+
+    fn answer(self, e: &Editor) -> Outcome {
+        let mut v = match tool_state(e, false) {
+            Answer::Json(v) => v,
+            Answer::Png(_) => unreachable!(),
+        };
+        v["inputs"] = Value::Array(self.done);
+        Ok(Answer::Json(v))
+    }
+}
+
+/// Gives one input of a `tool.input` call; answers what it says of it.
+fn tool_input_one(e: &mut Editor, input: &Input) -> Result<Value, Error> {
+    match input {
+        Input::Tool(id) => {
+            let kind = ToolKind::from_id(id).ok_or_else(|| Error::BadParams(format!("no tool {id:?}")))?;
+            e.set_tool(kind);
+            Ok(json!({ "tool": id }))
+        }
+        Input::Shift(down) => {
+            e.hold_shift(*down);
+            Ok(json!({ "shift": down, "status": e.status() }))
+        }
+        Input::Option(o) => {
+            set_option(e, o)?;
+            Ok(json!({ "option": o.key, "status": e.status() }))
+        }
+        _ => {
+            let inputs = expand(e, input)?;
+            e.set_pilot_points(pilot_points(e, input));
+            let px = inputs.iter().find_map(|t| match t {
+                ToolInput::Hover { px } => Some(json::v2(*px)),
+                _ => None,
+            });
+            for t in inputs {
+                e.input(t);
+            }
+            Ok(match px {
+                Some(px) => json!({ "px": px, "status": e.status() }),
+                None => json!({ "status": e.status() }),
+            })
+        }
+    }
 }
 
 // ---- view.* ------------------------------------------------------------------------------------
@@ -1105,7 +1208,8 @@ mod tests {
         click(&mut e, DVec3::ZERO);
         let at = e.camera.project(DVec3::new(300.0, 200.0, 0.0), e.viewport_size()).unwrap();
         e.input(ToolInput::Hover { px: at });
-        let s = json_of(&mut e, "tool.state", Value::Null);
+        assert!(json_of(&mut e, "tool.state", Value::Null)["preview"].is_null(), "not asked for");
+        let s = json_of(&mut e, "tool.state", json!({ "preview": true }));
         assert_eq!(s["tool"], "cuboid", "{s}");
         assert!(s["vcb"].is_object(), "{s}");
         // The rectangle being drawn, its sides written.
@@ -1161,6 +1265,81 @@ mod tests {
         assert!(both.is_err());
         let tool = call(&mut e, &Call::new("tool.input", json!({ "inputs": [{ "tool": "hammer" }] }))).unwrap();
         assert!(tool.is_err());
+    }
+
+    /// The world bounds of the first part, `[min, max]`.
+    fn first_bounds(e: &mut Editor) -> [[f64; 3]; 2] {
+        let g = json_of(e, "model.geometry", json!({ "volume": false }));
+        let w = &g["parts"][0]["bounds"]["world"];
+        serde_json::from_value(json!([w["min"], w["max"]])).unwrap_or_else(|_| panic!("{g}"))
+    }
+
+    fn near(a: [[f64; 3]; 2], b: [[f64; 3]; 2]) -> bool {
+        a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| (x - y).abs() < 1e-9)
+    }
+
+    #[test]
+    fn world_points_are_taken_exactly_unless_they_snap() {
+        // Far away: 50 mm from an axis is a few pixels, which the axis would snap.
+        let mut e = editor();
+        let far = json!({ "perspective": true, "eye": [6000, -6000, 5000], "target": [0, 0, 0] });
+        json_of(&mut e, "view.camera", far.clone());
+        // Snapping, the corner goes onto the axis.
+        let s =
+            json_of(&mut e, "tool.input", json!({ "inputs": [{ "tool": "cuboid" }, { "hover": { "at": [50, 50, 0], "snap": true } }] }));
+        assert_ne!(s["inference"]["point"], json!([50.0, 50.0, 0.0]), "{s}");
+        // Not snapping, a leg near the origin, exactly where it was meant.
+        json_of(
+            &mut e,
+            "tool.input",
+            json!({ "inputs": [{ "click": { "at": [50, 50, 0] } }, { "click": { "at": [110, 110, 0] } }, { "vcb": "720" }] }),
+        );
+        assert!(near(first_bounds(&mut e), [[50.0, 50.0, 0.0], [110.0, 110.0, 720.0]]), "{:?}", first_bounds(&mut e));
+        // A point in empty space stays there: a seat drawn in the air, not on the ground.
+        let mut e = editor();
+        json_of(&mut e, "view.camera", far);
+        json_of(
+            &mut e,
+            "tool.input",
+            json!({ "inputs": [{ "tool": "cylinder" }, { "click": { "at": [3000, 0, 420] } }, { "vcb": "175;30" }] }),
+        );
+        assert!(near(first_bounds(&mut e), [[2825.0, -175.0, 420.0], [3175.0, 175.0, 450.0]]), "{:?}", first_bounds(&mut e));
+    }
+
+    #[test]
+    fn a_call_s_inputs_wait_for_the_kernel_between_them() {
+        // A kernel that answers when the test says, as the window's computes in the background.
+        let kernel = skraft_kernel::Held::default();
+        let mut e = Editor::new(Document::new(), Box::new(kernel.clone()));
+        e.set_viewport_size(DVec2::new(1000.0, 1000.0));
+        let legs = |x: f64| json!([{ "click": { "at": [x, 0, 0] } }, { "click": { "at": [x + 60.0, 60, 0] } }, { "vcb": "720" }]);
+        let mut inputs = vec![json!({ "tool": "cuboid" })];
+        for x in [0.0, 200.0] {
+            inputs.extend(legs(x).as_array().unwrap().iter().cloned());
+        }
+        let params: ToolInputParams = serde_json::from_value(json!({ "inputs": inputs })).unwrap();
+        // The first leg given, the call waits at the second's first click: the first computes.
+        let Step::Waiting(run) = ToolInputRun::new(params).step(&mut e) else { panic!("did not wait") };
+        assert_eq!(run.next, 4);
+        kernel.settle(|| e.poll());
+        let Step::Done(Ok(Answer::Json(v))) = run.step(&mut e) else { panic!("not done") };
+        assert_eq!(v["inputs"].as_array().unwrap().len(), 7, "{v}");
+        kernel.settle(|| e.poll());
+        assert_eq!(json_of(&mut e, "model.geometry", json!({ "volume": false }))["total"], 2, "both legs made");
+    }
+
+    #[test]
+    fn every_tool_is_listed_with_its_guide_page() {
+        let mut e = editor();
+        let v = json_of(&mut e, "tool.list", json!({}));
+        let tools = v["tools"].as_array().unwrap();
+        assert_eq!(tools.len(), ToolKind::ALL.len());
+        let cuboid = tools.iter().find(|t| t["id"] == "cuboid").unwrap();
+        assert_eq!(cuboid["page"], "cuboid", "{v}");
+        assert_eq!(tools.iter().find(|t| t["id"] == "copy_line").unwrap()["page"], "copy-line");
+        // Only the tools that no command starts lack a page of their own.
+        let without: Vec<&str> = tools.iter().filter(|t| t["page"].is_null()).map(|t| t["id"].as_str().unwrap()).collect();
+        assert_eq!(without, ["profile", "imprint"], "{v}");
     }
 
     #[test]

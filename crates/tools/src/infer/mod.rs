@@ -352,7 +352,43 @@ pub struct Inference {
     pub crossed: Vec<(EdgeRef, Curve)>,
 }
 
+/// A world point a pilot meant at a pixel (`tool.input` at a world point,
+/// docs/control-protocol.md#tool-input-and-the-view).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PilotPoint {
+    /// The pixel the point was given at.
+    pub px: DVec2,
+    /// The world point meant.
+    pub at: DVec3,
+    /// Inferred as the pixel infers (an endpoint, an axis, a face before it), the point taken
+    /// only where the inference lands on it; otherwise the point itself, whatever is inferred
+    /// near it.
+    pub snap: bool,
+}
+
 impl Inference {
+    /// What a pilot's point gives at its pixel, the pixel inferring `self` there: `self` at the
+    /// point itself when `self` lands within `tol` of it (its kind, edge and lines kept); else,
+    /// unless it snaps, the point itself, on the face hit when it lies on its plane, else on
+    /// none. A point kept on a line or a plane (`constrained`: an axis lock, a protractor)
+    /// stays inferred. **Why:** at a world point near an axis or an endpoint, or in empty
+    /// space, the pixel's inference took another point (a table leg's corner on the red axis,
+    /// a stool's seat on the ground; 2026-12-19).
+    pub fn piloted(mut self, pilot: &PilotPoint, tol: f64, constrained: bool) -> Self {
+        if self.point.distance(pilot.at) <= tol {
+            self.point = pilot.at;
+            return self;
+        }
+        if pilot.snap || constrained {
+            return self;
+        }
+        let on_hit = self.hit.take().filter(|h| (pilot.at - h.point).dot(h.normal).abs() <= tol);
+        match on_hit {
+            Some(h) => Self::at(pilot.at, InferKind::OnFace, Some(h.path.clone()), Some(h), None),
+            None => Self::at(pilot.at, InferKind::OnPlane, None, None, None),
+        }
+    }
+
     /// A point on no line: of the geometry, of a face or of the fallback plane.
     fn at(point: DVec3, kind: InferKind, path: Option<EntityPath>, hit: Option<Hit>, edge: Option<(EdgeRef, Curve)>) -> Self {
         let (edge, curve) = edge.unzip();

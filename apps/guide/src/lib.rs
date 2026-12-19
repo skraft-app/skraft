@@ -14,7 +14,7 @@ pub mod segments;
 
 pub use app::App;
 pub use scenario::{ClipFrame, Headless, Mark, Pointer, Press, Scenario, Step, Target, UiShot, play};
-pub use skraft_guide_files::guide_dir;
+pub use skraft_guide_files::{guide_dir, tool_pages};
 
 /// Every scenario of `guide/scenarios`, by name.
 pub fn scenarios() -> Result<Vec<Scenario>, String> {

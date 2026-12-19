@@ -97,3 +97,4 @@ state and link the records behind it.
 | 0088 | [A solid seen closely is drawn from a finer mesh](0088-display-meshes-refined-by-the-view.md) | accepted (2026-12-16; built) |
 | 0089 | [One logic, one owner](0089-one-logic-one-owner.md) | accepted (2026-12-17) |
 | 0090 | [A tool done is kept as the previous tool, which takes what is typed after it](0090-the-previous-tool-takes-what-is-typed-after.md) | accepted (2026-12-18; built for Move, Rotate, the drawing tools and Stretch) |
+| 0091 | [Agents learn Skraft from its MCP server: a skill and the guide's pages built in](0091-agents-learn-skraft-from-the-server.md) | accepted (2026-12-19) |

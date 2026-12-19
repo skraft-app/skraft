@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/awake.rs, apps/skraft/src/app/remote.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/lib.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft/src/main.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh, .air/apps/skraft-instances.mjs]
+code: [skills/skraft-modeling/SKILL.md, apps/skraft-mcp/src/docs.rs, apps/skraft-mcp/build.rs, crates/control/src/lib.rs, crates/control/src/params.rs, crates/control/src/editor.rs, crates/control/src/json.rs, crates/control/src/server.rs, crates/control/src/instances.rs, crates/control/src/record.rs, crates/tools/src/editor/journal.rs, apps/skraft/src/system/control.rs, apps/skraft/src/system/awake.rs, apps/skraft/src/app/remote.rs, apps/skraft/src/system/driving.rs, apps/skraft/src/kit/handles.rs, apps/skraft/src/system/web.rs, apps/skraft/src/system/identity.rs, apps/skraft/src/dialogs/journal_window.rs, apps/skraft/build.rs, apps/skraft-mcp/src/lib.rs, apps/skraft-mcp/src/main.rs, apps/skraft-mcp/src/mcp.rs, apps/skraft/src/main.rs, apps/skraft-mcp/src/backend.rs, scripts/control.sh, .air/apps/skraft-instances.mjs]
 ---
 
 # Control protocol
@@ -48,7 +48,7 @@ Decision record: [One control protocol, several transports](decisions/0020-contr
 | `components.*` | the document's components library ([Components library](ui/components-library.md)): `place` (`component`: carried at the cursor by the origin of its axes, put down by a `tool.input` click), `select` (its occurrences under the active context), `replace` (the selection by it), `delete` (with all its occurrences), `purge` (the unused); `model.components` lists them (id, name, kind, named, source — `made`, `bought`, `existing` —, count in the model, unused) | yes |
 | `materials.*` | the document's catalog ([Catalog](ui/catalog.md)), as the « Matières » card and an item's box change it, each call one undo: `add` (`name`, `kind` — its family's type, default `generic` —, `color` — default a wood's —; answers its id), `edit` (any of `name`, `color` — refused while textured —, `kind` within its family, `description`, `url`, `texture`: an image from `path` or base64 `data`, its real `size` in mm and `rotation_deg`, or `null` to take it off), `choose` (what « Peindre » lays; none: « Aucune »), `delete`, `purge` (what nothing refers to) | yes |
 | `context.*` | the level open and what is selected in it, by id, as the user's double-clicks, Esc and clicks reach them: `open` (`ids` opened in turn: an occurrence of the module edited, of a part, a composition or a body node of the part open; refused at the first that cannot be), `close` (one level, `levels`, or `all`; nothing selected), `select` (`ids` of the level open — occurrences, bodies, guides —, `add`; refused, nothing changed, naming one not there), `sign` (the sign of the bodies drawn in an open part, « Solide »: `positive` / `negative`); each answers `app.state`'s editor part | yes |
-| `tool.*` | `state` (tool, status, busy, revision, copying, the [cursor](ui/cursors.md), the VCB's label and value shown, takes typing, axis and face locks, options with their choices, selection, the last inference, the preview's `drawing`), `input` (a list of inputs, below) | yes |
+| `tool.*` | `list` (every tool: its id, its name, its page in the user guide — `guide/tools.txt`'s, `skraft_guide_files::tool_pages`), `state` (tool, status, busy, revision, copying, the [cursor](ui/cursors.md), the VCB's label and value shown, takes typing, axis and face locks, options with their choices, selection, the last inference; the preview's `drawing` with `preview`, heavy), `input` (a list of inputs, below) | yes |
 | `view.*` | `camera` (read, with its `yaw_deg`, `pitch_deg` and `roll_deg`; set: `perspective`, `view` — a standard view —, `eye` + `target` — the camera levelled, no roll —, `fov_deg` or `height`, `fit`), `project` (world points → pixels, and whether each is in view), `pick` (pixels or world points → path, part, name, B-rep face, point, normal, distance) | yes (a virtual viewport) |
 | `journal.*` | `log`, `failures`, `record` (below) | yes |
 | `ui.*` | real egui events (`click`, `move`, `drag`, `touch`, `key`, `text`, `scroll`; `drop`: files by path carried over the window, dropped or left hovering, as the system's drag and drop), `handles`, `screenshot` (the whole window, PNG), `messages` (the status bar's) | no: the window |
@@ -106,8 +106,16 @@ after a change needs them. It waits for the previews the kernel computes as well
 (`Editor::previewing`): a round, a chamfer or a taper given a size then Enter applies only once
 its preview has come — otherwise the next tool chosen applies it then, while its own inputs
 find the editor busy. On a sheet, it waits for its views' lines and pictures as well.
-Between inputs that depend on a change (a face of the box just drawn), `app.wait` with `idle` —
-the kernel computes in the background in the window.
+Each input of a `tool.input` call is given once the editor is idle — what the one before it made
+computed, meshed, previewed —, as a user waits to see it before going on
+(`skraft_control::editor::ToolInputRun`); its answer says each input's `status` the first time
+only (a call drawing four legs says each step once). In the window, a call waiting is taken up again at the
+frame the editor is idle, as an `app.wait`; 2 minutes in all at most (`TOOL_INPUT_WAIT`), then
+refused naming the input waited for, those after it not given. A headless session's kernel runs
+inline: nothing to wait for. **Why:** in the window the kernel computes in the background; an
+input given while it did was lost, unsaid — a table's four legs in one call made none
+(2026-12-19). An Esc meant to abandon a computation waits for it too: a pilot does not abandon.
+Between calls, `app.wait` with `idle` before reading what a change made.
 
 The level open and the selection have their own methods (`context.*`), by id, rather than
 double-clicks, Esc and clicks at world points. **Why:** driving body nodes (2026-11-20), a
@@ -118,13 +126,21 @@ level, and a tool's options and the bodies' sign could only be set through the w
 on itself, to 1e-9. **Why:** going through the GPU's `f32` matrix, a box clicked at 600 × 400
 came out 599.99995.
 
-What the tool infers at a world point's pixel is that point, exactly, when it lands within a
-thousandth of a pixel of it (`Editor::set_pilot_points`, in `Cx::query`): a box clicked at
-400 × 300 is 400 × 300, not 399.99999999999955. Farther, the inference stands (an endpoint
-snapped to, a face before the point). The tools' own rays (Stretch's grips, Rotate's
-protractor, Copy along a grid, Measure) still go through the pixel. **Why:** the round trip,
-exact to 1e-9, still left its dust in the B-rep and the cut list dimensions (issue #7,
-2026-11-27).
+What the tool infers at a world point's pixel is that point, exactly (`Editor::set_pilot_points`,
+`Inference::piloted`, in `Cx::query`): a box clicked at 400 × 300 is 400 × 300, not
+399.99999999999955. Inferred within a thousandth of a pixel of it, the inference is kept with
+the point (an endpoint's kind, its edge, its lines); farther — an axis or a vertex snapped to
+near it, the ground behind empty space, a face before it —, the point is taken alone, on the
+face hit when it lies on its plane (the tools orient themselves on it), else on none (the tool's
+plane's orientation, at the point's height). `snap: true` on a pointer keeps the inference as the
+pixel gives it, a cursor's: the point only where the inference lands on it. A point kept on a
+line or a plane — an axis lock, Rotate's protractor — stays inferred. The tools' own rays
+(Stretch's grips, Rotate's protractor, Copy along a grid, Measure) still go through the pixel.
+**Why:** the round trip, exact to 1e-9, still left its dust in the B-rep and the cut list
+dimensions (issue #7, 2026-11-27); and taking the inference farther made an agent's points land
+elsewhere — a table leg's corner 50 mm from the origin snapped onto the red axis seen from afar,
+a stool's seat clicked in the air built on the ground (2026-12-19). A pilot means its numbers;
+picks (an edge, a face) still take what the camera sees at the pixel.
 
 ### Journal and recording
 
@@ -264,11 +280,15 @@ call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
   `model_geometry`; `app.ping` and `app.methods` left out, MCP has its own), its `inputSchema`
   the method's parameters' (schemars), `readOnlyHint` for the methods that only read (each method's
   `Effect`, where `methods()` lists it); a JSON
-  result is a text block, a PNG an image block (base64), a method's refusal a result with
+  result is a text block, compact (indented, a part's bounds and axes took a line per number:
+  three times the tokens), a PNG an image block (base64), a method's refusal a result with
   `isError` and its message (for the model to correct), an unknown tool a JSON-RPC error.
-  `initialize` gives instructions: units, `tool_input` at world points (a cuboid as an
-  example), `app_wait` after a change, the reading tools, « Pilotage distant » to work in the
-  user's window, several apps; then which backend serves and the folder of relative paths.
+  `initialize` gives instructions: the skill to read first, units, `tool_input` at exact world
+  points (a cuboid as an example) waiting for the kernel between inputs, `tool_list` and
+  `guide_read`, `app_wait` after a change, the reading tools, « Pilotage distant » to work in
+  the user's window, several apps; then which backend serves and the folder of relative paths.
+- **Its own tools**, which read no document ([Agent skills](#agent-skills)): `skill_read` and
+  `guide_read`, strict as the methods are.
 - **Paths** (`app.save`'s, a texture's, `ui.drop`'s) made absolute before the call: `~/…` in
   the home folder, a relative one in the folder the client started the server in when it is
   under the home folder (Claude Code's project), else in the user's Documents. **Why:** a
@@ -277,7 +297,8 @@ call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
 - **Backends** (`src/backend.rs`, a `Backend` trait): `Remote` — the running app, its port and
   token read again at every call (`skraft_control::server::discover` and `call`, a client of the
   loopback server), so an app started or started again later is found; `Headless` — an `Editor`
-  of its own (the kernel inline, a viewport of 1280 × 800), on an empty document or `--in FILE`,
+  of its own (the kernel inline, a viewport of 1280 × 800; its texts in English, the agent's
+  language and its guide pages', no user being there), on an empty document or `--in FILE`,
   serving every headless method (`app.state` and `app.wait` answered at once: the kernel ran
   inline), the window's refused, said why; `app.save` writes its document. Without option the server takes the app if its
   channel answers, else headless; `--remote`, `--connect PORT`, `--headless`, `--in FILE`
@@ -287,6 +308,33 @@ call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
   Claude Code: `claude mcp add skraft -- <that executable> --mcp`; from a checkout,
   `claude mcp add skraft -- <repository>/target/debug/skraft-mcp`. Connecting an agent, for the
   user: the guide's [Connecter un assistant d'IA](../guide/fr/ai-assistant.md).
+
+### Agent skills
+
+What an agent needs to model through the server beyond the methods' schemas, served by it, of
+its own version ([0091](decisions/0091-agents-learn-skraft-from-the-server.md)):
+
+- **The way and the traps**: the skills of `skills/` (the [Agent Skills](https://agentskills.io)
+  format: a `SKILL.md` with a name and a description, its references beside it), read with
+  `skill_read` (`skill`, `file`; without `skill`, the list). `skraft-modeling`: plan in numbers,
+  draw with the tools at exact points, check with `model_geometry`, the traps an agent met
+  (directions from the cursor, picks where the camera sees, option keys and not labels).
+- **A tool's whole gesture**: its page in the user guide, read with `guide_read` (`page`: a
+  page's name or a tool's id, `guide/tools.txt` mapping them; `language`, English by default,
+  the French reference when a translation lags), without its images nor its translation marks.
+  The guide is the tools' description already kept up to date with them
+  ([coverage](guide.md#coverage)): no second one written for agents.
+- **Built in** (`apps/skraft-mcp/build.rs`: every page of every language, every skill's files),
+  as `include_str!`: an installed app serves those of its version; ~0.5 MB in the desktop
+  binary, none in the web's (the MCP server is the desktop's).
+- **Kept true by tests**: the skill's worked example is played headless and its bounds checked
+  (`the_modelling_skill_s_example_builds_as_written`); every tool and tool id a skill names
+  exists (`the_skills_name_only_real_tools`); every tool's page is built in.
+- `skills/README.md` says how to install them in Claude Code by hand, for an agent driving the
+  control protocol without this server.
+
+Measured with an agent knowing only the server, on a table, a stool, a fillet, a bookshelf
+(2026-12-19): ~72 calls and 3 redone parts before, 33 calls and one pick corrected after.
 
 ## Several apps, and who did what
 

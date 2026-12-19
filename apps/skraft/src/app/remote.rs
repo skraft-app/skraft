@@ -39,13 +39,10 @@ impl SkraftApp {
             crate::kit::handles::set_enabled(crate::system::web::used());
             crate::system::web::take()
         };
-        // What a call does is its client's (the journal says so), whatever this frame's input.
-        let origin = self.driving.origin();
         for asker in askers {
-            self.set_origin(&skraft_tools::journal::Origin::control(asker.call.client.as_deref()));
-            self.serve(asker, ctx, frame);
+            let client = asker.call.client.clone();
+            self.as_client(client.as_deref(), |app| app.serve(asker, ctx, frame));
         }
-        self.set_origin(&origin);
         self.answer_waits();
         #[cfg(not(target_arch = "wasm32"))]
         self.answer_framed_shots(ctx, frame);
@@ -53,6 +50,16 @@ impl SkraftApp {
         if self.driving.busy() {
             ctx.request_repaint_after(std::time::Duration::from_millis(16));
         }
+    }
+
+    /// Runs `f` as the control channel's `client`: what a call does is its client's (the
+    /// journal says so), whatever this frame's input; the frame's origin back after.
+    fn as_client<R>(&mut self, client: Option<&str>, f: impl FnOnce(&mut Self) -> R) -> R {
+        let origin = self.driving.origin();
+        self.set_origin(&skraft_tools::journal::Origin::control(client));
+        let r = f(self);
+        self.set_origin(&origin);
+        r
     }
 
     /// Who causes what the documents go through from now on (their journals).
@@ -90,6 +97,16 @@ impl SkraftApp {
                 Ok(params) => {
                     let deadline = web_time::Instant::now() + params.timeout();
                     self.driving.waiting.push(crate::system::driving::Waiting { asker, params, deadline });
+                    return;
+                }
+                Err(e) => Err(e),
+            },
+            // Its inputs given as the editor gets idle, the next ones in a later frame.
+            "tool.input" => match call.params::<skraft_control::params::ToolInputParams>() {
+                Ok(params) => {
+                    let deadline = web_time::Instant::now() + skraft_control::editor::TOOL_INPUT_WAIT;
+                    let run = skraft_control::editor::ToolInputRun::new(params);
+                    self.go_on_inputting(crate::system::driving::Inputting { asker, run, deadline });
                     return;
                 }
                 Err(e) => Err(e),
@@ -281,11 +298,36 @@ impl SkraftApp {
         }
     }
 
-    /// Answers what waited for this frame: real inputs taken in, waits met or out of time, the
-    /// window's image.
+    /// Gives a `tool.input` call's inputs while the active editor is idle: answered at its
+    /// last (or one refused), else left for a later frame, refused at its deadline.
+    fn go_on_inputting(&mut self, inputting: crate::system::driving::Inputting) {
+        use skraft_control::editor::Step;
+        let crate::system::driving::Inputting { asker, run, deadline } = inputting;
+        if self.docs.active().is_none() {
+            asker.answer(Err(skraft_control::Error::Unavailable("no document open".into())));
+            return;
+        }
+        // Its inputs are its client's, whichever frame gives them.
+        let client = asker.call.client.clone();
+        let step = self.as_client(client.as_deref(), |app| match app.docs.active_mut() {
+            Some(d) => run.step(&mut d.editor),
+            None => Step::Waiting(run),
+        });
+        match step {
+            Step::Done(outcome) => asker.answer(outcome),
+            Step::Waiting(run) if web_time::Instant::now() >= deadline => asker.answer(Err(run.timed_out())),
+            Step::Waiting(run) => self.driving.inputting.push(crate::system::driving::Inputting { asker, run, deadline }),
+        }
+    }
+
+    /// Answers what waited for this frame: real inputs taken in, `tool.input` calls going on,
+    /// waits met or out of time, the window's image.
     fn answer_waits(&mut self) {
         use serde_json::json;
         use skraft_control::Answer;
+        for inputting in std::mem::take(&mut self.driving.inputting) {
+            self.go_on_inputting(inputting);
+        }
         let stamp = self.control_stamp();
         for asker in self.driving.taken() {
             asker.answer(Ok(Answer::Json(stamp.clone())));
