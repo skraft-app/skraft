@@ -133,7 +133,10 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   of the operation (`member_part`), so they record the same tasks — the first pass not knowing
   whether it is still equal, the second computes it when it is too —, and kept in the second
   only when it is not. A face gone gives an empty panel, its frame kept (the kernel's are the
-  source's axes then).
+  source's axes then). A source remade in the same operation (a taper or a round in it changed
+  through a part made) names its faces from that task's map, under its body's id as the source
+  named them when the keys were taken (`slab_names`): otherwise no key would match, and every
+  panel would come out empty.
 - **Each key's placement changed moves the occurrences standing for it** (`move_made`): by the
   placement read before undone (in the part it was made in) and the one read after (in the part
   it is made in now) — for a key chained (its part consumed by another

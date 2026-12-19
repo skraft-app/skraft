@@ -521,7 +521,7 @@ pub fn slab_names(p: &Part, later: bool) -> SlabNames {
         if !d.is_composition() && !d.is_generated() && d.kept_faces.is_empty() {
             return SlabNames::Leaf { body: b.id.0, recipe: d.profile.as_ref().map(|f| f.primitive()) };
         }
-        if !d.is_composition() && later {
+        if later {
             return SlabNames::EarlierBody(b.id.0);
         }
     }
