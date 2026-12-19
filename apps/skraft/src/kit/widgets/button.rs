@@ -290,6 +290,43 @@ impl TextButton {
     }
 }
 
+/// A [`TextButton`] in colours of its own, of a stable size, laid out by hand (a toast's
+/// actions): on the window's plain fill, framed by `border`, its label in `ink`; under the
+/// pointer, the fill tinted towards the border and the pointing hand. Drawn by the kit: egui's
+/// button restyles a hovered button (margins, stroke, swelling), and what holds it moved with it.
+pub(crate) struct TintedButton {
+    label: std::sync::Arc<egui::Galley>,
+    ink: egui::Color32,
+    border: egui::Color32,
+    radius: u8,
+}
+
+impl TintedButton {
+    pub(crate) fn new(ui: &egui::Ui, label: String, ink: egui::Color32, border: egui::Color32, radius: u8) -> Self {
+        let label = ui.painter().layout_no_wrap(label, egui::TextStyle::Button.resolve(ui.style()), ink);
+        TintedButton { label, ink, border, radius }
+    }
+
+    /// Its size: its label and egui's button margins, at least a widget's height.
+    pub(crate) fn size(&self, ui: &egui::Ui) -> egui::Vec2 {
+        (self.label.size() + 2.0 * ui.spacing().button_padding).max(egui::vec2(0.0, ui.spacing().interact_size.y))
+    }
+
+    /// At `rect` (its [`size`](Self::size)), under the key `id`.
+    pub(crate) fn show_at(self, ui: &mut egui::Ui, rect: egui::Rect, id: egui::Id) -> egui::Response {
+        let r = ui.interact(rect, id, egui::Sense::click());
+        let plain = ui.visuals().window_fill;
+        let fill = if r.hovered() { plain.lerp_to_gamma(self.border, 0.15) } else { plain };
+        let p = ui.painter();
+        p.rect(rect, self.radius, fill, egui::Stroke::new(1.0, self.border), egui::StrokeKind::Inside);
+        p.galley(rect.center() - self.label.size() / 2.0, self.label, self.ink);
+        if r.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        r
+    }
+}
+
 /// What a bar's menu button shows: its label, with side margins of its own, or an image.
 pub(crate) enum MenuFace {
     Text { label: String, padding: f32 },
