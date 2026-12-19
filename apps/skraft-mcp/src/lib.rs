@@ -76,15 +76,18 @@ fn options(args: impl Iterator<Item = String>) -> Result<Options, String> {
 }
 
 fn backend(o: &Options) -> Result<Box<dyn Backend>, String> {
-    if o.headless || o.input.is_some() {
-        return Ok(Box::new(Headless::new(o.input.clone())?));
-    }
     let remote = Remote::new(o.port);
-    if o.remote || o.port.is_some() || remote.reachable() {
+    if !(o.headless || o.input.is_some()) && (o.remote || o.port.is_some() || remote.reachable()) {
         return Ok(Box::new(remote));
     }
-    Ok(Box::new(Headless::new(None)?))
+    // No user here: its texts (a tool's status, its options' names) in the agent's language,
+    // the guide's pages it reads being English too. The app's window keeps its user's.
+    skraft_i18n::set_locale(HEADLESS_LOCALE);
+    Ok(Box::new(Headless::new(o.input.clone())?))
 }
+
+/// The language of a session without a window.
+const HEADLESS_LOCALE: &str = "en";
 
 /// Serves MCP on stdin and stdout until stdin ends; `program` names the command in the log and
 /// the usage (`skraft --mcp`, `skraft-mcp`), `args` are its options. Returns the exit code: 0,

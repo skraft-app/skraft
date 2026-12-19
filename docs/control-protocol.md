@@ -294,7 +294,8 @@ call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
 - **Backends** (`src/backend.rs`, a `Backend` trait): `Remote` — the running app, its port and
   token read again at every call (`skraft_control::server::discover` and `call`, a client of the
   loopback server), so an app started or started again later is found; `Headless` — an `Editor`
-  of its own (the kernel inline, a viewport of 1280 × 800), on an empty document or `--in FILE`,
+  of its own (the kernel inline, a viewport of 1280 × 800; its texts in English, the agent's
+  language and its guide pages', no user being there), on an empty document or `--in FILE`,
   serving every headless method (`app.state` and `app.wait` answered at once: the kernel ran
   inline), the window's refused, said why; `app.save` writes its document. Without option the server takes the app if its
   channel answers, else headless; `--remote`, `--connect PORT`, `--headless`, `--in FILE`

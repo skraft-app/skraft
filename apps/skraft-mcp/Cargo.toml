@@ -18,6 +18,8 @@ skraft-control = { workspace = true, features = ["engine"] }
 skraft-model = { workspace = true, features = ["engine"] }
 skraft-kernel = { workspace = true, features = ["engine"] }
 skraft-tools.workspace = true
+# A session without a window speaks English (src/lib.rs).
+skraft-i18n.workspace = true
 glam.workspace = true
 base64.workspace = true
 serde_json.workspace = true
