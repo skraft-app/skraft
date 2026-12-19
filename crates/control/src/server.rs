@@ -6,6 +6,10 @@
 //! "error": "…"}` with a status: 400 bad parameters, 404 no such method, 422 refused, 503
 //! unavailable. `app.ping` is answered here, without the UI.
 //!
+//! **Host**: a request naming another host than the loopback's (`127.0.0.1`, `localhost`) is
+//! refused, so that a site whose name an attacker points at 127.0.0.1 (DNS rebinding) reaches
+//! nothing.
+//!
 //! **Token**: each start makes a random 256-bit token (or takes `SKRAFT_CONTROL_TOKEN`)
 //! and writes it, as one line of hex, to `<dir>/<port>.token`, readable by the user alone, and
 //! the port to `<dir>/current.port`, where a client finds the running app; both are removed
@@ -32,6 +36,8 @@ use crate::{Answer, Call, Error, Outcome};
 
 const GUARD: &str = "x-skraft";
 const CLIENT: &str = "x-skraft-client";
+/// The hosts a request may name (the `Host` header, its port aside).
+const HOSTS: [&str; 2] = ["127.0.0.1", "localhost"];
 /// The longest client's name kept.
 pub const MAX_CLIENT: usize = 80;
 /// The largest body read (a batch of operations, later).
@@ -259,7 +265,8 @@ fn serve(mut stream: TcpStream, tx: &mpsc::Sender<Pending>, wake: &dyn Fn(), ser
     let _ = stream.write_all(head.as_bytes()).and_then(|_| stream.write_all(&response.body));
 }
 
-/// Reads one request: its line, its headers (the guard and the token among them) and its body.
+/// Reads one request: its line, its headers (the host, the guard and the token among them) and
+/// its body.
 fn read_request(stream: &TcpStream, token: &str) -> Result<Parsed, (u16, String)> {
     let mut r = BufReader::new(stream);
     let mut line = String::new();
@@ -269,6 +276,7 @@ fn read_request(stream: &TcpStream, token: &str) -> Result<Parsed, (u16, String)
     let (mut guarded, mut authorized) = (false, false);
     let mut length = 0usize;
     let mut client = None;
+    let mut host = None;
     loop {
         let mut h = String::new();
         r.read_line(&mut h).map_err(|e| (400, e.to_string()))?;
@@ -283,6 +291,7 @@ fn read_request(stream: &TcpStream, token: &str) -> Result<Parsed, (u16, String)
                 "authorization" => authorized = value.strip_prefix("Bearer ").is_some_and(|t| same(t.trim(), token)),
                 "content-length" => length = value.parse().unwrap_or(0),
                 CLIENT if !value.is_empty() => client = Some(value.chars().take(MAX_CLIENT).collect()),
+                "host" => host = Some(value.to_owned()),
                 _ => {}
             }
         }
@@ -294,6 +303,10 @@ fn read_request(stream: &TcpStream, token: &str) -> Result<Parsed, (u16, String)
     // gets the reset, not the answer.
     let mut body = vec![0; length];
     r.read_exact(&mut body).map_err(|e| (400, e.to_string()))?;
+    // No header: not a browser, which always sends it.
+    if let Some(h) = host.filter(|h| !loopback(h)) {
+        return Err((403, format!("the host {h:?}: only 127.0.0.1 or localhost")));
+    }
     if !guarded {
         return Err((403, format!("the {GUARD}: 1 header is required")));
     }
@@ -304,6 +317,12 @@ fn read_request(stream: &TcpStream, token: &str) -> Result<Parsed, (u16, String)
         Parsed::Call(call) => Ok(Parsed::Call(call.from_client(client))),
         ping => Ok(ping),
     }
+}
+
+/// `Host` names the loopback (its port aside).
+fn loopback(host: &str) -> bool {
+    let name = host.rsplit_once(':').filter(|(_, p)| p.bytes().all(|b| b.is_ascii_digit())).map_or(host, |(n, _)| n);
+    HOSTS.iter().any(|h| name.eq_ignore_ascii_case(h))
 }
 
 /// Compares tokens in a time that does not tell how much of them matched.
@@ -482,6 +501,33 @@ mod tests {
         let extra = post(port, &token, "/call", "{\"method\":\"app.state\",\"param\":{}}");
         assert!(extra.starts_with("HTTP/1.1 400") && extra.contains("param"), "{extra}");
         ui.join().unwrap();
+    }
+
+    #[test]
+    fn requests_naming_another_host_are_refused() {
+        let control = Control::start(0, None, || {}).unwrap();
+        let (port, token) = (control.port, control.token().to_owned());
+        let ping = "{\"method\":\"app.ping\"}";
+        let with_host = |host: &str| {
+            send(
+                port,
+                &format!(
+                    "POST /call HTTP/1.1\r\nHost: {host}\r\nX-Skraft: 1\r\nAuthorization: Bearer {token}\r\nContent-Length: {}\r\n\r\n{ping}",
+                    ping.len()
+                ),
+            )
+        };
+        // A name pointed at 127.0.0.1 by someone else (DNS rebinding): refused, token or not.
+        for host in ["evil.example", &format!("evil.example:{port}"), "127.0.0.1.evil.example"] {
+            let rebound = with_host(host);
+            assert!(rebound.starts_with("HTTP/1.1 403") && rebound.contains("host"), "{host}: {rebound}");
+        }
+        // The loopback's names, with the port or not, in any case.
+        for host in ["127.0.0.1", &format!("127.0.0.1:{port}"), &format!("LOCALHOST:{port}")] {
+            assert!(with_host(host).contains("\"ok\":true"), "{host}");
+        }
+        // No header: not a browser.
+        assert!(post(port, &token, "/call", ping).contains("\"ok\":true"));
     }
 
     #[test]

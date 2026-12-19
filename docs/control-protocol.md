@@ -233,6 +233,10 @@ server, without the UI. Off by default.
   `X-Skraft: 1` stays (CSRF guard: a page in a browser cannot send it without a preflight the
   server never answers). A client finds the running app by these two files.
   `SKRAFT_CONTROL_TOKEN` gives a token for a launch (tests, a sandbox).
+- **Host**: a request naming another host than `127.0.0.1` or `localhost` (its port aside) is
+  refused (403); one without `Host` is no browser's, and goes on. **Why:** a site whose name
+  an attacker points at 127.0.0.1 (DNS rebinding) would share the server's origin; the token
+  already stops the calls, the check stops the rest before anything is read.
 - **A hidden window still answers.** The calls are served in `App::logic`
   (`SkraftApp::serve_control`, after the kernel's results are taken in), which eframe runs
   before `App::ui` at each frame, and alone while the window is minimized or wholly covered:
