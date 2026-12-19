@@ -17,11 +17,12 @@ use crate::kit::widgets::{
     ActionBox, AttrEvent, AttrRow, AttrTexts, BlockLook, BoxAnswer, ChoiceList, CommandRow, Corners, Face, Field, FieldLook, Fold,
     FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts,
     PresetMenu, RENAMING, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts, StdKey, TabStrip, TabsAlign, TabsGround,
-    TextButton, Tick, TreeLine, badge, badge_button, band_block, bar_menu, card_slide, card_slides, card_title, choice_bar, choice_field,
-    choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label, drop_up, form, form_columns, framed_field,
-    info_mark, info_separator, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area, live_field, live_link, option_button,
-    picture_badge, pill, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list, start_rename,
-    std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, warning, warning_box, warning_flag,
+    TextButton, Tick, TintedButton, TreeLine, badge, badge_button, band_block, bar_menu, card_slide, card_slides, card_title, choice_bar,
+    choice_field, choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label, drop_up, fold_chevron, form,
+    form_columns, framed_field, info_mark, info_separator, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area, live_field,
+    live_link, option_button, picture_badge, pill, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list,
+    sort_list, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, veiled_area, warning, warning_box,
+    warning_flag, warning_mark,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -325,6 +326,12 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
                     "Veil" => drop(specimen(ui, 1, ".natural()", |ui| {
                         IconButton::new(icons::APP, BAR_BUTTON, BAR_ICON).look(look).natural().show(ui)
                     })),
+                    "Bar" => drop(specimen(ui, 1, ".size(…) ▾", |ui| {
+                        IconButton::new(icons::CHEVRON_DOWN, BAR_BUTTON, icons::SMALL_CHEVRON)
+                            .size(egui::vec2(16.0, BAR_BUTTON))
+                            .look(look)
+                            .show(ui)
+                    })),
                     _ => {}
                 }
             });
@@ -350,6 +357,16 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
             let label = t!("gallery.sample.label");
             specimen(ui, 2, ".min_size(…)", |ui| TextButton::new(&label).min_size(egui::vec2(120.0, 0.0)).show(ui));
             specimen(ui, 2, ".size(…)", |ui| TextButton::new(t!("gallery.sample.long")).size(egui::vec2(120.0, 22.0)).show(ui));
+        });
+    });
+    entry(ui, "TintedButton", |ui| {
+        row(ui, |ui| {
+            specimen(ui, 2, "TintedButton::new(…, ink, border, 3)", |ui| {
+                let ink = ui.visuals().warn_fg_color;
+                let button = TintedButton::new(ui, t!("gallery.sample.label"), ink, ink, 3);
+                let rect = space(ui, button.size(ui));
+                button.show_at(ui, rect, window_id().with("tinted"))
+            });
         });
     });
     entry(ui, "warning_flag", |ui| {
@@ -381,6 +398,17 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
                     })
                 });
             }
+        });
+    });
+    entry(ui, "veiled_area", |ui| {
+        row(ui, |ui| {
+            specimen(ui, 2, "veiled_area(size, click)", |ui| {
+                let r = veiled_area(ui, egui::vec2(120.0, 26.0), egui::Sense::click());
+                let ink = ui.visuals().text_color();
+                let font = egui::TextStyle::Body.resolve(ui.style());
+                ui.painter().text(r.rect.center(), egui::Align2::CENTER_CENTER, t!("gallery.sample.label"), font, ink);
+                r
+            });
         });
     });
     entry(ui, "bar_menu", |ui| {
@@ -1046,6 +1074,16 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
             );
         });
     });
+    entry(ui, "fold_chevron", |ui| {
+        row(ui, |ui| {
+            for (open, call) in [(false, "fold_chevron(…, false)"), (true, "fold_chevron(…, true)")] {
+                specimen(ui, 1, call, |ui| {
+                    let id = window_id().with(("fold_chevron", open));
+                    ui.horizontal(|ui| fold_chevron(ui, id, open)).inner
+                });
+            }
+        });
+    });
     entry(ui, "tree_row", |ui| {
         block(ui, 4, |ui| {
             for (selected, lit, band, call) in [
@@ -1134,11 +1172,12 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
 }
 
 fn marks(ui: &mut egui::Ui, doc: Option<&Document>) {
-    entry(ui, "warning · linked_mark · info_mark · info_separator · linked_badge · badge", |ui| {
+    entry(ui, "warning · linked_mark · info_mark · warning_mark · info_separator · linked_badge · badge", |ui| {
         row(ui, |ui| {
             specimen(ui, 1, "warning", |ui| ui.add(warning(ui)));
             specimen(ui, 1, "linked_mark", |ui| ui.add(linked_mark(ui, ui.visuals().text_color())));
             specimen(ui, 1, "info_mark", |ui| info_mark(ui, icons::LINKED, t!("gallery.sample.tip")));
+            specimen(ui, 1, "warning_mark", |ui| warning_mark(ui, t!("gallery.sample.tip")));
             specimen(ui, 1, "info_separator", |ui| {
                 ui.horizontal(|ui| {
                     info_mark(ui, icons::BOUGHT, t!("gallery.sample.tip"));
