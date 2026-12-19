@@ -105,13 +105,14 @@ Prism's fillet grips, until they were shared).
   the open part, else a closed part's shape), the linked bodies they leave (`linked`), the node
   open they edit again (`open_node`, its operation read by the tool), their preview's result and
   refusal (`previewed`), and Enter applying then closing the node (`validated`, a node dissolved
-  closed first).
+  closed first; `entered`, Enter on the node open of a `NodeTool`, the tool reset).
 - **`BlendPreview`** (`node_tool.rs`): a node tool's preview computed by the kernel, and what it
   is drawn instead of (`in_node`: the node open's first child). **`NodeTarget`**: where a new
   node goes from the first pick — a body of the open part, in the part's axes, or a closed
   part's shape, all its bodies, in its own. **`NodeEdit`**: the node open a tool edits again —
   its picks loaded when it opens or its children's result comes, let go when it closes, changed
-  since or not (what Enter waits for, what going back undoes).
+  since or not (what Enter waits for, what going back undoes); a value typed (`typed`) is the
+  node open's own, changed, else the tool's option, the next operation's.
 
 ## Profile grips
 

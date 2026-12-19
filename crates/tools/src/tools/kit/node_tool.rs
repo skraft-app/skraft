@@ -8,7 +8,7 @@ use skraft_model::kernel::names::NodeOp;
 use skraft_model::{EntityPath, Id, Operation};
 
 use crate::scene::{Owner, Piece};
-use crate::tools::{Command, Cx, Preview, TipKind, ToolKind};
+use crate::tools::{Command, Cx, OptionValue, Preview, TipKind, Tool, ToolKind};
 
 /// What the preview of a node tool shows (a round's, a chamfer's, a taper's) (the editor has the kernel compute it,
 /// docs/tools/rounds.md): the operation, and what its result is drawn instead of.
@@ -114,6 +114,36 @@ pub(in crate::tools) fn validated(op: Operation) -> Vec<Command> {
     vec![Command::Apply(op), Command::Exit, Command::Start(ToolKind::Select)]
 }
 
+/// A tool making a body node, as it edits the node open: « Arrondir », « Chanfreiner »,
+/// « Effiler ».
+pub(in crate::tools) trait NodeTool: Tool {
+    /// Its edit of the node open.
+    fn edit(&mut self) -> &mut NodeEdit;
+    /// What validating the node open applies: none when nothing is to apply, refused with what
+    /// is said.
+    fn node_validated(&self, cx: &Cx<'_>) -> Result<Option<Operation>, String>;
+}
+
+/// Enter on `tool`'s node open: once changed, what validates it applied, then closed
+/// ([`validated`]), the tool reset; refused, said. None while no node is open: Enter is the
+/// tool's.
+pub(in crate::tools) fn entered<T: NodeTool>(tool: &mut T, cx: &Cx<'_>) -> Option<Vec<Command>> {
+    if !tool.edit().on() {
+        return None;
+    }
+    if !tool.edit().changed() {
+        return Some(Vec::new());
+    }
+    Some(match tool.node_validated(cx) {
+        Ok(Some(op)) => {
+            tool.reset();
+            validated(op)
+        }
+        Ok(None) => Vec::new(),
+        Err(refused) => vec![crate::tools::refuse(refused)],
+    })
+}
+
 /// A node tool's edit of the node open (docs/tools/rounds.md): the node its picks were loaded
 /// from, whether they (or its size, its angle) were changed since, and whether its children's
 /// result was there to load them from (it may come after the node is opened).
@@ -173,6 +203,16 @@ impl NodeEdit {
     /// Is `node` the one the picks were loaded from?
     pub(in crate::tools) fn is(&self, node: Id) -> bool {
         self.loaded == Some(node)
+    }
+
+    /// A value typed for the tool's option `key` (the tool keeping it already): the node
+    /// open's own, changed, to validate; else the tool's option, the next operation's.
+    pub(in crate::tools) fn typed(&mut self, key: &'static str, value: OptionValue) -> Vec<Command> {
+        if self.on() {
+            self.change();
+            return Vec::new();
+        }
+        vec![Command::SetOption { key, value }]
     }
 
     /// The node's picks or value changed: to validate.

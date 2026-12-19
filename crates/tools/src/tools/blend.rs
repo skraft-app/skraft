@@ -8,7 +8,7 @@ use skraft_i18n::t;
 use skraft_model::kernel::names::{Blend, BlendOp, NodeOp, edges_named};
 use skraft_model::{EntityPath, Id, Operation, RawCache};
 
-use super::kit::node_tool::{NodeEdit, NodeSync, NodeTarget};
+use super::kit::node_tool::{NodeEdit, NodeSync, NodeTarget, NodeTool};
 use super::{BlendPreview, Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool};
 use crate::draw::{Color, Pen, ThemeColor};
 use crate::infer::{EdgeHit, EdgesOn, edge_at, tangent_chain};
@@ -202,28 +202,6 @@ impl BlendTool {
         let op = Operation::Blend { target, bodies, blend: self.blend, size: Self::size(cx), picks, scope: cx.part_scope };
         Some(t.preview(op))
     }
-
-    /// What validating the node open applies. No edge picked, its edges known: the user let go
-    /// of its last one, the node is undone (every copy); its edges not known (its children's
-    /// result still to come, names no longer matching), only a size typed is applied.
-    fn node_validated(&self, cx: &Cx<'_>) -> Result<Option<Operation>, String> {
-        if !self.picks.is_empty() {
-            return Ok(self.operation(cx).map(|p| p.op));
-        }
-        let Some((target, body, now)) = Self::node(cx) else { return Ok(None) };
-        if !Self::load(cx, &now).is_empty() {
-            cx.doc.check_dissolve_node(&target, body).map_err(|e| e.to_string())?;
-            return Ok(Some(Operation::DissolveNode { target, body, scope: cx.part_scope }));
-        }
-        Ok(self.size_typed.then(|| Operation::SetBlend {
-            target,
-            body,
-            blend: self.blend,
-            size: self.size,
-            picks: Vec::new(),
-            scope: cx.part_scope,
-        }))
-    }
 }
 
 impl Tool for BlendTool {
@@ -282,26 +260,15 @@ impl Tool for BlendTool {
                     self.size = s;
                     // A node's size changed: its own, not the tool's.
                     if self.node.on() {
-                        self.node.change();
                         self.size_typed = true;
-                        return Vec::new();
                     }
-                    return vec![Command::SetOption { key: SIZE_OPTION, value: OptionValue::Length(s) }];
+                    return self.node.typed(SIZE_OPTION, OptionValue::Length(s));
                 }
             }
             ToolInput::Key { key: Key::Enter, .. } => {
                 // A node edited: applied, then closed.
-                if self.node.on() {
-                    if !self.node.changed() {
-                        return Vec::new();
-                    }
-                    let op = match self.node_validated(cx) {
-                        Ok(Some(op)) => op,
-                        Ok(None) => return Vec::new(),
-                        Err(refused) => return vec![super::refuse(refused)],
-                    };
-                    self.reset();
-                    return node_tool::validated(op);
+                if let Some(out) = node_tool::entered(self, cx) {
+                    return out;
                 }
                 if let Some(p) = self.operation(cx) {
                     self.picks.clear();
@@ -429,5 +396,33 @@ impl Tool for BlendTool {
         self.refused = None;
         self.node.reset();
         self.size_typed = false;
+    }
+}
+
+impl NodeTool for BlendTool {
+    fn edit(&mut self) -> &mut NodeEdit {
+        &mut self.node
+    }
+
+    /// What validating the node open applies. No edge picked, its edges known: the user let go
+    /// of its last one, the node is undone (every copy); its edges not known (its children's
+    /// result still to come, names no longer matching), only a size typed is applied.
+    fn node_validated(&self, cx: &Cx<'_>) -> Result<Option<Operation>, String> {
+        if !self.picks.is_empty() {
+            return Ok(self.operation(cx).map(|p| p.op));
+        }
+        let Some((target, body, now)) = Self::node(cx) else { return Ok(None) };
+        if !Self::load(cx, &now).is_empty() {
+            cx.doc.check_dissolve_node(&target, body).map_err(|e| e.to_string())?;
+            return Ok(Some(Operation::DissolveNode { target, body, scope: cx.part_scope }));
+        }
+        Ok(self.size_typed.then(|| Operation::SetBlend {
+            target,
+            body,
+            blend: self.blend,
+            size: self.size,
+            picks: Vec::new(),
+            scope: cx.part_scope,
+        }))
     }
 }
