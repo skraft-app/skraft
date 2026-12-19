@@ -1124,7 +1124,7 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
     });
     entry(ui, "key_toggle", |ui| {
         row(ui, |ui| {
-            for (k, key) in ["⇧", "⌃", "⌥", "⌘"].iter().enumerate() {
+            for (k, key) in ["⌃", "⌥", "⇧", "⌘"].iter().enumerate() {
                 specimen(ui, 1, if g.keys[k] { "on" } else { "off" }, |ui| {
                     key_toggle(ui, key, &mut g.keys[k], 24.0);
                 });

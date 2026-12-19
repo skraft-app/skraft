@@ -308,12 +308,14 @@ impl Shortcut {
             egui::Key::ArrowDown => "↓".to_owned(),
             k => k.symbol_or_name().to_owned(),
         };
-        let modifiers = if mac {
-            [(self.alt, "⌥".to_owned()), (self.shift, "⇧".to_owned()), (self.command, "⌘".to_owned())]
-        } else {
-            [(self.command, t!("key.ctrl")), (self.alt, t!("key.alt")), (self.shift, t!("key.shift"))]
-        };
-        let mut keys: Vec<String> = modifiers.into_iter().filter_map(|(on, k)| on.then_some(k)).collect();
+        use crate::kit::keys::Modifier;
+        // egui's command: ⌘ on macOS, Ctrl elsewhere.
+        let mut keys = crate::kit::keys::modifier_names(mac, |m| match m {
+            Modifier::Ctrl => !mac && self.command,
+            Modifier::Alt => self.alt,
+            Modifier::Shift => self.shift,
+            Modifier::Cmd => self.command,
+        });
         keys.push(key);
         keys
     }

@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/navigation.rs, crates/tools/src/editor/navigation.rs, crates/tools/src/camera.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/dialogs/nav_prefs.rs, apps/skraft/src/prefs.rs]
+code: [crates/tools/src/navigation.rs, crates/tools/src/editor/navigation.rs, crates/tools/src/camera.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/dialogs/nav_prefs.rs, apps/skraft/src/prefs.rs, apps/skraft/src/kit/keys.rs]
 ---
 
 # Navigation styles
@@ -188,8 +188,9 @@ section, each section a semibold title and a thin line (`style::settings_section
   Under the drawing, a framed editor with **a tab per button** (the ribbon's tabs, named
   as the buttons in the drawing; the frame, and so the window, as wide as they are), the tab shown and the button
   picked in the drawing being one: picking either picks the other. Its gestures, one row each
-  across the frame: the modifiers as toggles (⇧ ⌃ ⌥ ⌘
-  on macOS, Maj Ctrl Alt elsewhere), the trigger (« Glisser », « Clic », « Double-clic »), → the
+  across the frame: the modifiers as toggles, in the order
+  every screen names them (`kit::keys::Modifier::ORDER`, Apple's: ⌃ ⌥ ⇧ ⌘ on macOS, Ctrl Alt
+  Maj elsewhere), the trigger (« Glisser », « Clic », « Double-clic »), → the
   action (only those of the trigger's kind), delete; why a row is refused painted under it (not
   widening the columns). « Ajouter un geste » adds one on that button (a drag, a click for the
   side buttons) with the first modifiers it does not have yet, so it applies at once. The

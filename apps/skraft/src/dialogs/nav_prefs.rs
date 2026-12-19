@@ -7,6 +7,7 @@ use egui::{Align2, Color32, CornerRadius, FontId, Pos2, Rect, Sense, Stroke, Str
 use skraft_i18n::t;
 use skraft_tools::navigation::{Binding, BindingError, Button, Mods, NavAction, NavStyle, Pivot, Preset, Trigger};
 
+use crate::kit::keys::Modifier;
 use crate::kit::style::Tip;
 use crate::kit::style::{settings_grid as grid, settings_section as section};
 use crate::kit::widgets::{Corners, TabStrip};
@@ -99,10 +100,10 @@ fn settings(ui: &mut egui::Ui, nav: &mut Navigation) {
         ui.label(t!("prefs.navigation.trackpad.scroll"));
         trackpad_combo(ui, "nav_scroll", &mut nav.style.trackpad.scroll);
         ui.end_row();
-        ui.label(t!("prefs.navigation.trackpad.shift_scroll", shift = if mac { "⇧".to_owned() } else { t!("key.shift") }));
+        ui.label(t!("prefs.navigation.trackpad.shift_scroll", shift = Modifier::Shift.name(mac)));
         trackpad_combo(ui, "nav_shift_scroll", &mut nav.style.trackpad.shift_scroll);
         ui.end_row();
-        ui.label(t!("prefs.navigation.trackpad.alt_scroll", alt = if mac { "⌥".to_owned() } else { t!("key.alt") }));
+        ui.label(t!("prefs.navigation.trackpad.alt_scroll", alt = Modifier::Alt.name(mac)));
         trackpad_combo(ui, "nav_alt_scroll", &mut nav.style.trackpad.alt_scroll);
         ui.end_row();
         ui.label(t!("prefs.navigation.trackpad.pinch"));
@@ -190,7 +191,7 @@ fn mouse_drawing(ui: &mut egui::Ui, style: &NavStyle, picked: &mut Button, mac: 
     let (left_width, right_width) = (column_width(&left_blocks), column_width(&right_blocks));
     let whole = left_width + 2.0 * LEAD + MOUSE.x + right_width;
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width().max(whole), height), Sense::hover());
-    let held = received_over(ui, rect, whole, picked, again);
+    let held = received_over(ui, rect, whole, picked, mac, again);
     let painter = ui.painter_at(rect.expand(2.0));
     let x0 = rect.left() + ((rect.width() - whole) / 2.0).max(0.0);
 
@@ -359,13 +360,12 @@ struct MouseTest {
 /// a driver maybe sending it in place of a button; else how to test — in a caption's size, wrapped
 /// within the drawing's width `whole` (it would set the window's otherwise). `again`: the drawing
 /// shown again, the test starts over.
-fn received_over(ui: &mut egui::Ui, rect: Rect, whole: f32, picked: &mut Button, again: bool) -> Option<Button> {
+fn received_over(ui: &mut egui::Ui, rect: Rect, whole: f32, picked: &mut Button, mac: bool, again: bool) -> Option<Button> {
     let id = egui::Id::unique("nav_mouse_test");
     let mut test = if again { MouseTest::default() } else { ui.data(|d| d.get_temp::<MouseTest>(id)).unwrap_or_default() };
     let now = ui.input(|i| i.time);
     let mut held = None;
     if ui.rect_contains_pointer(rect) {
-        let mac = ui.ctx().os() == egui::os::OperatingSystem::Mac;
         ui.input(|i| {
             for (b, eb) in crate::kit::keys::BUTTONS {
                 if i.pointer.button_pressed(eb) {
@@ -501,26 +501,32 @@ fn new_binding(style: &NavStyle, button: Button) -> Binding {
     Binding { trigger, mods, action }
 }
 
-/// The modifier keys as toggles: ⇧ ⌃ ⌥ ⌘ on macOS, Maj Ctrl Alt elsewhere.
-fn mod_keys(m: &mut Mods, mac: bool) -> Vec<(&mut bool, String)> {
-    if mac {
-        vec![(&mut m.shift, "⇧".into()), (&mut m.ctrl, "⌃".into()), (&mut m.alt, "⌥".into()), (&mut m.cmd, "⌘".into())]
-    } else {
-        vec![(&mut m.shift, t!("key.shift")), (&mut m.ctrl, t!("key.ctrl")), (&mut m.alt, t!("key.alt"))]
+/// A gesture's modifier held or not.
+fn is_held(m: Mods, k: Modifier) -> bool {
+    match k {
+        Modifier::Ctrl => m.ctrl,
+        Modifier::Alt => m.alt,
+        Modifier::Shift => m.shift,
+        Modifier::Cmd => m.cmd,
     }
 }
 
-/// The modifiers before a gesture's name: « ⇧⌃ » on macOS, « Maj+Ctrl+ » elsewhere.
+/// The modifier keys as toggles, in the modifiers' order: ⌃ ⌥ ⇧ ⌘ on macOS, Ctrl Alt Maj
+/// elsewhere.
+fn mod_keys(m: &mut Mods, mac: bool) -> Vec<(&mut bool, String)> {
+    let Mods { shift, ctrl, alt, cmd } = m;
+    let mut keys = [Some(ctrl), Some(alt), Some(shift), Some(cmd)];
+    Modifier::all(mac).filter_map(|k| Some((keys[k as usize].take()?, k.name(mac)))).collect()
+}
+
+/// The modifiers before a gesture's name: « ⌃⇧ » on macOS, « Ctrl+Maj+ » elsewhere.
 fn mods_prefix(m: Mods, mac: bool) -> String {
+    let names = crate::kit::keys::modifier_names(mac, |k| is_held(m, k));
     if mac {
-        let s: String = [(m.ctrl, "⌃"), (m.alt, "⌥"), (m.shift, "⇧"), (m.cmd, "⌘")].iter().filter(|(on, _)| *on).map(|(_, s)| *s).collect();
+        let s = names.concat();
         if s.is_empty() { s } else { s + " " }
     } else {
-        [(m.ctrl, t!("key.ctrl")), (m.alt, t!("key.alt")), (m.shift, t!("key.shift"))]
-            .into_iter()
-            .filter(|(on, _)| *on)
-            .map(|(_, s)| s + "+")
-            .collect()
+        names.into_iter().map(|s| s + "+").collect()
     }
 }
 
