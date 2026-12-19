@@ -1410,3 +1410,38 @@ fn a_panel_alone_pulled_across_its_thickness_is_detached() {
         assert_eq!(d.generator_of(placed.component).is_none(), detached, "{axis}");
     }
 }
+
+/// A box tapered on its four sides, its sides lined, the taper changed through a panel: its
+/// faces named under the node's body in the operation as after it, the panels made again
+/// (reported 2026-12-19: emptied, their faces named under the node's child only).
+#[test]
+fn a_tapered_source_changed_through_a_panel_keeps_its_panels() {
+    let mut h = History::new(Document::new());
+    let o = carcass(&mut h);
+    let target = EntityPath::root(o);
+    let (part, p, _) = h.document().resolve_part(&target).unwrap();
+    let bodies = vec![p.bodies[0].id];
+    // The top fixed, then the four sides.
+    let picks = [[300.0, 200.0, 300.0], [0.0, 200.0, 150.0], [600.0, 200.0, 150.0], [300.0, 0.0, 150.0], [300.0, 400.0, 150.0]];
+    let picks = picks.map(DVec3::from_array).to_vec();
+    let node = h.apply(Operation::Taper { target, bodies, angle: 10.0, pull: DVec3::NEG_Z, picks, scope: Scope::All }).unwrap().bodies[0];
+    let all = faces(&h, part);
+    let sides: Vec<FaceTag> = all.iter().filter(|(_, n)| n.z.abs() < 0.9).map(|(t, _)| t.clone()).collect();
+    assert_eq!(sides.len(), 4, "{all:?}");
+    let p = Paneling {
+        faces: sides,
+        thickness: THICKNESS,
+        outward: false,
+        joint: Joint::Mitre,
+        joints: Vec::new(),
+        reuse: true,
+        mirrored: true,
+    };
+    panel(&mut h, o, p).unwrap();
+    let made =
+        |h: &History| panels(h, o).iter().map(|(p, _)| h.document().part(*p).unwrap().shape().record().faces.len()).collect::<Vec<_>>();
+    assert!(made(&h).iter().all(|&n| n > 0), "{:?}", made(&h));
+    let target = into_source(&h, o);
+    h.apply(Operation::SetTaper { target, body: node, angle: 5.0, pull: None, picks: Vec::new(), scope: Scope::All }).unwrap();
+    assert!(made(&h).iter().all(|&n| n > 0), "{:?}", made(&h));
+}

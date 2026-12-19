@@ -133,7 +133,10 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   of the operation (`member_part`), so they record the same tasks — the first pass not knowing
   whether it is still equal, the second computes it when it is too —, and kept in the second
   only when it is not. A face gone gives an empty panel, its frame kept (the kernel's are the
-  source's axes then).
+  source's axes then). A source remade in the same operation (a taper or a round in it changed
+  through a part made) names its faces from that task's map, under its body's id as the source
+  named them when the keys were taken (`slab_names`): otherwise no key would match, and every
+  panel would come out empty.
 - **Each key's placement changed moves the occurrences standing for it** (`move_made`): by the
   placement read before undone (in the part it was made in) and the one read after (in the part
   it is made in now) — for a key chained (its part consumed by another
@@ -296,7 +299,9 @@ module are hidden — the one it was opened through (its shape), the others too 
 `source_siblings`, in the preview's `hides`): neither drawn, picked nor inferred on, whatever
 « Masquer le reste du modèle » says. *Why*: together they fill the source's volume, faded over
 the bodies being edited, and tell nothing the source does not; as the generator open and a
-stretch reaching them hide them.
+stretch reaching them hide them. The grey box goes around the source in its own axes, where it
+lies (the deepest source's, `context_bounds`), as with its generator open, not in the part
+made's: a panel's axes turn with its face, a sloped one's would lean the box.
 
 **Sources within sources** (generators chained: a panel panelled again): the path goes on, a
 generated body in a source entering that one's generator's source, and so on

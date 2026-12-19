@@ -11237,40 +11237,47 @@ fn a_generator_is_reached_from_an_object_s_menu() {
     assert!(e.document().source_through(&open).is_some_and(|(id, ..)| id == g.id), "{open:?}");
 }
 
+/// Lines the faces `pick` chooses among the names of the part `path` places (each face's, as
+/// `source_face_tags` gives them), 18 thick, flat joints, no part shared.
+fn panel_faces(
+    e: &mut Editor,
+    path: EntityPath,
+    pick: impl FnOnce(&[Vec<skraft_kernel::names::FaceTag>]) -> Vec<skraft_kernel::names::FaceTag>,
+) {
+    use skraft_model::{GeneratorKind, Paneling, kernel::paneling::Joint};
+    let d = e.document();
+    let tags = skraft_model::source_face_tags(d.part(d.resolve(&path).unwrap().component).unwrap());
+    let p = Paneling {
+        faces: pick(&tags),
+        thickness: 18.0,
+        outward: false,
+        joint: Joint::Flat,
+        joints: Vec::new(),
+        reuse: false,
+        mirrored: false,
+    };
+    e.apply(Operation::Generate {
+        kept: Vec::new(),
+        removed: Vec::new(),
+        targets: vec![(path, GeneratorKind::Paneling(p))],
+        scope: Scope::All,
+    })
+    .unwrap();
+    e.poll();
+}
+
 /// A part panelled on one face, in place, its panel panelled again on one face, in place too:
 /// one part standing for both panelings. The first reached from its generated body in the
 /// second's source (a navigator row's menu, « Modifier le panneautage »): opened on that part,
 /// its source where the part was (reported 2026-12-14: nothing happened).
 #[test]
 fn a_paneling_chained_in_place_is_edited_from_its_body() {
-    use skraft_model::{GeneratorKind, Paneling, kernel::paneling::Joint};
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
     e.set_tool(ToolKind::Select);
-    let panel = |e: &mut Editor| {
-        let path = EntityPath::root(a);
-        let d = e.document();
-        let tags = skraft_model::source_face_tags(d.part(d.resolve(&path).unwrap().component).unwrap());
-        let p = Paneling {
-            faces: vec![tags[0][0].clone()],
-            thickness: 18.0,
-            outward: false,
-            joint: Joint::Flat,
-            joints: Vec::new(),
-            reuse: false,
-            mirrored: false,
-        };
-        e.apply(Operation::Generate {
-            kept: Vec::new(),
-            removed: Vec::new(),
-            targets: vec![(path, GeneratorKind::Paneling(p))],
-            scope: Scope::All,
-        })
-        .unwrap();
-        e.poll();
-    };
-    panel(&mut e);
-    panel(&mut e);
+    for _ in 0..2 {
+        panel_faces(&mut e, EntityPath::root(a), |tags| vec![tags[0][0].clone()]);
+    }
     let d = e.document();
     let [g1, g2] = [d.generators()[0].clone(), d.generators()[1].clone()];
     let part = d.resolve(&EntityPath::root(a)).unwrap().component;
@@ -11301,30 +11308,44 @@ fn a_paneling_chained_in_place_is_edited_from_its_body() {
     assert!(preview.hides.contains(&EntityPath::root(a)), "{:?}", preview.hides);
 }
 
+/// A source entered through a panel whose axes turn (a side's panel): the grey box drawn in the
+/// source's axes, where it lies, not the panel's (reported 2026-12-19: a tapered prism's box
+/// leaning with its sloped panel).
+#[test]
+fn a_source_entered_through_a_panel_is_boxed_in_its_own_axes() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
+    e.set_tool(ToolKind::Select);
+    let side = |t: &skraft_kernel::names::FaceTag| matches!(t.face, skraft_kernel::names::FaceName::Side(_));
+    panel_faces(&mut e, EntityPath::root(a), |tags| tags.iter().map(|t| t[0].clone()).filter(side).take(1).collect());
+    // One face lined: the occurrence places its panel.
+    let d = e.document();
+    let panel = d.resolve(&EntityPath::root(a)).unwrap();
+    assert!(!panel.transform.matrix3.abs_diff_eq(glam::DMat3::IDENTITY, 1e-9), "the panel's axes turn");
+    let made = d.part(panel.component).unwrap().bodies[0].id;
+    e.enter(a);
+    e.enter(made);
+    assert_eq!(e.open_composition(), [made]);
+    let boxes = boxes_in(&e.view(), ThemeColor::ContextBox);
+    let [b] = boxes.as_slice() else { panic!("one grey box: {boxes:?}") };
+    assert!(b.frame.matrix3.abs_diff_eq(glam::DMat3::IDENTITY, 1e-9), "{:?}", b.frame);
+    assert!(
+        close(b.frame.transform_point3(b.lo), DVec3::ZERO) && close(b.frame.transform_point3(b.hi), DVec3::new(600.0, 400.0, 300.0)),
+        "{b:?}"
+    );
+}
+
 /// Every panel of a paneling panelled again: its module holds modules only, standing where its
 /// panels were; its generator still reached from it — opened on one of them, its source
 /// entered through one of the second paneling's parts — and from its generated body deep in
 /// that second paneling's source (docs/model/generators.md#in-the-editor).
 #[test]
 fn a_generator_whose_parts_were_all_consumed_is_still_reached() {
-    use skraft_model::{GeneratorKind, Paneling, kernel::paneling::Joint};
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
     e.set_tool(ToolKind::Select);
     let panel = |e: &mut Editor, path: EntityPath, faces: [usize; 2]| {
-        let d = e.document();
-        let part = d.resolve(&path).unwrap().component;
-        let tags = skraft_model::source_face_tags(d.part(part).unwrap());
-        let faces = faces.iter().map(|i| tags[*i][0].clone()).collect();
-        let p = Paneling { faces, thickness: 18.0, outward: false, joint: Joint::Flat, joints: Vec::new(), reuse: false, mirrored: false };
-        e.apply(Operation::Generate {
-            kept: Vec::new(),
-            removed: Vec::new(),
-            targets: vec![(path, GeneratorKind::Paneling(p))],
-            scope: Scope::All,
-        })
-        .unwrap();
-        e.poll();
+        panel_faces(e, path, |tags| faces.iter().map(|i| tags[*i][0].clone()).collect())
     };
     panel(&mut e, EntityPath::root(a), [0, 2]);
     let g1 = e.document().generators()[0].id;
