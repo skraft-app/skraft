@@ -1217,6 +1217,33 @@ impl Cx<'_> {
         Moved::at_each(&groups, unique, |_, entities| Operation::Delete { context: Id(0), entities })
     }
 
+    /// Every guide of the active context and under it, shown or not, by its path from the
+    /// root, each once (a component reached through several occurrences: its first): what
+    /// « Supprimer les guides » erases (docs/tools/tape-measure.md#guides-in-the-document).
+    pub fn guides_under(&self) -> Vec<GuidePath> {
+        let mut seen: Vec<(Id, Id)> = Vec::new();
+        self.doc
+            .placed_guides_under(&self.guide_path())
+            .into_iter()
+            .filter(|g| {
+                let key = (g.component, g.guide.id);
+                !seen.contains(&key) && {
+                    seen.push(key);
+                    true
+                }
+            })
+            .map(|g| GuidePath::new(g.path, g.guide.id))
+            .collect()
+    }
+
+    /// The operation erasing the guides `guides` (from [`Self::guides_under`]) in their
+    /// components, in one step: a guide changes no geometry, so the scope is ignored and no
+    /// module or part is made separate for it.
+    pub fn erase_guides(&self, guides: &[GuidePath]) -> Operation {
+        let Moved::Deep { groups, .. } = self.moved_deep(&[], guides) else { unreachable!() };
+        Moved::at_each(&groups, false, |_, entities| Operation::Delete { context: Id(0), entities })
+    }
+
     /// `op` of the occurrences selected in each parent module of the parts `paths`, applied
     /// at it (« Parts », docs/tools/selection.md), in one step.
     pub fn deep_op(&self, paths: &[EntityPath], op: impl Fn(Vec<Id>) -> Operation) -> Operation {

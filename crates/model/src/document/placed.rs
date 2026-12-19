@@ -315,12 +315,28 @@ impl Document {
     /// Every component's guides as the scene shows them: the root's, then each occurrence's
     /// down the tree, a part's in each of its occurrences.
     pub fn placed_guides(&self) -> Vec<PlacedGuide> {
+        self.placed_guides_under(&[])
+    }
+
+    /// The guides of the component `occurrences` leads to and of everything under it, placed
+    /// as [`Self::placed_guides`] does (its paths from the root): an active context's own
+    /// and those below it (docs/tools/tape-measure.md#guides-in-the-document). None when the
+    /// path no longer leads anywhere.
+    pub fn placed_guides_under(&self, occurrences: &[Id]) -> Vec<PlacedGuide> {
         // Most models have none: no walk of every occurrence for them.
         if self.components.values().all(|c| c.guides.is_empty()) {
             return Vec::new();
         }
+        let (mut at, mut t, mut hidden_at) = (self.root, DAffine3::IDENTITY, None);
+        for (i, &id) in occurrences.iter().enumerate() {
+            let Some(o) = self.module(at).ok().and_then(|m| m.occurrence(id)) else { return Vec::new() };
+            if o.hidden {
+                hidden_at = Some(i as u32);
+            }
+            (at, t) = (o.component, t * o.transform);
+        }
         let mut out = Vec::new();
-        self.walk_guides(self.root, &mut Vec::new(), DAffine3::IDENTITY, None, &mut out, 0);
+        self.walk_guides(at, &mut occurrences.to_vec(), t, hidden_at, &mut out, occurrences.len());
         out
     }
 

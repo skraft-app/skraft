@@ -309,7 +309,7 @@ command_about:
     ungroup: "Défaire un module ou une composition : ce qu'il réunissait revient à sa place."
     make_unique: "Séparer l'exemplaire sélectionné : il devient une pièce à part, qui change seule."
     imprint: "Creuser dans une pièce la forme d'une autre qui la traverse, en gardant le lien : l'empreinte suit."
-    delete_guides: "Effacer tous les guides d'un coup."
+    delete_guides: "Effacer d'un coup les guides de ce qui est ouvert et de tout ce qu'il contient."
   view:
     section_clear: "Retirer le plan de coupe : la vue est de nouveau entière."
     section: "Afficher ou masquer le plan de coupe placé, sans le perdre."

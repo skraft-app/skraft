@@ -271,7 +271,7 @@ command_about:
     ungroup: "Undo a module or a composition: what it gathered goes back in its place."
     make_unique: "Separate the selected copy: it becomes a part of its own, which changes alone."
     imprint: "Carve into a part the shape of another going through it, keeping the link: the imprint follows."
-    delete_guides: "Erase every guide at once."
+    delete_guides: "Erase at once the guides of what is open and of everything in it."
   view:
     section_clear: "Remove the section plane: the view is whole again."
     section: "Show or hide the section plane placed, without losing it."

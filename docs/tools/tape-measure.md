@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/measure.rs, crates/model/src/document/component.rs, crates/tools/src/guides.rs, crates/tools/src/draw.rs, crates/tools/src/scene.rs, crates/tools/src/infer/curves.rs, crates/tools/src/tools/mod.rs, crates/tools/src/tools/select.rs]
+code: [crates/tools/src/tools/measure.rs, crates/model/src/document/component.rs, crates/model/src/document/placed.rs, crates/tools/src/guides.rs, crates/tools/src/draw.rs, crates/tools/src/scene.rs, crates/tools/src/infer/curves.rs, crates/tools/src/tools/mod.rs, crates/tools/src/tools/select.rs]
 ---
 
 # Tape measure and guides
@@ -23,6 +23,12 @@ occurrences, with no kernel.
   for it. A guide drawn with no part open belongs to the module and does not follow a part
   moved later. Copying a component (separate part) copies its guides; ungrouping a module
   hands its guides to the context, placed as it was.
+- **Edit › Delete guides** (« Supprimer les guides ») erases those of the active context and
+  of everything under it, at any depth, shown or not (`Cx::guides_under`, from
+  `Document::placed_guides_under`), each once, in one step (`Cx::erase_guides`): as SketchUp
+  does, the scope of picking aside; a shared module's or part's go from all its occurrences,
+  none made separate for it. Greyed when there are none. **Why:** the guides under the context
+  are drawn in full (below); erasing only the context's own left drawn guides behind (issue #57).
 - **Ids**: from the document's counter, unique within their component, never equal to an
   occurrence's (module) or a machining's (part) of the same component: the selection holds
   them with those, and `Delete`, `Transform`, `Duplicate` take them.

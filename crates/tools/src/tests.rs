@@ -8060,6 +8060,46 @@ fn drawers_editor() -> (Editor, [Id; 5]) {
     (e, [a, b, c, g, g2])
 }
 
+#[test]
+fn delete_guides_takes_the_context_and_what_is_under_it() {
+    use skraft_model::GuideShape;
+    let (mut e, [a, _, _, g, g2]) = drawers_editor();
+    let root = e.document().root();
+    let line = |y: f64| GuideShape::Line { origin: DVec3::new(0.0, y, 0.0), dir: DVec3::X };
+    let add = |e: &mut Editor, component: Id, shape| e.apply(Operation::AddGuide { component, shape }).unwrap().unwrap();
+    let module = e.document().resolve(&EntityPath::root(g)).unwrap().component;
+    let part = e.document().resolve(&EntityPath::new(vec![g], a)).unwrap().component;
+    add(&mut e, root, line(-300.0));
+    add(&mut e, module, line(-100.0));
+    add(&mut e, part, line(80.0));
+    let count = |e: &Editor| [root, module, part].map(|c| e.document().component(c).unwrap().guides.len());
+    let faded = |e: &Editor| guides_in(&e.view(), ThemeColor::FadedGuide).len();
+
+    // At the top: all of them, the shared module's and part's once, in one step, none of them
+    // made separate.
+    assert!(e.has_guides_under());
+    e.delete_guides();
+    assert_eq!(count(&e), [0, 0, 0]);
+    assert_eq!(e.document().resolve(&EntityPath::root(g2)).unwrap().component, module);
+    assert!(!e.has_guides_under());
+    e.undo();
+    assert_eq!(count(&e), [1, 1, 1]);
+
+    // In the module: its own and its part's; the model's and the other copy's faded.
+    e.enter(g);
+    assert_eq!(faded(&e), 3, "the model's, the copy's module and part guides");
+    e.delete_guides();
+    assert_eq!(count(&e), [1, 0, 0]);
+    e.undo();
+
+    // In the part open: its own only, the rest faded.
+    e.enter(a);
+    assert_eq!(e.open_part(), Some(a));
+    assert_eq!(faded(&e), 4);
+    e.delete_guides();
+    assert_eq!(count(&e), [1, 1, 0]);
+}
+
 /// What the part `path` leads to shows: its finish, else its material.
 fn part_material(e: &Editor, path: &EntityPath) -> Option<Id> {
     e.document().resolve_part(path).ok().and_then(|(_, p, _)| p.shown().top())
