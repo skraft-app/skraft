@@ -350,15 +350,14 @@ pub fn discover(dir: &Path, port: Option<u16>) -> Result<(u16, String), String> 
     Ok((port, token))
 }
 
+/// How to bring an app that does not answer: what a client unable to reach one says.
+pub const START_HINT: &str = "start Skraft with its control channel on (title bar, or SKRAFT_CONTROL=1)";
+
 /// Calls `call` on the app listening on `port` (the loopback interface), with its `token`;
 /// `call.client` names the caller.
 pub fn call(port: u16, token: &str, call: &Call) -> Outcome {
     let body = json!({ "method": call.method, "params": call.params }).to_string();
-    let unreachable = |e: std::io::Error| {
-        Error::Unavailable(format!(
-            "no Skraft app answers at 127.0.0.1:{port} ({e}): start it with its control channel on (title bar, or SKRAFT_CONTROL=1)"
-        ))
-    };
+    let unreachable = |e: std::io::Error| Error::Unavailable(format!("no Skraft app answers at 127.0.0.1:{port} ({e}): {START_HINT}"));
     let mut stream =
         TcpStream::connect_timeout(&(std::net::Ipv4Addr::LOCALHOST, port).into(), Duration::from_secs(2)).map_err(unreachable)?;
     let timeout = match call.method.as_str() {

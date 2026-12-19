@@ -16,16 +16,7 @@ pub use app::App;
 pub use scenario::{ClipFrame, Headless, Mark, Pointer, Press, Scenario, Step, Target, UiShot, play};
 pub use skraft_guide_files::guide_dir;
 
-use std::path::PathBuf;
-
 /// Every scenario of `guide/scenarios`, by name.
 pub fn scenarios() -> Result<Vec<Scenario>, String> {
-    let dir = guide_dir().join("scenarios");
-    let mut paths: Vec<PathBuf> = std::fs::read_dir(&dir)
-        .map_err(|e| format!("{}: {e}", dir.display()))?
-        .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|x| x == "json"))
-        .collect();
-    paths.sort();
-    paths.iter().map(|p| Scenario::read(p)).collect()
+    skraft_guide_files::files(&guide_dir().join("scenarios"), "json")?.iter().map(|p| Scenario::read(p)).collect()
 }

@@ -67,9 +67,7 @@ impl Backend for Remote {
             call.params::<NoParams>()?;
             return Ok(Answer::Json(skraft_control::instances::list_json(&self.dir)));
         }
-        let (port, token) = self
-            .find()
-            .map_err(|e| Error::Unavailable(format!("{e}: start Skraft with its control channel on (title bar, or SKRAFT_CONTROL=1)")))?;
+        let (port, token) = self.find().map_err(|e| Error::Unavailable(format!("{e}: {}", skraft_control::server::START_HINT)))?;
         skraft_control::server::call(port, &token, &call.clone().from_client(Some(self.client.clone())))
     }
 
@@ -150,10 +148,7 @@ impl Backend for Headless {
             }
             "app.state" => {
                 call.params::<NoParams>()?;
-                let mut state = skraft_control::editor::state(e);
-                state["modified"] = json!(e.history().revision() != self.saved_at);
-                state["path"] = json!(self.path);
-                state["document"] = json!(1);
+                let mut state = skraft_control::editor::document_state(e, e.history().revision() != self.saved_at, &self.path, 1);
                 state["headless"] = json!(true);
                 Ok(Answer::Json(state))
             }

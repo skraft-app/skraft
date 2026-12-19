@@ -75,20 +75,20 @@ typed next goes to it, to do its operation again with the new value.
   the commands of a value played have run, compared at each value typed. A name given in the creation's own step (the naming dialog) follows it
   (`follow_previous`); one given by the toast's button is a step of its own, which lets it go.
 - **Built for** Move (another distance, along the same direction) and Rotate (another angle, in
-  the sense the cursor turned): both keep a `MotionDone`; copied, `5x` and `/5` make it an array
+  the sense the cursor turned): both keep a `MotionStep` (`Made`, `kit/carried.rs`); copied, `5x` and `/5` make it an array
   ([Copies and arrays](#copies-and-arrays)).
 - **And the drawing tools**: Cuboid (alone, its height; two values, its base, the height kept;
   three, both), Cylinder and Regular prism (its height; the base's length as measured, and
   height), Prism (its height, the outline as drawn). Each keeps its last step as it ended
   (`shapes.rs`, `shapes/round.rs`, `Made`) and plays the
-  value through its own steps again, its `Apply` turned into the `Replace` (`keep_made`,
-  `made_again`); the values unsigned, the sides going the way they were drawn. Made again, the
+  value through its own steps again (`Replays`), its `Apply` turned into the `Replace`
+  (`keep_made`, `made_again`); the values unsigned, the sides going the way they were drawn. Made again, the
   part is offered the quick tools' card again, its name not asked again: the name it was given
   is given to the part made again, in its step (`name_again`).
 - **And Stretch**: another measure (overall or offset, as at its stretch step) does it again
   from where it started, its cutters as they were then, refused as it would be then; its grip
   carries the turning arc. The tools' kit holds what they share (`kit/again.rs`: `Made`,
-  `keep_made`, `made_again`).
+  `keep_made`, `made_again`, `Replays`).
 - **And Profile**: after a gesture on a grip, another value redoes it from the profile as it
   was — a corner's or side's distance along the move made (a corner's point too), a side's
   bulge (sagitta or `r` radius), a fillet's or a circle's radius, also after a double-click

@@ -342,6 +342,17 @@ pub(in crate::tools) fn minimums(h: f64, f: f64, measure: Measure) -> (f64, f64)
     }
 }
 
+/// A measure typed, unsigned, at least `min` (the least measure, [`minimums`]), else why it is
+/// refused.
+pub(in crate::tools) fn at_least(cx: &Cx<'_>, typed: f64, min: f64) -> Result<f64, String> {
+    let typed = typed.abs();
+    if typed < min - 1e-9 {
+        let f = |v: f64| crate::vcb::format(v, cx.units());
+        return Err(t!("tool.handle.say.min_distance", value = f(typed), min = f(min)));
+    }
+    Ok(typed)
+}
+
 /// The axis of the box (in its axes) the vector `v` from its centre leaves it by (OCL's test of
 /// the bottom, left and front planes): its face's axis; X for no vector.
 pub(in crate::tools) fn leaving_axis(half: DVec3, v: DVec3) -> usize {
@@ -562,8 +573,21 @@ pub(in crate::tools) fn options(cx: &Cx<'_>, measures: &[Measure], mirror: bool)
 }
 
 #[cfg(test)]
-mod tests {
+pub(in crate::tools) mod tests {
     use super::*;
+
+    /// A box 100 × 40 × 20 from the origin, one occurrence of the root, in the world's axes:
+    /// the copy tools' tests' target.
+    pub(in crate::tools) fn target() -> Target {
+        Target {
+            entities: vec![Id(1)],
+            moved: Moved::Occurrences { context: Id(0), frame: DAffine3::IDENTITY },
+            frame: DAffine3::IDENTITY,
+            lo: DVec3::ZERO,
+            hi: DVec3::new(100.0, 40.0, 20.0),
+            filled: false,
+        }
+    }
 
     #[test]
     fn rotation_keeps_the_centre() {

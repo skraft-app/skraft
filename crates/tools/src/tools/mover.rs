@@ -17,15 +17,16 @@
 //! place in the history (one step), without copying.
 
 use super::DragClicks;
+use super::kit::again::Made;
 use super::kit::box_grips::BoxGrips;
-use super::kit::carried::Carried;
+use super::kit::carried::{Carried, done_again};
 use super::kit::pick::Picker;
 use crate::scene::Owner;
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::{Id, Operation};
 
-use super::{Command, Cx, INK, Key, Motion, MotionDone, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color};
+use super::{Command, Cx, INK, Key, Motion, MotionStep, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color};
 use crate::draw::{Drawing, Ends, Pen};
 use crate::infer::Inference;
 use crate::vcb::{PointRef, Vcb, VcbKind, VcbValue};
@@ -42,7 +43,7 @@ pub struct MoveTool {
     cursor: Option<DVec3>,
     snap: Option<Inference>,
     /// The move done: this tool is then the previous one, taking the values typed after it.
-    done: Option<MotionDone>,
+    done: Option<Made<MotionStep>>,
     /// The paste carried: the click replaces it by itself moved.
     pasted: Option<Box<Operation>>,
     /// A component carried from the library, the pointer off the view: not drawn.
@@ -63,17 +64,13 @@ enum State {
 
 /// A value typed after the move `done`: a distance moves again along the same direction (a
 /// negative one the other way), a count makes the copy an array.
-fn moved_again(done: &mut MotionDone, input: &ToolInput) -> Vec<Command> {
-    if let Some(out) = done.typed_count(input) {
-        return out;
-    }
-    match (input, done.motion) {
-        (ToolInput::Value(VcbValue::Lengths(v)), Motion::Translate(by)) => {
-            let Some(dir) = by.try_normalize() else { return Vec::new() };
-            done.redo(Motion::Translate(dir * v[0]))
-        }
-        _ => Vec::new(),
-    }
+fn moved_again(done: &mut Option<Made<MotionStep>>, input: &ToolInput) -> Vec<Command> {
+    done_again(done, |step| {
+        step.again(input, |step| match (input, step.motion) {
+            (ToolInput::Value(VcbValue::Lengths(v)), Motion::Translate(by)) => Some(Motion::Translate(by.try_normalize()? * v[0])),
+            _ => None,
+        })
+    })
 }
 
 impl MoveTool {
@@ -119,16 +116,14 @@ impl MoveTool {
         // Moved, the selection is kept, taken again: the next click starts another move; copied,
         // it is let go and the tool picks again (OCL's restart), docs/tools/selection.md. The
         // tool restarts, this one kept for the values typed after.
-        let (done, out) = carried.applied(cx, self.copy, Motion::Translate(to - from));
-        self.done = Some(done);
-        out
+        carried.applied(cx, self.copy, Motion::Translate(to - from), 1.0, &mut self.done)
     }
 }
 
 impl MoveTool {
     fn input_state(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        if let Some(done) = &mut self.done {
-            return moved_again(done, input);
+        if self.done.is_some() {
+            return moved_again(&mut self.done, input);
         }
         self.picker.shift_released(cx);
         let picking = matches!(self.state, State::Start) && self.pasted.is_none() && !self.picker.taken(cx);
@@ -235,7 +230,7 @@ impl Tool for MoveTool {
     }
 
     fn status(&self) -> String {
-        if let Some(done) = &self.done {
+        if let Some(Made { step: done, .. }) = &self.done {
             return if done.copy { t!("tool.move.hint.array") } else { t!("tool.move.hint.again") };
         }
         let hint = match self.state {
@@ -250,7 +245,7 @@ impl Tool for MoveTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
-        if let Some(done) = &self.done {
+        if let Some(Made { step: done, .. }) = &self.done {
             let Motion::Translate(by) = done.motion else { return None };
             let vcb = Vcb::new(t!("tool.move.vcb.distance"), VcbKind::Lengths(vec![by.length()]));
             return Some(if done.copy { vcb.counts(1) } else { vcb });

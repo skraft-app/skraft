@@ -1,7 +1,7 @@
 //! The guide's pages read for their checks (docs/guide.md#checks): the interface's words they
 //! quote between « », the images they show.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use crate::segments::{Status, status};
 
@@ -13,14 +13,7 @@ pub struct Page {
 
 /// The pages of `guide/<language>/`, by name.
 pub fn pages(language: &str) -> Result<Vec<Page>, String> {
-    let dir = crate::guide_dir().join(language);
-    let mut paths: Vec<PathBuf> = std::fs::read_dir(&dir)
-        .map_err(|e| format!("{}: {e}", dir.display()))?
-        .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|x| x == "md"))
-        .collect();
-    paths.sort();
-    paths.iter().map(|p| read(p)).collect()
+    skraft_guide_files::files(&crate::guide_dir().join(language), "md")?.iter().map(|p| read(p)).collect()
 }
 
 fn read(path: &Path) -> Result<Page, String> {

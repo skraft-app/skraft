@@ -466,10 +466,7 @@ impl SkraftApp {
                 let Some(d) = self.docs.active() else {
                     return ok(json!({ "document": null, "toasts": self.toasts.json(), "naming": naming, "instance": instance }));
                 };
-                let mut state = skraft_control::editor::state(&d.editor);
-                state["modified"] = json!(d.modified());
-                state["path"] = json!(d.path);
-                state["document"] = json!(d.id);
+                let mut state = skraft_control::editor::document_state(&d.editor, d.modified(), &d.path, d.id);
                 state["workspace"] = json!(d.workspace.id);
                 // On a sheet, the status bar says the sheet's tool's.
                 if d.workspace.stage == Stage::Sheet {

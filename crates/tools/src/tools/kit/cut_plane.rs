@@ -721,6 +721,28 @@ macro_rules! cut_tool {
 }
 pub(in crate::tools) use cut_tool;
 
+/// The [`Replays`](crate::tools::kit::again::Replays) methods every cut tool answers alike, in its
+/// `impl Replays`: its whole self kept as the step (`self.done`), put back to play a value,
+/// then afresh (`CutTool::fresh`) keeping what it did. Each tool's `play` reads the value
+/// (Slice's planes spread, Trim's distance).
+macro_rules! cut_replays {
+    () => {
+        type Step = Box<Self>;
+        fn made(&mut self) -> &mut Option<crate::tools::kit::again::Made<Box<Self>>> {
+            &mut self.done
+        }
+        fn resume(&mut self, step: &Box<Self>) {
+            *self = (**step).clone();
+        }
+        fn settle(&mut self) {
+            let done = self.done.take();
+            *self = self.fresh();
+            self.done = done;
+        }
+    };
+}
+pub(in crate::tools) use cut_replays;
+
 /// What [`CutPlane::input_rest`] leaves to the tool.
 pub(in crate::tools) enum Rest {
     /// Done: these commands out.

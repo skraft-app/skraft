@@ -70,7 +70,7 @@ const RADIUS: &str = "radius";
 const DIAMETER: &str = "diameter";
 
 #[derive(Default, Clone, Copy)]
-enum RoundState {
+pub(in crate::tools) enum RoundState {
     #[default]
     Center,
     /// The centre (`f.o`) is set; the rim follows the cursor, at `rim` (local, in the plane).
@@ -145,12 +145,7 @@ impl<S: Round> RoundTool<S> {
             self.state = RoundState::Center;
             return vec![super::super::refuse(self.shape.say_empty())];
         }
-        // The plane drawn on, the primitive's XY: where its profile lies (docs/tools/prism.md).
-        let (origin, placement) = if f.aligned() {
-            (DVec3::new(f.o.x, f.o.y, z0), DAffine3::from_translation(DVec3::Z * f.o.z))
-        } else {
-            (DVec3::new(0.0, 0.0, z0), f.placement())
-        };
+        let (origin, placement) = f.origin(f.o.truncate(), DVec2::ZERO, z0);
         // The outline moved by the offset (measured as the diameter too: the outline moves).
         let primitive = match self.shape.primitive(origin, rim.truncate(), cx.length(OFFSET), z1 - z0) {
             Ok(p) => p,
@@ -158,36 +153,7 @@ impl<S: Round> RoundTool<S> {
             Err(why) => return vec![super::super::refuse(why)],
         };
         self.state = RoundState::Center;
-        let out = vec![self.first.add_part(cx, primitive, placement), Command::RememberHeight(z1 - z0)];
-        keep_made(out, step, &mut self.made)
-    }
-
-    /// A value typed after the shape made (docs/tools/interaction.md#the-previous-tool): alone,
-    /// its height; two, its base's length and height. Made again in its place, the height
-    /// unsigned, going the way it was drawn.
-    fn again(&mut self, before: Made<RoundState>, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        let (ToolInput::Value(VcbValue::Lengths(v)), RoundState::Height { f, rim, h }) = (input, before.step) else {
-            self.made = Some(before);
-            return Vec::new();
-        };
-        let whole_h = whole(h, self.pull_centered);
-        let value = match v.as_slice() {
-            [t] => {
-                self.state = RoundState::Height { f, rim, h };
-                vec![sign(whole_h) * t]
-            }
-            [r, t, ..] => {
-                self.state = RoundState::Rim { f, rim };
-                vec![r.abs(), sign(whole_h) * t]
-            }
-            [] => {
-                self.made = Some(before);
-                return Vec::new();
-            }
-        };
-        let out = self.input(&ToolInput::Value(VcbValue::Lengths(value)), cx);
-        self.state = RoundState::Center;
-        made_again(out, before, &mut self.made)
+        self.first.made(cx, primitive, placement, z1 - z0, step, &mut self.made)
     }
 
     /// The height step ends at `h`: the shape, or, without a height, a word and the step stays.
@@ -198,6 +164,39 @@ impl<S: Round> RoundTool<S> {
             return vec![super::super::refuse(self.shape.say_empty())];
         }
         self.finish(cx, f, rim, h)
+    }
+}
+
+/// A value typed after the shape made (docs/tools/interaction.md#the-previous-tool): alone, its
+/// height; two, its base's length and height. Made again in its place, the height unsigned,
+/// going the way it was drawn.
+impl<S: Round> Replays for RoundTool<S> {
+    type Step = RoundState;
+    fn made(&mut self) -> &mut Option<Made<RoundState>> {
+        &mut self.made
+    }
+    fn resume(&mut self, step: &RoundState) {
+        self.state = *step;
+    }
+    fn settle(&mut self) {
+        self.state = RoundState::Center;
+    }
+    /// The height step put back, or the rim's for a base typed: the height signed the way it
+    /// was drawn, played through `input`.
+    fn play(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        let (ToolInput::Value(VcbValue::Lengths(v)), RoundState::Height { f, rim, h }) = (input, self.state) else {
+            return Vec::new();
+        };
+        let whole_h = whole(h, self.pull_centered);
+        let value = match v.as_slice() {
+            [t] => vec![sign(whole_h) * t],
+            [r, t, ..] => {
+                self.state = RoundState::Rim { f, rim };
+                vec![r.abs(), sign(whole_h) * t]
+            }
+            [] => return Vec::new(),
+        };
+        self.input(&ToolInput::Value(VcbValue::Lengths(value)), cx)
     }
 }
 
@@ -215,8 +214,8 @@ impl<S: Round> Tool for RoundTool<S> {
         self.pull_centered = cx.toggle(PULL_CENTERED);
         self.shape.set_diameter(cx.choice(MEASURE) == Some(DIAMETER));
         self.shape.read(cx);
-        if let Some(before) = self.made.take() {
-            return self.again(before, input, cx);
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
         }
         match (input, self.state) {
             (ToolInput::Key { key: Key::Copy, .. }, RoundState::Height { .. }) => {
@@ -582,6 +581,13 @@ impl Polygon {
         p
     }
 
+    /// The polygon of apothem `a` ([`Polygon::corners`]), its corners rounded by the fillet when
+    /// `rounded`.
+    fn shape(&self, rim: DVec2, a: f64, rounded: bool) -> Vec<Corner> {
+        let p = profile::polygon(&self.corners(rim, a));
+        if rounded && self.fillet > 0.0 { profile::with_fillets(&p, self.fillet) } else { p }
+    }
+
     /// What the length typed measures, as a box's label and as said in a hint.
     fn length_names(&self) -> (String, String) {
         match (self.side, self.diameter) {
@@ -617,9 +623,8 @@ impl Round for Polygon {
         if a < MIN {
             return None;
         }
-        let p = profile::polygon(&self.corners(rim, a));
         // A fillet too big draws sharp: the click is refused (`primitive`).
-        Some(if made && self.fillet > 0.0 && self.fillet < a { profile::with_fillets(&p, self.fillet) } else { p })
+        Some(self.shape(rim, a, made && self.fillet < a))
     }
 
     /// Its corners, or both ends of each rounded one.
@@ -642,9 +647,7 @@ impl Round for Polygon {
         if self.fillet >= a - MIN {
             return Err(t!("tool.regular_prism.say.fillet_too_big"));
         }
-        let profile = profile::polygon(&self.corners(rim, a));
-        let profile = if self.fillet > 0.0 { profile::with_fillets(&profile, self.fillet) } else { profile };
-        Ok(Primitive::Prism { origin, profile, height })
+        Ok(Primitive::Prism { origin, profile: self.shape(rim, a, true), height })
     }
 
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {

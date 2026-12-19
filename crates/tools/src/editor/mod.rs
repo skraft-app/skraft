@@ -2554,7 +2554,7 @@ impl Editor {
                     self.after_change();
                     self.clear_locks();
                 } else {
-                    self.notify(NoticeKind::Error, t!("status.copy_not_last"), None);
+                    self.notify(NoticeKind::Error, t!("status.not_last_step"), None);
                 }
             }
             Command::Replace { previous, op } => {
@@ -2567,7 +2567,7 @@ impl Editor {
                     self.name_again = name.filter(|_| matches!(after, After::Card { .. }));
                     let _ = self.start(*op, after, true);
                 } else {
-                    self.notify(NoticeKind::Error, t!("status.copy_not_last"), None);
+                    self.notify(NoticeKind::Error, t!("status.not_last_step"), None);
                 }
             }
         }

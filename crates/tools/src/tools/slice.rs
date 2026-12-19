@@ -21,7 +21,9 @@ use skraft_kernel::Bound;
 use skraft_model::{GeneratorKind, Operation, Slice, frame_across};
 
 use super::kit::again::{Made, Replays, keep_made, typed_again};
-use super::kit::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, cut_tool, opened, rest_planes, rest_reference};
+use super::kit::cut_plane::{
+    CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, cut_replays, cut_tool, opened, rest_planes, rest_reference,
+};
 use super::kit::generator::TakenPart;
 use super::kit::handle::count_step;
 use super::{Command, Cursor, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
@@ -298,18 +300,7 @@ impl CutTool for SliceTool {
 /// placed again from the same parts and reference — a distance, or planes spread (`5x`, `/5`,
 /// spacings), whichever was done —, in its place.
 impl Replays for SliceTool {
-    type Step = Box<SliceTool>;
-    fn made(&mut self) -> &mut Option<Made<Box<SliceTool>>> {
-        &mut self.done
-    }
-    fn resume(&mut self, step: &Box<SliceTool>) {
-        *self = (**step).clone();
-    }
-    fn settle(&mut self) {
-        let done = self.done.take();
-        *self = self.fresh();
-        self.done = done;
-    }
+    cut_replays!();
     fn play(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         // A distance after planes spread: one plane.
         if let ToolInput::Value(VcbValue::Lengths(_)) = input {

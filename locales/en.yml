@@ -1555,7 +1555,7 @@ status:
   no_occurrence_here: "No instance of this component here"
   group_one_module: "The items to group must be in the same module"
   no_guides: "No guides here"
-  copy_not_last: "The last step is no longer this operation"
+  not_last_step: "The last step is no longer this operation"
   no_wgpu: "wgpu unavailable"
   debug:
     crash_asked: "Kernel crash requested"

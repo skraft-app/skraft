@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/marquee.rs, crates/tools/src/tools/kit/protractor.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/carried.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
+code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/marquee.rs, crates/tools/src/tools/kit/protractor.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/carried.rs, crates/tools/src/tools/kit/again.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
 ---
 
 # The tools' kit
@@ -40,14 +40,20 @@ Prism's fillet grips, until they were shared).
 
 - **`handle.rs`**: OpenCutList's Smart Handle — what the copy tools copy, its box in the chosen
   axes (`occurrences_bounds`, `bodies_bounds`: the Stretch's, the quick tools' and the shapes'
-  too), the measure, the mirror, boxes and axes drawn; `Target` and its `Memo`; the world's
+  too), the measure and its least value typed (`minimums`, `at_least`), the mirror, boxes and
+  axes drawn; `Target` and its `Memo`; the world's
   `reflection` across a plane and `rotation_about` a line (Rotate's, the copies' arrays).
 - **`Copying`** (`copying.rs`): around the handle, what the copy tools share — picked and aimed
   at, the copies made (`done`, kept for a value typed after them), the mirror's key
   ([Copy arrays](copy-array.md)); the `Tool` methods they all answer alike (`copying_tool!`),
-  their `Replays` (`copying_replays!`),
+  their `Replays` (`copying_replays!`: each tool's `retype` plays the value, not its `input`),
   and those of the two placing their copies by a point aimed along the handle — « Copier en
   ligne », « Copier en grille » — (`handle_copy_tool!`).
+  *Why `retype` and not `input`*: a count typed while placing sets the copies the preview
+  shows, the step going on; typed after the copies, it makes them again at once, at the end
+  kept — and the end and target would have to be put back in the handle aimed from the
+  selection, which is let go by then. What both read alike is shared (`typed_end`,
+  `operation`).
 - **`BoxGrips`** (`box_grips.rs`): the box of what Move and Rotate take, its corners inferred on,
   Rotate's four grips on the face under the cursor
   ([Inferences](inferences.md#selection-box)).
@@ -58,13 +64,17 @@ Prism's fillet grips, until they were shared).
   with a value typed after it — its last step kept as it ended, the value played through the
   tool's own steps, its `Apply` turned into the `Replace` of what it applied, or its `Revert`
   when back where it started; the shapes, Stretch, Profile, Measure, the section plane, Slice,
-  Trim and the copy tools — the last eight through `Replays` and `typed_again` (their step put back, the value
-  played through their own `input`, or `Replays::play` when the step needs more to end)
+  Trim and the copy tools, through `Replays` and `typed_again`: their step put back, the value
+  played through their own `input`, or `Replays::play` when the value is to be read first (the
+  shapes' signs, a base typed) or the step needs more to end; `Replays::replayed` adds to the
+  operation kept what the step played from gives (Stretch's grip)
   ([The previous tool](interaction.md#the-previous-tool)).
 - **`Carried`** (`carried.rs`): what Move and Rotate carry — taken from their picker, its parts
   and guides at any depth too; not inferred on while it moves unless copying; then moved, the
   selection kept, or copied, the selection let go ([Selection](selection.md)); what was done
-  (`MotionDone`) kept by the tool for a value typed after it
+  (`MotionStep`) kept by the tool in a `Made` for a value typed after it, done again by
+  `done_again` through `keep_made` and `made_again` — not through `Replays`: the motion is the
+  one done, not read again from the locks and the cursor, and a count is no step of the tool
   ([The previous tool](interaction.md#the-previous-tool)).
 
 ## Planes
@@ -76,7 +86,8 @@ Prism's fillet grips, until they were shared).
   `preview_reference`), a cut committed or the tool started again (`committed`, `start_again`:
   in the generator open, pending and at rest; else applied, the tool afresh, keeping what it
   keeps, `fresh`), the parts cut kept with the step a value typed after it plays again
-  (`CutPlane::kept`), and the `Tool` methods they answer alike (`cut_tool!`). « Trancher » and
+  (`CutPlane::kept`), and the `Tool` and `Replays` methods they answer alike (`cut_tool!`,
+  `cut_replays!`). « Trancher » and
   « Rogner »; each keeps its steps past the plane, its texts and what it makes
   ([Slice](slice.md), [Trim](trim.md)).
 
@@ -105,13 +116,14 @@ Prism's fillet grips, until they were shared).
   the open part, else a closed part's shape), the linked bodies they leave (`linked`), the node
   open they edit again (`open_node`, its operation read by the tool), their preview's result and
   refusal (`previewed`), and Enter applying then closing the node (`validated`, a node dissolved
-  closed first).
+  closed first; `entered`, Enter on the node open of a `NodeTool`, the tool reset).
 - **`BlendPreview`** (`node_tool.rs`): a node tool's preview computed by the kernel, and what it
   is drawn instead of (`in_node`: the node open's first child). **`NodeTarget`**: where a new
   node goes from the first pick — a body of the open part, in the part's axes, or a closed
   part's shape, all its bodies, in its own. **`NodeEdit`**: the node open a tool edits again —
   its picks loaded when it opens or its children's result comes, let go when it closes, changed
-  since or not (what Enter waits for, what going back undoes).
+  since or not (what Enter waits for, what going back undoes); a value typed (`typed`) is the
+  node open's own, changed, else the tool's option, the next operation's.
 
 ## Profile grips
 

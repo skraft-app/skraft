@@ -61,6 +61,17 @@ pub fn is_editors(method: &str) -> bool {
     ["model.", "tool.", "view.", "journal.", "components.", "materials.", "context."].iter().any(|p| method.starts_with(p))
 }
 
+/// `app.state` of the document `document` edited by `e`, saved to `path`: the editor's part
+/// ([`state`]), whether it is `modified`, its path and id. The window and a headless session
+/// add theirs.
+pub fn document_state(e: &Editor, modified: bool, path: impl serde::Serialize, document: impl serde::Serialize) -> Value {
+    let mut state = state(e);
+    state["modified"] = json!(modified);
+    state["path"] = json!(path);
+    state["document"] = json!(document);
+    state
+}
+
 /// The editor's part of `app.state`: the tool, the level open (context, part, composition), the
 /// selection, the sign of the bodies drawn, the status, busy, idle, the revision. The window
 /// and a headless session add theirs.
@@ -130,30 +141,10 @@ fn close(e: &mut Editor, p: &CloseParams) -> Answer {
     Answer::Json(state(e))
 }
 
-/// What can be selected at the level open: the bodies of the part or composition open, else the
-/// occurrences of the module edited; its guides shown.
-fn selectable(e: &Editor) -> Vec<Id> {
-    let doc = e.document();
-    let mut ids = e.shown_guides();
-    match e.open_part_path() {
-        Some(path) => {
-            if let Ok((_, p, _)) = doc.resolve_container(&path) {
-                ids.extend(p.bodies.iter().map(|b| b.id));
-            }
-        }
-        None => {
-            if let Ok(a) = doc.module(e.context_definition()) {
-                ids.extend(a.occurrences().iter().map(|o| o.id));
-            }
-        }
-    }
-    ids
-}
-
 /// `context.select`: entities of the level open, by id; refused (nothing changed) naming the
 /// first that is not one.
 fn select(e: &mut Editor, p: &SelectParams) -> Outcome {
-    let here = selectable(e);
+    let here = e.selectable_here();
     if let Some((i, id)) = p.ids.iter().enumerate().find(|(_, id)| !here.contains(&Id(**id))) {
         return Err(Error::Failed(format!("ids {i}: {id} is not selectable at the level open")));
     }
@@ -483,8 +474,7 @@ fn material_delete(e: &mut Editor, p: &MaterialParams) -> Outcome {
 }
 
 fn material_purge(e: &mut Editor) -> Outcome {
-    let referenced = e.document().materials_referenced();
-    if e.document().materials().all(|(id, _)| referenced.contains(&id)) {
+    if !e.document().materials_unused() {
         return Err(Error::Failed("nothing to purge".into()));
     }
     apply(e, Operation::PurgeMaterials)?;

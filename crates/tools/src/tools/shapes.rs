@@ -57,7 +57,7 @@ use skraft_i18n::t;
 use skraft_model::kernel::profile::{self, Corner};
 use skraft_model::{EntityPath, Id, Primitive};
 
-use super::kit::again::{Made, keep_made, made_again};
+use super::kit::again::{Made, Replays, keep_made, typed_again};
 use super::kit::face::{self, Face};
 use super::{
     ASK_NAME, BLUE, Command, Cx, DRAW_IN, DragClicks, GREEN, INK, Key, MAGENTA, OptionChoice, OptionValue, PICK_MATERIAL, Preview, RED,
@@ -85,7 +85,7 @@ const GAUGE_PX: f64 = 40.0;
 /// A drawing frame, in the axes' coordinates: origin `o`, in-plane axes `u` and `v`, normal `n`
 /// (right-handed, orthonormal).
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Frame {
+pub(in crate::tools) struct Frame {
     o: DVec3,
     u: DVec3,
     v: DVec3,
@@ -129,6 +129,17 @@ impl Frame {
 
     fn placement(&self) -> DAffine3 {
         DAffine3::from_cols(self.u, self.v, self.n, self.o)
+    }
+
+    /// Where a primitive drawn on this plane lies, its XY on it (docs/tools/prism.md): its origin
+    /// `z0` high, at `world` in the axes (as clicked, no rounding through a frame), else at
+    /// `local` in the frame; and its placement.
+    fn origin(&self, world: DVec2, local: DVec2, z0: f64) -> (DVec3, DAffine3) {
+        if self.aligned() {
+            (world.extend(z0), DAffine3::from_translation(DVec3::Z * self.o.z))
+        } else {
+            (local.extend(z0), self.placement())
+        }
     }
 
     /// `p` brought along the normal onto the plane.
@@ -376,6 +387,20 @@ impl First {
     /// options say.
     fn add_part(&self, cx: &Cx<'_>, primitive: Primitive, placement: DAffine3) -> Command {
         Command::Apply(cx.add_part(primitive, placement, self.picked.as_ref()))
+    }
+
+    /// A shape made: `primitive` added at `placement`, its `height` remembered, kept with its
+    /// `step` in `made` for a value typed after it.
+    fn made<S>(
+        &self,
+        cx: &Cx<'_>,
+        primitive: Primitive,
+        placement: DAffine3,
+        height: f64,
+        step: Option<S>,
+        made: &mut Option<Made<S>>,
+    ) -> Vec<Command> {
+        keep_made(vec![self.add_part(cx, primitive, placement), Command::RememberHeight(height)], step, made)
     }
 
     /// The box of the module « Dessiner dans » draws in, as OCL's: dark grey corners and a
@@ -819,7 +844,7 @@ pub struct CuboidTool {
 }
 
 #[derive(Default, Clone, Copy)]
-enum CuboidState {
+pub(in crate::tools) enum CuboidState {
     #[default]
     First,
     /// The first click (`f.o`) is set, `dir` the direction it gave; the cursor's corner, `p2`,
@@ -907,50 +932,13 @@ impl CuboidTool {
         if size.x < MIN || size.y < MIN {
             return vec![super::refuse(t!("tool.shape.say.offset_empty"))];
         }
-        // The plane drawn on, the primitive's XY: where its profile lies (docs/tools/prism.md).
-        let (origin, placement) = if f.aligned() {
-            // In the axes: corners as clicked, no rounding through a frame.
-            let lo = f.o.min(p2);
-            (DVec3::new(lo.x - off, lo.y - off, z0), DAffine3::from_translation(DVec3::Z * f.o.z))
-        } else {
-            (DVec3::new(d.x.min(0.0) - off, d.y.min(0.0) - off, z0), f.placement())
-        };
+        let (origin, placement) = f.origin(f.o.min(p2).truncate() - off, d.truncate().min(DVec2::ZERO) - off, z0);
         // Filleted, a prism: the rectangle with a radius on each corner (docs/tools/prism.md).
         let primitive = match filleted(size.x, size.y, r) {
             Some(profile) => Primitive::Prism { origin, profile, height: size.z },
             None => Primitive::Box { origin, size },
         };
-        let out = vec![self.first.add_part(cx, primitive, placement), Command::RememberHeight(z1 - z0)];
-        keep_made(out, step, &mut self.made)
-    }
-
-    /// A value typed after the cuboid made (docs/tools/interaction.md#the-previous-tool): alone,
-    /// its height; two, its base (length, width); three, both. Made again in its place, the
-    /// values unsigned, the sides going the way they were drawn.
-    fn again(&mut self, before: Made<CuboidState>, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        let (ToolInput::Value(VcbValue::Lengths(v)), CuboidState::Height { f, dir, p2, centered, h }) = (input, before.step) else {
-            self.made = Some(before);
-            return Vec::new();
-        };
-        let d = f.local(p2) * if centered { 2.0 } else { 1.0 };
-        let whole_h = whole(h, self.pull_centered);
-        let value = match v.as_slice() {
-            [t] => {
-                self.state = CuboidState::Height { f, dir, p2, centered, h };
-                vec![sign(whole_h) * t]
-            }
-            [w, l, rest @ ..] => {
-                self.state = CuboidState::Base { f, dir, p2 };
-                vec![sign(d.x) * w, sign(d.y) * l, rest.first().map_or(whole_h, |t| sign(whole_h) * t)]
-            }
-            [] => {
-                self.made = Some(before);
-                return Vec::new();
-            }
-        };
-        let out = self.input(&ToolInput::Value(VcbValue::Lengths(value)), cx);
-        self.state = CuboidState::First;
-        made_again(out, before, &mut self.made)
+        self.first.made(cx, primitive, placement, z1 - z0, step, &mut self.made)
     }
 
     /// The height step ends at `h`: the cuboid, or, without a height, a word and the step stays.
@@ -962,6 +950,40 @@ impl CuboidTool {
         }
         let (f, p2) = base(f, p2, centered);
         self.finish(cx, f, p2, h)
+    }
+}
+
+/// A value typed after the cuboid made (docs/tools/interaction.md#the-previous-tool): alone, its
+/// height; two, its base (length, width); three, both. Made again in its place, the values
+/// unsigned, the sides going the way they were drawn.
+impl Replays for CuboidTool {
+    type Step = CuboidState;
+    fn made(&mut self) -> &mut Option<Made<CuboidState>> {
+        &mut self.made
+    }
+    fn resume(&mut self, step: &CuboidState) {
+        self.state = *step;
+    }
+    fn settle(&mut self) {
+        self.state = CuboidState::First;
+    }
+    /// The height step put back, or the base's for a base typed: the values signed the way it
+    /// was drawn, played through `input`.
+    fn play(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        let (ToolInput::Value(VcbValue::Lengths(v)), CuboidState::Height { f, dir, p2, centered, h }) = (input, self.state) else {
+            return Vec::new();
+        };
+        let d = f.local(p2) * if centered { 2.0 } else { 1.0 };
+        let whole_h = whole(h, self.pull_centered);
+        let value = match v.as_slice() {
+            [t] => vec![sign(whole_h) * t],
+            [w, l, rest @ ..] => {
+                self.state = CuboidState::Base { f, dir, p2 };
+                vec![sign(d.x) * w, sign(d.y) * l, rest.first().map_or(whole_h, |t| sign(whole_h) * t)]
+            }
+            [] => return Vec::new(),
+        };
+        self.input(&ToolInput::Value(VcbValue::Lengths(value)), cx)
     }
 }
 
@@ -982,8 +1004,8 @@ impl Tool for CuboidTool {
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.centered = cx.toggle(CENTERED);
         self.pull_centered = cx.toggle(PULL_CENTERED);
-        if let Some(before) = self.made.take() {
-            return self.again(before, input, cx);
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
         }
         match (input, self.state) {
             // The copy modifier tapped: the base centred, or the height.

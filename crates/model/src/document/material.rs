@@ -490,6 +490,13 @@ impl Document {
         counts
     }
 
+    /// Is a material referred to by nothing ([`Document::materials_referenced`]): what
+    /// `Operation::PurgeMaterials` takes away?
+    pub fn materials_unused(&self) -> bool {
+        let referenced = self.materials_referenced();
+        self.materials().any(|(id, _)| !referenced.contains(&id))
+    }
+
     /// The materials something refers to: a part or a face of any part, placed in the model or
     /// not, and the coats of the sequences they refer to.
     pub fn materials_referenced(&self) -> FastSet<Id> {

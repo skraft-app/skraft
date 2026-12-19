@@ -12,7 +12,7 @@ use skraft_model::kernel::names::{NodeOp, TaperOp};
 use skraft_model::{EntityPath, Id, Operation};
 
 use super::kit::face::{face_triangles, mesh_point};
-use super::kit::node_tool::{NodeEdit, NodeSync, NodeTarget};
+use super::kit::node_tool::{NodeEdit, NodeSync, NodeTarget, NodeTool};
 use super::{
     BlendPreview, Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool, translucent,
 };
@@ -322,22 +322,6 @@ impl TaperTool {
         Some(t.preview(op))
     }
 
-    /// What validating the node open applies. No face left to lean (the fixed face kept or let
-    /// go), its faces known: the user let go of them all, the node is undone (every copy, as a
-    /// round's: docs/tools/rounds.md); its faces not known (its children's result still to
-    /// come, names no longer matching), nothing.
-    fn node_validated(&self, cx: &Cx<'_>) -> Result<Option<Operation>, String> {
-        if !self.faces.is_empty() {
-            return Ok(self.operation(cx).map(|p| p.op));
-        }
-        let Some((target, body, now)) = Self::node(cx) else { return Ok(None) };
-        if Self::load(cx, &now).is_none_or(|(_, faces)| faces.is_empty()) {
-            return Ok(None);
-        }
-        cx.doc.check_dissolve_node(&target, body).map_err(|e| e.to_string())?;
-        Ok(Some(Operation::DissolveNode { target, body, scope: cx.part_scope }))
-    }
-
     /// The pull drawn: from the fixed face's middle into the solid, an arrow as long on screen
     /// whatever the zoom.
     fn pull_arrow(&self, cx: &Cx<'_>) -> Option<(DVec3, DVec3)> {
@@ -427,26 +411,13 @@ impl Tool for TaperTool {
                 if a != 0.0 && a.abs() < STEEPEST {
                     self.angle = Some(a);
                     // A node's angle changed: its own, not the tool's.
-                    if self.node.on() {
-                        self.node.change();
-                        return Vec::new();
-                    }
-                    return vec![Command::SetOption { key: ANGLE_OPTION, value: OptionValue::Angle(a) }];
+                    return self.node.typed(ANGLE_OPTION, OptionValue::Angle(a));
                 }
             }
             ToolInput::Key { key: Key::Enter, .. } => {
                 // A node edited: applied, then closed.
-                if self.node.on() {
-                    if !self.node.changed() {
-                        return Vec::new();
-                    }
-                    let op = match self.node_validated(cx) {
-                        Ok(Some(op)) => op,
-                        Ok(None) => return Vec::new(),
-                        Err(refused) => return vec![super::refuse(refused)],
-                    };
-                    self.reset();
-                    return node_tool::validated(op);
+                if let Some(out) = node_tool::entered(self, cx) {
+                    return out;
                 }
                 let Some(p) = self.operation(cx) else { return Vec::new() };
                 self.fixed = None;
@@ -579,5 +550,27 @@ impl Tool for TaperTool {
         self.refused = None;
         self.node.reset();
         self.angle = None;
+    }
+}
+
+impl NodeTool for TaperTool {
+    fn edit(&mut self) -> &mut NodeEdit {
+        &mut self.node
+    }
+
+    /// What validating the node open applies. No face left to lean (the fixed face kept or let
+    /// go), its faces known: the user let go of them all, the node is undone (every copy, as a
+    /// round's: docs/tools/rounds.md); its faces not known (its children's result still to
+    /// come, names no longer matching), nothing.
+    fn node_validated(&self, cx: &Cx<'_>) -> Result<Option<Operation>, String> {
+        if !self.faces.is_empty() {
+            return Ok(self.operation(cx).map(|p| p.op));
+        }
+        let Some((target, body, now)) = Self::node(cx) else { return Ok(None) };
+        if Self::load(cx, &now).is_none_or(|(_, faces)| faces.is_empty()) {
+            return Ok(None);
+        }
+        cx.doc.check_dissolve_node(&target, body).map_err(|e| e.to_string())?;
+        Ok(Some(Operation::DissolveNode { target, body, scope: cx.part_scope }))
     }
 }
