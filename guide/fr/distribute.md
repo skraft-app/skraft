@@ -22,8 +22,8 @@ Où : onglet « Construire », groupe « Manipuler ». Pas de raccourci par déf
 
    ![Cinq barreaux répartis entre deux poteaux](../images/fr/distribute-03-slats.png)
 
-Tant qu'on ne prend pas une autre pièce, taper un autre nombre ou d'autres espacements refait
-la répartition.
+Juste après, taper un autre nombre, d'autres espacements ou une autre distance refait la
+répartition à sa place.
 
 ## Taper les cotes
 
@@ -35,6 +35,9 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 - **La distance** (« Distance ») : `920`, le second point le long de la ligne de mesure.
 - **Des espacements** : `30;50` fixe les deux premiers écarts, le reste se répartit ;
   `;;30` fixe le dernier.
+- **Juste après la répartition** : une autre valeur la refait à sa place, entre les mêmes
+  points, en une seule étape à annuler : `7x` après `5x` met sept barreaux au lieu de cinq. Cela vaut tant que rien d'autre n'a été fait ni sélectionné ; Échap ou une annulation y
+  met fin. La répartition suivante reprend le nombre tapé.
 
 ## Les options
 

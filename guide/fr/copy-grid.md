@@ -26,8 +26,7 @@ Où : onglet « Construire », groupe « Manipuler ». Pas de raccourci par déf
 
    ![Douze carreaux : quatre sur trois, 120 de pas](../images/fr/copy-grid-03-tiles.png)
 
-Tant qu'on ne prend pas une autre pièce, taper d'autres pas ou d'autres nombres refait les
-copies.
+Juste après, taper d'autres pas ou d'autres nombres refait les copies à leur place.
 
 ## Taper les cotes
 
@@ -37,6 +36,9 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 - **Les deux distances** (« Dimensions ») : `120;120`, mesurées comme le dit la « Mesure ».
 - **Le nombre de copies par côté** : `3x;2x` au pas donné, `/3;/2` sur les distances données,
   ou un mélange, `3x;/4`. Une place vide vaut une copie ; `3x=` en met trois de chaque côté.
+- **Juste après les copies** : d'autres pas ou d'autres nombres les refont à leur place, depuis
+  la même pièce, en une seule étape à annuler : `2x=` après `3x;2x` en met deux de chaque côté. Cela vaut tant que rien d'autre n'a été fait ni sélectionné ; Échap ou une annulation y
+  met fin. Les copies suivantes reprennent le nombre tapé.
 
 ## Les options
 

@@ -26,8 +26,7 @@ Où : onglet « Construire », groupe « Manipuler ». Pas de raccourci par déf
 
    ![Cinq barreaux, 100 de pas](../images/fr/copy-line-04-slats.png)
 
-Tant qu'on ne prend pas une autre pièce, taper une autre distance ou un autre nombre refait les
-copies.
+Juste après, taper une autre distance ou un autre nombre refait les copies à leur place.
 
 ## Taper les cotes
 
@@ -37,6 +36,10 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 - **La distance** (« Distance ») : `100`, mesurée comme le dit la « Mesure ».
 - **Le nombre de copies** : `4x` pour quatre copies au pas donné, `/4` pour quatre copies sur
   la distance donnée.
+- **Juste après les copies** : une autre valeur les refait à leur place, depuis la même pièce,
+  dans la même direction, en une seule étape à annuler : `/4` après `4x` met les quatre copies
+  sur la distance. Cela vaut tant que rien d'autre n'a été fait ni sélectionné ; Échap ou une annulation y
+  met fin. Les copies suivantes reprennent le nombre tapé.
 
 ## Les options
 
