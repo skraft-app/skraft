@@ -446,6 +446,16 @@ pub enum SignName {
     Intersect,
 }
 
+/// `tool.state`.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ToolStateParams {
+    /// Its preview as drawn too (`preview`: lines with their pens, lengths, marks): heavy, for
+    /// checking what is drawn; the inference and the measurements box are there without it.
+    #[serde(default)]
+    pub preview: bool,
+}
+
 /// `tool.input`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

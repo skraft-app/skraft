@@ -296,10 +296,10 @@ pub fn methods() -> Vec<Method> {
         ),
         m(
             "tool.state",
-            "The active tool: status, measurements box, options, axis lock, its preview as data, the inference under the cursor.",
+            "The active tool: status (what to do next, what to type), measurements box, options, axis lock, the inference under the cursor; its preview as drawn with `preview`.",
             true,
             Effect::Reads,
-            schema::<NoParams>,
+            schema::<ToolStateParams>,
         ),
         m(
             "tool.input",

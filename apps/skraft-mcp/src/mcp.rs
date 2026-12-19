@@ -29,7 +29,7 @@ the one before: one call can make several parts.
 - The kernel computes in the background in the app: after a change, `app_wait` with \
 `{\"idle\": true}` before reading geometry or picking what it made.
 - Read the model with `model_geometry` (summary; `brep`, `mesh` on demand), `model_document` \
-(the recipe), `tool_state` (the active tool, its preview, the inference under the cursor).
+(the recipe), `tool_state` (the active tool, the inference under the cursor; its preview with `preview`).
 - `app_save` writes the document to its file, or to `path`, which becomes its file; without \
 it, a headless session's work ends with it.
 - Materials: `model_materials` lists the catalog; `materials_add`, `materials_edit` (a texture \

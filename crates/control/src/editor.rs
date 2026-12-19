@@ -9,7 +9,7 @@ use skraft_tools::{Editor, Key, Modifiers, OptionValue, PilotPoint, Projection, 
 use crate::json::{self, v3};
 use crate::params::{
     CameraParams, ComponentParams, DocumentParams, GeometryParams, Input, KeyName, NoParams, PickParams, Pointer, ProjectParams,
-    ToolInputParams, ViewName,
+    ToolInputParams, ToolStateParams, ViewName,
 };
 use crate::params::{CloseParams, OpenParams, OptionInput, OptionSetting, SelectParams, SignName, SignParams};
 use crate::params::{FailuresParams, LogParams, RecordAction, RecordParams};
@@ -45,7 +45,7 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
         "context.select" => call.params().and_then(|p| select(e, &p)),
         "context.sign" => call.params().map(|p| sign(e, &p)),
         "tool.list" => call.params::<NoParams>().map(|_| tool_list()),
-        "tool.state" => call.params::<NoParams>().map(|_| tool_state(e)),
+        "tool.state" => call.params::<ToolStateParams>().map(|p| tool_state(e, p.preview)),
         "tool.input" => call.params().and_then(|p| match ToolInputRun::new(p).step(e) {
             Step::Done(outcome) => outcome,
             // The kernel runs inline in a session without a window: nothing left to wait for.
@@ -634,7 +634,7 @@ fn tool_list() -> Answer {
     Answer::Json(json!({ "tools": tools }))
 }
 
-fn tool_state(e: &Editor) -> Answer {
+fn tool_state(e: &Editor, with_preview: bool) -> Answer {
     let preview = e.preview();
     let options: Vec<Value> = e
         .tool_options()
@@ -666,7 +666,7 @@ fn tool_state(e: &Editor) -> Answer {
         "awaits_validation": e.tool_awaits_validation(),
         "selection": json::ids(e.selection()),
         "inference": preview.inference.as_ref().map(json::inference),
-        "preview": json::preview(&preview),
+        "preview": with_preview.then(|| json::preview(&preview)),
     }))
 }
 
@@ -852,7 +852,7 @@ impl ToolInputRun {
     }
 
     fn answer(self, e: &Editor) -> Outcome {
-        let mut v = match tool_state(e) {
+        let mut v = match tool_state(e, false) {
             Answer::Json(v) => v,
             Answer::Png(_) => unreachable!(),
         };
@@ -1208,7 +1208,8 @@ mod tests {
         click(&mut e, DVec3::ZERO);
         let at = e.camera.project(DVec3::new(300.0, 200.0, 0.0), e.viewport_size()).unwrap();
         e.input(ToolInput::Hover { px: at });
-        let s = json_of(&mut e, "tool.state", Value::Null);
+        assert!(json_of(&mut e, "tool.state", Value::Null)["preview"].is_null(), "not asked for");
+        let s = json_of(&mut e, "tool.state", json!({ "preview": true }));
         assert_eq!(s["tool"], "cuboid", "{s}");
         assert!(s["vcb"].is_object(), "{s}");
         // The rectangle being drawn, its sides written.
