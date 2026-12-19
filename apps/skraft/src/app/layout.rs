@@ -321,35 +321,14 @@ impl SkraftApp {
                 // title's.
                 let band = card_title(ui, rect, head_rect, &panel_title(id), folded, !tabbed, |_| {});
                 let stroke = ui.visuals().window_stroke;
-                let color = ui.visuals().strong_text_color();
                 if let Some(full) = edges.sheet {
                     event = sheet_header(ui, &head, head_rect, full);
                 } else {
-                    // The fold chevron at the right end: down when open, right when folded.
-                    let angle = if folded { -std::f32::consts::FRAC_PI_2 } else { 0.0 };
-                    crate::kit::icons::chevron(ui, egui::pos2(head_rect.right() - 8.0, head_rect.center().y), 14.0, color, angle);
-                }
-                if edges.sheet.is_none() {
-                    if head.dragged() {
-                        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
-                    } else if head.hovered() {
-                        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+                    let fold;
+                    (fold, event) = side_header(ui, &head, head_rect, folded, id, rect);
+                    if fold && let Some(c) = self.prefs.layout_mut(workspace).card_mut(id) {
+                        c.folded = !c.folded;
                     }
-                }
-                if edges.sheet.is_none()
-                    && head.clicked()
-                    && let Some(c) = self.prefs.layout_mut(workspace).card_mut(id)
-                {
-                    c.folded = !c.folded;
-                }
-                if edges.sheet.is_none()
-                    && head.drag_started()
-                    && let Some(p) = head.interact_pointer_pos()
-                {
-                    event = Some(CardEvent::Grabbed(PanelDrag { id, offset: p - rect.min, size: rect.size() }));
-                }
-                if edges.sheet.is_none() && head.drag_stopped() {
-                    event = Some(CardEvent::Dropped);
                 }
                 if folded {
                     return;
@@ -1009,13 +988,41 @@ pub(super) enum CardEvent {
     Let,
 }
 
+/// The header of a docked or floating card, its response `head`: its fold chevron (down when
+/// open, right when `folded`); grabbed by a drag ([`CardEvent::Grabbed`]: the card `id` in
+/// `rect`), then [`CardEvent::Dropped`]. True when clicked: it folds or unfolds.
+fn side_header(
+    ui: &egui::Ui,
+    head: &egui::Response,
+    head_rect: egui::Rect,
+    folded: bool,
+    id: PanelId,
+    rect: egui::Rect,
+) -> (bool, Option<CardEvent>) {
+    let angle = if folded { -std::f32::consts::FRAC_PI_2 } else { 0.0 };
+    crate::kit::widgets::card_chevron(ui, head_rect, angle);
+    if head.dragged() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grabbing);
+    } else if head.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::Grab);
+    }
+    let mut event = None;
+    if head.drag_started()
+        && let Some(p) = head.interact_pointer_pos()
+    {
+        event = Some(CardEvent::Grabbed(PanelDrag { id, offset: p - rect.min, size: rect.size() }));
+    }
+    if head.drag_stopped() {
+        event = Some(CardEvent::Dropped);
+    }
+    (head.clicked(), event)
+}
+
 /// The header of a card risen from the bottom in the compact arrangement (docs/ui/touch.md), its
 /// response `head`: its chevron up while it is not at its full height, down when it is; tapped,
 /// [`CardEvent::Tapped`]; dragged, [`CardEvent::Pulled`] then [`CardEvent::Let`].
 pub(super) fn sheet_header(ui: &egui::Ui, head: &egui::Response, head_rect: egui::Rect, full: bool) -> Option<CardEvent> {
-    let angle = if full { 0.0 } else { std::f32::consts::PI };
-    let color = ui.visuals().strong_text_color();
-    crate::kit::icons::chevron(ui, egui::pos2(head_rect.right() - 8.0, head_rect.center().y), 14.0, color, angle);
+    crate::kit::widgets::card_chevron(ui, head_rect, if full { 0.0 } else { std::f32::consts::PI });
     if head.clicked() {
         Some(CardEvent::Tapped)
     } else if head.dragged() {

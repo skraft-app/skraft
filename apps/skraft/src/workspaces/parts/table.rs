@@ -17,7 +17,7 @@ use skraft_model::{EntityPath, FastMap, FastSet, Fit, Operation, Spec, StdDim, T
 use skraft_tools::Editor;
 
 use crate::commands::Action;
-use crate::kit::style::Tip;
+use crate::kit::style::{Tip, bold};
 
 use skraft_model::cutlist::{
     Category, Group, GroupKey, GroupKind, PartKey, PartsSort, Row, RowKey, Total, dim_key, groups, rows, tolerance,
@@ -1048,7 +1048,7 @@ fn summary(
     let dimmed = own.contains(&key);
     let heading = |ui: &mut egui::Ui| {
         eye(ui, key, &mut own, "parts_list_summary_hide".to_owned(), None);
-        ui.label(bold(ui, &t!("parts_list.summary")));
+        ui.label(bold(ui, t!("parts_list.summary")));
     };
     let (kinds, extra) = summary_columns(editor, groups, units);
     let cx = SummaryCx {
@@ -1291,7 +1291,7 @@ fn summary_title(
                 ui.allocate_ui(vec2(width, ui.available_height()), |ui| ui.add(egui::Label::new(job).selectable(false).truncate())).inner;
             crate::kit::handles::publish(|| format!("parts_list_summary:{k}"), r.rect);
             if off {
-                warning(ui, t!("parts_list.group.off_tip"));
+                crate::kit::widgets::warning_mark(ui, t!("parts_list.group.off_tip"));
             }
         });
     });
@@ -1319,12 +1319,6 @@ fn centre(ui: &mut egui::Ui, text: &str) {
     let font = egui::TextStyle::Body.resolve(ui.style());
     let width = ui.painter().layout_no_wrap(text.to_owned(), font, egui::Color32::WHITE).size().x;
     ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
-}
-
-/// `text` in the bold of the titles (the kit's semibold, at the body's size).
-fn bold(ui: &egui::Ui, text: &str) -> egui::RichText {
-    let size = egui::TextStyle::Body.resolve(ui.style()).size;
-    egui::RichText::new(text).font(crate::kit::style::semibold(size))
 }
 
 /// A group's title (« CP Bouleau / 25 »), in a summary row and its block's title: the material
@@ -1400,13 +1394,6 @@ fn mirrored(ui: &mut egui::Ui) {
     if let Some(icon) = crate::kit::icons::option("mirror") {
         crate::kit::widgets::info_mark(ui, icon, t!("parts_list.mirrored_tip"));
     }
-}
-
-/// The warning mark, `tip` under the pointer.
-fn warning(ui: &mut egui::Ui, tip: String) {
-    let (rect, mark) = ui.allocate_exact_size(vec2(14.0, 14.0), Sense::hover());
-    egui::Image::new(crate::kit::icons::WARNING).tint(ui.visuals().warn_fg_color).paint_at(ui, rect);
-    mark.on_hover_text(tip);
 }
 
 /// A block's title: its eye first, its swatch, its material and its dimension in bold
@@ -1761,7 +1748,7 @@ fn name_cell(
             mirrored(ui);
         }
         if r.suspect {
-            warning(ui, t!("parts_list.suspect_tip"));
+            crate::kit::widgets::warning_mark(ui, t!("parts_list.suspect_tip"));
         }
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             ui.add(egui::Label::new(&r.name).selectable(false).truncate());

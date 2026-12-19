@@ -151,6 +151,9 @@ icon!(EXISTING, "existing");
 icon!(HELP, "help");
 icon!(PRESETS, "presets");
 
+/// A small [`chevron`]'s side: a bar's ▾, a ribbon group's menu.
+pub const SMALL_CHEVRON: f32 = 12.0;
+
 /// The chevron (pointing down, turned by `angle` clockwise) `side` wide centered on `at`: the
 /// one fold and drop-down mark of the app (panels' title bars, navigator rows, menus, combo boxes).
 pub fn chevron(ui: &egui::Ui, at: egui::Pos2, side: f32, ink: egui::Color32, angle: f32) {

@@ -381,7 +381,7 @@ fn workspace_cell(ui: &mut egui::Ui, v: &View, rect: Rect, inset: egui::Margin, 
     }
     // As a group label's chevron: weak, the text's colour when hovered.
     let chevron_ink = if hovered { ink } else { ui.visuals().weak_text_color() };
-    chevron(ui, pos2(full.center().x, line + GROUP_LABEL_HEIGHT / 2.0), chevron_ink);
+    icons::chevron(ui, pos2(full.center().x, line + GROUP_LABEL_HEIGHT / 2.0), icons::SMALL_CHEVRON, chevron_ink, 0.0);
     let response = response.tip(t!("ribbon.workspace.tip"));
     Popup::menu(&response).style(crate::kit::style::menu).show(|ui| {
         ui.set_min_width(WORKSPACE_MENU_MIN_WIDTH);
@@ -664,7 +664,7 @@ fn command_button(
     crate::kit::handles::publish_enabled(|| format!("ribbon:{id}"), rect, c.enabled);
     let visuals = ui.style().interact_selectable(&response, selected);
     if selected || (c.enabled && response.hovered()) {
-        ui.painter().rect(rect, visuals.corner_radius, visuals.weak_bg_fill, visuals.bg_stroke, StrokeKind::Inside);
+        crate::kit::widgets::bar_frame(ui, rect, &visuals);
     } else if c.waiting {
         // Waiting under the active tool, which hands back to it: its frame alone, lighter.
         let waiting = ui.style().interact_selectable(&response, true);
@@ -697,16 +697,15 @@ fn command_button(
 fn collapsed_button(ui: &mut egui::Ui, l: &Laid, rect: Rect, labels: bool) -> egui::Response {
     let response = ui.interact(rect, egui::Id::unique(("ribbon_collapsed", &l.key)), Sense::click());
     crate::kit::handles::publish(|| format!("ribbon_group:{}", l.key), rect);
-    let visuals = ui.style().interact(&response);
     if response.hovered() {
-        ui.painter().rect(rect, visuals.corner_radius, visuals.weak_bg_fill, visuals.bg_stroke, StrokeKind::Inside);
+        crate::kit::widgets::bar_frame(ui, rect, ui.style().interact(&response));
     }
     let ink = ui.visuals().text_color();
     let center = if labels { pos2(rect.center().x, rect.top() + 4.0 + ICON / 2.0) } else { rect.center() };
     if let Some(icon) = l.group.commands.first().and_then(|id| icons::command(id)) {
         egui::Image::new(icon).tint(ink).paint_at(ui, Rect::from_center_size(center, vec2(ICON, ICON)));
     }
-    chevron(ui, pos2(rect.right() - 7.0, center.y + ICON / 2.0 - 2.0), ink);
+    icons::chevron(ui, pos2(rect.right() - 7.0, center.y + ICON / 2.0 - 2.0), icons::SMALL_CHEVRON, ink, 0.0);
     response.tip((l.group.label)())
 }
 
@@ -731,7 +730,7 @@ fn group_label(ui: &mut egui::Ui, l: &Laid, rect: Rect, lit: bool) -> egui::Resp
     let galley = ui.painter().layout_no_wrap((l.group.label)(), label_font(), ink);
     let at = pos2(rect.center().x - (galley.size().x + CHEVRON_AFTER) / 2.0, rect.center().y - galley.size().y / 2.0);
     ui.painter().galley(at, galley.clone(), ink);
-    chevron(ui, pos2(at.x + galley.size().x + CHEVRON_AFTER - 6.0, rect.center().y), ink);
+    icons::chevron(ui, pos2(at.x + galley.size().x + CHEVRON_AFTER - 6.0, rect.center().y), icons::SMALL_CHEVRON, ink, 0.0);
     response
 }
 
@@ -774,11 +773,6 @@ fn text_lines(ui: &egui::Ui, text: &str, top_center: egui::Pos2, width: f32, row
 /// The room a menu's chevron takes after its label (the gap, then the chevron 12 wide, its
 /// stroke's 6 in the middle), the pair centred.
 const CHEVRON_AFTER: f32 = 15.0;
-
-/// The chevron of a menu, centered on `at`.
-pub(crate) fn chevron(ui: &egui::Ui, at: egui::Pos2, ink: Color32) {
-    crate::kit::icons::chevron(ui, at, 12.0, ink, 0.0);
-}
 
 #[cfg(test)]
 mod tests {

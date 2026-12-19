@@ -108,6 +108,12 @@ const NOT_IN_GALLERY: &[&str] = &[
     "paint_drag_ghost",
     // A `band_block`'s band, down a row of its own: shown by the parts list's summary.
     "row_band",
+    // The frame of `IconButton`'s `Look::Bar`, shown by it.
+    "bar_frame",
+    // A side card's chevron, part of its title bar: shown by the app's cards.
+    "card_chevron",
+    // A `fold_chevron`'s room without it.
+    "fold_room",
 ];
 
 /// The names `kit/widgets.rs` gives: its re-exports and its own public items.

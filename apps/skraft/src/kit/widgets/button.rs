@@ -12,6 +12,19 @@ pub fn veil(ui: &egui::Ui, resp: &egui::Response) -> Option<egui::Color32> {
     veil_of(ui.visuals().text_color(), resp)
 }
 
+/// A frameless area of a bar laid out by hand, `size` (the title bar's mark and name, its
+/// search): a [`veil`] when hovered or pressed if `sense` clicks, painted under what is drawn in
+/// it after.
+pub(crate) fn veiled_area(ui: &mut egui::Ui, size: egui::Vec2, sense: egui::Sense) -> egui::Response {
+    let (rect, r) = ui.allocate_exact_size(size, sense);
+    if sense.senses_click()
+        && let Some(fill) = veil(ui, &r)
+    {
+        ui.painter().rect_filled(rect, VEIL_RADIUS, fill);
+    }
+    r
+}
+
 /// A [`veil`] of `ink`.
 fn veil_of(ink: egui::Color32, resp: &egui::Response) -> Option<egui::Color32> {
     let alpha = if resp.is_pointer_button_down_on() {
@@ -290,6 +303,43 @@ impl TextButton {
     }
 }
 
+/// A [`TextButton`] in colours of its own, of a stable size, laid out by hand (a toast's
+/// actions): on the window's plain fill, framed by `border`, its label in `ink`; under the
+/// pointer, the fill tinted towards the border and the pointing hand. Drawn by the kit: egui's
+/// button restyles a hovered button (margins, stroke, swelling), and what holds it moved with it.
+pub(crate) struct TintedButton {
+    label: std::sync::Arc<egui::Galley>,
+    ink: egui::Color32,
+    border: egui::Color32,
+    radius: u8,
+}
+
+impl TintedButton {
+    pub(crate) fn new(ui: &egui::Ui, label: String, ink: egui::Color32, border: egui::Color32, radius: u8) -> Self {
+        let label = ui.painter().layout_no_wrap(label, egui::TextStyle::Button.resolve(ui.style()), ink);
+        TintedButton { label, ink, border, radius }
+    }
+
+    /// Its size: its label and egui's button margins, at least a widget's height.
+    pub(crate) fn size(&self, ui: &egui::Ui) -> egui::Vec2 {
+        (self.label.size() + 2.0 * ui.spacing().button_padding).max(egui::vec2(0.0, ui.spacing().interact_size.y))
+    }
+
+    /// At `rect` (its [`size`](Self::size)), under the key `id`.
+    pub(crate) fn show_at(self, ui: &mut egui::Ui, rect: egui::Rect, id: egui::Id) -> egui::Response {
+        let r = ui.interact(rect, id, egui::Sense::click());
+        let plain = ui.visuals().window_fill;
+        let fill = if r.hovered() { plain.lerp_to_gamma(self.border, 0.15) } else { plain };
+        let p = ui.painter();
+        p.rect(rect, self.radius, fill, egui::Stroke::new(1.0, self.border), egui::StrokeKind::Inside);
+        p.galley(rect.center() - self.label.size() / 2.0, self.label, self.ink);
+        if r.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        r
+    }
+}
+
 /// What a bar's menu button shows: its label, with side margins of its own, or an image.
 pub(crate) enum MenuFace {
     Text { label: String, padding: f32 },
@@ -348,6 +398,8 @@ pub(crate) enum Look {
 pub(crate) struct IconButton {
     icon: egui::ImageSource<'static>,
     side: f32,
+    /// Not square: a [`Look::Bar`]'s ▾.
+    size: Option<egui::Vec2>,
     glyph: f32,
     look: Look,
     ink: Option<egui::Color32>,
@@ -362,7 +414,14 @@ pub(crate) struct IconButton {
 impl IconButton {
     pub(crate) fn new(icon: egui::ImageSource<'static>, side: f32, glyph: f32) -> Self {
         let (ink, natural, lit, enabled, inert, tab) = (None, false, false, true, false, true);
-        IconButton { icon, side, glyph, look: Look::Plain, ink, natural, lit, enabled, inert, tab }
+        IconButton { icon, side, size: None, glyph, look: Look::Plain, ink, natural, lit, enabled, inert, tab }
+    }
+
+    /// `size` rather than a square: a floating bar's ▾, narrower than its buttons (the
+    /// [`icons::CHEVRON_DOWN`] [`icons::SMALL_CHEVRON`] wide). A [`Look::Bar`] only.
+    pub(crate) fn size(mut self, size: egui::Vec2) -> Self {
+        self.size = Some(size);
+        self
     }
 
     /// Tab passes it by, going from a field to the next (a form's list's « − » and « + »,
@@ -515,12 +574,13 @@ impl IconButton {
     }
 
     fn bar(self, ui: &mut egui::Ui) -> egui::Response {
-        let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), egui::Sense::click_and_drag());
+        let size = self.size.unwrap_or(egui::Vec2::splat(self.side));
+        let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click_and_drag());
         let visuals = ui.style().interact(&response);
         if self.lit {
             ui.painter().rect_filled(rect, visuals.corner_radius, ui.visuals().selection.bg_fill);
         } else if self.enabled && response.hovered() {
-            ui.painter().rect(rect, visuals.corner_radius, visuals.weak_bg_fill, visuals.bg_stroke, egui::StrokeKind::Inside);
+            bar_frame(ui, rect, visuals);
         }
         let mut ink = self.ink.unwrap_or_else(|| if self.lit { ui.visuals().selection.stroke.color } else { ui.visuals().text_color() });
         if !self.enabled {
@@ -529,6 +589,12 @@ impl IconButton {
         egui::Image::new(self.icon).tint(ink).paint_at(ui, egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(self.glyph)));
         response
     }
+}
+
+/// A bar's button's frame in `rect`, in its state's `visuals` (hovered, or chosen): a
+/// [`Look::Bar`]'s, the ribbon's buttons laid out by hand.
+pub(crate) fn bar_frame(ui: &egui::Ui, rect: egui::Rect, visuals: &egui::style::WidgetVisuals) {
+    ui.painter().rect(rect, visuals.corner_radius, visuals.weak_bg_fill, visuals.bg_stroke, egui::StrokeKind::Inside);
 }
 
 /// The height of the option bar's buttons; an icon's button is a square of it.

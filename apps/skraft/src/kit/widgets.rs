@@ -26,10 +26,10 @@ mod tree;
 pub(crate) use attributes::{AttrEvent, AttrRow, AttrTexts, StdKey, std_attributes};
 pub(crate) use block::{BlockLook, band_block, row_band};
 pub(crate) use button::{
-    Confirm, IconButton, LabelButton, Look, MenuFace, OPTION_HEIGHT, TextButton, VEIL_RADIUS, bar_menu, confirm_buttons, menu_open,
-    option_button, veil, warning_flag,
+    Confirm, IconButton, LabelButton, Look, MenuFace, OPTION_HEIGHT, TextButton, TintedButton, VEIL_RADIUS, bar_frame, bar_menu,
+    confirm_buttons, menu_open, option_button, veil, veiled_area, warning_flag,
 };
-pub(crate) use card::{Face, HEAD_PAD, card_slide, card_slides, card_title};
+pub(crate) use card::{Face, HEAD_PAD, card_chevron, card_slide, card_slides, card_title};
 pub(crate) use choice::{ChoiceList, Choices, choice_field, choice_item};
 pub(crate) use field::{
     Field, FieldLook, cut_label, field_stroke, focus_ring, framed_field, live_area, live_field, live_link, rename_field,
@@ -51,8 +51,8 @@ pub(crate) use sort::{SortEvent, SortRow, SortTexts, sort_list};
 pub(crate) use tabs::{Corners, TAB_ROW_HEIGHT, TabStrip, TabsAlign, TabsGround, open_tab};
 pub(crate) use tile::{count_badge, pill, tile_outline};
 pub(crate) use tree::{
-    Fold, RENAMING, Tick, TreeLine, band_color, drop_mark, hidden_color, paint_drag_ghost, path_rail, set_drag_ghost, start_rename, tick,
-    tree_line, tree_row,
+    Fold, RENAMING, Tick, TreeLine, band_color, drop_mark, fold_chevron, fold_room, hidden_color, paint_drag_ghost, path_rail,
+    set_drag_ghost, start_rename, tick, tree_line, tree_row,
 };
 
 /// How [`keycaps`] draws its keys.
@@ -160,8 +160,21 @@ pub fn info_ink(ui: &egui::Ui) -> egui::Color32 {
 /// A mark that only tells, `icon` in the [`info_ink`], its tip `tip` under the pointer: what a
 /// row is (mirrored, made by a generator, shaping others, bought), never clicked.
 pub fn info_mark(ui: &mut egui::Ui, icon: egui::ImageSource<'static>, tip: String) -> egui::Response {
+    let ink = info_ink(ui);
+    mark(ui, icon, ink, tip)
+}
+
+/// An [`info_mark`]'s warning: the ⚠ in the warning's colour (not an error's, as [`warning`]),
+/// its tip `tip` under the pointer: a row to check (the parts list's axes, a block off standard).
+pub fn warning_mark(ui: &mut egui::Ui, tip: String) -> egui::Response {
+    let ink = ui.visuals().warn_fg_color;
+    mark(ui, icons::WARNING, ink, tip)
+}
+
+/// A row's mark, 14 points square, `icon` in `ink`, its tip `tip`.
+fn mark(ui: &mut egui::Ui, icon: egui::ImageSource<'static>, ink: egui::Color32, tip: String) -> egui::Response {
     let (rect, mark) = ui.allocate_exact_size(egui::vec2(14.0, 14.0), egui::Sense::hover());
-    egui::Image::new(icon).tint(info_ink(ui)).paint_at(ui, rect);
+    egui::Image::new(icon).tint(ink).paint_at(ui, rect);
     crate::kit::style::Tip::tip(mark, tip)
 }
 

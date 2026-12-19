@@ -10,8 +10,8 @@
 use std::collections::BTreeMap;
 
 use skraft_i18n::{ellipsis, t};
-use skraft_model::{EntityPath, Id, Operation, Scope, Sign};
-use skraft_tools::OptionValue;
+use skraft_model::{Boolean, EntityPath, Id, Operation, Scope, Sign};
+use skraft_tools::{OptionValue, ToolKind};
 
 /// A command's menu: File is shown (the title bar's and the macOS menu bar's); the others
 /// group the commands (shortcut preferences, debug).
@@ -184,35 +184,35 @@ pub const COMMANDS: &[Command] = &[
     g("workspace.modelling", || t!("ribbon.workspace.modelling"), M::View, None),
     c("workspace.parts", || t!("ribbon.workspace.parts"), M::View, None),
     c("workspace.drawing", || t!("ribbon.workspace.drawing"), M::View, None),
-    c("tool.select", || t!("tool.select.name"), M::Tools, Some("Space")),
-    c("tool.erase", || t!("tool.erase.name"), M::Tools, Some("E")),
-    c("tool.cuboid", || t!("tool.cuboid.name"), M::Tools, Some("R")),
-    c("tool.cylinder", || t!("tool.cylinder.name"), M::Tools, Some("C")),
-    c("tool.regular_prism", || t!("tool.regular_prism.name"), M::Tools, None),
-    c("tool.prism", || t!("tool.prism.name"), M::Tools, Some("P")),
-    c("tool.turn", || t!("tool.turn.name"), M::Tools, Some("L")),
-    c("tool.move", || t!("tool.move.name"), M::Tools, Some("M")),
-    c("tool.rotate", || t!("tool.rotate.name"), M::Tools, Some("Q")),
-    c("tool.flip", || t!("tool.flip.name"), M::Tools, None),
-    c("tool.copy_line", || t!("tool.copy_line.name"), M::Tools, None),
-    c("tool.copy_grid", || t!("tool.copy_grid.name"), M::Tools, None),
-    c("tool.distribute", || t!("tool.distribute.name"), M::Tools, None),
-    g("tool.paint", || t!("tool.paint.name"), M::Tools, Some("B")),
-    c("tool.sample", || t!("tool.sample.name"), M::Tools, None),
-    c("tool.section", || t!("tool.section.name"), M::Tools, None),
-    c("tool.measure", || t!("tool.measure.name"), M::Tools, Some("T")),
-    c("tool.capture", || t!("tool.capture.name"), M::Tools, None),
-    c("tool.union", || t!("tool.boolean.union.name"), M::Solids, None),
-    c("tool.difference", || t!("tool.boolean.difference.name"), M::Solids, None),
-    c("tool.intersection", || t!("tool.boolean.intersection.name"), M::Solids, None),
-    c("tool.stretch", || t!("tool.stretch.name"), M::Solids, Some("S")),
-    c("tool.reorient", || t!("tool.reorient.name"), M::Solids, None),
-    c("tool.slice", || t!("tool.slice.name"), M::Solids, None),
-    c("tool.trim", || t!("tool.trim.name"), M::Solids, None),
-    c("tool.paneling", || t!("tool.paneling.name"), M::Solids, None),
-    c("tool.round", || t!("tool.round.name"), M::Solids, None),
-    c("tool.chamfer", || t!("tool.chamfer.name"), M::Solids, None),
-    c("tool.taper", || t!("tool.taper.name"), M::Solids, None),
+    c("tool.select", || ToolKind::Select.label(), M::Tools, Some("Space")),
+    c("tool.erase", || ToolKind::Erase.label(), M::Tools, Some("E")),
+    c("tool.cuboid", || ToolKind::Cuboid.label(), M::Tools, Some("R")),
+    c("tool.cylinder", || ToolKind::Cylinder.label(), M::Tools, Some("C")),
+    c("tool.regular_prism", || ToolKind::RegularPrism.label(), M::Tools, None),
+    c("tool.prism", || ToolKind::Prism.label(), M::Tools, Some("P")),
+    c("tool.turn", || ToolKind::Turn.label(), M::Tools, Some("L")),
+    c("tool.move", || ToolKind::Move.label(), M::Tools, Some("M")),
+    c("tool.rotate", || ToolKind::Rotate.label(), M::Tools, Some("Q")),
+    c("tool.flip", || ToolKind::Flip.label(), M::Tools, None),
+    c("tool.copy_line", || ToolKind::CopyLine.label(), M::Tools, None),
+    c("tool.copy_grid", || ToolKind::CopyGrid.label(), M::Tools, None),
+    c("tool.distribute", || ToolKind::Distribute.label(), M::Tools, None),
+    g("tool.paint", || ToolKind::Paint.label(), M::Tools, Some("B")),
+    c("tool.sample", || ToolKind::Sample.label(), M::Tools, None),
+    c("tool.section", || ToolKind::Section.label(), M::Tools, None),
+    c("tool.measure", || ToolKind::Measure.label(), M::Tools, Some("T")),
+    c("tool.capture", || ToolKind::Capture.label(), M::Tools, None),
+    c("tool.union", || ToolKind::Boolean(Boolean::Union).label(), M::Solids, None),
+    c("tool.difference", || ToolKind::Boolean(Boolean::Difference).label(), M::Solids, None),
+    c("tool.intersection", || ToolKind::Boolean(Boolean::Intersection).label(), M::Solids, None),
+    c("tool.stretch", || ToolKind::Stretch.label(), M::Solids, Some("S")),
+    c("tool.reorient", || ToolKind::Reorient.label(), M::Solids, None),
+    c("tool.slice", || ToolKind::Slice.label(), M::Solids, None),
+    c("tool.trim", || ToolKind::Trim.label(), M::Solids, None),
+    c("tool.paneling", || ToolKind::Paneling.label(), M::Solids, None),
+    c("tool.round", || ToolKind::Round.label(), M::Solids, None),
+    c("tool.chamfer", || ToolKind::Chamfer.label(), M::Solids, None),
+    c("tool.taper", || ToolKind::Taper.label(), M::Solids, None),
     c("debug.crash_kernel", || t!("menu.debug.crash_kernel"), M::Debug, None),
     // The interface's thread panics: the app's death, as its users see it (crash box, or the
     // web page's overlay).
@@ -308,12 +308,14 @@ impl Shortcut {
             egui::Key::ArrowDown => "↓".to_owned(),
             k => k.symbol_or_name().to_owned(),
         };
-        let modifiers = if mac {
-            [(self.alt, "⌥".to_owned()), (self.shift, "⇧".to_owned()), (self.command, "⌘".to_owned())]
-        } else {
-            [(self.command, t!("key.ctrl")), (self.alt, t!("key.alt")), (self.shift, t!("key.shift"))]
-        };
-        let mut keys: Vec<String> = modifiers.into_iter().filter_map(|(on, k)| on.then_some(k)).collect();
+        use crate::kit::keys::Modifier;
+        // egui's command: ⌘ on macOS, Ctrl elsewhere.
+        let mut keys = crate::kit::keys::modifier_names(mac, |m| match m {
+            Modifier::Ctrl => !mac && self.command,
+            Modifier::Alt => self.alt,
+            Modifier::Shift => self.shift,
+            Modifier::Cmd => self.command,
+        });
         keys.push(key);
         keys
     }

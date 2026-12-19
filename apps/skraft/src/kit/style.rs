@@ -131,9 +131,7 @@ pub fn app_window<'a>(
 ) -> egui::Window<'a> {
     // Opening: not shown at the pass before this one, or closed at it.
     let pass = ctx.cumulative_pass_nr();
-    let shown = shown_at_pass(id);
-    let opening = ctx.data(|d| d.get_temp::<u64>(shown)).is_none_or(|last| last + 1 != pass);
-    ctx.data_mut(|d| d.insert_temp(shown, pass));
+    let opening = shown_again(ctx, id);
     // Esc closed it at this pass: as its ✕ would.
     if ctx.data_mut(|d| d.remove_temp::<bool>(escaped(id))).is_some() {
         *open = false;
@@ -236,6 +234,16 @@ pub fn app_window_escape(ctx: &egui::Context) -> bool {
 /// Where [`app_window`] keeps the last pass it showed the window `id` at.
 fn shown_at_pass(id: egui::Id) -> egui::Id {
     id.with("shown_at_pass")
+}
+
+/// Is what `id` names shown again: not shown at the pass before this one (a window opened, a
+/// tab picked again)? Each call marks it shown at this pass.
+pub fn shown_again(ctx: &egui::Context, id: egui::Id) -> bool {
+    let pass = ctx.cumulative_pass_nr();
+    let shown = shown_at_pass(id);
+    let again = ctx.data(|d| d.get_temp::<u64>(shown)).is_none_or(|last| last + 1 != pass);
+    ctx.data_mut(|d| d.insert_temp(shown, pass));
+    again
 }
 
 /// A modal box's area, and how high the box may be there: a `form`'s top at a fixed height
@@ -349,6 +357,12 @@ pub fn fill_alpha(ui: &egui::Ui) -> f32 {
 /// Plex Sans semibold at `size`: text painted bold (a heading's family).
 pub fn semibold(size: f32) -> egui::FontId {
     egui::FontId::new(size, egui::FontFamily::Name(SEMIBOLD.into()))
+}
+
+/// `text` in the bold of the titles: the [`semibold`] at the body's size.
+pub fn bold(ui: &egui::Ui, text: impl Into<String>) -> egui::RichText {
+    let size = egui::TextStyle::Body.resolve(ui.style()).size;
+    egui::RichText::new(text).font(semibold(size))
 }
 
 /// A window's title bar frame: the window's, filled with the title bar's ground whether the

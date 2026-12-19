@@ -279,7 +279,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   but its tip still shown (a linked body's sign, which says why), `Framed` egui's frame (the entity info's; lit, a segment chosen's frame and its icon in the accent: the navigator's by name), `Veil` a veil of its ink when
   hovered or pressed (the title bar, the tabs; `show_at` for a strip laid out by hand), `Bar` the
   floating bars' (the view bar, the quick tools): it senses drags even when it cannot run, so it
-  is dimmed rather than disabled. `untabbed`: Tab passes it by (a list's « − » and « + », a
+  is dimmed rather than disabled; `size` makes it other than square (their ▾, the small
+  chevron, `icons::SMALL_CHEVRON`); its frame (`bar_frame`) is also the ribbon's buttons'. `untabbed`: Tab passes it by (a list's « − » and « + », a
   picture's badges). `natural` keeps an icon's own colours (the app's mark in the
   compact title bar); `inert`, a `Plain` one only tells, neither clicked, veiled nor dimmed (a
   size list's « ? »). `Mini { hot }`, a table row's mini-tool, OpenCutList's: no frame, its icon
@@ -294,6 +295,10 @@ In `apps/skraft/src/kit/widgets.rs`:
   height and side margins its own, the same in a card and in a modal box. Its label painted by
   the kit, 1 pt above egui's place (`TEXT_RISE`: egui's sets the letters low, under the
   button's middle and its icon's), in its state's ink (on a band, the band's buttons').
+  **`TintedButton`**, the same in colours of its own, of a stable size, laid out by hand (a
+  toast's actions): the window's plain fill framed by a border, its label in an ink, the fill
+  tinted towards the border when hovered (egui's button swells when hovered: what holds it
+  would move).
 - **`notice`**: a box's body saying its action is limited to some of what it could act on
   (OpenCutList's info alert: « Ce calepinage se limite aux 2 pièces cochées. »), across the
   body, its text centred and wrapped, on the selection's ground in its colour as the rows checked,
@@ -302,6 +307,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   (OpenCutList's « Épaisseur non standard | + »): the warning's icon and text in the warning's
   colour on a faint ground of it, a mini button high, then, after a thin line, the action's
   icon, a veil of that colour when hovered; without an action, the warning alone.
+- **`veiled_area`**, a frameless area of a bar laid out by hand (the title bar's mark and
+  name, its search): a veil when hovered or pressed, under what is drawn in it.
 - **`bar_menu`**, a bar's menu button (the title bar's « Fichier », its remote control mark):
   frameless, lit while its menu is open (`menu_open`), its menu in the app's style.
 - **`pin_menu`**, the menus choosing what a bar shows (the ribbon's groups, the ▾ of the view
@@ -376,7 +383,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   their labels raised as a `TextButton`'s.
 - **A card's title bar** (`card.rs`): **`card_title`**, the band of a side panel's or the parts
   list's header, the title semibold at its left, cut with « … » before the tools laid from its
-  right end (framed buttons on a band's ground, as a block's title's). **`card_slides`**, a
+  right end (framed buttons on a band's ground, as a block's title's); **`card_chevron`**, the
+  chevron at its right end (a side card's fold, a risen card's height). **`card_slides`**, a
   card's content as a stack of faces, each sliding in from the right over the one under it, its
   title bar included (decision 0068); it gives the deepest level still drawn, its caller keeping
   what a level shows until it has slid out. **`card_slide`**, one face over the card's own
@@ -386,7 +394,9 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   back for the areas within the body (a block scrolled sideways keeps its bar in it).
 - **A tile of pictures** (`tile.rs`): **`tile_outline`**, a tile's outline (the selection's
   colour, 2 pt, when chosen; egui's hovered stroke), **`count_badge`**, « ×n » on its corner: the
-  catalog cards' tiles and the cutting diagram's thumbnails. **`pill`**, a small text on a
+  catalog cards' tiles and the cutting diagram's thumbnails (not the start page's recent files:
+  cards that open a file rather than tiles chosen, ringed in the accent outside when hovered,
+  [Start page](file-tabs.md#start-page)). **`pill`**, a small text on a
   rounded fill of its own, in a row, another fill when hovered if it is clicked: the title
   bar's badges (a newer version, a dev build's worktree).
 - **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
@@ -434,8 +444,10 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   Esc stay the box's.
 - **`tree_row`** and the drag ghost, the rows of the navigators and the lists; **`tree_line`**,
   a tree's line in its row (indents, fold, icon, what its right end holds, its name), the
-  navigator's and the sheets' alike; **`path_rail`**, the accent bar at the card's edge beside
-  the rows of a tree's path (the navigator's active path); **`drop_mark`**, where what is
+  navigator's and the sheets' alike; **`fold_chevron`**, a row's fold (the
+  panels' chevron, turning as it opens, one indent wide; `fold_room` the same room without it)
+  for a tree keeping its folds itself, the view picker's; **`path_rail`**, the accent bar at the
+  card's edge beside the rows of a tree's path (the navigator's active path); **`drop_mark`**, where what is
   dragged over a row would go (the row framed, or a line above or under it), the navigator's and
   the sheets' alike.
 - **`tick`**, the check box: egui's, the Preferences' look, with a third state (`Covered`,
@@ -458,7 +470,9 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   **`linked_badge`**, the same chain small on the corner of a linked body's sign.
 - **`info_mark`**, a mark that only tells what a row is, in the info ink (`info_ink`,
   OpenCutList's blue info icons), its tip under the pointer: a mirrored row of the parts list,
-  a navigator row's chain, generator, bought or existing source; **`info_separator`**, the short
+  a navigator row's chain, generator, bought or existing source; **`warning_mark`**, the same
+  mark as a ⚠ in the warning's colour (a part's axes to check, a block off standard);
+  **`info_separator`**, the short
   line between a row's marks and its buttons, only when it has some.
 - **`badge`**, an icon on a disc cutting what is under it, the one badge: `linked_badge`; over a
   picture (`picture_badge`, `badge_button`: a disc of the panel's colour in a corner), a locked
@@ -471,7 +485,8 @@ Elsewhere:
   (`BAR_BUTTON`, `BAR_ICON`), the menus' style and rows (`menu`, `menu_item`,
   `menu_item_lead`: a mark before the label, a check box or a material's swatch (`menu_mark`),
   the same size on every row so the labels line up; the colour panel takes their style too), a
-  `caption` (small, dim: a box's name under it, a menu's note), the settings'
+  `caption` (small, dim: a box's name under it, a menu's note), `bold` (a text in the titles'
+  semibold at the body's size: the parts list's titles, a sheet's name), the settings'
   sections and grids, the hover texts (`Tip`); the app's windows (`app_window`: their frame, their
   width, where they open — each time centred across the screen as it is then (`WindowPlace`:
   the title bar at 15 % of its height, or the middle at its middle), never where they were
@@ -479,7 +494,8 @@ Elsewhere:
   on a phone; closed by their ✕ or by Esc, one at a time, the one in front first
   (`app_window_escape`: the top of the furniture's layer, else the last opened; called before
   the tool gets the key, which a list open, a field typed in, a shortcut being set or a modal
-  box keep); `window_body`, their content
+  box keep); `shown_again`, what was not shown at the pass before (a window opening, a drawing
+  shown again that starts over: the Navigation tab's mouse test); `window_body`, their content
   as high as its content up to 80 % of the screen, then scrolled — egui's window keeps its
   last size, 420 pt at first, and a body scrolling within it would never make it grow), a modal box's place (`modal_place`), the width of what
   floats over a narrow screen (`window_width`, `fit_width`: the toasts, the modal boxes), a

@@ -86,12 +86,12 @@ fn shown_name(meta: &Meta) -> String {
 
 /// The time since `saved` (seconds since 1970), as said in a list: « il y a 5 min ».
 fn ago(saved: u64) -> String {
-    let minutes = crate::system::autosave::now().saturating_sub(saved) / 60;
-    match minutes {
-        0 => t!("recovery.just_now"),
-        m if m < 60 => t!("recovery.minutes_ago", n = m),
-        m if m < 60 * 24 => t!("recovery.hours_ago", n = m / 60),
-        m => t!("recovery.days_ago", n = m / (60 * 24)),
+    use crate::system::dates::Span;
+    match crate::system::dates::span(crate::system::autosave::now().saturating_sub(saved)) {
+        Span::Seconds(_) => t!("recovery.just_now"),
+        Span::Minutes(n) => t!("recovery.minutes_ago", n = n),
+        Span::Hours(n) => t!("recovery.hours_ago", n = n),
+        Span::Days(n) => t!("recovery.days_ago", n = n),
     }
 }
 
@@ -173,11 +173,10 @@ impl SkraftApp {
                         ui.label(t!("recovery.closed"));
                     }
                 }
-                let size = egui::TextStyle::Body.resolve(ui.style()).size;
                 for r in docs {
                     ui.horizontal(|ui| {
                         ui.add_space(12.0);
-                        ui.label(egui::RichText::new(shown_name(&r.meta)).font(crate::kit::style::semibold(size)));
+                        ui.label(crate::kit::style::bold(ui, shown_name(&r.meta)));
                         if r.meta.saved > 0 {
                             ui.weak(ago(r.meta.saved));
                         }

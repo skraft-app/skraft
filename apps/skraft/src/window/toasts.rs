@@ -11,6 +11,7 @@
 use skraft_i18n::t;
 
 use crate::docs::DocId;
+use crate::kit::widgets::TintedButton;
 
 /// What a toast says, and its colours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -271,10 +272,9 @@ impl Toasts {
                             .into_iter()
                             .filter_map(|(button, handle)| {
                                 let (label, act) = button?;
-                                let label = ui.painter().layout_no_wrap(label.clone(), egui::TextStyle::Button.resolve(ui.style()), ink);
-                                let size =
-                                    (label.size() + 2.0 * ui.spacing().button_padding).max(egui::vec2(0.0, ui.spacing().interact_size.y));
-                                Some((label, size, act.clone(), handle))
+                                let button = TintedButton::new(ui, label.clone(), ink, border, RADIUS);
+                                let size = button.size(ui);
+                                Some((button, size, act.clone(), handle))
                             })
                             .collect();
                         let gap = 2.0 * ui.spacing().item_spacing.x;
@@ -306,22 +306,11 @@ impl Toasts {
                             ui.painter().galley(egui::pos2(left, y), d, body);
                         }
                         let mut right = row.right();
-                        for (label, size, act, handle) in buttons.into_iter().rev() {
-                            // Drawn here, not an egui button: egui's restyles a hovered button
-                            // (margins, stroke, swelling) and the toast moved with it.
+                        for (button, size, act, handle) in buttons.into_iter().rev() {
+                            // Off the wash, framed and written in the toast's colour.
                             let at = egui::Rect::from_center_size(egui::pos2(right - size.x / 2.0, row.center().y), size);
                             right -= size.x + gap;
-                            let b = ui.interact(at, egui::Id::unique(("toast.action", i, handle)), egui::Sense::click());
-                            // Off the wash: the window's plain fill, framed and written in the
-                            // toast's colour; tinted under the pointer.
-                            let plain = ui.visuals().window_fill;
-                            let fill = if b.hovered() { plain.lerp_to_gamma(border, 0.15) } else { plain };
-                            let p = ui.painter();
-                            p.rect(at, RADIUS, fill, egui::Stroke::new(1.0, border), egui::StrokeKind::Inside);
-                            p.galley(at.center() - label.size() / 2.0, label, ink);
-                            if b.hovered() {
-                                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                            }
+                            let b = button.show_at(ui, at, egui::Id::unique(("toast.action", i, handle)));
                             crate::kit::handles::publish(|| format!("toast.{i}.{handle}"), at);
                             if b.clicked() {
                                 acts.push(act);

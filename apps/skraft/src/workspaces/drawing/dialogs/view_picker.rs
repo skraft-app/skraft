@@ -225,11 +225,13 @@ impl ViewPicker {
                             let (response, (fold, ticked)) =
                                 tree_row(ui, LIST_ROW, ticks == Tick::Yes, ticks == Tick::Covered, false, |ui| {
                                     ui.add_space(row.depth as f32 * INDENT);
-                                    let (square, chevron) = ui.allocate_exact_size(egui::Vec2::splat(14.0), egui::Sense::click());
-                                    if row.folder && !searching {
-                                        let angle = if open { 0.0 } else { -std::f32::consts::FRAC_PI_2 };
-                                        crate::kit::icons::chevron(ui, square.center(), 12.0, ui.visuals().weak_text_color(), angle);
-                                    }
+                                    let fold = if row.folder && !searching {
+                                        let id = egui::Id::unique(("view_picker_fold", &key));
+                                        crate::kit::widgets::fold_chevron(ui, id, open)
+                                    } else {
+                                        crate::kit::widgets::fold_room(ui);
+                                        false
+                                    };
                                     let ticked = tick(ui, ticks).clicked();
                                     let (thumb, _) = ui.allocate_exact_size(egui::Vec2::splat(LIST_THUMB), egui::Sense::hover());
                                     if let Some(texture) = thumbnails.get(doc_id, e, row.component, px) {
@@ -241,7 +243,7 @@ impl ViewPicker {
                                     let ink = NameInk { size, ink: v.text_color(), weak: v.weak_text_color() };
                                     let name = occurrence_name::job(&row.own, &row.def, row.auto, ink);
                                     ui.add(egui::Label::new(name).selectable(false).truncate());
-                                    (row.folder && !searching && chevron.clicked(), ticked)
+                                    (fold, ticked)
                                 });
                             crate::kit::handles::publish(|| format!("view_picker.row:{}", row.path.entity.0), response.rect);
                             if fold {
