@@ -393,7 +393,9 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   back for the areas within the body (a block scrolled sideways keeps its bar in it).
 - **A tile of pictures** (`tile.rs`): **`tile_outline`**, a tile's outline (the selection's
   colour, 2 pt, when chosen; egui's hovered stroke), **`count_badge`**, « ×n » on its corner: the
-  catalog cards' tiles and the cutting diagram's thumbnails. **`pill`**, a small text on a
+  catalog cards' tiles and the cutting diagram's thumbnails (not the start page's recent files:
+  cards that open a file rather than tiles chosen, ringed in the accent outside when hovered,
+  [Start page](file-tabs.md#start-page)). **`pill`**, a small text on a
   rounded fill of its own, in a row, another fill when hovered if it is clicked: the title
   bar's badges (a newer version, a dev build's worktree).
 - **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
