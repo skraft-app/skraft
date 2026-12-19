@@ -10,7 +10,7 @@ use skraft_model::Units;
 use skraft_model::cutlist::{Group, GroupKind};
 use skraft_tools::Editor;
 
-use super::{Column, columns, summary_columns, title, title_text, total_kind, total_value};
+use super::{Column, columns, summary_cells, summary_columns, summary_sums, title, title_text, total_value};
 use crate::kit::paper::{self, Edges, Heading, Mark, Table, TableCell, Title};
 
 /// The groups `groups` (as the list shows them) on pages `page` large, as a PDF: `document`, the
@@ -69,7 +69,6 @@ fn summary_table(editor: &Editor, groups: &[Group], units: &Units) -> Table {
     let (kinds, extra) = summary_columns(editor, groups, units);
     let has_mass = groups.iter().any(|g| g.mass.is_some());
     let has_cost = groups.iter().any(|g| g.cost.is_some());
-    let money = |x: f64| skraft_i18n::number(&format!("{x:.2}"));
     let mut headers = vec![t!("parts_list.summary_column.group"), t!("parts_list.column.quantity")];
     headers.extend(kinds.iter().map(|(_, h)| h.clone()));
     headers.extend(extra.iter().cloned());
@@ -80,30 +79,16 @@ fn summary_table(editor: &Editor, groups: &[Group], units: &Units) -> Table {
             let (name, from) = title_text(&name, dim.as_deref());
             let mut first = TableCell::strong_from(name, from);
             first.chip = chip(editor, g);
-            let mut cells = vec![first, TableCell::new(g.quantity().to_string())];
-            cells.extend(kinds.iter().map(|(kind, _)| {
-                TableCell::new(g.total.filter(|t| total_kind(*t) == *kind).map_or(String::new(), |t| total_value(t, units).0))
-            }));
-            if has_mass {
-                cells.push(TableCell::new(g.mass.map_or(String::new(), money)));
-            }
-            if has_cost {
-                cells.push(TableCell::new(g.cost.map_or(String::new(), money)));
-            }
+            let mut cells = vec![first];
+            cells.extend(summary_cells(g, &kinds, units, has_mass, has_cost).into_iter().map(TableCell::new));
             cells
         })
         .collect();
     let total = has_mass || has_cost;
     if total {
-        let sum = |f: fn(&Group) -> Option<f64>| groups.iter().filter_map(f).sum::<f64>();
         let mut cells = vec![TableCell::strong(t!("parts_list.summary_total")), TableCell::new("")];
         cells.extend(kinds.iter().map(|_| TableCell::new("")));
-        if has_mass {
-            cells.push(TableCell::strong(money(sum(|g| g.mass))));
-        }
-        if has_cost {
-            cells.push(TableCell::strong(money(sum(|g| g.cost))));
-        }
+        cells.extend(summary_sums(groups, has_mass, has_cost).into_iter().map(TableCell::strong));
         rows.push(cells);
     }
     let n = headers.len();
