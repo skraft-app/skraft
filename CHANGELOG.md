@@ -7,6 +7,31 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/changelog` in Claude Code, from
 `scripts/changelog.sh`); the release workflow publishes it as the GitHub Release's text.
 
+## [0.0.18] - 2026-12-19
+
+### Added
+- A value typed right after a tool is done changes what it just did, as one undo step: another distance or angle for **Move** and **Rotate** (a count after a copy makes an array), another size for a shape just drawn, another length for **Stretch**, another value for a **Profile** gesture, another offset for a **Measure** guide, another spacing for **Slice** and **Trim**, another count or spacing for **Copy Along Line**, **Copy on Grid** and **Distribute**. Esc, an undo, another tool or another selection lets it go.
+- **Regular prism**: draws a part with regular sides, hexagonal or octagonal for instance, from the centre of its base, a corner or the middle of a side, then its height.
+- Preferences › **Navigation**: pressing a mouse button over the mouse drawing picks it and names what came, a button or a key its driver sends instead, to set up a mouse whose driver remaps its buttons.
+- **Panel**: a thickness typed before a part is picked sets the next paneling's thickness, as with **Round**, **Chamfer** and **Taper**.
+- The user guide shows the main gestures as animated clips, with the keys typed beside the pointer.
+
+### Changed
+- **Stretch** handles parts made by a slicing, trimming or paneling: parts made placed apart from their source are moved or copied along with it, and a single made part picked alone among its siblings, or pulled along an axis its generator fixes (a panel across its thickness), is detached first, then stretched, with a warning at the grip.
+- **Rotate**: a typed angle turns in the sense the cursor turned, and the angle shown follows the cursor past a half turn (200°, not −160°).
+- **Panel**: a face that cannot be told apart from another (cut in two by a groove, for instance) has a red dot saying why, and cannot be panelled; a detached face shows a crossed hollow dot, and **Slice** marks a detached slab alike.
+- **Prism**: an L at the cursor before the first point; over a grip, the side following the cursor is hidden, and Shift adds no guide while a grip is held.
+- Esc closes the window in front (Preferences, About…), and Preferences open again on the tab shown last.
+- Long tooltips wrap.
+
+### Fixed
+- Paneling a part whose source has a taper or a round, changed through one of its panels, no longer leaves every panel empty.
+- A round or chamfer pasted into another document keeps its edges.
+- The cutting diagram writes its offcuts and cuts in the document's units, imperial too.
+- A parts list group's cutting diagram settings are no longer lost when its first part's dimension changes within the precision shown.
+- **Profile** and **Prism**: zoomed in close to a corner, a fillet's grip stays next to it.
+- With Remote Control on, the app keeps answering while its window is hidden or minimized.
+
 ## [0.0.17] - 2026-12-16
 
 ### Added
