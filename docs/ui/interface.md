@@ -479,7 +479,8 @@ Elsewhere:
   on a phone; closed by their ✕ or by Esc, one at a time, the one in front first
   (`app_window_escape`: the top of the furniture's layer, else the last opened; called before
   the tool gets the key, which a list open, a field typed in, a shortcut being set or a modal
-  box keep); `window_body`, their content
+  box keep); `shown_again`, what was not shown at the pass before (a window opening, a drawing
+  shown again that starts over: the Navigation tab's mouse test); `window_body`, their content
   as high as its content up to 80 % of the screen, then scrolled — egui's window keeps its
   last size, 420 pt at first, and a body scrolling within it would never make it grow), a modal box's place (`modal_place`), the width of what
   floats over a narrow screen (`window_width`, `fit_width`: the toasts, the modal boxes), a

@@ -87,10 +87,7 @@ fn settings(ui: &mut egui::Ui, nav: &mut Navigation) {
     // The drawing shown again (the tab or the window opened again): the middle button picked,
     // the test started over.
     let picked_id = egui::Id::unique("nav_picked_button");
-    let pass = ui.ctx().cumulative_pass_nr();
-    let shown_id = picked_id.with("shown_at_pass");
-    let again = ui.data(|d| d.get_temp::<u64>(shown_id)).is_none_or(|last| last + 1 != pass);
-    ui.data_mut(|d| d.insert_temp(shown_id, pass));
+    let again = crate::kit::style::shown_again(ui.ctx(), picked_id);
     let mut picked = if again { Button::Middle } else { ui.data(|d| d.get_temp::<Button>(picked_id)).unwrap_or(Button::Middle) };
     mouse_drawing(ui, &nav.style, &mut picked, mac, again);
     ui.add_space(6.0);
