@@ -884,26 +884,9 @@ fn faint_lines_blend_over_faces() {
 /// to -30: `lines`, `boxes`, `fills` and the slab `batches` drawn on white. The tests' other
 /// frames start from it, setting what they change.
 fn flat_frame<'a>(batches: &'a [Batch], lines: &'a [Line], boxes: &'a [BoxOutline], fills: &'a [Fill]) -> Frame<'a> {
-    Frame {
-        view: glam::dcamera::rh::view::look_at_mat4(DVec3::new(0.0, 0.0, 10.0), DVec3::ZERO, DVec3::Y),
-        proj: glam::camera::rh::proj::directx::orthographic(-100.0, 100.0, -20.0, 20.0, 40.0, 1.0),
-        background: [1.0, 1.0, 1.0],
-        style: Style::default(),
-        batches,
-        highlights: &[],
-        lines,
-        axis_lines: &[],
-        faint_lines: &[],
-        boxes,
-        overlay: &[],
-        hidden_lines: &[],
-        fills,
-        grid: None,
-        axes: false,
-        axes_frame: DMat4::IDENTITY,
-        pixels_per_point: 1.0,
-        model_per_point: 1.0,
-    }
+    let view = glam::dcamera::rh::view::look_at_mat4(DVec3::new(0.0, 0.0, 10.0), DVec3::ZERO, DVec3::Y);
+    let proj = glam::camera::rh::proj::directx::orthographic(-100.0, 100.0, -20.0, 20.0, 40.0, 1.0);
+    Frame { lines, boxes, fills, ..Frame::new(view, proj, [1.0, 1.0, 1.0], Style::default(), batches, 1.0) }
 }
 
 /// A slab over the middle of the view: x and y in ±20 × ±15, z in ±2.

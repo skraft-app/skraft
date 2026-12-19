@@ -706,27 +706,9 @@ fn bench_render_step() {
     for k in 0..frames + 3 {
         e.camera.orbit(DVec2::new(6.0, 0.0), pivot, false);
         let aspect = size[0] as f64 / size[1] as f64;
-        let frame = skraft_render::Frame {
-            view: e.camera.view(),
-            proj: e.camera.proj(aspect, Some(bounds)),
-            background: [1.0, 1.0, 1.0],
-            // BENCH_NO_SILHOUETTES: without the outlines of curved surfaces.
-            style: skraft_render::Style { silhouettes: std::env::var("BENCH_NO_SILHOUETTES").is_err(), ..Default::default() },
-            batches: &batches,
-            highlights: &[],
-            lines: &[],
-            axis_lines: &[],
-            faint_lines: &[],
-            boxes: &[],
-            overlay: &[],
-            hidden_lines: &[],
-            fills: &[],
-            grid: None,
-            axes: false,
-            axes_frame: DMat4::IDENTITY,
-            pixels_per_point: ppp,
-            model_per_point: 1.0,
-        };
+        // BENCH_NO_SILHOUETTES: without the outlines of curved surfaces.
+        let style = skraft_render::Style { silhouettes: std::env::var("BENCH_NO_SILHOUETTES").is_err(), ..Default::default() };
+        let frame = skraft_render::Frame::new(e.camera.view(), e.camera.proj(aspect, Some(bounds)), [1.0, 1.0, 1.0], style, &batches, ppp);
         let t = Instant::now();
         let mut enc = device.create_command_encoder(&Default::default());
         r.render(&device, &queue, &mut enc, size, &frame);

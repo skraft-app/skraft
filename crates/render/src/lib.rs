@@ -555,6 +555,34 @@ pub struct Frame<'a> {
     pub model_per_point: f64,
 }
 
+impl<'a> Frame<'a> {
+    /// A frame of `batches` alone on `background`, as `style` draws them: no highlight, line,
+    /// box, fill, grid nor axes; a model unit a point at the focus. A caller wanting more sets
+    /// it (`Frame { lines, ..Frame::new(…) }`).
+    pub fn new(view: DMat4, proj: Mat4, background: [f32; 3], style: Style<'a>, batches: &'a [Batch], pixels_per_point: f32) -> Frame<'a> {
+        Frame {
+            view,
+            proj,
+            background,
+            style,
+            batches,
+            highlights: &[],
+            lines: &[],
+            axis_lines: &[],
+            faint_lines: &[],
+            boxes: &[],
+            overlay: &[],
+            hidden_lines: &[],
+            fills: &[],
+            grid: None,
+            axes: false,
+            axes_frame: DMat4::IDENTITY,
+            pixels_per_point,
+            model_per_point: 1.0,
+        }
+    }
+}
+
 /// Line widths, in points.
 pub const EDGE_WIDTH: f32 = 1.5;
 pub const LINE_WIDTH: f32 = 1.5;
