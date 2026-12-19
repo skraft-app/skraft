@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::FastSet;
-use crate::stretch::{StretchPlan, anchor_move, change_numbers, relative};
+use crate::stretch::{StretchPlan, anchor_move, change_numbers, further, relative};
 
 /// A generator's source a stretch reaches through the parts it made (docs/decisions/0078-generators-parts-made-from-a-source.md):
 /// what a stretch's preview draws — the source stretched where it lies, the parts made hidden.
@@ -70,24 +70,30 @@ struct SourceChange<'a> {
     key: Vec<i64>,
     /// The source's stretch, relative to its anchor.
     stretch: Stretch,
-    /// The canonical axis, and the first piece's move of the image it was made for.
+    /// The canonical axis, and the first piece's move, relative to its anchor, of the image it
+    /// was made for.
     axis: DVec3,
     first: f64,
-    /// How far the anchor of that image moves.
-    anchor: DVec3,
-    /// The images taking it, each with its first piece's move.
-    with: Vec<(&'a MadeImage, f64)>,
+    /// The images taking it, each with its first piece's move relative to its anchor, and how
+    /// far its anchor moves.
+    with: Vec<(&'a MadeImage, f64, DVec3)>,
 }
 
 impl SourceChange<'_> {
     /// How far, in the source's axes, the parts of an image whose first piece moves by `first`
-    /// move to show the change: its anchor's move, and the rest when it was made for another.
-    fn moved(&self, first: f64) -> DVec3 {
-        self.anchor + self.axis * (first - self.first)
+    /// past its anchor, moving by `anchor`, move to show the change: its anchor's move, and the
+    /// rest when it was made for another.
+    fn moved(&self, first: f64, anchor: DVec3) -> DVec3 {
+        anchor + further(self.axis, first, self.first)
+    }
+
+    /// How far the anchor of the image the change was made for moves.
+    fn anchor(&self) -> DVec3 {
+        self.with[0].2
     }
 
     fn size(&self) -> usize {
-        self.with.iter().map(|(i, _)| i.members.len()).sum()
+        self.with.iter().map(|(i, _, _)| i.members.len()).sum()
     }
 }
 
@@ -221,15 +227,13 @@ impl Document {
             let mut changes: Vec<SourceChange> = Vec::new();
             for image in &mine {
                 let Some((_, s)) = &image.stretch else { continue };
-                let (key, axis, first) = change_numbers(s, |s, out| source.piece_moves(s, out));
+                let anchor = s.extent(source.shape()).map_or(0.0, |(lo, hi)| anchor_move(s, lo, hi));
+                let stretch = relative(s, anchor);
+                let (key, axis, first) = change_numbers(&stretch, |s, out| source.piece_moves(s, out));
+                let anchor = s.axis() * anchor;
                 match changes.iter_mut().find(|c| c.key == key) {
-                    Some(c) => c.with.push((image, first)),
-                    None => {
-                        let anchor = s.extent(source.shape()).map_or(0.0, |(lo, hi)| anchor_move(s, lo, hi));
-                        let stretch = relative(s, anchor);
-                        let anchor = s.axis() * anchor;
-                        changes.push(SourceChange { key, stretch, axis, first, anchor, with: vec![(image, first)] });
-                    }
+                    Some(c) => c.with.push((image, first, anchor)),
+                    None => changes.push(SourceChange { key, stretch, axis, first, with: vec![(image, first, anchor)] }),
                 }
             }
             if changes.is_empty() {
@@ -246,7 +250,7 @@ impl Document {
                     let here = changes[0]
                         .with
                         .iter()
-                        .flat_map(|(i, _)| &i.members)
+                        .flat_map(|(i, _, _)| &i.members)
                         .filter(|path| {
                             let (&entity, inner) = path.split_last().expect("a path is not empty");
                             let at: Vec<Id> = context.iter().chain(inner).copied().collect();
@@ -262,20 +266,20 @@ impl Document {
                     continue;
                 }
                 let (copy, parts) = self.copy_generator(generator)?;
-                for path in c.with.iter().flat_map(|(i, _)| &i.members) {
+                for path in c.with.iter().flat_map(|(i, _, _)| &i.members) {
                     self.place_copies(context, path, &parts)?;
                 }
                 self.on_source(copy, |d, id| d.stretch_part(id, &c.stretch, solver))?;
             }
             if let Some(k) = in_place {
                 self.on_source(generator, |d, id| d.stretch_part(id, &changes[k].stretch, solver))?;
-                self.shift_unreached(generator, &reached, changes[k].anchor)?;
+                self.shift_unreached(generator, &reached, changes[k].anchor())?;
             }
             // Each image's parts moved as far as its source's anchor, and past it when it took
             // a change made for another.
             for c in &changes {
-                for (image, first) in &c.with {
-                    let by = c.moved(*first);
+                for (image, first, anchor) in &c.with {
+                    let by = c.moved(*first, *anchor);
                     if by.length() > 1e-12 {
                         for path in &image.members {
                             self.shift_made(context, path, by)?;
