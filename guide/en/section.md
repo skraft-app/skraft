@@ -34,9 +34,11 @@ Palette”](palette.md).
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
 
-<!-- src: de6f75bc690a -->
+<!-- src: 278596eb13d7 -->
 - **The depth** (“Depth”): `100`, how far the plane goes in from the face clicked ([Typing
   values](values.md)).
+- **Right after placing the plane**: another depth, `60`, moves it from the same face, in a single
+  step to undo.
 
 <!-- src: a6b0c2d92780 -->
 ## The options

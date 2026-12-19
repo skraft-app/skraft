@@ -24,12 +24,15 @@ Here, a shelf 400 by 150, 18 thick, seen from above.
 <!-- src: c0e63147c690 -->
    ![The shelf's profile, the top side under the pointer](../images/en/profile-01-grips.png)
 
-<!-- src: ace511758b3d -->
+<!-- src: c7c8109af343 -->
 2. Click the top side's diamond, then type the height of its bulge: `30`, then Enter. The side
    bends outwards.
 3. Bring the pointer near the top right corner: a small round grip shows just inside it. Click
-   it, then type the radius: `40`, then Enter. The fillet stays tangent to the right side as to
-   the bent side.
+   it: the fillet follows the pointer. Type the radius: `40`, then Enter. The fillet stays
+   tangent to the right side as to the bent side.
+
+<!-- src: 07be359d70b6 -->
+   ![The gesture: the corner's grip clicked, the fillet following the pointer, then 40 typed](../images/en/profile-06-fillet.png)
 
 <!-- src: b3740c6f5274 -->
    ![The bent side and the rounded corner](../images/en/profile-02-edited.png)
@@ -117,7 +120,7 @@ the next profiles; Shift+W again gives the rest back. See [The view](view.md#hid
 Values are written in the “Measurements” while a grip is held, and Enter applies them ([Typing
 values](values.md)).
 
-<!-- src: 755c437e3fbc -->
+<!-- src: 116ccff2204b -->
 - **A corner or a side** (“Distance”): the distance moved, in the mouse's direction; for a
   corner, also a point, `[300;0;0]` or `<0;20;0>`.
 - **A bent side** (“Bulge”): the height of its bulge, `30`, outwards for a straight side
@@ -126,6 +129,12 @@ values](values.md)).
   for the next diamonds.
 - **A fillet** (“Fillet”): its radius, `40`.
 - **A disc** (“Radius”): a cylinder's profile has a single grip, its radius.
+- **Right after a gesture**: another value makes it again from the profile before, in a single
+  step to undo. For example, after the bulge of `30`, type `50`: the side bends by 50 instead of
+  30. This holds for all the values above, and also after a double click that took the last
+  bulge or the last fillet again. The starting value, a distance of `0` for example, puts the
+  profile back as it was. A corner added by a double click or removed with Delete is not made
+  again: nothing is typed there.
 
 <!-- src: 033ee144f2c9 -->
 ## The keys
@@ -151,7 +160,8 @@ On Mac, the copy key is Option; elsewhere, Ctrl.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 3d80735d9c32 -->
+<!-- src: 034bed970048 -->
+- A grip dropped where it was taken makes no step to undo.
 - A fillet too large for its sides is reduced, and its round becomes a half moon. On hover, its
   dimension gives both radii, “300 · asked 400”, and the arc asked shows dashed. The radius asked
   is kept and comes back when there is room again.

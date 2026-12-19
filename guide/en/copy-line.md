@@ -24,8 +24,8 @@ Where: the “Build” tab, “Manipulate” group. No shortcut by default.
 4. Bring the mouse in the direction wanted (→ locks the red axis): the copy follows, its
    distance written.
 
-<!-- src: c8620da2e402 -->
-   ![The copy follows the mouse along the red axis](../images/en/copy-line-03-preview.png)
+<!-- src: a295e8f324a3 -->
+   ![The gesture: the part clicked, →, the copy following the mouse, 100 typed, then 4x](../images/en/copy-line-05-gesture.png)
 
 <!-- src: f3ad6b975b10 -->
    Type the distance: `100`, then Enter. One copy is put down.
@@ -35,8 +35,8 @@ Where: the “Build” tab, “Manipulate” group. No shortcut by default.
 <!-- src: d6df3adebeee -->
    ![Five slats, 100 apart](../images/en/copy-line-04-slats.png)
 
-<!-- src: 6dace7c88b8f -->
-Until you take another part, typing another distance or another number makes the copies again.
+<!-- src: 60239103be04 -->
+Right after, typing another distance or another number makes the copies again in their place.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -45,10 +45,14 @@ Until you take another part, typing another distance or another number makes the
 Values are written in the “Measurements”, without clicking anywhere, and Enter applies them
 ([Typing values](values.md)).
 
-<!-- src: e86a03a454f1 -->
+<!-- src: 1ca334c990fa -->
 - **The distance** (“Distance”): `100`, measured as the “Measure” says.
 - **The number of copies**: `4x` for four copies at the step given, `/4` for four copies over
   the distance given.
+- **Right after the copies**: another value makes them again in their place, from the same part,
+  in the same direction, in a single step to undo: `/4` after `4x` puts the four copies over the
+  distance. This holds as long as nothing else has been done or selected; Esc or an undo ends it.
+  The next copies take the number typed again.
 
 <!-- src: a6b0c2d92780 -->
 ## The options

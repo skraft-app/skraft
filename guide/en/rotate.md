@@ -25,10 +25,11 @@ Where: the “Build” tab, “Manipulate” group. Shortcut: Q.
 <!-- src: 8aa66b374548 -->
    ![The protractor at the board's corner: the board turns with the mouse](../images/en/rotate-02-protractor.png)
 
-<!-- src: 90b78e6fd80f -->
+<!-- src: 074bc56369cb -->
 4. Click the origin of the angle: a point in the direction you start from.
-5. Click the angle, or type it in degrees: `90`, then Enter. In the protractor, the angle snaps
-   every 15°; beyond it, it follows the points and edges aimed at.
+5. Click the angle, or type it in degrees: `90`, then Enter. The part turns the way the mouse
+   turned. In the protractor, the angle snaps every 15°; beyond it, it follows the points and
+   edges aimed at.
 
 <!-- src: c04383e8beca -->
    ![The board turned a quarter turn](../images/en/rotate-03-turned.png)
@@ -43,6 +44,11 @@ origin at the grip. An arrow key locking the axis takes the grips away.
 The part stays selected: a new click is a new centre, to turn it again. Escape lets it go, and
 the tool waits for another part.
 
+<!-- src: 7ef6a2c29ae3 -->
+Right after, another angle typed makes the rotation again in its place, the same way: `45` after
+a quarter turn gives an eighth of a turn, in a single step to undo. This holds as long as no other
+part is selected and no new centre is clicked.
+
 <!-- src: ff5bcb9417dc -->
 To turn a copy, the original staying in place, tap the copy key (Option on Mac, Ctrl elsewhere)
 before the angle. Right after, `5x` makes five copies at the same angle, and `/6` spreads six
@@ -56,11 +62,13 @@ copy at `60`, then `5x`.
 Values are written in the “Measurements”, without clicking anywhere, and Enter applies them
 ([Typing values](values.md)).
 
-<!-- src: e8bcdb7be969 -->
-- **The angle** (“Angle”): `90`, in degrees. The way does not follow the mouse: `-90` turns the
-  other way.
-- **After a copy** (“Copies”): `5x` for five copies at the same angle, `/6` for six copies over
-  the angle.
+<!-- src: ce8730450daf -->
+- **The angle** (“Angle”): `90`, in degrees, the way the mouse turned from the origin; `-90`
+  turns the other way. The angle shown follows the mouse past the half turn: `200°`, not
+  `-160°`. Before the mouse has turned, the way is anticlockwise around the axis.
+- **After a rotation** (“Angle”): another angle makes the rotation again, the same way.
+- **After a copy**: another angle makes the copy again, `5x` makes five at the same angle, `/6`
+  six copies over the angle.
 
 <!-- src: a6b0c2d92780 -->
 ## The options

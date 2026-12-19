@@ -31,6 +31,11 @@ Where: the “Build” tab, “Manipulate” group. Shortcut: M.
 The part stays selected: a new click is a new start point, to move it again. Escape lets it go,
 and the tool waits for another part.
 
+<!-- src: 10ab5e0b3448 -->
+Right after, another distance typed makes the move again in its place, in the same direction:
+`300` after `200`, and the part is 300 from where it started, in a single step to undo. This
+holds as long as no other part is selected and no new start point is clicked.
+
 <!-- src: 8e7ded8f1698 -->
 To copy instead of moving, tap the copy key (Option on Mac, Ctrl elsewhere) before the
 destination. Right after, `4x` lines up four copies at the same step, and `/4` puts four over
@@ -47,11 +52,12 @@ the distance given. The copies of a part are instances of the same part: they ch
 Values are written in the “Measurements”, without clicking anywhere, and Enter applies them
 ([Typing values](values.md)).
 
-<!-- src: fb82a25e8c4d -->
+<!-- src: 8ffebfd1578f -->
 - **The distance** (“Distance”): `200`, in the mouse's direction.
 - **A point**: `[0;200;0]` in the context's axes, `<0;200;0>` from the start point.
-- **After a copy** (“Copies”): `4x` for four copies at the same step, `/4` for four copies over
-  the distance.
+- **After a move** (“Distance”): another distance makes the move again.
+- **After a copy**: another distance makes the copy again, `4x` makes four at the same step,
+  `/4` four copies over the distance.
 
 <!-- src: a6b0c2d92780 -->
 ## The options
