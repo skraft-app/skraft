@@ -22,12 +22,18 @@ use crate::workspaces::drawing::sheet::board::{Board, Column};
 
 /// Line widths on paper (millimetres), the sheet's on screen and the PDF's: a view's visible and
 /// hidden lines, a free line's (lines, rectangles, circles, the border), a dimension's; the
-/// hidden lines' dash and gap.
+/// hidden lines' dash and gap ([`hidden_dash`]).
 pub const LINE_MM: f64 = 0.35;
 pub const HIDDEN_MM: f64 = 0.18;
 pub const THIN_MM: f64 = 0.25;
 pub const DIM_MM: f64 = 0.18;
-pub const DASH_MM: [f64; 2] = [2.0, 1.0];
+
+/// A hidden line's dash and gap for its width `width` as drawn (in the same unit): ISO 128's
+/// dashed line, a dash of 12 widths and a gap of 3 — 2.16 / 0.54 mm on paper; on screen, its
+/// width capped, as fine (docs/ui/drawing.md#lines).
+pub fn hidden_dash(width: f64) -> [f64; 2] {
+    [12.0 * width, 3.0 * width]
+}
 
 /// A document's sheet shown and how it is seen (the sheet and the camera kept in its file,
 /// [`skraft_model::SeenBoard`]).
@@ -929,6 +935,16 @@ mod tests {
         fn poll(&mut self) -> Vec<(JobId, JobResult)> {
             Vec::new()
         }
+    }
+
+    /// Hidden lines are dashed as ISO 128's dashed line, from the width drawn: 12 widths, a gap of 3.
+    #[test]
+    fn hidden_dash_is_iso_from_the_width() {
+        let [on, off] = hidden_dash(HIDDEN_MM);
+        assert!((on - 2.16).abs() < 1e-9 && (off - 0.54).abs() < 1e-9, "{on} / {off}");
+        // On screen, the width capped zoomed in, the dashes stay as fine.
+        let (_, capped) = screen_widths(100.0);
+        assert_eq!(hidden_dash(capped as f64), [9.0, 2.25]);
     }
 
     /// An A4 sheet holding a composition — a 40 × 20 rectangle left of its origin and a line — placed

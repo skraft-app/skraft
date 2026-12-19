@@ -15,7 +15,7 @@ use skraft_tools::Editor;
 
 use skraft_model::drawing::dims::{LINE_STEP_EM, text_width};
 
-use crate::workspaces::drawing::sheet::{DASH_MM, DIM_MM, Fields, HIDDEN_MM, LINE_MM, THIN_MM, Wanted};
+use crate::workspaces::drawing::sheet::{DIM_MM, Fields, HIDDEN_MM, LINE_MM, THIN_MM, Wanted, hidden_dash};
 
 /// The pictures' resolution, dots per inch.
 pub const DPI: f64 = 200.0;
@@ -100,7 +100,10 @@ pub fn drawing_pdf(
                         if let Some(lines) = &p.lines {
                             let on_sheet = |q: &DVec2| at(r.at + (*q - p.centre) * p.to_paper);
                             if v.style == ViewStyle::Lines {
-                                polylines(&mut surface, &lines.hidden, on_sheet, stroke(HIDDEN_MM, 90, Some(DASH_MM)));
+                                // Its round caps lengthen each dash by its width, as much off the gap.
+                                let [on, off] = hidden_dash(HIDDEN_MM);
+                                let dash = [on - HIDDEN_MM, off + HIDDEN_MM];
+                                polylines(&mut surface, &lines.hidden, on_sheet, stroke(HIDDEN_MM, 90, Some(dash)));
                             }
                             polylines(&mut surface, &lines.visible, on_sheet, stroke(LINE_MM, 10, None));
                         }
