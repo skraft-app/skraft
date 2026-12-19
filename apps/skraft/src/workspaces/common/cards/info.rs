@@ -25,14 +25,21 @@ pub(crate) const INFO_SPACING: egui::Vec2 = egui::vec2(8.0, 6.0);
 /// the entity. Its grids share one id and an egui `Grid` lays a frame out with the column widths
 /// of the frame before: sized by its own labels, the column took another entity's width for one
 /// frame when the selection changed kind (or a row came or went), the values sliding sideways.
+/// Measured once per language, font and scale: the cards ask for it several times a frame.
 pub(crate) fn info_label_width(ui: &egui::Ui) -> f32 {
     let font = egui::TextStyle::Body.resolve(ui.style());
+    let key = egui::Id::unique(("info_label_width", skraft_i18n::locale(), &font, ui.ctx().pixels_per_point().to_bits()));
+    if let Some(width) = ui.ctx().data(|d| d.get_temp::<f32>(key)) {
+        return width;
+    }
     let painter = ui.painter();
-    INFO_LABELS
+    let width = INFO_LABELS
         .iter()
         .map(|key| painter.layout_no_wrap(skraft_i18n::translate(key, &[]), font.clone(), egui::Color32::PLACEHOLDER).size().x)
         .fold(0.0, f32::max)
-        .ceil()
+        .ceil();
+    ui.ctx().data_mut(|d| d.insert_temp(key, width));
+    width
 }
 
 /// Every label of an entity info's label column, whatever the card. One missing, and longer
