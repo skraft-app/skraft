@@ -21,7 +21,7 @@ use crate::commands::Menu;
 use crate::commands::{Action, CommandView};
 use crate::kit::icons;
 use crate::kit::style::{BAR_BUTTON, BAR_ICON, Tip};
-use crate::kit::widgets::{IconButton, Look, MenuFace, VEIL_RADIUS, bar_menu, command_item, is_toggle, menu_open, pill, veil};
+use crate::kit::widgets::{IconButton, Look, MenuFace, VEIL_RADIUS, bar_menu, command_item, is_toggle, menu_open, pill, veiled_area};
 use crate::window::tabs::{self, Tab};
 
 /// The bar's height, in points.
@@ -318,8 +318,8 @@ fn brand(ui: &mut egui::Ui, home: Option<&CommandView>, actions: &mut Vec<Action
     let sense = if home.is_some() { egui::Sense::click() } else { egui::Sense::hover() };
     // Drawn back by PAD: the mark stays where it was without the veil.
     ui.add_space(-PAD.x);
-    let behind = ui.painter().add(egui::Shape::Noop);
-    let (rect, r) = ui.allocate_exact_size(size, sense);
+    let r = veiled_area(ui, size, sense);
+    let rect = r.rect;
     ui.add_space(-PAD.x);
     let inner = rect.shrink2(PAD);
     let mark = egui::Rect::from_min_size(egui::pos2(inner.left(), inner.center().y - MARK / 2.0), egui::Vec2::splat(MARK));
@@ -330,9 +330,6 @@ fn brand(ui: &mut egui::Ui, home: Option<&CommandView>, actions: &mut Vec<Action
     ui.painter().galley(egui::pos2(mark.right() + spacing, top), name, egui::Color32::PLACEHOLDER);
     ui.painter().galley(egui::pos2(right - version.size().x, top - lift), version, egui::Color32::PLACEHOLDER);
     let Some(v) = home else { return };
-    if let Some(fill) = veil(ui, &r) {
-        ui.painter().set(behind, egui::Shape::rect_filled(rect, VEIL_RADIUS, fill));
-    }
     crate::kit::handles::publish(|| format!("titlebar:{}", v.id), rect);
     if r.tip(v.tip()).clicked() {
         actions.push(Action::Command(v.id));
@@ -419,14 +416,12 @@ fn menu_items<'a>(ui: &mut egui::Ui, items: impl Iterator<Item = &'a CommandView
 }
 
 /// The command search: its icon, a hint and its shortcut, opens the command palette. Drawn as
-/// the bar's buttons: no background at rest, the [`veil`] when hovered. True when
+/// the bar's buttons: no background at rest, a veil when hovered ([`veiled_area`]). True when
 /// clicked.
 fn search(ui: &mut egui::Ui, v: &CommandView, width: f32) -> bool {
-    let (rect, r) = ui.allocate_exact_size(egui::vec2(width, 26.0), egui::Sense::click());
+    let r = veiled_area(ui, egui::vec2(width, 26.0), egui::Sense::click());
+    let rect = r.rect;
     crate::kit::handles::publish(|| format!("titlebar:{}", v.id), rect);
-    if let Some(fill) = veil(ui, &r) {
-        ui.painter().rect_filled(rect, VEIL_RADIUS, fill);
-    }
     let visuals = ui.visuals();
     let p = ui.painter();
     let weak = visuals.weak_text_color();

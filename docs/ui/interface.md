@@ -307,6 +307,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   (OpenCutList's « Épaisseur non standard | + »): the warning's icon and text in the warning's
   colour on a faint ground of it, a mini button high, then, after a thin line, the action's
   icon, a veil of that colour when hovered; without an action, the warning alone.
+- **`veiled_area`**, a frameless area of a bar laid out by hand (the title bar's mark and
+  name, its search): a veil when hovered or pressed, under what is drawn in it.
 - **`bar_menu`**, a bar's menu button (the title bar's « Fichier », its remote control mark):
   frameless, lit while its menu is open (`menu_open`), its menu in the app's style.
 - **`pin_menu`**, the menus choosing what a bar shows (the ribbon's groups, the ▾ of the view

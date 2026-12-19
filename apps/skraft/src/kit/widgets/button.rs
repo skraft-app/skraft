@@ -12,6 +12,19 @@ pub fn veil(ui: &egui::Ui, resp: &egui::Response) -> Option<egui::Color32> {
     veil_of(ui.visuals().text_color(), resp)
 }
 
+/// A frameless area of a bar laid out by hand, `size` (the title bar's mark and name, its
+/// search): a [`veil`] when hovered or pressed if `sense` clicks, painted under what is drawn in
+/// it after.
+pub(crate) fn veiled_area(ui: &mut egui::Ui, size: egui::Vec2, sense: egui::Sense) -> egui::Response {
+    let (rect, r) = ui.allocate_exact_size(size, sense);
+    if sense.senses_click()
+        && let Some(fill) = veil(ui, &r)
+    {
+        ui.painter().rect_filled(rect, VEIL_RADIUS, fill);
+    }
+    r
+}
+
 /// A [`veil`] of `ink`.
 fn veil_of(ink: egui::Color32, resp: &egui::Response) -> Option<egui::Color32> {
     let alpha = if resp.is_pointer_button_down_on() {
