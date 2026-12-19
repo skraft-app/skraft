@@ -45,9 +45,14 @@ Prism's fillet grips, until they were shared).
 - **`Copying`** (`copying.rs`): around the handle, what the copy tools share — picked and aimed
   at, the copies made (`done`, kept for a value typed after them), the mirror's key
   ([Copy arrays](copy-array.md)); the `Tool` methods they all answer alike (`copying_tool!`),
-  their `Replays` (`copying_replays!`),
+  their `Replays` (`copying_replays!`: each tool's `retype` plays the value, not its `input`),
   and those of the two placing their copies by a point aimed along the handle — « Copier en
   ligne », « Copier en grille » — (`handle_copy_tool!`).
+  *Why `retype` and not `input`*: a count typed while placing sets the copies the preview
+  shows, the step going on; typed after the copies, it makes them again at once, at the end
+  kept — and the end and target would have to be put back in the handle aimed from the
+  selection, which is let go by then. What both read alike is shared (`typed_end`,
+  `operation`).
 - **`BoxGrips`** (`box_grips.rs`): the box of what Move and Rotate take, its corners inferred on,
   Rotate's four grips on the face under the cursor
   ([Inferences](inferences.md#selection-box)).
