@@ -187,14 +187,20 @@ shown while new ones are on their way.
 
 The lines are drawn into the view's picture ([Rendered views](#rendered-views)) by the
 renderer, over everything (its overlay): the visible ones 0.35 mm wide on paper, nearly black,
-the hidden ones 0.18 mm, grey, dashed 2 mm / 1 mm (on screen, from each segment's start), at the
-picture's points per paper millimetre. On screen their widths stop at 1.5 and 0.75 points
-(`LINE_PT`, `HIDDEN_PT`), a pixel at least, by steps of a fifth: zoomed in on a sheet, they stay
-fine for what is aimed at to show; the PDF keeps the paper's. A picture stretched past its largest
-(4 096 pixels, zoomed in deep) would blur them: its lines are then drawn on screen by the board
-instead, with the same inks, widths and dashes, cut to its frame, and the picture drawn without
-them nor its parts' edges (`Style::edges`). A *Rendered* view's edges, its only lines, still
-stretch.
+the hidden ones 0.18 mm, grey, dashed as ISO 128's dashed line, a dash of 12 widths and a gap of
+3 (`sheet::hidden_dash`: 2.16 / 0.54 mm on paper), at the picture's points per paper millimetre.
+On screen their widths stop at 1.5 and 0.75 points (`LINE_PT`, `HIDDEN_PT`), a pixel at least, by
+steps of a fifth: zoomed in on a sheet, they stay fine for what is aimed at to show; the PDF keeps
+the paper's. The dashes follow the width drawn, capped with it: as fine as the line, zoomed in.
+The pattern runs on along each polyline, each segment starting where the one before left it: a
+curve, cut into short segments, stays dashed. A picture stretched past its largest (4 096
+pixels, zoomed in deep) would blur them: its lines are then drawn on screen by the board instead,
+with the same inks, widths and dashes, cut to its frame, and the picture drawn without them nor
+its parts' edges (`Style::edges`). A *Rendered* view's edges, its only lines, still stretch.
+
+*Why* the dashes from the width: dashes of fixed paper length (2 / 1 mm until 2026-12-19) grew
+with the zoom while the width stopped, long dashes on a hairline hard to read; and a pattern
+started again at each segment drew a hidden curve solid.
 
 ## Rendered views
 
@@ -759,8 +765,9 @@ printing ([Printing](../io/printing.md)).
   (`Viewport::picture_rgba`: a picture of the frame's size at that resolution, read back from
   the GPU), placed on the frame; their lines (*Lines*, *Hybrid*) computed now
   (`sheet::printed`, `LinesJob::run`) and drawn as vectors, each kind one path: the visible ones
-  0.35 mm, nearly black; the hidden ones (*Lines*) 0.18 mm, grey, dashed 2 / 1 mm; round caps
-  and joins.
+  0.35 mm, nearly black; the hidden ones (*Lines*) 0.18 mm, grey, dashed 12 / 3 widths
+  (`hidden_dash`, the round caps' width taken off each dash and given to each gap, so that they
+  show 12 / 3); round caps and joins.
 - **Texts**: real text (selectable, searchable), in the app's font (IBM Plex Sans, embedded,
   subset), their fields filled; each line from the bottom up, as on the sheet.
 - **Lines and rectangles**: 0.25 mm. **Images**: the asset as it is (PNG or JPEG), stretched

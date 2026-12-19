@@ -62,7 +62,10 @@ pub struct PictureLines {
     pub hidden: bool,
     pub width: f32,
     pub hidden_width: f32,
+    /// The hidden ones' dash and gap.
     pub dash: [f32; 2],
+    /// Points per unit of its lines, for the dashes to run on along each polyline.
+    pub per_unit: f64,
 }
 
 /// The widest the lines get on screen (points): visible, hidden. Zoomed in past their width on
@@ -77,9 +80,16 @@ pub(super) fn screen_widths(on_screen: f64) -> (f32, f32) {
     ((LINE_MM * on_screen).min(LINE_PT) as f32, (HIDDEN_MM * on_screen).min(HIDDEN_PT) as f32)
 }
 
-/// The hidden lines' dash and gap on screen (points), `on_screen` points a paper millimetre.
-pub(super) fn screen_dash(on_screen: f64) -> [f32; 2] {
-    [(DASH_MM[0] * on_screen) as f32, (DASH_MM[1] * on_screen) as f32]
+/// Where the hidden lines' pattern (`dash`, points) stands at each segment's start of `poly`
+/// (`per_unit` points a unit of it): the length before it, modulo the pattern, for the dashes to
+/// run on along the polyline rather than start again at each segment.
+pub fn dash_phases(poly: &[DVec2], per_unit: f64, dash: [f32; 2]) -> impl Iterator<Item = f32> + '_ {
+    let period = (dash[0] + dash[1]) as f64;
+    poly.windows(2).scan(0.0, move |along: &mut f64, s| {
+        let phase = if period > 0.0 { (*along % period) as f32 } else { 0.0 };
+        *along += s[0].distance(s[1]) * per_unit;
+        Some(phase)
+    })
 }
 
 /// Is a view's picture, its frame `frame` points on screen, stretched over it, past its largest
@@ -185,6 +195,7 @@ pub(super) fn wanted_picture(
         let picture = screen * ppm / on_screen;
         1.2f64.powf((picture.max(1e-3).ln() / 1.2f64.ln()).round())
     };
+    let hidden_width = line(HIDDEN_MM, HIDDEN_PT).max(1.0 / ppp as f64);
     let f = &r.frame;
     let lines = lines.filter(|_| style != ViewStyle::Rendered).map(|l| PictureLines {
         lines: l,
@@ -195,8 +206,9 @@ pub(super) fn wanted_picture(
         hidden: style == ViewStyle::Lines,
         // A pixel at least.
         width: line(LINE_MM, LINE_PT).max(1.0 / ppp as f64) as f32,
-        hidden_width: line(HIDDEN_MM, HIDDEN_PT).max(1.0 / ppp as f64) as f32,
-        dash: [(DASH_MM[0] * ppm).max(3.0) as f32, (DASH_MM[1] * ppm).max(2.0) as f32],
+        hidden_width: hidden_width as f32,
+        dash: hidden_dash(hidden_width).map(|l| l as f32),
+        per_unit: ppm * r.perspective.map_or(r.scale, |p| p.to_paper()),
     });
     let (parts, images) = if style == ViewStyle::Lines { (Vec::new(), Arc::default()) } else { (data.parts.clone(), data.images.clone()) };
     let camera = picture_camera(r, b);

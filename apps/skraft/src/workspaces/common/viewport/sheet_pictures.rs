@@ -195,9 +195,10 @@ fn draw_sheet_picture(
             None => right * p.x + up * p.y + forward * pl.depth,
         };
         if pl.hidden {
-            let dash = Some(render::Dash { pattern: [pl.dash[0], pl.dash[1], 0.0, 0.0], lay: render::Lay::Screen(0.0) });
             for poly in &pl.lines.hidden {
-                for s in poly.windows(2) {
+                let phases = crate::workspaces::drawing::sheet::dash_phases(poly, pl.per_unit, pl.dash);
+                for (s, phase) in poly.windows(2).zip(phases) {
+                    let dash = Some(render::Dash { pattern: [pl.dash[0], pl.dash[1], 0.0, 0.0], lay: render::Lay::Screen(phase) });
                     overlay.push(render::Line { a: at(s[0]), b: at(s[1]), color: [0.25, 0.25, 0.25, 1.0], dash, width: pl.hidden_width });
                 }
             }

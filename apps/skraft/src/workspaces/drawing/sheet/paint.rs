@@ -487,7 +487,7 @@ fn draw_lines(
     hidden: bool,
 ) {
     let (width, hidden_width) = screen_widths(pv.zoom);
-    let [on, off] = screen_dash(pv.zoom);
+    let [on, off] = hidden_dash(hidden_width as f64).map(|l| l as f32);
     let clip = painter.clip_rect().expand(2.0);
     // Each polyline's runs within the frame and the clip, on screen.
     let runs = |line: &[DVec2], out: &mut Vec<Vec<egui::Pos2>>| {
