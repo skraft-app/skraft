@@ -21,8 +21,10 @@ Où : onglet « Construire », groupe « Dessiner ». Raccourci : C.
 
    ![Un pied de 40 de diamètre et 700 de haut](../images/fr/cylinder-02-leg.png)
 
-Comme le « Cuboïde », le cylindre est une pièce : sa longueur est sa hauteur, sa largeur et son
-épaisseur son diamètre. Dessiné dans une pièce ouverte, il en devient un solide, qui ajoute ou
+Comme le « Cuboïde », le cylindre est une pièce, dont la longueur est la plus grande mesure : un
+pied a pour longueur sa hauteur, et pour largeur et épaisseur son diamètre ; un disque plus
+large que haut, comme une assise, a pour longueur et largeur son diamètre, et pour épaisseur sa
+hauteur. Dessiné dans une pièce ouverte, il en devient un solide, qui ajoute ou
 enlève de la matière ([Le principe de modélisation](modelling.md)).
 
 On peut aussi tirer au lieu de cliquer : appuyer au centre, glisser, relâcher au bord.
