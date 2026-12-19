@@ -294,18 +294,6 @@ fn choice_option(ui: &mut egui::Ui, first: &mut bool, o: &ToolOption, listed: bo
 /// typed, when applied. `bad`: in the error's colour (the kernel refuses the value).
 #[allow(clippy::too_many_arguments)]
 fn length_option(ui: &mut egui::Ui, key: &str, tip: &str, shown: &str, exact: &str, reset: &str, lit: bool, bad: bool) -> Option<String> {
-    let field = Field {
-        hint: None,
-        tip: Some(tip),
-        width: 80.0,
-        align: egui::Align2::RIGHT_CENTER,
-        lit,
-        bad,
-        addon: None,
-        blur_applies: true,
-        empty_applies: false,
-        handle: Some(format!("option:{key}")),
-        reset: Some(reset),
-    };
+    let field = Field { tip: Some(tip), lit, bad, handle: Some(format!("option:{key}")), ..Field::number(80.0, reset) };
     framed_field(ui, egui::Id::unique(("length_option", key)), shown, exact, field)
 }

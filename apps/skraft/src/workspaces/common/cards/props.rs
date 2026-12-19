@@ -87,19 +87,7 @@ pub(super) fn icon_button(ui: &mut egui::Ui, icon: egui::ImageSource<'static>, t
 
 /// A text field, `width` wide, applied by a click away too, emptied too: the text, when applied.
 fn text_input(ui: &mut egui::Ui, id: egui::Id, current: &str, width: f32) -> Option<String> {
-    let field = Field {
-        hint: None,
-        tip: None,
-        width,
-        align: egui::Align2::LEFT_CENTER,
-        lit: false,
-        bad: false,
-        addon: None,
-        blur_applies: true,
-        empty_applies: true,
-        handle: None,
-        reset: None,
-    };
+    let field = Field { empty_applies: true, ..Field::text(width) };
     ui.vertical(|ui| framed_field(ui, id, current, current, field)).inner
 }
 
@@ -192,20 +180,8 @@ fn value_editor(
         _ => {
             let (shown, exact) = value.map_or((String::new(), String::new()), |v| (v.shown(units), v.exact(units)));
             let numeric = !matches!(kind, ValueKind::Text | ValueKind::List(_));
-            let field = Field {
-                hint: None,
-                tip: None,
-                width,
-                align: if numeric { egui::Align2::RIGHT_CENTER } else { egui::Align2::LEFT_CENTER },
-                lit: false,
-                bad: false,
-                addon: None,
-                blur_applies: true,
-                empty_applies: false,
-                handle: None,
-                // A number's « × »: back to 0.
-                reset: numeric.then_some("0"),
-            };
+            // A number's « × »: back to 0.
+            let field = if numeric { Field::number(width, "0") } else { Field::text(width) };
             let text = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, field)).inner?;
             Value::typed(kind, &text, units, value)
         }
@@ -315,19 +291,7 @@ pub fn definitions(ui: &mut egui::Ui, doc: &Document, actions: &mut Vec<Action>)
                     let shown = skraft_model::measure::join(&def.choices);
                     let id = ui.make_persistent_id(("prop_def_choices", key));
                     let tip = t!("panel.properties.choices_tip");
-                    let f = Field {
-                        hint: None,
-                        tip: Some(&tip),
-                        width: field,
-                        align: egui::Align2::LEFT_CENTER,
-                        lit: false,
-                        bad: false,
-                        addon: None,
-                        blur_applies: true,
-                        empty_applies: false,
-                        handle: None,
-                        reset: None,
-                    };
+                    let f = Field { tip: Some(&tip), ..Field::text(field) };
                     if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &shown, f)).inner {
                         let mut choices: Vec<String> = Vec::new();
                         for item in skraft_model::measure::list(&text) {

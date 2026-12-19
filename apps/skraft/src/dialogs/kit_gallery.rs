@@ -510,19 +510,7 @@ fn choices(ui: &mut egui::Ui, g: &mut KitGallery) {
 }
 
 fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
-    let field = |align, lit, addon| Field {
-        hint: None,
-        tip: None,
-        width: width(2),
-        align,
-        lit,
-        bad: false,
-        addon,
-        blur_applies: true,
-        empty_applies: false,
-        handle: None,
-        reset: None,
-    };
+    let field = |align, lit, addon| Field { align, lit, addon, ..Field::text(width(2)) };
     entry(ui, "framed_field", |ui| {
         row(ui, |ui| {
             let right = egui::Align2::RIGHT_CENTER;

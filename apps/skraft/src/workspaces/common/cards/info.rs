@@ -11,19 +11,7 @@ pub(crate) fn text_field(ui: &mut egui::Ui, key: (Id, u8), current: &str, width:
 
 /// A [`text_field`], its text emptied applying too when `empty` (to clear a name).
 fn name_field(ui: &mut egui::Ui, key: (Id, u8), current: &str, width: f32, empty: bool) -> Option<String> {
-    let field = Field {
-        hint: None,
-        tip: None,
-        width,
-        align: egui::Align2::LEFT_CENTER,
-        lit: false,
-        bad: false,
-        addon: None,
-        blur_applies: true,
-        empty_applies: empty,
-        handle: None,
-        reset: None,
-    };
+    let field = Field { empty_applies: empty, ..Field::text(width) };
     // The ui's id: the caller's, salted by its document, keeps fields of documents apart.
     let id = ui.make_persistent_id(("info_field", key));
     // Laid out as the label beside it (`field_label`): level with it.
@@ -245,19 +233,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
                         let shown = units.format(*v);
                         let exact = format!("{}{}", units.exact_number(*v), units.suffix());
                         let addon = Some((letter, crate::kit::style::color(axis)));
-                        let f = Field {
-                            hint: None,
-                            tip: None,
-                            width: field,
-                            align: egui::Align2::RIGHT_CENTER,
-                            lit: false,
-                            bad: false,
-                            addon,
-                            blur_applies: true,
-                            empty_applies: false,
-                            handle: None,
-                            reset: Some(&zero),
-                        };
+                        let f = Field { addon, ..Field::number(field, &zero) };
                         let id = ui.make_persistent_id(("info_position", o.id, k));
                         if let Some(text) = framed_field(ui, id, &shown, &exact, f)
                             && let Ok(mm) = measure::coordinate(&text, units, *v)
@@ -548,19 +524,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
                 field_label(ui, label);
                 let shown = units.format(value);
                 let exact = format!("{}{}", units.exact_number(value), units.suffix());
-                let f = Field {
-                    hint: None,
-                    tip: None,
-                    width: field,
-                    align: egui::Align2::RIGHT_CENTER,
-                    lit: false,
-                    bad: false,
-                    addon: None,
-                    blur_applies: true,
-                    empty_applies: false,
-                    handle: Some(format!("info:imprint_{key}")),
-                    reset: Some(&zero),
-                };
+                let f = Field { handle: Some(format!("info:imprint_{key}")), ..Field::number(field, &zero) };
                 let id = ui.make_persistent_id(("info_imprint", key, b.id));
                 if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, f)).inner
                     && let Ok(v) = measure::length(&text, units, value)
@@ -629,20 +593,8 @@ fn node_settings(
         let exact = format!("{}{}", units.exact_number(op.size), units.suffix());
         let size = skraft_tools::tools::blend_option_default(skraft_tools::tools::SIZE_OPTION).unwrap_or(0.0);
         let size_default = format!("{}{}", units.exact_number(size), units.suffix());
-        let f = Field {
-            hint: None,
-            tip: None,
-            width: field,
-            align: egui::Align2::RIGHT_CENTER,
-            lit: false,
-            bad: false,
-            addon: None,
-            blur_applies: true,
-            empty_applies: false,
-            handle: Some("info:blend_size".into()),
-            // Its « × »: the size the tool starts with.
-            reset: Some(&size_default),
-        };
+        // Its « × »: the size the tool starts with.
+        let f = Field { handle: Some("info:blend_size".into()), ..Field::number(field, &size_default) };
         let id = ui.make_persistent_id(("info_blend_size", b.id));
         if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, f)).inner
             && let Ok(size) = measure::length(&text, units, op.size)
@@ -662,20 +614,8 @@ fn node_settings(
         let degrees = |a: f64| skraft_tools::vcb::format_angle(a.to_radians()).replace(skraft_model::APPROX, "");
         let shown = degrees(op.angle);
         let start = degrees(skraft_tools::tools::taper_option_default(skraft_tools::tools::TAPER_ANGLE_OPTION).unwrap_or(0.0));
-        let f = Field {
-            hint: None,
-            tip: None,
-            width: field,
-            align: egui::Align2::RIGHT_CENTER,
-            lit: false,
-            bad: false,
-            addon: None,
-            blur_applies: true,
-            empty_applies: false,
-            handle: Some("info:taper_angle".into()),
-            // Its « × »: the angle the tool starts with.
-            reset: Some(&start),
-        };
+        // Its « × »: the angle the tool starts with.
+        let f = Field { handle: Some("info:taper_angle".into()), ..Field::number(field, &start) };
         let id = ui.make_persistent_id(("info_taper_angle", b.id));
         if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &shown, f)).inner
             && let Ok(angle) = skraft_model::measure::angle(&text, op.angle)

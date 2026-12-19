@@ -283,19 +283,7 @@ fn panel(ui: &mut egui::Ui, id: Id, color: Rgb) -> Option<Rgb> {
             paint_swatch(ui, r, Some(now), Stroke::new(1.0, ui.visuals().text_color()));
             // The entity info's field: applied by Enter or a click away, Esc putting it back.
             let tip = t!("color.hex_tip");
-            let field = Field {
-                hint: None,
-                tip: Some(&tip),
-                width: HEX_FIELD,
-                align: egui::Align2::LEFT_CENTER,
-                lit: false,
-                bad: false,
-                addon: None,
-                blur_applies: true,
-                empty_applies: false,
-                handle: None,
-                reset: None,
-            };
+            let field = Field { tip: Some(&tip), ..Field::text(HEX_FIELD) };
             let shown = hex(now);
             if let Some(c) = framed_field(ui, id.with("hex"), &shown, &shown, field).and_then(|t| parse(&t)) {
                 picked = Some(c);
