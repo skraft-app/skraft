@@ -396,6 +396,14 @@ pub struct SceneGuide {
     pub shape: GuideShape,
 }
 
+impl SceneGuide {
+    /// Is it in the context `occurrences` leads to, or under it? Drawn in full then, the
+    /// others faded (docs/tools/tape-measure.md#display).
+    pub fn is_under(&self, occurrences: &[Id]) -> bool {
+        self.path.starts_with(occurrences)
+    }
+}
+
 #[derive(Default)]
 pub struct DisplayScene {
     /// Level 1: by `Arc<Solid>` address.

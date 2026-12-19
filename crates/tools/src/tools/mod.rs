@@ -1080,7 +1080,7 @@ impl Cx<'_> {
         if self.open_part.is_some() {
             return None;
         }
-        self.nearest_guide(px, |g| g.path.starts_with(self.context)).map(|g| GuidePath::new(g.path.clone(), g.id))
+        self.nearest_guide(px, |g| g.is_under(self.context)).map(|g| GuidePath::new(g.path.clone(), g.id))
     }
 
     /// The guide `keep` keeps near `px` (within [`GUIDE_PICK_PX`], not hidden by the model),

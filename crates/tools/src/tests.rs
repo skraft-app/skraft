@@ -3261,13 +3261,13 @@ fn a_guide_drawn_in_an_open_part_is_the_part_s() {
     assert!((origin.x - 325.0).abs() < 1e-3 && (origin.z - 50.0).abs() < 1e-3, "{origin}");
     let v = e.view();
     assert!(!guides_in(&v, ThemeColor::Guide).is_empty() && guides_in(&v, ThemeColor::FadedGuide).is_empty());
-    // Closed, the part's guide is outside the context: faded.
+    // Closed, the part's guide is under the context: still drawn in full.
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     e.set_tool(ToolKind::Select);
     e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
     assert_eq!(e.open_part(), None);
     let v = e.view();
-    assert!(guides_in(&v, ThemeColor::Guide).is_empty() && !guides_in(&v, ThemeColor::FadedGuide).is_empty());
+    assert!(!guides_in(&v, ThemeColor::Guide).is_empty() && guides_in(&v, ThemeColor::FadedGuide).is_empty());
 }
 
 fn hover(e: &mut Editor, p: DVec3) {
@@ -8132,10 +8132,12 @@ fn guides_are_selected_with_parts_at_any_depth() {
         e.input(ToolInput::Click { px: px(e, p), mods: shift });
     };
 
-    // Under « Context », the deeper guides are faded; under « Parts », half faded.
-    assert!(guides_in(&e.view(), ThemeColor::HalfFadedGuide).is_empty());
+    // The deeper guides drawn in full whatever the scope: the model's, the module's and the
+    // part's, in both copies.
+    assert_eq!(guides_in(&e.view(), ThemeColor::Guide).len(), 5);
     parts_scope(&mut e);
-    assert_eq!(guides_in(&e.view(), ThemeColor::HalfFadedGuide).len(), 4, "the module's and the part's, in both copies");
+    assert_eq!(guides_in(&e.view(), ThemeColor::Guide).len(), 5);
+    assert!(guides_in(&e.view(), ThemeColor::FadedGuide).is_empty());
 
     // A click near a guide takes it, at any depth, hovered first; Shift adds guides and parts.
     hover(&mut e, DVec3::new(100.0, 203.0, 0.0));

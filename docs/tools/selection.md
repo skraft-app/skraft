@@ -86,10 +86,10 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
   context's own, a module's, a part's (`Cx::guide_at`) — by Select, every tool's picking
   phase (not the Stretch's: `Picker::keeping` takes no guides) and Erase; a rectangle takes the
   guides it encloses or touches with the parts (`marquee_guides`). Shift adds or removes a
-  guide while keeping the parts, and a part while keeping the guides. Those within reach are
-  drawn **half faded** (`ThemeColor::HalfFadedGuide`), between the context's and the faded
-  others ([Tape measure and guides](tape-measure.md#display)). **Why:** « Parts » reaches the
-  parts at any depth; leaving their guides out forced opening each part to pick one.
+  guide while keeping the parts, and a part while keeping the guides. They are drawn in full
+  whatever the scope, as the context's own ([Tape measure and guides](tape-measure.md#display));
+  under « Context » a click leaves them. **Why:** « Parts » reaches the parts at any depth;
+  leaving their guides out forced opening each part to pick one.
 - Inside an open part, the selection stays the bodies' (no scope).
 - The navigator's click selects in its context, entering it, whatever the scope.
 

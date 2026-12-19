@@ -47,11 +47,11 @@ occurrences, with no kernel.
 - An infinite line is never inside a selection rectangle: only a crossing one takes it. A point
   is inside one or not.
 - The axes are drawn the same way, across the view (their negative halves faded).
-- Those of the active context in the theme's `guide`, the others (outside it, or in another
-  occurrence of the open part) faded as their parts are (`ThemeColor::FadedGuide`, blended).
-  Under the « Parts » selection scope, those at any depth under the active context are within
-  reach of a click: half faded (`ThemeColor::HalfFadedGuide`, half the fade;
-  [Selection](selection.md#selection-scope)).
+- Those of the active context and of everything under it, at any depth, in the theme's
+  `guide` (`SceneGuide::is_under`), the others (above or beside it, or in another occurrence of
+  the open part) faded as their parts are (`ThemeColor::FadedGuide`, blended), as SketchUp
+  draws them. A click takes those under the context only under the « Parts » selection scope
+  ([Selection](selection.md#selection-scope)).
 - The selected guides in the selection's colour, those hovered (or in the marquee) in the
   hover's; while moving, the selected ones are drawn where they go, and where they were only
   when copying.
