@@ -202,6 +202,13 @@ pub fn methods() -> Vec<Method> {
             schema::<SignParams>,
         ),
         m(
+            "context.rename",
+            "Names an entity of the level open by itself, as an occurrence: a body of the part open (« Haut <Trou#1> »), else an occurrence of the module edited (« Gauche »). Trimmed; empty, cleared. One undo.",
+            true,
+            Effect::Changes,
+            schema::<ContextRenameParams>,
+        ),
+        m(
             "model.document",
             "The document's recipe, as its file holds it (not saved); solids summed up unless `brep`.",
             true,
@@ -251,6 +258,20 @@ pub fn methods() -> Vec<Method> {
             schema::<ComponentParams>,
         ),
         m("components.purge", "Deletes every component not in the model (the unused ones).", true, Effect::Changes, schema::<NoParams>),
+        m(
+            "components.rename",
+            "Names a part or a module: every occurrence shows it. Trimmed, never empty, unique in the document; one undo.",
+            true,
+            Effect::Changes,
+            schema::<ComponentRenameParams>,
+        ),
+        m(
+            "bodies.rename",
+            "Names a body definition of a part (`model.geometry`'s `part` and body `def`): every body of it, copies included, shows the name. Trimmed; empty, named automatically again; need not be unique. One undo.",
+            true,
+            Effect::Changes,
+            schema::<BodyRenameParams>,
+        ),
         m(
             "model.materials",
             "The document's catalog (docs/ui/catalog.md): every material, covering and finish with its id, name, family, kind, colour, texture (image, real size, rotation), description, URL and how many placed parts show it; the one « Peindre » lays (`chosen`).",

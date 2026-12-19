@@ -7,6 +7,7 @@ use skraft_model::{Asset, Id, Material, Operation, PlacedPart};
 use skraft_tools::{Editor, Key, Modifiers, OptionValue, PilotPoint, Projection, StandardView, ToolInput, ToolKind};
 
 use crate::json::{self, v3};
+use crate::params::{BodyRenameParams, ComponentRenameParams, ContextRenameParams};
 use crate::params::{
     CameraParams, ComponentParams, DocumentParams, GeometryParams, Input, KeyName, NoParams, PickParams, Pointer, ProjectParams,
     ToolInputParams, ToolStateParams, ViewName,
@@ -34,6 +35,8 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
         "components.replace" => call.params().and_then(|p| library(e, &p, Library::Replace)),
         "components.delete" => call.params().and_then(|p| library(e, &p, Library::Delete)),
         "components.purge" => call.params::<NoParams>().and_then(|_| purge(e)),
+        "components.rename" => call.params().and_then(|p| rename_component(e, &p)),
+        "bodies.rename" => call.params().and_then(|p| rename_body_def(e, &p)),
         "model.materials" => call.params::<NoParams>().map(|_| Answer::Json(materials(e))),
         "materials.add" => call.params().and_then(|p| material_add(e, &p)),
         "materials.edit" => call.params().and_then(|p| material_edit(e, &p)),
@@ -44,6 +47,7 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
         "context.close" => call.params().map(|p| close(e, &p)),
         "context.select" => call.params().and_then(|p| select(e, &p)),
         "context.sign" => call.params().map(|p| sign(e, &p)),
+        "context.rename" => call.params().and_then(|p| rename_here(e, &p)),
         "tool.list" => call.params::<NoParams>().map(|_| tool_list()),
         "tool.state" => call.params::<ToolStateParams>().map(|p| tool_state(e, p.preview)),
         "tool.input" => call.params().and_then(|p| match ToolInputRun::new(p).step(e) {
@@ -63,7 +67,7 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
 
 /// Is `method` one the editor answers (an open document's)?
 pub fn is_editors(method: &str) -> bool {
-    ["model.", "tool.", "view.", "journal.", "components.", "materials.", "context."].iter().any(|p| method.starts_with(p))
+    ["model.", "tool.", "view.", "journal.", "components.", "bodies.", "materials.", "context."].iter().any(|p| method.starts_with(p))
 }
 
 /// `app.state` of the document `document` edited by `e`, saved to `path`: the editor's part
@@ -295,6 +299,63 @@ fn purge(e: &mut Editor) -> Outcome {
     }
     e.purge_unused();
     Ok(library_state(e))
+}
+
+// ---- the names: components.rename, bodies.rename, context.rename -------------------------------
+// The rules (trimmed, a component's never empty and unique, a body's or an occurrence's cleared
+// when empty) are the model's operations', as the app's fields apply them.
+
+/// What a rename answers: the revision and the name now.
+fn renamed(e: &Editor, name: &str) -> Answer {
+    Answer::Json(json!({ "revision": e.history().revision(), "name": name }))
+}
+
+fn rename_component(e: &mut Editor, p: &ComponentRenameParams) -> Outcome {
+    let c = Id(p.component);
+    if e.document().component(c).is_err() {
+        return Err(Error::Failed(format!("no component {} (model.components lists them)", p.component)));
+    }
+    apply(e, Operation::RenameComponent { component: c, name: p.name.clone() })?;
+    let name = e.document().component(c).map(|c| c.name.clone()).unwrap_or_default();
+    Ok(renamed(e, &name))
+}
+
+fn rename_body_def(e: &mut Editor, p: &BodyRenameParams) -> Outcome {
+    let (part, def) = (Id(p.part), Id(p.def));
+    if e.document().part(part).ok().and_then(|q| q.def(def)).is_none() {
+        return Err(Error::Failed(format!("no body definition {} in part {} (model.geometry lists them)", p.def, p.part)));
+    }
+    apply(e, Operation::RenameBodyDef { part, def, name: p.name.clone() })?;
+    let name = e.document().part(part).ok().and_then(|q| q.def(def)).map(|d| d.name.clone()).unwrap_or_default();
+    Ok(renamed(e, &name))
+}
+
+/// `context.rename`: a body of the part open, else an occurrence of the module edited.
+fn rename_here(e: &mut Editor, p: &ContextRenameParams) -> Outcome {
+    let (doc, id, name) = (e.document(), Id(p.id), p.name.clone());
+    let context = e.context_definition();
+    let op = match e.open_part_path() {
+        Some(open) => {
+            let part = doc.resolve(&open).ok().map(|o| o.component);
+            let Some(part) = part.filter(|&q| doc.part(q).ok().and_then(|q| q.any_body(id)).is_some()) else {
+                return Err(Error::Failed(format!("{} is not a body of the part open", p.id)));
+            };
+            Operation::RenameBody { part, body: id, name }
+        }
+        None => {
+            if doc.module(context).ok().and_then(|m| m.occurrence(id)).is_none() {
+                return Err(Error::Failed(format!("{} is not an occurrence of the module edited", p.id)));
+            }
+            Operation::RenameOccurrence { context, occurrence: id, name }
+        }
+    };
+    apply(e, op.clone())?;
+    let doc = e.document();
+    let name = match op {
+        Operation::RenameBody { part, body, .. } => doc.part(part).ok().and_then(|q| q.any_body(body)).map(|b| b.name.clone()),
+        _ => doc.module(context).ok().and_then(|m| m.occurrence(id)).map(|o| o.name.clone()),
+    };
+    Ok(renamed(e, &name.unwrap_or_default()))
 }
 
 // ---- model.materials, materials.* -------------------------------------------------------------
@@ -1459,6 +1520,40 @@ mod tests {
         assert!(matches!(call(&mut e, &Call::new("components.delete", json!({ "component": 999 }))), Some(Err(Error::Failed(_)))));
         json_of(&mut e, "components.delete", json!({ "component": id }));
         assert_eq!(json_of(&mut e, "model.components", Value::Null)["components"], json!([]));
+    }
+
+    #[test]
+    fn parts_bodies_and_occurrences_are_renamed() {
+        let mut e = editor();
+        draw_box(&mut e);
+        let part = json_of(&mut e, "model.geometry", json!({ "volume": false }))["parts"][0].clone();
+        let (component, occurrence) = (part["part"].as_u64().unwrap(), part["path"]["entity"].as_u64().unwrap());
+        let (body, def) = (part["bodies"][0]["id"].as_u64().unwrap(), part["bodies"][0]["def"].as_u64().unwrap());
+        let failed =
+            |e: &mut Editor, method: &str, params: Value| matches!(call(e, &Call::new(method, params)), Some(Err(Error::Failed(_))));
+
+        // The part: trimmed, never empty, one undo.
+        let named = json_of(&mut e, "components.rename", json!({ "component": component, "name": "  Pied " }));
+        assert_eq!(named["name"], "Pied");
+        assert_eq!(json_of(&mut e, "model.components", Value::Null)["components"][0]["named"], true);
+        assert!(failed(&mut e, "components.rename", json!({ "component": component, "name": " " })));
+        assert!(failed(&mut e, "components.rename", json!({ "component": 999, "name": "x" })));
+
+        // The occurrence, in the model: its own name, then cleared.
+        assert_eq!(json_of(&mut e, "context.rename", json!({ "id": occurrence, "name": " Gauche " }))["name"], "Gauche");
+        assert_eq!(json_of(&mut e, "model.geometry", json!({ "volume": false }))["parts"][0]["occurrence_name"], "Gauche");
+        assert_eq!(json_of(&mut e, "context.rename", json!({ "id": occurrence, "name": "" }))["name"], "");
+        assert!(failed(&mut e, "context.rename", json!({ "id": body, "name": "x" })), "a body is not of the model's level");
+
+        // The body definition, from anywhere; its body by itself, in the part open.
+        assert_eq!(json_of(&mut e, "bodies.rename", json!({ "part": component, "def": def, "name": "Montant" }))["name"], "Montant");
+        assert!(failed(&mut e, "bodies.rename", json!({ "part": component, "def": 999, "name": "x" })));
+        json_of(&mut e, "context.open", json!({ "ids": [occurrence] }));
+        assert_eq!(json_of(&mut e, "context.rename", json!({ "id": body, "name": "Haut" }))["name"], "Haut");
+        assert!(failed(&mut e, "context.rename", json!({ "id": occurrence, "name": "x" })), "an occurrence is not of the part's level");
+        let revision = e.history().revision();
+        e.undo();
+        assert_eq!(e.history().revision(), revision - 1, "one undo each");
     }
 
     /// A PNG of `w` × `h`, its left half black, its right half white: a mean of 188.
