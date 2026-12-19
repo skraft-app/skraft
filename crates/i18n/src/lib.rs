@@ -184,6 +184,16 @@ pub fn set_locale(locale: &str) {
     *LOCALE.write().unwrap_or_else(|e| e.into_inner()) = if known { locale.to_owned() } else { String::new() };
 }
 
+/// Runs `f` with the texts in `locale`, then puts the locale back: for a program writing every
+/// language in turn (the user guide's site), doing nothing else meanwhile.
+pub fn in_locale<R>(locale: &str, f: impl FnOnce() -> R) -> R {
+    let before = self::locale();
+    set_locale(locale);
+    let r = f();
+    set_locale(&before);
+    r
+}
+
 /// The locale of a system none of whose languages has a catalog.
 pub const SYSTEM_FALLBACK: &str = "en";
 
