@@ -2,11 +2,11 @@
 //! model, the entity info and its properties, the components and materials cards and what they
 //! share.
 
-use glam::{DAffine3, DVec3};
+use glam::DAffine3;
 use skraft_i18n::{t, tp};
 use skraft_model::{
     BodiesTo, ComponentKind, Document, EntityPath, Family, FastMap, FastSet, GuideShape, Id, MaterialKind, Nature, Occurrence, Operation,
-    PropTarget, Scope, Sign, Source, Units, measure,
+    PropTarget, Scope, Sign, Source, measure,
 };
 use skraft_tools::Editor;
 

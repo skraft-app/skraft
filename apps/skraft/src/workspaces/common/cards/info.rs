@@ -116,11 +116,6 @@ pub(crate) fn field_label(ui: &mut egui::Ui, text: String) {
     });
 }
 
-fn dims(lo: DVec3, hi: DVec3, units: &Units) -> String {
-    let d = hi - lo;
-    format!("{} × {} × {}{}", units.number(d.x), units.number(d.y), units.number(d.z), units.suffix())
-}
-
 /// What is selected: an occurrence (a part, a module), a guide; a part open, a body or a
 /// composition of its bodies, in it or in the composition open (docs/model/bodies.md) — nothing shown for the part itself,
 /// the selection empty.
@@ -225,13 +220,13 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
                 let mut t = o.transform.translation;
                 let before = t;
                 // Their « × »: back to 0.
-                let zero = format!("{}{}", units.exact_number(0.0), units.suffix());
+                let zero = units.exact(0.0);
                 ui.vertical(|ui| {
                     let axes = [skraft_theme::AXIS_X, skraft_theme::AXIS_Y, skraft_theme::AXIS_Z];
                     for (k, (v, axis)) in [&mut t.x, &mut t.y, &mut t.z].into_iter().zip(axes).enumerate() {
                         let letter = ["X", "Y", "Z"][k];
                         let shown = units.format(*v);
-                        let exact = format!("{}{}", units.exact_number(*v), units.suffix());
+                        let exact = units.exact(*v);
                         let addon = Some((letter, crate::kit::style::color(axis)));
                         let f = Field { addon, ..Field::number(field, &zero) };
                         let id = ui.make_persistent_id(("info_position", o.id, k));
@@ -305,7 +300,7 @@ fn component_rows(
         ui.end_row();
     } else if let Some((lo, hi)) = editor.scene().bounds_of(p.shape()) {
         ui.label(t!("panel.entity_info.dimensions"));
-        cut_label(ui, dims(lo, hi, &doc.settings().units), field);
+        cut_label(ui, doc.settings().units.size3(hi - lo), field);
         ui.end_row();
     }
 }
@@ -519,11 +514,11 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
             let c = r.clearance;
             let rows =
                 [("around", t!("panel.entity_info.imprint_around"), c.around), ("deep", t!("panel.entity_info.imprint_deep"), c.deep)];
-            let zero = format!("{}{}", units.exact_number(0.0), units.suffix());
+            let zero = units.exact(0.0);
             for (key, label, value) in rows {
                 field_label(ui, label);
                 let shown = units.format(value);
-                let exact = format!("{}{}", units.exact_number(value), units.suffix());
+                let exact = units.exact(value);
                 let f = Field { handle: Some(format!("info:imprint_{key}")), ..Field::number(field, &zero) };
                 let id = ui.make_persistent_id(("info_imprint", key, b.id));
                 if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, f)).inner
@@ -550,7 +545,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
         // Its solid's exact box, in its own axes, once the kernel has given it.
         if let Some((lo, hi)) = editor.scene().bounds_of(&def.solid) {
             ui.label(t!("panel.entity_info.dimensions"));
-            cut_label(ui, dims(lo, hi, units), field);
+            cut_label(ui, units.size3(hi - lo), field);
             ui.end_row();
         }
         let copies = p.copies_of(b.def);
@@ -590,9 +585,9 @@ fn node_settings(
         };
         field_label(ui, label);
         let shown = units.format(op.size);
-        let exact = format!("{}{}", units.exact_number(op.size), units.suffix());
+        let exact = units.exact(op.size);
         let size = skraft_tools::tools::blend_option_default(skraft_tools::tools::SIZE_OPTION).unwrap_or(0.0);
-        let size_default = format!("{}{}", units.exact_number(size), units.suffix());
+        let size_default = units.exact(size);
         // Its « × »: the size the tool starts with.
         let f = Field { handle: Some("info:blend_size".into()), ..Field::number(field, &size_default) };
         let id = ui.make_persistent_id(("info_blend_size", b.id));
@@ -611,7 +606,7 @@ fn node_settings(
     // A taper node's angle, edited here (docs/tools/taper.md).
     if let Some(op) = def.op().and_then(|o| o.taper()) {
         field_label(ui, t!("tool.taper.vcb"));
-        let degrees = |a: f64| skraft_tools::vcb::format_angle(a.to_radians()).replace(skraft_model::APPROX, "");
+        let degrees = |a: f64| skraft_tools::vcb::exact_angle(a.to_radians());
         let shown = degrees(op.angle);
         let start = degrees(skraft_tools::tools::taper_option_default(skraft_tools::tools::TAPER_ANGLE_OPTION).unwrap_or(0.0));
         // Its « × »: the angle the tool starts with.

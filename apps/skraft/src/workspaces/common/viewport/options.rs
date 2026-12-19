@@ -217,15 +217,10 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action
             // The « × » puts back what the option starts with (else 0).
             let d = editor.tool_option_default(o.key);
             let (shown, exact, reset, v) = match o.value {
-                OptionValue::Length(v) => (
-                    units.format(v),
-                    format!("{}{}", units.exact_number(v), units.suffix()),
-                    format!("{}{}", units.exact_number(d), units.suffix()),
-                    v,
-                ),
+                OptionValue::Length(v) => (units.format(v), units.exact(v), units.exact(d), v),
                 // Degrees, to a tenth.
                 OptionValue::Angle(v) => {
-                    let degrees = |a: f64| skraft_tools::vcb::format_angle(a.to_radians()).replace(skraft_model::APPROX, "");
+                    let degrees = |a: f64| skraft_tools::vcb::exact_angle(a.to_radians());
                     (degrees(v), degrees(v), degrees(d), v)
                 }
                 // Lit when not its default (a length's is 0, a count's the tool's).

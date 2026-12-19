@@ -1782,7 +1782,7 @@ pub(crate) fn node_value(op: &skraft_model::kernel::names::NodeOp, units: &skraf
                 Blend::Chamfer => t!("panel.navigator.chamfer_size", size = size),
             }
         }
-        NodeOp::Taper(d) => skraft_tools::vcb::format_angle(d.angle.to_radians()).replace(skraft_model::APPROX, ""),
+        NodeOp::Taper(d) => skraft_tools::vcb::exact_angle(d.angle.to_radians()),
     }
 }
 
