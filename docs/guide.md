@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [apps/guide/src/lib.rs, apps/guide/src/scenario.rs, apps/guide/src/app.rs, apps/guide/src/frame.rs, apps/guide/src/clip.rs, apps/guide/src/pages.rs, apps/guide/tests/guide/pages.rs, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/guide/src/segments.rs, apps/guide/tests/guide/translations.rs, .claude/skills/sk-translate-guide/SKILL.md, apps/guide-site/src/main.rs, scripts/build-web.sh, apps/skraft/src/app/command_run.rs, crates/i18n/src/lib.rs, apps/guide/src/main.rs, apps/guide/tests/guide/scenarios.rs, scripts/guide-shots.sh, apps/skraft/src/prefs.rs, crates/guide-files/src/lib.rs]
+code: [apps/guide/src/lib.rs, apps/guide/src/scenario.rs, apps/guide/src/app.rs, apps/guide/src/frame.rs, apps/guide/src/clip.rs, apps/guide/src/pages.rs, apps/guide/tests/guide/pages.rs, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/guide/src/segments.rs, apps/guide/tests/guide/translations.rs, .claude/skills/sk-translate-guide/SKILL.md, apps/guide-site/src/main.rs, crates/i18n/src/keys.rs, scripts/build-web.sh, apps/skraft/src/app/command_run.rs, crates/i18n/src/lib.rs, apps/guide/src/main.rs, apps/guide/tests/guide/scenarios.rs, scripts/guide-shots.sh, apps/skraft/src/prefs.rs, crates/guide-files/src/lib.rs]
 ---
 
 # The user guide
@@ -263,10 +263,13 @@ the version the web runs. `apps/guide-site` (`skraft-guide-site <out>`, run by
   (`guide/images/<language>/`), a translation's marks left as HTML comments;
 - around each page, a bar, the top row of its sheet, kept at the top of the window while the
   page scrolls: the logo and the guide's name leading to its
-  contents, the same page in the other languages, the way to the app (`../../`); the site's few
-  words from the catalogs (`guide_site.*`);
+  contents, the [search](#search) field, the same page in the other languages, the way to the
+  app (`../../`); the site's few words from the catalogs (`guide_site.*`);
 - under each page, a footer, the sheet's bottom row: the way out of the guide, to skraft.app
   (which sends the reader to their language), the source code and its licence on GitHub;
+- one style sheet, `guide.css`, linked with its contents' version (`guide.css?v=…`): a browser
+  keeping it in its cache takes the new one as soon as it changes, never an old sheet under
+  new pages;
 - the look of skraft.app, the home page: its paper, ink and accent (dark mode too), its fonts
   (IBM Plex Sans and Mono, OFL, kept in `web/fonts/` and served beside the pages), the page as
   a sheet in its double frame, a section's number in a box, the images framed by a rule;
@@ -284,6 +287,45 @@ the version the web runs. `apps/guide-site` (`skraft-guide-site <out>`, run by
   in that order, and a menu beside each page — the same parts, the page shown lit, kept in
   sight while the page scrolls (under it on a phone) —; `guide/index.html` sending the reader
   to their browser's language if the guide has it, else English.
+
+### Search
+
+The bar's field searches the language's pages, by section: a heading starts one, up to the next.
+
+- **The index**: `guide/<language>/search.json`, written with the pages — each page's title, each
+  section's heading, its id and its words as plain text (the images', the comments' left out),
+  the home page as `index`; and the names of the keys ([below](#keys)). About 220 KB for the
+  French, fetched at the field's first focus only: a page read without searching never loads it.
+- **Matching**: each word typed matches the start of a word, folded as the app's searches fold
+  ([Components library](ui/components-library.md#search), `skraft_tools::search::fold`): case
+  and accents aside, the ligatures spelt out (`conge` finds « congé », `oeil` « œil »), written
+  again in the page's script, which cannot call it; a section is found when it has them all, in its heading, its page's title
+  or its text. Ranked by where they are (the heading first, then the page's title for its first
+  section, then the text), how often (up to five times) and how close together (all within 60
+  characters, then 200); the twelve first shown, the page and the heading over an excerpt
+  around the first word found, the words lit.
+- **The keys**: a key's name finds the key by any of its names, whole — `shift`, `maj` and `⇧`
+  find « Maj », `esc` finds « Échap », `⌘` finds « Ctrl » —, in every language of the guide,
+  from `skraft_i18n::Key::names` (its fixed names, its symbol, the catalog's `key.*`), the
+  list the command palette reads a shortcut by too ([Commands](ui/commands.md)). A symbol is
+  a word of its own, even against a letter (`⇧⌘Z`).
+- **The page found**: a result's link carries the words, `profile.html?q=conge%20rayon#pas-à-pas`;
+  the page opened lights them in its text, alike, scrolls to the first in the section the link
+  leads to, and keeps them in the field; Esc (or the field's cross) puts it back and drops `q`
+  from the address, so that the page read again is not lit.
+- **The keyboard**: `/` brings the field, ↑ ↓ choose a result, Enter opens it, Esc closes the list, then
+  empties the field.
+
+The field fills its cell of the bar, a magnifier at its start and a cross emptying it at its end
+(drawn as the magnifier, the browser's own hidden); on a phone, a row of its own under the bar.
+
+**Why** the start of a word, where the app's searches take any part of a name: a name is a few
+words, a section a hundred; a part of a word would find `tab` in « portable », `rond` in
+« arrondir ».
+
+**Why** an index of its own and not a search engine (Pagefind, lunr): 320 sections are searched
+in a few milliseconds by a page's script, with nothing more to build, install or keep up to
+date; the matching is the guide's own — its keys, its French — and tested with it.
 
 « Guide d'utilisation » (`app.guide`, the File menu, the command palette) opens
 `try.skraft.app/guide/<language>/` in the browser, in the interface's language if the guide has

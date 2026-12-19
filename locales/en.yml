@@ -55,6 +55,10 @@ key:
   command: "Cmd"
   space: "Space"
   delete: "Del"
+  # Searched by their names too (crates/i18n/src/keys.rs).
+  escape: "Esc"
+  enter: "Enter"
+  tab: "Tab"
 
 window:
   untitled: "Untitled"
@@ -2745,6 +2749,11 @@ guide_site:
   # The footer's links (skraft.app beside them, as it is).
   source: "Source code"
   license: "GPL v3 licence"
+  # The search field in the bar, and what it says when nothing matches.
+  search: "Search the guide"
+  search_none: "No results"
+  # The cross emptying the field, read by a screen reader.
+  search_clear: "Clear the search"
   # The contents' parts beside the workspaces (guide/README.md).
   part:
     start: "Getting started"

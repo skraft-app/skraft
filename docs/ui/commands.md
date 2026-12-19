@@ -45,7 +45,9 @@ has its own page ([Control protocol](../control-protocol.md)).
   holds every enabled command of the workspace, the debug ones with the debug menu.
 - **Search by key** (the palette and the *Shortcuts* tab, `commands::search`): a query that
   reads as one shortcut (`commands::shortcut_query`: one key by its name or as shown, its
-  modifiers by their stored, macOS or shown names, in any order: `b`, `⇧⌘Z`, `maj+z`) lists
+  modifiers by their stored, macOS or shown names, `skraft_i18n::Key::names` — the user guide's
+  search reads keys by them too ([User guide](../guide.md#search)) —, in any order: `b`, `⇧⌘Z`,
+  `maj+z`) lists
   first the commands it is the shortcut of, under « Raccourci ⇧⌘Z », then those its words
   find, under their menus.
 

@@ -18,3 +18,5 @@ skraft-i18n.workspace = true
 skraft-guide-files.workspace = true
 # Markdown to HTML; only its HTML writer, no command line.
 pulldown-cmark = { version = "0.13.6", default-features = false, features = ["html"] }
+# The search index (search.json), the sections' words escaped as JSON.
+serde_json.workspace = true

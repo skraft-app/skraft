@@ -8,6 +8,9 @@
 //! its HTML, an image keeps its path (`../images/<language>/…`), a translation's marks stay
 //! HTML comments. The pages' order and parts are the guide's contents (`guide/README.md`, its
 //! « Pages »): the contents page lists them by part, and a menu beside each page too.
+//!
+//! Each language has its search index, `<language>/search.json`: every section of every page,
+//! its words as plain text, which the field in the bar searches (docs/guide.md#search).
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -47,17 +50,19 @@ struct Words {
     license: String,
     /// The language's name in itself (« Français »).
     name: String,
+    /// The search field's placeholder, and what it says when nothing matches.
+    search: String,
+    search_none: String,
+    /// The button emptying the field, for a screen reader.
+    search_clear: String,
 }
 
-/// The words of each language, read once: the locale is set for each in turn (this program
-/// does nothing else meanwhile), then put back.
+/// The words of each language, read once.
 fn words(languages: &[String]) -> Vec<(String, Words)> {
-    let before = skraft_i18n::locale();
-    let found = languages
+    languages
         .iter()
         .map(|l| {
-            skraft_i18n::set_locale(l);
-            let w = Words {
+            let w = skraft_i18n::in_locale(l, || Words {
                 title: t!("guide_site.title"),
                 contents: t!("guide_site.contents"),
                 home: t!("guide_site.home"),
@@ -66,12 +71,13 @@ fn words(languages: &[String]) -> Vec<(String, Words)> {
                 source: t!("guide_site.source"),
                 license: t!("guide_site.license"),
                 name: skraft_i18n::locale_name(l),
-            };
+                search: t!("guide_site.search"),
+                search_none: t!("guide_site.search_none"),
+                search_clear: t!("guide_site.search_clear"),
+            });
             (l.clone(), w)
         })
-        .collect();
-    skraft_i18n::set_locale(&before);
-    found
+        .collect()
 }
 
 /// The words of `language` among `all`.
@@ -161,10 +167,23 @@ fn order(guide: &Path) -> Result<Vec<String>, String> {
     Ok(parts(guide)?.into_iter().flat_map(|p| p.pages).collect())
 }
 
-/// A page made HTML: its title (its first heading's text) and its body.
+/// A page made HTML: its title (its first heading's text), its body and its sections, for the
+/// search index.
 struct Page {
     title: String,
     body: String,
+    sections: Vec<Section>,
+}
+
+/// A part of a page under a heading, up to the next one: what a search finds and leads to.
+#[derive(Debug, PartialEq)]
+struct Section {
+    /// Its heading's words (`3. Placer les tablettes`).
+    title: String,
+    /// Its heading's id; empty for the page's title, the page's top.
+    anchor: String,
+    /// Its words as plain text, on one line: the images', the code's and the comments' left out.
+    text: String,
 }
 
 fn render(markdown: &str) -> Page {
@@ -191,10 +210,74 @@ fn render(markdown: &str) -> Page {
         })
         .collect();
     let events = with_ids(events);
+    let sections = sections(&events);
     let mut body = String::new();
     html::push_html(&mut body, events.into_iter());
     let body = numbered(&body);
-    Page { title, body }
+    Page { title, body, sections }
+}
+
+/// A page's sections, from its events once its headings have their ids: a heading starts one;
+/// the first, the page's title, leads to the page's top.
+fn sections(events: &[Event<'_>]) -> Vec<Section> {
+    let mut sections: Vec<Section> = Vec::new();
+    let (mut in_heading, mut in_image) = (false, false);
+    for event in events {
+        match event {
+            Event::Start(Tag::Heading { level, id, .. }) => {
+                let anchor =
+                    if *level == HeadingLevel::H1 && sections.is_empty() { String::new() } else { id.as_deref().unwrap_or("").to_string() };
+                sections.push(Section { title: String::new(), anchor, text: String::new() });
+                in_heading = true;
+            }
+            Event::End(TagEnd::Heading(_)) => in_heading = false,
+            Event::Start(Tag::Image { .. }) => in_image = true,
+            Event::End(TagEnd::Image) => in_image = false,
+            Event::Text(t) | Event::Code(t) if !in_image => {
+                let Some(s) = sections.last_mut() else { continue };
+                if in_heading { s.title.push_str(t) } else { s.text.push_str(t) }
+            }
+            // A break, or the end of a block: the words apart.
+            Event::SoftBreak
+            | Event::HardBreak
+            | Event::End(TagEnd::Paragraph | TagEnd::Item | TagEnd::TableCell | TagEnd::CodeBlock | TagEnd::BlockQuote(_)) => {
+                if let Some(s) = sections.last_mut() {
+                    s.text.push(' ');
+                }
+            }
+            _ => {}
+        }
+    }
+    for s in &mut sections {
+        s.text = s.text.split_whitespace().collect::<Vec<_>>().join(" ");
+    }
+    sections
+}
+
+/// The names of each key a page may name (`Maj`, `shift`, `⇧`), in every language of the guide:
+/// a reader searches a key by any of them (docs/guide.md#search).
+fn key_names(languages: &[String]) -> Vec<Vec<String>> {
+    skraft_i18n::Key::ALL
+        .iter()
+        .map(|key| {
+            let mut names: Vec<String> = languages.iter().flat_map(|l| skraft_i18n::in_locale(l, || key.names())).collect();
+            names.sort();
+            names.dedup();
+            names
+        })
+        .collect()
+}
+
+/// A language's search index: `{"pages": {name: title}, "sections": [[page, title, anchor,
+/// text]…], "keys": [[name…]…]}`, the pages in the contents' order, the home page as `index`.
+fn search_index(rendered: &[(String, Page)], keys: &[Vec<String>]) -> String {
+    let pages: serde_json::Map<String, serde_json::Value> =
+        rendered.iter().map(|(name, page)| (name.clone(), page.title.clone().into())).collect();
+    let sections: Vec<[&str; 4]> = rendered
+        .iter()
+        .flat_map(|(name, page)| page.sections.iter().map(move |s| [name.as_str(), s.title.as_str(), s.anchor.as_str(), s.text.as_str()]))
+        .collect();
+    serde_json::json!({ "pages": pages, "sections": sections, "keys": keys }).to_string()
 }
 
 /// French typography: the space after « and before » : ; ? ! made non-breaking, so that a line
@@ -383,18 +466,20 @@ fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="{description}">
 <title>{full_title}</title>
-<link rel="stylesheet" href="../guide.css">
+<link rel="stylesheet" href="../guide.css?v={version}">
 <link rel="icon" href="../logo.svg" type="image/svg+xml">
 </head>
 <body>
 <div class="sheet{wide}">
 <header class="bar">
 <a class="brand" href="index.html"><img src="../logo.svg" alt="" width="30" height="30"><span>{site}</span></a>
+<div class="search" role="search"><svg class="loupe" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5"/><path d="M10.2 10.2 15 15"/></svg><input type="search" placeholder="{search}" aria-label="{search}" autocomplete="off" spellcheck="false" data-none="{search_none}"><button type="button" class="clear" aria-label="{search_clear}" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5"/></svg></button><div class="results" hidden></div></div>
 <nav>{others}<a class="try" href="../../">{open_app} <span aria-hidden="true">→</span></a></nav>
 </header>
 {layout}
 <footer class="foot"><a href="{SITE}">skraft.app</a><a href="{REPOSITORY}">{source}</a><a href="{REPOSITORY}/blob/main/LICENSE">{license}</a></footer>
 </div>
+<script>{SEARCH_SCRIPT}</script>
 </body>
 </html>
 "#,
@@ -405,6 +490,10 @@ fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: 
         open_app = escape(&w.open_app),
         source = escape(&w.source),
         license = escape(&w.license),
+        search = escape(&w.search),
+        search_clear = escape(&w.search_clear),
+        version = style_version(),
+        search_none = escape(&w.search_none),
         layout = match menu {
             Some(menu) =>
                 format!("<div class=\"with-menu\">\n<main tabindex=\"-1\">\n{body}</main>\n{menu}</div>\n<script>{MENU_SCRIPT}</script>"),
@@ -429,11 +518,10 @@ fn write_site(guide: &Path, out: &Path) -> Result<usize, String> {
     let languages = languages(guide)?;
     let all = words(&languages);
     let parts = parts(guide)?;
-    let before = skraft_i18n::locale();
+    let keys = key_names(&languages);
     let mut count = 0;
     for language in &languages {
         // Every page of the language first: the menu beside each lists them all.
-        skraft_i18n::set_locale(language);
         let mut contents: Contents = Vec::new();
         let mut rendered: Vec<(String, Page)> = Vec::new();
         for part in &parts {
@@ -447,9 +535,8 @@ fn write_site(guide: &Path, out: &Path) -> Result<usize, String> {
                 pages.push((name.clone(), page.title.clone()));
                 rendered.push((name.clone(), page));
             }
-            contents.push((part, part.title(), pages));
+            contents.push((part, skraft_i18n::in_locale(language, || part.title()), pages));
         }
-        skraft_i18n::set_locale(&before);
         let w = of(&all, language);
         for (name, page) in &rendered {
             let menu = menu(&contents, &w.contents, &w.home, name);
@@ -466,12 +553,15 @@ fn write_site(guide: &Path, out: &Path) -> Result<usize, String> {
                 page.body = sized(&page.body, &guide.join(language));
                 let menu = menu(&contents, &w.contents, &w.home, HOME);
                 write(&out.join(language).join("index.html"), &document(language, &all, None, &w.title, &page.body, Some(&menu)))?;
+                // Searched first, as the menu shows it.
+                rendered.insert(0, ("index".to_string(), page));
             }
             Err(_) => {
                 let body = contents_body(&contents, w);
                 write(&out.join(language).join("index.html"), &document(language, &all, None, &w.title, &body, None))?;
             }
         }
+        write(&out.join(language).join("search.json"), &search_index(&rendered, &keys))?;
         copy_images(&guide.join("images").join(language), &out.join("images").join(language))?;
     }
     write(&out.join("guide.css"), STYLE)?;
@@ -503,6 +593,7 @@ fn copy_images(from: &Path, to: &Path) -> Result<(), String> {
 fn chooser(all: &[(String, Words)]) -> String {
     let fallback = if all.iter().any(|(l, _)| l == "en") { "en" } else { "fr" };
     let languages = all.iter().map(|(l, _)| format!("\"{l}\"")).collect::<Vec<_>>().join(",");
+    let version = style_version();
     let links: String =
         all.iter().map(|(l, w)| format!(r#"<li><a href="{l}/" hreflang="{l}" lang="{l}">{}</a></li>"#, escape(&w.title))).collect();
     format!(
@@ -512,7 +603,7 @@ fn chooser(all: &[(String, Words)]) -> String {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Skraft</title>
-<link rel="stylesheet" href="guide.css">
+<link rel="stylesheet" href="guide.css?v={version}">
 <script>
 (function () {{
   var have = [{languages}];
@@ -530,6 +621,14 @@ fn chooser(all: &[(String, Words)]) -> String {
     )
 }
 
+/// The style sheet's version, from its contents (FNV-1a), in its links (`guide.css?v=…`): a
+/// browser keeping a sheet in its cache takes the new one as soon as it changes, never an old
+/// sheet under new pages.
+fn style_version() -> String {
+    let hash = STYLE.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |h, b| (h ^ b as u64).wrapping_mul(0x100_0000_01b3));
+    format!("{:08x}", hash >> 32)
+}
+
 /// The home page's fonts (skraft.app), served beside the pages.
 const FONTS: [(&str, &[u8]); 3] = [
     ("IBMPlexSans-Variable.woff2", include_bytes!("../../../web/fonts/IBMPlexSans-Variable.woff2")),
@@ -542,6 +641,188 @@ const FONTS: [(&str, &[u8]); 3] = [
 const MENU_SCRIPT: &str = "(function () { var m = document.querySelector('.menu'), h = m && m.querySelector('.here'); \
 if (h) { m.scrollTop = h.offsetTop - m.clientHeight / 3; } var p = document.querySelector('.with-menu main'); \
 if (p && !location.hash) { p.focus({ preventScroll: true }); } })();";
+
+/// The search field in the bar (docs/guide.md#search): the language's index read at its first
+/// focus; each word typed matches the start of a word, case and accents aside, a key's name any
+/// of its names (`shift`: `Maj`, `⇧`); the sections where they all are, ranked by where they are
+/// (the section's title, the page's, its text), how often and how close together, the words lit
+/// in their text. `/` brings the field, ↑ ↓ choose, Enter opens, Esc closes. A result's link
+/// carries the words (`?q=`): the page it opens lights them, until Esc.
+const SEARCH_SCRIPT: &str = r##"(function () {
+  var box = document.querySelector('.search'); if (!box) return;
+  var input = box.querySelector('input'), list = box.querySelector('.results'), clear = box.querySelector('.clear');
+  var index = null, keys = [], loading = false, found = [], picked = 0, MAX = 12;
+  var marks = /[\u0300-\u036f]/g, B = '(?<![\\p{L}\\p{N}])', A = '(?![\\p{L}\\p{N}])';
+  // Folded as the app's searches fold (crates/tools/src/search.rs, `fold`): lowercase, the
+  // accents off, the ligatures spelt out (œ → oe). With, for each unit of the folded text, where
+  // its letter starts and ends in the text: a word found there is lit in the text.
+  var LIGATURES = { 'æ': 'ae', 'œ': 'oe', 'ß': 'ss' };
+  function folded(text) {
+    var out = '', from = [], to = [], i = 0;
+    for (var c of text) {
+      var l = c.toLowerCase(), f = LIGATURES[l] || l.normalize('NFD').replace(marks, '');
+      if (!f.length) f = c;
+      out += f;
+      for (var k = 0; k < f.length; k++) { from.push(i); to.push(i + c.length); }
+      i += c.length;
+    }
+    return { s: out, from: from, to: to };
+  }
+  function fold(text) { return folded(text).s; }
+  // Where a match of the folded text stands in the text.
+  function place(f, m) { return [f.from[m.index], f.to[m.index + m[0].length - 1]]; }
+  function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function re(t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+  function load(then) {
+    if (index || loading) return; loading = true;
+    fetch('search.json').then(function (r) { return r.json(); }).then(function (d) {
+      keys = (d.keys || []).map(function (g) { return g.map(fold); });
+      index = d.sections.map(function (s) {
+        var page = d.pages[s[0]] || '';
+        var x = folded(s[3]);
+        return { page: s[0], pageTitle: page, title: s[1], anchor: s[2], text: s[3], fp: fold(page), ft: fold(s[1]), fx: x.s, x: x };
+      });
+      (then || run)();
+    }).catch(function () { loading = false; });
+  }
+  // The words typed, and the keys' symbols (⇧, ⌘) each a word.
+  function words(q) { return fold(q).match(/[\p{L}\p{N}]+|\p{So}/gu) || []; }
+  // A word's pattern: the start of a word; a key's name, any of the key's names, whole (a
+  // symbol may touch a letter: ⇧⌘Z).
+  function pattern(w) {
+    var alts = [re(w)];
+    keys.forEach(function (g) {
+      if (g.some(function (n) { return n === w || (w.length >= 3 && n.indexOf(w) === 0); }))
+        g.forEach(function (n) { if (n !== w) alts.push(re(n) + (/[\p{L}\p{N}]$/u.test(n) ? A : '')); });
+    });
+    return B + '(?:' + alts.join('|') + ')';
+  }
+  function positions(r, text) {
+    var out = [], m; r.lastIndex = 0;
+    while ((m = r.exec(text)) && out.length < 50) { out.push(m.index); r.lastIndex = m.index + Math.max(1, m[0].length); }
+    return out;
+  }
+  // The smallest stretch of text holding every word: from each place of the first, the farthest
+  // of the others' nearest places.
+  function span(all) {
+    var best = Infinity;
+    all[0].forEach(function (p) {
+      var far = 0;
+      for (var i = 1; i < all.length; i++) far = Math.max(far, Math.min.apply(null, all[i].map(function (q) { return Math.abs(q - p); })));
+      best = Math.min(best, far);
+    });
+    return best;
+  }
+  function search(ws) {
+    var pats = ws.map(function (w) { return new RegExp(pattern(w), 'gu'); }), out = [];
+    index.forEach(function (s, i) {
+      var score = 0, all = [];
+      for (var r of pats) {
+        r.lastIndex = 0; var t = r.test(s.ft); r.lastIndex = 0; var p = r.test(s.fp);
+        var at = positions(r, s.fx);
+        if (!t && !p && !at.length) return;
+        score += (t ? 8 : 0) + (p ? (s.anchor ? 2 : 6) : 0) + (at.length ? 1 + 0.25 * Math.min(at.length - 1, 4) : 0);
+        if (at.length) all.push(at);
+      }
+      if (all.length > 1 && all.length === pats.length) { var d = span(all); score += d < 60 ? 3 : d < 200 ? 1.5 : 0; }
+      out.push({ s: s, score: score, i: i });
+    });
+    out.sort(function (a, b) { return b.score - a.score || a.i - b.i; });
+    return out.slice(0, MAX).map(function (o) { return o.s; });
+  }
+  // Around the first word found in the text, the words lit.
+  function excerpt(s, ws) {
+    var lit = new RegExp(ws.map(pattern).join('|'), 'gu');
+    var hit = s.fx.search(lit), first = hit < 0 ? 0 : s.x.from[hit];
+    var from = Math.max(0, first - 50), to = Math.min(s.text.length, from + 170);
+    if (from > 0) { var sp = s.text.indexOf(' ', from); if (sp >= 0 && sp < first) from = sp + 1; }
+    if (to < s.text.length) { var e = s.text.lastIndexOf(' ', to); if (e > first) to = e; }
+    var out = '', at = from, m;
+    while ((m = lit.exec(s.fx))) {
+      if (!m[0].length) { lit.lastIndex++; continue; }
+      var p = place(s.x, m);
+      if (p[0] >= to) break;
+      if (p[0] < at) continue;
+      out += esc(s.text.slice(at, p[0])) + '<mark>' + esc(s.text.slice(p[0], p[1])) + '</mark>';
+      at = p[1];
+    }
+    out += esc(s.text.slice(at, to));
+    return (from > 0 ? '… ' : '') + out + (to < s.text.length ? ' …' : '');
+  }
+  function show() {
+    list.querySelectorAll('a').forEach(function (a, i) { a.classList.toggle('picked', i === picked); if (i === picked) a.scrollIntoView({ block: 'nearest' }); });
+  }
+  // The cross, while the field holds something.
+  function sync() { clear.hidden = !input.value; }
+  function run() {
+    sync();
+    var q = input.value.trim();
+    if (!q) { list.hidden = true; list.innerHTML = ''; return; }
+    if (!index) { load(); return; }
+    var ws = words(q); found = ws.length ? search(ws) : []; picked = 0;
+    list.innerHTML = found.length ? found.map(function (s) {
+      var href = (s.page === 'index' ? 'index.html' : s.page + '.html') + '?q=' + encodeURIComponent(q) + (s.anchor ? '#' + s.anchor : '');
+      var head = s.anchor ? '<span class="where">' + esc(s.pageTitle) + '</span><strong>' + esc(s.title) + '</strong>' : '<strong>' + esc(s.pageTitle) + '</strong>';
+      return '<a href="' + esc(href) + '">' + head + '<span class="ex">' + excerpt(s, ws) + '</span></a>';
+    }).join('') : '<p class="none">' + esc(input.dataset.none) + '</p>';
+    list.hidden = false; show();
+  }
+  function close() { list.hidden = true; }
+  // Arrived from a result (`?q=`): the words lit in the page, the field holding them; the
+  // page scrolled to the first, in the section the link leads to. Esc puts the page back.
+  var asked = new URLSearchParams(location.search).get('q'), main = document.querySelector('main');
+  function light() {
+    var ws = words(asked); if (!ws.length || !main) return;
+    var lit = new RegExp(ws.map(pattern).join('|'), 'gu'), nodes = [], n;
+    var walk = document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    while ((n = walk.nextNode())) nodes.push(n);
+    nodes.forEach(function (node) {
+      var text = node.nodeValue, f = folded(text), parts = [], at = 0, m;
+      lit.lastIndex = 0;
+      while ((m = lit.exec(f.s))) {
+        if (!m[0].length) { lit.lastIndex++; continue; }
+        var p = place(f, m);
+        if (p[0] < at) continue;
+        if (p[0] > at) parts.push(document.createTextNode(text.slice(at, p[0])));
+        var mark = document.createElement('mark'); mark.className = 'hit';
+        mark.textContent = text.slice(p[0], p[1]); parts.push(mark);
+        at = p[1];
+      }
+      if (!parts.length) return;
+      if (at < text.length) parts.push(document.createTextNode(text.slice(at)));
+      node.replaceWith.apply(node, parts);
+    });
+    // The first lit in the section the link leads to, else in the page.
+    var section = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    var first = [].find.call(main.querySelectorAll('mark.hit'), function (m) {
+      return !section || section.compareDocumentPosition(m) & Node.DOCUMENT_POSITION_FOLLOWING;
+    });
+    if (first) requestAnimationFrame(function () { first.scrollIntoView({ block: 'center' }); });
+  }
+  function unlight() {
+    main.querySelectorAll('mark.hit').forEach(function (m) { var p = m.parentNode; m.replaceWith(m.textContent); p.normalize(); });
+    var url = new URL(location.href); url.searchParams.delete('q'); history.replaceState(null, '', url);
+    asked = null;
+  }
+  if (asked) { input.value = asked; sync(); load(light); }
+  clear.addEventListener('click', function () { input.value = ''; run(); if (asked) unlight(); input.focus(); });
+  input.addEventListener('focus', function () { load(); if (input.value.trim()) run(); });
+  input.addEventListener('input', run);
+  input.addEventListener('keydown', function (e) {
+    var n = list.querySelectorAll('a').length;
+    if (e.key === 'ArrowDown' && n) { picked = (picked + 1) % n; show(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp' && n) { picked = (picked + n - 1) % n; show(); e.preventDefault(); }
+    else if (e.key === 'Enter' && n) { list.querySelectorAll('a')[picked].click(); e.preventDefault(); }
+    else if (e.key === 'Escape') { if (!list.hidden) close(); else { input.value = ''; sync(); input.blur(); if (asked) unlight(); } e.preventDefault(); }
+  });
+  list.addEventListener('click', function (e) { if (e.target.closest('a')) { close(); input.blur(); } });
+  document.addEventListener('mousedown', function (e) { if (!box.contains(e.target)) close(); });
+  document.addEventListener('keydown', function (e) {
+    var t = e.target.tagName;
+    if (e.key === '/' && t !== 'INPUT' && t !== 'TEXTAREA' && !e.metaKey && !e.ctrlKey && !e.altKey) { input.focus(); input.select(); e.preventDefault(); }
+    else if (e.key === 'Escape' && t !== 'INPUT' && asked) { unlight(); input.value = ''; sync(); }
+  });
+})();"##;
 
 /// The app's logo, the web's icon: in the header, leading back to the contents, and the tab's.
 const LOGO: &str = include_str!("../../../web/favicon.svg");
@@ -617,6 +898,37 @@ a:hover { color: var(--accent); }
 .bar .lang:hover { background: var(--ink); color: var(--paper); }
 .bar .try { gap: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
 .bar .try:hover { color: var(--on-accent); filter: brightness(.93); }
+
+/* The search: the bar's cell between the logo and the links, the field filling it, a magnifier
+   at its start; its results under the bar, across it. */
+.search { flex: 1; display: flex; align-items: stretch; min-width: 0; border-left: 1px solid var(--rule); }
+.search:focus-within { box-shadow: inset 0 0 0 2px var(--accent); }
+/* Its icons, the magnifier and the cross emptying it: lines in the text's soft colour. */
+.search svg { flex: none; fill: none; stroke: var(--soft); stroke-width: 1.6; stroke-linecap: round; }
+.search .loupe { align-self: center; margin-left: 16px; }
+.search:focus-within .loupe { stroke: var(--accent); }
+.search .clear { display: flex; align-items: center; padding: 0 16px; border: 0; background: none; cursor: pointer; }
+.search .clear[hidden] { display: none; }
+.search .clear:hover svg { stroke: var(--ink); }
+.search .clear:focus-visible { outline-offset: -4px; }
+/* The browser's own cross, replaced by the one above. */
+.search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
+.search input { flex: 1; min-width: 0; margin: 0; padding: 0 16px 0 10px; border: 0; border-radius: 0;
+  background: transparent; color: var(--ink); font: 15px/1.2 "IBM Plex Sans", system-ui, sans-serif; -webkit-appearance: none; appearance: none; }
+.search input::placeholder { color: var(--soft); }
+.search input:focus, .search input:focus-visible { outline: 0; }
+.search .results { position: absolute; left: 0; right: 0; top: calc(100% + 1.5px); max-height: min(70vh, 560px); overflow-y: auto;
+  background: var(--paper); border-bottom: 1.5px solid var(--rule); box-shadow: 0 10px 24px rgb(0 0 0 / .14); }
+.search .results a { display: block; padding: 9px 18px; border-top: 1px solid var(--hair); text-decoration: none; }
+.search .results a:first-child { border-top: 0; }
+.search .results a.picked, .search .results a:hover { background: color-mix(in srgb, var(--hair) 45%, transparent); color: inherit; }
+.search .results a.picked { box-shadow: inset 3px 0 var(--accent); }
+.search .where { display: block; color: var(--soft); font: 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.search strong { display: block; font-size: 15px; }
+.search .ex { display: block; margin-top: 2px; color: var(--soft); font-size: 13px; line-height: 1.45; }
+.search mark { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--ink); }
+main mark.hit { background: color-mix(in srgb, var(--accent) 28%, transparent); color: inherit; border-radius: 2px; }
+.search .none { margin: 0; padding: 12px 18px; color: var(--soft); font-size: 14px; }
 
 /* The footer: the sheet's bottom row, its rule above; the way out of the guide. */
 .foot { display: flex; flex-wrap: wrap; border-top: 1.5px solid var(--rule); font: 12px/1 var(--mono); }
@@ -699,6 +1011,10 @@ h1 + h2 { border-top: 0; color: var(--soft); font: 12px/1.5 var(--mono); margin:
   .brand { padding: 8px 12px; font-size: 16px; }
   .brand img { width: 26px; height: 26px; }
   .bar nav a { padding: 0 10px; font-size: 13px; }
+  /* The search on a row of its own, under the logo and the links. */
+  .bar { flex-wrap: wrap; }
+  .search { order: 3; flex-basis: 100%; height: 42px; border-left: 0; border-top: 1px solid var(--rule); }
+  .search .loupe { margin-left: 12px; }
   .foot a { padding: 11px 12px; }
   .sheet { margin: 14px 10px 24px; outline-offset: 4px; }
   .sheet main { padding: 18px 16px 22px; }
@@ -734,6 +1050,20 @@ mod tests {
     }
 
     #[test]
+    fn a_page_has_its_sections() {
+        let page = render(
+            "# Le principe\n\nUne pièce,\nun solide.\n\n![une image](../images/fr/a.png)\n<!-- src: 0123456789ab -->\n\n## 2. Taper `600`\n\n- un\n- deux\n\n| a | b |\n|---|---|\n| c | d |\n",
+        );
+        assert_eq!(
+            page.sections,
+            [
+                Section { title: "Le principe".into(), anchor: String::new(), text: "Une pièce, un solide.".into() },
+                Section { title: "2. Taper 600".into(), anchor: "2-taper-600".into(), text: "un deux a b c d".into() },
+            ]
+        );
+    }
+
+    #[test]
     fn the_guide_makes_its_site() {
         let out = std::env::temp_dir().join(format!("skraft-guide-site-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&out);
@@ -765,6 +1095,27 @@ mod tests {
         }
         assert!(out.join("index.html").is_file() && out.join("guide.css").is_file() && out.join("logo.svg").is_file());
         assert!(out.join("fonts/IBMPlexSans-Variable.woff2").is_file() && out.join("fonts/OFL.txt").is_file());
+        // The style sheet linked with its version.
+        let html = std::fs::read_to_string(out.join("fr/cuboid.html")).unwrap();
+        assert!(html.contains(&format!("guide.css?v={}", style_version())), "{html}");
+        // The search index: every section leads to a heading of its page, its words there.
+        for language in languages(&guide).unwrap() {
+            let index: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(out.join(&language).join("search.json")).unwrap()).unwrap();
+            let sections = index["sections"].as_array().unwrap();
+            assert!(sections.len() > 100, "{language}: {} sections", sections.len());
+            for s in sections {
+                let [page, title, anchor, text] = [0, 1, 2, 3].map(|i| s[i].as_str().unwrap());
+                let html = std::fs::read_to_string(out.join(&language).join(format!("{page}.html"))).unwrap();
+                assert!(index["pages"][page].is_string(), "{language}/{page}: not in the pages");
+                assert!(!title.is_empty(), "{language}/{page}#{anchor}: no title");
+                assert!(anchor.is_empty() || html.contains(&format!(r#" id="{anchor}""#)), "{language}/{page}: no heading #{anchor}");
+                assert!(!text.contains("<!--") && !text.contains("  "), "{language}/{page}#{anchor}: {text}");
+            }
+            // A key by its names in every language: Shift in French too.
+            let keys = index["keys"].as_array().unwrap();
+            assert!(keys.iter().any(|g| ["maj", "shift", "⇧"].iter().all(|n| g.as_array().unwrap().iter().any(|x| x == n))), "{keys:?}");
+        }
         // The images at their points: half their pixels.
         let html = std::fs::read_to_string(out.join("fr/modelling.html")).unwrap();
         assert!(html.contains(r#"shelf-01-cuboid-tool.png" width="198" height="74""#), "{html}");
