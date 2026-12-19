@@ -690,6 +690,27 @@ pub struct DefChange {
     pub in_place: bool,
 }
 
+impl BodyStretch {
+    /// Places `bodies` as the stretch leaves them: each body a change reaches on its
+    /// definition's copy `copies[k]` (`None`: the change made in place) and shifted as the
+    /// change says, each body in one section moved.
+    pub fn place(&self, bodies: &mut [crate::Body], copies: &[Option<Id>]) {
+        for (c, copy) in self.changes.iter().zip(copies) {
+            for b in bodies.iter_mut().filter(|b| c.bodies.contains(&b.id)) {
+                if let Some(copy) = copy {
+                    b.def = *copy;
+                }
+                b.placement = c.placement_of(b);
+            }
+        }
+        for b in bodies {
+            if let Some((_, t)) = self.moved.iter().find(|(id, _)| *id == b.id) {
+                b.placement = *t;
+            }
+        }
+    }
+}
+
 impl DefChange {
     /// The placement of the body `b` once changed: shifted or as it is.
     pub fn placement_of(&self, b: &crate::Body) -> DAffine3 {
