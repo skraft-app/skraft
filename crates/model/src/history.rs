@@ -66,12 +66,12 @@ impl History {
         &self.current
     }
 
-    /// The current document's revision (0 for the one the history started with).
     /// The document before the last step, if any.
     pub fn previous(&self) -> Option<&Document> {
         self.past.last().map(|s| &s.doc)
     }
 
+    /// The current document's revision (0 for the one the history started with).
     pub fn revision(&self) -> u64 {
         self.revision
     }
