@@ -6,7 +6,7 @@ use std::sync::Arc;
 use glam::DAffine3;
 use skraft_kernel::Solid;
 
-use crate::FastMap;
+use crate::{FastMap, FastSet};
 
 use super::{ComponentKind, Document, EntityPath, Family, Guide, Id, MAX_DEPTH, Occurrence, Source};
 
@@ -338,6 +338,25 @@ impl Document {
         let mut out = Vec::new();
         self.walk_guides(at, &mut occurrences.to_vec(), t, hidden_at, &mut out, occurrences.len());
         out
+    }
+
+    /// Has the component `occurrences` leads to, or one under it, any guide? Each definition
+    /// looked at once, stopping at the first: cheap enough for a command's state, drawn each
+    /// frame (« Supprimer les guides », docs/tools/tape-measure.md#guides-in-the-document).
+    pub fn has_guides_under(&self, occurrences: &[Id]) -> bool {
+        let Ok((start, _)) = self.component_at(occurrences) else { return false };
+        let mut seen = FastSet::default();
+        let mut stack = vec![start];
+        while let Some(id) = stack.pop() {
+            let Ok(c) = self.component(id) else { continue };
+            if !c.guides.is_empty() {
+                return true;
+            }
+            if let ComponentKind::Module(m) = &c.kind {
+                stack.extend(m.occurrences.iter().map(|o| o.component).filter(|&c| seen.insert(c)));
+            }
+        }
+        false
     }
 
     fn walk_guides(

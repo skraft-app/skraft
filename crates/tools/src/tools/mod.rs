@@ -1221,17 +1221,11 @@ impl Cx<'_> {
     /// root, each once (a component reached through several occurrences: its first): what
     /// « Supprimer les guides » erases (docs/tools/tape-measure.md#guides-in-the-document).
     pub fn guides_under(&self) -> Vec<GuidePath> {
-        let mut seen: Vec<(Id, Id)> = Vec::new();
+        let mut seen = skraft_model::FastSet::default();
         self.doc
             .placed_guides_under(&self.guide_path())
             .into_iter()
-            .filter(|g| {
-                let key = (g.component, g.guide.id);
-                !seen.contains(&key) && {
-                    seen.push(key);
-                    true
-                }
-            })
+            .filter(|g| seen.insert((g.component, g.guide.id)))
             .map(|g| GuidePath::new(g.path, g.guide.id))
             .collect()
     }

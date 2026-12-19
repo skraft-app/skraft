@@ -27,8 +27,10 @@ occurrences, with no kernel.
   of everything under it, at any depth, shown or not (`Cx::guides_under`, from
   `Document::placed_guides_under`), each once, in one step (`Cx::erase_guides`): as SketchUp
   does, the scope of picking aside; a shared module's or part's go from all its occurrences,
-  none made separate for it. Greyed when there are none. **Why:** the guides under the context
-  are drawn in full (below); erasing only the context's own left drawn guides behind (issue #57).
+  none made separate for it. Greyed when there are none (`Document::has_guides_under`: each
+  definition once, stopping at the first guide, as the ribbon asks each frame). **Why:** the
+  guides under the context are drawn in full (below); erasing only the context's own left drawn
+  guides behind (issue #57).
 - **Ids**: from the document's counter, unique within their component, never equal to an
   occurrence's (module) or a machining's (part) of the same component: the selection holds
   them with those, and `Delete`, `Transform`, `Duplicate` take them.

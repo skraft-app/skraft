@@ -460,7 +460,7 @@ impl Editor {
     /// Are there guides in the active context or under it (« Supprimer les guides » greyed
     /// without)?
     pub fn has_guides_under(&self) -> bool {
-        !self.cx().guides_under().is_empty()
+        self.document().has_guides_under(&self.cx().guide_path())
     }
 
     /// Puts the selection in a new module; in an open part, groups its bodies selected.
