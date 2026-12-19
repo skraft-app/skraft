@@ -52,7 +52,7 @@ use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::{t, tp};
 use skraft_model::{Behavior, EntityPath, Id, Operation, Scope, StretchWarnings};
 
-use super::kit::again::{Made, keep_made, made_again};
+use super::kit::again::{Made, Replays, keep_made, typed_again};
 use super::kit::handle::{AXES, Axes, dotted_box, fills, square};
 use super::kit::pick::Picker;
 use super::translucent;
@@ -615,7 +615,7 @@ enum State {
 /// stretch step, its move the one done, and the cutters then — what a value typed after it
 /// plays again; where its grip is shown (the turning arc's place while it is done again).
 #[derive(Clone)]
-struct Stretched {
+pub(in crate::tools) struct Stretched {
     state: State,
     cutters: [Vec<f64>; 3],
     synced: Option<(Keep, [Vec<f64>; 3])>,
@@ -629,6 +629,39 @@ impl Stretched {
         let mut at = handle.map_or_else(|| target.grip(*k, *side), |h| h.at);
         at[*k] += side * d;
         Some(target.world(at))
+    }
+}
+
+/// A measure typed after the stretch done (docs/tools/interaction.md#the-previous-tool): it is
+/// done again from where it started, its cutters as they were then, as if typed then, in its
+/// place.
+impl Replays for StretchTool {
+    type Step = Stretched;
+    fn made(&mut self) -> &mut Option<Made<Stretched>> {
+        &mut self.done
+    }
+    fn resume(&mut self, step: &Stretched) {
+        self.state = step.state.clone();
+        self.cutters = step.cutters.clone();
+        self.synced = step.synced.clone();
+    }
+    fn settle(&mut self) {
+        self.state = State::Grips;
+    }
+    fn play(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        self.input_state(input, cx)
+    }
+    /// The grip shown where it was; back where it started, its measure the start's.
+    fn replayed(&mut self, from: &Stretched) {
+        let shown = from.shown.or_else(|| from.grip());
+        if let Some(done) = &mut self.done {
+            done.step.shown = shown;
+            if done.op.is_none()
+                && let State::Stretch { d, .. } = &mut done.step.state
+            {
+                *d = 0.0;
+            }
+        }
     }
 }
 
@@ -1157,32 +1190,6 @@ impl StretchTool {
         keep_made(vec![Command::Apply(op)], Some(before), &mut self.done)
     }
 
-    /// A measure typed after the stretch done (docs/tools/interaction.md#the-previous-tool): it
-    /// is done again from where it started, as if typed then, in its place.
-    fn again(&mut self, before: Made<Stretched>, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        if !matches!(input, ToolInput::Value(VcbValue::Lengths(_))) {
-            self.done = Some(before);
-            return Vec::new();
-        }
-        let shown = before.step.shown.or_else(|| before.step.grip());
-        self.state = before.step.state.clone();
-        self.cutters = before.step.cutters.clone();
-        self.synced = before.step.synced.clone();
-        let out = self.input_state(input, cx);
-        self.state = State::Grips;
-        let out = made_again(out, before, &mut self.done);
-        if let Some(done) = &mut self.done {
-            done.step.shown = shown;
-            // Back to where it started: its measure the start's.
-            if done.op.is_none()
-                && let State::Stretch { d, .. } = &mut done.step.state
-            {
-                *d = 0.0;
-            }
-        }
-        out
-    }
-
     /// A move asked for (typed, or taken again), within the range, else said why not.
     fn finish_checked(&mut self, cx: &Cx<'_>, d: f64) -> Vec<Command> {
         let State::Stretch { target, k, range, lost, .. } = &self.state else { return vec![] };
@@ -1540,8 +1547,8 @@ impl Tool for StretchTool {
         } else {
             Mode::Normal
         };
-        if let Some(before) = self.done.take() {
-            return self.again(before, input, cx);
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
         }
         let commands = self.input_state(input, cx);
         let target = self.target(cx);

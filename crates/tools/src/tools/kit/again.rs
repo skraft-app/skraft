@@ -1,7 +1,7 @@
 //! A tool's operation done again with a value typed after it (docs/tools/interaction.md#the-previous-tool):
 //! the tool keeps its last step as it ended and plays the value through its own steps again,
 //! its `Apply` turned into the `Replace` of the operation done (one undo step). The shapes,
-//! Stretch, Profile, Measure, the section plane, Slice and Trim use it; the last five through
+//! Stretch, Profile, Measure, the section plane, Slice, Trim and the copy tools play it through
 //! [`Replays`].
 
 use skraft_model::Operation;
@@ -24,6 +24,10 @@ pub(in crate::tools) trait Replays: Tool {
     fn play(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.input(input, cx)
     }
+    /// The value played, the operation kept in `made` (done again, refused or back where it
+    /// started): what the tool adds to it from the step `from` it was played from (Stretch's
+    /// grip, where the turning arc goes).
+    fn replayed(&mut self, _from: &Self::Step) {}
 }
 
 /// The commands of a value typed after `tool`'s operation done, at the start of its `input`:
@@ -38,7 +42,10 @@ pub(in crate::tools) fn typed_again<T: Replays>(tool: &mut T, input: &ToolInput,
     tool.resume(&before.step);
     let out = tool.play(input, cx);
     tool.settle();
-    Some(made_again(out, before, tool.made()))
+    let from = before.step.clone();
+    let out = made_again(out, before, tool.made());
+    tool.replayed(&from);
+    Some(out)
 }
 
 /// An operation done, for the values typed after it: the tool's last step as it ended (its

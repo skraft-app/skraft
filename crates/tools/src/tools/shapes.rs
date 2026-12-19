@@ -57,7 +57,7 @@ use skraft_i18n::t;
 use skraft_model::kernel::profile::{self, Corner};
 use skraft_model::{EntityPath, Id, Primitive};
 
-use super::kit::again::{Made, keep_made, made_again};
+use super::kit::again::{Made, Replays, keep_made, typed_again};
 use super::kit::face::{self, Face};
 use super::{
     ASK_NAME, BLUE, Command, Cx, DRAW_IN, DragClicks, GREEN, INK, Key, MAGENTA, OptionChoice, OptionValue, PICK_MATERIAL, Preview, RED,
@@ -85,7 +85,7 @@ const GAUGE_PX: f64 = 40.0;
 /// A drawing frame, in the axes' coordinates: origin `o`, in-plane axes `u` and `v`, normal `n`
 /// (right-handed, orthonormal).
 #[derive(Clone, Copy, Debug, PartialEq)]
-struct Frame {
+pub(in crate::tools) struct Frame {
     o: DVec3,
     u: DVec3,
     v: DVec3,
@@ -819,7 +819,7 @@ pub struct CuboidTool {
 }
 
 #[derive(Default, Clone, Copy)]
-enum CuboidState {
+pub(in crate::tools) enum CuboidState {
     #[default]
     First,
     /// The first click (`f.o`) is set, `dir` the direction it gave; the cursor's corner, `p2`,
@@ -924,35 +924,6 @@ impl CuboidTool {
         keep_made(out, step, &mut self.made)
     }
 
-    /// A value typed after the cuboid made (docs/tools/interaction.md#the-previous-tool): alone,
-    /// its height; two, its base (length, width); three, both. Made again in its place, the
-    /// values unsigned, the sides going the way they were drawn.
-    fn again(&mut self, before: Made<CuboidState>, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        let (ToolInput::Value(VcbValue::Lengths(v)), CuboidState::Height { f, dir, p2, centered, h }) = (input, before.step) else {
-            self.made = Some(before);
-            return Vec::new();
-        };
-        let d = f.local(p2) * if centered { 2.0 } else { 1.0 };
-        let whole_h = whole(h, self.pull_centered);
-        let value = match v.as_slice() {
-            [t] => {
-                self.state = CuboidState::Height { f, dir, p2, centered, h };
-                vec![sign(whole_h) * t]
-            }
-            [w, l, rest @ ..] => {
-                self.state = CuboidState::Base { f, dir, p2 };
-                vec![sign(d.x) * w, sign(d.y) * l, rest.first().map_or(whole_h, |t| sign(whole_h) * t)]
-            }
-            [] => {
-                self.made = Some(before);
-                return Vec::new();
-            }
-        };
-        let out = self.input(&ToolInput::Value(VcbValue::Lengths(value)), cx);
-        self.state = CuboidState::First;
-        made_again(out, before, &mut self.made)
-    }
-
     /// The height step ends at `h`: the cuboid, or, without a height, a word and the step stays.
     fn pulled(&mut self, cx: &Cx<'_>, h: f64) -> Vec<Command> {
         let CuboidState::Height { f, dir, p2, centered, .. } = self.state else { return vec![] };
@@ -962,6 +933,40 @@ impl CuboidTool {
         }
         let (f, p2) = base(f, p2, centered);
         self.finish(cx, f, p2, h)
+    }
+}
+
+/// A value typed after the cuboid made (docs/tools/interaction.md#the-previous-tool): alone, its
+/// height; two, its base (length, width); three, both. Made again in its place, the values
+/// unsigned, the sides going the way they were drawn.
+impl Replays for CuboidTool {
+    type Step = CuboidState;
+    fn made(&mut self) -> &mut Option<Made<CuboidState>> {
+        &mut self.made
+    }
+    fn resume(&mut self, step: &CuboidState) {
+        self.state = *step;
+    }
+    fn settle(&mut self) {
+        self.state = CuboidState::First;
+    }
+    /// The height step put back, or the base's for a base typed: the values signed the way it
+    /// was drawn, played through `input`.
+    fn play(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        let (ToolInput::Value(VcbValue::Lengths(v)), CuboidState::Height { f, dir, p2, centered, h }) = (input, self.state) else {
+            return Vec::new();
+        };
+        let d = f.local(p2) * if centered { 2.0 } else { 1.0 };
+        let whole_h = whole(h, self.pull_centered);
+        let value = match v.as_slice() {
+            [t] => vec![sign(whole_h) * t],
+            [w, l, rest @ ..] => {
+                self.state = CuboidState::Base { f, dir, p2 };
+                vec![sign(d.x) * w, sign(d.y) * l, rest.first().map_or(whole_h, |t| sign(whole_h) * t)]
+            }
+            [] => return Vec::new(),
+        };
+        self.input(&ToolInput::Value(VcbValue::Lengths(value)), cx)
     }
 }
 
@@ -982,8 +987,8 @@ impl Tool for CuboidTool {
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.centered = cx.toggle(CENTERED);
         self.pull_centered = cx.toggle(PULL_CENTERED);
-        if let Some(before) = self.made.take() {
-            return self.again(before, input, cx);
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
         }
         match (input, self.state) {
             // The copy modifier tapped: the base centred, or the height.

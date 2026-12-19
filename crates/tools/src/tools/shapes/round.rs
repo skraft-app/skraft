@@ -70,7 +70,7 @@ const RADIUS: &str = "radius";
 const DIAMETER: &str = "diameter";
 
 #[derive(Default, Clone, Copy)]
-enum RoundState {
+pub(in crate::tools) enum RoundState {
     #[default]
     Center,
     /// The centre (`f.o`) is set; the rim follows the cursor, at `rim` (local, in the plane).
@@ -162,34 +162,6 @@ impl<S: Round> RoundTool<S> {
         keep_made(out, step, &mut self.made)
     }
 
-    /// A value typed after the shape made (docs/tools/interaction.md#the-previous-tool): alone,
-    /// its height; two, its base's length and height. Made again in its place, the height
-    /// unsigned, going the way it was drawn.
-    fn again(&mut self, before: Made<RoundState>, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        let (ToolInput::Value(VcbValue::Lengths(v)), RoundState::Height { f, rim, h }) = (input, before.step) else {
-            self.made = Some(before);
-            return Vec::new();
-        };
-        let whole_h = whole(h, self.pull_centered);
-        let value = match v.as_slice() {
-            [t] => {
-                self.state = RoundState::Height { f, rim, h };
-                vec![sign(whole_h) * t]
-            }
-            [r, t, ..] => {
-                self.state = RoundState::Rim { f, rim };
-                vec![r.abs(), sign(whole_h) * t]
-            }
-            [] => {
-                self.made = Some(before);
-                return Vec::new();
-            }
-        };
-        let out = self.input(&ToolInput::Value(VcbValue::Lengths(value)), cx);
-        self.state = RoundState::Center;
-        made_again(out, before, &mut self.made)
-    }
-
     /// The height step ends at `h`: the shape, or, without a height, a word and the step stays.
     fn pulled(&mut self, cx: &Cx<'_>, h: f64) -> Vec<Command> {
         let RoundState::Height { f, rim, .. } = self.state else { return vec![] };
@@ -198,6 +170,39 @@ impl<S: Round> RoundTool<S> {
             return vec![super::super::refuse(self.shape.say_empty())];
         }
         self.finish(cx, f, rim, h)
+    }
+}
+
+/// A value typed after the shape made (docs/tools/interaction.md#the-previous-tool): alone, its
+/// height; two, its base's length and height. Made again in its place, the height unsigned,
+/// going the way it was drawn.
+impl<S: Round> Replays for RoundTool<S> {
+    type Step = RoundState;
+    fn made(&mut self) -> &mut Option<Made<RoundState>> {
+        &mut self.made
+    }
+    fn resume(&mut self, step: &RoundState) {
+        self.state = *step;
+    }
+    fn settle(&mut self) {
+        self.state = RoundState::Center;
+    }
+    /// The height step put back, or the rim's for a base typed: the height signed the way it
+    /// was drawn, played through `input`.
+    fn play(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        let (ToolInput::Value(VcbValue::Lengths(v)), RoundState::Height { f, rim, h }) = (input, self.state) else {
+            return Vec::new();
+        };
+        let whole_h = whole(h, self.pull_centered);
+        let value = match v.as_slice() {
+            [t] => vec![sign(whole_h) * t],
+            [r, t, ..] => {
+                self.state = RoundState::Rim { f, rim };
+                vec![r.abs(), sign(whole_h) * t]
+            }
+            [] => return Vec::new(),
+        };
+        self.input(&ToolInput::Value(VcbValue::Lengths(value)), cx)
     }
 }
 
@@ -215,8 +220,8 @@ impl<S: Round> Tool for RoundTool<S> {
         self.pull_centered = cx.toggle(PULL_CENTERED);
         self.shape.set_diameter(cx.choice(MEASURE) == Some(DIAMETER));
         self.shape.read(cx);
-        if let Some(before) = self.made.take() {
-            return self.again(before, input, cx);
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
         }
         match (input, self.state) {
             (ToolInput::Key { key: Key::Copy, .. }, RoundState::Height { .. }) => {

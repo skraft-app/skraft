@@ -183,7 +183,7 @@ impl Axis {
 }
 
 #[derive(Default, Clone)]
-enum State {
+pub(in crate::tools) enum State {
     #[default]
     First,
     Corners(Corners),
@@ -200,7 +200,7 @@ enum State {
 
 /// The corners placed (axes coordinates) and the plane they set.
 #[derive(Clone, Debug)]
-struct Corners {
+pub(in crate::tools) struct Corners {
     /// Along the outline.
     along: Vec<DVec3>,
     /// Per corner, the middle of the side leaving it when an arc (the last: the closing side).
@@ -837,20 +837,6 @@ impl PrismTool {
         keep_made(out, step, &mut self.made)
     }
 
-    /// A height typed after the prism made (docs/tools/interaction.md#the-previous-tool): made
-    /// again in its place, unsigned, going the way it was drawn; its outline stays as drawn.
-    fn again(&mut self, before: Made<State>, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        let (ToolInput::Value(VcbValue::Lengths(v)), State::Height { h, .. }) = (input, &before.step) else {
-            self.made = Some(before);
-            return Vec::new();
-        };
-        let value = vec![sign(whole(*h, self.pull_centered)) * v[0]];
-        self.state = before.step.clone();
-        let out = self.input_pulled(&ToolInput::Value(VcbValue::Lengths(value)), cx);
-        self.state = State::First;
-        made_again(out, before, &mut self.made)
-    }
-
     /// The height step ends at `h`.
     fn pulled(&mut self, cx: &Cx<'_>, h: f64) -> Vec<Command> {
         let State::Height { f, profile, .. } = &self.state else { return vec![] };
@@ -1027,8 +1013,8 @@ impl PrismTool {
     fn input_pulled(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.pull_centered = cx.toggle(PULL_CENTERED);
         self.reversed = cx.toggle(REVERSED);
-        if let Some(before) = self.made.take() {
-            return self.again(before, input, cx);
+        if let Some(out) = typed_again(self, input, cx) {
+            return out;
         }
         // Moved away from where the outline was closed.
         if let ToolInput::Hover { px } = input
@@ -1478,6 +1464,28 @@ impl PrismTool {
             drawn.push(side_points(d, &f, c.along[k - 1], None, c.along[0]));
         }
         self.preview_axis(cx, d, &drawn);
+    }
+}
+
+/// A height typed after the prism made (docs/tools/interaction.md#the-previous-tool): made again
+/// in its place, unsigned, going the way it was drawn; its outline stays as drawn.
+impl Replays for PrismTool {
+    type Step = State;
+    fn made(&mut self) -> &mut Option<Made<State>> {
+        &mut self.made
+    }
+    fn resume(&mut self, step: &State) {
+        self.state = step.clone();
+    }
+    fn settle(&mut self) {
+        self.state = State::First;
+    }
+    /// The height signed the way it was drawn, played through the outline's and height's
+    /// steps (`input_pulled`, a turning's too).
+    fn play(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        let (ToolInput::Value(VcbValue::Lengths(v)), State::Height { h, .. }) = (input, &self.state) else { return Vec::new() };
+        let value = vec![sign(whole(*h, self.pull_centered)) * v[0]];
+        self.input_pulled(&ToolInput::Value(VcbValue::Lengths(value)), cx)
     }
 }
 
