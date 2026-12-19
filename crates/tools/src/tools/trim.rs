@@ -15,7 +15,9 @@ use skraft_kernel::Bound;
 use skraft_model::{EntityPath, Operation, Slice, frame_across};
 
 use super::kit::again::{Made, Replays, keep_made, typed_again};
-use super::kit::cut_plane::{CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, cut_tool, opened, rest_planes, rest_reference};
+use super::kit::cut_plane::{
+    CutPlane, CutTool, Measure, Reference, Rest, Stage, THINNEST, cut_replays, cut_tool, opened, rest_planes, rest_reference,
+};
 use super::kit::generator::TakenPart;
 use super::{Command, Cursor, Cx, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, alt_key};
 use crate::vcb::{Vcb, VcbKind, VcbValue};
@@ -211,18 +213,7 @@ impl CutTool for TrimTool {
 /// A distance typed after the trim (docs/tools/interaction.md#the-previous-tool): the plane
 /// placed again from the same parts and reference, the same side kept, in its place.
 impl Replays for TrimTool {
-    type Step = Box<TrimTool>;
-    fn made(&mut self) -> &mut Option<Made<Box<TrimTool>>> {
-        &mut self.done
-    }
-    fn resume(&mut self, step: &Box<TrimTool>) {
-        *self = (**step).clone();
-    }
-    fn settle(&mut self) {
-        let done = self.done.take();
-        *self = self.fresh();
-        self.done = done;
-    }
+    cut_replays!();
     /// The side kept as chosen then: the trim at once.
     fn play(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         match input {

@@ -86,7 +86,8 @@ Prism's fillet grips, until they were shared).
   `preview_reference`), a cut committed or the tool started again (`committed`, `start_again`:
   in the generator open, pending and at rest; else applied, the tool afresh, keeping what it
   keeps, `fresh`), the parts cut kept with the step a value typed after it plays again
-  (`CutPlane::kept`), and the `Tool` methods they answer alike (`cut_tool!`). « Trancher » and
+  (`CutPlane::kept`), and the `Tool` and `Replays` methods they answer alike (`cut_tool!`,
+  `cut_replays!`). « Trancher » and
   « Rogner »; each keeps its steps past the plane, its texts and what it makes
   ([Slice](slice.md), [Trim](trim.md)).
 
