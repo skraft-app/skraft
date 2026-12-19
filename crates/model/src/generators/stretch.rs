@@ -97,6 +97,13 @@ impl SourceChange<'_> {
     }
 }
 
+/// The path from the model of the occurrence `path` (from the module `context` leads into)
+/// leads to.
+fn member_path(context: &[Id], path: &[Id]) -> Option<EntityPath> {
+    let (&entity, inner) = path.split_last()?;
+    Some(EntityPath::new(context.iter().chain(inner).copied().collect(), entity))
+}
+
 impl Document {
     /// The parts made among the occurrences `occs` of one module (each placed in the axes of `s`,
     /// `crossed[k]` when a cutter crosses `occs[k]`, as the stretch's plan finds it,
@@ -174,10 +181,7 @@ impl Document {
         // The stretch's axis in the world: the modules on the way move their origins along it.
         let along = (self.transform_of(context)? * plan.frame).transform_vector3(plan.stretch.axis());
         let images = &plan.images;
-        let path_of = |path: &[Id]| {
-            let (&entity, inner) = path.split_last()?;
-            Some(EntityPath::new(context.iter().chain(inner).copied().collect(), entity))
-        };
+        let path_of = |path: &[Id]| member_path(context, path);
         let reached: Vec<EntityPath> = images.iter().flat_map(|i| i.members.iter().filter_map(|m| path_of(m))).collect();
         let mut out: Vec<SourceStretched> = Vec::new();
         for image in images {
@@ -252,9 +256,7 @@ impl Document {
                         .iter()
                         .flat_map(|(i, _, _)| &i.members)
                         .filter(|path| {
-                            let (&entity, inner) = path.split_last().expect("a path is not empty");
-                            let at: Vec<Id> = context.iter().chain(inner).copied().collect();
-                            self.resolve(&EntityPath::new(at, entity)).is_ok_and(|o| parts.contains(&o.component))
+                            member_path(context, path).is_some_and(|p| self.resolve(&p).is_ok_and(|o| parts.contains(&o.component)))
                         })
                         .count() as u64;
                     (!moved && changes.len() == 1 && placed <= here).then_some(0)
@@ -294,9 +296,8 @@ impl Document {
     /// The module holding the occurrence `path` leads to from the module `context` leads into,
     /// and that occurrence.
     fn held_at(&self, context: &[Id], path: &[Id]) -> Option<(Id, Id)> {
-        let (&occurrence, inner) = path.split_last()?;
-        let at: Vec<Id> = context.iter().chain(inner).copied().collect();
-        Some((self.context_of(&at).ok()?, occurrence))
+        let p = member_path(context, path)?;
+        Some((self.context_of(&p.occurrences).ok()?, p.entity))
     }
 
     /// Moves the parts `generator` made the stretch does not reach (not in `reached`, by their
@@ -328,9 +329,8 @@ impl Document {
     /// Moves the occurrence `path` leads to from the module `context` leads into by `by`, in
     /// the axes of the source of the generator it stands for.
     fn shift_made(&mut self, context: &[Id], path: &[Id], by: DVec3) -> Result<()> {
-        let Some((&occurrence, inner)) = path.split_last() else { return Ok(()) };
-        let at: Vec<Id> = context.iter().chain(inner).copied().collect();
-        let module = self.context_of(&at)?;
+        let Some(EntityPath { occurrences, entity: occurrence, .. }) = member_path(context, path) else { return Ok(()) };
+        let module = self.context_of(&occurrences)?;
         let o = self.module(module)?.occurrence(occurrence).ok_or(Error::NotFound(occurrence))?;
         let v = o.transform.transform_vector3(self.source_in_part(o).transform_vector3(by));
         if let Some(o) = self.module_mut(module)?.occurrence_mut(occurrence) {
