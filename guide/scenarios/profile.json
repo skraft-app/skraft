@@ -67,6 +67,19 @@
     { "note": "The rest of the part hidden: the outline alone; the top view faces it, parallel.",
       "call": "app.run", "params": { "id": "view.hide_rest_of_part" }, "window": true },
     { "call": "view.camera", "params": { "perspective": false, "view": "top", "fit": true } },
-    { "shot": "profile-03-alone", "around": "view" }
+    { "shot": "profile-03-alone", "around": "view" },
+    { "note": "Shift held over the bottom side: the whole outline lit, to be offset.",
+      "call": "tool.input", "params": { "inputs": [{ "shift": true }, { "hover": { "at": [120, 0, 0] } }] } },
+    { "call": "tool.state", "language": "fr", "expect": { "/preview/tip": "Décaler le contour" } },
+    { "call": "tool.state", "language": "en", "expect": { "/preview/tip": "Offset the outline" } },
+    { "note": "The side taken and pulled out: the whole outline follows, its fillet growing.",
+      "call": "tool.input", "params": { "inputs": [{ "click": { "at": [120, 0, 0] } }, { "hover": { "at": [120, -20, 0] } }] } },
+    { "call": "tool.state", "language": "fr", "expect": { "/vcb/label": "Décalage" } },
+    { "call": "tool.state", "language": "en", "expect": { "/vcb/label": "Offset" } },
+    { "shot": "profile-07-offset", "around": "view" },
+    { "note": "10 typed: the outline 10 further out all round, Shift let go.",
+      "call": "tool.input", "params": { "inputs": [{ "vcb": "10" }, { "shift": false }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "expect": { "/parts/0/dims": [420, 200, 18] } }
   ]
 }
