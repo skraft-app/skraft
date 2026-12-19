@@ -441,8 +441,7 @@ fn document_row(ui: &mut egui::Ui, height: f32, st: &mut SheetState, title: &str
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             let add = small_button(ui, icons::ADD, weak, true, t!("menu.drawing.new_presentation"));
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                let font = crate::kit::style::semibold(egui::TextStyle::Body.resolve(ui.style()).size);
-                ui.add(egui::Label::new(egui::RichText::new(title).font(font).color(tint)).selectable(false).truncate());
+                ui.add(egui::Label::new(crate::kit::style::bold(ui, title).color(tint)).selectable(false).truncate());
             });
             add
         })

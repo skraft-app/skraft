@@ -359,6 +359,12 @@ pub fn semibold(size: f32) -> egui::FontId {
     egui::FontId::new(size, egui::FontFamily::Name(SEMIBOLD.into()))
 }
 
+/// `text` in the bold of the titles: the [`semibold`] at the body's size.
+pub fn bold(ui: &egui::Ui, text: impl Into<String>) -> egui::RichText {
+    let size = egui::TextStyle::Body.resolve(ui.style()).size;
+    egui::RichText::new(text).font(semibold(size))
+}
+
 /// A window's title bar frame: the window's, filled with the title bar's ground whether the
 /// window is on top or not (egui fills only the top window's, the others take the window's
 /// ground and look white).

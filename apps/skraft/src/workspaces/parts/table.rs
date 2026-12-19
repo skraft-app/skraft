@@ -17,7 +17,7 @@ use skraft_model::{EntityPath, FastMap, FastSet, Fit, Operation, Spec, StdDim, T
 use skraft_tools::Editor;
 
 use crate::commands::Action;
-use crate::kit::style::Tip;
+use crate::kit::style::{Tip, bold};
 
 use skraft_model::cutlist::{
     Category, Group, GroupKey, GroupKind, PartKey, PartsSort, Row, RowKey, Total, dim_key, groups, rows, tolerance,
@@ -1048,7 +1048,7 @@ fn summary(
     let dimmed = own.contains(&key);
     let heading = |ui: &mut egui::Ui| {
         eye(ui, key, &mut own, "parts_list_summary_hide".to_owned(), None);
-        ui.label(bold(ui, &t!("parts_list.summary")));
+        ui.label(bold(ui, t!("parts_list.summary")));
     };
     let (kinds, extra) = summary_columns(editor, groups, units);
     let cx = SummaryCx {
@@ -1319,12 +1319,6 @@ fn centre(ui: &mut egui::Ui, text: &str) {
     let font = egui::TextStyle::Body.resolve(ui.style());
     let width = ui.painter().layout_no_wrap(text.to_owned(), font, egui::Color32::WHITE).size().x;
     ui.add_space(((ui.available_width() - width) / 2.0).max(0.0));
-}
-
-/// `text` in the bold of the titles (the kit's semibold, at the body's size).
-fn bold(ui: &egui::Ui, text: &str) -> egui::RichText {
-    let size = egui::TextStyle::Body.resolve(ui.style()).size;
-    egui::RichText::new(text).font(crate::kit::style::semibold(size))
 }
 
 /// A group's title (« CP Bouleau / 25 »), in a summary row and its block's title: the material

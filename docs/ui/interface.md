@@ -480,7 +480,8 @@ Elsewhere:
   (`BAR_BUTTON`, `BAR_ICON`), the menus' style and rows (`menu`, `menu_item`,
   `menu_item_lead`: a mark before the label, a check box or a material's swatch (`menu_mark`),
   the same size on every row so the labels line up; the colour panel takes their style too), a
-  `caption` (small, dim: a box's name under it, a menu's note), the settings'
+  `caption` (small, dim: a box's name under it, a menu's note), `bold` (a text in the titles'
+  semibold at the body's size: the parts list's titles, a sheet's name), the settings'
   sections and grids, the hover texts (`Tip`); the app's windows (`app_window`: their frame, their
   width, where they open — each time centred across the screen as it is then (`WindowPlace`:
   the title bar at 15 % of its height, or the middle at its middle), never where they were

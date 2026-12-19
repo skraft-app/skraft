@@ -173,11 +173,10 @@ impl SkraftApp {
                         ui.label(t!("recovery.closed"));
                     }
                 }
-                let size = egui::TextStyle::Body.resolve(ui.style()).size;
                 for r in docs {
                     ui.horizontal(|ui| {
                         ui.add_space(12.0);
-                        ui.label(egui::RichText::new(shown_name(&r.meta)).font(crate::kit::style::semibold(size)));
+                        ui.label(crate::kit::style::bold(ui, shown_name(&r.meta)));
                         if r.meta.saved > 0 {
                             ui.weak(ago(r.meta.saved));
                         }

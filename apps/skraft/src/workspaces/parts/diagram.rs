@@ -721,10 +721,7 @@ impl Summary {
     /// In the large column: its blocks, the stock, the figures, the parts not placed.
     fn show(&self, ui: &mut egui::Ui, ctx: &Ctx) {
         let margin = egui::Margin::symmetric(TABLE_PAD as i8, 0);
-        let bold = |ui: &egui::Ui, text: String| {
-            let size = egui::TextStyle::Body.resolve(ui.style()).size;
-            egui::RichText::new(text).font(crate::kit::style::semibold(size))
-        };
+        use crate::kit::style::bold;
         egui::Frame::NONE.inner_margin(margin).show(ui, |ui| {
             ui.add_space(TABLE_PAD);
             let r = crate::kit::widgets::band_block(
