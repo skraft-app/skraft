@@ -7,7 +7,7 @@
 
 use skraft_i18n::{ellipsis, t, tp};
 use skraft_model::kernel::{KernelService, Progress, SharedKernel};
-use skraft_model::{Boolean, Document, FileView, LengthUnit, Operation, Settings};
+use skraft_model::{Document, FileView, LengthUnit, Operation, Settings};
 use skraft_theme::{Choice, Mode, Palette as UiPalette, Theme};
 use skraft_tools::{Editor, Key, LoadEnd, LoadKind, StandardView, ToolInput, ToolKind};
 
@@ -248,40 +248,10 @@ fn kernel_service(ctx: &egui::Context) -> Box<dyn KernelService> {
     }
 }
 
-/// The tool a `tool.*` command starts.
+/// The tool a `tool.*` command starts: `tool.<id>` ([`ToolKind::id`]); Profile and Imprint
+/// start from what they act on, not from a command.
 pub(crate) fn tool_of(id: &str) -> Option<ToolKind> {
-    Some(match id {
-        "tool.select" => ToolKind::Select,
-        "tool.erase" => ToolKind::Erase,
-        "tool.cuboid" => ToolKind::Cuboid,
-        "tool.cylinder" => ToolKind::Cylinder,
-        "tool.regular_prism" => ToolKind::RegularPrism,
-        "tool.prism" => ToolKind::Prism,
-        "tool.turn" => ToolKind::Turn,
-        "tool.move" => ToolKind::Move,
-        "tool.rotate" => ToolKind::Rotate,
-        "tool.flip" => ToolKind::Flip,
-        "tool.paint" => ToolKind::Paint,
-        "tool.sample" => ToolKind::Sample,
-        "tool.section" => ToolKind::Section,
-        "tool.measure" => ToolKind::Measure,
-        "tool.capture" => ToolKind::Capture,
-        "tool.stretch" => ToolKind::Stretch,
-        "tool.reorient" => ToolKind::Reorient,
-        "tool.slice" => ToolKind::Slice,
-        "tool.trim" => ToolKind::Trim,
-        "tool.paneling" => ToolKind::Paneling,
-        "tool.round" => ToolKind::Round,
-        "tool.chamfer" => ToolKind::Chamfer,
-        "tool.taper" => ToolKind::Taper,
-        "tool.copy_line" => ToolKind::CopyLine,
-        "tool.copy_grid" => ToolKind::CopyGrid,
-        "tool.distribute" => ToolKind::Distribute,
-        "tool.union" => ToolKind::Boolean(Boolean::Union),
-        "tool.difference" => ToolKind::Boolean(Boolean::Difference),
-        "tool.intersection" => ToolKind::Boolean(Boolean::Intersection),
-        _ => return None,
-    })
+    id.strip_prefix("tool.").and_then(ToolKind::from_id).filter(|k| !matches!(k, ToolKind::Profile | ToolKind::Imprint))
 }
 
 fn view_of(id: &str) -> Option<StandardView> {
