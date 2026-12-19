@@ -7,7 +7,7 @@
 use skraft_model::Operation;
 
 use crate::editor::NoticeKind;
-use crate::tools::{Command, Cx, Tool, ToolInput, replacing};
+use crate::tools::{Command, Cx, Tool, ToolInput};
 
 /// A tool whose step kept plays a value typed after it through its own `input`, as typed then
 /// ([`typed_again`]).
@@ -85,7 +85,7 @@ pub(in crate::tools) fn made_again<S>(out: Vec<Command>, before: Made<S>, made: 
                 .filter(|c| !matches!(c, Command::Restart))
                 .map(|c| match c {
                     Command::Apply(op) if now.op.as_ref() == Some(&op) => match last.take() {
-                        Some(mut last) => replacing(&mut last, op),
+                        Some(last) => Command::Replace { previous: Box::new(last), op: Box::new(op) },
                         None => Command::Apply(op),
                     },
                     c => c,

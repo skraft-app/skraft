@@ -75,7 +75,7 @@ typed next goes to it, to do its operation again with the new value.
   the commands of a value played have run, compared at each value typed. A name given in the creation's own step (the naming dialog) follows it
   (`follow_previous`); one given by the toast's button is a step of its own, which lets it go.
 - **Built for** Move (another distance, along the same direction) and Rotate (another angle, in
-  the sense the cursor turned): both keep a `MotionDone`; copied, `5x` and `/5` make it an array
+  the sense the cursor turned): both keep a `MotionStep` (`Made`, `kit/carried.rs`); copied, `5x` and `/5` make it an array
   ([Copies and arrays](#copies-and-arrays)).
 - **And the drawing tools**: Cuboid (alone, its height; two values, its base, the height kept;
   three, both), Cylinder and Regular prism (its height; the base's length as measured, and

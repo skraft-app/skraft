@@ -66,7 +66,9 @@ Prism's fillet grips, until they were shared).
 - **`Carried`** (`carried.rs`): what Move and Rotate carry — taken from their picker, its parts
   and guides at any depth too; not inferred on while it moves unless copying; then moved, the
   selection kept, or copied, the selection let go ([Selection](selection.md)); what was done
-  (`MotionDone`) kept by the tool for a value typed after it
+  (`MotionStep`) kept by the tool in a `Made` for a value typed after it, done again by
+  `done_again` through `keep_made` and `made_again` — not through `Replays`: the motion is the
+  one done, not read again from the locks and the cursor, and a count is no step of the tool
   ([The previous tool](interaction.md#the-previous-tool)).
 
 ## Planes

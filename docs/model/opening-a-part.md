@@ -108,7 +108,7 @@ the piece they make; the user wanted the piece seen while its bodies are being w
   moved body is a ghost where it goes, not drawn where it was, and the part is computed again
   when the change is applied (asynchronous, [The kernel](kernel.md)). Move and Rotate say what
   they change through `Cx::moved` (`Moved`: occurrences of the context, or bodies of the open
-  part, each in its frame), copies and arrays through `MotionDone`.
+  part, each in its frame), copies and arrays through `MotionStep`.
 - **The scope** of every change to the open part (drawing, editing bodies) is a choice of
   the context card while it is open ([Context card](../ui/interface.md#context-card)): « Tous les exemplaires ×N » /
   « Celui-ci », **back to « all » at each opening**. **Why:** a change to one occurrence only

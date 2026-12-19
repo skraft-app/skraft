@@ -15,8 +15,9 @@
 //! four grips per face, a grip going straight to the angle (docs/tools/inferences.md#selection-box).
 
 use super::DragClicks;
+use super::kit::again::Made;
 use super::kit::box_grips::BoxGrips;
-use super::kit::carried::Carried;
+use super::kit::carried::{Carried, done_again};
 use super::kit::handle::rotation_about;
 use super::kit::pick::Picker;
 use super::kit::protractor::{SNAP_STEP, protractor, protractor_ink, protractor_radius};
@@ -27,7 +28,7 @@ use glam::{DQuat, DVec2, DVec3};
 use skraft_i18n::t;
 
 use super::{
-    Command, Cx, INK, Key, Motion, MotionDone, OptionValue, PointMarker, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color,
+    Command, Cx, INK, Key, Motion, MotionStep, OptionValue, PointMarker, Preview, Tool, ToolInput, ToolKind, ToolOption, guide_color,
 };
 use crate::draw::{Drawer, Drawing, Pen};
 
@@ -47,7 +48,7 @@ pub struct RotateTool {
     cursor: Option<(DVec3, DVec3)>,
     snap: Option<Inference>,
     /// The turn done: this tool is then the previous one, taking the values typed after it.
-    done: Option<Turned>,
+    done: Option<Made<MotionStep>>,
     /// The box of what turns.
     grips: BoxGrips,
 }
@@ -78,34 +79,25 @@ enum State {
     },
 }
 
-/// A turn done, for the values typed after it.
-struct Turned {
-    /// The sense the cursor turned in, a typed angle's (±1, about the axis).
-    sense: f64,
-    motion: MotionDone,
+/// The angle of the turn `done`.
+fn angle(done: &MotionStep) -> f64 {
+    match done.motion {
+        Motion::Rotate { angle, .. } => angle,
+        Motion::Translate(_) => 0.0,
+    }
 }
 
-impl Turned {
-    fn angle(&self) -> f64 {
-        match self.motion.motion {
-            Motion::Rotate { angle, .. } => angle,
-            Motion::Translate(_) => 0.0,
-        }
-    }
-
-    /// A value typed after the turn: an angle turns again (in the cursor's sense), a count
-    /// makes the copy an array.
-    fn input(&mut self, input: &ToolInput) -> Vec<Command> {
-        if let Some(out) = self.motion.typed_count(input) {
-            return out;
-        }
-        match (input, self.motion.motion) {
+/// A value typed after the turn `done`: an angle turns again (in the cursor's sense), a count
+/// makes the copy an array.
+fn turned_again(done: &mut Option<Made<MotionStep>>, input: &ToolInput) -> Vec<Command> {
+    done_again(done, |step| {
+        step.again(input, |step| match (input, step.motion) {
             (ToolInput::Value(VcbValue::Angle(typed)), Motion::Rotate { center, axis, .. }) => {
-                self.motion.redo(Motion::Rotate { center, axis, angle: self.sense * typed })
+                Some(Motion::Rotate { center, axis, angle: step.sense * typed })
             }
-            _ => Vec::new(),
-        }
-    }
+            _ => None,
+        })
+    })
 }
 
 impl RotateTool {
@@ -175,14 +167,12 @@ impl RotateTool {
     /// (OCL's restart), docs/tools/selection.md.
     fn finish(&mut self, cx: &Cx<'_>, center: DVec3, axis: DVec3, angle: f64, sense: f64) -> Vec<Command> {
         let carried = std::mem::take(&mut self.carried);
-        let (motion, out) = carried.applied(cx, self.copy, Motion::Rotate { center, axis, angle });
-        self.done = Some(Turned { sense, motion });
-        out
+        carried.applied(cx, self.copy, Motion::Rotate { center, axis, angle }, sense, &mut self.done)
     }
 
     fn input_state(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        if let Some(done) = &mut self.done {
-            return done.input(input);
+        if self.done.is_some() {
+            return turned_again(&mut self.done, input);
         }
         self.picker.shift_released(cx);
         let picking = matches!(self.state, State::Center) && !self.picker.taken(cx);
@@ -403,8 +393,8 @@ impl Tool for RotateTool {
     }
 
     fn status(&self) -> String {
-        if let Some(done) = &self.done {
-            return if done.motion.copy { t!("tool.rotate.hint.array") } else { t!("tool.rotate.hint.again") };
+        if let Some(Made { step: done, .. }) = &self.done {
+            return if done.copy { t!("tool.rotate.hint.array") } else { t!("tool.rotate.hint.again") };
         }
         let hint = match self.state {
             State::Center if self.picking() => self.picker.status(t!("tool.rotate.hint.pick"), t!("tool.rotate.hint.gather")),
@@ -416,10 +406,10 @@ impl Tool for RotateTool {
     }
 
     fn vcb(&self) -> Option<Vcb> {
-        if let Some(done) = &self.done {
+        if let Some(Made { step: done, .. }) = &self.done {
             // The angle as it would be typed again: in the cursor's sense.
-            let vcb = Vcb::new(t!("tool.rotate.vcb.angle"), VcbKind::Angle(done.sense * done.angle()));
-            return Some(if done.motion.copy { vcb.counts(1) } else { vcb });
+            let vcb = Vcb::new(t!("tool.rotate.vcb.angle"), VcbKind::Angle(done.sense * angle(done)));
+            return Some(if done.copy { vcb.counts(1) } else { vcb });
         }
         match self.state {
             State::Center => None,

@@ -2105,31 +2105,29 @@ impl Moved {
     }
 }
 
-/// A move or a turn done (docs/tools/interaction.md#the-previous-tool): what was carried, by
-/// which motion, moved or copied, and the operation applied last for it, the one a value typed
-/// after replaces: another motion does it again; copied, `5x` (or `*5`) makes an array of 5 at
-/// the same step, `/5` 5 copies spread over it (SketchUp's).
+/// A move or a turn done (docs/tools/interaction.md#the-previous-tool), the step a value typed
+/// after it does again (kept in a `Made`, `kit/again.rs`): what was carried, by which motion,
+/// moved or copied, the count typed after a copy. Another motion does it again; copied, `5x`
+/// (or `*5`) makes an array of 5 at the same step, `/5` 5 copies spread over it (SketchUp's).
+/// Not played through the tool's steps (`Replays`): the motion is the one done, not read again
+/// from the locks and the cursor, and a count is no step of the tool.
 #[derive(Clone, Debug)]
-pub struct MotionDone {
+pub(in crate::tools) struct MotionStep {
     pub moved: Moved,
     pub entities: Vec<Id>,
     pub motion: Motion,
     pub copy: bool,
     /// The count typed after a copy.
     pub repeat: Option<Repeat>,
-    /// The operation applied last for it (the one a new value replaces).
-    pub op: Operation,
+    /// The sense the cursor turned in, a typed angle's (±1, about the axis; Rotate's).
+    pub sense: f64,
 }
 
-impl MotionDone {
-    pub fn new(moved: Moved, entities: Vec<Id>, motion: Motion, copy: bool) -> Self {
-        let op = Self::operation(&moved, &entities, motion, copy, None);
-        MotionDone { moved, entities, motion, copy, repeat: None, op }
-    }
-
-    fn operation(moved: &Moved, entities: &[Id], motion: Motion, copy: bool, repeat: Option<Repeat>) -> Operation {
-        let entities = entities.to_vec();
-        match (copy, repeat) {
+impl MotionStep {
+    /// The operation it applies.
+    pub(in crate::tools) fn operation(&self) -> Operation {
+        let (moved, entities, motion) = (&self.moved, self.entities.clone(), self.motion);
+        match (self.copy, self.repeat) {
             (false, _) => moved.transform(entities, motion.part(1.0)),
             (true, None) => moved.duplicate(entities, motion.part(1.0)),
             (true, Some(Repeat::Times(n))) => moved.array(entities, motion.part(1.0), n),
@@ -2137,43 +2135,20 @@ impl MotionDone {
         }
     }
 
-    /// Done again by `motion` (a distance or an angle typed after), the count typed kept.
-    pub fn redo(&mut self, motion: Motion) -> Vec<Command> {
-        self.motion = motion;
-        self.replaced()
-    }
-
-    /// `input`, if it is a count typed (alone, or with lengths or an angle): the commands
-    /// making the copy an array ([`MotionDone::retype`]).
-    pub fn typed_count(&mut self, input: &ToolInput) -> Option<Vec<Command>> {
+    /// Done again with `input`, a value typed after it: a count (alone, or with lengths or an
+    /// angle) makes a copy an array, the count kept; else the motion `motion` reads from the
+    /// value (another distance, another angle). None when it takes none (a count after a move).
+    pub(in crate::tools) fn again(&self, input: &ToolInput, motion: impl FnOnce(&MotionStep) -> Option<Motion>) -> Option<MotionStep> {
         let repeat = match input {
-            ToolInput::Value(VcbValue::Count(r)) => *r,
-            ToolInput::Value(VcbValue::Counts(c)) => (*c.first()?)?,
-            _ => return None,
+            ToolInput::Value(VcbValue::Count(r)) => Some(Some(*r)),
+            ToolInput::Value(VcbValue::Counts(c)) => c.first().copied(),
+            _ => None,
         };
-        Some(self.retype(repeat))
-    }
-
-    /// A count typed after a copy: the commands replacing it (or the last array) by the array.
-    pub fn retype(&mut self, repeat: Repeat) -> Vec<Command> {
-        if !self.copy {
-            return Vec::new();
+        if let Some(repeat) = repeat {
+            return Some(MotionStep { repeat: Some(repeat?), ..self.clone() }).filter(|s| s.copy);
         }
-        self.repeat = Some(repeat);
-        self.replaced()
+        Some(MotionStep { motion: motion(self)?, ..self.clone() })
     }
-
-    fn replaced(&mut self) -> Vec<Command> {
-        let op = Self::operation(&self.moved, &self.entities, self.motion, self.copy, self.repeat);
-        vec![replacing(&mut self.op, op)]
-    }
-}
-
-/// `op` in place of `last`, the operation a tool applied last (one undo step), and kept as it:
-/// a value typed after a tool's operation does it again (docs/tools/interaction.md#the-previous-tool).
-pub fn replacing(last: &mut Operation, op: Operation) -> Command {
-    let previous = std::mem::replace(last, op.clone());
-    Command::Replace { previous: Box::new(previous), op: Box::new(op) }
 }
 
 pub fn make(kind: ToolKind) -> Box<dyn Tool> {
