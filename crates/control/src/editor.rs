@@ -61,6 +61,17 @@ pub fn is_editors(method: &str) -> bool {
     ["model.", "tool.", "view.", "journal.", "components.", "materials.", "context."].iter().any(|p| method.starts_with(p))
 }
 
+/// `app.state` of the document `document` edited by `e`, saved to `path`: the editor's part
+/// ([`state`]), whether it is `modified`, its path and id. The window and a headless session
+/// add theirs.
+pub fn document_state(e: &Editor, modified: bool, path: impl serde::Serialize, document: impl serde::Serialize) -> Value {
+    let mut state = state(e);
+    state["modified"] = json!(modified);
+    state["path"] = json!(path);
+    state["document"] = json!(document);
+    state
+}
+
 /// The editor's part of `app.state`: the tool, the level open (context, part, composition), the
 /// selection, the sign of the bodies drawn, the status, busy, idle, the revision. The window
 /// and a headless session add theirs.
