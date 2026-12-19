@@ -305,17 +305,21 @@ fn component_rows(
     }
 }
 
+/// A source's name: in the entity info, the component dialog, a navigator row's mark's tip.
+pub(crate) fn source_label(s: Source) -> String {
+    match s {
+        Source::Made => t!("panel.entity_info.source_made"),
+        Source::Bought => t!("panel.entity_info.source_bought"),
+        Source::Existing => t!("panel.entity_info.source_existing"),
+    }
+}
+
 /// Where a part or a module comes from, chosen: what the parts list counts of it
 /// (docs/ui/parts-list.md#rows).
 fn source_row(ui: &mut egui::Ui, c: &skraft_model::Component, width: f32, actions: &mut Vec<Action>) {
     field_label(ui, t!("panel.entity_info.source"));
-    let label = |s: Source| match s {
-        Source::Made => t!("panel.entity_info.source_made"),
-        Source::Bought => t!("panel.entity_info.source_bought"),
-        Source::Existing => t!("panel.entity_info.source_existing"),
-    };
-    let labels = Source::ALL.map(label);
-    let current = label(c.source);
+    let labels = Source::ALL.map(source_label);
+    let current = source_label(c.source);
     let id = ui.make_persistent_id(("info_source", c.id));
     let picked = ui.scope(|ui| crate::kit::widgets::choice_field(ui, id, Some(&current), &labels, width)).inner;
     if let Some(k) = picked.and_then(|p| labels.iter().position(|l| *l == p))

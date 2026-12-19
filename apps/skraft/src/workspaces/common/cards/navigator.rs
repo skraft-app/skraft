@@ -546,11 +546,13 @@ fn occurrence_line(
         // What it tells of itself, left of the eye in the info ink, a separator between
         // (the parts list's, OpenCutList's): never clicked.
         let generator = doc.generator_of(o.component).map(|(g, _)| (g.kind.clone(), g.named.then(|| g.name.clone())));
-        let source_mark = match doc.component(o.component).map_or(Source::Made, |c| c.source) {
+        let source = doc.component(o.component).map_or(Source::Made, |c| c.source);
+        let source_mark = match source {
             Source::Made => None,
-            Source::Bought => Some((icons::BOUGHT, t!("panel.entity_info.source_bought"))),
-            Source::Existing => Some((icons::EXISTING, t!("panel.entity_info.source_existing"))),
-        };
+            Source::Bought => Some(icons::BOUGHT),
+            Source::Existing => Some(icons::EXISTING),
+        }
+        .map(|icon| (icon, source_label(source)));
         if links.shapes.is_some() || generator.is_some() || source_mark.is_some() {
             crate::kit::widgets::info_separator(ui);
         }
