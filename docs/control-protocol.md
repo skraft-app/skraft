@@ -106,8 +106,15 @@ after a change needs them. It waits for the previews the kernel computes as well
 (`Editor::previewing`): a round, a chamfer or a taper given a size then Enter applies only once
 its preview has come — otherwise the next tool chosen applies it then, while its own inputs
 find the editor busy. On a sheet, it waits for its views' lines and pictures as well.
-Between inputs that depend on a change (a face of the box just drawn), `app.wait` with `idle` —
-the kernel computes in the background in the window.
+Each input of a `tool.input` call is given once the editor is idle — what the one before it made
+computed, meshed, previewed —, as a user waits to see it before going on
+(`skraft_control::editor::ToolInputRun`): in the window, a call waiting is taken up again at the
+frame the editor is idle, as an `app.wait`; 2 minutes in all at most (`TOOL_INPUT_WAIT`), then
+refused naming the input waited for, those after it not given. A headless session's kernel runs
+inline: nothing to wait for. **Why:** in the window the kernel computes in the background; an
+input given while it did was lost, unsaid — a table's four legs in one call made none
+(2026-12-19). An Esc meant to abandon a computation waits for it too: a pilot does not abandon.
+Between calls, `app.wait` with `idle` before reading what a change made.
 
 The level open and the selection have their own methods (`context.*`), by id, rather than
 double-clicks, Esc and clicks at world points. **Why:** driving body nodes (2026-11-20), a
@@ -275,7 +282,7 @@ call `apps/skraft-mcp`'s library (`run`), the app before anything of its own.
   result is a text block, a PNG an image block (base64), a method's refusal a result with
   `isError` and its message (for the model to correct), an unknown tool a JSON-RPC error.
   `initialize` gives instructions: units, `tool_input` at exact world
-  points (a cuboid as an example), `app_wait` after a change, the reading tools, « Pilotage distant » to work in
+  points (a cuboid as an example) waiting for the kernel between inputs, `app_wait` after a change, the reading tools, « Pilotage distant » to work in
   the user's window, several apps; then which backend serves and the folder of relative paths.
 - **Paths** (`app.save`'s, a texture's, `ui.drop`'s) made absolute before the call: `~/…` in
   the home folder, a relative one in the folder the client started the server in when it is

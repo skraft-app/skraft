@@ -29,6 +29,15 @@ impl Asker {
     }
 }
 
+/// A `tool.input` call waiting for the kernel between two of its inputs
+/// ([`skraft_control::editor::ToolInputRun`]): taken up again at the frame the editor is idle,
+/// refused at its deadline.
+pub struct Inputting {
+    pub asker: Asker,
+    pub run: skraft_control::editor::ToolInputRun,
+    pub deadline: Instant,
+}
+
 /// An `app.wait` not met yet: answered at the frame that meets it, or at its deadline.
 pub struct Waiting {
     pub asker: Asker,
@@ -120,6 +129,8 @@ pub struct Driving {
     /// The frame running (counted from 1 by [`Driving::frame_start`]).
     pub frame: u64,
     pub waiting: Vec<Waiting>,
+    /// The `tool.input` calls waiting for the kernel.
+    pub inputting: Vec<Inputting>,
     queue: VecDeque<Frame>,
     queued: u64,
     fed: u64,
@@ -144,6 +155,7 @@ impl Default for Driving {
             start: Instant::now(),
             frame: 0,
             waiting: Vec::new(),
+            inputting: Vec::new(),
             queue: VecDeque::new(),
             queued: 0,
             fed: 0,
@@ -165,7 +177,7 @@ impl Driving {
 
     /// Is anything waiting for a frame (frames must follow)?
     pub fn busy(&self) -> bool {
-        !self.queue.is_empty() || !self.taking.is_empty() || !self.waiting.is_empty() || !self.shot.is_empty()
+        !self.queue.is_empty() || !self.taking.is_empty() || !self.waiting.is_empty() || !self.inputting.is_empty() || !self.shot.is_empty()
     }
 
     /// Who caused this frame's input (the journal's entries): a client of the channel whose

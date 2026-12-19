@@ -24,7 +24,8 @@ of the Skraft repository).
 - Drive tools as a user does, with `tool_input`: a list of `inputs` at world points (`at`, taken \
 exactly; `snap: true` to snap as a cursor) — e.g. a cuboid: `{\"inputs\": [{\"tool\": \"cuboid\"}, \
 {\"click\": {\"at\": [0, 0, 0]}}, {\"click\": {\"at\": [600, 400, 0]}}, {\"vcb\": \"18\"}]}`: the \
-tool, the base's two corners, its height typed.
+tool, the base's two corners, its height typed. Each input waits for the kernel to be done with \
+the one before: one call can make several parts.
 - The kernel computes in the background in the app: after a change, `app_wait` with \
 `{\"idle\": true}` before reading geometry or picking what it made.
 - Read the model with `model_geometry` (summary; `brep`, `mesh` on demand), `model_document` \

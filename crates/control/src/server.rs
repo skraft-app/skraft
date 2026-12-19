@@ -235,6 +235,7 @@ fn serve(mut stream: TcpStream, tx: &mpsc::Sender<Pending>, wake: &dyn Fn(), ser
         Ok(Parsed::Call(call)) => {
             let timeout = match call.method.as_str() {
                 "app.wait" => call.params::<WaitParams>().map_or(UI_TIMEOUT, |w| w.timeout() + Duration::from_secs(5)),
+                "tool.input" => crate::editor::TOOL_INPUT_WAIT + Duration::from_secs(5),
                 _ => UI_TIMEOUT,
             };
             let (reply, rx) = mpsc::channel();
@@ -362,6 +363,7 @@ pub fn call(port: u16, token: &str, call: &Call) -> Outcome {
         TcpStream::connect_timeout(&(std::net::Ipv4Addr::LOCALHOST, port).into(), Duration::from_secs(2)).map_err(unreachable)?;
     let timeout = match call.method.as_str() {
         "app.wait" => call.params::<WaitParams>().map_or(UI_TIMEOUT, |w| w.timeout() + Duration::from_secs(10)),
+        "tool.input" => crate::editor::TOOL_INPUT_WAIT + Duration::from_secs(10),
         _ => UI_TIMEOUT + Duration::from_secs(5),
     };
     let _ = stream.set_read_timeout(Some(timeout));
