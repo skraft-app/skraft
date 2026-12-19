@@ -9,6 +9,12 @@ use std::hash::Hash;
 use crate::ops::Scope;
 use crate::{FastMap, FastSet, Id};
 
+/// A number keyed to a millionth (of a millimetre for a length): what tells two changes or
+/// two results apart, the float noise of a computation left out.
+pub(crate) fn micro(x: f64) -> i64 {
+    (x * 1e6).round() as i64
+}
+
 /// The changes a gesture makes to components, by a key naming each change of each component
 /// (the component in it: two components never share one), and where each went (`V`).
 pub(crate) struct Twins<K, V> {

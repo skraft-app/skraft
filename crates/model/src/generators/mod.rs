@@ -247,7 +247,6 @@ impl Slice {
             cuts.reverse();
         }
         dropped.sort_by(f64::total_cmp);
-        let round = |x: f64| (x * 1e6).round() as i64;
         let normal = n * sign;
         let reuse = if self.reuse { 1.0 } else { 0.0 };
         // The cuts counted first: where the slabs dropped start.
@@ -255,7 +254,7 @@ impl Slice {
             .into_iter()
             .chain(cuts.into_iter().flatten())
             .chain(dropped)
-            .map(round)
+            .map(crate::twins::micro)
             .collect()
     }
 

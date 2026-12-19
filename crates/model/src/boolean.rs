@@ -48,7 +48,7 @@ type Signature = Vec<(usize, [i64; 12])>;
 fn rounded(t: &DAffine3) -> [i64; 12] {
     let mut out = [0; 12];
     for (o, x) in out.iter_mut().zip(t.to_cols_array()) {
-        *o = (x * 1e6).round() as i64;
+        *o = crate::twins::micro(x);
     }
     out
 }

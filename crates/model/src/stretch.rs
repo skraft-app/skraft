@@ -84,9 +84,8 @@ pub(crate) fn change_numbers(s: &Stretch, pieces: impl FnOnce(&Stretch, &mut Vec
     let mut moves = Vec::new();
     pieces(s, &mut moves);
     let first = moves.first().copied().unwrap_or(0.0);
-    let round = |x: f64| (x * 1e6).round() as i64;
     let axis = s.axis();
-    let numbers = [axis.x, axis.y, axis.z].into_iter().chain(moves.iter().map(|m| m - first)).map(round).collect();
+    let numbers = [axis.x, axis.y, axis.z].into_iter().chain(moves.iter().map(|m| m - first)).map(crate::twins::micro).collect();
     (numbers, axis, first)
 }
 
