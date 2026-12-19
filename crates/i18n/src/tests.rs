@@ -297,6 +297,12 @@ fn texts_numbers_and_the_locale() {
 }
 
 #[test]
+fn a_text_in_another_locale_then_back() {
+    assert_eq!(in_locale("en", || translate("key.shift", &[])), "Shift");
+    assert_eq!(locale(), DEFAULT_LOCALE);
+}
+
+#[test]
 fn the_systems_languages_pick_the_locale() {
     assert_eq!(system_locale(&["fr-CA", "en-US"]), "fr");
     assert_eq!(system_locale(&["de-DE", "en-GB", "fr"]), "en");

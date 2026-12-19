@@ -65,6 +65,10 @@ key:
   command: "Cmd"
   space: "Espace"
   delete: "Suppr"
+  # Searched by their names too (crates/i18n/src/keys.rs).
+  escape: "Échap"
+  enter: "Entrée"
+  tab: "Tab"
 
 window:
   # The title of a document never saved.
@@ -2995,6 +2999,11 @@ guide_site:
   # The footer's links (skraft.app beside them, as it is).
   source: "Code source"
   license: "Licence GPL v3"
+  # The search field in the bar, and what it says when nothing matches.
+  search: "Rechercher dans le guide"
+  search_none: "Aucun résultat"
+  # The cross emptying the field, read by a screen reader.
+  search_clear: "Effacer la recherche"
   # The contents' parts beside the workspaces (guide/README.md).
   part:
     start: "Premiers pas"

@@ -49,6 +49,9 @@ macro_rules! tp {
     };
 }
 
+mod keys;
+pub use keys::Key;
+
 /// Behind [`t!`]. A missing key shows as itself (the tests make sure none is).
 #[doc(hidden)]
 pub fn translate(key: &str, args: &[(&str, String)]) -> String {
@@ -182,6 +185,16 @@ fn with_locale<R>(f: impl FnOnce(&str) -> R) -> R {
 pub fn set_locale(locale: &str) {
     let known = _rust_i18n_backend().translate(locale, "locale.name").is_some();
     *LOCALE.write().unwrap_or_else(|e| e.into_inner()) = if known { locale.to_owned() } else { String::new() };
+}
+
+/// Runs `f` with the texts in `locale`, then puts the locale back: for a program writing every
+/// language in turn (the user guide's site), doing nothing else meanwhile.
+pub fn in_locale<R>(locale: &str, f: impl FnOnce() -> R) -> R {
+    let before = self::locale();
+    set_locale(locale);
+    let r = f();
+    set_locale(&before);
+    r
 }
 
 /// The locale of a system none of whose languages has a catalog.

@@ -386,10 +386,8 @@ pub fn shortcut_query(query: &str, mac: bool) -> Option<Shortcut> {
             ch => spaced.push(ch),
         }
     }
-    let names = |list: &[String]| list.iter().map(|n| n.to_lowercase()).collect::<Vec<_>>();
-    let command = names(&["cmd".into(), "command".into(), "ctrl".into(), "control".into(), "⌘".into(), t!("key.ctrl"), t!("key.command")]);
-    let shift = names(&["shift".into(), "⇧".into(), t!("key.shift")]);
-    let alt = names(&["alt".into(), "option".into(), "⌥".into(), t!("key.alt"), t!("key.option")]);
+    use skraft_i18n::Key;
+    let (command, shift, alt) = (Key::Command.names(), Key::Shift.names(), Key::Alt.names());
     let mut s = Shortcut { key: egui::Key::Space, command: false, shift: false, alt: false };
     let mut key = None;
     for word in spaced.split_whitespace().map(str::to_lowercase) {

@@ -32,3 +32,7 @@ Le menu, à gauche, suit le ruban : un espace de travail, puis ses onglets et se
 Chaque outil a sa page, toutes faites de la même façon : le pas à pas, les cotes à taper, les
 options, les touches, puis ce qu'il est bon de savoir. Les mots entre guillemets sont ceux
 de l'application, tels qu'on les voit à l'écran.
+
+Le champ « Rechercher dans le guide », en haut de chaque page, cherche dans toutes les pages :
+taper quelques mots, sans se soucier des accents, puis choisir une section. La page s'ouvre
+sur les mots trouvés, surlignés ; Échap les efface. La touche / mène au champ.
