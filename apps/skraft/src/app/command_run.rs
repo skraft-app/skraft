@@ -59,8 +59,8 @@ impl SkraftApp {
                 | "app.preferences"
                 | "app.about"
                 | "app.guide"
-                | "view.render_stats" => true,
-                "app.journal" => true,
+                | "view.render_stats"
+                | "app.journal" => true,
                 "debug.kit_gallery" | "debug.crash_app" => self.debug_menu,
                 "view.next_tab" | "view.previous_tab" => self.docs.len() > 0,
                 "app.quit" | "app.remote_control" | "app.updates" => !cfg!(target_arch = "wasm32"),
