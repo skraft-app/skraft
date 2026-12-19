@@ -7,7 +7,7 @@
 //! step when the dialog opened by itself.
 
 use skraft_i18n::t;
-use skraft_model::{Document, EntityPath, Id, Operation, Outcome, Prepared};
+use skraft_model::{Document, EntityPath, Id, Operation, Outcome, Prepared, Refusal};
 
 use super::journal::Event;
 use super::{Editor, Notice, NoticeAction, NoticeKind};
@@ -242,19 +242,14 @@ impl Editor {
     }
 
     /// Why `name` cannot be given to what `naming` names: empty, or (a component's) another
-    /// component's. `None` when it can (its own name too: nothing changes).
+    /// component's — the model's rule. `None` when it can (its own name too: nothing changes).
+    /// A body definition is never cleared here: the dialog names, the entity info clears.
     pub fn name_refusal(&self, naming: &Naming, name: &str) -> Option<String> {
-        let name = name.trim();
-        if name.is_empty() {
-            return Some(t!("naming.empty"));
-        }
-        match naming.target {
-            NameTarget::Component(id) => {
-                let taken = self.document().components().any(|c| c.id != id && c.name == name);
-                taken.then(|| t!("error.model.name_taken"))
-            }
-            NameTarget::BodyDef { .. } => None,
-        }
+        let why = match naming.target {
+            NameTarget::Component(id) => self.document().component_name_refusal(id, name),
+            NameTarget::BodyDef { .. } => name.trim().is_empty().then_some(Refusal::NameEmpty),
+        };
+        why.map(|r| r.to_string())
     }
 
     /// Gives `name` (trimmed) to what `naming` names; its own name again changes nothing. Within

@@ -17,6 +17,42 @@ pub struct ComponentParams {
     pub component: u64,
 }
 
+/// `components.rename`: a part or a module named (docs/model/bodies.md#automatic-names).
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ComponentRenameParams {
+    /// The component's id (`model.components` lists them).
+    pub component: u64,
+    /// Its name: trimmed, never empty, unique in the document.
+    pub name: String,
+}
+
+/// `bodies.rename`: a body definition of a part named, every body of it showing the name
+/// (docs/model/bodies.md#body-names).
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BodyRenameParams {
+    /// The part's id (`model.geometry`'s `part`).
+    pub part: u64,
+    /// The body definition's id (`model.geometry`'s body `def`).
+    pub def: u64,
+    /// Its name, trimmed; empty, named automatically again by its nature (« Extrusion#2 »).
+    /// Need not be unique.
+    pub name: String,
+}
+
+/// `context.rename`: an entity of the level open named by itself, as an occurrence.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ContextRenameParams {
+    /// An occurrence of the module edited, or a body of the part open (a composition's child
+    /// too): `model.geometry`'s path entity, or a body's `id`.
+    pub id: u64,
+    /// Its own name (« Gauche »), trimmed; empty, cleared: shown by its component's or its
+    /// definition's name alone.
+    pub name: String,
+}
+
 /// `materials.*` on one item of the catalog (docs/ui/catalog.md).
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

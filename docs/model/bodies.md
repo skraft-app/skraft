@@ -792,6 +792,11 @@ Decision record: [Automatic names are stored, numbered from #1](../decisions/003
   a definition with no name yet, one whose nature changed (an extrusion stretched askew is a
   free solid now: « Solide#1 »), one whose name an earlier definition holds (a copy made
   unique, bodies pasted from another part). A name given is never touched.
+- **Names given**: the rename operations hold the rules, whoever calls them (the navigator,
+  the entity info, the library, the naming dialog, the control protocol): trimmed; a
+  component's never empty (`Refusal::NameEmpty`) and unique (`Refusal::NameTaken`):
+  `Document::component_name_refusal`, which the naming dialog also checks as it is typed; a body
+  definition's emptied is automatic again; an occurrence's or a body's own emptied is cleared.
 - **Shown apart**: in the navigator an automatic name is in italics, attenuated — as far
   towards the background as the weak text, from the row's colour (a hidden row's paler still,
   the italics telling it there too); a name given as any text. Parts and modules the same

@@ -73,6 +73,14 @@ world points you computed, and check every stage against those numbers with `mod
   select and delete it), then read the status and the guide page before trying again.
 - `journal_failures` lists what the kernel refused.
 
+## Naming
+
+Name what you make once it stands, for the cut list and the navigator: `components_rename`
+(`component` from `model_components`) names a part or a module, every copy with it — never
+empty, unique in the document. `context_rename` names one occurrence of the module edited by
+itself (« Gauche »), or a body of the part open; `bodies_rename` a body definition of a part
+(`part` and body `def` from `model_geometry`). A material is named by `materials_edit`.
+
 ## Saving
 
 `app_save {"path": "name.skraft"}` writes the document (a relative path goes to the folder the

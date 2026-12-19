@@ -1668,7 +1668,6 @@ naming:
   title_body: "Nom du corps"
   ok: "OK"
   cancel: "Annuler"
-  empty: "le nom est vide"
   gone: "il n'existe plus"
 
 # Generators: parts made from a source part (decision 0078).
@@ -2775,6 +2774,7 @@ error:
     root_renamed: "le modèle ne se renomme pas"
     root_source: "le modèle n'a pas de provenance : ses pièces en ont une"
     name_taken: "une autre pièce ou un autre module porte ce nom"
+    name_empty: "le nom est vide"
     empty_module: "rien à mettre dans le module"
     not_ungrouped: "seul un module ou une composition se dégroupe"
     root_placed: "le modèle ne se place pas"

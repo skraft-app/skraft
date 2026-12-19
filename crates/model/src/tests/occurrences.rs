@@ -88,6 +88,10 @@ fn unused_parts_stay_until_purged() {
     assert_eq!(h.document().component(pb).unwrap().name, "Pièce#2");
     h.apply(Operation::RenameComponent { component: pb, name: "Pied".into() }).unwrap();
     assert!(h.apply(Operation::RenameComponent { component: pa, name: "Pied".into() }).is_err(), "names are unique");
+    assert!(h.apply(Operation::RenameComponent { component: pa, name: " Pied ".into() }).is_err(), "unique once trimmed");
+    assert!(h.apply(Operation::RenameComponent { component: pa, name: "  ".into() }).is_err(), "never empty");
+    h.apply(Operation::RenameComponent { component: pa, name: " Plateau ".into() }).unwrap();
+    assert_eq!(h.document().component(pa).unwrap().name, "Plateau");
     h.apply(Operation::Delete { context: root, entities: vec![a, b] }).unwrap();
     // Named or not, a part placed nowhere stays, unused (docs/ui/components-library.md)…
     let counts = h.document().counts_in_model();
