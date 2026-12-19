@@ -52,7 +52,7 @@ option, below). This module is an ordinary module: you can ungroup it, the piece
 their source. Each piece keeps a body "Slice", dashed when the part is open: it is the share of
 the source that comes to it. A blue mark, on the right of its row in the navigator, recalls it.
 
-<!-- src: 8b2ea3efbaae -->
+<!-- src: 5776256fa863 -->
 The slicing can still be changed: the right click on a piece, in the navigator or in the view,
 offers “Edit the Slicing” or “Edit the source part” (on the module, the first only); likewise,
 once the piece is open, a double click on its body "Slice". The first takes “Slice” up again on
@@ -60,9 +60,13 @@ the whole source, its planes shown: you move them, change their number or the re
 click outside the dashed frame, or Enter, applies the changes, Esc drops them, Undo too (a
 second Undo undoes what came before). The second opens the source to change it as a part, with
 every tool: a machining, a stretch, a round; the pieces, hidden while it is open so as not to
-cover it, follow. Stretching a piece, or the module, stretches the source alike. A round or a
-chamfer laid on a piece holds when the source changes. “Detach”, in the right-click menu of a
-piece, makes it independent of its source.
+cover it, follow. Stretching the module stretches the source alike; stretching a piece alone
+detaches it first, and the tool says so on the grip. A round or a chamfer laid on a piece holds
+when the source changes. “Detach”, in the right-click menu of a piece, makes it independent of
+its source. The slicing opened again keeps its planes, but does not make the detached piece
+again, even if a plane is added: its length carries a hollow dot, crossed out, which says when
+hovered “Slab detached: its planes stay, but its part is no longer made; it no longer follows
+the source. Take one of its planes away, then put it back, to make a slab again”.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -70,12 +74,16 @@ piece, makes it independent of its source.
 <!-- src: de43e68064a3 -->
 ([Typing values](values.md))
 
-<!-- src: 2da865d2d9b6 -->
+<!-- src: 99ec82a0a9ed -->
 - **The distance** (“Distance”): `300`, the distance from the plane to the reference face.
 - **Several planes**: `5x` places five planes, `/5` cuts in five pieces; either way, the pieces
   are equal over the whole selection, from its end nearest the reference.
 - **Spacings** (“Spacings”): `600;` gives the first piece 600, `;300` the last one 300,
   `600;;300` both; the others share what is left.
+- **Right after the slice**: another value makes it again in its place, on the same parts and
+  from the same reference, in a single step to undo. For example, after `/4`, type `/5`: the
+  board is cut in five instead of four. A distance after a spread puts a single plane, and `5x`
+  after a distance spreads. The next slice takes these values again.
 
 <!-- src: a6b0c2d92780 -->
 ## The options

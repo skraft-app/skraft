@@ -46,11 +46,16 @@ putting anything down.
 Values are written in the “Measurements”, without clicking anywhere, and Enter applies them
 ([Typing values](values.md)).
 
-<!-- src: c17d2082f4eb -->
+<!-- src: 378db6368115 -->
 - **A guide's offset** (“Offset”): `100`, on the side the mouse is.
 - **A centred circle's radius** (“Radius”): `40`.
 - **A guide point** (“Length”): `250`, from the first point towards the mouse, in “Auto” as in
   “Line”.
+- **Right after the guide**: another value makes it again in its place, in a single step to
+  undo. For instance, after an offset of `100`, type `150`: the guide moves to 150 from the edge,
+  on the same side; a negative value puts it on the other side. A guide point is made again at
+  the new distance, in the same direction. A line through two points clicked is not made again:
+  nothing is typed for it.
 
 <!-- src: a6b0c2d92780 -->
 ## The options

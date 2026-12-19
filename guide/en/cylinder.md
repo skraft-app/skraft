@@ -23,6 +23,9 @@ Where: the “Build” tab, “Draw” group. Shortcut: C.
    separated by a semicolon: `20;700`, then Enter, for a leg 40 across and 700 high.
 4. Otherwise, move the mouse up for the height and click, or type it.
 
+<!-- src: 8b1ac534ad9f -->
+   ![The gesture: the centre clicked, the base following the mouse, then 20;700 typed](../images/en/cylinder-04-gesture.png)
+
 <!-- src: c5cdf1444020 -->
    ![A leg 40 across and 700 high](../images/en/cylinder-02-leg.png)
 
@@ -41,13 +44,16 @@ You can also drag instead of clicking: press at the centre, drag, release at the
 Values are written in the “Measurements”, without clicking anywhere, and Enter applies them
 ([Typing values](values.md)).
 
-<!-- src: d654ce66e697 -->
+<!-- src: eafc303eba64 -->
 - **The base** (“Radius”, or “Diameter” depending on the “Measure”): `20`.
 - **The base and the height at once**: `20;700`. The cylinder is made straight away.
 - **The height** (“Height”): `700`.
 - **The offset**, at any time: `3x`.
 - **From a corner**: the distances from the centre to the corner, `20` along an edge, `20;30`
   on a face.
+- **Right after the cylinder**: another height, `500`, makes it again in its place; `25;500` makes
+  its radius (or its diameter) and its height again. It keeps the name just given to it. There is a
+  single step to undo.
 
 <!-- src: a6b0c2d92780 -->
 ## The options
@@ -116,7 +122,9 @@ axis's colour. The height snaps to that of a point or of a parallel face aimed a
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: a296ce264f2a -->
+<!-- src: a8cde40097f8 -->
 - [Cuboid](cuboid.md), [Prism](prism.md): the other shapes, with the same shared options.
+- [Regular prism](regular-prism.md): the same gesture, for a hexagonal, octagonal part, or one
+  with any number of sides.
 - [Lathe](turn.md): for a tapered or moulded leg rather than a straight one.
 - [Typing values](values.md): units, calculations, lists.

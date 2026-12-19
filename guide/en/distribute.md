@@ -30,8 +30,9 @@ Where: the “Build” tab, “Manipulate” group. No shortcut by default.
 <!-- src: 33403824684d -->
    ![Five slats distributed between two posts](../images/en/distribute-03-slats.png)
 
-<!-- src: 8cce7d8a56e7 -->
-Until you take another part, typing another number or other spacings distributes again.
+<!-- src: 40b6d36ad4e0 -->
+Right after, typing another number, other spacings or another distance makes the distribution
+again in its place.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -40,10 +41,14 @@ Until you take another part, typing another number or other spacings distributes
 Values are written in the “Measurements”, without clicking anywhere, and Enter applies them
 ([Typing values](values.md)).
 
-<!-- src: 558526a0daa6 -->
+<!-- src: 588be3597459 -->
 - **The number of parts**: `5x` for five parts in all; `/5` for five intervals, so four parts.
 - **The distance** (“Distance”): `920`, the second point along the measuring line.
 - **Spacings**: `30;50` sets the first two gaps, the rest is spread; `;;30` sets the last one.
+- **Right after the distribution**: another value makes it again in its place, between the same
+  points, in a single step to undo: `7x` after `5x` puts seven slats instead of five. This holds
+  as long as nothing else has been done or selected; Esc or an undo ends it. The next
+  distribution takes the number typed again.
 
 <!-- src: a6b0c2d92780 -->
 ## The options

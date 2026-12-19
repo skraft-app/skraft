@@ -65,6 +65,27 @@ Units are checked: `2m*3` reads, `2m*3m` is refused.
 - A point: `[100;0;50]` gives its coordinates in the axes of the context open; `<100;0;50>` the
   offset from the starting point, for a move.
 
+<!-- src: a12910a843d4 -->
+## Correcting afterwards
+
+<!-- src: 1927e229029b -->
+Right after a move, a rotation, a shape drawn, a stretch, a gesture on a profile, a guide, a
+section plane, a slice, a cut, copies or a distribution, a value typed makes the operation again
+with it, in place of the one before: another distance, another angle, a number of copies after a
+copy, another height or other dimensions for a cuboid, a cylinder or a prism, another measure for
+a stretch, another bulge, fillet or offset for a [profile](profile.md), another offset for a
+[guide](measure.md), another depth for a [section plane](section.md), another distance or
+distribution for [“Slice”](slice.md) and [“Trim”](trim.md), another distance or another number
+for [“Copy Along Line”](copy-line.md), [“Copy on Grid”](copy-grid.md) and
+[“Distribute”](distribute.md). There is a single step to undo. This holds as long as the tool has
+not started again, nothing else has been done and no other part is selected; Esc ends it. What
+the tool does not take back, such as a shape's `3x` offset, goes to the tool as usual.
+
+<!-- src: 98b034c59ed7 -->
+Except in [“Round”](round.md), [“Chamfer”](chamfer.md), [“Taper”](taper.md) and
+[“Panel”](paneling.md): a value typed with nothing chosen, even right after Enter, sets the next
+operation (the radius, the distance, the angle, the thickness); it does not redo the one before.
+
 <!-- src: d6f1f9d3e532 -->
 ## In the fields
 

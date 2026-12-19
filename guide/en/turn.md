@@ -25,6 +25,9 @@ Where: the “Build” tab, “Draw” group. Shortcut: L.
 4. Click the next points, as for the “Prism”, until back on the axis, then close the profile: a
    click on a point already placed, a double click or Enter.
 
+<!-- src: 2197da4ea9cc -->
+   ![The gesture: the axis, then the half profile point by point back to the axis, and Enter](../images/en/turn-04-gesture.png)
+
 <!-- src: 5fe9acd46e92 -->
    ![A turned leg: 30 in radius over 350, then tapered down to 12](../images/en/turn-02-leg.png)
 

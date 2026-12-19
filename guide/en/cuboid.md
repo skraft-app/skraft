@@ -23,6 +23,9 @@ Where: the “Build” tab, “Draw” group. Shortcut: R.
 3. Click the opposite corner, or type its two lengths: `600;400`, then Enter.
 4. Move the mouse up for the height and click, or type the height: `18`, then Enter.
 
+<!-- src: 5cdb3c22b300 -->
+   ![The gesture: the first corner clicked, the base following the mouse, 600;400 typed, then the height, 18](../images/en/cuboid-03-gesture.png)
+
 <!-- src: 9cb8a9bcff48 -->
    ![A cuboid of 600 × 400 × 18](../images/en/cuboid-01-made.png)
 
@@ -42,7 +45,7 @@ corner.
 Values are typed without clicking anywhere: they are written in the “Measurements”, at the
 bottom right, and Enter applies them.
 
-<!-- src: ccddb4f12104 -->
+<!-- src: e05fe03008c6 -->
 - **The base** (“Dimensions”): `600;400`; `600=` for a square; `;400` keeps the current length
   and changes the width.
 - **The base and the height at once**: `600;400;18`, or `50==` for a cube. The cuboid is made
@@ -51,6 +54,9 @@ bottom right, and Enter applies them.
 - **The offset**, at any time: `3x` (see “Offset” below).
 - **The fillet**, at any time: `5r` (see “Fillet” below).
 - **From a corner**: the distances to the corner, `20` along an edge, `20;30` on a face.
+- **Right after the cuboid**: another height, `30`, makes it again in its place; `600;300` makes
+  its base again, the height kept; `600;300;30` both. Its sides stay on the side they were drawn
+  on, and it keeps the name just given to it. There is a single step to undo.
 
 <!-- src: e8fc1e8af542 -->
 A typed value keeps the gesture's direction: the base spreads on the side the mouse goes. You
@@ -134,8 +140,8 @@ point or of a parallel face aimed at.
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: a8f9b5c3cda9 -->
-- [Cylinder](cylinder.md), [Prism](prism.md), [Lathe](turn.md): the other shapes, with the same
-  shared options.
+<!-- src: cf933553faa5 -->
+- [Cylinder](cylinder.md), [Regular prism](regular-prism.md), [Prism](prism.md),
+  [Lathe](turn.md): the other shapes, with the same shared options.
 - [How Skraft models](modelling.md): parts, solids, copies.
 - [Stretching](stretch.md): change a cuboid's length afterwards.

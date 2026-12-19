@@ -21,8 +21,8 @@ Where: the “Build” tab, “Draw” group. Shortcut: P.
 2. Click the first point, then each corner of the outline. A length can be typed too: it goes in
    the mouse's direction. Here, an L-shaped bracket 300 by 300, 60 wide.
 
-<!-- src: 99acf8859d7b -->
-   ![The outline being drawn](../images/en/prism-02-profile.png)
+<!-- src: 15bf91608dca -->
+   ![The gesture: the corners clicked one by one, the outline closed, then the thickness, 18](../images/en/prism-05-gesture.png)
 
 <!-- src: 406b63c584d3 -->
 3. Close the outline: click a point already placed again, double-click, or Enter.
@@ -52,11 +52,12 @@ pointer comes near them:
 - **the diamond**, in the middle of a side, sets its bulge: pulling it bends the side, bringing it
   back onto the side straightens it.
 
-<!-- src: 61a054bc3174 -->
-A grip is taken by a click and dropped by another, or dragged. While it is held, its value can be
-typed. Escape lets go of it without changing anything, and the drawing goes on where it was. A
-diamond held shows its measure dashed: the chord and the bulge, or the radius from the arc's
-centre; the copy key, short press, goes from one to the other.
+<!-- src: 1378ebc17b3e -->
+A grip is taken by a click and dropped by another, or dragged. Under the pointer, it hides the
+side that would follow the pointer: a click will take it, it will not place a point. While it is
+held, its value can be typed. Escape lets go of it without changing anything, and the drawing
+goes on where it was. A diamond held shows its measure dashed: the chord and the bulge, or the
+radius from the arc's centre; the copy key, short press, goes from one to the other.
 
 <!-- src: c70364ac3167 -->
 For an ogee moulding, an S curve: draw the zigzag of its tangents, then round its two corners.
@@ -84,7 +85,7 @@ reduced until they meet.
 Values are written in the “Measurements”, without clicking anywhere, and Enter applies them
 ([Typing values](values.md)).
 
-<!-- src: 4f655016220b -->
+<!-- src: 6c1781bfce4a -->
 - **A straight side** (“Length”): `300`, in the mouse's direction from the last point. Or a
   point: `[300;0;0]` in the axes, `<0;60;0>` from the last point.
 - **A fillet**, its round held (“Fillet”): its radius, `40`.
@@ -94,6 +95,8 @@ Values are written in the “Measurements”, without clicking anywhere, and Ent
 - **The thickness** (“Height”): `18`.
 - **The offset** and **the fillet**, at any time: `3x`, `5r`.
 - **From a corner**: the distances from the first point to the corner, `20` or `20;30`.
+- **Right after the prism**: another thickness, `22`, makes it again in its place, its outline
+  kept. It keeps the name just given to it, in a single step to undo.
 
 <!-- src: a6b0c2d92780 -->
 ## The options
@@ -129,7 +132,7 @@ Height”, “Draw In”, “Eyedropper” and “Name Parts” are shared with 
 <!-- src: ee1f0a7847f6 -->
 On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
 
-<!-- src: ec7eac834717 -->
+<!-- src: 04090f43704a -->
 | Step | Key | Effect |
 |---|---|---|
 | First point | → ← ↑ | Draw across the red, green or blue axis (↑: flat) |
@@ -139,7 +142,7 @@ On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
 | First point | Cmd | Toggle “From a Corner” |
 | Points | → ← ↑ | Lock the side on the red, green or blue axis; ↓ frees it |
 | Points | Shift held | Keep the direction offered |
-| Points | Shift, short press | Put a guide from the last point towards the pointer |
+| Points | Shift, short press | Put a guide from the last point towards the pointer (no grip held) |
 | Points | Option | Toggle “Reversed” (no diamond held) |
 | Points | click or drag on a round | Round the corner |
 | Points | click or drag on a diamond | Bend the side |
@@ -181,8 +184,9 @@ click on it closes the outline. It also aligns on the placed points, along the a
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: 08db7766c2dd -->
-- [Cuboid](cuboid.md), [Cylinder](cylinder.md): the simple shapes.
+<!-- src: 2e62716a4774 -->
+- [Cuboid](cuboid.md), [Cylinder](cylinder.md), [Regular prism](regular-prism.md): the simple
+  shapes.
 - [Lathe](turn.md): an outline turned about an axis rather than thickened.
 - [Editing a profile](profile.md): moving the corners and the sides, rounding and bending
   afterwards.

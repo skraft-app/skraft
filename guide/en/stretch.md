@@ -31,9 +31,13 @@ Here, a rail 600 long with a hole near each end.
 <!-- src: 9a363465e470 -->
    ![The red grip at the right end, under the pointer, and the cutting plane](../images/en/stretch-03-grips.png)
 
-<!-- src: de179a2bb4fc -->
-3. Click the red grip at the end to pull, here the right one: the length follows the red axis,
-   the opposite end stays in place.
+<!-- src: 1edc441d7c29 -->
+3. Click the red grip at the end to pull, here the right one, then move the pointer: the length
+   follows the red axis, the opposite end stays in place, and the stretched part shows in lines
+   with its length.
+
+<!-- src: a58c68daade9 -->
+   ![The gesture: the grip clicked, the end following the pointer, then 800 typed](../images/en/stretch-09-drag.png)
 4. Type the new length: `800`, then Enter. With the “Measure” “Overall”, it is the whole length;
    with “Offset”, how much the part grows.
 
@@ -53,10 +57,13 @@ them, the whole length kept.
 Values are written in the “Measurements”, without clicking anywhere, and Enter applies them
 ([Typing values](values.md)).
 
-<!-- src: 70e7c038b399 -->
+<!-- src: a4b9c64f9039 -->
 - **The length**: `800`, the “Overall length” with the “Measure” “Overall”, or how much the part
   grows (“Offset”) with “Offset”.
 - **A grip between two planes**: the distance the material moves.
+- **Right after the stretch**: another measure, `700`, makes it again from the part before, in a
+  single step to undo. The starting length puts the part back as it was. During the
+  computation, the part stays shown as it was, a spinning arc on its grip.
 
 <!-- src: a6b0c2d92780 -->
 ## The options
@@ -151,6 +158,20 @@ axis's end; clicking it unlocks it.
 
 <!-- src: c92a1c3ffcc8 -->
   ![The red handle of a cylinder hovered: the bubble warns](../images/en/stretch-08-warning.png)
+
+<!-- src: 433ffd2ab6ae -->
+- The parts made by a generator ([Slice](slice.md), [Trim](trim.md),
+  [Panel](paneling.md)) follow their source: stretching the panels' module, or a trimmed part,
+  stretches the source, and the parts are made again. A cutting plane that does not cross them
+  only moves them. But stretching a panel alone, or a piece alone, without the other parts of
+  the same source, detaches it from its generator first, then stretches it as a part; so does a
+  panel pulled in its thickness, which the paneling sets, or a piece between two planes pulled
+  along the planes. The orange bubble says so as soon as the handle is hovered: “1 part will be
+  detached from its generator: it will no longer follow its source” (“2 parts will be detached
+  from their generator: they will no longer follow their source”). The parts already detached
+  do not follow either when their source is stretched: the bubble recalls it, “1 part detached
+  from this generator will not follow: it will stay as it is” (“2 parts detached from this
+  generator will not follow: they will stay as they are”).
 
 <!-- src: 77c43a270dc4 -->
 ## See also

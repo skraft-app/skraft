@@ -62,8 +62,11 @@ right-click menu of the part, makes it independent of its source.
 <!-- src: de43e68064a3 -->
 ([Typing values](values.md))
 
-<!-- src: 30825f8c88d8 -->
+<!-- src: 595a6a194372 -->
 - **The distance** (“Distance”): `250`, the distance from the plane to the reference face.
+- **Right after the cut**: another distance, `400`, makes it again in its place, on the same side,
+  without asking for the side again, in a single step to undo. Shift then takes this distance
+  again.
 
 <!-- src: a6b0c2d92780 -->
 ## The options

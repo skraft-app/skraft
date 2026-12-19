@@ -35,10 +35,37 @@ standard view levels it at once.
 <!-- src: 6532194137fd -->
 ![The view tilted by the free orbit](../images/en/view-08-free-orbit.png)
 
-<!-- src: 54c1f3d507a6 -->
-In the “Preferences”, “Navigation” tab, other styles follow the habits of Fusion 360,
-SolidWorks, Onshape, Rhino or Blender, and every gesture can be changed. Onshape's turns freely
-with the right button, and keeps the vertical with Alt (⌥).
+<!-- src: 1ba1cedc17e3 -->
+## Setting up the mouse
+
+<!-- src: d92e8a01e0c1 -->
+In the “Preferences”, “Navigation” tab, the “Like” setting follows the habits of SketchUp,
+Fusion 360, SolidWorks, Onshape, Rhino or Blender. Onshape's turns freely with the right button,
+and keeps the vertical with Alt (⌥).
+
+<!-- src: a5536f1bf084 -->
+Each gesture can then be changed. The drawing of the mouse links each button to its gestures:
+the middle button, the right button, and the two side buttons, “Button 4” and “Button 5”. The
+left button stays with the tools. Click a button on the drawing, or its tab under the drawing.
+Each of the button's gestures takes one line there, where you choose the keys to hold (⇧, ⌃, ⌥,
+⌘ on Mac; Shift, Ctrl, Alt elsewhere), the trigger (“Drag”, “Click” or “Double-click”) and what
+it does (“Orbit”, “Pan”, “Zoom Extents”, “Previous View”…). “Add a gesture” adds a line, the
+cross removes it. As soon as a gesture changes, the style becomes “Custom (Onshape)”, for
+instance; “Restore Onshape” goes back to the original.
+
+<!-- src: 6d231e1e3fa5 -->
+To test your mouse, press one of its buttons with the pointer over the drawing: the button
+received lights up and becomes the one being set. If nothing lights up, Skraft does not receive
+that button. If a keyboard shortcut comes in its place, the line under the drawing says so:
+
+<!-- src: 84ddd0ebf92f -->
+![A shortcut received in place of a button](../images/en/view-12-mouse-shortcut.png)
+
+<!-- src: 6c59def3d3b3 -->
+It is then the mouse's driver that sends it in place of the button: this is the case of some CAD
+mice (3Dconnexion, Logitech…), whose software sets the buttons application by application. In
+that software, have it send Skraft a middle button click, or the browser's "Back" and "Forward"
+buttons for the side buttons. Skraft recognises no buttons other than these five.
 
 <!-- src: 6ed5507bf8bd -->
 ## The view bar

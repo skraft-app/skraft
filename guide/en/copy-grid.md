@@ -35,8 +35,8 @@ Where: the “Build” tab, “Manipulate” group. No shortcut by default.
 <!-- src: e18e6620165c -->
    ![Twelve tiles: four by three, 120 apart](../images/en/copy-grid-03-tiles.png)
 
-<!-- src: 2bd6b9f61aad -->
-Until you take another part, typing other steps or other numbers makes the copies again.
+<!-- src: 79f0f0d21a07 -->
+Right after, typing other steps or other numbers makes the copies again in their place.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -45,10 +45,14 @@ Until you take another part, typing other steps or other numbers makes the copie
 Values are written in the “Measurements”, without clicking anywhere, and Enter applies them
 ([Typing values](values.md)).
 
-<!-- src: 7d5f471afc59 -->
+<!-- src: 367123cb7c03 -->
 - **The two distances** (“Dimensions”): `120;120`, measured as the “Measure” says.
 - **The number of copies per side**: `3x;2x` at the steps given, `/3;/2` over the distances
   given, or a mix, `3x;/4`. An empty place is one copy; `3x=` puts three on each side.
+- **Right after the copies**: other steps or other numbers make them again in their place, from
+  the same part, in a single step to undo: `2x=` after `3x;2x` puts two on each side. This holds
+  as long as nothing else has been done or selected; Esc or an undo ends it. The next copies take
+  the number typed again.
 
 <!-- src: a6b0c2d92780 -->
 ## The options

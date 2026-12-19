@@ -51,7 +51,7 @@ list”: here the top and the bottom, of the same shape, are two instances of on
 the sides. Each panel keeps a body "Panel", dashed when the part is open, and a blue mark, on
 the right of its row in the navigator, recalls that it follows its source.
 
-<!-- src: 0c68c8cd3d3a -->
+<!-- src: 4374b8737972 -->
 The paneling can still be changed: the right click on a panel, in the navigator or in the view,
 offers “Edit the Paneling” or “Edit the source part” (on the module, the first only); likewise,
 once the panel is open, a double click on its body "Panel". It is also the way to a panel its
@@ -60,9 +60,10 @@ The first takes “Panel” up again on the source, its dots and its panels show
 go of faces, change the thickness, the direction or the joints; a click outside the dashed frame,
 or Enter, applies the changes, Esc drops them, Undo too (a second Undo undoes what came before).
 The second opens the source to change it as a part, with every tool; the panels, hidden while it
-is open, follow, with their joints. Stretching a panel, or the module, stretches the source
-alike: during the gesture, the stretched source shows as wireframe. “Detach”, in the
-right-click menu of a panel, makes it independent of its source.
+is open, follow, with their joints. Stretching the module stretches the source alike: during
+the gesture, the stretched source shows dashed. Stretching a panel alone detaches it first, then
+stretches it as a part, in every direction, thickness included; the tool says so on the grip.
+“Detach”, in the right-click menu of a panel, makes it independent of its source.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -70,9 +71,10 @@ right-click menu of a panel, makes it independent of its source.
 <!-- src: de43e68064a3 -->
 ([Typing values](values.md))
 
-<!-- src: 6944306b9ebc -->
-- **The thickness** (“Thickness”): `19`, the panels' thickness; `19x` too. It can be typed as
-  soon as the part is taken, before or after the faces.
+<!-- src: e14b05a95fe7 -->
+- **The thickness** (“Thickness”): `19`, the panels' thickness; `19x` too. It can be typed at
+  any time: before taking the part, it sets the thickness of the next panels; once the part is
+  taken, before or after the faces. It stays for the next panelings.
 
 <!-- src: a6b0c2d92780 -->
 ## The options
@@ -123,7 +125,7 @@ On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 11cce962ef22 -->
+<!-- src: 29f718d7dffe -->
 - “Panel” takes a whole part: the tool is not available in an open part, of which only the
   bodies are taken.
 - “This part has no planar face to panel”: only the flat faces carry a dot; a curved face, a
@@ -134,6 +136,14 @@ On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
   it says “This panel cannot be computed with these settings”. As long as a dot is red, the
   validation is refused: “A panel cannot be computed: change the thickness, the order of the
   faces or the joints”.
+- A red dot as soon as the pointer reaches the part, before any computation: hovered, it says
+  “This face cannot be lined: the part does not tell it apart from another face”. It happens to
+  a face cut in two, by a groove for example: its two pieces stay the same face for the part.
+  Clicking the dot does not take the face.
+- A detached panel (“Detach”, or a panel stretched alone) keeps its face taken when the paneling
+  is opened again, but its dot is hollow, crossed out, and its panel is not drawn; hovered, it
+  says “Panel detached: this face still sets the others' joints, but its panel is no longer
+  made. Leave it, then take it again, to make a panel again”. Validating does not make it again.
 - The holes of a face are ignored: its panel is solid.
 - A curved face that carries on its neighbour smoothly, a round, borders it square, where it
   starts: a side stops at the start of the round.
@@ -159,8 +169,8 @@ On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: 3b8c4fc9581e -->
+<!-- src: abcace32e8cc -->
 - [Slice](slice.md): cut a part in pieces, all tied to their source.
 - [Trim](trim.md): cut a part and keep one side only.
-- [Stretch](stretch.md): lengthen a panel, and its whole source with it.
+- [Stretch](stretch.md): lengthen the module and its whole source, or a panel alone, detached.
 - [How Skraft models](modelling.md): the parts and their bodies.
