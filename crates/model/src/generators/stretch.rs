@@ -224,7 +224,7 @@ impl Document {
         for generator in generators {
             let mine: Vec<&MadeImage> = images.iter().filter(|i| i.generator == generator).collect();
             let reached: FastSet<(Id, Id)> = mine.iter().flat_map(|i| &i.members).filter_map(|path| self.held_at(context, path)).collect();
-            let source = self.generator(generator).ok_or(Error::NotFound(generator))?.source.clone();
+            let source = &self.generator(generator).ok_or(Error::NotFound(generator))?.source;
             // Its changes, each with the images taking it: keyed as a component's, by what the
             // stretch does to the source's pieces up to a move (docs/model/twins.md); the
             // source's origin following its anchor, as a component's (docs/tools/stretch.md#anchors).

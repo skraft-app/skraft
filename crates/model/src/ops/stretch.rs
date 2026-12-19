@@ -26,10 +26,10 @@ impl Document {
     /// too —, the others go to copies; all of them do when a body reached keeps the shape (only
     /// moved). The part is not computed again.
     pub(super) fn stretch_bodies(&mut self, part: Id, ids: Option<&[Id]>, stretch: &Stretch, solver: &mut dyn Solver) -> Result<()> {
-        let p = self.part(part)?.clone();
+        let mut p = self.part(part)?.clone();
         let plan = p.body_stretch(ids, stretch);
         let mut defs = p.defs.clone();
-        let mut bodies = p.bodies.clone();
+        let mut bodies = std::mem::take(&mut p.bodies);
         let mut copies = Vec::with_capacity(plan.changes.len());
         for c in &plan.changes {
             let def = p.def(c.def).ok_or(Error::NotFound(c.def))?;
