@@ -1,10 +1,11 @@
 <!-- src: 19f034c3adf9 -->
 # Editing a profile
 
-<!-- src: 957f900f77c2 -->
+<!-- src: 7b6f733f587b -->
 A part made with the [Prism](prism.md), the [Cuboid](cuboid.md), the [Cylinder](cylinder.md)
 or the [Lathe](turn.md) keeps its outline: its profile. It is edited afterwards with the
-“Profile” tool: move a corner or a side, round a corner, bend a side. The part follows.
+“Profile” tool: move a corner or a side, offset the whole outline, round a corner, bend a
+side. The part follows.
 
 <!-- src: abdf7012e590 -->
 Where: open the part with a double-click, then its solid with another double-click. Or click
@@ -44,10 +45,10 @@ Here, a shelf 400 by 150, 18 thick, seen from above.
 Each grip has a single gesture. It is taken by a click and dropped by another, or dragged;
 Escape cancels the gesture under way. Each gesture is then undone in one go.
 
-<!-- src: bf27bcdef203 -->
+<!-- src: ebfed2db98e1 -->
 - **A corner** (square) moves alone: its two sides pivot to follow it. With Shift held, its two
-  sides keep their direction and move with it: a rectangle stays a rectangle. The pointer says
-  so: “Sides kept”.
+  sides keep their direction and move with it: a rectangle stays a rectangle. From the hover on,
+  these two sides light up and the pointer says so: “Sides kept”.
   It snaps to the profile's other corners, to the middle and thirds of its straight or bent
   sides, to the centre of its arcs, even with “Hide Rest of Part”; a corner hovered a moment is
   tracked, to line up with it afterwards.
@@ -61,9 +62,20 @@ Escape cancels the gesture under way. Each gesture is then undone in one go.
 <!-- src: bc67e09b0c23 -->
   ![The corner slid along the bottom side, snapped to the guide point](../images/en/profile-05-corner-guide.png)
 
-<!-- src: 4eed5dcbfdc2 -->
+<!-- src: 31d1cacf7fe5 -->
 - **A side**, taken anywhere along it, moves parallel to itself; its neighbours get longer or
   shorter. A bent side keeps its bulge.
+- **A side with Shift held** offsets the whole outline: every side moves away or closer by the
+  same distance, like a parallel line drawn around the part. From the hover on, the whole
+  outline lights up and the pointer shows “Offset the outline”. The fillets follow: a corner
+  rounded outwards grows, a corner rounded inwards shrinks, until it becomes sharp. Sharp
+  corners stay sharp. Shift can be released or pressed during the gesture: it goes from the side
+  alone to the whole outline.
+
+<!-- src: ff39f925a89e -->
+  ![The bottom side pulled with Shift: the whole outline follows, its fillet grows](../images/en/profile-07-offset.png)
+
+<!-- src: db196ed07d89 -->
 - **The diamond** in the middle of a side sets its bulge: the side goes through the pointer.
   Brought back onto the side, it straightens it; it also snaps to the half circle. Its measure
   shows dashed: the chord and the bulge, or the radius from the arc's centre. The copy key,
@@ -120,9 +132,11 @@ the next profiles; Shift+W again gives the rest back. See [The view](view.md#hid
 Values are written in the “Measurements” while a grip is held, and Enter applies them ([Typing
 values](values.md)).
 
-<!-- src: 116ccff2204b -->
+<!-- src: dd19c1d15a6a -->
 - **A corner or a side** (“Distance”): the distance moved, in the mouse's direction; for a
   corner, also a point, `[300;0;0]` or `<0;20;0>`.
+- **The outline offset** (“Offset”): the distance between the old outline and the new one, `10`,
+  on the side the mouse goes.
 - **A bent side** (“Bulge”): the height of its bulge, `30`, outwards for a straight side
   (negative: the other way); or its radius followed by `r`, `250r`. Measured by its radius
   (“Radius”, after a short press on the copy key): the radius alone, `250`. This choice stays
@@ -142,10 +156,11 @@ values](values.md)).
 <!-- src: a48435575e3a -->
 On Mac, the copy key is Option; elsewhere, Ctrl.
 
-<!-- src: d48b0524935a -->
+<!-- src: 94c0ed45ee2d -->
 | Grip | Key | Effect |
 |---|---|---|
 | Corner | Shift held | Keep its sides' direction |
+| Side | Shift held | Offset the whole outline |
 | Corner | → ← ↑ | Lock the move on the red, green or blue axis |
 | Corner | Delete | Remove the corner |
 | Corner | dropped on a neighbour | Merge the two corners |
@@ -160,7 +175,7 @@ On Mac, the copy key is Option; elsewhere, Ctrl.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 034bed970048 -->
+<!-- src: 0f09c50d283d -->
 - A grip dropped where it was taken makes no step to undo.
 - A fillet too large for its sides is reduced, and its round becomes a half moon. On hover, its
   dimension gives both radii, “300 · asked 400”, and the arc asked shows dashed. The radius asked
@@ -168,7 +183,11 @@ On Mac, the copy key is Option; elsewhere, Ctrl.
 - Two fillets sharing a side too short are reduced together, until they meet without a break. For
   one to touch the other without reducing it, pull its round until it snaps.
 - A turned part's profile is edited the same way. A corner or a side stops on the axis without
-  crossing it, and a corner lying on the axis slides along it.
+  crossing it, and a corner lying on the axis slides along it. Its outline is not offset: its
+  side lying on the axis would leave it.
+- The [Prism](prism.md)'s “Offset” is different: it offsets the outline being drawn, then lays
+  the fillets on it at the radius asked. Here, it is the part made that is offset: its fillets
+  grow or shrink with it.
 - The thickness is not set here: it is stretched with [Stretch](stretch.md). Stretched on the
   side where the profile was drawn, the face carries it along; on the other side, it stays where
   it is.
