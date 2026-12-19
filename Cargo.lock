@@ -3515,6 +3515,7 @@ dependencies = [
  "schemars",
  "serde",
  "serde_json",
+ "skraft-guide-files",
  "skraft-kernel",
  "skraft-model",
  "skraft-tools",

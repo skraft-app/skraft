@@ -288,6 +288,13 @@ pub fn methods() -> Vec<Method> {
         ),
         m("materials.purge", "Deletes the items of the catalog nothing refers to.", true, Effect::Changes, schema::<NoParams>),
         m(
+            "tool.list",
+            "Every tool: its id (for `tool.input`'s `tool`), its name in the interface, its page in the user guide (the whole gesture, its keys and options).",
+            true,
+            Effect::Reads,
+            schema::<NoParams>,
+        ),
+        m(
             "tool.state",
             "The active tool: status, measurements box, options, axis lock, its preview as data, the inference under the cursor.",
             true,

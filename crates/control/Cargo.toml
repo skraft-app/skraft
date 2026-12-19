@@ -18,6 +18,8 @@ doctest = false
 skraft-model.workspace = true
 skraft-kernel.workspace = true
 skraft-tools.workspace = true
+# Each tool's page in the user guide (`tool.list`).
+skraft-guide-files.workspace = true
 glam.workspace = true
 serde.workspace = true
 serde_json.workspace = true

@@ -44,6 +44,7 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
         "context.close" => call.params().map(|p| close(e, &p)),
         "context.select" => call.params().and_then(|p| select(e, &p)),
         "context.sign" => call.params().map(|p| sign(e, &p)),
+        "tool.list" => call.params::<NoParams>().map(|_| tool_list()),
         "tool.state" => call.params::<NoParams>().map(|_| tool_state(e)),
         "tool.input" => call.params().and_then(|p| match ToolInputRun::new(p).step(e) {
             Step::Done(outcome) => outcome,
@@ -617,6 +618,20 @@ fn volume(solid: &skraft_model::kernel::Solid) -> Option<f64> {
 #[cfg(not(any(test, feature = "engine")))]
 fn volume(_: &skraft_model::kernel::Solid) -> Option<f64> {
     None
+}
+
+/// Every tool, with its page in the user guide (`guide/tools.txt`, its owner).
+fn tool_list() -> Answer {
+    let pages = skraft_guide_files::tool_pages();
+    let tools: Vec<Value> = ToolKind::ALL
+        .into_iter()
+        .map(|k| {
+            let command = format!("tool.{}", k.id());
+            let page = pages.iter().find(|p| p.command == command).map(|p| p.page.clone());
+            json!({ "id": k.id(), "name": k.label(), "page": page })
+        })
+        .collect();
+    Answer::Json(json!({ "tools": tools }))
 }
 
 fn tool_state(e: &Editor) -> Answer {
@@ -1310,6 +1325,20 @@ mod tests {
         assert_eq!(v["inputs"].as_array().unwrap().len(), 7, "{v}");
         kernel.settle(|| e.poll());
         assert_eq!(json_of(&mut e, "model.geometry", json!({ "volume": false }))["total"], 2, "both legs made");
+    }
+
+    #[test]
+    fn every_tool_is_listed_with_its_guide_page() {
+        let mut e = editor();
+        let v = json_of(&mut e, "tool.list", json!({}));
+        let tools = v["tools"].as_array().unwrap();
+        assert_eq!(tools.len(), ToolKind::ALL.len());
+        let cuboid = tools.iter().find(|t| t["id"] == "cuboid").unwrap();
+        assert_eq!(cuboid["page"], "cuboid", "{v}");
+        assert_eq!(tools.iter().find(|t| t["id"] == "copy_line").unwrap()["page"], "copy-line");
+        // Only the tools that no command starts lack a page of their own.
+        let without: Vec<&str> = tools.iter().filter(|t| t["page"].is_null()).map(|t| t["id"].as_str().unwrap()).collect();
+        assert_eq!(without, ["profile", "imprint"], "{v}");
     }
 
     #[test]
