@@ -13,11 +13,16 @@
 //! - A corner (a square) follows the cursor alone, its sides pivoting, inferred with the lines
 //!   through where it was and brought onto the cap's plane. Shift held (pressed or released
 //!   during the gesture) keeps its two sides' directions instead: translated through it, the
-//!   corners beyond sliding along their sides (a rectangle stays one); Shift then holds no
-//!   inferred line. Typed: a distance along the move, or a point.
+//!   corners beyond sliding along their sides (a rectangle stays one), the two sides lit from
+//!   the hover on; Shift then holds no inferred line. Typed: a distance along the move, or a point.
 //! - A side, taken anywhere along it (straight or bent), moves across itself, its neighbours
 //!   extended; a bent side keeps its sagitta. A double-click on a straight side inserts a
-//!   corner there.
+//!   corner there. Shift held (pressed or released during the gesture, as on a corner: every
+//!   side then keeps its direction) offsets the whole outline instead, by the distance across
+//!   that side, the whole outline lit ([`profile::offset_made`]: exact on the outline made, its
+//!   fillets' radii moved by the offset, its sharp corners mitred); Shift then holds no
+//!   inferred line. Typed: the distance, the way the move went. Not on a turned body's half
+//!   profile (its side on the axis would leave it).
 //! - Either way the arcs are fitted again as they lay ([`profile::rearced`]): a half circle
 //!   between parallel sides stays tangent to both, an arc tangent to a straight side stays so,
 //!   any other keeps its sagitta. A whole circle (a cylinder's) has a single grip, its radius.
@@ -198,6 +203,48 @@ fn grip_at(b: &BodyProfile, g: Grip, per_px: &[f64]) -> DVec3 {
     }
 }
 
+/// The way out of the outline across its side `i`, at its middle (none: a side of no length).
+fn side_outward(b: &BodyProfile, i: usize) -> Option<DVec2> {
+    let n = b.profile.len();
+    let s = Side::new(b.profile[i].p, b.profile[(i + 1) % n].p, b.profile[i].bulge);
+    let along = match s {
+        Side::Line { a, b } => (b - a).try_normalize()?,
+        Side::Arc { c, sweep, .. } => (s.at(0.5) - c).try_normalize()?.perp() * sweep.signum(),
+    };
+    // On the right of a counter-clockwise outline.
+    let right = DVec2::new(along.y, -along.x);
+    Some(if profile::signed_area2(&b.profile) > 0.0 { right } else { -right })
+}
+
+/// How far `now` is offset from `base` across the side `i` of `base`, seen from `from` (axes):
+/// from that side to the side of the same id in `now` (0 when the offset took it out).
+fn offset_now(base: &BodyProfile, now: &BodyProfile, i: usize, from: DVec3) -> f64 {
+    let id = base.profile[i].id;
+    let (Some(out), Some(k)) = (side_outward(base, i), now.profile.iter().position(|c| c.id == id)) else { return 0.0 };
+    let o = from.truncate();
+    // How far out the carrier of the side `k` of `b` lies from `o`.
+    let across = |b: &BodyProfile, k: usize| {
+        let n = b.profile.len();
+        let on = match Side::new(b.profile[k].p, b.profile[(k + 1) % n].p, b.profile[k].bulge) {
+            Side::Line { a, b } => {
+                let u = (b - a).normalize_or_zero();
+                a + u * u.dot(o - a)
+            }
+            Side::Arc { c, r, .. } => c + (o - c).normalize_or_zero() * r,
+        };
+        (on - o).dot(out)
+    };
+    across(now, k) - across(base, i)
+}
+
+/// `b` offset by `d` (positive: outward) as its outline is made ([`profile::offset_made`]),
+/// running the way it ran; none where the offset leaves no outline or crosses it.
+fn offset_by(b: &BodyProfile, d: f64) -> Option<BodyProfile> {
+    let o = profile::offset_made(&b.profile, d).ok()?;
+    let o = if profile::signed_area2(&b.profile) < 0.0 { profile::reversed(&o) } else { o };
+    Some(BodyProfile { profile: o, ..b.clone() })
+}
+
 /// From each corner a fillet rounds, the stretches of its two sides the fillet cuts off, as
 /// segments at the height `z`, as fine as `d`'s view sees them ([`profile::fillet_stubs`]).
 fn fillet_stubs(d: &Drawer<'_>, b: &BodyProfile, z: f64) -> Vec<(DVec3, DVec3)> {
@@ -360,6 +407,7 @@ impl ProfileTool {
         match grip {
             Grip::Corner(i) if self.lone(grip).is_some() => vec![i],
             Grip::Corner(i) => vec![(i + n - 1) % n, i, (i + 1) % n],
+            Grip::Side(_) if self.keep => (0..n).collect(),
             Grip::Side(i) => vec![i, (i + 1) % n],
             Grip::Radius => (0..n).collect(),
             Grip::Bulge(_) | Grip::Fillet(_) => Vec::new(),
@@ -372,6 +420,12 @@ impl ProfileTool {
             Grip::Corner(i) if !self.keep => Some(i),
             _ => None,
         }
+    }
+
+    /// Does the gesture on `grip` offset the whole outline of `b`: a side, Shift held, but on a
+    /// turned body's half profile?
+    fn offsets(&self, grip: Grip, b: &BodyProfile) -> bool {
+        matches!(grip, Grip::Side(_)) && self.keep && !b.is_turned()
     }
 
     /// `base` with the grip `grip` brought to `q` (axes, on the cap): a corner alone or with its
@@ -414,6 +468,7 @@ impl ProfileTool {
                 p
             }
             (Grip::Corner(i), None) => profile::corner_moved(&base.profile, i, q)?,
+            (Grip::Side(i), None) if self.offsets(grip, base) => return offset_by(base, (q - from.truncate()).dot(side_outward(base, i)?)),
             (Grip::Side(i), None) => profile::side_moved(&base.profile, i, q - from.truncate())?,
             (Grip::Radius, _) => {
                 let (c, _) = profile::circle(&base.profile)?;
@@ -477,6 +532,10 @@ impl ProfileTool {
     fn grip_now(&self, grip: Grip, now: &BodyProfile, from: DVec3, base: &BodyProfile) -> DVec3 {
         match (grip, self.lone(grip)) {
             (_, Some(i)) => now.profile[i].p.extend(from.z),
+            // Across the side as it was, by the offset.
+            (Grip::Side(i), None) if self.offsets(grip, base) => {
+                from + (side_outward(base, i).unwrap_or_default() * offset_now(base, now, i, from)).extend(0.0)
+            }
             // Across the side as it was: its neighbours extended slide its middle along it too.
             (Grip::Side(i), None) => {
                 let n = base.profile.len();
@@ -531,8 +590,13 @@ impl ProfileTool {
         match grip {
             Grip::Corner(_) | Grip::Side(_) | Grip::Radius => {
                 let plane = (cx.to_world(DVec3::new(0.0, 0.0, z)), cx.axis(2));
-                // A corner: Shift keeps its sides, it holds no inferred line.
-                let lock = if matches!(grip, Grip::Corner(_)) { Cx { shift_lock: None, ..cx.clone() }.lock() } else { cx.lock() };
+                // A corner: Shift keeps its sides; a side: it offsets the outline. It holds no
+                // inferred line then.
+                let lock = if matches!(grip, Grip::Corner(_)) || self.offsets(grip, base) {
+                    Cx { shift_lock: None, ..cx.clone() }.lock()
+                } else {
+                    cx.lock()
+                };
                 // The corners and sides that stay, inferred on (a neighbour's corner too: the
                 // corner dropped on it merges).
                 let own = staying(cx, base, &self.moving(grip, n), z);
@@ -900,12 +964,25 @@ impl ProfileTool {
             State::Over(g) | State::Moving { grip: g, .. } => Some(*g),
             State::Idle => None,
         };
-        // The side taken, or under the cursor: drawn over the outline.
-        if let Some(Grip::Side(i)) = over {
+        // The side taken, or under the cursor: drawn over the outline; offsetting, the whole
+        // outline (as it will be).
+        if let Some(g @ Grip::Side(_)) = over
+            && self.offsets(g, b)
+        {
+            d.pen(Pen::new(MAGENTA).over().bold()).curve(&r, true);
+        } else {
+            // A corner, Shift held: its two sides, which keep their direction.
             let n = b.profile.len();
-            let s = Side::new(b.profile[i].p, b.profile[(i + 1) % n].p, b.profile[i].bulge);
-            let pts = d.side_points(&s, |p| p.extend(z));
-            d.pen(Pen::new(MAGENTA).over().bold()).curve(&pts, false);
+            let lit: Vec<usize> = match over {
+                Some(Grip::Side(i)) => vec![i],
+                Some(Grip::Corner(i)) if self.keep && i < n => vec![(i + n - 1) % n, i],
+                _ => Vec::new(),
+            };
+            for i in lit {
+                let s = Side::new(b.profile[i].p, b.profile[(i + 1) % n].p, b.profile[i].bulge);
+                let pts = d.side_points(&s, |p| p.extend(z));
+                d.pen(Pen::new(MAGENTA).over().bold()).curve(&pts, false);
+            }
         }
         let per_px = per_px(cx, b);
         for g in self.grips_of(b) {
@@ -932,7 +1009,10 @@ impl ProfileTool {
         }
         let tip = match &self.state {
             State::Moving { grip: Grip::Corner(i), now, .. } if merged(now, *i).is_some() => Some(t!("tool.profile.merged")),
-            State::Moving { grip: Grip::Corner(_), .. } if self.keep => Some(t!("tool.profile.kept")),
+            State::Over(Grip::Corner(_)) | State::Moving { grip: Grip::Corner(_), .. } if self.keep => Some(t!("tool.profile.kept")),
+            State::Over(g @ Grip::Side(_)) | State::Moving { grip: g @ Grip::Side(_), .. } if self.offsets(*g, b) => {
+                Some(t!("tool.profile.offset"))
+            }
             State::Moving { grip: Grip::Fillet(_), .. } => met.map(|(_, stop)| stop_tip(stop)),
             _ => None,
         };
@@ -1000,6 +1080,7 @@ impl Tool for ProfileTool {
             State::Moving { grip: Grip::Bulge(_), .. } => t!("tool.profile.hint.bulge", copy_key = key),
             State::Moving { grip: Grip::Radius, .. } => t!("tool.profile.hint.radius"),
             State::Moving { grip: Grip::Fillet(_), .. } => t!("tool.profile.hint.fillet"),
+            State::Moving { grip: g @ Grip::Side(_), base, .. } if self.offsets(*g, base) => t!("tool.profile.hint.offset"),
             State::Moving { grip: Grip::Side(_), .. } => t!("tool.profile.hint.side"),
             State::Moving { .. } => t!("tool.profile.hint.corner"),
             _ => t!("tool.profile.hint.idle"),
@@ -1014,9 +1095,10 @@ impl Tool for ProfileTool {
         match grip {
             Grip::Corner(_) | Grip::Side(_) => {
                 let to = self.grip_now(*grip, now, *from, base);
+                let label = if self.offsets(*grip, base) { t!("tool.profile.vcb.offset") } else { t!("tool.profile.vcb.distance") };
                 Some(Vcb {
                     point: Some(PointRef { from: world.0, to: world.1 }),
-                    ..Vcb::new(t!("tool.profile.vcb.distance"), VcbKind::Lengths(vec![from.distance(to)]))
+                    ..Vcb::new(label, VcbKind::Lengths(vec![from.distance(to)]))
                 })
             }
             Grip::Bulge(i) => {

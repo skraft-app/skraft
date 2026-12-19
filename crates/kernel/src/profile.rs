@@ -415,6 +415,18 @@ fn carriers_meet(x: &Side, y: &Side) -> Vec<DVec2> {
     }
 }
 
+/// Where the carriers of `x` and `y` cross ([`carriers_meet`]), the crossing nearest `near`.
+fn carriers_meet_near(x: &Side, y: &Side, near: DVec2) -> Option<DVec2> {
+    carriers_meet(x, y).into_iter().min_by(|a, b| a.distance(near).total_cmp(&b.distance(near)))
+}
+
+/// The signed sweep about `c` from `from` to `to`, turning the way `way`'s sign says (positive:
+/// counter-clockwise), in [0, 2π) that way.
+fn sweep_about(c: DVec2, from: DVec2, to: DVec2, way: f64) -> f64 {
+    let s = way.signum();
+    (((to - c).to_angle() - (from - c).to_angle()) * s).rem_euclid(TAU) * s
+}
+
 /// Where the line through `a` along `u` meets the circle about `c` of radius `r`.
 fn line_circle(a: DVec2, u: DVec2, c: DVec2, r: f64) -> Vec<DVec2> {
     let l = u.length();
@@ -643,9 +655,7 @@ pub fn offset(p: &[Corner], d: f64) -> Result<Vec<Corner>, OffsetError> {
                 corners.push(x.to);
                 continue;
             }
-            let guess = (x.to + y.from) / 2.0;
-            let met = carriers_meet(&x.side, &y.side).into_iter().min_by(|a, b| a.distance(guess).total_cmp(&b.distance(guess)));
-            match met {
+            match carriers_meet_near(&x.side, &y.side, (x.to + y.from) / 2.0) {
                 Some(q) => corners.push(q),
                 // Neighbours made parallel by a side taken out: inward, the outline has
                 // collapsed; outward, a notch has closed.
@@ -674,11 +684,11 @@ pub fn offset(p: &[Corner], d: f64) -> Result<Vec<Corner>, OffsetError> {
                 let out: Vec<Corner> = (0..m)
                     .map(|i| match moved[i].side {
                         Side::Line { .. } => Corner { p: corners[i], bulge: 0.0, ..moved[i].src },
-                        Side::Arc { c, sweep, .. } => {
-                            let turned =
-                                (((corners[(i + 1) % m] - c).to_angle() - (corners[i] - c).to_angle()) * sweep.signum()).rem_euclid(TAU);
-                            Corner { p: corners[i], bulge: bulge_of(turned * sweep.signum()), ..moved[i].src }
-                        }
+                        Side::Arc { c, sweep, .. } => Corner {
+                            p: corners[i],
+                            bulge: bulge_of(sweep_about(c, corners[i], corners[(i + 1) % m], sweep)),
+                            ..moved[i].src
+                        },
                     })
                     .collect();
                 let out = cleaned(&out);
@@ -689,6 +699,101 @@ pub fn offset(p: &[Corner], d: f64) -> Result<Vec<Corner>, OffsetError> {
             }
         }
     }
+}
+
+/// The outline `p` as made — its fillets arcs ([`rounded`]) — offset by `d` (positive:
+/// outward), given back as corners with radii (docs/tools/prism.md#offsetting-the-profile).
+/// Every side and every fillet is moved by [`offset`]: a fillet keeps its centre, its radius
+/// growing by `d` on a corner turning outward and shrinking on one turning inward; a sharp
+/// corner stays sharp (mitred, as OpenCutList's). The result made is at `d` from the outline
+/// made everywhere but at those corners. The radii offset are the ones made (a fillet reduced
+/// for room is offset as made). A fillet the offset shrinks to nothing leaves a sharp corner
+/// where its neighbours' offsets meet — on the next fillet's arc when that one used up the
+/// side between them — its control side then the tangent to that arc. Each corner keeps its
+/// side's id. Errors as [`offset`]'s.
+pub fn offset_made(p: &[Corner], d: f64) -> Result<Vec<Corner>, OffsetError> {
+    let p = counter_clockwise(&cleaned(p));
+    if p.iter().all(|c| c.fillet <= SAME) {
+        return offset(&p, d);
+    }
+    let n = p.len();
+    // Ids of their own while working (an outline may have none yet): the corner's index + 1.
+    let work: Vec<Corner> = p.iter().enumerate().map(|(i, c)| Corner { id: i as u32 + 1, ..*c }).collect();
+    let made = offset(&rounded(&work), d)?;
+    let s = sides(&made);
+    let m = made.len();
+    let is_fillet = |k: usize| made[k].id & FILLET != 0;
+    let index = |k: usize| (made[k].id & !FILLET) as usize - 1;
+
+    /// The lines and circles the corners are where they meet, and the fillets between.
+    enum Item {
+        /// A side's carrier, of the corner of `p` the side leaves.
+        Carrier { side: Side, of: usize },
+        /// A fillet: its radius and the middle of its arc (which of the carriers' meetings).
+        Fillet { r: f64, mid: DVec2 },
+    }
+    let mut items = Vec::with_capacity(m + 2);
+    for k in 0..m {
+        let Side::Arc { r, .. } = s[k] else {
+            items.push(Item::Carrier { side: s[k], of: index(k) });
+            continue;
+        };
+        if !is_fillet(k) {
+            items.push(Item::Carrier { side: s[k], of: index(k) });
+            continue;
+        }
+        let (f, (t_a, t_b)) = (index(k), s[k].tangents());
+        let (prev, next) = ((k + m - 1) % m, (k + 1) % m);
+        // A fillet not running on tangent from a side (from another fillet, the side between
+        // them used up; from a side its vanished neighbour's offset meets): the side into its
+        // corner is the tangent at its start.
+        if is_fillet(prev) || s[prev].tangents().1.dot(t_a) <= 1.0 - TANGENT {
+            items.push(Item::Carrier { side: Side::Line { a: s[k].a(), b: s[k].a() + t_a }, of: (f + n - 1) % n });
+        }
+        items.push(Item::Fillet { r, mid: s[k].at(0.5) });
+        // Into a side or a fillet not on tangent (its vanished neighbour's corner between): the
+        // side out of its corner is the tangent at its end. On tangent into a fillet, the side
+        // between them is that fillet's start's.
+        if t_b.dot(s[next].tangents().0) <= 1.0 - TANGENT {
+            items.push(Item::Carrier { side: Side::Line { a: s[k].b(), b: s[k].b() + t_b }, of: f });
+        }
+    }
+    let Some(first) = items.iter().position(|it| matches!(it, Item::Carrier { .. })) else {
+        return offset(&p, d);
+    };
+    items.rotate_left(first);
+    // Each carrier's corner: where it meets the carrier before, nearest the fillet between.
+    let mut corners: Vec<(Corner, Side)> = Vec::with_capacity(n);
+    let mut before: Option<Side> = items.iter().rev().find_map(|it| if let Item::Carrier { side, .. } = it { Some(*side) } else { None });
+    let mut fillet: Option<(f64, DVec2)> = match items.last() {
+        Some(Item::Fillet { r, mid }) => Some((*r, *mid)),
+        _ => None,
+    };
+    for it in &items {
+        match *it {
+            Item::Fillet { r, mid } => fillet = Some((r, mid)),
+            Item::Carrier { side, of } => {
+                let (at, r) = match (fillet.take(), before) {
+                    (Some((r, mid)), Some(b)) => (carriers_meet_near(&b, &side, mid).ok_or(OffsetError::Crossed)?, r),
+                    _ => (side.a(), 0.0),
+                };
+                corners.push((Corner { p: at, bulge: 0.0, fillet: r, id: p[of].id }, side));
+                before = Some(side);
+            }
+        }
+    }
+    let k = corners.len();
+    let out: Vec<Corner> = (0..k)
+        .map(|i| {
+            let (c, side) = corners[i];
+            let bulge = match side {
+                Side::Line { .. } => 0.0,
+                Side::Arc { c: o, sweep, .. } => bulge_of(sweep_about(o, c.p, corners[(i + 1) % k].0.p, sweep)),
+            };
+            Corner { bulge, ..c }
+        })
+        .collect();
+    Ok(cleaned(&out))
 }
 
 /// Where the line through `a` along `u` meets the one through `b` along `v` (none: parallel).
@@ -979,7 +1084,7 @@ fn fillet_cut(a: &Side, b: &Side, r: f64) -> Option<Cut> {
             if take_in < -1e-9 || take_out < -1e-9 {
                 return None;
             }
-            let sweep = (((to - centre).to_angle() - (from - centre).to_angle()) * s).rem_euclid(TAU) * s;
+            let sweep = sweep_about(centre, from, to, s);
             Some(Cut { from, to, take_in: take_in.max(0.0), take_out: take_out.max(0.0), centre, sweep })
         })
         .min_by(|x, y| x.centre.distance(corner).total_cmp(&y.centre.distance(corner)))
@@ -1651,6 +1756,105 @@ mod tests {
         // The arc now of radius 4 about (10, 10), meeting the top moved to y = 11 at 10 ± √15.
         assert!(o.iter().any(|c| c.p.distance(v(10.0 + 15f64.sqrt(), 11.0)) < 1e-9 && c.bulge < -1.0), "{o:?}");
         assert!(is_simple(&o));
+    }
+
+    /// `o` made is at `d` from `p` made: each of its points as far as that from `p`'s outline,
+    /// but past the sharp corners (mitred), where it is farther, nearest the corner.
+    fn made_at(p: &[Corner], o: &[Corner], d: f64) {
+        let (from, to) = (sides(&rounded(p)), sides(&rounded(o)));
+        let m = from.len();
+        let sharp: Vec<DVec2> =
+            (0..m).filter(|&k| from[k].tangents().1.dot(from[(k + 1) % m].tangents().0) < 1.0 - 1e-9).map(|k| from[k].b()).collect();
+        for q in to.iter().flat_map(|s| s.points(0.02)) {
+            let near = from.iter().map(|s| s.distance(q)).fold(f64::INFINITY, f64::min);
+            let corner = sharp.iter().map(|c| c.distance(q)).fold(f64::INFINITY, f64::min);
+            assert!((near - d.abs()).abs() < 1e-6 || (near > d.abs() && corner - near < 1e-6), "{q} at {near}, not {d}: {o:?}");
+        }
+    }
+
+    /// A doucine (ogee): two fillets of 20 using up the side between them, on a convex and a
+    /// concave corner.
+    fn doucine() -> Vec<Corner> {
+        let mut p = poly(&[(0.0, -40.0), (100.0, -40.0), (100.0, 40.0), (60.0, 40.0), (60.0, 80.0), (0.0, 80.0)]);
+        settle_ids(&mut p);
+        p[2].fillet = 20.0;
+        p[3].fillet = 20.0;
+        p
+    }
+
+    #[test]
+    fn offset_made_moves_the_fillets_by_the_offset() {
+        let p = doucine();
+        for d in [10.0, -10.0, 15.0] {
+            let o = offset_made(&p, d).unwrap();
+            made_at(&p, &o, d);
+            // Same corners and ids: the convex fillet grows by d, the concave one shrinks.
+            assert_eq!(o.iter().map(|c| c.id).collect::<Vec<_>>(), p.iter().map(|c| c.id).collect::<Vec<_>>());
+            assert!((o[2].fillet - (20.0 + d)).abs() < 1e-9 && (o[3].fillet - (20.0 - d)).abs() < 1e-9, "{o:?}");
+        }
+        // A rectangle's fillet: past its radius inward, the corner is sharp.
+        let mut r = poly(&[(0.0, 0.0), (20.0, 0.0), (20.0, 10.0), (0.0, 10.0)]);
+        r[2].fillet = 3.0;
+        let o = offset_made(&r, -4.0).unwrap();
+        assert!(same(&o, &poly(&[(4.0, 4.0), (16.0, 4.0), (16.0, 6.0), (4.0, 6.0)])) && o.iter().all(|c| c.fillet == 0.0), "{o:?}");
+    }
+
+    #[test]
+    fn offset_made_puts_a_vanished_fillet_s_corner_on_its_neighbour() {
+        // Outward by 25, the concave fillet vanishes: its corner lies on the convex one's arc
+        // (radius 45 about (80, 20)), where the upper side moved meets it.
+        let p = doucine();
+        let o = offset_made(&p, 25.0).unwrap();
+        made_at(&p, &o, 25.0);
+        let q = v(85.0, 20.0 + 2000f64.sqrt());
+        let sharp = o.iter().find(|c| c.id == p[3].id).unwrap();
+        assert!(sharp.p.distance(q) < 1e-9 && sharp.fillet == 0.0, "{o:?}");
+        assert!((o.iter().find(|c| c.id == p[2].id).unwrap().fillet - 45.0).abs() < 1e-9);
+        // Inward by 25, the convex one does.
+        made_at(&p, &offset_made(&p, -25.0).unwrap(), -25.0);
+        // Fillets reduced for room (40 and 10 asked on a side of 40: 32 and 8) are offset as
+        // made; inward by 10 the small one vanishes next to the big one.
+        let mut r = poly(&[(0.0, 0.0), (200.0, 0.0), (200.0, 40.0), (0.0, 40.0)]);
+        r[1].fillet = 10.0;
+        r[2].fillet = 40.0;
+        for d in [10.0, -10.0, 20.0] {
+            made_at(&r, &offset_made(&r, d).unwrap(), d);
+        }
+        // Three fillets in a row, the two sides between them used up: outward by 25, the middle
+        // (concave) one vanishes, its corner where its two neighbours' arcs meet.
+        let mut z = poly(&[(0.0, 100.0), (0.0, 0.0), (80.0, 0.0), (80.0, 40.0), (120.0, 40.0), (120.0, 100.0)]);
+        settle_ids(&mut z);
+        let z = with_fillets(&z, 20.0);
+        for d in [25.0, 10.0, -10.0] {
+            let o = offset_made(&z, d).unwrap();
+            made_at(&z, &o, d);
+            assert_eq!(o.len(), 6, "{o:?}");
+        }
+        assert!((offset_made(&r, 10.0).unwrap()[2].fillet - 42.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn offset_made_keeps_a_fillet_next_to_a_bent_side() {
+        // A shelf: a free arc on top, fillets on both its ends, a rebate with a concave fillet.
+        let mut p = vec![
+            Corner::new(v(40.0, 0.0)),
+            Corner::filleted(v(300.0, 0.0), 15.0),
+            Corner { fillet: 25.0, ..Corner::arc(v(300.0, 100.0), 0.12) },
+            Corner::filleted(v(0.0, 100.0), 12.0),
+            Corner::new(v(0.0, 40.0)),
+            Corner::filleted(v(40.0, 40.0), 10.0),
+        ];
+        settle_ids(&mut p);
+        for d in [10.0, -10.0, 30.0, -20.0] {
+            let o = offset_made(&p, d).unwrap();
+            made_at(&p, &o, d);
+            assert!(o.iter().filter(|c| c.bulge != 0.0).count() == 1, "{o:?}");
+        }
+        // Clockwise, the same.
+        made_at(&p, &offset_made(&reversed(&p), 10.0).unwrap(), 10.0);
+        // No fillet: the outline's offset.
+        let square = poly(&[(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)]);
+        assert_eq!(offset_made(&square, 2.0), offset(&square, 2.0));
     }
 
     #[test]

@@ -1958,9 +1958,10 @@ tool:
     name: "Profile"
     hint:
       again: "Type another value to make this change of the profile again"
-      idle: "Click a corner to move it, a side to offset it, the diamond in a side's middle to bend it, the grip inside a corner for its fillet · double-click on a side: add a corner · Delete on a corner: remove it, on a fillet: make it sharp"
+      idle: "Click a corner to move it, a side to move it (Shift: offset the whole outline), the diamond in a side's middle to bend it, the grip inside a corner for its fillet · double-click on a side: add a corner · Delete on a corner: remove it, on a fillet: make it sharp"
       corner: "Click the new place, or type a distance or a point · Shift held: keep its sides' direction · arrows: lock an axis · Esc: cancel"
-      side: "Click the side's new place, or type a distance · the neighboring sides follow · Esc: cancel"
+      side: "Click the side's new place, or type a distance · the neighboring sides follow · Shift held: offset the whole outline · Esc: cancel"
+      offset: "Click the outline's new place, or type the distance · the fillets follow, sharp corners stay sharp · Shift released: move the side alone · Esc: cancel"
       bulge: "Click the side's bulge, or type its height (negative: the other way), or its radius followed by r · %{copy_key}: type the radius · near the chord: straight · Esc: cancel"
       bulge_radius: "Click the side's bulge, or type its radius (negative: the other way) · %{copy_key}: type the height · near the chord: straight · Esc: cancel"
       radius: "Click the disk's radius, or type it · Esc: cancel"
@@ -1970,6 +1971,7 @@ tool:
       bulge: "Bulge"
       radius: "Radius"
       fillet: "Fillet"
+      offset: "Offset"
     say:
       crossed: "The outline would cross itself, or have no area: not applied"
       folded: "A corner would have no angle, its arc tangent to the side next to it: not applied"
@@ -1977,6 +1979,7 @@ tool:
       radius_too_small: "Radius too small for this side: at least %{min}"
       too_few: "At least three corners are needed, or a bent side: not applied"
     kept: "Sides kept"
+    offset: "Offset the outline"
     # A corner dropped on a neighbour merges into it (docs/tools/prism.md).
     merged: "Merge the corners"
     # A fillet made smaller than its radius: the radius made, then the one asked (docs/tools/prism.md).

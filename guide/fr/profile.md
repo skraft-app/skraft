@@ -2,7 +2,8 @@
 
 Une pièce faite avec le [Prisme](prism.md), le [Cuboïde](cuboid.md), le [Cylindre](cylinder.md)
 ou le [Tournage](turn.md) garde son contour : son profil. On le modifie après coup avec l'outil
-« Profil » : déplacer un coin ou un côté, arrondir un coin, cintrer un côté. La pièce suit.
+« Profil » : déplacer un coin ou un côté, décaler tout le contour, arrondir un coin, cintrer
+un côté. La pièce suit.
 
 Où : ouvrir la pièce d'un double-clic, puis son solide d'un autre double-clic. Ou cliquer
 « Profil » sur la ligne du solide, dans le « Navigateur ».
@@ -34,7 +35,8 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
 
 - **Un coin** (carré) se déplace seul : ses deux côtés pivotent pour le suivre. Avec Maj
   maintenue, ses deux côtés gardent leur direction et se décalent avec lui : un rectangle reste
-  un rectangle. Le pointeur l'indique : « Côtés gardés ».
+  un rectangle. Dès le survol, ces deux côtés s'allument et le pointeur l'indique : « Côtés
+  gardés ».
   Il s'accroche aux autres coins du profil, au milieu et aux tiers de ses côtés droits ou
   cintrés, au centre de ses arcs, même avec « Masquer le reste de la pièce » ; un coin survolé
   un instant est suivi, pour s'aligner ensuite sur lui.
@@ -48,8 +50,17 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
 
   ![Le coin glissé le long du côté du bas, accroché au point guide](../images/fr/profile-05-corner-guide.png)
 
-- **Un côté**, pris n'importe où le long de lui, se décale parallèlement à lui-même ; ses voisins
-  s'allongent ou raccourcissent. Un côté cintré garde son bombé.
+- **Un côté**, pris n'importe où le long de lui, se déplace parallèlement à lui-même ; ses
+  voisins s'allongent ou raccourcissent. Un côté cintré garde son bombé.
+- **Un côté avec Maj maintenue** décale tout le contour : tous les côtés s'éloignent ou se
+  rapprochent de la même distance, comme un trait parallèle tracé autour de la pièce. Dès le
+  survol, tout le contour s'allume et le pointeur affiche « Décaler le contour ». Les congés
+  suivent : un coin arrondi vers l'extérieur grandit, un coin arrondi vers l'intérieur
+  rétrécit, jusqu'à devenir vif. Les coins vifs restent vifs. Maj se relâche ou s'enfonce en
+  cours de geste : on passe du côté seul au contour entier.
+
+  ![Le côté du bas tiré avec Maj : tout le contour suit, son congé grandit](../images/fr/profile-07-offset.png)
+
 - **Le losange** au milieu d'un côté règle son bombé : le côté passe par le pointeur. Ramené sur
   le côté, il le redresse ; il s'accroche aussi au demi-cercle. Sa mesure s'affiche en
   pointillés : la corde et la flèche, ou le rayon depuis le centre de l'arc. La touche de copie,
@@ -100,6 +111,8 @@ applique ([Taper des valeurs](values.md)).
 
 - **Un coin ou un côté** (« Distance ») : la distance du déplacement, dans la direction de la
   souris ; pour un coin, aussi un point, `[300;0;0]` ou `<0;20;0>`.
+- **Le contour décalé** (« Décalage ») : la distance entre l'ancien contour et le nouveau, `10`,
+  du côté où va la souris.
 - **Un côté cintré** (« Flèche ») : la hauteur de son bombé, `30`, vers l'extérieur pour un côté
   droit (négative : de l'autre côté) ; ou son rayon suivi de `r`, `250r`. Mesuré par son rayon
   (« Rayon », après un appui bref sur la touche de copie) : le rayon tout court, `250`. Ce
@@ -120,6 +133,7 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
 | Poignée | Touche | Effet |
 |---|---|---|
 | Coin | Maj maintenue | Garder la direction de ses côtés |
+| Côté | Maj maintenue | Décaler tout le contour |
 | Coin | → ← ↑ | Bloquer le déplacement sur l'axe rouge, vert ou bleu |
 | Coin | Suppr | Retirer le coin |
 | Coin | posé sur un voisin | Fusionner les deux coins |
@@ -141,7 +155,11 @@ Sur Mac, la touche de copie est Option ; ailleurs, Ctrl.
   sans cassure. Pour que l'un touche l'autre sans le réduire, tirer son rond jusqu'à ce qu'il
   s'accroche.
 - Le profil d'une pièce tournée se modifie de la même façon. Un coin ou un côté s'arrête sur
-  l'axe sans le traverser, et un coin posé sur l'axe glisse le long de lui.
+  l'axe sans le traverser, et un coin posé sur l'axe glisse le long de lui. Son contour ne se
+  décale pas : son côté posé sur l'axe le quitterait.
+- Le « Décalage » du [Prisme](prism.md) est différent : il décale le contour qu'on trace, puis
+  y pose les congés au rayon demandé. Ici, c'est la pièce faite qu'on décale : ses congés
+  grandissent ou rétrécissent avec elle.
 - L'épaisseur ne se règle pas ici : elle s'étire avec [Étirer](stretch.md). Étirée du côté où
   le profil a été dessiné, la face l'emporte avec elle ; de l'autre côté, il reste où il est.
 - « Le contour se croiserait, ou n'aurait plus d'aire : non appliqué ». C'est aussi le cas

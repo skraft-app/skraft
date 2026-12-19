@@ -12,6 +12,9 @@
   issue #45); a fillet made smaller has a half moon grip, the radius asked written (point 3)
 - Amended 2026-12-15: the round grip also snaps where its fillet reaches a sharp corner and
   where it ends on a guide crossing a side (point 3)
+- Amended 2026-12-19: Shift held on a side offsets the whole outline (point 3,
+  [Offsetting the profile](../tools/prism.md#offsetting-the-profile)); on a corner its two
+  sides are lit from the hover on
 
 ## Context
 
@@ -68,7 +71,8 @@ edited.
      modifier; Shift reads as a constraint, and the copy modifier stays the gesture's variant,
      below), Shift then holding no inferred line on a corner;
    - a **side**, taken anywhere along it (straight or bent), moves parallel to itself, its
-     neighbours prolonged (`side_moved`); a bent side keeps its sagitta;
+     neighbours prolonged (`side_moved`); a bent side keeps its sagitta (amended 2026-12-19:
+     Shift held offsets the whole outline, every side keeping its direction);
    - the **diamond** in a side's middle bends it (its sagitta; shown on a straight side under
      the cursor, always on a bent one); brought back within 6 px of the chord, the side is
      straight again; its measure drawn dashed (the chord and the sagitta, or the radius from
