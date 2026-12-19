@@ -367,7 +367,7 @@ fn received_over(ui: &mut egui::Ui, rect: Rect, whole: f32, picked: &mut Button,
     if ui.rect_contains_pointer(rect) {
         let mac = ui.ctx().os() == egui::os::OperatingSystem::Mac;
         ui.input(|i| {
-            for (b, eb) in crate::workspaces::common::viewport::BUTTONS {
+            for (b, eb) in crate::kit::keys::BUTTONS {
                 if i.pointer.button_pressed(eb) {
                     *picked = b;
                     test = MouseTest { pressed: Some((b, now)), key: None };

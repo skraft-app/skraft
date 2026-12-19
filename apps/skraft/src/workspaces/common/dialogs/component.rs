@@ -355,7 +355,7 @@ impl Dialog {
             let action = if mods.shift { NavAction::Pan } else { NavAction::Orbit };
             drag(self, action, response.drag_delta(), mouse);
         }
-        for (b, eb) in crate::workspaces::common::viewport::BUTTONS {
+        for (b, eb) in crate::kit::keys::BUTTONS {
             if response.dragged_by(eb)
                 && let Some(action) = nav.style.resolve(Trigger::Drag(b), nav_mods)
             {

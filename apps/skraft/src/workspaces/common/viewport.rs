@@ -28,13 +28,7 @@ const VIEW_BURST_GAP: f64 = 0.5;
 /// How far a zoom drag moves for one wheel notch (points).
 const ZOOM_DRAG_PX: f64 = 20.0;
 
-/// The buttons a navigation style may use, and egui's.
-pub(crate) const BUTTONS: [(Button, egui::PointerButton); 4] = [
-    (Button::Middle, egui::PointerButton::Middle),
-    (Button::Right, egui::PointerButton::Secondary),
-    (Button::Back, egui::PointerButton::Extra1),
-    (Button::Forward, egui::PointerButton::Extra2),
-];
+use crate::kit::keys::BUTTONS;
 
 /// A navigation gesture under way (docs/ui/navigation-styles.md).
 struct Gesture {
