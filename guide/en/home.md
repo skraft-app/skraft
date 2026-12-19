@@ -39,3 +39,8 @@ with images taken from the app.
 The menu, on the left, follows the ribbon: a workspace, then its tabs and its groups. Each tool
 has its page, all made the same way: the steps, the dimensions to type, the options, the keys,
 then what is good to know. The words between quotes are the app's, as you see them on screen.
+
+<!-- src: 9e5e76a737e5 -->
+The “Search the guide” field, at the top of each page, searches all the pages: type a few
+words, without minding the accents, then choose a section. The page opens on the words found,
+highlighted; Esc clears them. The / key takes you to the field.
