@@ -271,11 +271,13 @@ function unnull(s, root) {
 /** The choices of an enumeration (`enum`, or `oneOf` of `const`s): `[{value, tip}]`, or none. */
 function choices(s, root) {
   if (Array.isArray(s.enum)) return s.enum.map((v) => ({ value: v }));
+  // `const`s and `enum`s together: schemars puts the values without a description in one `enum`.
   const alts = s.oneOf || s.anyOf;
   if (Array.isArray(alts)) {
     const all = alts.map((a) => deref(a, root));
-    if (all.every((a) => "const" in a)) return all.map((a) => ({ value: a.const, tip: a.description }));
-    if (all.every((a) => Array.isArray(a.enum))) return all.flatMap((a) => a.enum.map((v) => ({ value: v, tip: a.description })));
+    if (all.every((a) => "const" in a || Array.isArray(a.enum))) {
+      return all.flatMap((a) => ("const" in a ? [a.const] : a.enum).map((v) => ({ value: v, tip: a.description })));
+    }
   }
   return null;
 }
@@ -322,7 +324,7 @@ function field(schema, root, optional) {
 }
 
 function choiceField(ch, s, optional) {
-  const sel = h("select", {}, optional || s.default === undefined ? h("option", { value: "", text: t("unset") }) : null,
+  const sel = h("select", {}, optional || s.default == null ? h("option", { value: "", text: t("unset") }) : null,
     ch.map((c, i) => h("option", { value: String(i), text: c.label ?? String(c.value), title: c.tip })));
   const index = (v) => ch.findIndex((c) => JSON.stringify(c.value) === JSON.stringify(v));
   if (s.default !== undefined && index(s.default) >= 0) sel.value = String(index(s.default));
@@ -369,7 +371,8 @@ function objectField(s, root) {
   for (const [name, sub] of Object.entries(s.properties)) {
     const [inner] = unnull(sub, root);
     const f = field(sub, root, !required.has(name));
-    const def = inner.default !== undefined ? inner.default : sub.default;
+    // A default of `null` (an optional's, schemars') says nothing: none shown.
+    const def = [inner.default, sub.default].find((d) => d !== undefined && d !== null);
     const desc = deref(sub, root).description || inner.description;
     grid.append(
       h("div", { class: "label" }, h("span", { class: "key", text: name }),
@@ -424,7 +427,8 @@ function listField(s, root) {
 }
 
 function boolField(s, optional) {
-  if (optional && s.default === undefined) {
+  // Optional without a default of its own (none, or schemars' `null`): yes, no, or left out.
+  if (optional && s.default == null) {
     return choiceField([{ value: true, label: t("bool_yes") }, { value: false, label: t("bool_no") }], {}, true);
   }
   const box = h("input", { type: "checkbox" });
@@ -438,7 +442,7 @@ function boolField(s, optional) {
 }
 
 function numberField(s, type) {
-  const input = h("input", { type: "number", class: "mono", step: type === "integer" ? "1" : "any", placeholder: s.default !== undefined ? String(s.default) : "" });
+  const input = h("input", { type: "number", class: "mono", step: type === "integer" ? "1" : "any", placeholder: s.default != null ? String(s.default) : "" });
   if (s.minimum !== undefined) input.min = s.minimum;
   if (s.maximum !== undefined) input.max = s.maximum;
   return {
@@ -449,7 +453,7 @@ function numberField(s, type) {
 }
 
 function textField(s) {
-  const input = h("input", { type: "text", class: "mono", placeholder: s.default !== undefined ? String(s.default) : "" });
+  const input = h("input", { type: "text", class: "mono", placeholder: s.default != null ? String(s.default) : "" });
   return {
     el: input,
     get: () => (input.value === "" ? undefined : input.value),
