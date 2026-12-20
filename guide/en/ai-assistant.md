@@ -106,7 +106,12 @@ thick is the top shelf?", "paint the uprights in oak".
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 41bd6af613b1 -->
+<!-- src: 779e8177391c -->
+- The assistant learns Skraft from Skraft itself: the way to model, its pitfalls, and the pages
+  of this guide, those of the installed version. Nothing else to give it; for it to start at
+  once, just ask it to "read Skraft's skill".
+- It places the points at the dimensions it has computed, to the millimetre, without snapping
+  to what passes nearby: its parts land where it planned them.
 - Remote control accepts only the computer's own programs, never the network's. It is off by
   default.
 

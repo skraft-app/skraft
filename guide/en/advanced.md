@@ -45,14 +45,43 @@ lists the computations the kernel failed; “Copy Job” copies one, enough to r
 choose the tools, click, read the model. It is off by default, and accepts only the computer's
 own programs. The web version does not have it.
 
-<!-- src: 3bf7e93ed143 -->
+<!-- src: 9c827faa153c -->
 Its mark, in the title bar left of the “Preferences”, is grey while it is off; a click opens its
 menu: “Turn On Remote Control”, “Copy the MCP Configuration” or the page “Connect an AI
-Assistant”. On, the mark is green and flashes at each request; its menu then offers to “Copy a
-Test Command” or the MCP configuration, to open the “Journal” or to “Stop Remote Control”. It is
-also set in the “Preferences”, “General” tab: “Remote control” and “Remote control port”. In the
-journal, what the pilot did is marked as such.
+Assistant”. On, the mark is green and flashes at each request; its menu then offers, in this
+order, to “Stop Remote Control”, then to “Open the Control Console” or to “Open the Journal”,
+and last to “Copy a Test Command” or to “Copy the MCP Configuration”. It is also set in the
+“Preferences”, “General” tab: “Remote control” and “Remote control port”. In the journal, what
+the pilot did is marked as such.
 
 <!-- src: 76447214808d -->
 An AI assistant connects to it once and for all, then models in Skraft:
 [Connecting an AI assistant](ai-assistant.md).
+
+<!-- src: a7073f621c3e -->
+### The control console
+
+<!-- src: cf59e6366017 -->
+“Open the Control Console” opens, in the browser, the “Control Console”: a way to try by hand
+what a program can ask of Skraft, without writing or installing anything.
+
+<!-- src: e0704201af76 -->
+- On the left, the control's “Methods”, sorted in a tree by what they act on: `model`, then its
+  components (`.components`), their bodies (`.bodies`)… Each is named there by its verb (`list`,
+  `edit`…), and says whether it only reads (“reads”) or changes something (“changes”). The
+  “Filter” field searches their full names.
+- In the middle, the method chosen: what it does, then its parameters in a “Form” (a point is
+  entered as three numbers, a list grows with “Add”), or in “JSON” for whoever prefers to write
+  it. “Send” (⌘ Enter, or Ctrl Enter) runs it in Skraft, as if a program had asked: what it does
+  shows in the window and is undone like the rest.
+- Below, Skraft's “Response”, which unfolds; for `app.screenshot`, the image of the view.
+- The “History” keeps the last calls: a click loads one again, its parameters included.
+
+<!-- src: 6bdfac98ac4b -->
+For instance, `tool.input` with the inputs `tool` → `cuboid`, two `click` at the points
+`0, 0, 0` and `600, 400, 0`, then `vcb` → `18` draws a 600 × 400 × 18 mm panel.
+
+<!-- src: b0030f5afc0a -->
+The console works only while remote control is on, and only when opened from that menu: the
+address it opens holds the key Skraft changes at each launch. If Skraft was launched again, the
+console says so; just open it again from the menu.
