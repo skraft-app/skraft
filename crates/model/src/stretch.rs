@@ -281,7 +281,7 @@ impl Document {
         let (_, p, _) = self.resolve_container(target)?;
         let s = Stretch::new(axis, cuts.to_vec(), vec![0.0; cuts.len() + 1]).map_err(skraft_kernel::Error::from)?;
         let mut spans = vec![None; cuts.len() + 1];
-        for b in p.children.iter().filter(|b| bodies.contains(&b.id) && !p.def_of(b).source.follows()) {
+        for b in p.children.iter().filter(|b| bodies.contains(&b.id) && !p.body_of(b).source.follows()) {
             let t = frame.inverse() * b.placement;
             for (i, span) in s.in_frame(&t).section_spans(p.solid_of(b)).into_iter().enumerate() {
                 if let Some(span) = span {
@@ -539,7 +539,7 @@ impl Document {
                     if in_place {
                         self.detach(&[id])?;
                     } else {
-                        for d in self.part_mut(id)?.defs.iter_mut().filter(|d| d.is_generated()) {
+                        for d in self.part_mut(id)?.bodies.iter_mut().filter(|d| d.is_generated()) {
                             d.source = crate::BodySource::Local;
                         }
                     }
@@ -670,7 +670,7 @@ impl Walk<'_> {
 pub struct BodyStretch {
     /// Bodies lying in one section: their new placements.
     pub moved: Vec<(Id, DAffine3)>,
-    pub changes: Vec<DefChange>,
+    pub changes: Vec<BodyChange>,
 }
 
 /// A body a stretch builds again from its profile ([`Part::profile_rebuilds`](crate::Part::profile_rebuilds)):
@@ -686,8 +686,8 @@ pub struct ProfileRebuild {
 /// whether it is made to the definition in place (the bodies not reached show it too) or to a
 /// copy.
 #[derive(Clone, Debug)]
-pub struct DefChange {
-    pub def: Id,
+pub struct BodyChange {
+    pub body: Id,
     pub local: Stretch,
     pub bodies: Vec<Id>,
     /// Of its bodies, those the change also moves along its axis — their first piece moving
@@ -704,7 +704,7 @@ impl BodyStretch {
         for (c, copy) in self.changes.iter().zip(copies) {
             for b in bodies.iter_mut().filter(|b| c.bodies.contains(&b.id)) {
                 if let Some(copy) = copy {
-                    b.def = *copy;
+                    b.body = *copy;
                 }
                 b.placement = c.placement_of(b);
             }
@@ -717,7 +717,7 @@ impl BodyStretch {
     }
 }
 
-impl DefChange {
+impl BodyChange {
     /// The placement of the body `b` once changed: shifted or as it is.
     pub fn placement_of(&self, b: &crate::BodyOccurrence) -> DAffine3 {
         self.placed.iter().find(|(id, _)| *id == b.id).map_or(b.placement, |(_, t)| *t)
@@ -729,7 +729,7 @@ impl crate::Part {
     /// as moves along its axis ([`Stretch::piece_moves`]).
     pub(crate) fn piece_moves(&self, s: &Stretch, out: &mut Vec<f64>) {
         // A linked body is its source's: never stretched (docs/model/bodies.md#links).
-        for b in self.children.iter().filter(|b| !self.def_of(b).source.follows()) {
+        for b in self.children.iter().filter(|b| !self.body_of(b).source.follows()) {
             out.extend(s.in_frame(&b.placement).piece_moves(self.solid_of(b)));
         }
     }
@@ -740,7 +740,7 @@ impl crate::Part {
     /// of them take is made in place, the others go to copies — all of them do when a body
     /// reached keeps the shape (only moved).
     pub fn body_stretch(&self, ids: Option<&[Id]>, stretch: &Stretch) -> BodyStretch {
-        bodies_stretch(&self.defs, &self.children, ids, stretch)
+        bodies_stretch(&self.bodies, &self.children, ids, stretch)
     }
 
     /// The bodies `stretch` (in its axes) builds again from their profiles, an arc of it across a
@@ -749,7 +749,7 @@ impl crate::Part {
     pub fn profile_rebuilds(&self, stretch: &Stretch) -> Vec<ProfileRebuild> {
         let mut out = Vec::new();
         for b in &self.children {
-            self.def_profile_rebuilds(self.def_of(b), &stretch.in_frame(&b.placement), b.placement, &mut out, 0);
+            self.def_profile_rebuilds(self.body_of(b), &stretch.in_frame(&b.placement), b.placement, &mut out, 0);
         }
         out
     }
@@ -757,14 +757,14 @@ impl crate::Part {
     /// [`Part::profile_rebuilds`](crate::Part::profile_rebuilds) of the definition `def`, stretched
     /// by `local` (in its axes) and placed by `at`, added to `out`: a leaf's own, a composition's
     /// children's.
-    pub fn def_profile_rebuilds(&self, def: &crate::BodyDef, local: &Stretch, at: DAffine3, out: &mut Vec<ProfileRebuild>, depth: usize) {
+    pub fn def_profile_rebuilds(&self, def: &crate::Body, local: &Stretch, at: DAffine3, out: &mut Vec<ProfileRebuild>, depth: usize) {
         // A linked body is its source's: never stretched (docs/model/bodies.md#links).
         if depth > MAX_DEPTH || def.source.follows() {
             return;
         }
         if let Some(g) = &def.composition {
             for c in &g.children {
-                if let Some(d) = self.def(c.def) {
+                if let Some(d) = self.body(c.body) {
                     self.def_profile_rebuilds(d, &local.in_frame(&c.placement), at * c.placement, out, depth + 1);
                 }
             }
@@ -777,11 +777,11 @@ impl crate::Part {
 
     /// The bodies showing the change `c` once made: those it reaches, and, made in place, the
     /// others of its definition it does not.
-    pub fn shown_by(&self, c: &DefChange, s: &BodyStretch) -> Vec<Id> {
+    pub fn shown_by(&self, c: &BodyChange, s: &BodyStretch) -> Vec<Id> {
         let reached = |id: Id| s.moved.iter().any(|(m, _)| *m == id) || s.changes.iter().any(|x| x.bodies.contains(&id));
         let mut out = c.bodies.clone();
         if c.in_place {
-            out.extend(self.children.iter().filter(|b| b.def == c.def && !reached(b.id)).map(|b| b.id));
+            out.extend(self.children.iter().filter(|b| b.body == c.body && !reached(b.id)).map(|b| b.id));
         }
         out
     }
@@ -789,20 +789,15 @@ impl crate::Part {
 
 /// [`Part::body_stretch`](crate::Part::body_stretch) for `bodies` of the definitions `defs`:
 /// a part's, or a composition's children (in the composition's axes).
-pub(crate) fn bodies_stretch(
-    defs: &[crate::BodyDef],
-    bodies: &[crate::BodyOccurrence],
-    ids: Option<&[Id]>,
-    stretch: &Stretch,
-) -> BodyStretch {
-    let solid_of = |b: &crate::BodyOccurrence| defs.iter().find(|d| d.id == b.def).map(|d| d.solid.clone());
+pub(crate) fn bodies_stretch(defs: &[crate::Body], bodies: &[crate::BodyOccurrence], ids: Option<&[Id]>, stretch: &Stretch) -> BodyStretch {
+    let solid_of = |b: &crate::BodyOccurrence| defs.iter().find(|d| d.id == b.body).map(|d| d.solid.clone());
     let mut out = BodyStretch::default();
     // Per change, its key and the first piece's move of the body it was made for.
     let mut keys: Vec<(Vec<i64>, f64)> = Vec::new();
     let mut kept: FastSet<Id> = FastSet::default();
     for b in bodies.iter().filter(|b| ids.is_none_or(|ids| ids.contains(&b.id))) {
         // A linked body is its source's: never stretched (docs/model/bodies.md#links).
-        if defs.iter().any(|d| d.id == b.def && d.source.follows()) {
+        if defs.iter().any(|d| d.id == b.body && d.source.follows()) {
             continue;
         }
         let local = stretch.in_frame(&b.placement);
@@ -810,7 +805,7 @@ pub(crate) fn bodies_stretch(
         let extent = local.extent(&solid);
         if let Some(d) = extent.map_or(Some(0.0), |(lo, hi)| local.rigid_move(lo, hi)) {
             out.moved.push((b.id, DAffine3::from_translation(stretch.axis() * d) * b.placement));
-            kept.insert(b.def);
+            kept.insert(b.body);
             continue;
         }
         // What the stretch does to its pieces, up to a move along the axis turned the canonical
@@ -818,7 +813,7 @@ pub(crate) fn bodies_stretch(
         // alike by a cutter of its own, takes the same change, moved by how far its first
         // piece moves past the first body's (docs/model/twins.md).
         let (k, axis, first) = change_numbers(&local, |s, out| out.extend(s.piece_moves(&solid)));
-        match out.changes.iter().zip(&keys).position(|(c, (ck, _))| c.def == b.def && *ck == k) {
+        match out.changes.iter().zip(&keys).position(|(c, (ck, _))| c.body == b.body && *ck == k) {
             Some(i) => {
                 out.changes[i].bodies.push(b.id);
                 let by = further(axis, first, keys[i].1);
@@ -827,7 +822,7 @@ pub(crate) fn bodies_stretch(
                 }
             }
             None => {
-                out.changes.push(DefChange { def: b.def, local, bodies: vec![b.id], placed: Vec::new(), in_place: false });
+                out.changes.push(BodyChange { body: b.body, local, bodies: vec![b.id], placed: Vec::new(), in_place: false });
                 keys.push((k, first));
             }
         }
@@ -836,13 +831,13 @@ pub(crate) fn bodies_stretch(
     // reached keeps the shape.
     let mut best: FastMap<Id, usize> = FastMap::default();
     for (i, c) in out.changes.iter().enumerate() {
-        if kept.contains(&c.def) {
+        if kept.contains(&c.body) {
             continue;
         }
-        match best.get(&c.def) {
+        match best.get(&c.body) {
             Some(&j) if out.changes[j].bodies.len() >= c.bodies.len() => {}
             _ => {
-                best.insert(c.def, i);
+                best.insert(c.body, i);
             }
         }
     }

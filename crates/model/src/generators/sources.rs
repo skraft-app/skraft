@@ -27,13 +27,13 @@ impl Document {
         for (k, id) in path.composition.iter().enumerate() {
             let Some(b) = bodies.iter().find(|b| b.id == *id) else { break };
             placed *= b.placement;
-            let d = content.def_of(b);
+            let d = content.body_of(b);
             if d.source != BodySource::Generated {
                 bodies = d.children();
                 continue;
             }
             let Some((g, out)) =
-                self.generators.iter().find_map(|g| g.outputs.iter().find(|o| o.part == holder && o.def == d.id).map(|o| (g, o)))
+                self.generators.iter().find_map(|g| g.outputs.iter().find(|o| o.part == holder && o.body == d.id).map(|o| (g, o)))
             else {
                 break;
             };

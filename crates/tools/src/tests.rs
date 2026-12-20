@@ -6459,7 +6459,7 @@ fn bodies_pasted_in_place_into_a_part_placed_elsewhere_keep_their_world_place() 
     e.paste_in_place(&clip, true);
     let (_, part, t) = e.document().resolve_part(&EntityPath::root(b)).unwrap();
     let body = part.children.iter().find(|x| e.selection() == [x.id]).unwrap();
-    let def = part.def_of(body);
+    let def = part.body_of(body);
     let (lo, hi) = def.solid.vertex_bounds().unwrap();
     let at = crate::scene::transform_bounds(&(t * body.placement), (lo, hi));
     assert!(close(at.0, world.0) && close(at.1, world.1), "{at:?} {world:?}");
@@ -6491,7 +6491,7 @@ fn a_part_pasted_into_an_open_part_becomes_a_composition_of_its_bodies() {
     assert_eq!(part.positives().count(), 2);
     let body = part.children.iter().find(|x| e.selection() == [x.id]).unwrap();
     assert!(part.profile_of(body).is_none());
-    assert_eq!(part.def_of(body).children().len(), 2);
+    assert_eq!(part.body_of(body).children().len(), 2);
     assert!(close((t * body.placement).translation, DVec3::ZERO), "{:?}", t * body.placement);
     assert!(e.take_notices().is_empty());
     // Grouped and ungrouped by the commands, the composition selected.
@@ -7596,11 +7596,11 @@ fn a_module_or_a_composition_made_is_offered_its_name_by_a_toast() {
     e.group();
     let group = e.selection()[0];
     let part = part_of(&e, a);
-    let def = e.document().part(part).unwrap().child(group).unwrap().def;
+    let def = e.document().part(part).unwrap().child(group).unwrap().body;
     let notices = e.take_notices();
     assert_eq!(notices.len(), 1, "{notices:?}");
     assert_eq!(notices[0].title, "Nouvelle composition créée : Composition#1");
-    let target = NameTarget::BodyDef { part, def };
+    let target = NameTarget::Body { part, body: def };
     assert_eq!(notices[0].action, Some(NoticeAction::Rename(target)));
     let naming = e.naming_of(target).unwrap();
     assert_eq!(naming.title, "Nom de la composition");
@@ -7608,7 +7608,7 @@ fn a_module_or_a_composition_made_is_offered_its_name_by_a_toast() {
     assert_eq!(e.name_refusal(&naming, "Pièce#1"), None);
     assert!(e.name_refusal(&naming, " ").is_some());
     e.give_name(&naming, "Perçages").unwrap();
-    assert_eq!(e.document().part(part).unwrap().def(def).unwrap().name, "Perçages");
+    assert_eq!(e.document().part(part).unwrap().body(def).unwrap().name, "Perçages");
 }
 
 /// Three boxes, the first two put in a module: (the editor, the module's occurrence, its
@@ -7744,12 +7744,12 @@ fn what_is_made_unique_is_offered_its_name_by_a_toast() {
     e.select(vec![twin]);
     e.take_notices();
     e.make_unique();
-    let def = e.document().part(part).unwrap().child(twin).unwrap().def;
+    let def = e.document().part(part).unwrap().child(twin).unwrap().body;
     let notices = e.take_notices();
     assert_eq!(notices.len(), 1, "{notices:?}");
-    assert_eq!(notices[0].action, Some(NoticeAction::Rename(NameTarget::BodyDef { part, def })));
+    assert_eq!(notices[0].action, Some(NoticeAction::Rename(NameTarget::Body { part, body: def })));
     assert!(notices[0].title.starts_with("Corps rendu unique : "), "{}", notices[0].title);
-    assert_eq!(e.naming_of(NameTarget::BodyDef { part, def }).unwrap().title, "Nom du corps");
+    assert_eq!(e.naming_of(NameTarget::Body { part, body: def }).unwrap().title, "Nom du corps");
 }
 
 #[test]
@@ -9161,7 +9161,7 @@ fn round_tool_picks_edges_previews_and_applies() {
     let off = (1.0 - std::f64::consts::FRAC_PI_4) * 25.0 * 200.0;
     assert!((volume(&e) - (sharp - off)).abs() < 1e-2, "{} vs {}: {}", volume(&e), sharp - off, e.status());
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
-    assert_eq!(part.def_of(&part.children[0]).nature(), skraft_model::Nature::Round);
+    assert_eq!(part.body_of(&part.children[0]).nature(), skraft_model::Nature::Round);
     assert!(e.preview().blend.is_none(), "the picks gone once applied");
 }
 
@@ -9205,7 +9205,7 @@ fn round_tool_picks_a_node_s_edges_again_in_it() {
     let both = sharp - off * 300.0;
     assert!((volume(&e) - both).abs() < 30.0, "{} vs {both}: {}", volume(&e), e.status());
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
-    assert_eq!(part.def_of(&part.children[0]).op().unwrap().edges().len(), 2);
+    assert_eq!(part.body_of(&part.children[0]).op().unwrap().edges().len(), 2);
 }
 
 #[test]
@@ -9236,7 +9236,7 @@ fn letting_go_of_a_node_s_last_edge_undoes_it() {
     assert!(e.open_composition().is_empty());
     assert_eq!(e.tool_kind(), ToolKind::Select);
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
-    assert!(part.children.iter().all(|b| part.def_of(b).op().is_none()), "the node gone");
+    assert!(part.children.iter().all(|b| part.body_of(b).op().is_none()), "the node gone");
     assert_eq!(e.selection(), &[part.children[0].id], "what it held selected");
     assert!((volume(&e) - sharp).abs() < 1e-2, "{} vs {sharp}: {}", volume(&e), e.status());
     // One step to undo.
@@ -9264,7 +9264,7 @@ fn a_node_opened_shows_its_children_raw_and_the_bodies_around_it_faded() {
     let path = EntityPath::root(a);
     let (part, p, _) = e.document().resolve_part(&path).unwrap();
     let (board, hole) = (p.positives().next().unwrap().id, p.negatives().next().unwrap());
-    let (hole, hole_def) = (hole.id, hole.def);
+    let (hole, hole_def) = (hole.id, hole.body);
     // The board alone rounded, in the part open: the drill stays beside the node.
     e.select(Vec::new());
     e.enter(a);
@@ -9274,7 +9274,7 @@ fn a_node_opened_shows_its_children_raw_and_the_bodies_around_it_faded() {
     e.poll();
     let (_, p, _) = e.document().resolve_part(&path).unwrap();
     let node = p.positives().next().unwrap().id;
-    assert!(p.def_of(p.child(node).unwrap()).op().is_some() && p.child(hole).is_some() && p.child(board).is_none());
+    assert!(p.body_of(p.child(node).unwrap()).op().is_some() && p.child(hole).is_some() && p.child(board).is_none());
     // The node opened: the part's shape (its result) not drawn; the drill, around it, faded.
     e.set_tool(ToolKind::Select);
     e.enter(node);
@@ -9369,7 +9369,7 @@ fn a_click_off_the_box_validates_a_node_s_tool_and_leaves_it() {
     let path = EntityPath::root(a);
     let edges = |e: &Editor| {
         let (_, p, _) = e.document().resolve_part(&path).unwrap();
-        p.def_of(p.child(node).unwrap()).op().unwrap().edges().len()
+        p.body_of(p.child(node).unwrap()).op().unwrap().edges().len()
     };
     let before = edges(&e);
     e.set_tool(ToolKind::Select);
@@ -9504,7 +9504,7 @@ fn the_round_tool_on_a_node_shows_and_keeps_the_node_s_size() {
     };
     let node_size = |e: &Editor, path: &EntityPath, node: Id| {
         let (_, p, _) = e.document().resolve_part(path).unwrap();
-        p.def_of(p.child(node).unwrap()).op().unwrap().blend().unwrap().size
+        p.body_of(p.child(node).unwrap()).op().unwrap().blend().unwrap().size
     };
     let mut e = top_editor(Document::new());
     let (a, node) = notched_round(&mut e);
@@ -9580,7 +9580,7 @@ fn a_node_keeps_its_edges_on_a_composition_of_flush_cutters_when_a_child_is_stre
     e.poll();
     // Each edge named by the board's top and a wall of its own cutter.
     let (_, p, _) = e.document().resolve_part(&path).unwrap();
-    let edges = p.def_of(p.child(node).unwrap()).op().unwrap().edges().to_vec();
+    let edges = p.body_of(p.child(node).unwrap()).op().unwrap().edges().to_vec();
     assert_eq!(edges.len(), 2);
     for x in &edges {
         assert!(x.name.faces.iter().any(|t| t.path.first() == Some(&group.0)), "{:?}", x.name);
@@ -9598,7 +9598,7 @@ fn a_node_keeps_its_edges_on_a_composition_of_flush_cutters_when_a_child_is_stre
     e.apply(stretch).unwrap();
     e.poll();
     let (_, p, _) = e.document().resolve_part(&path).unwrap();
-    assert_eq!(p.def_of(p.child(node).unwrap()).composition.as_ref().unwrap().refused, None);
+    assert_eq!(p.body_of(p.child(node).unwrap()).composition.as_ref().unwrap().refused, None);
 }
 
 #[test]
@@ -9619,7 +9619,7 @@ fn round_tool_keeps_a_node_s_edges_between_children_when_one_is_added() {
     key(&mut e, Key::Enter);
     e.poll();
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
-    assert_eq!(part.def_of(&part.children[0]).op().unwrap().edges().len(), 3, "{}", e.status());
+    assert_eq!(part.body_of(&part.children[0]).op().unwrap().edges().len(), 3, "{}", e.status());
 }
 
 #[test]
@@ -10267,7 +10267,7 @@ fn a_part_losing_its_source_tells_its_machining_lost_its_link() {
     assert_eq!(machinings(&e), 1);
     assert_eq!(*e.link_status(), skraft_model::LinkStatus::default());
     let p = e.document().part(leg_part).unwrap();
-    assert!(p.negatives().all(|b| p.def_of(b).source == skraft_model::BodySource::Local));
+    assert!(p.negatives().all(|b| p.body_of(b).source == skraft_model::BodySource::Local));
 }
 
 #[test]
@@ -10367,7 +10367,7 @@ fn a_copy_whose_link_is_broken_no_longer_shows_it_imprints() {
     e.imprint(&plan, 0.0, 0.0);
     let linked = |e: &Editor| {
         let p = e.document().part(board_part).unwrap();
-        p.children.iter().filter(|b| p.def_of(b).source == BodySource::Linked).map(|b| b.id).collect::<Vec<_>>()
+        p.children.iter().filter(|b| p.body_of(b).source == BodySource::Linked).map(|b| b.id).collect::<Vec<_>>()
     };
     let shapes = |e: &Editor, o| e.link_map().receivers_of(LinkSource { module: root, occurrence: o }).is_some();
     let bodies = linked(&e);
@@ -10766,7 +10766,7 @@ fn an_angle_typed_before_a_taper_node_s_result_comes_is_kept() {
     e.set_tool(ToolKind::Select);
     e.enter(a);
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
-    let node = part.children.iter().find(|b| part.def_of(b).op().is_some()).expect("a taper node").id;
+    let node = part.children.iter().find(|b| part.body_of(b).op().is_some()).expect("a taper node").id;
     // Opened, its children's result not come yet: an angle typed meanwhile, as a round's size,
     // is the user's, not put back by the node's when the result comes.
     e.edit_blend(node);
@@ -10817,7 +10817,7 @@ fn letting_go_of_a_taper_node_s_faces_undoes_it() {
     assert!(e.open_composition().is_empty());
     assert_eq!(e.tool_kind(), ToolKind::Select);
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
-    assert!(part.children.iter().all(|b| part.def_of(b).op().is_none()), "the node gone");
+    assert!(part.children.iter().all(|b| part.body_of(b).op().is_none()), "the node gone");
     assert_eq!(e.selection(), &[part.children[0].id], "what it held selected");
     assert!((volume(&e) - sharp).abs() < 1e-2, "{} vs {sharp}: {}", volume(&e), e.status());
     // One step to undo.
@@ -11326,7 +11326,7 @@ fn a_generator_is_reached_from_an_object_s_menu() {
     assert_eq!(e.open_generator().map(|o| o.source.entity), Some(slabs[0]));
     // « Éditer la source » on the slab, the generator open: left, the source opened.
     let (_, p, _) = e.document().resolve_part(&slab).unwrap();
-    let body = p.children.iter().find(|b| p.def_of(b).is_generated()).unwrap().id;
+    let body = p.children.iter().find(|b| p.body_of(b).is_generated()).unwrap().id;
     let menu = e.node_menu_at(&slab, body).expect("its generated body's rows");
     assert!(menu.generated && menu.node == body);
     e.edit_node_at(&slab, body, false);
@@ -11383,9 +11383,9 @@ fn a_paneling_chained_in_place_is_edited_from_its_body() {
     assert_eq!(d.generator_of(part).map(|(g, _)| g.id), Some(g2.id), "in place: the part the second's");
     assert_eq!(g1.outputs[0].part, g2.id, "the first's panel in the second's source");
     // Its generated body in the second's source, as the navigator lists it.
-    let made = d.part(part).unwrap().children.iter().find(|b| b.def == g2.outputs[0].def).unwrap().id;
+    let made = d.part(part).unwrap().children.iter().find(|b| b.body == g2.outputs[0].body).unwrap().id;
     let inside = EntityPath::root(a).in_composition(vec![made]);
-    let body = g2.source.children.iter().find(|b| b.def == g1.outputs[0].def).unwrap().id;
+    let body = g2.source.children.iter().find(|b| b.body == g1.outputs[0].body).unwrap().id;
     let menu = e.node_menu_at(&inside, body).expect("its menu");
     assert_eq!(menu.generator, Some(g1.id));
     e.edit_node_at(&inside, body, true);

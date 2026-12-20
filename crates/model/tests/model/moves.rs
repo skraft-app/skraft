@@ -66,13 +66,13 @@ fn a_drill_taken_out_of_a_round_keeps_itself_and_the_round_its_edge() {
     assert_eq!(out.warning, None);
     let p = h.document().part(part).unwrap();
     assert!(p.children.iter().any(|b| b.id == drills[1] && b.sign == Sign::Negative), "at the root");
-    assert!(p.def_of(p.child(node).unwrap()).children().iter().all(|c| c.id != drills[1]), "out of the node");
+    assert!(p.body_of(p.child(node).unwrap()).children().iter().all(|c| c.id != drills[1]), "out of the node");
     assert_eq!(p.refusal_of(node), None);
     assert!((volume(h.document(), part) - sharp).abs() < 1e-2, "{}", volume(h.document(), part));
     // And back into it.
     h.apply(move_to(target.clone(), vec![drills[1]], vec![node])).unwrap();
     let p = h.document().part(part).unwrap();
-    assert!(p.def_of(p.child(node).unwrap()).children().iter().any(|c| c.id == drills[1]));
+    assert!(p.body_of(p.child(node).unwrap()).children().iter().any(|c| c.id == drills[1]));
     assert!((volume(h.document(), part) - sharp).abs() < 1e-2);
 }
 
@@ -118,7 +118,7 @@ fn a_node_over_both_levels_follows_a_body_moved_between_its_compositions() {
     let v = volume(h.document(), part);
     let name_path = |h: &History| {
         let p = h.document().part(part).unwrap();
-        p.def_of(p.child(node).unwrap()).op().unwrap().edges()[0].name.faces[0].path.clone()
+        p.body_of(p.child(node).unwrap()).op().unwrap().edges()[0].name.faces[0].path.clone()
     };
     assert_eq!(name_path(&h), vec![g1.0, board.0]);
     // The board moved from g1 to g2: the round finds its edge through g2.
@@ -149,7 +149,7 @@ fn a_shared_composition_left_is_made_unique_the_other_copies_keep_the_body() {
     let out = h.apply(move_to(target.clone().in_composition(vec![g]), drills.clone(), Vec::new())).unwrap();
     assert!(matches!(&out.warning, Some(Warning::Moved { made_unique, .. }) if made_unique.len() == 1), "{:?}", out.warning);
     let p = h.document().part(part).unwrap();
-    let (d1, d2) = (p.def_of(p.child(g).unwrap()), p.def_of(p.child(g2).unwrap()));
+    let (d1, d2) = (p.body_of(p.child(g).unwrap()), p.body_of(p.child(g2).unwrap()));
     assert_ne!(d1.id, d2.id);
     assert_eq!((d1.children().len(), d2.children().len()), (1, 2));
     // The drill at the root, a new id (the copy's children renamed): the same shape.
@@ -209,7 +209,7 @@ fn a_copy_leaves_the_body_where_it_was_and_into_itself_is_refused() {
     let out = h.apply(copy).unwrap();
     assert_ne!(out.bodies, drills, "a new body");
     let p = h.document().part(part).unwrap();
-    assert!(p.def_of(p.child(node).unwrap()).children().iter().any(|c| c.id == drills[0]), "the first one left");
+    assert!(p.body_of(p.child(node).unwrap()).children().iter().any(|c| c.id == drills[0]), "the first one left");
     assert_eq!(p.refusal_of(node), None);
     // The node into itself.
     assert!(matches!(h.apply(move_to(target.clone(), vec![node], vec![node])), Err(Error::Cycle)));

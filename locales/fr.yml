@@ -2774,7 +2774,7 @@ property:
     part: "Pièce"
     module: "Module"
     occurrence: "Exemplaire"
-    body_def: "Corps"
+    body: "Corps"
     body_occurrence: "Exemplaire de corps"
     material: "Matière"
     guide: "Guide"

@@ -235,7 +235,7 @@ fn a_reoriented_part_used_as_a_tool_stays_one_body_with_its_profile() {
     h.apply(Operation::boolean(EntityPath::root(target), EntityPath::root(tool), Boolean::Difference, Scope::All)).unwrap();
     let (_, p, _) = h.document().resolve_part(&EntityPath::root(target)).unwrap();
     let cut = p.children.iter().find(|b| b.sign == Sign::Negative).unwrap();
-    assert!(!p.def_of(cut).is_composition() && p.profile_of(cut).is_some(), "the tool's body, not a group");
+    assert!(!p.body_of(cut).is_composition() && p.profile_of(cut).is_some(), "the tool's body, not a group");
     let volume = 100.0 * 50.0 * 20.0 - 20.0 * 10.0 * 20.0;
     assert!((p.shape().volume().unwrap() - volume).abs() < 1e-6);
 }

@@ -94,7 +94,7 @@ fn a_machining_swallowing_the_part_leaves_it_empty() {
     let tool = Arc::new(kernel::Solid::new_box(DVec3::splat(-100.0), DVec3::splat(1000.0)).unwrap());
     let def = doc.fresh_id();
     let p = doc.part_mut(part).unwrap();
-    p.defs.push(BodyDef::new(def, tool));
+    p.bodies.push(Body::new(def, tool));
     p.children.push(BodyOccurrence::new(huge, def, Sign::Negative, DAffine3::IDENTITY));
     let mut h = History::new(doc);
 

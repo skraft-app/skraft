@@ -623,7 +623,7 @@ impl Editor {
         let (path, body, profiled) = self.navigator_body.as_ref()?;
         let (_, p, t) = self.document().resolve_container(path).ok()?;
         let b = p.child(*body)?;
-        let linked = p.def_of(b).source.follows();
+        let linked = p.body_of(b).source.follows();
         // Its look as its part open would give it (docs/model/opening-a-part.md).
         let look = match b.sign {
             Sign::Positive if linked => view::Look::LinkedBlank,
@@ -635,7 +635,7 @@ impl Editor {
         };
         let chain = path.occurrences.iter().copied().chain([path.entity]).collect();
         let profile = if *profiled { Some(p.profile_of(b)?.clone()) } else { None };
-        Some(HoveredBody { solid: p.def_of(b).solid.clone(), transform: t * b.placement, chain, look, profile })
+        Some(HoveredBody { solid: p.body_of(b).solid.clone(), transform: t * b.placement, chain, look, profile })
     }
 
     /// The occurrences of the parts list's row hovered, from the root (none: left): drawn
@@ -1093,7 +1093,7 @@ impl Editor {
         let (&node, above) = self.open_composition.split_last()?;
         let parent = self.open_part_path()?.in_composition(above.to_vec());
         let (_, p, _) = self.document().resolve_container(&parent).ok()?;
-        let def = p.child(node).map(|b| p.def_of(b))?;
+        let def = p.child(node).map(|b| p.body_of(b))?;
         Some((node, def.name.clone(), def.op()?.clone()))
     }
 
@@ -1944,7 +1944,7 @@ impl Editor {
                     }
                 }
                 for c in &plan.changes {
-                    let Some(def) = part.def(c.def) else { continue };
+                    let Some(def) = part.body(c.body) else { continue };
                     let Some(rb) = c.bodies.first().and_then(|id| r.body(*id)) else { continue };
                     let local = &c.local;
                     let Some(dm) = self.scene.definition_mesh(rb.key) else { continue };

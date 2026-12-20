@@ -210,8 +210,8 @@ fn samples() -> Vec<Sample> {
         },
         |h| {
             let (_, part, _, drill) = drilled(h);
-            let def = h.document().part(part).unwrap().child(drill).unwrap().def;
-            Operation::RenameBodyDef { part, def, name: "Trou de tourillon".into() }
+            let def = h.document().part(part).unwrap().child(drill).unwrap().body;
+            Operation::RenameBody { part, body: def, name: "Trou de tourillon".into() }
         },
         |h| {
             let (_, part, _, drill) = drilled(h);

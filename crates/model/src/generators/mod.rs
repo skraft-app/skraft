@@ -14,7 +14,7 @@ use skraft_kernel::paneling::{Joint, PanelTask};
 use skraft_kernel::{Bound, SlabNames, Solid, Stretch};
 
 use crate::document::{
-    BodyDef, BodyOccurrence, BodySource, Component, ComponentKind, Document, EntityPath, Id, Module, Occurrence, Part, Sign, identity,
+    Body, BodyOccurrence, BodySource, Component, ComponentKind, Document, EntityPath, Id, Module, Occurrence, Part, Sign, identity,
     numbered_name,
 };
 use crate::ops::{Outcome, Scope, Solver, is_rigid};
@@ -84,7 +84,8 @@ impl PartialEq for Generator {
 pub struct GeneratorOutput {
     pub key: OutputKey,
     pub part: Id,
-    pub def: Id,
+    #[serde(rename = "def")]
+    pub body: Id,
     /// Where its generated body's own axes lie in the source's, as last computed: those the
     /// generator built its solid in (a panel's, OpenCutList's; a slab's, the source's, or those
     /// of the part whose place it took).
@@ -371,7 +372,7 @@ impl Document {
             Ok(p) => Some(p),
             Err(_) => self.generator(o.part).map(|g| &*g.source),
         };
-        let held = content.and_then(|p| held_at(p, &p.children, o.def, DAffine3::IDENTITY)).unwrap_or(DAffine3::IDENTITY);
+        let held = content.and_then(|p| held_at(p, &p.children, o.body, DAffine3::IDENTITY)).unwrap_or(DAffine3::IDENTITY);
         o.frame * held.inverse()
     }
 
@@ -427,8 +428,8 @@ impl Document {
     }
 
     /// The generator whose output `def` is a generated body definition of.
-    pub fn generator_of_def(&self, def: Id) -> Option<&Generator> {
-        self.generators.iter().find(|g| g.outputs.iter().any(|o| o.def == def))
+    pub fn generator_of_body(&self, def: Id) -> Option<&Generator> {
+        self.generators.iter().find(|g| g.outputs.iter().any(|o| o.body == def))
     }
 
     /// The modules holding an occurrence `takes` takes.
@@ -516,7 +517,7 @@ fn stands_for(o: &Occurrence, key: &OutputKey, first: bool) -> bool {
 /// its nature (generated) or the names it keeps, not whether they fit its solid.
 pub fn slab_names(p: &Part, later: bool) -> SlabNames {
     if p.is_plain() {
-        let (b, d) = (&p.children[0], p.def_of(&p.children[0]));
+        let (b, d) = (&p.children[0], p.body_of(&p.children[0]));
         // A generated body's names are its generator's, given with its solid: not yet while an
         // operation records the job that remakes it, so read on its nature.
         if !d.is_composition() && !d.is_generated() && d.kept_faces.is_empty() {
@@ -574,8 +575,8 @@ pub fn frame_across(origin: DVec3, normal: DVec3) -> DAffine3 {
 /// Where the body of definition `def` lies in the part `p` among `bodies` (placed by `placed`), in
 /// a composition too: the first found.
 fn held_at(p: &Part, bodies: &[crate::document::BodyOccurrence], def: Id, placed: DAffine3) -> Option<DAffine3> {
-    bodies.iter().find_map(|b| match b.def == def {
+    bodies.iter().find_map(|b| match b.body == def {
         true => Some(placed * b.placement),
-        false => p.def(b.def).filter(|d| d.is_composition()).and_then(|d| held_at(p, d.children(), def, placed * b.placement)),
+        false => p.body(b.body).filter(|d| d.is_composition()).and_then(|d| held_at(p, d.children(), def, placed * b.placement)),
     })
 }

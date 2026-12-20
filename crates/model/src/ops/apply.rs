@@ -5,7 +5,7 @@ use skraft_i18n::t;
 use skraft_kernel::Stretch;
 
 use crate::document::{
-    BodyDef, BodyOccurrence, ComponentKind, Document, EntityPath, Family, FinishSpec, Guide, Id, Material, MaterialKind, Occurrence, Part,
+    Body, BodyOccurrence, ComponentKind, Document, EntityPath, Family, FinishSpec, Guide, Id, Material, MaterialKind, Occurrence, Part,
     Sign, TypeSpec, is_identity,
 };
 use crate::props::Props;
@@ -391,7 +391,7 @@ impl Document {
                 let solid = solver.primitive(&local)?;
                 // The shapes drawn keep their profile, on the plane they were drawn on: the
                 // primitive's own XY (docs/tools/prism.md, step 3).
-                let def = BodyDef { profile: crate::BodyProfile::drawn(primitive), ..BodyDef::new(self.fresh_id(), solid) };
+                let def = Body { profile: crate::BodyProfile::drawn(primitive), ..Body::new(self.fresh_id(), solid) };
                 let body = BodyOccurrence::new(self.fresh_id(), def.id, Sign::Positive, DAffine3::IDENTITY);
                 let mut part = Part::of_body(def, body);
                 if let Some(slot) = layer.and_then(|l| part.slot_mut(l)) {
@@ -512,9 +512,9 @@ impl Document {
                 c.named = true;
                 Ok(Outcome::default())
             }
-            Operation::RenameBodyDef { part, def, name } => {
+            Operation::RenameBody { part, body: def, name } => {
                 let p = self.part_mut(*part)?;
-                let d = p.defs.iter_mut().find(|d| d.id == *def).ok_or(Error::NotFound(*def))?;
+                let d = p.bodies.iter_mut().find(|d| d.id == *def).ok_or(Error::NotFound(*def))?;
                 // Named after its source.
                 if d.source == crate::BodySource::Linked {
                     return Err(Error::Invalid(Refusal::LinkedBody));
@@ -672,10 +672,10 @@ impl Document {
                 let id = self.fresh_id();
                 let placement = *placement * DAffine3::from_translation(at);
                 // Drawn, it keeps its profile, on the plane it was drawn on (docs/tools/prism.md).
-                let def = BodyDef { profile: crate::BodyProfile::drawn(primitive), ..BodyDef::new(self.fresh_id(), solid) };
+                let def = Body { profile: crate::BodyProfile::drawn(primitive), ..Body::new(self.fresh_id(), solid) };
                 let p = self.part_mut(part)?;
                 p.children.push(BodyOccurrence::new(id, def.id, *sign, placement));
-                p.defs.push(def);
+                p.bodies.push(def);
                 self.recompute(part, Some(&[id]), solver)?;
                 Ok(Outcome { bodies: vec![id], ..Outcome::default() })
             }
@@ -696,14 +696,14 @@ impl Document {
                 // A generated body is its part's very matter: its generator makes it (« Détacher »
                 // first, docs/decisions/0078-generators-parts-made-from-a-source.md).
                 let p = self.part(*part)?;
-                if bodies.iter().any(|id| p.descendant(*id).is_some_and(|b| p.def_of(b).source == crate::BodySource::Generated)) {
+                if bodies.iter().any(|id| p.descendant(*id).is_some_and(|b| p.body_of(b).source == crate::BodySource::Generated)) {
                     return Err(Error::Invalid(Refusal::GeneratedBody));
                 }
                 self.component_mut(*part)?.guides.retain(|g| !guides.contains(&g.id));
                 if !bodies.is_empty() {
                     let p = self.part_mut(*part)?;
                     p.children.retain(|b| !bodies.contains(&b.id));
-                    p.drop_unused_defs();
+                    p.drop_unused_bodies();
                     self.recompute(*part, None, solver)?;
                 }
                 Ok(Outcome::default())
@@ -731,7 +731,7 @@ impl Document {
             }
             Operation::DissolveNode { target, body, scope } => {
                 self.check_dissolve_node(target, *body)?;
-                let def = self.resolve_container(target)?.1.child(*body).ok_or(Error::NotFound(*body))?.def;
+                let def = self.resolve_container(target)?.1.child(*body).ok_or(Error::NotFound(*body))?.body;
                 let whole = EntityPath { composition: Vec::new(), ..target.clone() };
                 if *scope == Scope::This {
                     self.separate(&whole)?;
@@ -765,7 +765,7 @@ impl Document {
                 let shape = p.shape().clone();
                 let (def, id) = (self.fresh_id(), self.fresh_id());
                 let p = self.part_mut(part)?;
-                p.defs = vec![BodyDef::new(def, shape)];
+                p.bodies = vec![Body::new(def, shape)];
                 p.children = vec![BodyOccurrence::new(id, def, Sign::Positive, DAffine3::IDENTITY)];
                 p.shape = None;
                 p.failed.clear();
@@ -777,18 +777,18 @@ impl Document {
                 for id in bodies {
                     let p = self.part(part)?;
                     let Some(b) = p.child(id) else { continue };
-                    if p.copies_of(b.def) < 2 {
+                    if p.copies_of(b.body) < 2 {
                         continue;
                     }
-                    let def = p.def_of(b).clone();
+                    let def = p.body_of(b).clone();
                     let fresh = self.fresh_id();
-                    let (copy, renamed) = self.renamed_children_map(BodyDef { id: fresh, ..def });
+                    let (copy, renamed) = self.renamed_children_map(Body { id: fresh, ..def });
                     relocated.extend(renamed.into_iter().map(|(old, new)| (vec![id, old], vec![id, new])));
                     let p = self.part_mut(part)?;
                     if let Some(b) = p.children.iter_mut().find(|b| b.id == id) {
-                        b.def = copy.id;
+                        b.body = copy.id;
                     }
-                    p.defs.push(copy);
+                    p.bodies.push(copy);
                 }
                 Ok(Outcome { relocated, ..Outcome::default() })
             }
@@ -920,14 +920,14 @@ impl Document {
                 if p.profile_of(b).is_none() || !profile.is_valid() {
                     return Err(Error::Invalid(Refusal::BadProfile));
                 }
-                let def = b.def;
+                let def = b.body;
                 if *scope == Scope::This {
                     self.separate(target)?;
                 }
                 let (part, _, _) = self.resolve_part(target)?;
                 let solid = solver.primitive(&profile.primitive())?;
                 // Its definition's: every copy of the body shows it.
-                if let Some(d) = self.part_mut(part)?.defs.iter_mut().find(|d| d.id == def) {
+                if let Some(d) = self.part_mut(part)?.bodies.iter_mut().find(|d| d.id == def) {
                     d.solid = solid;
                     // A corner the edit inserted gets its id: its side's name.
                     d.profile = Some(profile.clone().settled());

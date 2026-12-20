@@ -2,7 +2,7 @@
 
 use skraft_kernel::Stretch;
 
-use crate::document::{BodyDef, Document, Id};
+use crate::document::{Body, Document, Id};
 use crate::stretch::StretchPlan;
 use crate::{Error, Refusal, Result};
 
@@ -28,29 +28,29 @@ impl Document {
     pub(super) fn stretch_bodies(&mut self, part: Id, ids: Option<&[Id]>, stretch: &Stretch, solver: &mut dyn Solver) -> Result<()> {
         let mut p = self.part(part)?.clone();
         let plan = p.body_stretch(ids, stretch);
-        let mut defs = p.defs.clone();
+        let mut defs = p.bodies.clone();
         let mut bodies = std::mem::take(&mut p.children);
         let mut copies = Vec::with_capacity(plan.changes.len());
         for c in &plan.changes {
-            let def = p.def(c.def).ok_or(Error::NotFound(c.def))?;
-            let (stretched, inner) = self.stretched_def(&p.defs, def, &c.local, solver)?;
+            let def = p.body(c.body).ok_or(Error::NotFound(c.body))?;
+            let (stretched, inner) = self.stretched_def(&p.bodies, def, &c.local, solver)?;
             defs.extend(inner);
             if c.in_place {
-                if let Some(d) = defs.iter_mut().find(|d| d.id == c.def) {
+                if let Some(d) = defs.iter_mut().find(|d| d.id == c.body) {
                     *d = stretched;
                 }
                 copies.push(None);
             } else {
                 let id = self.fresh_id();
-                let copy = self.renamed_children(BodyDef { id, ..stretched });
+                let copy = self.renamed_children(Body { id, ..stretched });
                 copies.push(Some(copy.id));
                 defs.push(copy);
             }
         }
         plan.place(&mut bodies, &copies);
         let p = self.part_mut(part)?;
-        (p.defs, p.children) = (defs, bodies);
-        p.drop_unused_defs();
+        (p.bodies, p.children) = (defs, bodies);
+        p.drop_unused_bodies();
         Ok(())
     }
 
@@ -59,13 +59,7 @@ impl Document {
     /// stretched (its profile kept when it stays one, docs/tools/prism.md); a composition has its children
     /// stretched in turn — each in one section moved, each across a cutter given a definition
     /// of its own, stretched in its axes — then is computed again.
-    fn stretched_def(
-        &mut self,
-        defs: &[BodyDef],
-        def: &BodyDef,
-        local: &Stretch,
-        solver: &mut dyn Solver,
-    ) -> Result<(BodyDef, Vec<BodyDef>)> {
+    fn stretched_def(&mut self, defs: &[Body], def: &Body, local: &Stretch, solver: &mut dyn Solver) -> Result<(Body, Vec<Body>)> {
         let Some(g) = &def.composition else {
             let profile = def.profile.as_ref().and_then(|f| f.stretched(local));
             let solid = match (&def.profile, &profile) {
@@ -77,28 +71,28 @@ impl Document {
                 (Some(was), Some(f)) if was.arcs_across(local) => solver.primitive(&f.primitive())?,
                 _ => solver.stretch(&def.solid, local)?,
             };
-            return Ok((BodyDef { solid, profile, ..def.clone() }, Vec::new()));
+            return Ok((Body { solid, profile, ..def.clone() }, Vec::new()));
         };
         let plan = crate::stretch::bodies_stretch(defs, &g.children, None, local);
         let mut children = g.children.clone();
-        let mut extra: Vec<BodyDef> = Vec::new();
+        let mut extra: Vec<Body> = Vec::new();
         let mut copies = Vec::with_capacity(plan.changes.len());
         for c in &plan.changes {
-            let inner = defs.iter().find(|d| d.id == c.def).ok_or(Error::NotFound(c.def))?;
+            let inner = defs.iter().find(|d| d.id == c.body).ok_or(Error::NotFound(c.body))?;
             let (stretched, more) = self.stretched_def(defs, inner, &c.local, solver)?;
             let id = self.fresh_id();
-            let copy = self.renamed_children(BodyDef { id, ..stretched });
+            let copy = self.renamed_children(Body { id, ..stretched });
             copies.push(Some(copy.id));
             extra.extend(more);
             extra.push(copy);
         }
         plan.place(&mut children, &copies);
-        let all: Vec<BodyDef> = defs.iter().chain(&extra).cloned().collect();
+        let all: Vec<Body> = defs.iter().chain(&extra).cloned().collect();
         let group = crate::BodyComposition { children, ..def.composition.clone().unwrap_or_default() };
         // Its children stretched first (`stretched_def`), each computed on its own: no node
         // inside is computed with it.
         let (solid, group, _) = Self::computed_composition(&all, group, &[], solver)?;
-        Ok((BodyDef { solid, composition: Some(group), ..def.clone() }, extra))
+        Ok((Body { solid, composition: Some(group), ..def.clone() }, extra))
     }
 }
 
@@ -205,7 +199,7 @@ impl Document {
                 for sp in parts {
                     let Ok(p) = self.part(sp.from) else { continue };
                     for b in &p.children {
-                        leaf_profiles(p, p.def_of(b), &sp.stretch.in_frame(&b.placement), &mut out, 0);
+                        leaf_profiles(p, p.body_of(b), &sp.stretch.in_frame(&b.placement), &mut out, 0);
                     }
                 }
             }
@@ -214,7 +208,7 @@ impl Document {
                     return out;
                 };
                 for c in p.body_stretch(Some(bodies), &s.in_frame(&frame.inverse())).changes {
-                    if let Some(def) = p.def(c.def) {
+                    if let Some(def) = p.body(c.body) {
                         leaf_profiles(p, def, &c.local, &mut out, 0);
                     }
                 }
@@ -245,14 +239,14 @@ fn lost_anyway(l: &(crate::BodyProfile, Stretch)) -> bool {
 
 /// The profiles of the leaves of `def` (of the part `p`), stretched by `local` in its axes,
 /// added to `out` with the stretch in theirs.
-fn leaf_profiles(p: &crate::Part, def: &BodyDef, local: &Stretch, out: &mut Vec<(crate::BodyProfile, Stretch)>, depth: usize) {
+fn leaf_profiles(p: &crate::Part, def: &Body, local: &Stretch, out: &mut Vec<(crate::BodyProfile, Stretch)>, depth: usize) {
     if depth > crate::document::MAX_DEPTH || def.source.follows() {
         return;
     }
     match (&def.composition, &def.profile) {
         (Some(g), _) => {
             for c in &g.children {
-                if let Some(d) = p.def(c.def) {
+                if let Some(d) = p.body(c.body) {
                     leaf_profiles(p, d, &local.in_frame(&c.placement), out, depth + 1);
                 }
             }

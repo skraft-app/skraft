@@ -11,7 +11,7 @@ use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
 use skraft_kernel::{Clearance, Job, Output, Solid, Stretch};
 
-use crate::document::{BodyDef, BodyOccurrence, BodySource, ComponentKind, Document, Id, MAX_DEPTH, Part, Sign};
+use crate::document::{Body, BodyOccurrence, BodySource, ComponentKind, Document, Id, MAX_DEPTH, Part, Sign};
 use crate::links::{Link, LinkState, same_place};
 use crate::ops::{Operation, Outcome, Recorder, Solver};
 use crate::{Error, FastSet, Refusal, Result};
@@ -135,7 +135,7 @@ pub(crate) fn boxes_meet(a: &(DVec3, DVec3), b: &(DVec3, DVec3)) -> bool {
 fn own_bodies(p: &Part) -> Vec<(Id, Sign, DAffine3, *const Solid)> {
     p.children
         .iter()
-        .filter(|b| p.def_of(b).source != BodySource::Linked)
+        .filter(|b| p.body_of(b).source != BodySource::Linked)
         .map(|b| (b.id, b.sign, b.placement, Arc::as_ptr(p.solid_of(b))))
         .collect()
 }
@@ -170,11 +170,11 @@ impl Document {
             return Ok(s.clone());
         }
         let p = self.part(part)?;
-        let solid = if p.children.iter().any(|b| p.def_of(b).source == BodySource::Linked) {
+        let solid = if p.children.iter().any(|b| p.body_of(b).source == BodySource::Linked) {
             let list = |sign: Sign| -> Vec<(Arc<Solid>, DAffine3)> {
                 p.children
                     .iter()
-                    .filter(|b| b.sign == sign && p.def_of(b).source != BodySource::Linked)
+                    .filter(|b| b.sign == sign && p.body_of(b).source != BodySource::Linked)
                     .map(|b| (p.solid_of(b).clone(), b.placement))
                     .collect()
             };
@@ -376,9 +376,9 @@ impl Document {
         for (k, (s, tool)) in slots.iter().zip(tools).enumerate() {
             let Some(tool) = tool else { continue };
             let (def, id) = (self.fresh_id(), self.fresh_id());
-            let d = BodyDef { source: BodySource::Linked, imprint: Some(ImprintRecipe { clearance }), ..BodyDef::new(def, tool) };
+            let d = Body { source: BodySource::Linked, imprint: Some(ImprintRecipe { clearance }), ..Body::new(def, tool) };
             let q = self.part_mut(s.to)?;
-            q.defs.push(d);
+            q.bodies.push(d);
             q.children.push(BodyOccurrence::new(id, def, Sign::Negative, resolved[s.first].pose));
             added.entry(s.to).or_default().push(id);
             bodies[k] = Some(id);
@@ -411,15 +411,15 @@ impl Document {
     ) -> Result<()> {
         let q = self.part(to)?;
         let b = q.child(body).ok_or(Error::NotFound(body))?;
-        let Some(recipe) = q.def_of(b).imprint.clone() else { return Ok(()) };
-        let (def, previous, placed) = (b.def, q.solid_of(b).clone(), b.placement);
+        let Some(recipe) = q.body_of(b).imprint.clone() else { return Ok(()) };
+        let (def, previous, placed) = (b.body, q.solid_of(b).clone(), b.placement);
         let previous = if placed.abs_diff_eq(*pose, SAME) { previous } else { solver.transform(&previous, &(pose.inverse() * placed))? };
         let clearance = clearance.unwrap_or(recipe.clearance);
         let source = self.own_solid(from, own, solver)?;
         let receiver = self.own_solid(to, own, solver)?;
         let tool = solver.imprint(&source, &receiver, pose, Some(&previous), &clearance)?;
         let q = self.part_mut(to)?;
-        if let Some(d) = q.defs.iter_mut().find(|d| d.id == def) {
+        if let Some(d) = q.bodies.iter_mut().find(|d| d.id == def) {
             d.solid = tool;
             d.imprint = Some(ImprintRecipe { clearance });
         }
@@ -432,8 +432,8 @@ impl Document {
     /// [`Operation::SetClearance`]: on this linked body, its tool built again.
     pub(crate) fn set_clearance(&mut self, part: Id, body: Id, (around, deep): (f64, f64), solver: &mut dyn Solver) -> Result<Outcome> {
         let q = self.part(part)?;
-        let b = q.child(body).filter(|b| q.def_of(b).source == BodySource::Linked).ok_or(Error::Invalid(Refusal::BadClearance))?;
-        let recipe = q.def_of(b).imprint.clone().ok_or(Error::Invalid(Refusal::BadClearance))?;
+        let b = q.child(body).filter(|b| q.body_of(b).source == BodySource::Linked).ok_or(Error::Invalid(Refusal::BadClearance))?;
+        let recipe = q.body_of(b).imprint.clone().ok_or(Error::Invalid(Refusal::BadClearance))?;
         let clearance = Clearance { around, deep };
         if !clearance.is_valid() {
             return Err(Error::Invalid(Refusal::BadClearance));

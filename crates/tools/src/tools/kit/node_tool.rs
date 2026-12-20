@@ -90,7 +90,7 @@ pub(in crate::tools) fn open_node<T: Clone>(cx: &Cx<'_>, of: impl FnOnce(&NodeOp
     let (&node, above) = cx.open_composition.split_last()?;
     let parent = cx.open_part_path()?.in_composition(above.to_vec());
     let (_, p, _) = cx.doc.resolve_container(&parent).ok()?;
-    let op = of(p.child(node).and_then(|b| p.def_of(b).op())?)?.clone();
+    let op = of(p.child(node).and_then(|b| p.body_of(b).op())?)?.clone();
     Some((parent, node, op))
 }
 

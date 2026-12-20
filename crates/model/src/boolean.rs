@@ -16,7 +16,7 @@
 use glam::{DAffine3, DVec3};
 use skraft_kernel::Stretch;
 
-use crate::document::{BodyDef, BodyOccurrence, Document, EntityPath, Id, Occurrence, Part, Sign};
+use crate::document::{Body, BodyOccurrence, Document, EntityPath, Id, Occurrence, Part, Sign};
 use crate::ops::Solver;
 use crate::{Boolean, Error, FastMap, Outcome, Refusal, Result, Scope};
 
@@ -266,12 +266,12 @@ impl Document {
         let faces = p.face_names();
         let children = std::mem::take(&mut p.children);
         let failed = std::mem::take(&mut p.failed);
-        let mut def = BodyDef::composition(group, shape.clone(), children, failed);
+        let mut def = Body::composition(group, shape.clone(), children, failed);
         def.composition = def.composition.take().map(|g| g.with_faces(&shape, faces));
         if named.is_some() {
             def.set_name(named);
         }
-        p.defs.push(def);
+        p.bodies.push(def);
         p.children.push(BodyOccurrence::new(body, group, Sign::Positive, DAffine3::IDENTITY));
         // Its composition alone at the identity, the part is plain: its shape is the composition's.
         p.shape = None;
@@ -312,11 +312,11 @@ impl Document {
                     1 => BodyOccurrence { sign: Sign::Intersect, ..bodies.remove(0) },
                     _ => {
                         let p = self.part(part)?;
-                        let (solid, failed, faces) = Self::composition_result(&p.defs, &bodies, solver)?;
-                        let mut def = BodyDef::composition(self.fresh_id(), solid, bodies, failed);
+                        let (solid, failed, faces) = Self::composition_result(&p.bodies, &bodies, solver)?;
+                        let mut def = Body::composition(self.fresh_id(), solid, bodies, failed);
                         def.composition = def.composition.take().map(|g| g.with_faces(&def.solid, faces));
                         let body = BodyOccurrence::new(self.fresh_id(), def.id, Sign::Intersect, DAffine3::IDENTITY);
-                        self.part_mut(part)?.defs.push(def);
+                        self.part_mut(part)?.bodies.push(def);
                         body
                     }
                 };
@@ -348,7 +348,7 @@ impl Document {
                     // origin.
                     let inner = if t.q.is_one_body() { t.q.children[0].placement } else { DAffine3::IDENTITY };
                     brought.insert(t.part, (body.clone(), inner));
-                    self.part_mut(part)?.defs.extend(defs);
+                    self.part_mut(part)?.bodies.extend(defs);
                     body
                 }
             };

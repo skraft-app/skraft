@@ -98,7 +98,7 @@ fn a_link_cuts_the_source_in_the_receiver() {
 
     let q = h.document().part(leg_part).unwrap();
     let b = q.child(body).unwrap();
-    assert_eq!((b.sign, q.def_of(b).source), (Sign::Negative, BodySource::Linked));
+    assert_eq!((b.sign, q.body_of(b).source), (Sign::Negative, BodySource::Linked));
     let links = root_links(&h);
     assert_eq!(links.len(), 1);
     assert_eq!((links[0].body, links[0].seat), (body, b.placement));
@@ -199,7 +199,7 @@ fn links_are_saved() {
     assert_eq!(read.root_module().links(), h.document().root_module().links());
     assert_eq!(read.link_state(read.root(), &read.root_module().links()[0]), LinkState::Seated);
     let q = read.part(part_of(&h, leg)).unwrap();
-    assert_eq!(q.def_of(q.child(body).unwrap()).source, BodySource::Linked);
+    assert_eq!(q.body_of(q.child(body).unwrap()).source, BodySource::Linked);
     assert!(close(q.shape().volume().unwrap(), LEG_VOLUME - IMPRINT_VOLUME));
 }
 
@@ -293,7 +293,7 @@ fn a_linked_body_copied_to_another_part_is_a_shape_of_its_own() {
         .unwrap();
     let made = o.created[0];
     let p = h.document().part(part_of(&h, made)).unwrap();
-    assert!(p.children.iter().all(|b| p.def_of(b).source == BodySource::Local));
+    assert!(p.children.iter().all(|b| p.body_of(b).source == BodySource::Local));
     assert_eq!(states(&h), vec![LinkState::Seated], "the link stays with the body it was");
 }
 
@@ -546,7 +546,7 @@ fn a_linked_body_takes_no_edit() {
     let body = link(&mut h, rail, leg);
     let leg_part = part_of(&h, leg);
     let q = h.document().part(leg_part).unwrap();
-    let (blank, def) = (q.positives().next().unwrap().id, q.child(body).unwrap().def);
+    let (blank, def) = (q.positives().next().unwrap().id, q.child(body).unwrap().body);
     let target = EntityPath::root(leg);
     let scope = Scope::All;
     let shift = |bodies: Vec<Id>| Operation::TransformBodies { target: target.clone(), bodies, transform: moved(DVec3::Z), scope };
@@ -566,7 +566,7 @@ fn a_linked_body_takes_no_edit() {
             scope,
         },
         Operation::MoveBodies { from: target.clone(), bodies: one.clone(), to: BodiesTo::NewPart(Vec::new()), copy: false, scope },
-        Operation::RenameBodyDef { part: leg_part, def, name: "Autre".into() },
+        Operation::RenameBody { part: leg_part, body: def, name: "Autre".into() },
     ] {
         refused(h.apply(op), Refusal::LinkedBody);
     }
@@ -592,7 +592,7 @@ fn a_linked_body_is_named_after_its_source() {
     let (rail_part, leg_part) = (part_of(&h, rail), part_of(&h, leg));
     let name = |h: &History| {
         let q = h.document().part(leg_part).unwrap();
-        q.def_of(q.child(body).unwrap()).name.clone()
+        q.body_of(q.child(body).unwrap()).name.clone()
     };
     assert_eq!(name(&h), h.document().component(rail_part).unwrap().name);
 
@@ -600,7 +600,7 @@ fn a_linked_body_is_named_after_its_source() {
     assert_eq!(name(&h), "Traverse");
     let read = Document::from_file(&h.document().to_file().unwrap()).unwrap();
     let q = read.part(leg_part).unwrap();
-    assert_eq!(q.def_of(q.child(body).unwrap()).name, "Traverse");
+    assert_eq!(q.body_of(q.child(body).unwrap()).name, "Traverse");
 
     let root = h.document().root();
     h.apply(Operation::Delete { context: root, entities: vec![rail] }).unwrap();
@@ -806,7 +806,7 @@ fn a_broken_link_is_told_only_when_no_other_holds_the_body() {
     assert!(root_links(&h).is_empty());
     assert_eq!(h.document().link_status(), LinkStatus::default());
     let q = h.document().part(leg_part).unwrap();
-    assert_eq!(q.def_of(q.child(body).unwrap()).source, BodySource::Local);
+    assert_eq!(q.body_of(q.child(body).unwrap()).source, BodySource::Local);
     assert!(close(volume(&h, leg_part), LEG_VOLUME - IMPRINT_VOLUME));
     assert!(h.undo());
     assert_eq!(h.document().link_status().broken.len(), 1);
@@ -1042,7 +1042,7 @@ fn imprint(h: &mut History, source: Id, receivers: &[Id], around: f64, deep: f64
 /// The linked bodies of `part` made by « Empreindre », with their clearance.
 fn machinings_of(h: &History, part: Id) -> Vec<(Id, Clearance)> {
     let p = h.document().part(part).unwrap();
-    p.children.iter().filter_map(|b| p.def_of(b).imprint.as_ref().map(|r| (b.id, r.clearance))).collect()
+    p.children.iter().filter_map(|b| p.body_of(b).imprint.as_ref().map(|r| (b.id, r.clearance))).collect()
 }
 
 #[test]
@@ -1342,7 +1342,7 @@ fn an_imprint_is_saved_with_how_it_is_made() {
     imprint(&mut h, rails[0], &[legs[0], legs[1]], 0.1, 2.0);
     let read = Document::from_file(&h.document().to_file().unwrap()).unwrap();
     let p = read.part(part_of(&h, legs[0])).unwrap();
-    assert_eq!(p.defs.iter().filter(|d| d.imprint.is_some()).count(), 2);
+    assert_eq!(p.bodies.iter().filter(|d| d.imprint.is_some()).count(), 2);
     assert!(read.root_module().links().iter().all(|l| read.link_state(root, l) == LinkState::Seated));
     assert!(close(read.part(part_of(&h, legs[0])).unwrap().shape().volume().unwrap(), LEG * LEG * 700.0 - 2.0 * mortise_volume(0.1, 2.0)));
 }

@@ -41,7 +41,7 @@ impl Document {
                 o.part = copy;
             }
         } else {
-            for d in self.part_mut(copy)?.defs.iter_mut().filter(|d| d.is_generated()) {
+            for d in self.part_mut(copy)?.bodies.iter_mut().filter(|d| d.is_generated()) {
                 d.source = BodySource::Local;
             }
         }
@@ -227,7 +227,7 @@ impl Document {
         let piece = Part { material: content.material, finish: content.finish, ..piece };
         let source = Arc::new(self.own_source(content, id));
         *self.part_mut(part)? = piece;
-        let outputs = vec![GeneratorOutput { key, part, def, frame: DAffine3::IDENTITY }];
+        let outputs = vec![GeneratorOutput { key, part, body: def, frame: DAffine3::IDENTITY }];
         let (name, named) = (consumed.name.clone(), consumed.named);
         self.generators.push(Generator { id, name, named, source, kind: kind.clone(), outputs, in_place: true, detached: Vec::new() });
         Ok(())
@@ -276,9 +276,9 @@ impl Document {
     /// generator makes there any more (the part made copied, or left to the occurrences not
     /// changed) a body of its own, what it is, frozen.
     fn own_source(&self, content: &Part, generator: Id) -> Part {
-        let made = |def: Id| self.generators.iter().any(|g| g.outputs.iter().any(|o| o.part == generator && o.def == def));
+        let made = |def: Id| self.generators.iter().any(|g| g.outputs.iter().any(|o| o.part == generator && o.body == def));
         let mut p = content.clone();
-        for d in p.defs.iter_mut().filter(|d| d.source == BodySource::Generated && !made(d.id)) {
+        for d in p.bodies.iter_mut().filter(|d| d.source == BodySource::Generated && !made(d.id)) {
             d.source = BodySource::Local;
         }
         p
@@ -290,7 +290,7 @@ impl Document {
         let (def, piece) = self.generated_piece(kind);
         let name = numbered_name(base, 1, |n| self.components.values().any(|c| c.name == n));
         let part = self.piece_of(from, &name, piece)?;
-        Ok(GeneratorOutput { key, part, def, frame: DAffine3::IDENTITY })
+        Ok(GeneratorOutput { key, part, body: def, frame: DAffine3::IDENTITY })
     }
 
     /// The content of a part a generator of kind `kind` makes: its generated body alone, still
@@ -298,7 +298,7 @@ impl Document {
     fn generated_piece(&mut self, kind: &GeneratorKind) -> (Id, Part) {
         let (def, body) = (self.fresh_id(), self.fresh_id());
         let generated =
-            BodyDef { source: BodySource::Generated, name: kind.body_name(), named: false, ..BodyDef::new(def, Arc::new(Solid::empty())) };
+            Body { source: BodySource::Generated, name: kind.body_name(), named: false, ..Body::new(def, Arc::new(Solid::empty())) };
         (def, Part::of_body(generated, BodyOccurrence::new(body, def, Sign::Positive, DAffine3::IDENTITY)))
     }
 
@@ -437,7 +437,7 @@ impl Document {
         self.generators.retain(|g| !g.outputs.is_empty());
         for &part in parts {
             let p = self.part_mut(part)?;
-            for d in p.defs.iter_mut().filter(|d| d.source == BodySource::Generated) {
+            for d in p.bodies.iter_mut().filter(|d| d.source == BodySource::Generated) {
                 d.source = BodySource::Local;
             }
         }
@@ -467,19 +467,19 @@ impl Document {
                 break;
             }
         }
-        let made: BTreeSet<(Id, Id)> = self.generators.iter().flat_map(|g| g.outputs.iter().map(|o| (o.part, o.def))).collect();
+        let made: BTreeSet<(Id, Id)> = self.generators.iter().flat_map(|g| g.outputs.iter().map(|o| (o.part, o.body))).collect();
         let left: BTreeSet<Id> =
-            before.generators.iter().flat_map(|g| g.outputs.iter()).filter(|o| !made.contains(&(o.part, o.def))).map(|o| o.part).collect();
+            before.generators.iter().flat_map(|g| g.outputs.iter()).filter(|o| !made.contains(&(o.part, o.body))).map(|o| o.part).collect();
         let orphans: Vec<Id> = self
             .components
             .iter()
             .filter(|(id, c)| left.contains(id) || before.components.get(*id).is_none_or(|b| !Arc::ptr_eq(b, c)))
-            .filter(|(id, c)| matches!(&c.kind, ComponentKind::Part(p) if p.defs.iter().any(|d| d.source == BodySource::Generated && !made.contains(&(**id, d.id)))))
+            .filter(|(id, c)| matches!(&c.kind, ComponentKind::Part(p) if p.bodies.iter().any(|d| d.source == BodySource::Generated && !made.contains(&(**id, d.id)))))
             .map(|(id, _)| *id)
             .collect();
         for id in orphans {
             if let Ok(p) = self.part_mut(id) {
-                for d in p.defs.iter_mut() {
+                for d in p.bodies.iter_mut() {
                     if d.source == BodySource::Generated && !made.contains(&(id, d.id)) {
                         d.source = BodySource::Local;
                     }

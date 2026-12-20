@@ -150,11 +150,11 @@ impl Document {
                 return Ok((id, std::borrow::Cow::Owned(source.clone()), t * placed));
             }
             let (def, inner) = source.composition_at(rest)?;
-            let def = source.def(def).ok_or(Error::NotFound(path.entity))?;
+            let def = source.body(def).ok_or(Error::NotFound(path.entity))?;
             return Ok((id, std::borrow::Cow::Owned(source.composition_as_part(def)), t * placed * inner));
         }
         let (def, placed) = p.composition_at(&path.composition)?;
-        let def = p.def(def).ok_or(Error::NotFound(path.entity))?;
+        let def = p.body(def).ok_or(Error::NotFound(path.entity))?;
         Ok((id, std::borrow::Cow::Owned(p.composition_as_part(def)), t * placed))
     }
 

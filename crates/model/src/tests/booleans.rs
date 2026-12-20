@@ -53,7 +53,7 @@ fn a_difference_machines_the_part_for_all_its_occurrences() {
     h.apply(Operation::boolean(target, EntityPath::root(other), Boolean::Union, Scope::All)).unwrap();
     let p = h.document().part(part).unwrap();
     assert_eq!((p.positives().count(), p.negatives().count()), (2, 0));
-    let own = p.def_of(&p.children[0]).children();
+    let own = p.body_of(&p.children[0]).children();
     assert_eq!(own.iter().map(|c| c.sign).collect::<Vec<_>>(), [Sign::Positive, Sign::Negative]);
     assert!(Arc::ptr_eq(p.solid_of(&own[0]), &blank));
     assert!(own.iter().chain(&p.children[1..]).all(|b| p.profile_of(b).is_some()), "the profiles kept");
@@ -117,7 +117,7 @@ fn occurrences_of_one_tool_part_share_one_definition_in_the_target() {
     let p = doc.part(part).unwrap();
     let negatives: Vec<&BodyOccurrence> = p.children.iter().filter(|b| b.sign == Sign::Negative).collect();
     assert_eq!(negatives.len(), 5);
-    let defs: Vec<Id> = negatives.iter().map(|b| b.def).collect();
+    let defs: Vec<Id> = negatives.iter().map(|b| b.body).collect();
     assert!(defs[1..4].iter().all(|d| *d == defs[0]), "the four copies share: {defs:?}");
     assert_ne!(defs[4], defs[0], "another part does not");
     let xs: Vec<f64> = negatives[..4].iter().map(|b| b.placement.translation.x).collect();
@@ -139,9 +139,9 @@ fn occurrences_of_one_tool_part_share_one_definition_in_the_target() {
     let doc = h.document();
     let p = doc.part(occ(doc, &EntityPath::root(board)).component).unwrap();
     let group = p.children.iter().find(|b| b.sign == Sign::Intersect).unwrap();
-    let children = p.def_of(group).children();
+    let children = p.body_of(group).children();
     assert_eq!(children.len(), 2);
-    assert_eq!(children[0].def, children[1].def);
+    assert_eq!(children[0].body, children[1].body);
 }
 
 #[test]

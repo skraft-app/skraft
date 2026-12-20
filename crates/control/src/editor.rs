@@ -362,15 +362,15 @@ fn occurrence_edit(e: &mut Editor, p: &OccurrenceEditParams) -> Outcome {
 
 fn body_edit(e: &mut Editor, p: &BodyEditParams) -> Outcome {
     let (part, def) = (Id(p.component), Id(p.body));
-    if e.document().part(part).ok().and_then(|q| q.def(def)).is_none() {
+    if e.document().part(part).ok().and_then(|q| q.body(def)).is_none() {
         return Err(Error::Failed(format!("no body definition {} in part {} (model.geometry lists them)", p.body, p.component)));
     }
     let mut ops = Vec::new();
     if let Some(name) = &p.name {
-        ops.push(Operation::RenameBodyDef { part, def, name: name.clone() });
+        ops.push(Operation::RenameBody { part, body: def, name: name.clone() });
     }
     apply_all(e, "model.components.bodies.edit", ops)?;
-    let name = e.document().part(part).ok().and_then(|q| q.def(def)).map(|d| d.name.clone());
+    let name = e.document().part(part).ok().and_then(|q| q.body(def)).map(|d| d.name.clone());
     Ok(Answer::Json(json!({ "revision": e.history().revision(), "name": name.unwrap_or_default() })))
 }
 
@@ -672,10 +672,10 @@ fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams) -> Value {
             part.children
                 .iter()
                 .map(|b| {
-                    let d = part.def_of(b);
+                    let d = part.body_of(b);
                     let mut v = json!({
                         "id": b.id.0,
-                        "def": b.def.0,
+                        "def": b.body.0,
                         "name": (!d.name.is_empty()).then_some(d.name.as_str()),
                         "nature": format!("{:?}", d.nature()).to_lowercase(),
                         "sign": b.sign,

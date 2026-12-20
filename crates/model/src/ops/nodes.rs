@@ -8,7 +8,7 @@ use glam::{DAffine3, DVec3};
 use skraft_kernel::names::{Blend, FaceMap, NodeOp, NodeRefusal, TreeBody, TreeNode};
 use skraft_kernel::{Job, Solid, Task};
 
-use crate::document::{BodyDef, BodyOccurrence, Document, EntityPath, Id};
+use crate::document::{Body, BodyOccurrence, Document, EntityPath, Id};
 use crate::{Error, Refusal, Result};
 
 use super::bodies::{composition_sign, tree};
@@ -70,7 +70,7 @@ impl Document {
             return Err(Error::Invalid(Refusal::NoBodies));
         }
         let p = self.part(part)?;
-        let defs = p.defs.clone();
+        let defs = p.bodies.clone();
         let mut children: Vec<BodyOccurrence> = p.children.iter().filter(|b| ids.contains(&b.id)).cloned().collect();
         // Negatives alone: a machining rounded, its children the shape it takes away
         // (intersections alone, an intersection rounded).
@@ -81,15 +81,15 @@ impl Document {
         if let Some(r) = &composition.refused {
             return Err(Error::Blend(r.clone()));
         }
-        note_refused(&mut self.part_mut(part)?.defs, inner);
-        let def = BodyDef { composition: Some(composition), ..BodyDef::new(self.fresh_id(), solid) };
+        note_refused(&mut self.part_mut(part)?.bodies, inner);
+        let def = Body { composition: Some(composition), ..Body::new(self.fresh_id(), solid) };
         let body = BodyOccurrence::new(self.fresh_id(), def.id, sign, DAffine3::IDENTITY);
         let id = body.id;
         let p = self.part_mut(part)?;
         let at = p.children.iter().position(|b| ids.contains(&b.id)).unwrap_or(p.children.len());
         p.children.retain(|b| !ids.contains(&b.id));
         p.children.insert(at.min(p.children.len()), body);
-        p.defs.push(def);
+        p.bodies.push(def);
         p.failed.retain(|f| !ids.contains(f));
         self.recompute(part, None, solver)?;
         let relocated = ids.iter().map(|&b| (vec![b], vec![id, b])).collect();
@@ -170,15 +170,15 @@ impl Document {
     ) -> Result<Outcome> {
         let (_, p, _) = self.resolve_part(target)?;
         let b = p.child(body).ok_or(Error::NotFound(body))?;
-        let def = b.def;
-        if !p.def(def).and_then(|d| d.op()).is_some_and(|o| change(&mut o.clone())) {
+        let def = b.body;
+        if !p.body(def).and_then(|d| d.op()).is_some_and(|o| change(&mut o.clone())) {
             return Err(Error::Invalid(Refusal::NotANode));
         }
         if scope == Scope::This {
             self.separate(target)?;
         }
         let (part, p, _) = self.resolve_part(target)?;
-        let defs = p.defs.clone();
+        let defs = p.bodies.clone();
         let mut composition = defs.iter().find(|d| d.id == def).and_then(|d| d.composition.clone()).ok_or(Error::NotFound(def))?;
         if let Some(op) = composition.op.as_mut() {
             change(op);
@@ -188,9 +188,9 @@ impl Document {
         if let Some(r) = &composition.refused {
             return Err(Error::Blend(r.clone()));
         }
-        note_refused(&mut self.part_mut(part)?.defs, inner);
+        note_refused(&mut self.part_mut(part)?.bodies, inner);
         // Its definition's: every copy of the node shows it.
-        if let Some(d) = self.part_mut(part)?.defs.iter_mut().find(|d| d.id == def) {
+        if let Some(d) = self.part_mut(part)?.bodies.iter_mut().find(|d| d.id == def) {
             d.solid = solid;
             d.composition = Some(composition);
         }
@@ -226,7 +226,7 @@ impl Document {
             // A taper changed: its faces kept unless picked again.
             Operation::SetTaper { body, angle, pull, picks, .. } => {
                 let b = p.child(*body).ok_or(Error::NotFound(*body))?;
-                let g = p.def(b.def).and_then(|d| d.composition.as_ref()).ok_or(Error::Invalid(Refusal::NotANode))?;
+                let g = p.body(b.body).and_then(|d| d.composition.as_ref()).ok_or(Error::Invalid(Refusal::NotANode))?;
                 let mut op = g.op.as_ref().and_then(|o| o.taper()).ok_or(Error::Invalid(Refusal::NotANode))?.clone();
                 op.angle = *angle;
                 if let Some(pull) = pull {
@@ -242,7 +242,7 @@ impl Document {
             // from their result cached, when it holds.
             Operation::SetBlend { body, blend, size, picks, .. } => {
                 let b = p.child(*body).ok_or(Error::NotFound(*body))?;
-                let g = p.def(b.def).and_then(|d| d.composition.as_ref()).ok_or(Error::Invalid(Refusal::NotANode))?;
+                let g = p.body(b.body).and_then(|d| d.composition.as_ref()).ok_or(Error::Invalid(Refusal::NotANode))?;
                 let edges = match (&g.op, picks.is_empty()) {
                     (Some(op), _) if op.blend().is_none() => return Err(Error::Invalid(Refusal::NotANode)),
                     (Some(op), true) => op.edges().to_vec(),
@@ -257,7 +257,7 @@ impl Document {
             return Err(Error::Invalid(Refusal::NoBodies));
         }
         let mut leaves = Vec::new();
-        let children = tree(&p.defs, &children, &mut leaves, &|_| false)?;
+        let children = tree(&p.bodies, &children, &mut leaves, &|_| false)?;
         let (children, leaves) = match group {
             Some(g) => {
                 let (children, leaves, _) = node_input(g, &children, &leaves);
@@ -293,10 +293,10 @@ impl Document {
     pub fn node_raw(&self, target: &EntityPath, node: Id, known: Option<&Arc<crate::RawCache>>) -> Result<NodeRaw> {
         let (_, p, _) = self.resolve_container(target)?;
         let b = p.child(node).ok_or(Error::NotFound(node))?;
-        let g = p.def(b.def).and_then(|d| d.composition.as_ref()).ok_or(Error::Invalid(Refusal::NotANode))?;
+        let g = p.body(b.body).and_then(|d| d.composition.as_ref()).ok_or(Error::Invalid(Refusal::NotANode))?;
         let op = g.op.as_ref().ok_or(Error::Invalid(Refusal::NotANode))?;
         let mut leaves = Vec::new();
-        let tree = tree(&p.defs, &g.children, &mut leaves, &|_| false)?;
+        let tree = tree(&p.bodies, &g.children, &mut leaves, &|_| false)?;
         if let Some(c) = g.raw.0.iter().chain(known).find(|c| c.holds(&tree, &leaves)) {
             return Ok(NodeRaw::Ready(c.clone()));
         }
@@ -383,7 +383,7 @@ pub(crate) type InnerRefusals = Vec<(Id, NodeRefusal)>;
 /// The refusals of the nodes inside a composition computed with it, on their definitions (`defs`):
 /// computed from their leaves with their parent (no face map of their own), they were not
 /// on their own, and would else show their last state.
-pub(crate) fn note_refused(defs: &mut [BodyDef], inner: InnerRefusals) {
+pub(crate) fn note_refused(defs: &mut [Body], inner: InnerRefusals) {
     for (def, why) in inner {
         if let Some(g) = defs.iter_mut().find(|d| d.id == def).and_then(|d| d.composition.as_mut()) {
             g.refused = Some(why);

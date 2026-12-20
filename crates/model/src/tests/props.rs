@@ -32,14 +32,14 @@ fn properties_are_typed_kept_by_copies_and_saved() {
         .unwrap();
     let (def, body) = {
         let p = h.document().part(part).unwrap();
-        (p.defs[0].id, p.children[0].id)
+        (p.bodies[0].id, p.children[0].id)
     };
     let price = Value::Money { amount: 12.5, currency: "EUR".into() };
     let targets = [
         (PropTarget::Component(root), EntityKind::Model),
         (PropTarget::Component(part), EntityKind::Part),
         (PropTarget::Occurrence { context: root, occurrence: a }, EntityKind::Occurrence),
-        (PropTarget::BodyDef { part, def }, EntityKind::BodyDef),
+        (PropTarget::Body { part, body: def }, EntityKind::Body),
         (PropTarget::BodyOccurrence { part, occurrence: body }, EntityKind::BodyOccurrence),
         (PropTarget::Material(oak), EntityKind::Material),
         (PropTarget::Guide { component: root, guide }, EntityKind::Guide),

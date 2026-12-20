@@ -2540,7 +2540,7 @@ property:
     part: "Part"
     module: "Module"
     occurrence: "Instance"
-    body_def: "Body"
+    body: "Body"
     body_occurrence: "Body Instance"
     material: "Material"
     guide: "Guide"

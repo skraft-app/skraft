@@ -83,7 +83,7 @@ fn intersections_do_not_group_or_ungroup_together_but_one_does() {
     let g = h.apply(Operation::GroupBodies { target: target.clone(), bodies: vec![a], scope: Scope::All }).unwrap().bodies[0];
     let p = h.document().part(part).unwrap();
     assert_eq!(p.child(g).unwrap().sign, Sign::Intersect);
-    assert_eq!(p.def_of(p.child(g).unwrap()).children()[0].sign, Sign::Positive);
+    assert_eq!(p.body_of(p.child(g).unwrap()).children()[0].sign, Sign::Positive);
     assert!((volume(h.document(), part) - v).abs() < 1e-2);
     h.apply(Operation::UngroupBodies { target: target.clone(), bodies: vec![g], scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
@@ -141,6 +141,6 @@ fn the_intersect_tool_keeps_its_tools_as_an_intersection_of_the_target() {
     h.apply(op).unwrap();
     let p = h.document().part(part).unwrap();
     let limit = p.intersects().next().expect("an intersection");
-    assert_eq!(p.def_of(limit).children().len(), 2);
+    assert_eq!(p.body_of(limit).children().len(), 2);
     assert!((volume(h.document(), part) - 2.0 * 50.0 * 50.0 * 18.0).abs() < 1e-2, "{}", volume(h.document(), part));
 }

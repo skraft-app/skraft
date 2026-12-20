@@ -24,11 +24,11 @@ pub enum Sign {
     Intersect,
 }
 
-/// The shape of bodies of a part (docs/model/bodies.md): `solid`, in its own axes — a body's. A leaf holds its
-/// shape (a free one, or built from its profile); a composition (docs/model/bodies.md#compositions) holds bodies,
-/// `solid` then only their result cached: `(∪ positive children) − (∪ negative children)`.
+/// A body of a part (docs/model/bodies.md), its occurrences placing it: `solid`, in its own axes. A leaf holds its
+/// shape (a free one, or built from its profile); a composition (docs/model/bodies.md#compositions) holds occurrences
+/// of other bodies, `solid` then only their result cached: `(∪ positive children) − (∪ negative children)`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct BodyDef {
+pub struct Body {
     pub id: Id,
     /// Its name (docs/model/bodies.md#body-names), every body of it showing it: given by the user
     /// (`named`), kept when its shape changes (a stretch, a boolean, a new profile) and by its
@@ -52,7 +52,7 @@ pub struct BodyDef {
     pub composition: Option<BodyComposition>,
     /// A free shape flattened from a composition (docs/model/bodies.md#flattening): the names its
     /// faces had, for a node above to find its edges again; held only for the solid whose
-    /// fingerprint is `kept_faces_of` ([`BodyDef::face_map`]).
+    /// fingerprint is `kept_faces_of` ([`Body::face_map`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kept_faces: skraft_kernel::names::FaceMap,
     #[serde(default, skip_serializing_if = "is_zero_u64")]
@@ -66,10 +66,10 @@ pub struct BodyDef {
     pub props: Props,
 }
 
-impl BodyDef {
+impl Body {
     /// A free shape (no profile), local.
     pub fn new(id: Id, solid: Arc<Solid>) -> Self {
-        BodyDef {
+        Body {
             id,
             name: String::new(),
             named: false,
@@ -86,7 +86,7 @@ impl BodyDef {
 
     /// A composition of `children`, `solid` their result, `failed` those whose boolean failed.
     pub fn composition(id: Id, solid: Arc<Solid>, children: Vec<BodyOccurrence>, failed: BTreeSet<Id>) -> Self {
-        BodyDef { composition: Some(BodyComposition::plain(children, failed)), ..BodyDef::new(id, solid) }
+        Body { composition: Some(BodyComposition::plain(children, failed)), ..Body::new(id, solid) }
     }
 
     /// The bodies of a composition, none for a leaf.
@@ -210,7 +210,7 @@ pub struct BodyComposition {
     pub refused: Option<skraft_kernel::names::NodeRefusal>,
     /// Its result's faces' names (relative to it), for a node above it not to compute it again
     /// from its leaves (docs/decisions/0042-body-nodes-operators.md); held only for the solid
-    /// whose fingerprint is `faces_of` ([`BodyDef::face_map`]).
+    /// whose fingerprint is `faces_of` ([`Body::face_map`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub faces: skraft_kernel::names::FaceMap,
     #[serde(default, skip_serializing_if = "is_zero_u64")]
@@ -288,7 +288,7 @@ impl BodyComposition {
     }
 }
 
-/// A solid of a part: an occurrence of the definition `def`, placed by `placement` in the part's
+/// A solid of a part: an occurrence of the body `body`, placed by `placement` in the part's
 /// axes, adding material or taking it away (`sign`; a negative body is a machining, docs/model/data-model.md).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BodyOccurrence {
@@ -297,7 +297,9 @@ pub struct BodyOccurrence {
     /// empty for none; kept by its copies.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub name: String,
-    pub def: Id,
+    /// The body it is an occurrence of.
+    #[serde(rename = "def")]
+    pub body: Id,
     pub sign: Sign,
     pub placement: DAffine3,
     /// Its typed properties (docs/model/properties.md).
@@ -307,7 +309,7 @@ pub struct BodyOccurrence {
 
 impl BodyOccurrence {
     pub fn new(id: Id, def: Id, sign: Sign, placement: DAffine3) -> Self {
-        BodyOccurrence { id, name: String::new(), def, sign, placement, props: Props::default() }
+        BodyOccurrence { id, name: String::new(), body: def, sign, placement, props: Props::default() }
     }
 }
 

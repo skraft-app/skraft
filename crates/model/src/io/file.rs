@@ -455,7 +455,7 @@ impl Document {
         let mut out = FastSet::default();
         for c in self.components.values() {
             if let ComponentKind::Part(p) = &c.kind {
-                for d in p.defs.iter().filter(|d| d.profile.is_none() && d.composition.is_none()) {
+                for d in p.bodies.iter().filter(|d| d.profile.is_none() && d.composition.is_none()) {
                     out.insert(Arc::as_ptr(&d.solid));
                 }
             }
@@ -581,25 +581,25 @@ impl Document {
     /// [`Self::check`]'s part `p` of component `id`, its ids apart from those in `here`: its
     /// definitions and bodies, its compositions, its failures, its materials, its shape.
     fn check_part(&self, id: Id, p: &Part, here: &mut HashSet<Id>) -> Result<()> {
-        for d in &p.defs {
+        for d in &p.bodies {
             if d.id.0 >= self.next_id || !here.insert(d.id) || d.imprint.as_ref().is_some_and(|r| !r.clearance.is_valid()) {
                 return Err(Error::File(FileError::BadBodyId(d.id)));
             }
         }
         // A linked body is a machining (docs/model/bodies.md#links).
         for b in p.descendants() {
-            let linked_off = |d: &crate::BodyDef| d.source == crate::BodySource::Linked && b.sign != crate::Sign::Negative;
-            if b.id.0 >= self.next_id || !here.insert(b.id) || p.def(b.def).is_none_or(linked_off) {
+            let linked_off = |d: &crate::Body| d.source == crate::BodySource::Linked && b.sign != crate::Sign::Negative;
+            if b.id.0 >= self.next_id || !here.insert(b.id) || p.body(b.body).is_none_or(linked_off) {
                 return Err(Error::File(FileError::BadBodyId(b.id)));
             }
         }
         // A composition: its failures among its children, no composition holding itself, at any
         // depth. Without a positive child it is empty, as a part may be (docs/model/bodies.md
         // « Empty parts »).
-        for d in &p.defs {
+        for d in &p.bodies {
             let Some(g) = &d.composition else { continue };
             if g.failed.iter().any(|id| !g.children.iter().any(|b| b.id == *id))
-                || crate::document::used_defs(&p.defs, &g.children).contains(&d.id)
+                || crate::document::used_bodies(&p.bodies, &g.children).contains(&d.id)
             {
                 return Err(Error::File(FileError::BadBodyId(d.id)));
             }
@@ -653,13 +653,13 @@ impl Document {
     fn check_generators(&self) -> Result<()> {
         let mut here = HashSet::new();
         for g in &self.generators {
-            let generated = |d: &crate::BodyDef| d.source == crate::BodySource::Generated;
+            let generated = |d: &crate::Body| d.source == crate::BodySource::Generated;
             let made = |o: &crate::GeneratorOutput| match self.part(o.part) {
-                Ok(p) => p.def(o.def).is_some_and(generated),
-                Err(_) => self.generator(o.part).is_some_and(|x| x.source.def(o.def).is_some_and(generated)),
+                Ok(p) => p.body(o.body).is_some_and(generated),
+                Err(_) => self.generator(o.part).is_some_and(|x| x.source.body(o.body).is_some_and(generated)),
             };
             let source = &g.source;
-            let sound = !source.children.is_empty() && source.descendants().all(|b| source.def(b.def).is_some());
+            let sound = !source.children.is_empty() && source.descendants().all(|b| source.body(b.body).is_some());
             if g.id.0 >= self.next_id
                 || self.components.contains_key(&g.id)
                 || !here.insert(g.id)

@@ -196,7 +196,7 @@ pub(crate) fn weak_share(v: &egui::Visuals) -> f32 {
 /// What the interface calls the body `b` of `p`: its definition's name (docs/model/bodies.md#body-names),
 /// automatic or not.
 pub(super) fn body_label(p: &skraft_model::Part, b: &skraft_model::BodyOccurrence) -> String {
-    p.def_of(b).name.clone()
+    p.body_of(b).name.clone()
 }
 
 impl BodyRow<'_> {
@@ -207,10 +207,10 @@ impl BodyRow<'_> {
     /// Its nature's; a linked body's says where it comes from: « Empreindre »; a generated
     /// one's, its generator's tool (docs/decisions/0078).
     pub(super) fn icon(&self, doc: &Document) -> egui::ImageSource<'static> {
-        let def = self.part.def_of(self.body);
+        let def = self.part.body_of(self.body);
         match def.source {
             skraft_model::BodySource::Linked => icons::IMPRINT,
-            skraft_model::BodySource::Generated => doc.generator_of_def(def.id).map_or(icons::PART, |g| generator_icon(&g.kind)),
+            skraft_model::BodySource::Generated => doc.generator_of_body(def.id).map_or(icons::PART, |g| generator_icon(&g.kind)),
             skraft_model::BodySource::Local => nature_icon(def.nature()),
         }
     }
@@ -1013,8 +1013,8 @@ fn bodies_ordered<'d>(
     bodies: &'d [skraft_model::BodyOccurrence],
     by_name: bool,
 ) -> Vec<&'d skraft_model::BodyOccurrence> {
-    let name = |b: &skraft_model::BodyOccurrence| NameKey::new(if b.name.is_empty() { &p.def_of(b).name } else { &b.name });
-    ordered(bodies, by_name, |b| p.def_of(b).is_composition(), name)
+    let name = |b: &skraft_model::BodyOccurrence| NameKey::new(if b.name.is_empty() { &p.body_of(b).name } else { &b.name });
+    ordered(bodies, by_name, |b| p.body_of(b).is_composition(), name)
 }
 
 /// The rows of the tree under `module`, those of folded modules left out (`hidden_above`:
@@ -1126,12 +1126,12 @@ impl<'d> Filtered<'_, 'd> {
 
     /// Does the body `b` of `p` pass?
     pub(super) fn body(&self, p: &skraft_model::Part, b: &skraft_model::BodyOccurrence) -> bool {
-        self.matcher.name([b.name.as_str(), p.def_of(b).name.as_str()])
+        self.matcher.name([b.name.as_str(), p.body_of(b).name.as_str()])
     }
 
     /// Does one of `bodies`, or a body in their compositions, pass?
     fn holds_body(&self, p: &skraft_model::Part, bodies: &[skraft_model::BodyOccurrence], depth: usize) -> bool {
-        depth <= skraft_model::MAX_DEPTH && bodies.iter().any(|b| self.body(p, b) || self.holds_body(p, p.def_of(b).children(), depth + 1))
+        depth <= skraft_model::MAX_DEPTH && bodies.iter().any(|b| self.body(p, b) || self.holds_body(p, p.body_of(b).children(), depth + 1))
     }
 
     /// Does the definition `c` hold a row that passes?
@@ -1195,7 +1195,7 @@ impl<'d> Filtered<'_, 'd> {
         }
         for b in bodies_ordered(p, bodies, self.by_name) {
             let me = self.body(p, b);
-            let children = p.def_of(b).children();
+            let children = p.body_of(b).children();
             let below = self.holds_body(p, children, group.len() + 1);
             if !me && !below {
                 continue;
@@ -1243,7 +1243,7 @@ fn in_error(doc: &Document, id: Id, memo: &mut FastMap<Id, bool>, depth: usize) 
 /// Does one of `bodies` (of the part `p`, `depth` compositions down) fail, or a body of a composition among
 /// them, at any depth?
 fn holds_failure(p: &skraft_model::Part, bodies: &[skraft_model::BodyOccurrence], depth: usize) -> bool {
-    depth <= skraft_model::MAX_DEPTH && bodies.iter().any(|b| p.is_failed(b.id) || holds_failure(p, p.def_of(b).children(), depth + 1))
+    depth <= skraft_model::MAX_DEPTH && bodies.iter().any(|b| p.is_failed(b.id) || holds_failure(p, p.body_of(b).children(), depth + 1))
 }
 
 /// A body row's parts: its folding state (a composition's, a profiled body's), the compositions it lies in,
@@ -1290,9 +1290,9 @@ fn body_rows<'d>(
             continue;
         }
         // A generated body: its generator, unfolded to its source's tree (docs/decisions/0078).
-        let def = p.def_of(b);
+        let def = p.body_of(b);
         let source =
-            (def.source == skraft_model::BodySource::Generated).then(|| doc.generator_of_def(def.id).map(|g| &*g.source)).flatten();
+            (def.source == skraft_model::BodySource::Generated).then(|| doc.generator_of_body(def.id).map(|g| &*g.source)).flatten();
         let (children, inner) = match source {
             Some(s) => (&s.children[..], s),
             None => (def.children(), p),
@@ -1505,7 +1505,7 @@ fn dragged_over(response: &egui::Response) -> (Option<std::sync::Arc<BodiesDrag>
 /// How a body's row shows, and its name's edit.
 struct BodyLook<'d> {
     path: EntityPath,
-    def: &'d skraft_model::BodyDef,
+    def: &'d skraft_model::Body,
     /// Its bodies shown, there: it can be selected, lit, hovered.
     shown: bool,
     selected: bool,
@@ -1552,7 +1552,7 @@ fn body_look<'d>(ui: &egui::Ui, editor: &Editor, row: &NavigatorRow<'d>, b: &Bod
     let failed = b.part.is_failed(b.body.id);
     // A composition failed (empty, or its boolean failing): ⚠ as a part in error, an error to correct
     // (docs/model/bodies.md#empty-parts); one holding a body failed, at any depth: ⚠ too, its name as it is.
-    let def = b.part.def_of(b.body);
+    let def = b.part.body_of(b.body);
     let inner = def.is_composition() && !failed && holds_failure(b.part, def.children(), 0);
     let link_lost = editor.link_status().broken.contains(&(row.occurrence.component, b.body.id));
     let warned = (failed && def.is_composition()) || inner || link_lost;
@@ -1764,7 +1764,7 @@ fn body_row(
         (Some(true), Some(Some(name))) => {
             actions.push(Action::Apply(Operation::RenameBodyOccurrence { part, occurrence: b.body.id, name }))
         }
-        (_, Some(Some(name))) => actions.push(Action::Apply(Operation::RenameBodyDef { part, def: b.body.def, name })),
+        (_, Some(Some(name))) => actions.push(Action::Apply(Operation::RenameBody { part, body: b.body.body, name })),
         _ => {}
     }
     if toggled {

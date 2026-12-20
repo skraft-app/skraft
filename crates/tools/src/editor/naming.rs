@@ -17,9 +17,9 @@ use super::{Editor, Notice, NoticeAction, NoticeKind};
 pub enum NameTarget {
     /// A part or a module (`RenameComponent`); its name unique in the document.
     Component(Id),
-    /// A body definition of the part `part` (`RenameBodyDef`), every body of it showing the
+    /// A body of the part `part` (`RenameBody`), every occurrence of it showing the
     /// name; names need not be unique (docs/model/bodies.md#body-names).
-    BodyDef { part: Id, def: Id },
+    Body { part: Id, body: Id },
 }
 
 /// Something to name, for the app's dialog.
@@ -73,8 +73,8 @@ fn named(doc: &Document, target: NameTarget) -> Option<(String, Nature)> {
             let nature = if doc.module(id).is_ok() { Nature::Module } else { Nature::Part };
             Some((c.name.clone(), nature))
         }
-        NameTarget::BodyDef { part, def } => {
-            let d = doc.part(part).ok()?.def(def)?;
+        NameTarget::Body { part, body: def } => {
+            let d = doc.part(part).ok()?.body(def)?;
             Some((d.name.clone(), if d.is_composition() { Nature::Composition } else { Nature::Body }))
         }
     }
@@ -86,7 +86,7 @@ fn named(doc: &Document, target: NameTarget) -> Option<(String, Nature)> {
 pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, outcome: &Outcome) -> Vec<NameTarget> {
     let component_of =
         |doc: &Document, context: Id, occurrence: Id| doc.module(context).ok().and_then(|a| a.occurrence(occurrence)).map(|o| o.component);
-    let def_of = |doc: &Document, part: Id, body: Id| doc.part(part).ok().and_then(|p| p.descendant(body)).map(|b| b.def);
+    let def_of = |doc: &Document, part: Id, body: Id| doc.part(part).ok().and_then(|p| p.descendant(body)).map(|b| b.body);
     match op {
         // « Grouper » under « Pièces »: in the parts' parent module.
         Operation::At { parent, op, .. } if matches!(**op, Operation::Group { .. }) => {
@@ -113,7 +113,13 @@ pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, 
         }
         Operation::GroupBodies { target, .. } => {
             let Ok((part, _, _)) = after.resolve_part(target) else { return Vec::new() };
-            outcome.bodies.first().and_then(|b| def_of(after, part, *b)).map(|def| NameTarget::BodyDef { part, def }).into_iter().collect()
+            outcome
+                .bodies
+                .first()
+                .and_then(|b| def_of(after, part, *b))
+                .map(|def| NameTarget::Body { part, body: def })
+                .into_iter()
+                .collect()
         }
         Operation::MakeUnique { context, occurrence } => {
             let now = component_of(after, *context, *occurrence);
@@ -125,7 +131,7 @@ pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, 
                 .iter()
                 .filter_map(|b| {
                     let now = def_of(after, part, *b)?;
-                    (Some(now) != def_of(before, part, *b)).then_some(NameTarget::BodyDef { part, def: now })
+                    (Some(now) != def_of(before, part, *b)).then_some(NameTarget::Body { part, body: now })
                 })
                 .collect()
         }
@@ -247,7 +253,7 @@ impl Editor {
     pub fn name_refusal(&self, naming: &Naming, name: &str) -> Option<String> {
         let why = match naming.target {
             NameTarget::Component(id) => self.document().component_name_refusal(id, name),
-            NameTarget::BodyDef { .. } => name.trim().is_empty().then_some(Refusal::NameEmpty),
+            NameTarget::Body { .. } => name.trim().is_empty().then_some(Refusal::NameEmpty),
         };
         why.map(|r| r.to_string())
     }
@@ -266,7 +272,7 @@ impl Editor {
         }
         let op = match naming.target {
             NameTarget::Component(component) => Operation::RenameComponent { component, name },
-            NameTarget::BodyDef { part, def } => Operation::RenameBodyDef { part, def, name },
+            NameTarget::Body { part, body: def } => Operation::RenameBody { part, body: def, name },
         };
         let joins = naming.revision == Some(self.history.revision()) && self.pending.is_none();
         if joins && let Ok(Prepared::Done(applied)) = self.document().prepare(&op) {

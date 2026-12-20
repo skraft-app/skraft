@@ -151,7 +151,7 @@ pub enum Operation {
     /// Names the body definition `def` of the part `part` (docs/model/bodies.md#body-names): every body
     /// of it, copies included, shows the name; empty to clear (named automatically again,
     /// by its nature: « Extrusion#2 »). Names given need not be unique. No scope: the shape is left alone.
-    RenameBodyDef { part: Id, def: Id, name: String },
+    RenameBody { part: Id, body: Id, name: String },
     /// Names the body `body` of the part `part` (its own, or a composition's) by itself, as an
     /// occurrence (« Haut <Trou#1> », docs/model/bodies.md#body-names); trimmed, empty to clear.
     RenameBodyOccurrence { part: Id, occurrence: Id, name: String },
@@ -717,7 +717,7 @@ impl Operation {
             Operation::Delete { .. } => t!("operation.delete"),
             Operation::RenameOccurrence { .. }
             | Operation::RenameComponent { .. }
-            | Operation::RenameBodyDef { .. }
+            | Operation::RenameBody { .. }
             | Operation::RenameBodyOccurrence { .. } => {
                 t!("operation.rename")
             }

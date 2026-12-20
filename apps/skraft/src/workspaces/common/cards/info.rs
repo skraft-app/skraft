@@ -478,7 +478,7 @@ fn profile_info(ui: &mut egui::Ui, p: &skraft_model::Part, k: usize) {
 fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Part, k: usize, actions: &mut Vec<Action>) {
     let units = &editor.document().settings().units;
     let b = &p.children[k];
-    let def = p.def_of(b);
+    let def = p.body_of(b);
     let field = info_field_width(ui);
     info_grid(ui).show(ui, |ui| {
         ui.label(t!("panel.entity_info.type"));
@@ -503,7 +503,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
         } else {
             field_label(ui, t!("panel.entity_info.name"));
             if let Some(name) = name_field(ui, (def.id, 2), &body_label(p, b), field, true) {
-                actions.push(Action::Apply(Operation::RenameBodyDef { part, def: def.id, name }));
+                actions.push(Action::Apply(Operation::RenameBody { part, body: def.id, name }));
             }
         }
         ui.end_row();
@@ -559,7 +559,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
             cut_label(ui, units.size3(hi - lo), field);
             ui.end_row();
         }
-        let copies = p.copies_of(b.def);
+        let copies = p.copies_of(b.body);
         if copies > 1 {
             ui.label(t!("panel.entity_info.copies"));
             ui.label(copies.to_string());
@@ -573,7 +573,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
     }
     // Its definition's (every copy's), then its own (docs/model/properties.md).
     let doc = editor.document();
-    props::section(ui, doc, &PropTarget::BodyDef { part, def: def.id }, t!("panel.properties.title"), actions);
+    props::section(ui, doc, &PropTarget::Body { part, body: def.id }, t!("panel.properties.title"), actions);
     props::section(ui, doc, &PropTarget::BodyOccurrence { part, occurrence: b.id }, t!("panel.properties.occurrence_title"), actions);
 }
 
@@ -583,7 +583,7 @@ fn node_settings(
     ui: &mut egui::Ui,
     editor: &Editor,
     b: &skraft_model::BodyOccurrence,
-    def: &skraft_model::BodyDef,
+    def: &skraft_model::Body,
     field: f32,
     actions: &mut Vec<Action>,
 ) {

@@ -33,7 +33,7 @@ mod tests;
 pub use clipboard::BodyFragment;
 pub use dimensions::{Anchor, DIM_TEXT_MM, DIM_TEXT_RANGE, DimArrows, DimKind, DimPlace, Dimension, Entity, Found, Orient, part_names};
 pub use document::{
-    Allowance2, Allowance3, AtStd, Behavior, BlendMode, BodyComposition, BodyDef, BodyOccurrence, BodySource, Catalog, Component,
+    Allowance2, Allowance3, AtStd, Behavior, BlendMode, Body, BodyComposition, BodyOccurrence, BodySource, Catalog, Component,
     ComponentKind, CoveringSpec, Density, Document, EntityPath, Family, FinishSpec, Fit, Guide, GuidePath, GuideShape, Id, Listed,
     MAX_DEPTH, MassUnit, Material, MaterialKind, MaterialSpec, Module, Nature, Occurrence, Part, Per, PlacedGuide, PlacedPart, Price,
     Rated, Rates, RawCache, RawCell, Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec, name_base,
@@ -70,7 +70,7 @@ use skraft_i18n::t;
 pub use skraft_kernel as kernel;
 pub use skraft_kernel::Primitive;
 pub use skraft_kernel::topo::ChamferSize;
-pub use stretch::{BodyStretch, DefChange, ProfileRebuild};
+pub use stretch::{BodyChange, BodyStretch, ProfileRebuild};
 pub use stretch::{StretchPlan, StretchedPart};
 pub use weld::{WELD, Weld};
 

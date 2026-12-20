@@ -46,7 +46,7 @@ fn a_round_wraps_its_bodies_and_follows_them() {
     let node = h.apply(op).unwrap().bodies[0];
     let p = h.document().part(part).unwrap();
     assert_eq!(p.children.len(), 1, "the node in its bodies' place");
-    let def = p.def_of(p.child(node).unwrap());
+    let def = p.body_of(p.child(node).unwrap());
     assert_eq!(def.nature(), Nature::Round);
     let op = def.op().unwrap();
     assert_eq!((op.edges().len(), op.edges()[0].near.len()), (1, 0));
@@ -62,7 +62,7 @@ fn a_round_wraps_its_bodies_and_follows_them() {
     };
     h.apply(moved).unwrap();
     let p = h.document().part(part).unwrap();
-    assert_eq!(p.def_of(p.child(node).unwrap()).composition.as_ref().unwrap().refused, None);
+    assert_eq!(p.body_of(p.child(node).unwrap()).composition.as_ref().unwrap().refused, None);
     assert!((volume(h.document(), part) - (sharp - round_off(3.0, 200.0))).abs() < 1e-2);
 
     // Its size changed, then one too large: refused, the document as it was.
@@ -115,7 +115,7 @@ fn a_rounded_machining_is_a_negative_node() {
     let node = h.apply(op).unwrap().bodies[0];
     let p = h.document().part(part).unwrap();
     assert_eq!(p.child(node).unwrap().sign, Sign::Negative);
-    assert_eq!(p.def_of(p.child(node).unwrap()).nature(), Nature::Chamfer);
+    assert_eq!(p.body_of(p.child(node).unwrap()).nature(), Nature::Chamfer);
     // The chamfered end lies outside the board: the part is as it was.
     assert!((volume(h.document(), part) - sharp).abs() < 1e-3);
 }
@@ -145,7 +145,7 @@ fn a_node_over_a_composition_takes_its_cache_and_face_map() {
         h.apply(Operation::GroupBodies { target: target.clone(), bodies: vec![board, drill], scope: Scope::All }).unwrap().bodies[0];
     // The composition computed with its face map.
     let p = h.document().part(part).unwrap();
-    assert!(p.def_of(p.child(group).unwrap()).face_map().is_some(), "the group's face map");
+    assert!(p.body_of(p.child(group).unwrap()).face_map().is_some(), "the group's face map");
     let node = Operation::Blend {
         target: target.clone(),
         bodies: vec![group],
@@ -168,7 +168,7 @@ fn a_node_over_a_composition_takes_its_cache_and_face_map() {
     h.apply(set).unwrap();
     let p = h.document().part(part).unwrap();
     assert_eq!(p.refusal_of(node), None);
-    assert!(p.def_of(p.child(node).unwrap()).face_map().is_some(), "the node's own face map");
+    assert!(p.body_of(p.child(node).unwrap()).face_map().is_some(), "the node's own face map");
 }
 
 #[test]
@@ -196,10 +196,10 @@ fn a_node_made_unique_keeps_its_names() {
     h.apply(Operation::MakeBodiesUnique { target: target.clone(), bodies: vec![copy], scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
     let (a, b) = (p.child(node).unwrap(), p.child(copy).unwrap());
-    assert_ne!(a.def, b.def, "a definition of its own");
-    let child = p.def_of(b).children()[0].id;
-    assert!(p.def_of(b).op().unwrap().edges()[0].name.faces.iter().all(|f| f.path[0] != p.def_of(a).children()[0].id.0), "renamed");
-    assert!(p.def_of(b).op().unwrap().edges()[0].name.faces.iter().any(|f| f.path[0] == child.0));
+    assert_ne!(a.body, b.body, "a definition of its own");
+    let child = p.body_of(b).children()[0].id;
+    assert!(p.body_of(b).op().unwrap().edges()[0].name.faces.iter().all(|f| f.path[0] != p.body_of(a).children()[0].id.0), "renamed");
+    assert!(p.body_of(b).op().unwrap().edges()[0].name.faces.iter().any(|f| f.path[0] == child.0));
     // Changed, it finds its edge again by its renamed names.
     let set =
         Operation::SetBlend { target: target.clone(), body: copy, blend: Blend::Round, size: 4.0, picks: Vec::new(), scope: Scope::All };
@@ -236,7 +236,7 @@ fn dissolving_a_node_undoes_its_copies_at_every_level() {
     let out = h.apply(Operation::DissolveNode { target: target.clone(), body: node, scope: Scope::All }).unwrap();
     assert_eq!(out.created.len(), 2, "the children brought up at the node's level");
     let p = h.document().part(part).unwrap();
-    assert!(p.defs.iter().all(|d| d.op().is_none()), "no copy of the node left");
+    assert!(p.bodies.iter().all(|d| d.op().is_none()), "no copy of the node left");
     let mut ids: Vec<Id> = p.descendants().map(|b| b.id).collect();
     let n = ids.len();
     ids.sort_by_key(|i| i.0);
@@ -268,7 +268,7 @@ fn grouping_or_ungrouping_inside_a_node_keeps_its_edges() {
     let g = h.apply(Operation::GroupBodies { target: inside.clone(), bodies: vec![board, drill], scope: Scope::All }).unwrap().bodies[0];
     let p = h.document().part(part).unwrap();
     assert_eq!(p.refusal_of(node), None);
-    let names = &p.def_of(p.child(node).unwrap()).op().unwrap().edges()[0].name;
+    let names = &p.body_of(p.child(node).unwrap()).op().unwrap().edges()[0].name;
     assert!(names.faces.iter().all(|f| f.path == [g.0, board.0]), "{names:?}");
     assert!((volume(h.document(), part) - rounded).abs() < 1e-2);
     // Ungrouped: back to its children.
@@ -296,7 +296,7 @@ fn grouping_inside_an_inner_node_keeps_the_outer_nodes_edges() {
     let r2 = h.apply(r2).unwrap().bodies[0];
     let p = h.document().part(part).unwrap();
     let made = |f: &kernel::names::FaceTag| matches!(f.face, kernel::names::FaceName::Made(_));
-    assert!(p.def_of(p.child(r2).unwrap()).op().unwrap().edges()[0].name.faces.iter().any(made), "r2 on r1's face");
+    assert!(p.body_of(p.child(r2).unwrap()).op().unwrap().edges()[0].name.faces.iter().any(made), "r2 on r1's face");
     let before = volume(h.document(), part);
     let inside = target.clone().in_composition(vec![r2, r1]);
     h.apply(Operation::GroupBodies { target: inside, bodies: vec![board, drill], scope: Scope::All }).unwrap();
@@ -324,8 +324,8 @@ fn a_composition_made_unique_inside_a_node_keeps_its_edges() {
     h.apply(copy).unwrap();
     h.apply(Operation::MakeBodiesUnique { target: inside, bodies: vec![g], scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
-    let def = p.def_of(p.child(node).unwrap());
-    let own = def.children().iter().find(|c| c.id == g).map(|c| p.def(c.def).unwrap().children()[0].id).unwrap();
+    let def = p.body_of(p.child(node).unwrap());
+    let own = def.children().iter().find(|c| c.id == g).map(|c| p.body(c.body).unwrap().children()[0].id).unwrap();
     assert_ne!(own, board, "renamed");
     assert_eq!(p.refusal_of(node), None);
     assert!(def.op().unwrap().edges()[0].name.faces.iter().all(|f| f.path == [g.0, own.0]), "{:?}", def.op());
@@ -358,8 +358,8 @@ fn a_node_inside_computed_with_its_parent_shows_its_refusal() {
     // rounds would cross), not computed again: r2 computes it from its leaves.
     let mut doc = h.document().clone();
     let p = doc.part_mut(part).unwrap();
-    let def = p.descendant(r1).unwrap().def;
-    let g = p.defs.iter_mut().find(|d| d.id == def).unwrap().composition.as_mut().unwrap();
+    let def = p.descendant(r1).unwrap().body;
+    let g = p.bodies.iter_mut().find(|d| d.id == def).unwrap().composition.as_mut().unwrap();
     g.faces.clear();
     g.op.as_mut().unwrap().blend_mut().unwrap().size = 30.0;
     let mut h = History::new(doc);
@@ -520,8 +520,8 @@ fn bench_a_node_from_its_childrens_result_or_its_leaves() {
     let forget = |doc: &Document| {
         let mut doc = doc.clone();
         let p = doc.part_mut(part).unwrap();
-        let def = p.child(node).unwrap().def;
-        p.defs.iter_mut().find(|d| d.id == def).unwrap().composition.as_mut().unwrap().raw = RawCell::default();
+        let def = p.child(node).unwrap().body;
+        p.bodies.iter_mut().find(|d| d.id == def).unwrap().composition.as_mut().unwrap().raw = RawCell::default();
         doc
     };
     for (label, size) in [("its size", 4.0), ("its size again", 5.0)] {
@@ -568,8 +568,8 @@ fn a_node_s_operation_is_written_by_its_kind_and_read_back() {
     );
     let back = Document::from_json(&text).unwrap();
     let (a, b) = (h.document().part(part).unwrap(), back.part(part).unwrap());
-    assert_eq!(a.def_of(a.child(node).unwrap()).op(), b.def_of(b.child(node).unwrap()).op());
-    assert_eq!(b.def_of(b.child(node).unwrap()).nature(), Nature::Round);
+    assert_eq!(a.body_of(a.child(node).unwrap()).op(), b.body_of(b.child(node).unwrap()).op());
+    assert_eq!(b.body_of(b.child(node).unwrap()).nature(), Nature::Round);
 }
 
 /// A taper node written as `taper`, and a file of revision 4, which named it `draft`, read
@@ -589,7 +589,7 @@ fn a_taper_node_is_written_as_such_and_an_older_draft_read_as_one() {
     let back = Document::from_json(&file.to_string()).unwrap();
     assert_eq!(back.to_json().unwrap(), json);
     let b = back.part(part).unwrap();
-    assert_eq!(b.def_of(b.child(node).unwrap()).nature(), Nature::Taper);
+    assert_eq!(b.body_of(b.child(node).unwrap()).nature(), Nature::Taper);
 }
 
 #[test]
@@ -602,7 +602,7 @@ fn a_composition_flattened_under_a_node_keeps_its_edges() {
     let g = h.apply(Operation::GroupBodies { target: inside.clone(), bodies: vec![board, drill], scope: Scope::All }).unwrap().bodies[0];
     h.apply(Operation::FlattenBodies { target: inside, bodies: vec![g], scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
-    let leaf = p.def_of(p.def_of(p.child(node).unwrap()).children().iter().find(|b| b.id == g).unwrap());
+    let leaf = p.body_of(p.body_of(p.child(node).unwrap()).children().iter().find(|b| b.id == g).unwrap());
     assert!(!leaf.is_composition() && leaf.face_map().is_some());
     assert_eq!(p.refusal_of(node), None);
     assert!(p.descendant(board).is_none(), "its children gone");
@@ -635,9 +635,9 @@ fn a_node_flattened_is_its_result_and_only_the_copy_given() {
     assert!((both - 2.0 * shape).abs() < 1e-2, "{both}");
     h.apply(Operation::FlattenBodies { target: target.clone(), bodies: vec![node], scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
-    assert_eq!(p.def_of(p.child(node).unwrap()).nature(), Nature::Solid);
-    assert_eq!(p.def_of(p.child(other).unwrap()).nature(), Nature::Round, "the other copy keeps its tree");
-    assert_ne!(p.child(node).unwrap().def, p.child(other).unwrap().def);
+    assert_eq!(p.body_of(p.child(node).unwrap()).nature(), Nature::Solid);
+    assert_eq!(p.body_of(p.child(other).unwrap()).nature(), Nature::Round, "the other copy keeps its tree");
+    assert_ne!(p.child(node).unwrap().body, p.child(other).unwrap().body);
     assert!((volume(h.document(), part) - both).abs() < 1e-6);
 }
 
@@ -789,7 +789,7 @@ fn a_node_pasted_into_another_document_keeps_its_names() {
     let at = EntityPath::root(pasted);
     let (part, p, _) = other.document().resolve_part(&at).unwrap();
     let node = p.children[0].id;
-    let def = p.def_of(&p.children[0]);
+    let def = p.body_of(&p.children[0]);
     let children: Vec<u64> = def.children().iter().map(|c| c.id.0).collect();
     assert!(def.op().unwrap().edges()[0].name.faces.iter().all(|f| children.contains(&f.path[0])), "its names follow its children");
     let set = Operation::SetBlend { target: at, body: node, blend: Blend::Round, size: 4.0, picks: Vec::new(), scope: Scope::All };

@@ -12,8 +12,8 @@ use glam::DAffine3;
 use serde::{Deserialize, Serialize};
 
 use crate::document::{
-    BodyDef, BodyOccurrence, Component, ComponentKind, Document, EntityPath, Guide, GuidePath, Id, Module, Sign, identity, is_identity,
-    used_defs,
+    Body, BodyOccurrence, Component, ComponentKind, Document, EntityPath, Guide, GuidePath, Id, Module, Sign, identity, is_identity,
+    used_bodies,
 };
 use crate::props::{EntityKind, PropDef, Props};
 use crate::{Error, Result};
@@ -22,8 +22,10 @@ use crate::{Error, Result};
 /// the bodies (pasted into the same part, its bodies are copies of them).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BodyFragment {
-    pub defs: Vec<BodyDef>,
-    pub bodies: Vec<BodyOccurrence>,
+    #[serde(rename = "defs")]
+    pub bodies: Vec<Body>,
+    #[serde(rename = "bodies")]
+    pub children: Vec<BodyOccurrence>,
     /// Their ids those of the guides copied (fresh ones drawn when pasted).
     pub guides: Vec<Guide>,
     /// The world transformation of the part copied from: pasted out of a part, the new part
@@ -37,32 +39,32 @@ pub struct BodyFragment {
 
 impl Default for BodyFragment {
     fn default() -> Self {
-        BodyFragment { defs: Vec::new(), bodies: Vec::new(), guides: Vec::new(), world: DAffine3::IDENTITY, prop_defs: BTreeMap::new() }
+        BodyFragment { bodies: Vec::new(), children: Vec::new(), guides: Vec::new(), world: DAffine3::IDENTITY, prop_defs: BTreeMap::new() }
     }
 }
 
 impl BodyFragment {
     pub fn is_empty(&self) -> bool {
-        self.bodies.is_empty() && self.guides.is_empty()
+        self.children.is_empty() && self.guides.is_empty()
     }
 
     /// Every properties it holds, with the kind of their entity.
     pub(crate) fn each_props(&self) -> impl Iterator<Item = (EntityKind, &Props)> {
-        let defs = self.defs.iter().map(|d| (EntityKind::BodyDef, &d.props));
-        let children = self.defs.iter().flat_map(|d| d.children()).chain(&self.bodies).map(|b| (EntityKind::BodyOccurrence, &b.props));
+        let defs = self.bodies.iter().map(|d| (EntityKind::Body, &d.props));
+        let children = self.bodies.iter().flat_map(|d| d.children()).chain(&self.children).map(|b| (EntityKind::BodyOccurrence, &b.props));
         defs.chain(children).chain(self.guides.iter().map(|g| (EntityKind::Guide, &g.props)))
     }
 
     /// The same, the keys of `renamed` (old → new) renamed.
     pub(crate) fn with_props_renamed(&self, renamed: &BTreeMap<String, String>) -> BodyFragment {
         let mut out = self.clone();
-        for d in &mut out.defs {
+        for d in &mut out.bodies {
             d.props = d.props.renamed(renamed);
             if let Some(g) = &mut d.composition {
                 g.children.iter_mut().for_each(|b| b.props = b.props.renamed(renamed));
             }
         }
-        out.bodies.iter_mut().for_each(|b| b.props = b.props.renamed(renamed));
+        out.children.iter_mut().for_each(|b| b.props = b.props.renamed(renamed));
         out.guides.iter_mut().for_each(|g| g.props = g.props.renamed(renamed));
         out.prop_defs = self.prop_defs.iter().map(|(k, d)| (renamed.get(k).unwrap_or(k).clone(), d.clone())).collect();
         out
@@ -182,13 +184,13 @@ impl Document {
         let (guides, bodies) = self.split_guides(part, ids)?;
         let bodies: Vec<BodyOccurrence> =
             bodies.iter().map(|id| p.child(*id).cloned().ok_or(Error::NotFound(*id))).collect::<Result<_>>()?;
-        let used = used_defs(&p.defs, &bodies);
-        let defs = p.defs.iter().filter(|d| used.contains(&d.id)).cloned().collect();
+        let used = used_bodies(&p.bodies, &bodies);
+        let defs = p.bodies.iter().filter(|d| used.contains(&d.id)).cloned().collect();
         // The part's guides, in the axes of what is open (a composition's, docs/model/bodies.md#compositions).
         let into = self.resolve_part(target)?.2.inverse() * world;
         let into = into.inverse();
         let guides = self.component(part)?.guides.iter().filter(|g| guides.contains(&g.id)).map(|g| g.moved(g.id, &into)).collect();
-        Ok(BodyFragment { defs, bodies, guides, world, prop_defs: self.prop_defs.clone() })
+        Ok(BodyFragment { bodies: defs, children: bodies, guides, world, prop_defs: self.prop_defs.clone() })
     }
 
     /// This document — an entities' fragment ([`Document::entities_fragment`]) — as the bodies
@@ -214,35 +216,35 @@ impl Document {
                     }
                 }
                 ComponentKind::Part(p) => {
-                    let used = used_defs(&p.defs, &p.children);
-                    for d in p.defs.iter().filter(|d| used.contains(&d.id)) {
-                        if !out.defs.iter().any(|o| o.id == d.id) {
-                            out.defs.push(d.clone());
+                    let used = used_bodies(&p.bodies, &p.children);
+                    for d in p.bodies.iter().filter(|d| used.contains(&d.id)) {
+                        if !out.bodies.iter().any(|o| o.id == d.id) {
+                            out.bodies.push(d.clone());
                         }
                     }
                     let (def, placement) = match p.is_one_body() {
-                        true => (p.children[0].def, t * p.children[0].placement),
+                        true => (p.children[0].body, t * p.children[0].placement),
                         false => {
-                            if !out.defs.iter().any(|d| d.id == id) {
-                                let mut g = BodyDef::composition(id, p.shape().clone(), p.children.clone(), p.failed.clone());
+                            if !out.bodies.iter().any(|d| d.id == id) {
+                                let mut g = Body::composition(id, p.shape().clone(), p.children.clone(), p.failed.clone());
                                 g.composition = g.composition.take().map(|x| x.with_faces(p.shape(), p.face_names()));
-                                out.defs.push(g);
+                                out.bodies.push(g);
                             }
                             (id, t)
                         }
                     };
-                    if let Some(d) = out.defs.iter_mut().find(|d| d.id == def)
+                    if let Some(d) = out.bodies.iter_mut().find(|d| d.id == def)
                         && !d.named
                         && named.is_some()
                     {
                         d.set_name(named);
                     }
-                    let mut body = BodyOccurrence::new(Id(out.bodies.len() as u64), def, Sign::Positive, placement);
+                    let mut body = BodyOccurrence::new(Id(out.children.len() as u64), def, Sign::Positive, placement);
                     body.name = match (occurrence, p.is_one_body()) {
                         ("", true) => p.children[0].name.clone(),
                         (name, _) => name.to_owned(),
                     };
-                    out.bodies.push(body);
+                    out.children.push(body);
                 }
             }
         }
