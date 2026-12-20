@@ -82,8 +82,8 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
     let in_selection = editor.menu_in_selection(target);
     // What a click would do first, when the object is not in the selection.
     let mut select = (!in_selection).then(|| match target {
-        MenuTarget::Occurrence(p) => Action::SelectPath(p.clone(), false),
-        MenuTarget::Body(p, b) => Action::SelectBody(p.clone(), *b, false),
+        MenuTarget::ComponentOccurrence(p) => Action::SelectPath(p.clone(), false),
+        MenuTarget::BodyOccurrence(p, b) => Action::SelectBody(p.clone(), *b, false),
     });
     let (chosen, drawn, parted) = (Cell::new(false), Cell::new(0), Cell::new(0));
     let entry = |ui: &mut egui::Ui, name: &str, label: String| {
@@ -143,7 +143,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
     // (« Modifier le tranchage », « Éditer la source »), wherever it lies — the only way to a
     // generator whose part made is empty (docs/model/generators.md#in-the-editor).
     match target {
-        MenuTarget::Occurrence(path) => {
+        MenuTarget::ComponentOccurrence(path) => {
             if let Some(g) = editor.generator_at(path) {
                 separator(ui);
                 if entry(ui, "edit_generator", skraft_tools::generator_edit_label(&g.kind)) {
@@ -158,7 +158,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 }
             }
         }
-        MenuTarget::Body(path, body) => {
+        MenuTarget::BodyOccurrence(path, body) => {
             if let Some(menu) = editor.node_menu_at(path, *body) {
                 separator(ui);
                 if entry(ui, "edit_node", menu.edit.clone()) {
@@ -173,7 +173,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
 
     // Out of its module or composition, and the links' (docs/model/bodies.md#links).
     match target {
-        MenuTarget::Occurrence(_) => {
+        MenuTarget::ComponentOccurrence(_) => {
             // A part a generator made (docs/decisions/0078-generators-parts-made-from-a-source.md):
             // « Détacher », for it and the parts made selected with it.
             if facts.generated {
@@ -206,7 +206,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 }
             }
         }
-        MenuTarget::Body(path, body) => {
+        MenuTarget::BodyOccurrence(path, body) => {
             separator(ui);
             let with = facts.bodies.clone();
             // A generated body never leaves its part (docs/model/generators.md#the-parts-made).
@@ -231,7 +231,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
     }
     if facts.flattens && entry(ui, "flatten", t!("common.flatten")) {
         let op = match target {
-            MenuTarget::Occurrence(path) => {
+            MenuTarget::ComponentOccurrence(path) => {
                 let targets: Vec<EntityPath> = match in_selection {
                     true => occurrences.iter().filter(|q| doc.resolve_part(q).is_ok_and(|(_, p, _)| p.has_tree())).cloned().collect(),
                     false => vec![path.clone()],
@@ -239,7 +239,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 let scope = scope_in(editor, path);
                 Operation::Batch(targets.into_iter().map(|target| Operation::FlattenPart { target, scope }).collect())
             }
-            MenuTarget::Body(path, _) => {
+            MenuTarget::BodyOccurrence(path, _) => {
                 Operation::FlattenBodies { target: path.clone(), occurrences: facts.bodies.clone(), scope: scope_in(editor, path) }
             }
         };
@@ -283,7 +283,7 @@ impl Facts {
     fn of(editor: &Editor, target: &MenuTarget) -> Option<Facts> {
         let doc = editor.document();
         match target {
-            MenuTarget::Occurrence(path) => {
+            MenuTarget::ComponentOccurrence(path) => {
                 let o = doc.resolve(path).ok()?;
                 let here = doc.context_of(&path.occurrences).unwrap_or(doc.root());
                 let off = editor.link_status().is_off(here, o.id).then_some(skraft_model::LinkSource { module: here, occurrence: o.id });
@@ -299,7 +299,7 @@ impl Facts {
                     generated: doc.generator_of(o.component).is_some(),
                 })
             }
-            MenuTarget::Body(path, body) => {
+            MenuTarget::BodyOccurrence(path, body) => {
                 let (part, p, _) = doc.resolve_container(path).ok()?;
                 let b = p.child(*body)?;
                 let def = p.body_of(b);

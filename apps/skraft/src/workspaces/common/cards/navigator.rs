@@ -507,7 +507,7 @@ fn occurrence_look(ui: &egui::Ui, cx: TreeCx<'_>, row: &NavigatorRow<'_>, errors
     let rename = ui.make_persistent_id(("navigator_rename", &row.path, o.id));
     let rename_occurrence = rename.with("occurrence");
     // « Renommer » chosen in an object's menu (docs/tools/interaction.md#object-menu).
-    if let Some(own) = RenameRequest::take(ui.ctx(), &MenuTarget::Occurrence(EntityPath::new(row.path.clone(), o.id))) {
+    if let Some(own) = RenameRequest::take(ui.ctx(), &MenuTarget::ComponentOccurrence(EntityPath::new(row.path.clone(), o.id))) {
         let key = if own { rename_occurrence } else { rename };
         ui.data_mut(|d| d.insert_temp(egui::Id::unique(RENAMING), key));
     }
@@ -732,7 +732,7 @@ fn occurrence_row(
         }
         _ => {}
     }
-    let target = MenuTarget::Occurrence(path.clone());
+    let target = MenuTarget::ComponentOccurrence(path.clone());
     egui::Popup::context_menu(&response)
         .style(crate::kit::style::menu)
         .show(|ui| object_menu::entries(ui, editor, &target, Place::Navigator, actions));
@@ -1566,7 +1566,7 @@ fn body_look<'d>(ui: &egui::Ui, editor: &Editor, row: &NavigatorRow<'d>, b: &Bod
     let rename = ui.make_persistent_id(("navigator_rename", &row.path, row.occurrence.id, &b.group, b.body.id));
     let rename_own = rename.with("own");
     // « Renommer » chosen in an object's menu (docs/tools/interaction.md#object-menu).
-    if let Some(own) = RenameRequest::take(ui.ctx(), &MenuTarget::Body(path.clone(), b.body.id)) {
+    if let Some(own) = RenameRequest::take(ui.ctx(), &MenuTarget::BodyOccurrence(path.clone(), b.body.id)) {
         let key = if own { rename_own } else { rename };
         ui.data_mut(|d| d.insert_temp(egui::Id::unique(RENAMING), key));
     }
@@ -1755,7 +1755,7 @@ fn body_row(
         (split, _) => split.is_some(),
     };
     let key = if on_own || look.linked { rename_own } else { rename };
-    let target = MenuTarget::Body(look.path.clone(), b.body.id);
+    let target = MenuTarget::BodyOccurrence(look.path.clone(), b.body.id);
     egui::Popup::context_menu(&response)
         .style(crate::kit::style::menu)
         .show(|ui| object_menu::entries(ui, editor, &target, Place::Navigator, actions));

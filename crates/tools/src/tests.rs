@@ -10503,7 +10503,7 @@ fn object_menu_names_what_a_click_would_take() {
     // Opening it changes nothing; its object alone, not in the selection.
     assert!(e.open_object_menu(on_a));
     let target = e.object_menu().expect("its menu").target.clone();
-    assert_eq!(target, MenuTarget::Occurrence(EntityPath::root(a)));
+    assert_eq!(target, MenuTarget::ComponentOccurrence(EntityPath::root(a)));
     assert!(e.selection().is_empty());
     assert!(!e.menu_in_selection(&target));
     assert_eq!(e.menu_occurrences(&target), [EntityPath::root(a)]);
