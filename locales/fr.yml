@@ -2590,6 +2590,8 @@ operation:
   # Generators (decision 0078).
   slice: "Trancher"
   detach: "Détacher"
+  # The content of parts made turned with their panel's axes, after the operation that turned them.
+  turn_made: "Tourner le contenu des pièces"
   set_slice: "Modifier le tranchage"
   trim: "Rogner"
   set_trim: "Modifier le rognage"

@@ -78,6 +78,9 @@ pub struct Outcome {
     pub links: crate::Followed,
     /// « Empreindre »: the machinings it added, the links it made.
     pub imprinted: (usize, usize),
+    /// The operation to apply after it, in its undo step: what it could not do itself, its two
+    /// passes making the same calls (the content of parts made whose axes turned, [`MadeTurn`](crate::MadeTurn)).
+    pub then: Option<Operation>,
 }
 
 /// What an operation done has to say.
@@ -142,6 +145,11 @@ pub enum Prepared {
     Kernel(Job, Previewed),
 }
 
+/// The operation turning the content of the parts made `turns` lists, if any.
+fn turned(turns: Vec<crate::MadeTurn>) -> Option<Operation> {
+    (!turns.is_empty()).then_some(Operation::TurnMade { turns })
+}
+
 /// What [`Outcome::relocated`] holds.
 type Relocated = Vec<(Vec<Id>, Vec<Id>)>;
 
@@ -153,7 +161,7 @@ impl Document {
         let mut outcome = doc.apply_in_place(op, &mut recorder)?;
         outcome.welds = doc.weld(self, &mut recorder)?;
         doc.settle_generated(self);
-        doc.update_generators(self, &mut recorder)?;
+        outcome.then = turned(doc.update_generators(self, &mut recorder)?);
         doc.update_imprints(self, &mut recorder)?;
         outcome.links = doc.follow_links(self, &mut recorder)?;
         doc.drop_dead_links();
@@ -175,7 +183,7 @@ impl Document {
         let mut outcome = doc.apply_in_place(op, &mut replayer)?;
         outcome.welds = doc.weld(self, &mut replayer)?;
         doc.settle_generated(self);
-        doc.update_generators(self, &mut replayer)?;
+        outcome.then = turned(doc.update_generators(self, &mut replayer)?);
         doc.update_imprints(self, &mut replayer)?;
         outcome.links = doc.follow_links(self, &mut replayer)?;
         doc.drop_dead_links();

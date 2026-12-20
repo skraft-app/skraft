@@ -107,6 +107,10 @@ pub enum Operation {
     SetGenerator { generator: Id, kind: crate::GeneratorKind },
     /// « Détacher »: these parts, made by generators, keep their shape as a body of their own.
     Detach { parts: Vec<Id> },
+    /// Parts made whose axes an operation turned in their panel's plane: their content turned
+    /// alike, their shapes computed again — that operation's follow-up, in its undo step
+    /// ([`Outcome::then`](crate::Outcome::then)).
+    TurnMade { turns: Vec<crate::MadeTurn> },
     /// A linked body's clearance: on its cheeks, on its bottom.
     SetClearance { part: Id, occurrence: Id, around: f64, deep: f64 },
     /// « Replacer »: each source goes back on its seats, when they agree
@@ -791,6 +795,7 @@ impl Operation {
                 Some(crate::GeneratorKind::Paneling(_)) => t!("operation.panel"),
             },
             Operation::Detach { .. } => t!("operation.detach"),
+            Operation::TurnMade { .. } => t!("operation.turn_made"),
             Operation::SetGenerator { kind: crate::GeneratorKind::Slice(s), .. } if !s.dropped.is_empty() => t!("operation.set_trim"),
             Operation::SetGenerator { kind: crate::GeneratorKind::Slice(_), .. } => t!("operation.set_slice"),
             Operation::SetGenerator { kind: crate::GeneratorKind::Paneling(_), .. } => t!("operation.set_panel"),

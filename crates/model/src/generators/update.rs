@@ -9,15 +9,15 @@ impl Document {
     /// to): those of a generator new or changed, or whose source changed — the sources first, so
     /// a part made from a part made follows (docs/decisions/0078-generators-parts-made-from-a-source.md).
     /// Decided on the solids' identities only: the job is recorded with stand-ins.
-    pub(crate) fn update_generators(&mut self, before: &Document, solver: &mut dyn Solver) -> Result<()> {
+    pub(crate) fn update_generators(&mut self, before: &Document, solver: &mut dyn Solver) -> Result<Vec<MadeTurn>> {
         let mut todo: Vec<Id> = self.generators.iter().map(|g| g.id).collect();
         if todo.is_empty() {
-            return Ok(());
+            return Ok(Vec::new());
         }
         // The parts made, and the generators whose source holds a part made, changed here.
         let mut reshaped: BTreeSet<Id> = BTreeSet::new();
         let mut seen: BTreeSet<Id> = todo.iter().copied().collect();
-        let mut tried: Vec<TriedSplit> = Vec::new();
+        let mut left = Left::default();
         while !todo.is_empty() {
             // A generator waits while its source holds a part still to make.
             let pending: BTreeSet<Id> =
@@ -31,8 +31,8 @@ impl Document {
                 continue;
             }
             let split = match &g.kind {
-                GeneratorKind::Paneling(p) => self.update_paneling(&g, was.as_ref(), p, &mut tried, solver)?,
-                GeneratorKind::Slice(s) => self.update_slice(&g, was.as_ref(), moved, s, &mut tried, solver)?,
+                GeneratorKind::Paneling(p) => self.update_paneling(&g, was.as_ref(), p, &mut left, solver)?,
+                GeneratorKind::Slice(s) => self.update_slice(&g, was.as_ref(), moved, s, &mut left, solver)?,
             };
             // Made or changed, or a key split from a shared part: its parts numbered again.
             if split || was.as_ref().is_none_or(|w| w.kind != g.kind) {
@@ -45,10 +45,13 @@ impl Document {
             todo.extend(new);
         }
         // A split tried for a key found equal after all (known in the second pass only): undone.
-        for t in tried.into_iter().filter(|t| t.equal.is_some()) {
+        for t in left.tried.into_iter().filter(|t| t.equal.is_some()) {
             self.undo_split(t)?;
         }
-        Ok(())
+        // The turns of parts still holding their generated body: not of a split undone, nor of a
+        // part gone into another.
+        left.turns.retain(|t| self.part(t.part).is_ok_and(|p| p.children.iter().any(|b| b.body == t.body)));
+        Ok(left.turns)
     }
 
     /// A split tried ([`TriedSplit`]) undone: what it made gone, the occurrences it took placing
@@ -85,7 +88,7 @@ impl Document {
         was: Option<&Generator>,
         moved: bool,
         s: &Slice,
-        tried: &mut Vec<TriedSplit>,
+        left: &mut Left,
         solver: &mut dyn Solver,
     ) -> Result<bool> {
         let source = g.source.clone();
@@ -140,7 +143,7 @@ impl Document {
                 None => (solid, o.frame),
                 Some(_) => (solid, DAffine3::IDENTITY),
             };
-            split |= self.settle_key(g, &mut outputs, k, &candidates, KeyMade { solid, faces, frame, equal }, tried, solver)?;
+            split |= self.settle_key(g, &mut outputs, k, &candidates, KeyMade { solid, faces, frame, equal }, left, solver)?;
         }
         self.generator_mut(g.id)?.outputs = outputs;
         Ok(split)
@@ -211,7 +214,7 @@ impl Document {
         g: &Generator,
         was: Option<&Generator>,
         p: &Paneling,
-        tried: &mut Vec<TriedSplit>,
+        left: &mut Left,
         solver: &mut dyn Solver,
     ) -> Result<bool> {
         let source = g.source.clone();
@@ -239,7 +242,7 @@ impl Document {
             let task = p.task(key, candidates.iter().filter_map(|&j| face(&outputs[j].key)).collect());
             let (solid, faces, made) = solver.panel(source.shape(), &names, &task)?;
             let made = KeyMade { solid, faces, frame: made.frame, equal: made.equal };
-            split |= self.settle_key(g, &mut outputs, k, &candidates, made, tried, solver)?;
+            split |= self.settle_key(g, &mut outputs, k, &candidates, made, left, solver)?;
         }
         self.generator_mut(g.id)?.outputs = outputs;
         Ok(split)
@@ -263,7 +266,7 @@ impl Document {
         k: usize,
         candidates: &[usize],
         made: KeyMade,
-        tried: &mut Vec<TriedSplit>,
+        left: &mut Left,
         solver: &mut dyn Solver,
     ) -> Result<bool> {
         let o = outputs[k].clone();
@@ -276,7 +279,7 @@ impl Document {
             // (`undo_split`). The modules placing that generator's parts stand where it stood,
             // moved as it would be.
             let equal = leader.and_then(|j| made.equal.map(|(_, t)| (t * outputs[j].frame, t * self.placement_of(&outputs[j]))));
-            self.make_chained(g.id, outputs, k, made, equal, tried, solver)?;
+            self.make_chained(g.id, outputs, k, made, equal, left, solver)?;
             return Ok(false);
         }
         let mut split = false;
@@ -294,7 +297,7 @@ impl Document {
             }
             (None, equal) => {
                 if equal.is_none() {
-                    self.turn_made(&o, &from, &frame)?;
+                    left.turns.extend(self.made_turn(&o, &from, &frame)?);
                 }
                 self.set_output(&o, (made.solid, made.faces), solver)?;
                 match equal {
@@ -338,24 +341,31 @@ impl Document {
 
     /// The part of the output `o`, its own and its key first, its axes turning in its panel's
     /// plane with its key's frame (`to`; red along its face's longest edge, docs/tools/paneling.md)
-    /// from where they lay (`from`): what it holds besides its generated body turned into the new
-    /// axes by that turn, about the part's origin (`turn_content`), so that it keeps its
-    /// orientation on the panel once its occurrences are moved by its key
-    /// ([`Document::settle_key`]). Only the turn about the frame's blue axis: the face tilting
-    /// (a taper's slope changed) carries the part's bodies with it. Its generated body stays where
-    /// the part holds it, its new solid in the new frame; the part's shape is computed again after.
-    fn turn_made(&mut self, o: &GeneratorOutput, from: &DAffine3, to: &DAffine3) -> Result<()> {
-        let Some(i) = self.part(o.part)?.children.iter().position(|b| b.body == o.body) else { return Ok(()) };
-        let kept = self.part(o.part)?.children[i].placement;
+    /// from where they lay (`from`): what it holds besides its generated body is to be turned into
+    /// the new axes by that turn, about the part's origin, so that it keeps its orientation on the
+    /// panel once its occurrences are moved by its key ([`Document::settle_key`]) — a turn the
+    /// operation leaves to the one following it ([`MadeTurn`]). Only the turn about the frame's
+    /// blue axis: the face tilting (a taper's slope changed) carries the part's bodies with it.
+    fn made_turn(&self, o: &GeneratorOutput, from: &DAffine3, to: &DAffine3) -> Result<Option<MadeTurn>> {
+        let Some(kept) = self.part(o.part)?.children.iter().find(|b| b.body == o.body).map(|b| b.placement) else { return Ok(None) };
         // The frame's change in its own axes, its tilt left out, brought into the part's.
         let change = turn_about(&((*from * kept).matrix3.inverse() * to.matrix3), DVec3::Z);
         let turn = kept.matrix3 * change * kept.matrix3.inverse();
         if turn.abs_diff_eq(glam::DMat3::IDENTITY, 1e-9) || turn.determinant() <= 0.0 {
-            return Ok(());
+            return Ok(None);
         }
-        self.turn_content(o.part, &DAffine3::from_mat3(turn))?;
-        self.part_mut(o.part)?.children[i].placement = kept;
-        Ok(())
+        Ok(Some(MadeTurn { part: o.part, body: o.body, turn }))
+    }
+
+    /// What the part of `t` holds besides its generated body turned into its new axes, about the
+    /// part's origin (`turn_content`, what « Réorienter » does to a component's content), its
+    /// generated body held where it was, then its shape computed again.
+    pub(crate) fn turn_made(&mut self, t: &MadeTurn, solver: &mut dyn Solver) -> Result<()> {
+        let Some(i) = self.part(t.part)?.children.iter().position(|b| b.body == t.body) else { return Ok(()) };
+        let kept = self.part(t.part)?.children[i].placement;
+        self.turn_content(t.part, &DAffine3::from_mat3(t.turn))?;
+        self.part_mut(t.part)?.children[i].placement = kept;
+        self.recompute(t.part, None, solver)
     }
 
     /// The modules placing parts the generator `generator` made: what stands, chained, for the
@@ -379,7 +389,7 @@ impl Document {
         k: usize,
         made: KeyMade,
         equal: Option<(DAffine3, DAffine3)>,
-        tried: &mut Vec<TriedSplit>,
+        left: &mut Left,
         solver: &mut dyn Solver,
     ) -> Result<()> {
         let o = outputs[k].clone();
@@ -389,7 +399,7 @@ impl Document {
             let (components, generators): (BTreeSet<Id>, BTreeSet<Id>) =
                 (self.components.keys().copied().collect(), self.generators.iter().map(|g| g.id).collect());
             let (copy, taken) = self.split_chained(o.part, &o.key)?;
-            tried.push(TriedSplit {
+            left.tried.push(TriedSplit {
                 generator,
                 key: o.key.clone(),
                 shared: o.part,
@@ -612,6 +622,15 @@ struct Taken {
     component: Id,
     key: Option<OutputKey>,
     transform: DAffine3,
+}
+
+/// What an update of the generators leaves for after it: the splits tried, undone once all is
+/// made when found equal after all; the parts made whose axes turned in their panel's plane, their
+/// content to turn by the operation following ([`MadeTurn`]).
+#[derive(Default)]
+struct Left {
+    tried: Vec<TriedSplit>,
+    turns: Vec<MadeTurn>,
 }
 
 /// A split tried for the key `key` of the generator `generator`, chained to the generator

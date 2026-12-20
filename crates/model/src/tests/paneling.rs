@@ -922,6 +922,7 @@ fn a_panel_whose_axes_turn_keeps_its_bodies_turned_alike() {
     h.apply(Operation::SetGenerator { generator: g1, kind: GeneratorKind::Paneling(Paneling { thickness: 500.0, ..first }) }).unwrap();
     let (a, b) = body_box(&h, &path, body);
     assert!((b - a).abs_diff_eq(hi - lo, 1e-6), "turned: {:?} for {:?}", b - a, hi - lo);
+    assert!(shape_follows(&h, &path, body), "the part's shape made with the body turned");
     // Undone: as it was.
     assert!(h.undo());
     let (a, b) = body_box(&h, &path, body);
@@ -957,6 +958,7 @@ fn a_carcass_stretched_past_its_width_keeps_its_panels_bodies_turned_alike() {
     at(&panels(&h, o), [0.0, 0.0, 0.0], [18.0, 400.0, 700.0]);
     let (a, b) = body_box(&h, &path, body);
     assert!((b - a).abs_diff_eq(hi - lo, 1e-6), "turned: {:?} for {:?}", b - a, hi - lo);
+    assert!(shape_follows(&h, &path, body), "the part's shape made with the body turned");
 }
 
 /// A thickness through the carcass (250 inward, its top and bottom meeting): the back gives no

@@ -48,7 +48,7 @@ pub use drawing::{
 };
 pub use fast_hash::{FastBuild, FastHasher, FastMap, FastSet};
 pub use generators::{
-    Generator, GeneratorKind, GeneratorOutput, OutputKey, Paneling, Slice, SourceStretched, frame_across, own_names, slab_names,
+    Generator, GeneratorKind, GeneratorOutput, MadeTurn, OutputKey, Paneling, Slice, SourceStretched, frame_across, own_names, slab_names,
     source_face_tags,
 };
 pub use history::History;

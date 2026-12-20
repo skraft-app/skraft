@@ -79,8 +79,13 @@ impl History {
     /// Applies `op`, running the kernel here (see [`History::push`]).
     #[cfg(any(test, feature = "engine"))]
     pub fn apply(&mut self, op: Operation) -> Result<Outcome> {
-        let (next, outcome) = self.current.apply(&op)?;
+        let (next, mut outcome) = self.current.apply(&op)?;
         self.push(next, op);
+        // What it left to the operation following it, in its step.
+        if let Some(then) = outcome.then.take() {
+            let (next, _) = self.current.apply(&then)?;
+            self.amend(next);
+        }
         Ok(outcome)
     }
 

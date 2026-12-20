@@ -686,6 +686,12 @@ impl Document {
             Operation::BringLinkedBody { source } => self.bring_linked_body(*source, solver),
             Operation::Generate { targets, kept, removed, scope } => self.generate(targets, kept, removed, *scope),
             Operation::Detach { parts } => self.detach(parts),
+            Operation::TurnMade { turns } => {
+                for t in turns {
+                    self.turn_made(t, solver)?;
+                }
+                Ok(Outcome::default())
+            }
             Operation::SetGenerator { generator, kind } => self.set_generator(*generator, kind),
             Operation::Unlink { part, occurrences: bodies } => self.unlink_bodies(*part, bodies),
             Operation::RemoveLinked { occurrences: bodies } => self.remove_linked(bodies, solver),

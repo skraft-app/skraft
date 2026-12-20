@@ -15,6 +15,8 @@ use super::{Editor, NoticeKind};
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum After {
     Nothing,
+    /// What the operation before it left it ([`Outcome::then`]): done in that one's undo step.
+    InStep,
     /// Select what it created, if anything.
     Select,
     /// Gather what it created; the whole gathered is selected once the queue is empty.
@@ -88,7 +90,14 @@ impl Editor {
         }
         match self.base(replaces).prepare(&op) {
             Err(e) => Err(self.fail(&op, e.to_string())),
-            Ok(Prepared::Done(applied)) => Ok(Some(self.finish(op, *applied, after, replaces))),
+            Ok(Prepared::Done(applied)) => {
+                let outcome = self.finish(op, *applied, after, replaces);
+                // What it left to the operation following it, started now as the kernel's are.
+                if matches!(self.queue.front(), Some((_, After::InStep))) {
+                    self.pump();
+                }
+                Ok(Some(outcome))
+            }
             Ok(Prepared::Kernel(job, previewed)) => {
                 let id = self.job_id();
                 self.pending = Some(Pending {
@@ -130,7 +139,8 @@ impl Editor {
     /// Records `applied` (`op` done) in the history — in place of the last step, `replaces` —
     /// and follows up.
     pub(super) fn finish(&mut self, op: Operation, applied: Applied, after: After, replaces: bool) -> Outcome {
-        let Applied { document, outcome, displays } = applied;
+        let Applied { document, mut outcome, displays } = applied;
+        let then = outcome.then.take();
         let name_again = self.name_again.take();
         let carried = matches!(after, After::Carry(_)).then(|| op.clone());
         // A part made in another module (« Dessiner dans », docs/tools/draw-options.md): its path there.
@@ -161,8 +171,16 @@ impl Editor {
         };
         let label = op.label();
         let links_before = self.link_status.clone();
-        if !(replaces && self.history.replace_last(document.clone(), op.clone())) {
+        let in_step = match after {
+            After::InStep => self.history.amend(document.clone()),
+            _ => replaces && self.history.replace_last(document.clone(), op.clone()),
+        };
+        if !in_step {
             self.history.push(document, op);
+        }
+        // What it left to the operation following it, in its step: first in line.
+        if let Some(then) = then {
+            self.queue.push_front((then, After::InStep));
         }
         self.journal.log(Event::Applied { op: label, revision: self.history.revision() });
         for w in &outcome.welds {
