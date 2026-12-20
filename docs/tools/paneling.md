@@ -26,7 +26,7 @@ The steps bar: the part; the faces.
   part with no planar face is refused. Not offered in a part open (`ToolKind::whole_parts`):
   a generator consumes a whole part, never some of its bodies.
 - **The faces**: a **dot** on each planar face of the source, at its centroid, drawn over
-  everything (25 px): grey when off, magenta when taken, darker under the cursor, the face
+  everything (25 px; the kit's [face dots](kit.md#face-dots), the farthest first): grey when off, magenta when taken, darker under the cursor, the face
   under the cursor shaded magenta. A press dragged over dots takes them, or lets them go
   when the first dot was taken (a click is a drag over one dot); the dots crossed between two
   moves of the cursor count (15 px). **The order taken is the order of the panels**: with a flat

@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/marquee.rs, crates/tools/src/tools/kit/protractor.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/carried.rs, crates/tools/src/tools/kit/again.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
+code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/marquee.rs, crates/tools/src/tools/kit/protractor.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/carried.rs, crates/tools/src/tools/kit/again.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/face_dots.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
 ---
 
 # The tools' kit
@@ -124,6 +124,21 @@ Prism's fillet grips, until they were shared).
   its picks loaded when it opens or its children's result comes, let go when it closes, changed
   since or not (what Enter waits for, what going back undoes); a value typed (`typed`) is the
   node open's own, changed, else the tool's option, the next operation's.
+
+## Face dots
+
+In `face_dots.rs`, the dots « Panneauter » and « Effiler » take faces with
+([Paneling](paneling.md), [Tapers](taper.md#picking-the-faces)), OpenCutList's: each tool says
+where its dots are (a centre and its face's normal, in the world) and their colours.
+
+- **`draw_dot`**: a disc lying in its face's plane, 25 px across where it is (`DOT`), over
+  everything: a ring of its colour, a white one, a colour within (Paneling's hollow, white).
+- **`back_to_front`**: the order to draw them in, the farthest from the eye first along the view
+  — drawn over everything, a nearer dot covers a farther one, as the solids they lie on.
+- **`dot_at`**: the dot under the cursor, where its ray crosses each dot's plane, a little wider
+  than drawn (18 px); of dots overlapping there, the nearest the eye, the one drawn over.
+- **`crossed`**: the dots a drag passed over between two moves (within 15 px of its segment on
+  screen), which a press dragged over them takes in turn.
 
 ## Profile grips
 

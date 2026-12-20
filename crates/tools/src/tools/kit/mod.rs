@@ -9,6 +9,7 @@ pub(in crate::tools) mod carried;
 pub(in crate::tools) mod copying;
 pub(in crate::tools) mod cut_plane;
 pub(in crate::tools) mod face;
+pub(in crate::tools) mod face_dots;
 pub(crate) mod generator;
 pub(crate) mod handle;
 pub(in crate::tools) mod marquee;
