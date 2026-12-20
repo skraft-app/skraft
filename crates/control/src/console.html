@@ -65,7 +65,9 @@ aside { border-right: 1px solid var(--line); background: var(--panel); display: 
   white-space: nowrap; overflow: hidden;
 }
 .item:hover { background: var(--code); }
-.item.sel { background: var(--accent-soft); }
+/* The method chosen: lit, a bar of the accent on its left, its verb in the accent. */
+.item.sel { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.item.sel .name { color: var(--accent); font-weight: 600; }
 .item .name { overflow: hidden; text-overflow: ellipsis; flex: 1; }
 .item .when { color: var(--weak); font-size: 11px; }
 .empty { color: var(--weak); padding: 16px 8px; }
@@ -720,7 +722,11 @@ function renderAnswer() {
 
 function render() {
   const main = $("main");
+  // The list stays where it was scrolled: a method chosen in it is still in sight.
+  const scrolled = document.querySelector("aside .list")?.scrollTop ?? 0;
   main.replaceChildren(renderSide(), renderWork());
+  const list = document.querySelector("aside .list");
+  if (list) list.scrollTop = scrolled;
   renderAnswer();
 }
 

@@ -51,9 +51,10 @@ Un assistant d'IA s'y branche une fois pour toutes, puis modélise dans Skraft :
 « Ouvrir la console de pilotage » ouvre, dans le navigateur, la « Console de pilotage » : de quoi essayer à
 la main ce qu'un programme peut demander à Skraft, sans rien écrire ni installer.
 
-- À gauche, les « Méthodes » du pilotage, rangées par famille (`app`, `model`, `tool`…), avec
-  le champ « Filtrer ». Chacune dit si elle ne fait que lire (« lecture ») ou si elle change
-  quelque chose (« modifie »).
+- À gauche, les « Méthodes » du pilotage, rangées en arbre selon ce sur quoi elles agissent :
+  `model`, puis ses composants (`.components`), leurs corps (`.bodies`)… Chacune y est nommée par
+  son verbe (`list`, `edit`…), et dit si elle ne fait que lire (« lecture ») ou si elle change
+  quelque chose (« modifie »). Le champ « Filtrer » cherche dans leur nom complet.
 - Au centre, la méthode choisie : ce qu'elle fait, puis ses paramètres dans un « Formulaire »
   (un point se saisit en trois nombres, une liste s'allonge avec « Ajouter »), ou en « JSON »
   pour qui préfère l'écrire. « Envoyer » (⌘ Entrée, ou Ctrl Entrée) l'exécute dans Skraft,
