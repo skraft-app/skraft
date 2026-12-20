@@ -105,9 +105,9 @@ pub enum Task {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         picks: Vec<[f64; 3]>,
     },
-    /// The steepest angle a taper node builds at (docs/tools/taper.md): its `children` and
-    /// `op` (`picks`) as [`Task::Node`]'s, a taper whose faces would close, found by halving —
-    /// apart from the node's own task, which refuses at once. An [`Output::Steepest`].
+    /// The steepest angle a taper node builds at, whatever its own (docs/tools/taper.md): its
+    /// `children` and `op` (`picks`) as [`Task::Node`]'s, the kernel's word or found by halving
+    /// — apart from the node's own task, which refuses at once. An [`Output::Steepest`].
     Steepest {
         children: Vec<crate::names::TreeBody>,
         op: crate::names::NodeOp,
@@ -224,9 +224,9 @@ pub enum Output {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         raw: Option<(Solid, crate::names::FaceMap)>,
     },
-    /// The steepest angle (degrees, of the taper's sign, a tenth down) that builds, none when
-    /// none does or the taper builds ([`Task::Steepest`]).
-    Steepest(Option<f64>),
+    /// The steepest taper of the node's sign that builds, whatever its angle, and the inset it
+    /// gives; none when the steepest typed builds, or none does ([`Task::Steepest`]).
+    Steepest(Option<crate::names::TaperLimit>),
     /// A panel ([`Task::Panel`]): its solid, display and face map, as a recipe's, and where it
     /// lies in its source, which of its candidates it is equal to.
     Panel {

@@ -831,6 +831,9 @@ selection_scope:
   parts: "Pièces"
   parts_tip: "Un clic prend la pièce sous le curseur, à toute profondeur, sans entrer dans ses modules"
 option_bar:
+  # The steepest value that builds, after its field, taken in a click (a taper's: docs/tools/taper.md).
+  limit: "%{value} max"
+  limit_tip: "La valeur la plus forte qui se construit encore : cliquer pour la prendre"
   # The keyboard in the tool's card under a finger (docs/ui/touch.md#modifiers).
   touch:
     keys: "Touches"
@@ -1276,6 +1279,9 @@ panel:
     # A round's or a chamfer's edges, picked again (docs/tools/rounds.md).
     blend_edges_tip: "Ouvrir le nœud et choisir à nouveau ses arêtes sur ses enfants"
     taper_faces_tip: "Ouvrir le nœud et choisir à nouveau sa face fixe et ses faces sur ses enfants"
+    # A taper too steep: the steepest that builds, taken in a click (docs/tools/taper.md).
+    taper_limit: "Prendre %{value}"
+    taper_limit_tip: "La pente la plus forte qui se construit encore"
     title: "Infos sur l'entité"
     no_selection: "Aucune sélection"
     editing: "Édition de « %{name} »"
@@ -2168,13 +2174,26 @@ tool:
     vcb: "Angle"
     option:
       angle_tip: "L'angle de l'effilement, positif pour resserrer, négatif pour évaser, gardé pour les suivantes"
+      slope: "Mesure"
+      slope_tip: "Comment se mesure la pente, et ce que l'effilement garde quand la pièce change de taille"
+      by_angle: "Angle"
+      by_angle_tip: "Garder l'angle : la pièce allongée, le retrait grandit (et peut devenir trop grand)"
+      by_inset: "Retrait"
+      by_inset_tip: "Garder le retrait au bout des faces : la pièce allongée, l'angle diminue"
+      inset: "Retrait"
+      inset_tip: "Combien les faces rentrent au bout le plus loin de la face fixe, positif pour resserrer, négatif pour évaser, gardé pour les suivantes"
     step:
       fixed: "Choisir la face fixe"
       faces: "Choisir les faces à incliner (double-clic : tout le tour)"
     hint:
-      fixed: "Cliquer la face fixe, plane : son contour garde sa taille, la pente part d'elle · double-clic : avec tout son tour · taper l'angle"
-      faces: "Cliquer les faces à incliner, d'équerre avec la face fixe · double-clic : les faces qui la bordent · taper l'angle · clic sur la face fixe : en changer"
-      validate: "Cliquer d'autres faces, ou une choisie pour la retirer · taper l'angle · clic sur la face fixe : en changer · Entrée : valider · Échap : retirer les faces"
+      fixed: "Cliquer la face fixe, plane : son contour garde sa taille, la pente part d'elle · double-clic : avec tout son tour · %{value}"
+      faces: "Cliquer les points des faces à incliner, ou glisser de l'un à l'autre · double-clic : les faces qui bordent la face fixe · %{value} · clic sur le point magenta : changer de face fixe"
+      validate: "Tirer le point bleu pour la pente, ou %{value} · cliquer d'autres points, ou un pris pour le retirer · clic sur le point magenta : changer de face fixe · Entrée : valider · Échap : retirer les faces"
+      # The slope grip hovered or held (docs/tools/taper.md#the-slope-grip).
+      grip: "Tirer le point bleu pour la pente, il s'arrête à la plus forte qui se construit · ou %{value} · Échap : la pente d'avant"
+      # The value typed, in the hints above.
+      angle: "taper l'angle"
+      inset: "taper le retrait"
     not_flat: "La face fixe doit être plane"
     not_square: "Cette face n'est pas d'équerre avec la face fixe"
     # Over a linked body's face (docs/model/bodies.md#links).
@@ -2888,8 +2907,8 @@ error:
     taper_no_face: "aucune face à incliner"
     taper_not_flat: "la face fixe n'est pas plane"
     taper_inclined: "une face n'est pas d'équerre avec la face fixe"
-    # The steepest angle that builds, in degrees.
-    taper_too_steep: "angle trop grand : %{angle}° au plus"
+    # The steepest angle that builds, in degrees, and the inset it gives at the far end, in mm.
+    taper_too_steep: "trop pentu : %{angle}° max, soit %{inset} mm de retrait"
     taper_closes: "angle trop grand : les faces se rejoindraient"
   # A file that cannot be opened.
   file:

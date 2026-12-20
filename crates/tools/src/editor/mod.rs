@@ -39,6 +39,7 @@ mod previous;
 mod quick;
 mod selection;
 mod stack;
+mod taper;
 mod tree;
 mod view;
 
@@ -249,10 +250,18 @@ pub struct Editor {
     pub(crate) panel_failed: Vec<skraft_model::kernel::paneling::PanelTask>,
     /// A job of several panels failed: the next asked one at a time, to find which fails.
     panel_alone: bool,
-    /// A taper refused as too steep (docs/tools/taper.md): the job seeking its steepest angle —
-    /// of the preview, to say in the status bar; of an operation failed, to say in its toast
+    /// The steepest taper of the faces the tool previews, else of the taper node selected
+    /// refused (docs/tools/taper.md): what was asked (the operation, its slope no more than its
+    /// sign, on the document's revision), the job seeking it, what it found — for the option
+    /// bar and the status bar once the preview is too steep, for the entity info.
+    limit_asked: Option<(Operation, u64)>,
+    limit_job: Option<JobId>,
+    limit: Option<skraft_model::kernel::names::TaperLimit>,
+    /// Is the preview refused as too steep: the limit says how far it goes, once found.
+    blend_too_steep: bool,
+
+    /// An operation failed as too steep: the job seeking its steepest angle, to say in its toast
     /// (its title, and the detail it said first).
-    steepest_job: Option<JobId>,
     pub(crate) steepest_failed: Option<(JobId, String, String)>,
     /// Enter given while the preview of what it would apply is computed (a value typed, then ✓
     /// clicked: the field applies it in the same frame): taken once the preview has come.
@@ -458,7 +467,10 @@ impl Editor {
             panel_known: Vec::new(),
             panel_failed: Vec::new(),
             panel_alone: false,
-            steepest_job: None,
+            limit_asked: None,
+            limit_job: None,
+            limit: None,
+            blend_too_steep: false,
             steepest_failed: None,
             enter_waits: None,
             enter_now: false,
@@ -992,7 +1004,7 @@ impl Editor {
         self.blend_job.is_some()
             || self.slab_job.is_some()
             || self.panel_job.is_some()
-            || self.steepest_job.is_some()
+            || self.limit_job.is_some()
             || self.steepest_failed.is_some()
             || self.node_raw_job.is_some()
             || self.enter_waits.is_some()
@@ -1161,6 +1173,7 @@ impl Editor {
             generator_edit: self.generator_edit.as_ref().filter(|e| kind == tools::generator_tool(&e.kind)),
             panels: &self.panel_known,
             panels_failed: &self.panel_failed,
+            taper_limit: self.limit.filter(|_| self.blend_asked.is_some()),
         }
     }
 
@@ -2114,17 +2127,25 @@ impl Editor {
         if wanted == self.blend_asked {
             return;
         }
-        for j in [self.blend_job.take(), self.steepest_job.take()].into_iter().flatten() {
+        // The same shape measured otherwise (a taper's angle or inset kept): its preview kept.
+        if let (Some(w), Some(a)) = (&wanted, &self.blend_asked)
+            && (&w.path, w.body, w.world) == (&a.path, a.body, a.world)
+            && taper::shape_of(&w.op) == taper::shape_of(&a.op)
+        {
+            self.blend_asked = wanted;
+            return;
+        }
+        if let Some(j) = self.blend_job.take() {
             self.kernel.cancel(j);
         }
         self.blend_note = None;
         self.blend_value_refused = false;
-        if self.blend_shown {
-            self.scene.set_preview(Vec::new());
-            self.stretch_swaps.clear();
-            self.stretch_in_place.clear();
-            self.body_swaps.clear();
-            self.blend_shown = false;
+        self.blend_too_steep = false;
+        // The same part or body previewed otherwise (a value changed): its last preview kept
+        // until the next comes, rather than the original shown meanwhile.
+        let same = matches!((&wanted, &self.blend_asked), (Some(w), Some(a)) if (&w.path, w.body, w.world) == (&a.path, a.body, a.world));
+        if !same {
+            self.drop_blend_shown();
         }
         if let Some(w) = &wanted {
             match self.document().blend_job(&w.op) {
@@ -2137,6 +2158,18 @@ impl Editor {
             }
         }
         self.blend_asked = wanted;
+        self.update_taper_limit();
+    }
+
+    /// The preview of the round, chamfer or taper drawn no more: the part or the body as it is.
+    fn drop_blend_shown(&mut self) {
+        if self.blend_shown {
+            self.scene.set_preview(Vec::new());
+            self.stretch_swaps.clear();
+            self.stretch_in_place.clear();
+            self.body_swaps.clear();
+            self.blend_shown = false;
+        }
     }
 
     /// The kernel's preview of the round asked: drawn in the part's or the body's stead, or
@@ -2146,21 +2179,23 @@ impl Editor {
         let out = match result {
             Ok(mut outputs) => outputs.pop(),
             Err(e) => {
+                self.drop_blend_shown();
                 self.blend_note = Some(e.to_string());
                 return;
             }
         };
         let Some(skraft_model::kernel::Output::Node { display, refusal, .. }) = out else { return };
+        // Refused: the part as it is (the last preview kept meanwhile goes).
+        if refusal.is_some() {
+            self.drop_blend_shown();
+        }
         if let Some(r) = refusal {
             self.blend_note = Some(skraft_model::blend_refusal(&r));
             self.blend_value_refused = matches!(r, NodeRefusal::TooSteep { .. } | NodeRefusal::TooLarge { .. });
-            // Too steep: said at once, its steepest angle sought apart, said when found.
-            if r == (NodeRefusal::TooSteep { angle: None })
-                && let Ok(job) = self.document().steepest_job(&w.op)
-            {
-                let id = self.job_id();
-                self.kernel.submit(id, job);
-                self.steepest_job = Some(id);
+            // Too steep: how far it goes said with it, once the limit sought apart is known.
+            if let NodeRefusal::TooSteep { .. } = r {
+                self.blend_too_steep = true;
+                self.say_limit();
             }
             return;
         }
@@ -2379,44 +2414,6 @@ impl Editor {
         }
         if let Some(asked) = self.slab_asked.clone() {
             self.show_slabs(&asked);
-        }
-    }
-
-    /// The steepest angle of the taper previewed, found: the status bar says it.
-    pub(super) fn steepest_done(&mut self, result: skraft_model::kernel::JobResult) {
-        if let Some(angle) = steepest_of(result) {
-            self.blend_note = Some(skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: Some(angle) }));
-        }
-    }
-
-    /// The operation `op` failed with `e`: a taper too steep has its steepest angle sought, for
-    /// its toast to say when found ([`Editor::steepest_failed_done`]).
-    pub(super) fn seek_steepest(&mut self, op: &Operation, e: &skraft_model::Error) {
-        if !matches!(e, skraft_model::Error::Blend(NodeRefusal::TooSteep { angle: None })) {
-            return;
-        }
-        if let Some((j, ..)) = self.steepest_failed.take() {
-            self.kernel.cancel(j);
-        }
-        if let Ok(job) = self.document().steepest_job(op) {
-            let id = self.job_id();
-            self.kernel.submit(id, job);
-            self.steepest_failed = Some((id, t!("notice.op_failed", op = op.label()), e.to_string()));
-        }
-    }
-
-    /// The steepest angle of a taper failed, found: its toast says it instead.
-    pub(super) fn steepest_failed_done(&mut self, title: String, said: String, result: skraft_model::kernel::JobResult) {
-        if let Some(angle) = steepest_of(result) {
-            let detail = skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: Some(angle) });
-            self.push_notice(Notice {
-                kind: NoticeKind::Error,
-                title,
-                detail: Some(detail),
-                action: None,
-                also: None,
-                replaces: Some(said),
-            });
         }
     }
 
@@ -2732,14 +2729,6 @@ impl Editor {
     /// The round points the tool draws over everything (the app draws them).
     pub fn overlay_points(&self) -> Vec<tools::PreviewPoint> {
         self.with_preview(|p| p.drawing.grips.clone())
-    }
-}
-
-/// The steepest angle a [`skraft_model::kernel::Task::Steepest`] found, if it did.
-fn steepest_of(result: skraft_model::kernel::JobResult) -> Option<f64> {
-    match result.ok()?.pop()? {
-        skraft_model::kernel::Output::Steepest(angle) => angle,
-        _ => None,
     }
 }
 

@@ -300,23 +300,18 @@ pub fn blend_refusal(r: &kernel::names::NodeRefusal) -> String {
     match r {
         R::Lost(names) => skraft_i18n::tp!("error.model.blend_lost", names.len()),
         R::NoEdge => t!("error.model.blend_no_edge"),
-        R::TooLarge { size: Some(size) } => {
-            let size = format!("{size:.2}");
-            let size = size.trim_end_matches('0').trim_end_matches('.');
-            t!("error.model.blend_too_large", size = skraft_i18n::number(size))
-        }
+        R::TooLarge { size: Some(size) } => t!("error.model.blend_too_large", size = props::plain(*size, 2)),
         R::TooLarge { size: None } => t!("error.model.blend_no_room"),
         R::Kernel(e) => t!("error.model.blend_failed", error = e),
         R::LostFaces(names) => skraft_i18n::tp!("error.model.taper_lost", names.len()),
         R::NoFace => t!("error.model.taper_no_face"),
         R::NotFlat => t!("error.model.taper_not_flat"),
         R::Inclined => t!("error.model.taper_inclined"),
-        R::TooSteep { angle: Some(angle) } => {
-            let angle = format!("{angle:.1}");
-            let angle = angle.trim_end_matches('0').trim_end_matches('.');
-            t!("error.model.taper_too_steep", angle = skraft_i18n::number(angle))
+        R::TooSteep { angle: Some(angle), inset, .. } => {
+            let (angle, inset) = (props::plain(*angle, 1), props::plain(inset.unwrap_or(0.0).abs(), 1));
+            t!("error.model.taper_too_steep", angle = angle, inset = inset)
         }
-        R::TooSteep { angle: None } => t!("error.model.taper_closes"),
+        R::TooSteep { angle: None, .. } => t!("error.model.taper_closes"),
     }
 }
 

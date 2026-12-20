@@ -16,8 +16,8 @@ use solidcore_record::brep::{Brep as Record, Loop};
 
 use crate::engine::{guarded, kernel, kernel_err, move_body, to_record_ordered};
 use crate::names::{
-    Blend, BlendOp, EdgeName, FaceMap, FaceName, FaceTag, InputNames, NodeEdges, NodeOp, NodeRefusal, TaperOp, TreeBody, TreeNode,
-    leaf_names, relative, under,
+    Blend, BlendOp, EdgeName, FaceMap, FaceName, FaceTag, InputNames, NodeEdges, NodeOp, NodeRefusal, STEEPEST, TaperLimit, TaperOp,
+    TreeBody, TreeNode, leaf_names, relative, under,
 };
 use crate::snaps::plane_of;
 use crate::{Error, Plane, Result, Solid};
@@ -297,8 +297,8 @@ struct Session<'a> {
 /// `op` applied to `shape`, the result of the node at `path` (its names relative to it); with
 /// `picks`, what it takes found at those points instead (the tool's), and named. The shape as
 /// it came when the node is refused, and why; the operation as it named what it took.
-/// `steepest`: a taper whose faces would close says the steepest angle that builds (a dozen
-/// tapers more), else refuses at once ([`crate::Task::Steepest`]).
+/// `steepest`: a taper says the steepest angle that builds, whatever its own (a dozen tapers
+/// more: [`crate::Task::Steepest`]); else one too steep is refused at once.
 fn apply(
     k: &mut Kernel,
     shape: Brep,
@@ -334,15 +334,12 @@ fn apply_taper(
     path: &[u64],
     seek: bool,
 ) -> Result<(Brep, NodeOp, Option<NodeRefusal>)> {
-    use solidcore_record::brep::Surface;
     let call = "node";
     let before = read(k, &mut shape, call)?;
     let reach = pick_reach();
     let body = solidcore_ops::Body::from_kernel(shape);
     let mut named = op.clone();
-    let refused = |body: solidcore_ops::Body, named: TaperOp, why: NodeRefusal| {
-        Ok((std::mem::take(&mut *body.kernel()), NodeOp::Taper(named), Some(why)))
-    };
+    let refused = taper_refused;
     // The record faces taken: the fixed one, then those to lean.
     let (fixed, faces) = if !picks.is_empty() {
         let native: Vec<solidcore::topology::FaceId> = body.kernel().face_list().to_vec();
@@ -405,6 +402,27 @@ fn apply_taper(
     if faces.is_empty() {
         return refused(body, named, NodeRefusal::NoFace);
     }
+    lean(body, named, &before, fixed, &faces, seek)
+}
+
+/// A taper refused: `body` as it came, the operation as it named what it took, why.
+fn taper_refused(body: solidcore_ops::Body, named: TaperOp, why: NodeRefusal) -> Result<(Brep, NodeOp, Option<NodeRefusal>)> {
+    Ok((std::mem::take(&mut *body.kernel()), NodeOp::Taper(named), Some(why)))
+}
+
+/// [`apply_taper`]'s faces found (`fixed` and `faces`, record faces of `before`): leaned
+/// about the fixed face's plane — at the angle `named` keeps, or the one its inset gives at the
+/// faces' height —, or, with `seek`, the steepest taper that builds sought instead.
+fn lean(
+    body: solidcore_ops::Body,
+    mut named: TaperOp,
+    before: &Read,
+    fixed: usize,
+    faces: &[usize],
+    seek: bool,
+) -> Result<(Brep, NodeOp, Option<NodeRefusal>)> {
+    use solidcore_record::brep::Surface;
+    let (refused, op) = (taper_refused, named.clone());
     // The neutral plane, its normal along the pull.
     let r = &before.record;
     let v = DVec3::from_array;
@@ -424,20 +442,46 @@ fn apply_taper(
     if !upright {
         return refused(body, named, NodeRefusal::Inclined);
     }
+    // How far the faces reach from the neutral plane along the pull: the height an inset is
+    // kept at, the angle following it.
+    let height = faces.iter().flat_map(|&i| face_points(r, i)).map(|p| (p - origin).dot(pull)).fold(0.0, f64::max);
+    // The inset an angle gives at the far end, a tenth down.
+    let inset_of = |degrees: f64| {
+        let inset = height * degrees.to_radians().tan();
+        ((inset.abs() * 10.0).floor() / 10.0).copysign(inset)
+    };
+    let angle = match op.inset {
+        Some(inset) if height > 0.0 => (inset / height).atan().to_degrees(),
+        Some(_) => return refused(body, named, NodeRefusal::NoFace),
+        None => op.angle,
+    };
+    named.angle = angle;
     let (origin, pull) = (origin.to_array(), pull.to_array());
     let taper = |body: &solidcore_ops::Body, order: &solidcore_ops::order::Order, degrees: f64| {
-        solidcore_ops::draft(body, order, &faces, origin, pull, pull, degrees.to_radians())
+        solidcore_ops::draft(body, order, faces, origin, pull, pull, degrees.to_radians())
     };
-    if let Err(e) = taper(&body, &before.order, op.angle) {
+    let too_steep = |limit: Option<f64>| match limit {
+        Some(angle) => TaperLimit { angle, inset: inset_of(angle), height }.refusal(),
+        None => NodeRefusal::TooSteep { angle: None, inset: None, height: None },
+    };
+    // The steepest sought, whatever the angle: refused with it, or as it is when none is.
+    if seek {
+        return match steepest(&before.record, angle.signum(), height, &taper)? {
+            Some(l) => refused(body, named, l.refusal()),
+            None => Ok((std::mem::take(&mut *body.kernel()), NodeOp::Taper(named), None)),
+        };
+    }
+    if !(angle.is_finite() && angle != 0.0 && angle.abs() < STEEPEST) {
+        return refused(body, named, too_steep(None));
+    }
+    if let Err(e) = taper(&body, &before.order, angle) {
         use solidcore_ops::{Error as E, OffsetRefusal as O};
         let why = match e {
-            E::OffsetRefused { why: O::DraftClosesWall { largest }, .. } => NodeRefusal::TooSteep { angle: Some(largest.to_degrees()) },
+            E::OffsetRefused { why: O::DraftClosesWall { largest }, .. } => too_steep(Some(largest.to_degrees())),
             E::OffsetRefused { why: O::DraftConeCloses | O::EdgeVanishes | O::FaceCloses { .. }, .. }
             | E::DraftCutsThrough { .. }
             | E::WallFolds { .. }
-            | E::FaceClosesToPoint { .. } => {
-                NodeRefusal::TooSteep { angle: if seek { steepest(&before.record, op.angle, &taper)? } else { None } }
-            }
+            | E::FaceClosesToPoint { .. } => too_steep(None),
             e => NodeRefusal::Kernel(e.to_string()),
         };
         return refused(body, named, why);
@@ -445,29 +489,77 @@ fn apply_taper(
     Ok((std::mem::take(&mut *body.kernel()), NodeOp::Taper(named), None))
 }
 
-/// The steepest angle (degrees, of `angle`'s sign, a tenth down) below `angle` that `taper`
-/// builds on the solid `record`, found by halving: the kernel says only that its faces close.
-/// None when none does.
+/// The points of record face `i`'s edges, its outline's.
+fn face_points(r: &Record, i: usize) -> impl Iterator<Item = DVec3> + '_ {
+    r.faces[i]
+        .loops
+        .iter()
+        .filter_map(|l| match l {
+            Loop::Edges { edges } => Some(edges),
+            _ => None,
+        })
+        .flatten()
+        .flat_map(move |e| r.edges[e.edge as usize].vertices.map(|v| DVec3::from_array(r.vertices[v as usize].point)))
+}
+
+/// The steepest taper of `sign` that `taper` builds on the solid `record`, whatever the angle
+/// asked: its angle (degrees) and its inset at `height` (mm), each the largest tenth that
+/// builds — the inset its own, not the angle's rounded down twice (an angle a tenth down
+/// gives an inset short of a ridge's). None when the steepest typed, [`STEEPEST`], builds.
+/// The kernel says the angle when it can, else it is found by halving; then each value is
+/// tried a tenth up while it builds: some fifteen tapers, each given up when the job is.
 fn steepest(
     record: &Record,
-    angle: f64,
+    sign: f64,
+    height: f64,
     taper: &dyn Fn(&solidcore_ops::Body, &solidcore_ops::order::Order, f64) -> solidcore_ops::Result<()>,
-) -> Result<Option<f64>> {
-    let (mut builds, mut fails) = (0.0, angle.abs());
-    // 0.1° apart at most below 90°: ten halvings, each given up when the job is.
-    for _ in 0..10 {
+) -> Result<Option<TaperLimit>> {
+    // Built, or refused: with the steepest that builds when the kernel says it.
+    let builds_at = |degrees: f64| -> Result<std::result::Result<(), Option<f64>>> {
         if solidcore_ops::cancel::current().is_some_and(|t| t.is_cancelled()) {
             return Err(Error::Cancelled);
         }
-        let mid = (builds + fails) / 2.0;
-        let Ok((body, order)) = solidcore_ops::Body::from_record(record, true) else { return Ok(None) };
-        match taper(&body, &order, mid.copysign(angle)) {
-            Ok(()) => builds = mid,
-            Err(_) => fails = mid,
+        let Ok((body, order)) = solidcore_ops::Body::from_record(record, true) else { return Ok(Err(None)) };
+        Ok(taper(&body, &order, degrees.copysign(sign)).map_err(|e| match e {
+            solidcore_ops::Error::OffsetRefused { why: solidcore_ops::OffsetRefusal::DraftClosesWall { largest }, .. } => {
+                Some(largest.to_degrees().abs())
+            }
+            _ => None,
+        }))
+    };
+    // Between what builds and what fails (or the kernel's word, which builds).
+    let (mut builds, mut fails) = (0.0, STEEPEST);
+    match builds_at(STEEPEST)? {
+        Ok(()) => return Ok(None),
+        Err(Some(largest)) if largest < STEEPEST && builds_at(largest)?.is_ok() => (builds, fails) = (largest, largest),
+        Err(_) => {}
+    }
+    // 0.05° apart at most below 89°: eleven halvings.
+    if fails > builds {
+        for _ in 0..11 {
+            let mid = (builds + fails) / 2.0;
+            match builds_at(mid)? {
+                Ok(()) => builds = mid,
+                Err(_) => fails = mid,
+            }
         }
     }
-    let tenths = (builds * 10.0).floor() / 10.0;
-    Ok((tenths > 0.0).then(|| tenths.copysign(angle)))
+    if builds <= 0.0 {
+        return Ok(None);
+    }
+    // Each value a tenth down from what builds, then a tenth up while it builds and the bound
+    // found allows it.
+    let tenth = |x: f64| (x * 10.0).floor() / 10.0;
+    let angle_of = |inset: f64| (inset / height).atan().to_degrees();
+    let mut angle = tenth(builds);
+    while angle + 0.1 <= fails && builds_at(angle + 0.1)?.is_ok() {
+        angle = tenth(angle + 0.1 + 1e-9);
+    }
+    let mut inset = if height > 0.0 { tenth(height * builds.to_radians().tan()) } else { 0.0 };
+    while height > 0.0 && angle_of(inset + 0.1) <= fails && builds_at(angle_of(inset + 0.1))?.is_ok() {
+        inset = tenth(inset + 0.1 + 1e-9);
+    }
+    Ok((angle > 0.0).then(|| TaperLimit { angle: angle.copysign(sign), inset: inset.copysign(sign), height }))
 }
 
 /// [`apply`] for a round or a chamfer.
@@ -702,7 +794,8 @@ pub(crate) struct NodeResult {
 
 /// [`crate::Task::Node`]: `children` computed in one session, then `op` (with `picks`, its
 /// edges taken there); a child whose boolean fails is skipped and the session started again.
-/// `steepest`: [`crate::Task::Steepest`]'s, the refusal of a taper too steep with its angle.
+/// `steepest`: [`crate::Task::Steepest`]'s, the steepest angle said as a refusal (none when
+/// there is no limit).
 pub(crate) fn node(inputs: &[&Solid], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]], steepest: bool) -> Result<NodeResult> {
     let mut skip: Vec<Vec<u64>> = Vec::new();
     loop {

@@ -82,6 +82,7 @@ pub use export::{ExportBody, ExportProduct, Facets, MIRROR, Paint, PaintTexture}
 pub use imprint::Clearance;
 pub use job::{Display, EARLIER, Job, JobId, JobResult, KernelService, Output, Progress, Quality, Task, Waker, decode, encode};
 pub use mesh_export::{MeshExport, MeshFormat};
+pub use names::STEEPEST;
 pub use polyhedron::{PolyFace, Polyhedron};
 pub use shared::{KernelHandle, SharedKernel};
 pub use skp::{SkpChild, SkpDefinition, SkpImport, SkpMaterial, SkpNode, SkpPart, SkpTexture};

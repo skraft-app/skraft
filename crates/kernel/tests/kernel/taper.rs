@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use glam::{DAffine3, DVec2, DVec3};
-use skraft_kernel::names::{FaceName, NodeOp, NodeRefusal, TreeBody, TreeNode};
+use skraft_kernel::names::{FaceName, NodeOp, NodeRefusal, TaperLimit, TreeBody, TreeNode};
 use skraft_kernel::profile;
 use skraft_kernel::{Job, Output, Primitive, Solid, Task, run};
 
@@ -127,7 +127,7 @@ fn a_curved_fixed_face_is_refused() {
 }
 
 /// [`Task::Steepest`] of the node `op` over the leaf `p` alone, its faces `picks`.
-fn steepest_of(p: &Primitive, op: NodeOp, picks: Vec<[f64; 3]>) -> Option<f64> {
+fn steepest_of(p: &Primitive, op: NodeOp, picks: Vec<[f64; 3]>) -> Option<TaperLimit> {
     let solid = Arc::new(p.build().unwrap());
     let recipe = matches!(p, Primitive::Prism { .. }).then(|| p.clone());
     let children = vec![TreeBody {
@@ -149,14 +149,53 @@ fn an_angle_closing_the_sides_is_refused_at_once_its_steepest_apart() {
     // 40 mm high: past atan(30 / 40) ≈ 36.9° the long sides meet. The node refuses without
     // seeking how far it could go: a taper or so, not a dozen.
     let r = all_round(40.0);
-    assert_eq!(r.refusal, Some(NodeRefusal::TooSteep { angle: None }));
-    // The steepest that builds, a tenth down, its own task's.
+    assert_eq!(r.refusal, Some(NodeRefusal::TooSteep { angle: None, inset: None, height: None }));
+    // The steepest that builds, a tenth down, its own task's, and the inset it gives at the
+    // far end: short of half the width.
     let picks = vec![[50.0, 30.0, 40.0], [50.0, 0.0, 20.0], [100.0, 30.0, 20.0], [50.0, 60.0, 20.0], [0.0, 30.0, 20.0]];
-    let a = steepest_of(&board(100.0, 60.0, 40.0), NodeOp::taper_of(40.0, [0.0, 0.0, -1.0]), picks.clone());
+    let l = steepest_of(&board(100.0, 60.0, 40.0), NodeOp::taper_of(40.0, [0.0, 0.0, -1.0]), picks.clone()).unwrap();
     let steepest = (30f64 / 40.0).atan().to_degrees();
-    assert!(a.is_some_and(|a| a <= steepest && a > steepest - 0.25), "{a:?} against {steepest}");
-    // A taper that builds: none to seek.
-    assert_eq!(steepest_of(&board(100.0, 60.0, 40.0), NodeOp::taper_of(5.0, [0.0, 0.0, -1.0]), picks), None);
+    assert!(l.angle <= steepest && l.angle > steepest - 0.25, "{l:?} against {steepest}");
+    // The inset its own largest tenth: the sides meeting in a ridge at half the width build.
+    assert_eq!(l.inset, 30.0, "{l:?}");
+    // The faces' height, the inset's: the board's.
+    assert!((l.height - 40.0).abs() < 1e-9, "{l:?}");
+    // Sought whatever the angle: a taper that builds has the same.
+    assert_eq!(steepest_of(&board(100.0, 60.0, 40.0), NodeOp::taper_of(5.0, [0.0, 0.0, -1.0]), picks.clone()), Some(l));
+    // Twice as high, the angle halves about, the inset does not change.
+    let picks2: Vec<[f64; 3]> = picks.iter().map(|p| [p[0], p[1], p[2] * 2.0]).collect();
+    let h = steepest_of(&board(100.0, 60.0, 80.0), NodeOp::taper_of(5.0, [0.0, 0.0, -1.0]), picks2).unwrap();
+    assert!(h.angle < l.angle * 0.6 && h.inset == l.inset, "{h:?} against {l:?}");
+}
+
+#[test]
+fn an_inset_kept_gives_the_angle_of_the_faces_height() {
+    let picks = vec![[50.0, 30.0, 40.0], [50.0, 0.0, 20.0], [100.0, 30.0, 20.0], [50.0, 60.0, 20.0], [0.0, 30.0, 20.0]];
+    let mut op = NodeOp::taper_of(3.0, [0.0, 0.0, -1.0]);
+    op.taper_mut().unwrap().inset = Some(10.0);
+    let r = tapered(&board(100.0, 60.0, 40.0), op, picks);
+    assert_eq!(r.refusal, None);
+    // The angle it gave, kept on the node; the bottom 10 mm in all round.
+    let t = r.op.taper().unwrap();
+    assert_eq!(t.inset, Some(10.0));
+    assert!((t.angle - (10f64 / 40.0).atan().to_degrees()).abs() < 1e-9, "{t:?}");
+    let area = |k: f64| (100.0 - 2.0 * k) * (60.0 - 2.0 * k);
+    let expected = prismatoid(area(10.0), area(5.0), area(0.0), 40.0);
+    let v = r.solid.volume().unwrap();
+    assert!((v - expected).abs() < 1e-3 * expected, "{v} against {expected}");
+}
+
+/// The same inset on a board twice as high builds still, its faces leaning half as much about:
+/// what a stretch does to a taper keeping its inset (docs/tools/taper.md#what-it-makes).
+#[test]
+fn an_inset_kept_builds_on_a_higher_board_its_angle_lessened() {
+    let picks = vec![[50.0, 30.0, 80.0], [50.0, 0.0, 40.0], [100.0, 30.0, 40.0], [50.0, 60.0, 40.0], [0.0, 30.0, 40.0]];
+    let mut op = NodeOp::taper_of(3.0, [0.0, 0.0, -1.0]);
+    op.taper_mut().unwrap().inset = Some(25.0);
+    let r = tapered(&board(100.0, 60.0, 80.0), op, picks);
+    assert_eq!(r.refusal, None);
+    let t = r.op.taper().unwrap();
+    assert!((t.angle - (25f64 / 80.0).atan().to_degrees()).abs() < 1e-9, "{t:?}");
 }
 
 #[test]

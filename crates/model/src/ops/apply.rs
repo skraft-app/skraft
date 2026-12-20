@@ -941,11 +941,11 @@ impl Document {
             Operation::SetBlend { target, occurrence: body, blend, size, picks, scope } => {
                 self.set_blend(target, *body, *blend, *size, picks, *scope, solver)
             }
-            Operation::Taper { target, occurrences: bodies, angle, pull, picks, scope } => {
-                self.taper(target, bodies, *angle, *pull, picks, *scope, solver)
+            Operation::Taper { target, occurrences: bodies, angle, inset, pull, picks, scope } => {
+                self.taper(target, bodies, (*angle, *inset), *pull, picks, *scope, solver)
             }
-            Operation::SetTaper { target, occurrence: body, angle, pull, picks, scope } => {
-                self.set_taper(target, *body, *angle, *pull, picks, *scope, solver)
+            Operation::SetTaper { target, occurrence: body, angle, inset, pull, picks, scope } => {
+                self.set_taper(target, *body, (*angle, *inset), *pull, picks, *scope, solver)
             }
             Operation::SetSource { component, source } => {
                 if *component == self.root {

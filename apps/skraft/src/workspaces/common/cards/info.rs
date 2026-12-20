@@ -68,6 +68,7 @@ const INFO_LABELS: &[&str] = &[
     "tool.round.vcb",
     "tool.chamfer.vcb",
     "tool.taper.vcb",
+    "tool.taper.option.inset",
     "panel.entity_info.subject",
     "panel.entity_info.direction",
     "panel.entity_info.scale",
@@ -543,7 +544,9 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
         }
         if p.is_failed(b.id) {
             ui.label(t!("panel.entity_info.state"));
-            let error = if let Some(r) = p.refusal_of(b.id) {
+            // A taper too steep: how far it goes, once sought (docs/tools/taper.md).
+            let limit = editor.node_limit(b.id).map(|l| l.refusal());
+            let error = if let Some(r) = limit.as_ref().or(p.refusal_of(b.id)) {
                 skraft_model::blend_refusal(r)
             } else if def.solid.is_empty() {
                 t!("panel.entity_info.empty")
@@ -614,43 +617,100 @@ fn node_settings(
         // Its edges, picked again on its children (the node opened).
         edit_row(ui, field, &t!("panel.entity_info.blend_edges_tip"), b.id, actions);
     }
-    // A taper node's angle, edited here (docs/tools/taper.md).
+    // A taper node's angle, or the inset it keeps, edited here (docs/tools/taper.md).
     if let Some(op) = def.op().and_then(|o| o.taper()) {
-        field_label(ui, t!("tool.taper.vcb"));
-        let degrees = |a: f64| skraft_tools::vcb::exact_angle(a.to_radians());
-        let shown = degrees(op.angle);
-        let start = degrees(skraft_tools::tools::taper_option_default(skraft_tools::tools::TAPER_ANGLE_OPTION).unwrap_or(0.0));
-        // Its « × »: the angle the tool starts with.
-        let f = Field { handle: Some("info:taper_angle".into()), ..Field::number(field, &start) };
-        let id = ui.make_persistent_id(("info_taper_angle", b.id));
-        if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &shown, f)).inner
-            && let Ok(angle) = skraft_model::measure::angle(&text, op.angle)
-            && angle != 0.0
-            && angle.abs() < 89.0
-            && let Some(target) = editor.open_part_path()
-        {
-            let scope = editor.part_scope();
-            actions.push(Action::Apply(Operation::SetTaper { target, occurrence: b.id, angle, pull: None, picks: Vec::new(), scope }));
-        }
-        ui.end_row();
+        taper_settings(ui, editor, b, op, field, actions);
         // Its fixed face and faces, picked again on its children (the node opened).
         edit_row(ui, field, &t!("panel.entity_info.taper_faces_tip"), b.id, actions);
     }
 }
 
+/// A taper node's rows: its angle, edited; or the inset it keeps, edited, and the angle it
+/// gives; refused as too steep, the steepest that builds to take, once found.
+fn taper_settings(
+    ui: &mut egui::Ui,
+    editor: &Editor,
+    b: &skraft_model::BodyOccurrence,
+    op: &skraft_model::kernel::names::TaperOp,
+    field: f32,
+    actions: &mut Vec<Action>,
+) {
+    use skraft_tools::tools::{TAPER_ANGLE_OPTION, TAPER_INSET_OPTION, taper_option_default};
+    let units = &editor.document().settings().units;
+    let degrees = |a: f64| skraft_tools::vcb::exact_angle(a.to_radians());
+    let (target, scope) = (editor.open_part_path(), editor.part_scope());
+    let set = |angle: f64, inset: Option<f64>| {
+        let target = target.clone()?;
+        Some(Action::Apply(Operation::SetTaper { target, occurrence: b.id, angle, inset, pull: None, picks: Vec::new(), scope }))
+    };
+    match op.inset {
+        Some(inset) => {
+            field_label(ui, t!("tool.taper.option.inset"));
+            let start = units.exact(taper_option_default(TAPER_INSET_OPTION).unwrap_or(0.0));
+            // Its « × »: the inset the tool starts with.
+            let f = Field { handle: Some("info:taper_inset".into()), ..Field::number(field, &start) };
+            let id = ui.make_persistent_id(("info_taper_inset", b.id));
+            if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &units.format(inset), &units.exact(inset), f)).inner
+                && let Ok(inset) = measure::length(&text, units, inset)
+                && inset != 0.0
+            {
+                actions.extend(set(op.angle, Some(inset)));
+            }
+            ui.end_row();
+            // The angle it gives the faces as they are.
+            field_label(ui, t!("tool.taper.vcb"));
+            cut_label(ui, degrees(op.angle), field);
+            ui.end_row();
+        }
+        None => {
+            field_label(ui, t!("tool.taper.vcb"));
+            let shown = degrees(op.angle);
+            let start = degrees(taper_option_default(TAPER_ANGLE_OPTION).unwrap_or(0.0));
+            // Its « × »: the angle the tool starts with.
+            let f = Field { handle: Some("info:taper_angle".into()), ..Field::number(field, &start) };
+            let id = ui.make_persistent_id(("info_taper_angle", b.id));
+            if let Some(text) = ui.vertical(|ui| framed_field(ui, id, &shown, &shown, f)).inner
+                && let Ok(angle) = skraft_model::measure::angle(&text, op.angle)
+                && angle != 0.0
+                && angle.abs() < skraft_model::kernel::STEEPEST
+            {
+                actions.extend(set(angle, None));
+            }
+            ui.end_row();
+        }
+    }
+    // Too steep: the steepest that builds, taken in one click.
+    if let Some(l) = editor.node_limit(b.id) {
+        let (label, action) = match op.inset {
+            Some(_) => (units.exact(l.inset), set(l.angle, Some(l.inset))),
+            None => (degrees(l.angle), set(l.angle, None)),
+        };
+        let label = t!("panel.entity_info.taper_limit", value = label);
+        if button_row(ui, field, "info:taper_limit", &label, &t!("panel.entity_info.taper_limit_tip")) {
+            actions.extend(action);
+        }
+    }
+}
+
 /// « Modifier », alone at the right of the value column: the node's tool started on it.
 fn edit_row(ui: &mut egui::Ui, field: f32, tip: &str, node: Id, actions: &mut Vec<Action>) {
-    ui.label("");
-    let row = egui::vec2(field, OPTION_HEIGHT);
-    let clicked = ui
-        .allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            crate::kit::widgets::TextButton::new(t!("panel.entity_info.edit")).show(ui).tip(tip).clicked()
-        })
-        .inner;
-    if clicked {
+    if button_row(ui, field, "info:edit_node", &t!("panel.entity_info.edit"), tip) {
         actions.push(Action::EditBlend(node));
     }
+}
+
+/// A button alone at the right of the value column, a row of its own: clicked?
+fn button_row(ui: &mut egui::Ui, field: f32, handle: &str, label: &str, tip: &str) -> bool {
+    ui.label("");
+    let row = egui::vec2(field, OPTION_HEIGHT);
+    let response = ui
+        .allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            crate::kit::widgets::TextButton::new(label).show(ui).tip(tip)
+        })
+        .inner;
+    crate::kit::handles::publish(|| handle.to_owned(), response.rect);
     ui.end_row();
+    response.clicked()
 }
 
 #[cfg(test)]

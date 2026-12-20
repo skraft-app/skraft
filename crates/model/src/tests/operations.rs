@@ -242,7 +242,7 @@ fn samples() -> Vec<Sample> {
         |h| {
             let (target, _, blank, drill) = drilled(h);
             let node = h.apply(taper(target.clone(), vec![blank, drill], 3.0)).unwrap().body_occurrences[0];
-            Operation::SetTaper { target, occurrence: node, angle: 5.0, pull: None, picks: vec![], scope: Scope::All }
+            Operation::SetTaper { target, occurrence: node, angle: 5.0, inset: None, pull: None, picks: vec![], scope: Scope::All }
         },
         // A component's behaviour and source, the document's settings.
         |h| {
@@ -640,7 +640,7 @@ fn round(target: EntityPath, bodies: Vec<Id>, size: f64) -> Operation {
 /// A taper of `angle` degrees of [`drilled`]'s board's front, its top fixed.
 fn taper(target: EntityPath, bodies: Vec<Id>, angle: f64) -> Operation {
     let picks = vec![DVec3::new(100.0, 25.0, 18.0), DVec3::new(100.0, 0.0, 9.0)];
-    Operation::Taper { target, occurrences: bodies, angle, pull: DVec3::NEG_Z, picks, scope: Scope::All }
+    Operation::Taper { target, occurrences: bodies, angle, inset: None, pull: DVec3::NEG_Z, picks, scope: Scope::All }
 }
 
 /// A new item of the catalog.

@@ -575,7 +575,7 @@ future. A taper is one too ([Tapers](../tools/taper.md)).
 BodyComposition { children, failed, op: Option<NodeOp>, refused: Option<NodeRefusal> }
 NodeOp    = Blend(BlendOp) | Taper(TaperOp)         (a shell to come)
 BlendOp   { kind: Round | Chamfer, size, edges: Vec<NodeEdges { name, near }> }
-TaperOp   { angle (degrees), fixed: Option<FaceTag>, pull: [f64; 3], faces: Vec<FaceTag> }
+TaperOp   { angle (degrees), inset: Option<f64> (mm, kept: the angle follows), fixed: Option<FaceTag>, pull: [f64; 3], faces: Vec<FaceTag> }
 ```
 
 `NodeOp` is an enum of the kinds of node (written `"op": {"blend": {"kind": "round", …}}`),

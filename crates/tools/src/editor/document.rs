@@ -292,6 +292,8 @@ impl Editor {
             self.chosen = None;
         }
         self.settle_chosen_material();
+        // The taper node selected, refused: its limit sought (docs/tools/taper.md).
+        self.update_taper_limit();
         // How far the file being read is (the load's window shows it).
         let mut moved = false;
         for (id, p) in self.kernel.progress() {
@@ -404,9 +406,9 @@ impl Editor {
                 if let Some(mods) = self.enter_waits.take() {
                     self.inside(|e| e.input_tool(crate::tools::ToolInput::Key { key: crate::tools::Key::Enter, mods }));
                 }
-            } else if self.steepest_job == Some(id) {
-                self.steepest_job = None;
-                self.steepest_done(result);
+            } else if self.limit_job == Some(id) {
+                self.limit_job = None;
+                self.limit_done(result);
             } else if let Some((_, title, said)) = self.steepest_failed.take_if(|(j, ..)| *j == id) {
                 self.steepest_failed_done(title, said, result);
             } else if self.node_raw_job == Some(id) {
