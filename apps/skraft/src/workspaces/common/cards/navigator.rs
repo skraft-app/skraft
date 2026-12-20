@@ -6,7 +6,7 @@ use crate::workspaces::common::object_menu::{self, Place, RenameRequest, scope_i
 use skraft_tools::MenuTarget;
 use skraft_tools::search::NameKey;
 
-fn occurrence_icon(doc: &Document, o: &Occurrence) -> egui::ImageSource<'static> {
+fn occurrence_icon(doc: &Document, o: &ComponentOccurrence) -> egui::ImageSource<'static> {
     if doc.part(o.component).is_ok() { icons::PART } else { icons::COMPONENT }
 }
 
@@ -139,7 +139,7 @@ pub(super) type Holds = FastMap<Id, bool>;
 pub(super) struct NavigatorRow<'d> {
     /// The occurrences above it.
     pub(super) path: Vec<Id>,
-    pub(super) occurrence: &'d Occurrence,
+    pub(super) occurrence: &'d ComponentOccurrence,
     /// Its folding state, for a module, a part, a composition.
     pub(super) fold: Option<Fold>,
     /// A module above it is hidden: it is not drawn either.
@@ -451,7 +451,7 @@ struct OccurrenceLinks {
     shapes: Option<String>,
 }
 
-fn occurrence_links(editor: &Editor, doc: &Document, here: Id, o: &Occurrence) -> OccurrenceLinks {
+fn occurrence_links(editor: &Editor, doc: &Document, here: Id, o: &ComponentOccurrence) -> OccurrenceLinks {
     let source = skraft_model::LinkSource { module: here, occurrence: o.id };
     let list: Vec<_> = editor.link_overlaps().of(source).collect();
     let overlap_tip = (!list.is_empty()).then(|| {
@@ -609,7 +609,7 @@ fn occurrence_line(
 fn drop_on_occurrence(
     ui: &egui::Ui,
     editor: &Editor,
-    o: &Occurrence,
+    o: &ComponentOccurrence,
     path: &EntityPath,
     response: &egui::Response,
     actions: &mut Vec<Action>,
@@ -725,7 +725,7 @@ fn occurrence_row(
     match (renaming, start_rename(ui, &response, renaming.is_some(), alone, key, renamed)) {
         (Some(true), Some(Some(name))) => {
             let context = doc.context_of(&path.occurrences).unwrap_or(doc.root());
-            actions.push(Action::Apply(Operation::RenameOccurrence { context, occurrence: o.id, name }));
+            actions.push(Action::Apply(Operation::RenameComponentOccurrence { context, occurrence: o.id, name }));
         }
         (_, Some(Some(name))) if !name.is_empty() => {
             actions.push(Action::Apply(Operation::RenameComponent { component: o.component, name }));
@@ -998,8 +998,8 @@ fn ordered<T>(items: &[T], by_name: bool, ahead: impl Fn(&T) -> bool, name: impl
 
 /// The occurrences of a module as the navigator lists them: the modules first, each kind
 /// by the name its row shows first (its own, else its component's) when `by_name`.
-fn occurrences_ordered<'d>(doc: &Document, a: &'d skraft_model::Module, by_name: bool) -> Vec<&'d Occurrence> {
-    let name = |o: &Occurrence| {
+fn occurrences_ordered<'d>(doc: &Document, a: &'d skraft_model::Module, by_name: bool) -> Vec<&'d ComponentOccurrence> {
+    let name = |o: &ComponentOccurrence| {
         let own = (!o.name.is_empty()).then_some(o.name.as_str());
         NameKey::new(own.or_else(|| doc.component(o.component).ok().map(|c| c.name.as_str())).unwrap_or_default())
     };
@@ -1119,7 +1119,7 @@ pub(super) struct Filtered<'a, 'd> {
 
 impl<'d> Filtered<'_, 'd> {
     /// Does the occurrence `o` pass itself?
-    pub(super) fn occurrence(&self, o: &Occurrence) -> bool {
+    pub(super) fn occurrence(&self, o: &ComponentOccurrence) -> bool {
         let Ok(c) = self.doc.component(o.component) else { return false };
         self.matcher.name([o.name.as_str(), c.name.as_str()])
     }
@@ -1186,7 +1186,7 @@ impl<'d> Filtered<'_, 'd> {
         bodies: &'d [skraft_model::BodyOccurrence],
         group: &mut Vec<Id>,
         path: &[Id],
-        o: &'d Occurrence,
+        o: &'d ComponentOccurrence,
         hidden_above: bool,
         out: &mut Vec<NavigatorRow<'d>>,
     ) {

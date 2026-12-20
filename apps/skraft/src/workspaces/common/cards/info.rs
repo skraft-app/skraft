@@ -216,7 +216,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
                 field_label(ui, t!("panel.entity_info.occurrence"));
                 // Emptied, cleared: the occurrence shown by its component's name alone.
                 if let Some(name) = name_field(ui, (o.id, 0), &o.name, field, true) {
-                    actions.push(Action::Apply(Operation::RenameOccurrence { context, occurrence: o.id, name }));
+                    actions.push(Action::Apply(Operation::RenameComponentOccurrence { context, occurrence: o.id, name }));
                 }
                 ui.end_row();
                 // At the top of its three fields, level with the first.
@@ -255,7 +255,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
             });
             // The part's (or module's), then the occurrence's own (docs/model/properties.md).
             props::section(ui, doc, &PropTarget::Component(c.id), t!("panel.properties.title"), actions);
-            let occurrence = PropTarget::Occurrence { context, occurrence: o.id };
+            let occurrence = PropTarget::ComponentOccurrence { context, occurrence: o.id };
             props::section(ui, doc, &occurrence, t!("panel.properties.occurrence_title"), actions);
         }
         many => {

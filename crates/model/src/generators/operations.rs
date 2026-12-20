@@ -33,7 +33,7 @@ impl Document {
         let Some(key) = self.module(context)?.occurrence(occurrence).map(|o| o.key.clone().unwrap_or(first.key.clone())) else {
             return Ok(());
         };
-        let stands = |o: &Occurrence| o.component == part && o.key.as_ref().unwrap_or(&first.key) == &key;
+        let stands = |o: &ComponentOccurrence| o.component == part && o.key.as_ref().unwrap_or(&first.key) == &key;
         let others = self.components.values().filter_map(|c| c.as_module()).flat_map(|m| m.occurrences()).any(stands);
         let shared = g.outputs.iter().filter(|o| o.part == part).count() > 1;
         if shared && !others {
@@ -248,7 +248,7 @@ impl Document {
         let mut outputs = Vec::new();
         for key in kind.keys() {
             let out = self.new_output(&consumed, kind, &base, key)?;
-            occurrences.push(Occurrence::new(self.fresh_id(), out.part, DAffine3::IDENTITY));
+            occurrences.push(ComponentOccurrence::new(self.fresh_id(), out.part, DAffine3::IDENTITY));
             outputs.push(out);
         }
         let id = self.fresh_id();
@@ -365,7 +365,7 @@ impl Document {
             let mut out = self.new_output(&from, kind, &base, key.clone())?;
             out.frame = first_placement;
             for (module, at) in &beside {
-                let o = Occurrence::new(self.fresh_id(), out.part, *at);
+                let o = ComponentOccurrence::new(self.fresh_id(), out.part, *at);
                 created.push(o.id);
                 self.module_mut(*module)?.occurrences_mut().push(o);
             }
@@ -374,7 +374,7 @@ impl Document {
         outputs.sort_by_key(|o| keys.iter().position(|k| *k == o.key));
         if !gone.is_empty() {
             let kept: BTreeSet<Id> = outputs.iter().map(|o| o.part).collect();
-            let leaves = |o: &Occurrence| {
+            let leaves = |o: &ComponentOccurrence| {
                 gone.iter().any(|(part, key, first)| o.component == *part && (!kept.contains(part) || stands_for(o, key, *first)))
             };
             for m in self.modules_holding(leaves) {

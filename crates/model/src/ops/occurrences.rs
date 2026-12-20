@@ -4,7 +4,7 @@
 use glam::{DAffine3, DVec3};
 use skraft_i18n::t;
 
-use crate::document::{ComponentKind, Document, Guide, Id, Module, Occurrence, is_identity};
+use crate::document::{ComponentKind, ComponentOccurrence, Document, Guide, Id, Module, is_identity};
 use crate::{Error, FastSet, Refusal, Result};
 
 use super::{MAX_ARRAY, Outcome};
@@ -39,7 +39,7 @@ impl Document {
         let at = ctx.occurrences().iter().position(|o| entities.contains(&o.id)).unwrap_or(ctx.occurrences().len());
         ctx.occurrences_mut().retain(|o| !entities.contains(&o.id));
         let at = at.min(ctx.occurrences().len());
-        ctx.occurrences_mut().insert(at, Occurrence::new(id, module, DAffine3::from_translation(corner)));
+        ctx.occurrences_mut().insert(at, ComponentOccurrence::new(id, module, DAffine3::from_translation(corner)));
         let gathered: Vec<Id> = entities.iter().copied().collect();
         self.links_gathered(context, &gathered, id);
         Ok(Outcome { created: vec![id], ..Outcome::default() })
@@ -108,18 +108,18 @@ impl Document {
 
     /// Clones of the occurrences `ids` of `context`, in the context's order; every id must be
     /// there.
-    pub(crate) fn occurrences_of(&self, context: Id, ids: &[Id]) -> Result<Vec<Occurrence>> {
+    pub(crate) fn occurrences_of(&self, context: Id, ids: &[Id]) -> Result<Vec<ComponentOccurrence>> {
         let at = self.positions_of(context, ids)?;
         let occurrences = self.module(context)?.occurrences();
         Ok(at.into_iter().map(|i| occurrences[i].clone()).collect())
     }
 
     /// Adds copies of `sources` (fresh ids, same components) to `context`, moved by `t`.
-    pub(super) fn add_copies(&mut self, context: Id, sources: &[Occurrence], t: &DAffine3) -> Result<Vec<Id>> {
+    pub(super) fn add_copies(&mut self, context: Id, sources: &[ComponentOccurrence], t: &DAffine3) -> Result<Vec<Id>> {
         let mut copies = Vec::with_capacity(sources.len());
         for s in sources {
             let id = self.fresh_id();
-            copies.push(Occurrence { id, transform: *t * s.transform, ..s.clone() });
+            copies.push(ComponentOccurrence { id, transform: *t * s.transform, ..s.clone() });
         }
         let created = copies.iter().map(|c| c.id).collect();
         self.module_mut(context)?.occurrences_mut().extend(copies);

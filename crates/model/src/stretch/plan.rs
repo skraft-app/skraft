@@ -11,7 +11,7 @@ use glam::DAffine3;
 use skraft_kernel::Stretch;
 
 use super::{Key, anchor_move, relative, within};
-use crate::document::{Document, Id, MAX_DEPTH, Occurrence};
+use crate::document::{ComponentOccurrence, Document, Id, MAX_DEPTH};
 use crate::generators::{ImageAt, MadeImage};
 use crate::{Error, Result};
 
@@ -47,7 +47,7 @@ pub struct StretchPlan {
 /// An occurrence a stretch reaches.
 #[derive(Clone, Debug)]
 pub(crate) struct Node {
-    pub occurrence: Occurrence,
+    pub occurrence: ComponentOccurrence,
     /// Its placement in the axes of the stretch reaching it.
     pub placed: DAffine3,
     pub fate: Fate,
@@ -153,11 +153,11 @@ impl Planner<'_> {
     /// axis its generator fixes); a module standing for a part made counts as that part.
     fn level(
         &mut self,
-        occs: &[(Occurrence, DAffine3)],
+        occs: &[(ComponentOccurrence, DAffine3)],
         s: &Stretch,
         shift: f64,
         depth: usize,
-        holder: Option<&[Occurrence]>,
+        holder: Option<&[ComponentOccurrence]>,
         path: &mut Vec<Id>,
     ) -> Vec<Node> {
         if depth > MAX_DEPTH {
@@ -204,7 +204,8 @@ impl Planner<'_> {
                         let (key, axis, first) = d.signature(o.component, &stretch, depth);
                         let inner = match d.module(o.component) {
                             Ok(m) => {
-                                let occs: Vec<(Occurrence, DAffine3)> = m.occurrences().iter().map(|c| (c.clone(), c.transform)).collect();
+                                let occs: Vec<(ComponentOccurrence, DAffine3)> =
+                                    m.occurrences().iter().map(|c| (c.clone(), c.transform)).collect();
                                 path.push(o.id);
                                 let inner = self.level(&occs, &stretch, shift + anchor, depth + 1, None, path);
                                 path.pop();

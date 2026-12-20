@@ -16,7 +16,7 @@ use glam::DAffine3;
 use skraft_i18n::t;
 use skraft_kernel::StepImport;
 
-use crate::document::{ComponentKind, Document, Id, Material, MaterialKind, Module, Occurrence, Source};
+use crate::document::{ComponentKind, ComponentOccurrence, Document, Id, Material, MaterialKind, Module, Source};
 
 /// The colour of a material a STEP file names: a neutral grey, the file saying nothing of it.
 const MATERIAL_COLOR: [u8; 3] = [190, 190, 190];
@@ -67,7 +67,7 @@ impl Document {
         let mut component_of: Vec<Option<Id>> = vec![None; step.products.len()];
         for (k, p) in step.products.iter().enumerate() {
             let product_name = if p.name.is_empty() { None } else { Some(p.name.clone()) };
-            let mut occurrences: Vec<Occurrence> = Vec::new();
+            let mut occurrences: Vec<ComponentOccurrence> = Vec::new();
             if p.children.is_empty()
                 && let [body] = p.bodies.as_slice()
             {
@@ -100,12 +100,12 @@ impl Document {
                 );
                 report.parts += 1;
                 let id = doc.fresh_id();
-                occurrences.push(Occurrence::new(id, part, DAffine3::IDENTITY));
+                occurrences.push(ComponentOccurrence::new(id, part, DAffine3::IDENTITY));
             }
             for c in &p.children {
                 if let Some(Some(component)) = component_of.get(c.product) {
                     let id = doc.fresh_id();
-                    occurrences.push(Occurrence { name: c.name.clone(), ..Occurrence::new(id, *component, c.transform) });
+                    occurrences.push(ComponentOccurrence { name: c.name.clone(), ..ComponentOccurrence::new(id, *component, c.transform) });
                 }
             }
             if occurrences.is_empty() {
@@ -126,7 +126,7 @@ impl Document {
         for r in &step.roots {
             if let Some(Some(component)) = component_of.get(r.product) {
                 let id = doc.fresh_id();
-                top.push(Occurrence { name: r.name.clone(), ..Occurrence::new(id, *component, r.transform) });
+                top.push(ComponentOccurrence { name: r.name.clone(), ..ComponentOccurrence::new(id, *component, r.transform) });
             }
         }
         if let Ok(a) = doc.module_mut(root) {

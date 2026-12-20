@@ -8,7 +8,7 @@ use skraft_kernel::Solid;
 
 use crate::{FastMap, FastSet};
 
-use super::{ComponentKind, Document, EntityPath, Family, Guide, Id, MAX_DEPTH, Occurrence, Source};
+use super::{ComponentKind, ComponentOccurrence, Document, EntityPath, Family, Guide, Id, MAX_DEPTH, Source};
 
 /// [`Document::placed_changes`]'s walk: what it compares with, and what it found.
 struct ChangesWalk<'a> {
@@ -207,7 +207,7 @@ impl Document {
             return;
         }
         // Occurrences keep their order: matched by place, else (some added or removed) by id.
-        let mut by_id: Option<FastMap<Id, &Occurrence>> = None;
+        let mut by_id: Option<FastMap<Id, &ComponentOccurrence>> = None;
         // Placed alike above: an occurrence left as it was is placed alike (no product to
         // work out). Neighbours often share their component: the last one found unchanged.
         let same_above = t == tb;

@@ -144,7 +144,7 @@ pub enum Operation {
     /// Removes occurrences from `context`.
     Delete { context: Id, entities: Vec<Id> },
     /// Names one occurrence of `context` ("Gauche"); trimmed, empty to clear.
-    RenameOccurrence { context: Id, occurrence: Id, name: String },
+    RenameComponentOccurrence { context: Id, occurrence: Id, name: String },
     /// Names a part or a module (no more automatic: docs/model/bodies.md#automatic-names);
     /// trimmed, never empty, unique in the document.
     RenameComponent { component: Id, name: String },
@@ -715,7 +715,7 @@ impl Operation {
             }
             Operation::Copies { .. } | Operation::CopyBodies { .. } => t!("operation.copies"),
             Operation::Delete { .. } => t!("operation.delete"),
-            Operation::RenameOccurrence { .. }
+            Operation::RenameComponentOccurrence { .. }
             | Operation::RenameComponent { .. }
             | Operation::RenameBody { .. }
             | Operation::RenameBodyOccurrence { .. } => {

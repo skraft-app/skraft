@@ -38,7 +38,7 @@ fn properties_are_typed_kept_by_copies_and_saved() {
     let targets = [
         (PropTarget::Component(root), EntityKind::Model),
         (PropTarget::Component(part), EntityKind::Part),
-        (PropTarget::Occurrence { context: root, occurrence: a }, EntityKind::Occurrence),
+        (PropTarget::ComponentOccurrence { context: root, occurrence: a }, EntityKind::ComponentOccurrence),
         (PropTarget::Body { part, body: def }, EntityKind::Body),
         (PropTarget::BodyOccurrence { part, occurrence: body }, EntityKind::BodyOccurrence),
         (PropTarget::Material(oak), EntityKind::Material),
@@ -51,7 +51,7 @@ fn properties_are_typed_kept_by_copies_and_saved() {
         assert_eq!(h.document().props(target).unwrap().get("user.prix"), Some(&price));
     }
     // Removed, kept apart.
-    let occurrence = PropTarget::Occurrence { context: root, occurrence: a };
+    let occurrence = PropTarget::ComponentOccurrence { context: root, occurrence: a };
     h.apply(set_props(occurrence.clone(), &[("user.note", None)])).unwrap();
     assert_eq!(h.document().props(&occurrence).unwrap().len(), 1);
     // Changes in a row to the same keys undo in one go.
@@ -66,7 +66,7 @@ fn properties_are_typed_kept_by_copies_and_saved() {
         .apply(Operation::Duplicate { context: root, entities: vec![a], transform: DAffine3::from_translation(DVec3::X * 50.0) })
         .unwrap()
         .created[0];
-    let copy_target = PropTarget::Occurrence { context: root, occurrence: copy };
+    let copy_target = PropTarget::ComponentOccurrence { context: root, occurrence: copy };
     assert_eq!(h.document().props(&copy_target).unwrap(), h.document().props(&occurrence).unwrap());
     h.apply(Operation::MakeUnique { context: root, occurrence: copy }).unwrap();
     let unique = occ(h.document(), &EntityPath::root(copy)).component;
@@ -95,7 +95,7 @@ fn property_definitions_check_their_values() {
     let root = h.document().root();
     let a = add(&mut h, cube(DVec3::ZERO, 10.0));
     let part = PropTarget::Component(occ(h.document(), &EntityPath::root(a)).component);
-    let occurrence = PropTarget::Occurrence { context: root, occurrence: a };
+    let occurrence = PropTarget::ComponentOccurrence { context: root, occurrence: a };
     let species = PropDef {
         label: "Essence".into(),
         choices: vec!["Chêne".into(), "Hêtre".into()],

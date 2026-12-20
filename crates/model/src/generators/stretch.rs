@@ -115,10 +115,10 @@ impl Document {
     /// (generators chained) counts as that part.
     pub(crate) fn made_images(
         &self,
-        occs: &[(Occurrence, DAffine3)],
+        occs: &[(ComponentOccurrence, DAffine3)],
         s: &Stretch,
         crossed: &[bool],
-        holder: Option<&[Occurrence]>,
+        holder: Option<&[ComponentOccurrence]>,
     ) -> Vec<ImageAt> {
         let mut images: Vec<ImageAt> = Vec::new();
         for (k, (o, t)) in occs.iter().enumerate() {

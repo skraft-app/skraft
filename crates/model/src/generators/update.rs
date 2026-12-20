@@ -443,7 +443,7 @@ impl Document {
     fn split_chained(&mut self, generator: Id, key: &OutputKey) -> Result<(Id, Vec<Taken>)> {
         let (copy, parts) = self.copy_generator(generator)?;
         let modules: BTreeSet<Id> = self.modules_of_generator(generator).into_iter().collect();
-        let stands = |o: &Occurrence| modules.contains(&o.component) && o.key.as_ref() == Some(key);
+        let stands = |o: &ComponentOccurrence| modules.contains(&o.component) && o.key.as_ref() == Some(key);
         let holders = self.modules_holding(stands);
         let mut copies: BTreeMap<Id, Id> = BTreeMap::new();
         let mut taken: Vec<Taken> = Vec::new();

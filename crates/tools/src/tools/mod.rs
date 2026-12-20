@@ -990,7 +990,11 @@ impl Cx<'_> {
     /// The shape the occurrence `o` of the module `context` leads to places, when it places a
     /// part: its own, or what stands in its stead in the scene (a generator open's source,
     /// [`crate::scene::Scene::stand_in_at`]) — what a tool measures it by.
-    pub fn placed_shape(&self, context: &[Id], o: &skraft_model::Occurrence) -> Option<&std::sync::Arc<skraft_model::kernel::Solid>> {
+    pub fn placed_shape(
+        &self,
+        context: &[Id],
+        o: &skraft_model::ComponentOccurrence,
+    ) -> Option<&std::sync::Arc<skraft_model::kernel::Solid>> {
         let part = self.doc.part(o.component).ok()?;
         let chain: Vec<Id> = context.iter().copied().chain([o.id]).collect();
         Some(self.scene.stand_in_at(&chain).unwrap_or(part.shape()))

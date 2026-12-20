@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::props::Props;
 use crate::{Error, FastMap, FastSet, Operation, Result};
 
-use super::{Document, Id, MAX_DEPTH, Module, Occurrence, Part, name_base, numbered_name};
+use super::{ComponentOccurrence, Document, Id, MAX_DEPTH, Module, Part, name_base, numbered_name};
 
 /// A shared, named definition: a part or a module (docs/model/data-model.md).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -509,7 +509,7 @@ impl Document {
     /// With `reuse` (the fragment was copied from this document, whose ids still name the same
     /// things, docs/tools/copy-paste.md), the components and materials still here are used as they are; only
     /// the others are copied.
-    pub(crate) fn graft(&mut self, fragment: &Document, reuse: bool) -> Result<(Vec<Occurrence>, BTreeMap<String, String>)> {
+    pub(crate) fn graft(&mut self, fragment: &Document, reuse: bool) -> Result<(Vec<ComponentOccurrence>, BTreeMap<String, String>)> {
         // Its properties' definitions taken in, its keys renamed where they would contradict
         // ours (docs/model/properties.md).
         let renamed = self.adopt_prop_defs(&fragment.prop_defs, fragment.each_props());
@@ -569,11 +569,11 @@ impl Document {
             .filter(|id| **id != fragment.root)
             .map(|id| (*id, if kept.contains(id) { *id } else { self.fresh_id() }))
             .collect();
-        let occurrences = |doc: &mut Document, list: &[Occurrence]| -> Result<Vec<Occurrence>> {
+        let occurrences = |doc: &mut Document, list: &[ComponentOccurrence]| -> Result<Vec<ComponentOccurrence>> {
             list.iter()
                 .map(|o| {
                     let component = *components.get(&o.component).ok_or(Error::NotFound(o.component))?;
-                    Ok(Occurrence { id: doc.fresh_id(), component, key: None, ..o.clone() })
+                    Ok(ComponentOccurrence { id: doc.fresh_id(), component, key: None, ..o.clone() })
                 })
                 .collect()
         };

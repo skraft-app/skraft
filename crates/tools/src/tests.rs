@@ -7548,7 +7548,7 @@ fn with_ask_name_the_dialog_opens_and_the_name_joins_the_creation() {
     // Something done since: a step of its own.
     let o = box_then_quick(&mut e);
     let naming = e.take_naming().unwrap();
-    e.apply(Operation::RenameOccurrence { context: e.document().root(), occurrence: o, name: "Gauche".into() }).unwrap();
+    e.apply(Operation::RenameComponentOccurrence { context: e.document().root(), occurrence: o, name: "Gauche".into() }).unwrap();
     let steps = e.history().journal().count();
     e.give_name(&naming, "Dos").unwrap();
     assert_eq!(e.history().journal().count(), steps + 1);

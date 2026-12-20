@@ -5,8 +5,8 @@ use skraft_i18n::t;
 use skraft_kernel::Stretch;
 
 use crate::document::{
-    Body, BodyOccurrence, ComponentKind, Document, EntityPath, Family, FinishSpec, Guide, Id, Material, MaterialKind, Occurrence, Part,
-    Sign, TypeSpec, is_identity,
+    Body, BodyOccurrence, ComponentKind, ComponentOccurrence, Document, EntityPath, Family, FinishSpec, Guide, Id, Material, MaterialKind,
+    Part, Sign, TypeSpec, is_identity,
 };
 use crate::props::Props;
 use crate::{Error, Refusal, Result};
@@ -349,7 +349,7 @@ impl Document {
                     return Err(Error::Cycle);
                 }
                 let mut created: Vec<Id> = top.iter().map(|o| o.id).collect();
-                let placed = top.into_iter().map(|o| Occurrence { transform: *transform * o.transform, ..o });
+                let placed = top.into_iter().map(|o| ComponentOccurrence { transform: *transform * o.transform, ..o });
                 self.module_mut(*context)?.occurrences_mut().extend(placed);
                 let guides: Vec<Guide> = sources.iter().map(|g| g.moved(self.fresh_id(), transform)).collect();
                 created.extend(guides.iter().map(|g| g.id));
@@ -400,7 +400,7 @@ impl Document {
                 let part = self.insert_component(&t!("default_name.part"), false, ComponentKind::Part(part));
                 let id = self.fresh_id();
                 let transform = *placement * DAffine3::from_translation(at);
-                self.module_mut(*context)?.occurrences_mut().push(Occurrence::new(id, part, transform));
+                self.module_mut(*context)?.occurrences_mut().push(ComponentOccurrence::new(id, part, transform));
                 Ok(Outcome { created: vec![id], ..Outcome::default() })
             }
             Operation::DrawPrimitive { context, primitive, placement, material } => {
@@ -492,7 +492,7 @@ impl Document {
                 self.component_mut(*context)?.guides.retain(|g| !guides.contains(&g.id));
                 Ok(Outcome::default())
             }
-            Operation::RenameOccurrence { context, occurrence, name } => {
+            Operation::RenameComponentOccurrence { context, occurrence, name } => {
                 self.occurrences_of(*context, &[*occurrence])?;
                 if let Some(o) = self.module_mut(*context)?.occurrence_mut(*occurrence) {
                     o.name = name.trim().to_owned();
@@ -538,7 +538,7 @@ impl Document {
                     let id = self.fresh_id();
                     copied.push((c.id, id));
                     // A module hidden leaves its content hidden.
-                    copies.push(Occurrence { id, transform: o.transform * c.transform, hidden: c.hidden || o.hidden, ..c });
+                    copies.push(ComponentOccurrence { id, transform: o.transform * c.transform, hidden: c.hidden || o.hidden, ..c });
                 }
                 let created = copies.iter().map(|c| c.id).collect();
                 // Its guides stay where they were, in the context.
@@ -608,7 +608,7 @@ impl Document {
                     return Err(Error::Cycle);
                 }
                 let id = self.fresh_id();
-                self.module_mut(*context)?.occurrences_mut().push(Occurrence::new(id, *component, *transform));
+                self.module_mut(*context)?.occurrences_mut().push(ComponentOccurrence::new(id, *component, *transform));
                 Ok(Outcome { created: vec![id], ..Outcome::default() })
             }
             Operation::ReplaceOccurrences { context, entities, component } => {

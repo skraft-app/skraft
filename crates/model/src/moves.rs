@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use glam::DAffine3;
 
-use crate::document::{Body, BodyOccurrence, Document, EntityPath, Id, Occurrence, Part, Sign};
+use crate::document::{Body, BodyOccurrence, ComponentOccurrence, Document, EntityPath, Id, Part, Sign};
 use crate::ops::{BodiesTo, Operation, Outcome, Scope, Solver, Warning, note_refused, relocate};
 use crate::{Error, Refusal, Result};
 
@@ -371,7 +371,7 @@ impl Document {
             return Err(Error::Invalid(Refusal::NoBodies));
         }
         let (source, into) = (self.context_of(from)?, self.context_of(to)?);
-        let moving: Vec<Occurrence> = self.occurrences_of(source, occurrences)?;
+        let moving: Vec<ComponentOccurrence> = self.occurrences_of(source, occurrences)?;
         if source == into {
             return Ok(Outcome::default());
         }
@@ -383,7 +383,7 @@ impl Document {
         let mut placed = Vec::with_capacity(moving.len());
         for o in moving {
             let id = if copy { self.fresh_id() } else { o.id };
-            placed.push(Occurrence { id, transform: carry * o.transform, ..o });
+            placed.push(ComponentOccurrence { id, transform: carry * o.transform, ..o });
         }
         if !copy {
             self.module_mut(source)?.occurrences_mut().retain(|o| !occurrences.contains(&o.id));

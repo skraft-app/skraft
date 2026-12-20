@@ -16,7 +16,7 @@
 use glam::{DAffine3, DVec3};
 use skraft_kernel::Stretch;
 
-use crate::document::{Body, BodyOccurrence, Document, EntityPath, Id, Occurrence, Part, Sign};
+use crate::document::{Body, BodyOccurrence, ComponentOccurrence, Document, EntityPath, Id, Part, Sign};
 use crate::ops::Solver;
 use crate::{Boolean, Error, FastMap, Outcome, Refusal, Result, Scope};
 
@@ -176,7 +176,7 @@ impl Document {
             let o = self.resolve(&targets[k])?.clone();
             let id = self.fresh_id();
             let ctx = self.context_of(&targets[k].occurrences)?;
-            self.module_mut(ctx)?.occurrences_mut().push(Occurrence { id, component: copy, hidden: false, ..o });
+            self.module_mut(ctx)?.occurrences_mut().push(ComponentOccurrence { id, component: copy, hidden: false, ..o });
             targets[k] = EntityPath::new(targets[k].occurrences.clone(), id);
         }
         Ok(())

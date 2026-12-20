@@ -25,7 +25,7 @@ use std::sync::Arc;
 use glam::{DAffine3, DVec3};
 use skraft_kernel::{Display, Mesh, Quality, Snaps, Solid};
 use skraft_model::{
-    ComponentKind, Document, EntityPath, FastMap, FastSet, GuideShape, Id, MAX_DEPTH, Module, Occurrence, Section, Seen, Sign,
+    ComponentKind, ComponentOccurrence, Document, EntityPath, FastMap, FastSet, GuideShape, Id, MAX_DEPTH, Module, Section, Seen, Sign,
 };
 
 use crate::bvh::{Aabb, Bvh, ray_box_entry};
@@ -1553,7 +1553,7 @@ impl<'d> ContextIndex<'d> {
         self.transform
     }
 
-    pub fn occurrence(&self, id: Id) -> Option<&'d Occurrence> {
+    pub fn occurrence(&self, id: Id) -> Option<&'d ComponentOccurrence> {
         self.module.occurrence(id)
     }
 

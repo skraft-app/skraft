@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result};
 
-use super::{Document, Guide, Id, Occurrence, Part};
+use super::{ComponentOccurrence, Document, Guide, Id, Part};
 
 /// A guide in the scene (docs/tools/tape-measure.md): the occurrences from the root to the
 /// component it belongs to — a module, or a part placed by the last one —, then its id. Two
@@ -121,7 +121,7 @@ impl Document {
     }
 
     /// The occurrence a path names.
-    pub fn resolve(&self, path: &EntityPath) -> Result<&Occurrence> {
+    pub fn resolve(&self, path: &EntityPath) -> Result<&ComponentOccurrence> {
         let ctx = self.context_of(&path.occurrences)?;
         self.module(ctx)?.occurrence(path.entity).ok_or(Error::NotFound(path.entity))
     }

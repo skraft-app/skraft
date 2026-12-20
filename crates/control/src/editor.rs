@@ -353,7 +353,7 @@ fn occurrence_edit(e: &mut Editor, p: &OccurrenceEditParams) -> Outcome {
     };
     let mut ops = Vec::new();
     if let Some(name) = &p.name {
-        ops.push(Operation::RenameOccurrence { context, occurrence, name: name.clone() });
+        ops.push(Operation::RenameComponentOccurrence { context, occurrence, name: name.clone() });
     }
     apply_all(e, "model.components.occurrences.edit", ops)?;
     let name = e.document().module(context).ok().and_then(|m| m.occurrence(occurrence)).map(|o| o.name.clone());

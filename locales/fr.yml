@@ -2773,7 +2773,7 @@ property:
     model: "Modèle"
     part: "Pièce"
     module: "Module"
-    occurrence: "Exemplaire"
+    component_occurrence: "Exemplaire"
     body: "Corps"
     body_occurrence: "Exemplaire de corps"
     material: "Matière"

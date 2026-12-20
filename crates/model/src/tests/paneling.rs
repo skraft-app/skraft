@@ -707,7 +707,7 @@ fn a_shared_panel_panelled_again_splits_when_no_longer_equal() {
     let d = h.document();
     assert_eq!(d.generators().len(), 3, "the second paneling copied for the side that changed");
     // Each side's edge panels, up to its top: the left's 300, the right's under the top, 264.
-    let holders: Vec<Occurrence> =
+    let holders: Vec<ComponentOccurrence> =
         d.module(module).unwrap().occurrences().iter().filter(|x| d.module(x.component).is_ok()).cloned().collect();
     assert_eq!(holders.len(), 2);
     assert_ne!(holders[0].component, holders[1].component, "a module of its own for each side");
@@ -1271,7 +1271,7 @@ fn one_of_two_equal_panels_stretched_alone() {
         let mut h = History::new(Document::new());
         let (o, module, _) = two_sides(&mut h, &[DVec3::Z]);
         let occs = h.document().module(module).unwrap().occurrences().to_vec();
-        let shares = |x: &Occurrence| occs.iter().filter(|y| y.component == x.component).count() == 2;
+        let shares = |x: &ComponentOccurrence| occs.iter().filter(|y| y.component == x.component).count() == 2;
         let (first, other) = {
             let sides: Vec<Id> = occs.iter().filter(|x| shares(x)).map(|x| x.id).collect();
             (sides[0], sides[1])

@@ -14,8 +14,8 @@ use skraft_kernel::paneling::{Joint, PanelTask};
 use skraft_kernel::{Bound, SlabNames, Solid, Stretch};
 
 use crate::document::{
-    Body, BodyOccurrence, BodySource, Component, ComponentKind, Document, EntityPath, Id, Module, Occurrence, Part, Sign, identity,
-    numbered_name,
+    Body, BodyOccurrence, BodySource, Component, ComponentKind, ComponentOccurrence, Document, EntityPath, Id, Module, Part, Sign,
+    identity, numbered_name,
 };
 use crate::ops::{Outcome, Scope, Solver, is_rigid};
 use crate::twins::Twins;
@@ -378,7 +378,7 @@ impl Document {
     /// Where the source of the generator that made the part `occurrence` places lies in that
     /// part's axes, for the key it stands for: its placement undone ([`Document::placement_of`])
     /// (docs/decisions/0078-generators-parts-made-from-a-source.md).
-    pub fn source_in_part(&self, occurrence: &Occurrence) -> DAffine3 {
+    pub fn source_in_part(&self, occurrence: &ComponentOccurrence) -> DAffine3 {
         let Some((g, _)) = self.standing_for(occurrence.component) else { return DAffine3::IDENTITY };
         self.source_for(occurrence, g.id).unwrap_or(DAffine3::IDENTITY)
     }
@@ -390,7 +390,7 @@ impl Document {
     /// generated body in the next one's source —, each placement undone in turn. Through a
     /// generator whose parts a module holds too: that module stands for the earlier generator's
     /// key, and is where to open it (docs/model/generators.md#in-the-editor).
-    pub fn source_for(&self, occurrence: &Occurrence, generator: Id) -> Option<DAffine3> {
+    pub fn source_for(&self, occurrence: &ComponentOccurrence, generator: Id) -> Option<DAffine3> {
         let (g, first) = self.standing_for(occurrence.component)?;
         let key = occurrence.key.as_ref().unwrap_or(&first.key);
         let out = g.outputs.iter().find(|o| o.part == first.part && o.key == *key).unwrap_or(&first);
@@ -432,14 +432,14 @@ impl Document {
     }
 
     /// The modules holding an occurrence `takes` takes.
-    fn modules_holding(&self, takes: impl Fn(&Occurrence) -> bool) -> Vec<Id> {
+    fn modules_holding(&self, takes: impl Fn(&ComponentOccurrence) -> bool) -> Vec<Id> {
         let holds = |c: &Component| matches!(&c.kind, ComponentKind::Module(m) if m.occurrences().iter().any(&takes));
         self.components.iter().filter(|(_, c)| holds(c)).map(|(id, _)| *id).collect()
     }
 
     /// Every occurrence `takes` takes, in any module, changed by `change`; the modules holding
     /// none left as they are (not copied).
-    fn change_occurrences(&mut self, takes: impl Fn(&Occurrence) -> bool, mut change: impl FnMut(&mut Occurrence)) {
+    fn change_occurrences(&mut self, takes: impl Fn(&ComponentOccurrence) -> bool, mut change: impl FnMut(&mut ComponentOccurrence)) {
         for c in self.components.values_mut() {
             let ComponentKind::Module(m) = &c.kind else { continue };
             if !m.occurrences().iter().any(&takes) {
@@ -501,7 +501,7 @@ impl Document {
 
 /// Does the occurrence `o` stand for the key `key` of the part it places — it says so, or says
 /// none and `key` is that part's `first`?
-fn stands_for(o: &Occurrence, key: &OutputKey, first: bool) -> bool {
+fn stands_for(o: &ComponentOccurrence, key: &OutputKey, first: bool) -> bool {
     o.key.as_ref() == Some(key) || (first && o.key.is_none())
 }
 

@@ -40,7 +40,7 @@ use skraft_kernel::Stretch;
 
 #[cfg(doc)]
 use crate::document::StretchMask;
-use crate::document::{ComponentKind, Document, EntityPath, GuideShape, Id, MAX_DEPTH, Occurrence};
+use crate::document::{ComponentKind, ComponentOccurrence, Document, EntityPath, GuideShape, Id, MAX_DEPTH};
 use crate::{Error, Result, Scope};
 
 /// A part stretched by an operation: the part as it is after it (the same, or a copy), the part
@@ -176,7 +176,7 @@ impl Document {
         context: &[Id],
         occurrences: &[Id],
         frame: &DAffine3,
-    ) -> Result<Vec<(Occurrence, DAffine3)>> {
+    ) -> Result<Vec<(ComponentOccurrence, DAffine3)>> {
         let a = self.module(self.context_of(context)?)?;
         if occurrences.is_empty() {
             return Err(Error::Invalid(crate::Refusal::NothingStretched));

@@ -95,14 +95,14 @@ fn deleting_a_component_takes_all_its_occurrences() {
 fn replacing_occurrences_keeps_their_placement_name_and_visibility() {
     let (mut h, a3, groups, asm, pa, pb) = library();
     let root = h.document().root();
-    h.apply(Operation::RenameOccurrence { context: root, occurrence: a3, name: "Gauche".into() }).unwrap();
+    h.apply(Operation::RenameComponentOccurrence { context: root, occurrence: a3, name: "Gauche".into() }).unwrap();
     h.apply(Operation::SetHidden { context: root, entities: vec![a3], hidden: true }).unwrap();
     let before = occ(h.document(), &EntityPath::root(a3));
 
     h.apply(Operation::ReplaceOccurrences { context: root, entities: vec![a3], component: pb }).unwrap();
     let after = occ(h.document(), &EntityPath::root(a3));
     assert_eq!(after.component, pb);
-    assert_eq!(Occurrence { component: before.component, ..after }, before, "all but its component kept");
+    assert_eq!(ComponentOccurrence { component: before.component, ..after }, before, "all but its component kept");
     assert!(h.document().component(pa).is_ok(), "A still in the modules");
 
     // No module into itself; the model is not placed.

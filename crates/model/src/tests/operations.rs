@@ -80,7 +80,7 @@ fn samples() -> Vec<Sample> {
         },
         |h| {
             let a = board(h);
-            Operation::RenameOccurrence { context: h.document().root(), occurrence: a, name: "Côté gauche".into() }
+            Operation::RenameComponentOccurrence { context: h.document().root(), occurrence: a, name: "Côté gauche".into() }
         },
         |h| {
             let a = board(h);
@@ -526,7 +526,7 @@ fn samples() -> Vec<Sample> {
             let (a, b) = board_and_pin(h);
             Operation::Batch(vec![
                 Operation::Transform { context: root, entities: vec![a], transform: moved(0.0, 0.0, 50.0) },
-                Operation::RenameOccurrence { context: root, occurrence: b, name: "Tourillon".into() },
+                Operation::RenameComponentOccurrence { context: root, occurrence: b, name: "Tourillon".into() },
             ])
         },
         // The drawing (docs/ui/drawing.md): presentations and their sheets.

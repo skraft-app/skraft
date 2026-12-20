@@ -516,7 +516,7 @@ fn slabs_a_stretch_does_not_reach_follow_their_source_s_anchor() {
     h.apply(Operation::Ungroup { context: root, occurrence: o2 }).unwrap();
     // The first set: the slabs starting before the second's.
     let d = h.document();
-    let starts = |x: &&Occurrence| {
+    let starts = |x: &&ComponentOccurrence| {
         let (lo, _) = d.part(x.component).unwrap().shape().vertex_bounds().unwrap();
         x.transform.transform_point3(lo).x
     };
@@ -1497,7 +1497,7 @@ fn a_part_made_both_followed_and_detached_stays_made_where_it_follows() {
     h.apply(Operation::Ungroup { context: root, occurrence: o }).unwrap();
     h.apply(Operation::Ungroup { context: root, occurrence: second }).unwrap();
     let (short, long) = (g.outputs[0].part, g.outputs[1].part);
-    let at_root: Vec<Occurrence> = h.document().module(root).unwrap().occurrences().to_vec();
+    let at_root: Vec<ComponentOccurrence> = h.document().module(root).unwrap().occurrences().to_vec();
     let of = |part: Id| at_root.iter().filter(|x| x.component == part).map(|x| x.id).collect::<Vec<Id>>();
     let (shorts, longs) = (of(short), of(long));
     assert_eq!((shorts.len(), longs.len()), (2, 2));

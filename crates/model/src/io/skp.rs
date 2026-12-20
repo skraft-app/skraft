@@ -17,8 +17,8 @@ use web_time::Instant;
 
 use crate::Result;
 use crate::document::{
-    Allowance2, Allowance3, AtStd, Behavior, ComponentKind, CoveringSpec, Density, Document, Family, Id, MassUnit, Material, MaterialKind,
-    MaterialSpec, Module, Occurrence, Per, Price, Rated, Rates, Std, StretchMask, TypeSpec,
+    Allowance2, Allowance3, AtStd, Behavior, ComponentKind, ComponentOccurrence, CoveringSpec, Density, Document, Family, Id, MassUnit,
+    Material, MaterialKind, MaterialSpec, Module, Per, Price, Rated, Rates, Std, StretchMask, TypeSpec,
 };
 use skraft_kernel::SkpImport;
 
@@ -355,7 +355,7 @@ impl Document {
                         paints.push((id, m));
                     }
                     report.hidden += usize::from(hidden);
-                    list.push(Occurrence { name, hidden, ..Occurrence::new(id, component, transform) });
+                    list.push(ComponentOccurrence { name, hidden, ..ComponentOccurrence::new(id, component, transform) });
                 }
                 let module = Module::new(list);
                 report.modules += 1;
@@ -370,14 +370,18 @@ impl Document {
         let mut top = Vec::new();
         let mut top_paints = Vec::new();
         if let Some(p) = root_node.part.and_then(|p| part_ids[p]) {
-            top.push(Occurrence::new(Id(0), p, DAffine3::IDENTITY));
+            top.push(ComponentOccurrence::new(Id(0), p, DAffine3::IDENTITY));
         }
         for c in &root_node.children {
             match component_of[c.node] {
                 Some(component) => {
                     top_paints.push(c.material.and_then(|m| items.item(&mut doc, skp, m, Laid::Instance)));
                     report.hidden += usize::from(c.hidden);
-                    top.push(Occurrence { name: c.name.clone(), hidden: c.hidden, ..Occurrence::new(Id(0), component, c.transform) });
+                    top.push(ComponentOccurrence {
+                        name: c.name.clone(),
+                        hidden: c.hidden,
+                        ..ComponentOccurrence::new(Id(0), component, c.transform)
+                    });
                 }
                 None => report.dropped_instances += 1,
             }

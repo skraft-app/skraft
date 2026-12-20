@@ -16,7 +16,7 @@ pub(super) fn add(h: &mut History, p: Primitive) -> Id {
     h.apply(Operation::AddPrimitive { context: root, primitive: p, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0]
 }
 
-pub(super) fn occ(doc: &Document, path: &EntityPath) -> Occurrence {
+pub(super) fn occ(doc: &Document, path: &EntityPath) -> ComponentOccurrence {
     doc.resolve(path).unwrap().clone()
 }
 
