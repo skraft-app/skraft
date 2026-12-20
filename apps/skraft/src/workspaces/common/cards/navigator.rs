@@ -541,7 +541,7 @@ fn occurrence_line(
     let eye = |ui: &mut egui::Ui, _| {
         let (icon, tip) = if o.hidden { (icons::EYE_OFF, t!("panel.navigator.show")) } else { (icons::EYE, t!("panel.navigator.hide")) };
         let eye = crate::kit::widgets::IconButton::new(icon, 0.0, 14.0).ink(mark).show(ui);
-        crate::kit::handles::publish(|| format!("navigator:eye:{}", o.id.0), eye.rect);
+        crate::kit::handles::publish(|| format!("navigator:eye:{}", occurrence_key(row)), eye.rect);
         let eye = eye.tip(tip).clicked();
         // What it tells of itself, left of the eye in the info ink, a separator between
         // (the parts list's, OpenCutList's): never clicked.
@@ -570,12 +570,12 @@ fn occurrence_line(
                 None => t!("panel.navigator.generated_unnamed", made = made),
             };
             let r = crate::kit::widgets::info_mark(ui, generator_icon(&kind), tip);
-            crate::kit::handles::publish(|| format!("navigator:generated:{}", o.id.0), r.rect);
+            crate::kit::handles::publish(|| format!("navigator:generated:{}", occurrence_key(row)), r.rect);
         }
         // A component bought or existing (docs/ui/parts-list.md#rows).
         if let Some((icon, tip)) = source_mark {
             let r = crate::kit::widgets::info_mark(ui, icon, tip);
-            crate::kit::handles::publish(|| format!("navigator:source:{}", o.id.0), r.rect);
+            crate::kit::handles::publish(|| format!("navigator:source:{}", occurrence_key(row)), r.rect);
         }
         eye
     };
@@ -602,6 +602,18 @@ fn occurrence_line(
     };
     let (response, (eye, (renamed, split))) = tree_line(ui, line, (salt, folds), eye, label);
     (response, (eye, renamed, split))
+}
+
+/// The key of an occurrence's row in its handles' names (docs/control-protocol.md): its path
+/// from the root.
+fn occurrence_key(row: &NavigatorRow<'_>) -> String {
+    crate::kit::handles::path(row.path.iter().copied().chain([row.occurrence.id]))
+}
+
+/// The key of a body occurrence's row: its part's path, the compositions leading to it, then
+/// its id.
+fn body_key(path: &EntityPath, occurrence: Id) -> String {
+    crate::kit::handles::path(path.ids().chain([occurrence]))
 }
 
 /// What is dragged over an occurrence's row (decision 0044): a part takes bodies or parts in, at
@@ -685,13 +697,13 @@ fn occurrence_row(
     if ui.rect_contains_pointer(response.rect) {
         *over = Some(path.clone());
     }
-    crate::kit::handles::publish(|| format!("navigator:occurrence:{}", o.id.0), response.rect);
+    crate::kit::handles::publish(|| format!("navigator:component_occurrence:{}", crate::kit::handles::path(path.ids())), response.rect);
     // Its fold toggle, one indent wide after its indents (`tree_line`): a scenario unfolds it.
     if row.fold.is_some() {
         let indent = ui.spacing().indent;
         let left = response.rect.left() + indent * path.occurrences.len() as f32;
         let fold = egui::Rect::from_x_y_ranges(left..=left + indent, response.rect.y_range());
-        crate::kit::handles::publish(|| format!("navigator:fold:{}", o.id.0), fold);
+        crate::kit::handles::publish(|| format!("navigator:fold:{}", crate::kit::handles::path(path.ids())), fold);
     }
     // Bodies dragged onto their part's row: to its root (decision 0044).
     // Dragged (decision 0044): the selected children of its module with it when it
@@ -1620,7 +1632,7 @@ fn body_line(
         };
         let mark = if selected { tint } else { weak };
         let sign = crate::kit::widgets::IconButton::new(icon, 0.0, 14.0).ink(mark).enabled(!linked).show(ui);
-        crate::kit::handles::publish(|| format!("navigator:sign:{}", b.body.id.0), sign.rect);
+        crate::kit::handles::publish(|| format!("navigator:sign:{}", body_key(&look.path, b.body.id)), sign.rect);
         // A linked body is a machining by its link (docs/model/bodies.md#links): its sign is not
         // clicked, a chain on its corner, its tip naming the source. Tied to it as the source's
         // row is to it.
@@ -1736,7 +1748,7 @@ fn body_row(
         *over = Some((look.path.clone(), b.body.id, shown, false));
     }
     // Dragged (decision 0044): the selected siblings with it when it is selected.
-    crate::kit::handles::publish(|| format!("navigator:body:{}", b.body.id.0), response.rect);
+    crate::kit::handles::publish(|| format!("navigator:body_occurrence:{}", body_key(&look.path, b.body.id)), response.rect);
     let (response, lifted) = crate::kit::touch::drag_source(ui, response);
     let with: Vec<Id> = match selected {
         true => editor.selection().iter().copied().filter(|id| b.siblings.iter().any(|s| s.id == *id)).collect(),

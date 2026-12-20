@@ -57,6 +57,12 @@ impl EntityPath {
         self
     }
 
+    /// Its ids from the root: the occurrences leading to it, its occurrence, then the
+    /// compositions it leads into.
+    pub fn ids(&self) -> impl Iterator<Item = Id> + '_ {
+        self.occurrences.iter().copied().chain([self.entity]).chain(self.composition.iter().copied())
+    }
+
     /// This path to the part itself, out of any composition.
     pub fn part_path(&self) -> EntityPath {
         EntityPath::new(self.occurrences.clone(), self.entity)
