@@ -1045,11 +1045,7 @@ impl Tool for CuboidTool {
 
     /// OCL's pencil, then its `STATE_PULL`.
     fn cursor(&self, _cx: &Cx<'_>) -> Option<crate::tools::Cursor> {
-        Some(if matches!(self.state, CuboidState::Height { .. }) {
-            crate::tools::Cursor::Pull
-        } else {
-            crate::tools::Cursor::PencilRectangle
-        })
+        Some(if matches!(self.state, CuboidState::Height { .. }) { crate::tools::Cursor::Pull } else { crate::tools::Cursor::PencilCuboid })
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {

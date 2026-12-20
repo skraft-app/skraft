@@ -1,6 +1,7 @@
 //! The app's own mouse cursors (docs/ui/cursors.md), the tool's at its step ([`Cursor`],
 //! `Tool::cursor`): the pointer and a badge telling the tool — OpenCutList's SVG cursors (32 × 32
-//! points), or the pointer and the tool's ribbon icon composed here —, or an instrument's tip.
+//! points), or the pointer and the tool's ribbon icon composed here —, or an instrument's tip
+//! (the drawing tools' pencil with their ribbon icon, composed here too).
 //!
 //! - Native: rasterised once per scale and handed to the OS through egui's `cursor_image`.
 //!   macOS takes the bitmap at @2x whatever the screen (Skraft's winit fork, which also
@@ -21,6 +22,8 @@ enum Drawing {
     File(&'static [u8]),
     /// The pointer and a ribbon icon of `assets/icons` as its badge, the copy « + » over it.
     Badge { icon: &'static [u8], copy: bool },
+    /// The pencil and a drawing tool's ribbon icon, top left, clear of its tip.
+    Pencil { icon: &'static [u8] },
 }
 
 /// How `cursor` is drawn, its name (the web's `data-cursor`) and its hotspot in points of the
@@ -37,6 +40,11 @@ fn source(cursor: Cursor) -> (Drawing, &'static str, [u32; 2]) {
         };
         ($name:literal, $icon:literal, $copy:literal) => {
             (Drawing::Badge { icon: include_bytes!(concat!("../../assets/icons/", $icon, ".svg")), copy: $copy }, $name, [0, 0])
+        };
+    }
+    macro_rules! pencil {
+        ($name:literal, $icon:literal) => {
+            (Drawing::Pencil { icon: include_bytes!(concat!("../../assets/icons/", $icon, ".svg")) }, $name, [0, 31])
         };
     }
     match cursor {
@@ -81,10 +89,14 @@ fn source(cursor: Cursor) -> (Drawing, &'static str, [u32; 2]) {
         Cursor::PlaceView => badge!("place-view", "view_add"),
         Cursor::ProjectView => badge!("project-view", "view_project"),
         Cursor::Text => badge!("text", "sheet_text"),
-        Cursor::PencilRectangle => svg!("pencil-rectangle", 0, 31),
-        Cursor::PencilCircle => svg!("pencil-circle", 0, 31),
-        Cursor::PencilPolygon => svg!("pencil-polygon", 0, 31),
-        Cursor::PencilLine => svg!("pencil-line", 0, 31),
+        Cursor::PencilCuboid => pencil!("pencil-cuboid", "cuboid"),
+        Cursor::PencilCylinder => pencil!("pencil-cylinder", "cylinder"),
+        Cursor::PencilRegularPrism => pencil!("pencil-regular-prism", "regular_prism"),
+        Cursor::PencilPrism => pencil!("pencil-prism", "prism"),
+        Cursor::PencilTurn => pencil!("pencil-turn", "turn"),
+        Cursor::PencilSheetRect => pencil!("pencil-sheet-rect", "sheet_rect"),
+        Cursor::PencilSheetCircle => pencil!("pencil-sheet-circle", "sheet_circle"),
+        Cursor::PencilSheetLine => pencil!("pencil-sheet-line", "sheet_line"),
         Cursor::PaintPart => svg!("paint-part", 2, 15),
         Cursor::PaintFace => svg!("paint-face-1", 2, 15),
         Cursor::Picker => svg!("picker", 0, 0),
@@ -95,14 +107,21 @@ fn source(cursor: Cursor) -> (Drawing, &'static str, [u32; 2]) {
 fn svg(cursor: Cursor) -> Cow<'static, [u8]> {
     match source(cursor).0 {
         Drawing::File(bytes) => Cow::Borrowed(bytes),
-        Drawing::Badge { icon, copy } => Cow::Owned(compose(std::str::from_utf8(icon).expect("icon SVG"), copy).into_bytes()),
+        Drawing::Badge { icon, copy } => Cow::Owned(compose(POINTER, icon, BADGE_AT, copy).into_bytes()),
+        Drawing::Pencil { icon } => Cow::Owned(compose(PENCIL, icon, PENCIL_ICON_AT, false).into_bytes()),
     }
 }
+
+const POINTER: &[u8] = include_bytes!("../../assets/cursors/select.svg");
+const PENCIL: &[u8] = include_bytes!("../../assets/cursors/pencil.svg");
 
 /// The badge's square in the 32 × 32 image: the bottom-right quarter, clear of the pointer
 /// (the icons' drawing lies in 3..21 of their 24, so about 18..30 here).
 const BADGE_AT: f32 = 16.5;
 const BADGE_SIDE: f32 = 15.5;
+/// The pencil's icon, the badge's size in the top-left quarter, clear of the pencil going up
+/// and right from its tip at the bottom left.
+const PENCIL_ICON_AT: f32 = 0.0;
 /// The icon's lines a little bolder than in the ribbon, for a drawing this small.
 const BADGE_BOLD: f32 = 1.25;
 /// The white outline about the badge's black, as everything a cursor draws, in points.
@@ -110,21 +129,23 @@ const OUTLINE: f32 = 1.0;
 /// The copy « + », over the badge's top right.
 const COPY_MARK: &str = "M27.9,11.5L29.1,11.5L29.1,13.4L31,13.4L31,14.6L29.1,14.6L29.1,16.5L27.9,16.5L27.9,14.6L26,14.6L26,13.4L27.9,13.4Z";
 
-/// Select's pointer, `icon` (a ribbon icon: white lines on a 24 × 24 view box) as its badge,
-/// in black over a white outline, and the copy « + » if `copy`.
-fn compose(icon: &str, copy: bool) -> String {
-    let pointer = std::str::from_utf8(include_bytes!("../../assets/cursors/select.svg")).expect("select SVG");
-    let end = pointer.rfind("</svg>").expect("select SVG");
+/// `base` (select's pointer, the pencil) and `icon` (a ribbon icon: white lines on a 24 × 24
+/// view box) on the badge's square at (`at`, `at`), in black over a white outline, and the copy
+/// « + » if `copy`.
+fn compose(base: &[u8], icon: &[u8], at: f32, copy: bool) -> String {
+    let base = std::str::from_utf8(base).expect("cursor SVG");
+    let icon = std::str::from_utf8(icon).expect("icon SVG");
+    let end = base.rfind("</svg>").expect("cursor SVG");
     // The icon's root placed on the badge's square, its own size dropped.
     let open = icon.find('>').expect("icon SVG");
     let root = icon[..open].replace(" width=\"48\"", "").replace(" height=\"48\"", "");
-    let placed = format!(r#"{root} x="{BADGE_AT}" y="{BADGE_AT}" width="{BADGE_SIDE}" height="{BADGE_SIDE}"{}"#, &icon[open..]);
+    let placed = format!(r#"{root} x="{at}" y="{at}" width="{BADGE_SIDE}" height="{BADGE_SIDE}"{}"#, &icon[open..]);
     // Icon units per point.
     let k = 24.0 / BADGE_SIDE;
     let black = widths(&placed.replace("#fff", "#000"), |w| w * BADGE_BOLD);
     let white = widths(&placed.replace(" fill-opacity=\"0.35\"", ""), |w| w * BADGE_BOLD + 2.0 * OUTLINE * k);
     let white = strip_dashes(&white);
-    let mut out = format!("{}{white}{black}", &pointer[..end]);
+    let mut out = format!("{}{white}{black}", &base[..end]);
     if copy {
         out += &format!(
             r##"<path d="{COPY_MARK}" fill="#fff" stroke="#fff" stroke-width="{}" stroke-linejoin="round"/><path d="{COPY_MARK}" fill="#000"/>"##,
@@ -357,7 +378,7 @@ mod tests {
         assert!(picker.min.x >= -0.5 && picker.min.y >= -0.5, "{picker:?}");
         assert!(picker.max.x > 20.0 && picker.max.y > 20.0, "{picker:?}");
         // The pencils' tip at the bottom left: drawn above it.
-        let pencil = footprint(Cursor::PencilRectangle);
+        let pencil = footprint(Cursor::PencilCuboid);
         assert!(pencil.max.y < 2.0 && pencil.min.y < -20.0, "{pencil:?}");
     }
 }

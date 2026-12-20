@@ -29,7 +29,9 @@ Decision record: [Custom cursors through a winit fork](../decisions/0035-custom-
    OpenCutList's badges for now, the same size and place.
 3. **An instrument's tip** only where the tool is an instrument touching the model: the
    pencils (shape tools, the sheet's shapes), the brush, the pipette. The instrument goes up and
-   right from its tip, away from the target.
+   right from its tip, away from the target. **The pencil carries its tool's ribbon icon**, top
+   left, clear of its tip, the badge's size, black over a white outline (`compose`,
+   `assets/cursors/pencil.svg`): one pencil per drawing tool, none drawn by hand.
 4. **One badge per tool, at the pick step and the act step alike**; the cursor changes only
    where what the click does changes (A then B of a boolean, the shapes' height).
 5. **Modifiers are marks in a fixed place**: « ± » instead of the badge with Shift or while
@@ -59,11 +61,11 @@ crosshair said nothing of the tool; one form, the system's pointer with a mark, 
 | Copy along a line / a grid, Distribute | `copy-line` / `copy-grid` / `distribute` (badge), picking and placing |
 | Stretch | `stretch` (badge) at every step |
 | Booleans | `select-unite-a` / `subtract-a` / `intersect-a` for the target, then `…-b` for the tool part |
-| Cuboid, Cylinder and Regular prism, Prism | `pencil-rectangle`, `pencil-circle`, `pencil-polygon`; `pull` (badge) for the height |
-| Turn | `pencil-polygon` |
+| Cuboid, Cylinder, Regular prism, Prism | `pencil-cuboid`, `pencil-cylinder`, `pencil-regular-prism`, `pencil-prism`; `pull` (badge) for the height |
+| Turn | `pencil-turn` |
 | Paint | `paint-part` (occurrences), `paint-face-1` (faces), `picker` (« Prélever ») |
 | Erase, Measure, Section, Profile, Round, Chamfer, Taper, Reorient, Imprint, Capture | the tool's badge (Imprint « ± » while gathering; Round and Chamfer refused over a linked body, Taper over a face it refuses) |
-| Sheet: Rectangle, Circle, Line | `pencil-rectangle`, `pencil-circle`, `pencil-line` |
+| Sheet: Rectangle, Circle, Line | `pencil-sheet-rect`, `pencil-sheet-circle`, `pencil-sheet-line` |
 | Sheet: dimensions, new view, projected view, text | the tool's badge (`dim-linear`, `dim-radius`, `dim-diameter`, `dim-angle`, `dim-chamfer`, `place-view`, `project-view`, `text`) |
 
 **What is written by the pointer keeps off the cursor's drawing**: each cursor's footprint

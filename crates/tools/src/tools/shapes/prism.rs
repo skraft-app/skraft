@@ -1494,7 +1494,11 @@ impl Tool for PrismTool {
 
     /// OCL's pencil, then its `STATE_PULL` (the prism's height).
     fn cursor(&self, _cx: &Cx<'_>) -> Option<crate::tools::Cursor> {
-        Some(if matches!(self.state, State::Height { .. }) { crate::tools::Cursor::Pull } else { crate::tools::Cursor::PencilPolygon })
+        Some(if matches!(self.state, State::Height { .. }) {
+            crate::tools::Cursor::Pull
+        } else {
+            if self.turning { crate::tools::Cursor::PencilTurn } else { crate::tools::Cursor::PencilPrism }
+        })
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {

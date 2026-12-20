@@ -1715,12 +1715,16 @@ pub enum Cursor {
     PlaceView,
     ProjectView,
     Text,
-    /// Instruments: the shape tools' and the sheet's pencils, Paint's brush (occurrences,
-    /// faces), its pipette (docs/render/look.md).
-    PencilRectangle,
-    PencilCircle,
-    PencilPolygon,
-    PencilLine,
+    /// Instruments: the shape tools' and the sheet's pencils, each with its tool's icon, Paint's
+    /// brush (occurrences, faces), its pipette (docs/render/look.md).
+    PencilCuboid,
+    PencilCylinder,
+    PencilRegularPrism,
+    PencilPrism,
+    PencilTurn,
+    PencilSheetRect,
+    PencilSheetCircle,
+    PencilSheetLine,
     PaintPart,
     PaintFace,
     Picker,
@@ -1728,7 +1732,7 @@ pub enum Cursor {
 
 impl Cursor {
     /// Every cursor.
-    pub const ALL: [Cursor; 45] = [
+    pub const ALL: [Cursor; 49] = [
         Cursor::Select,
         Cursor::SelectPlusMinus,
         Cursor::SelectRect,
@@ -1767,10 +1771,14 @@ impl Cursor {
         Cursor::PlaceView,
         Cursor::ProjectView,
         Cursor::Text,
-        Cursor::PencilRectangle,
-        Cursor::PencilCircle,
-        Cursor::PencilPolygon,
-        Cursor::PencilLine,
+        Cursor::PencilCuboid,
+        Cursor::PencilCylinder,
+        Cursor::PencilRegularPrism,
+        Cursor::PencilPrism,
+        Cursor::PencilTurn,
+        Cursor::PencilSheetRect,
+        Cursor::PencilSheetCircle,
+        Cursor::PencilSheetLine,
         Cursor::PaintPart,
         Cursor::PaintFace,
         Cursor::Picker,
