@@ -64,7 +64,11 @@ icons an angle and a distance):
   [Editing a node](#editing-a-node)).
 
 Either is positive closing in going away from the fixed face, negative flaring; typed in the
-measurements box at any time (an angle, or a length), or in the bar's field. **Switching the
+measurements box at any time (an angle, or a length), or in the bar's field. **Shown signed,
+typed as it reads**, on the grip, in the box and the bar (`Vcb::signed`): what is shown, typed
+again, gives the same slope — not the gesture's direction the other tools' lengths keep
+(docs/tools/interaction.md). **Why** (2026-12-20): a flaring inset shown « 100 » and typed again
+turned the faces back in. **Switching the
 measure gives the same slope in the other** (`inset = height · tan angle`, at the faces'
 height, `TaperTool::reach`: the kernel's, `TaperLimit::height` given with the steepest, read on
 the display mesh until then): the shape unchanged, its preview is kept, no job asked
@@ -112,7 +116,7 @@ lines more.
   (2026-12-20): left out only while its preview was drawn, the snap came and went with the
   kernel's jobs.
 - **Stops at the steepest** once known, snapped to it near it on screen: the grip a half moon,
-  its value « 36,8° max ».
+  its value « 36,8° max » (« −36,8° max » flaring).
 - **Let go** by a click, the button released, or **a value typed** (the box or the bar), which
   takes its place; Esc puts back the slope before. The value is the option's (the next taper's)
   once let go, the node's on a node open.
