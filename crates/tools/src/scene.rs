@@ -637,7 +637,7 @@ impl DisplayScene {
         // Where the recipe shown stands: at its occurrence.
         self.recipe_places.clear();
         if let (Some(r), Some(path), true) = (&self.recipe, &self.recipe_path, true) {
-            let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
+            let chain: Vec<Id> = path.chain().collect();
             if let Some(open) = self.placements.get(&r.part).and_then(|ps| ps.iter().find(|p| p.path == chain)).cloned() {
                 for b in &r.blanks {
                     let place = Placement { transform: open.transform * r.within * b.placement, ..open.clone() };
@@ -778,7 +778,7 @@ impl DisplayScene {
     /// The geometry inferences see on the occurrence `path` (its shape's meshes, or the
     /// recipe's while it is the open one).
     pub fn inferable_of(&self, path: &EntityPath) -> Vec<(&Placement, &PartMesh, Piece)> {
-        let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
+        let chain: Vec<Id> = path.chain().collect();
         if self.recipe_open() == Some(chain.as_slice()) {
             return self.recipe_pieces().collect();
         }
@@ -951,12 +951,7 @@ impl DisplayScene {
     }
 
     pub fn set_stand_in(&mut self, s: Option<(&EntityPath, Arc<Solid>, Seen, DAffine3)>) -> bool {
-        let s = s.map(|(p, solid, material, offset)| StandIn {
-            chain: p.occurrences.iter().copied().chain([p.entity]).collect(),
-            solid,
-            material,
-            offset,
-        });
+        let s = s.map(|(p, solid, material, offset)| StandIn { chain: p.chain().collect(), solid, material, offset });
         let same = match (&self.stand_in, &s) {
             (None, None) => true,
             (Some(a), Some(b)) => a.chain == b.chain && Arc::ptr_eq(&a.solid, &b.solid) && a.material == b.material && a.offset == b.offset,
@@ -999,8 +994,7 @@ impl DisplayScene {
     /// The occurrences a tool shows though hidden, and those it hides (their paths): picked and
     /// inferred on as the view draws them.
     pub fn set_veils(&mut self, shows: &[EntityPath], hides: &[EntityPath]) {
-        let chains =
-            |l: &[EntityPath]| l.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect()).collect::<Vec<Vec<Id>>>();
+        let chains = |l: &[EntityPath]| l.iter().map(|p| p.chain().collect()).collect::<Vec<Vec<Id>>>();
         let (unveiled, veiled) = (chains(shows), chains(hides));
         if unveiled != self.unveiled || veiled != self.veiled {
             (self.unveiled, self.veiled) = (unveiled, veiled);
@@ -1323,7 +1317,7 @@ impl DisplayScene {
 
     /// The occurrence `path` names: its part-to-world transform and its mesh.
     pub fn part_at(&self, path: &EntityPath) -> Option<(DAffine3, &PartMesh)> {
-        let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
+        let chain: Vec<Id> = path.chain().collect();
         self.entries_under(&chain)
             .iter()
             .map(|i| self.entry(*i))
@@ -1335,7 +1329,7 @@ impl DisplayScene {
     /// open's source, [`DisplayScene::set_stand_in`]) and its axes to world, once meshed —
     /// never the part it replaces, which [`DisplayScene::part_at`] gives until it stands there.
     pub fn stand_in_part_at(&self, path: &EntityPath) -> Option<(DAffine3, &PartMesh)> {
-        let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
+        let chain: Vec<Id> = path.chain().collect();
         self.entries_under(&chain)
             .iter()
             .map(|i| self.entry(*i))
@@ -1346,7 +1340,7 @@ impl DisplayScene {
     /// World bounds of the parts drawn at the occurrence `path` names or below it (a
     /// module's: all its parts).
     pub fn bounds_under(&self, path: &EntityPath) -> Option<(DVec3, DVec3)> {
-        let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
+        let chain: Vec<Id> = path.chain().collect();
         self.entries_under(&chain).iter().map(|i| self.entry(*i)).filter(|(p, _)| !self.replaced(p)).fold(None, |out, (p, part)| {
             match placed_bounds(&p.transform, part) {
                 Some(b) => Some(union(out, b)),

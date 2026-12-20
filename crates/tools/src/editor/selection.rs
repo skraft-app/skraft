@@ -406,7 +406,7 @@ impl Editor {
             if self.context == path.occurrences {
                 self.selection.retain(|id| *id != path.entity);
             }
-            let gone: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
+            let gone: Vec<Id> = path.chain().collect();
             if !self.context.starts_with(&gone) {
                 self.deep.retain(|p| p != path && !p.occurrences.starts_with(&gone));
                 self.deep_guides.retain(|g| !g.occurrences.starts_with(&gone));

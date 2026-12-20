@@ -10,12 +10,12 @@ use skraft_model::{EntityPath, Id};
 
 use super::Editor;
 
-/// What a menu acts on: an occurrence (from the root), or a body of the part or composition
-/// the path names.
+/// What a menu acts on: a component's occurrence (from the root), or a body occurrence of the
+/// part or composition the path names.
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuTarget {
-    Occurrence(EntityPath),
-    Body(EntityPath, Id),
+    ComponentOccurrence(EntityPath),
+    BodyOccurrence(EntityPath, Id),
 }
 
 /// The menu open in the view.
@@ -41,13 +41,13 @@ impl Editor {
         }
         let cx = self.cx();
         let target = if self.pick_parts() && self.open_part.is_none() {
-            cx.part_at(px).map(MenuTarget::Occurrence)
+            cx.part_at(px).map(MenuTarget::ComponentOccurrence)
         } else if cx.machinings_shown() {
             let body = cx.pick_body(px);
-            body.zip(self.open_part_path()).map(|(b, path)| MenuTarget::Body(path, b))
+            body.zip(self.open_part_path()).map(|(b, path)| MenuTarget::BodyOccurrence(path, b))
         } else {
             let id = cx.pick(px).and_then(|h| cx.selectable(&h.path));
-            id.map(|id| MenuTarget::Occurrence(EntityPath::new(self.context.clone(), id)))
+            id.map(|id| MenuTarget::ComponentOccurrence(EntityPath::new(self.context.clone(), id)))
         };
         self.object_menu = target.map(|target| ObjectMenu { at: px, target });
         self.object_menu.is_some()
@@ -61,18 +61,18 @@ impl Editor {
     /// Is `target` in the selection: its commands then act on the whole selection?
     pub fn menu_in_selection(&self, target: &MenuTarget) -> bool {
         match target {
-            MenuTarget::Occurrence(path) => {
+            MenuTarget::ComponentOccurrence(path) => {
                 (self.open_part.is_none() && self.context == path.occurrences && self.selection.contains(&path.entity))
                     || self.deep.contains(path)
             }
-            MenuTarget::Body(path, body) => self.open_part_path().as_ref() == Some(path) && self.selection.contains(body),
+            MenuTarget::BodyOccurrence(path, body) => self.open_part_path().as_ref() == Some(path) && self.selection.contains(body),
         }
     }
 
     /// The occurrences a menu on `target` hides or shows: the selection's when it is in it
     /// (none while a part is open: its bodies are not hidden), else the target's.
     pub fn menu_occurrences(&self, target: &MenuTarget) -> Vec<EntityPath> {
-        let MenuTarget::Occurrence(path) = target else { return Vec::new() };
+        let MenuTarget::ComponentOccurrence(path) = target else { return Vec::new() };
         if !self.menu_in_selection(target) {
             return vec![path.clone()];
         }
@@ -85,8 +85,8 @@ impl Editor {
     pub fn menu_count(&self, target: &MenuTarget) -> usize {
         match (target, self.menu_in_selection(target)) {
             (_, false) => 1,
-            (MenuTarget::Occurrence(_), true) => self.menu_occurrences(target).len(),
-            (MenuTarget::Body(..), true) => self.selected_bodies().map_or(0, |(_, b)| b.len()),
+            (MenuTarget::ComponentOccurrence(_), true) => self.menu_occurrences(target).len(),
+            (MenuTarget::BodyOccurrence(..), true) => self.selected_bodies().map_or(0, |(_, b)| b.len()),
         }
     }
 }

@@ -12,6 +12,13 @@
 
 use std::cell::{Cell, RefCell};
 
+/// An item's path from the root in a handle's name: its ids joined by `/` (`5/12/30`,
+/// docs/control-protocol.md), unique where an id alone is not — a module or a part placed
+/// twice shows its rows twice, under the same ids.
+pub fn path(ids: impl IntoIterator<Item = skraft_model::Id>) -> String {
+    ids.into_iter().map(|id| id.0.to_string()).collect::<Vec<_>>().join("/")
+}
+
 /// A widget where it was drawn (points, window coordinates), and whether it takes a click.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Handle {

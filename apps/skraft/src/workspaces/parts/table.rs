@@ -452,7 +452,7 @@ fn selected_path(editor: &Editor, p: &EntityPath) -> bool {
 /// Does the path `d` lead to `p`: `p` itself, or a module above it (a level of its path
 /// picked in the tree drop-up)?
 fn leads_to(d: &EntityPath, p: &EntityPath) -> bool {
-    let chain = |e: &EntityPath| e.occurrences.iter().copied().chain([e.entity]).collect::<Vec<_>>();
+    let chain = |e: &EntityPath| e.chain().collect::<Vec<_>>();
     chain(p).starts_with(&chain(d))
 }
 

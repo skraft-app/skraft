@@ -127,7 +127,7 @@ impl Editor {
     fn source_entry(&self, path: &EntityPath, g: Id) -> Option<(EntityPath, Id)> {
         let doc = self.document();
         let o = doc.resolve(path).ok()?;
-        let inside = |id: Id| EntityPath::new(path.occurrences.iter().copied().chain([path.entity]).collect(), id);
+        let inside = |id: Id| EntityPath::new(path.chain().collect(), id);
         let standing = |c: Id, g: Id| doc.standing_for(c).is_some_and(|(x, _)| x.id == g);
         let Some((made, first)) = doc.standing_for(o.component).filter(|(x, _)| x.id == g) else {
             // A module of the generator's parts: through one standing for it.
@@ -194,7 +194,7 @@ impl Editor {
     /// a panel panelled again), on the deepest occurrence on the way standing for one of its keys
     /// (the module standing where its part made was).
     fn edit_generator_for(&mut self, generator: Id, path: &EntityPath) {
-        let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
+        let chain: Vec<Id> = path.chain().collect();
         if let Some(n) = self.standing_on(&chain, generator) {
             self.open_generator_on(&EntityPath::new(chain[..n - 1].to_vec(), chain[n - 1]), generator);
         }

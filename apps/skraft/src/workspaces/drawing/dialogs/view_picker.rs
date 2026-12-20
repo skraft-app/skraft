@@ -64,7 +64,7 @@ pub struct ViewPicker {
 
 /// A path's occurrences from the root, its own last.
 fn chain(p: &EntityPath) -> Vec<Id> {
-    p.occurrences.iter().copied().chain([p.entity]).collect()
+    p.chain().collect()
 }
 
 /// The first place component `target` stands under `component`.

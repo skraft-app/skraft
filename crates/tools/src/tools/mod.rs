@@ -1256,7 +1256,7 @@ impl Cx<'_> {
     /// Is `o` under one of the parts `paths` at any depth (« Parts »)? What a move or a
     /// rotation of them leaves out of inferences.
     pub fn is_moving_deep(&self, o: &Owner<'_>, paths: &[EntityPath]) -> bool {
-        let chain = |p: &EntityPath| p.occurrences.iter().copied().chain([p.entity]).collect::<Vec<Id>>();
+        let chain = |p: &EntityPath| p.chain().collect::<Vec<Id>>();
         let under = chain(o.path);
         paths.iter().any(|p| under.starts_with(&chain(p)))
     }
@@ -1382,7 +1382,7 @@ impl Cx<'_> {
 
     /// Is `path` under one of the selected entities?
     pub fn in_selection(&self, path: &EntityPath) -> bool {
-        let chain = |p: &EntityPath| p.occurrences.iter().copied().chain([p.entity]).collect::<Vec<Id>>();
+        let chain = |p: &EntityPath| p.chain().collect::<Vec<Id>>();
         self.selectable(path).is_some_and(|id| self.selection.contains(&id))
             || (!self.deep.is_empty() && {
                 let under = chain(path);

@@ -57,12 +57,24 @@ impl EntityPath {
         self
     }
 
+    /// Its occurrences from the root, the last one included: what [`EntityPath::from_chain`]
+    /// reads.
+    pub fn chain(&self) -> impl Iterator<Item = Id> + '_ {
+        self.occurrences.iter().copied().chain([self.entity])
+    }
+
+    /// Its ids from the root: its [`EntityPath::chain`], then the compositions it leads into.
+    pub fn ids(&self) -> impl Iterator<Item = Id> + '_ {
+        self.chain().chain(self.composition.iter().copied())
+    }
+
     /// This path to the part itself, out of any composition.
     pub fn part_path(&self) -> EntityPath {
         EntityPath::new(self.occurrences.clone(), self.entity)
     }
 
-    /// The path `chain` (occurrences from the root, the last one included) names.
+    /// The path `chain` (occurrences from the root, the last one included) names: the inverse
+    /// of [`EntityPath::chain`].
     pub fn from_chain(chain: &[Id]) -> Option<Self> {
         let (last, rest) = chain.split_last()?;
         Some(EntityPath::new(rest.to_vec(), *last))

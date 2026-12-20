@@ -633,7 +633,7 @@ impl Editor {
             Sign::Negative if linked => view::Look::LinkedTool,
             Sign::Negative => view::Look::Tool,
         };
-        let chain = path.occurrences.iter().copied().chain([path.entity]).collect();
+        let chain = path.chain().collect();
         let profile = if *profiled { Some(p.profile_of(b)?.clone()) } else { None };
         Some(HoveredBody { solid: p.body_of(b).solid.clone(), transform: t * b.placement, chain, look, profile })
     }
@@ -741,7 +741,7 @@ impl Editor {
             from.push(more);
         }
         // Where it stands for its key: the deepest occurrence on the way standing for it.
-        let chain: Vec<Id> = open.occurrences.iter().copied().chain([open.entity]).collect();
+        let chain: Vec<Id> = open.chain().collect();
         let Some(n) = self.standing_on(&chain, generator) else { return Vec::new() };
         let mut found = Vec::new();
         let mut todo = vec![chain[..n - 1].to_vec()];

@@ -168,7 +168,7 @@ pub(in crate::tools) fn picked_paths(picker: &Picker, cx: &Cx<'_>) -> Vec<Entity
         if cx.doc.resolve(&p).is_ok_and(|o| cx.doc.part(o.component).is_ok()) {
             paths.push(p);
         } else if let Ok(o) = cx.doc.resolve(&p) {
-            let at: Vec<Id> = p.occurrences.iter().copied().chain([p.entity]).collect();
+            let at: Vec<Id> = p.chain().collect();
             parts_under(cx, o.component, &at, &mut paths);
         }
     }

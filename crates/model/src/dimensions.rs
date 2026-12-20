@@ -178,7 +178,7 @@ impl Found {
 
 /// A placed part's chain of occurrences.
 fn chain(p: &PlacedPart) -> Vec<Id> {
-    p.path.occurrences.iter().copied().chain([p.path.entity]).collect()
+    p.path.chain().collect()
 }
 
 /// The names of `part`'s faces by record index, when its shape has them ([`Part::face_names`]).

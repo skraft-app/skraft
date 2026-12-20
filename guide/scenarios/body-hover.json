@@ -15,7 +15,7 @@
     { "call": "app.state", "expect": { "/open_part": null } },
     { "note": "Its bodies unfolded in the navigator, the hole hovered.",
       "call": "ui.click", "params": { "where": { "handle": "navigator:fold:5" } }, "window": true },
-    { "call": "ui.move", "params": { "where": { "handle": "navigator:body:6" } }, "window": true },
+    { "call": "ui.move", "params": { "where": { "handle": "navigator:body_occurrence:5/6" } }, "window": true },
     { "shot": "bodies-05-hover", "around": ["view", "card:view.navigator"] }
   ]
 }

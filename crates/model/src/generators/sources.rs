@@ -62,7 +62,7 @@ impl Document {
     /// deepest occurrence on `path` standing for one of its keys stands for (the module standing
     /// where the part made it consumed was); none when no occurrence on the way does.
     fn key_on_path(&self, path: &EntityPath, g: &Generator, holder: Id) -> Option<DAffine3> {
-        let chain: Vec<Id> = path.occurrences.iter().copied().chain([path.entity]).collect();
+        let chain: Vec<Id> = path.chain().collect();
         (1..=chain.len()).rev().find_map(|n| {
             let o = self.resolve(&EntityPath::new(chain[..n - 1].to_vec(), chain[n - 1])).ok()?;
             let (x, first) = self.standing_for(o.component).filter(|(x, first)| x.id == g.id && first.part == holder)?;
