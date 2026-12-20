@@ -29,10 +29,11 @@ Where: the “Build” tab, “Draw” group. Shortcut: C.
 <!-- src: c5cdf1444020 -->
    ![A leg 40 across and 700 high](../images/en/cylinder-02-leg.png)
 
-<!-- src: 15bf84c0cc77 -->
-Like the “Cuboid”, the cylinder is a part: its length is its height, its width and its
-thickness its diameter. Drawn in an open part, it becomes a solid of it, which adds or removes
-material ([How Skraft models](modelling.md)).
+<!-- src: caa4162333bb -->
+Like the “Cuboid”, the cylinder is a part, whose length is its largest measure: a leg has its
+height for length, and its diameter for width and thickness; a disc wider than high, as a seat,
+has its diameter for length and width, and its height for thickness. Drawn in an open part, it
+becomes a solid of it, which adds or removes material ([How Skraft models](modelling.md)).
 
 <!-- src: 02f9dffc9918 -->
 You can also drag instead of clicking: press at the centre, drag, release at the rim.

@@ -112,9 +112,10 @@ solids:
 - a “Machining” takes some away: a notch, a hole, a groove;
 - an “Intersection” keeps only what is inside it.
 
-<!-- src: 89be5d6e0238 -->
+<!-- src: 60250f05b36a -->
 In an open part, the “Solid” choice, in the tool's options, says what the shape drawn will do:
-“Remove” (the default at each opening), “Add” or “Intersect”. The shape being drawn takes its
+“Remove” (the default at first), “Add” or “Intersect”. The choice holds for all the drawing
+tools and stays the same from one opening of a part to the next. The shape being drawn takes its
 colour: red for “Remove”, the part's for “Add”, the blue-green of intersections for “Intersect”.
 
 <!-- src: a5440a15e4fd -->
