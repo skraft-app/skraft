@@ -208,6 +208,23 @@ fn a_file_expanding_past_its_limit_is_refused() {
     assert!(matches!(Document::from_file(&file), Err(Error::File(FileError::TooLarge))));
 }
 
+/// From the fuzzing (docs/tests.md#fuzzing): a coordinate at 1e308, which the document's checks
+/// let through and the mesher spends seconds on. SolidCore's validation refuses it, so the file.
+#[test]
+fn a_solid_past_the_kernel_s_bounds_is_refused() {
+    let mut h = History::new(Document::new());
+    add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(100.0, 50.0, 18.0) });
+    let mut entries = unzip(&h.document().to_file().unwrap());
+    // A B-rep the document is made of, or a cache (a box drawn is a profiled body: a cache).
+    let (path, brep) = entries.iter_mut().find(|(p, _)| p.starts_with("breps/") || p.starts_with("cache/")).unwrap();
+    let path = path.clone();
+    let mut record: serde_json::Value = serde_json::from_slice(brep).unwrap();
+    record["vertices"][0]["point"][1] = serde_json::json!(1e308);
+    *brep = serde_json::to_vec(&record).unwrap();
+    let read = Document::from_file(&rezip(&entries));
+    assert!(matches!(&read, Err(Error::File(FileError::BadSolid { entry, .. })) if *entry == path), "{read:?}");
+}
+
 #[test]
 fn an_oversized_view_is_ignored() {
     let doc = Document::new();

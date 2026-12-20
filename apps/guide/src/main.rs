@@ -6,6 +6,8 @@
 //!   written to `guide/images/<language>/` (default `fr`);
 //! - `skraft-guide ping --port <port>`: does that app answer?
 //! - `skraft-guide show <scenario>`: headless, each call's answer printed — to write one;
+//! - `skraft-guide save <folder> [scenario…]`: headless, each scenario's model written to
+//!   `<folder>/<scenario>.skraft` — real files to start from (the fuzzing's seeds, docs/tests.md);
 //! - `skraft-guide status <language>`: what its translation lacks, page by page — the French
 //!   segments to translate, with their marks, and the translations gone stale;
 //! - `skraft-guide labels <language>`: the interface's words the French pages quote, each with
@@ -13,6 +15,7 @@
 //!
 //! All the scenarios, or the ones named.
 
+use std::path::Path;
 use std::process::ExitCode;
 
 use skraft_control::{Answer, Call, Outcome};
@@ -46,7 +49,7 @@ impl<T: Target> Target for Showing<T> {
     }
 }
 
-const USAGE: &str = "usage: skraft-guide check [scenario…] | skraft-guide shots --port <port> [--language <language>] [scenario…] | skraft-guide ping --port <port> | skraft-guide show <scenario> | skraft-guide status <language> | skraft-guide labels <language>";
+const USAGE: &str = "usage: skraft-guide check [scenario…] | skraft-guide shots --port <port> [--language <language>] [scenario…] | skraft-guide ping --port <port> | skraft-guide show <scenario> | skraft-guide save <folder> [scenario…] | skraft-guide status <language> | skraft-guide labels <language>";
 
 fn main() -> ExitCode {
     match run(std::env::args().skip(1).collect()) {
@@ -65,6 +68,10 @@ fn run(args: Vec<String>) -> Result<bool, String> {
     if command == "status" || command == "labels" {
         let [language] = rest.as_slice() else { return Err(USAGE.into()) };
         return if command == "status" { translation_status(language) } else { labels_in(language) };
+    }
+    if command == "save" {
+        let (dir, names) = rest.split_first().ok_or(USAGE)?;
+        return save(Path::new(dir), &chosen(names)?);
     }
     let language = match rest.iter().position(|a| a == "--language") {
         Some(at) => {
@@ -117,6 +124,26 @@ fn run(args: Vec<String>) -> Result<bool, String> {
                 all_played = false;
             }
         }
+    }
+    Ok(all_played)
+}
+
+/// `save <folder> [scenario…]`: each scenario played headless, its model written to
+/// `<folder>/<scenario>.skraft`; whether every scenario played.
+fn save(dir: &Path, chosen: &[Scenario]) -> Result<bool, String> {
+    std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    let mut all_played = true;
+    for s in chosen {
+        let mut headless = Headless::default();
+        if let Err(e) = play(s, &mut headless) {
+            println!("FAIL  {e}");
+            all_played = false;
+            continue;
+        }
+        let path = dir.join(format!("{}.skraft", s.name));
+        let bytes = headless.editor.document().to_file().map_err(|e| format!("{}: {e}", s.name))?;
+        std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
+        println!("saved {}", path.display());
     }
     Ok(all_played)
 }

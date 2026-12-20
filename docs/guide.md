@@ -344,6 +344,9 @@ browser reads long text better.
 - `cargo run --bin skraft-guide -- check [scenario…]`: the same, saying which step fails.
 - `cargo run --bin skraft-guide -- show <scenario>`: headless, each call's answer printed — to
   write a scenario (where a click lands, what a step made).
+- `cargo run --bin skraft-guide -- save <folder> [scenario…]`: headless, each scenario's model
+  written to `<folder>/<scenario>.skraft` — real files, the fuzzing's seeds
+  ([Tests](tests.md#fuzzing)).
 - `cargo run --bin skraft-guide -- status <language>`, `labels <language>`: what a translation
   lacks, the interface's words in that language ([Translations](#translations)).
 - `scripts/guide-shots.sh [--language <language>] [scenario…]`: the images, again.

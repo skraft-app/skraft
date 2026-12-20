@@ -268,6 +268,12 @@ pub enum FileError {
     BadProp(String),
     /// A material's texture without its image, or not well formed.
     BadTexture(Id),
+    /// A B-rep entry that SolidCore's validation refuses (docs/io/file-format.md#untrusted-files):
+    /// its path in the ZIP and SolidCore's reason.
+    BadSolid {
+        entry: String,
+        reason: String,
+    },
     /// A presentation, sheet, composition or element of the drawing whose id is taken, or naming what
     /// is not there or is not beside it (docs/ui/drawing.md).
     BadDrawing(Id),
@@ -384,6 +390,7 @@ impl std::fmt::Display for FileError {
             FileError::Unreadable(e) => t!("error.file.unreadable", error = e),
             FileError::NotZip => t!("error.file.not_zip"),
             FileError::MissingEntry(entry) => t!("error.file.missing_entry", entry = entry),
+            FileError::BadSolid { entry, reason } => t!("error.file.bad_solid", entry = entry, reason = reason),
             FileError::TooLarge => t!("error.file.too_large"),
             FileError::NotSkraft(format) => t!("error.file.not_skraft", format = format),
             FileError::TooNew(version) => t!("error.file.too_new", version = version, supported = io::file::VERSION),
