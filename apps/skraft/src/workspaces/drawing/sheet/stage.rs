@@ -761,9 +761,9 @@ fn tool_frame(
     match st.tool {
         SheetTool::Select => select_tool(e, st, s, preview),
         SheetTool::Text => text_tool(ui, e, st, s, aim),
-        SheetTool::Rect => tool_cursor(ui, s, Cursor::PencilRectangle),
-        SheetTool::Circle => tool_cursor(ui, s, Cursor::PencilCircle),
-        SheetTool::Line => tool_cursor(ui, s, Cursor::PencilLine),
+        SheetTool::Rect => tool_cursor(ui, s, Cursor::PencilSheetRect),
+        SheetTool::Circle => tool_cursor(ui, s, Cursor::PencilSheetCircle),
+        SheetTool::Line => tool_cursor(ui, s, Cursor::PencilSheetLine),
         tool @ (SheetTool::Linear | SheetTool::Radius | SheetTool::Diameter | SheetTool::Angle | SheetTool::Chamfer) => {
             dimension_tool(ui, e, st, s, preview, tool, lines)
         }

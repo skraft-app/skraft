@@ -9,6 +9,8 @@ use super::*;
 /// A shape drawn from its centre and a point on its rim: its outline and what it makes.
 pub trait Round: Default {
     fn kind(&self) -> ToolKind;
+    /// The pencil drawing the base, with the tool's icon (docs/ui/cursors.md).
+    fn pencil(&self) -> crate::tools::Cursor;
     /// Its options past the measure read again from the editor's (each input).
     fn read(&mut self, _cx: &Cx<'_>) {}
     /// Is the base's length measured through the centre (a diameter), not from it ([`MEASURE`],
@@ -207,7 +209,7 @@ impl<S: Round> Tool for RoundTool<S> {
 
     /// OCL's pencil, then its `STATE_PULL`.
     fn cursor(&self, _cx: &Cx<'_>) -> Option<crate::tools::Cursor> {
-        Some(if matches!(self.state, RoundState::Height { .. }) { crate::tools::Cursor::Pull } else { crate::tools::Cursor::PencilCircle })
+        Some(if matches!(self.state, RoundState::Height { .. }) { crate::tools::Cursor::Pull } else { self.shape.pencil() })
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
@@ -440,6 +442,10 @@ impl Round for Circle {
         ToolKind::Cylinder
     }
 
+    fn pencil(&self) -> crate::tools::Cursor {
+        crate::tools::Cursor::PencilCylinder
+    }
+
     fn diameter(&self) -> bool {
         self.diameter
     }
@@ -599,6 +605,10 @@ impl Polygon {
 impl Round for Polygon {
     fn kind(&self) -> ToolKind {
         ToolKind::RegularPrism
+    }
+
+    fn pencil(&self) -> crate::tools::Cursor {
+        crate::tools::Cursor::PencilRegularPrism
     }
 
     fn read(&mut self, cx: &Cx<'_>) {

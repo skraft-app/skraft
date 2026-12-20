@@ -1662,10 +1662,25 @@ pub enum DragClicks {
     PressAndRelease,
 }
 
-/// A mouse cursor of the app, drawn by it (docs/ui/cursors.md): the pointer and a badge
-/// telling the tool, or an instrument's tip (pencil, brush, pipette). None: the system's.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum Cursor {
+/// Declares [`Cursor`] and its [`Cursor::ALL`] from one list: a cursor left out of `ALL` would
+/// have no web style rule (apps/skraft/src/kit/cursors.rs).
+macro_rules! cursors {
+    ($($(#[$doc:meta])* $variant:ident,)*) => {
+        /// A mouse cursor of the app, drawn by it (docs/ui/cursors.md): the pointer and a badge
+        /// telling the tool, or an instrument's tip (pencil, brush, pipette). None: the system's.
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+        pub enum Cursor {
+            $($(#[$doc])* $variant,)*
+        }
+
+        impl Cursor {
+            /// Every cursor.
+            pub const ALL: [Cursor; [$(Cursor::$variant),*].len()] = [$(Cursor::$variant),*];
+        }
+    };
+}
+
+cursors! {
     /// The arrow alone (Select).
     Select,
     /// Shift held while picking: adding or removing (OCL's `STATE_SELECT_MULTIPLE`).
@@ -1715,66 +1730,19 @@ pub enum Cursor {
     PlaceView,
     ProjectView,
     Text,
-    /// Instruments: the shape tools' and the sheet's pencils, Paint's brush (occurrences,
-    /// faces), its pipette (docs/render/look.md).
-    PencilRectangle,
-    PencilCircle,
-    PencilPolygon,
-    PencilLine,
+    /// Instruments: the shape tools' and the sheet's pencils, each with its tool's icon, Paint's
+    /// brush (occurrences, faces), its pipette (docs/render/look.md).
+    PencilCuboid,
+    PencilCylinder,
+    PencilRegularPrism,
+    PencilPrism,
+    PencilTurn,
+    PencilSheetRect,
+    PencilSheetCircle,
+    PencilSheetLine,
     PaintPart,
     PaintFace,
     Picker,
-}
-
-impl Cursor {
-    /// Every cursor.
-    pub const ALL: [Cursor; 45] = [
-        Cursor::Select,
-        Cursor::SelectPlusMinus,
-        Cursor::SelectRect,
-        Cursor::Refused,
-        Cursor::CopyLine,
-        Cursor::CopyGrid,
-        Cursor::Distribute,
-        Cursor::Stretch,
-        Cursor::SelectUniteA,
-        Cursor::SelectUniteB,
-        Cursor::SelectSubtractA,
-        Cursor::SelectSubtractB,
-        Cursor::SelectIntersectA,
-        Cursor::SelectIntersectB,
-        Cursor::Move,
-        Cursor::MoveCopy,
-        Cursor::Rotate,
-        Cursor::RotateCopy,
-        Cursor::Flip,
-        Cursor::Erase,
-        Cursor::Measure,
-        Cursor::Section,
-        Cursor::Profile,
-        Cursor::Round,
-        Cursor::Chamfer,
-        Cursor::Taper,
-        Cursor::Reorient,
-        Cursor::Imprint,
-        Cursor::Capture,
-        Cursor::Pull,
-        Cursor::DimLinear,
-        Cursor::DimRadius,
-        Cursor::DimDiameter,
-        Cursor::DimAngle,
-        Cursor::DimChamfer,
-        Cursor::PlaceView,
-        Cursor::ProjectView,
-        Cursor::Text,
-        Cursor::PencilRectangle,
-        Cursor::PencilCircle,
-        Cursor::PencilPolygon,
-        Cursor::PencilLine,
-        Cursor::PaintPart,
-        Cursor::PaintFace,
-        Cursor::Picker,
-    ];
 }
 
 /// An interactive tool.
