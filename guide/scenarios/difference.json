@@ -9,7 +9,7 @@
       "call": "tool.input", "params": { "inputs": [{ "tool": "cylinder" }, { "option": { "key": "pull_centered", "value": { "toggle": true } } }, { "click": { "at": [150, 100, 18] } }, { "vcb": "20;60" }, { "option": { "key": "pull_centered", "value": { "toggle": false } } }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 2 } },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "shot": "difference-01-parts" },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "difference" }] } },
     { "shot": "difference-02-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.difference"], "mark": ["ribbon:tool.difference"] },

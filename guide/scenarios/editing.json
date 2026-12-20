@@ -14,7 +14,7 @@
     { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [350, 300, 0] } }, { "tool": "select" }] }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 2 }, "window": true },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "shot": "editing-02-pasted" },
     { "note": "Everything selected, then erased; undone; redone.",
       "call": "app.run", "params": { "id": "edit.select_all" }, "window": true },

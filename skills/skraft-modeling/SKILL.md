@@ -55,7 +55,7 @@ world points you computed, and check every stage against those numbers with `mod
   edges or faces chosen.
 - **Option values are keys, not labels**: the guide names an option as the interface shows it
   (“Center to Center”); `tool_state`'s `options` gives the `key` and `choices` to send.
-- **Selecting and deleting**: `context_select` with the ids `model_geometry` gives (`path`'s
+- **Selecting and deleting**: `model_context_select` with the ids `model_geometry` gives (`path`'s
   `entity`), then `{"tool": "select"}` and `{"key": {"name": "delete"}}`.
 - **Esc** goes back one step in a tool; `{"tool": "select"}` leaves it.
 
@@ -75,11 +75,11 @@ world points you computed, and check every stage against those numbers with `mod
 
 ## Naming
 
-Name what you make once it stands, for the cut list and the navigator: `components_rename`
-(`component` from `model_components`) names a part or a module, every copy with it — never
-empty, unique in the document. `context_rename` names one occurrence of the module edited by
-itself (« Gauche »), or a body of the part open; `bodies_rename` a body definition of a part
-(`part` and body `def` from `model_geometry`). A material is named by `materials_edit`.
+Name what you make once it stands, for the cut list and the navigator: `model_components_rename`
+(`component` from `model_components_list`) names a part or a module, every copy with it — never
+empty, unique in the document. `model_context_rename` names one occurrence of the module edited by
+itself (« Gauche »), or a body of the part open; `model_components_bodies_rename` a body definition of a part
+(`part` and body `def` from `model_geometry`). A material is named by `model_materials_edit`.
 
 ## Saving
 

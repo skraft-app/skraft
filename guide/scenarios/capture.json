@@ -5,7 +5,7 @@
     { "note": "Something to capture: a block.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "300;200" }, { "vcb": "40" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "call": "ui.click", "params": { "where": { "handle": "ribbon_tab:inspect" } }, "window": true },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "capture" }] } },
     { "call": "app.state", "expect": { "/tool": "capture" } },

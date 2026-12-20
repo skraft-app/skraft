@@ -13,7 +13,7 @@
     { "note": "Its back side bent out by 30.", "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [280, 150, 0] } }, { "click": { "at": [200, 150, 0] } }, { "vcb": "30" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "tool.input", "params": { "inputs": [{ "key": { "name": "escape" } }, { "tool": "select" }] } },
-    { "call": "context.close", "params": { "all": true } },
+    { "call": "model.context.close", "params": { "all": true } },
     { "note": "A cylinder beside it, Ø 100 × 100.", "call": "tool.input", "params": { "inputs": [{ "tool": "cylinder" }, { "click": { "at": [600, 90, 0] } }, { "vcb": "50" }, { "vcb": "100" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "view.camera", "params": { "perspective": true, "view": "iso", "fit": true } },

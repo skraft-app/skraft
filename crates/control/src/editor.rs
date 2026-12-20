@@ -29,24 +29,24 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
     Some(match call.method.as_str() {
         "model.document" => call.params().and_then(|p| document(e, &p)),
         "model.geometry" => call.params().and_then(|p| geometry(e, &p)),
-        "model.components" => call.params::<NoParams>().map(|_| components(e)),
-        "components.place" => call.params().and_then(|p| place(e, &p)),
-        "components.select" => call.params().and_then(|p| library(e, &p, Library::Select)),
-        "components.replace" => call.params().and_then(|p| library(e, &p, Library::Replace)),
-        "components.delete" => call.params().and_then(|p| library(e, &p, Library::Delete)),
-        "components.purge" => call.params::<NoParams>().and_then(|_| purge(e)),
-        "components.rename" => call.params().and_then(|p| rename_component(e, &p)),
-        "bodies.rename" => call.params().and_then(|p| rename_body_def(e, &p)),
-        "model.materials" => call.params::<NoParams>().map(|_| Answer::Json(materials(e))),
-        "materials.add" => call.params().and_then(|p| material_add(e, &p)),
-        "materials.edit" => call.params().and_then(|p| material_edit(e, &p)),
-        "materials.choose" => call.params().and_then(|p| material_choose(e, &p)),
-        "materials.delete" => call.params().and_then(|p| material_delete(e, &p)),
-        "materials.purge" => call.params::<NoParams>().and_then(|_| material_purge(e)),
-        "context.open" => call.params().and_then(|p| open(e, &p)),
-        "context.close" => call.params().map(|p| close(e, &p)),
-        "context.select" => call.params().and_then(|p| select(e, &p)),
-        "context.rename" => call.params().and_then(|p| rename_here(e, &p)),
+        "model.components.list" => call.params::<NoParams>().map(|_| components(e)),
+        "model.components.place" => call.params().and_then(|p| place(e, &p)),
+        "model.components.select" => call.params().and_then(|p| library(e, &p, Library::Select)),
+        "model.components.replace" => call.params().and_then(|p| library(e, &p, Library::Replace)),
+        "model.components.delete" => call.params().and_then(|p| library(e, &p, Library::Delete)),
+        "model.components.purge" => call.params::<NoParams>().and_then(|_| purge(e)),
+        "model.components.rename" => call.params().and_then(|p| rename_component(e, &p)),
+        "model.components.bodies.rename" => call.params().and_then(|p| rename_body_def(e, &p)),
+        "model.materials.list" => call.params::<NoParams>().map(|_| Answer::Json(materials(e))),
+        "model.materials.add" => call.params().and_then(|p| material_add(e, &p)),
+        "model.materials.edit" => call.params().and_then(|p| material_edit(e, &p)),
+        "model.materials.choose" => call.params().and_then(|p| material_choose(e, &p)),
+        "model.materials.delete" => call.params().and_then(|p| material_delete(e, &p)),
+        "model.materials.purge" => call.params::<NoParams>().and_then(|_| material_purge(e)),
+        "model.context.open" => call.params().and_then(|p| open(e, &p)),
+        "model.context.close" => call.params().map(|p| close(e, &p)),
+        "model.context.select" => call.params().and_then(|p| select(e, &p)),
+        "model.context.rename" => call.params().and_then(|p| rename_here(e, &p)),
         "tool.list" => call.params::<NoParams>().map(|_| tool_list()),
         "tool.state" => call.params::<ToolStateParams>().map(|p| tool_state(e, p.preview)),
         "tool.input" => call.params().and_then(|p| match ToolInputRun::new(p).step(e) {
@@ -66,7 +66,7 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
 
 /// Is `method` one the editor answers (an open document's)?
 pub fn is_editors(method: &str) -> bool {
-    ["model.", "tool.", "view.", "journal.", "components.", "bodies.", "materials.", "context."].iter().any(|p| method.starts_with(p))
+    ["model.", "tool.", "view.", "journal."].iter().any(|p| method.starts_with(p))
 }
 
 /// `app.state` of the document `document` edited by `e`, saved to `path`: the editor's part
@@ -120,7 +120,7 @@ fn level(e: &Editor) -> (usize, Option<Id>, usize, bool) {
     (e.context().len(), e.open_part(), e.open_composition().len(), e.tool_kind() == ToolKind::Profile)
 }
 
-/// `context.open`: each id opened in turn, as a double-click does.
+/// `model.context.open`: each id opened in turn, as a double-click does.
 fn open(e: &mut Editor, p: &OpenParams) -> Outcome {
     for (i, &id) in p.ids.iter().enumerate() {
         let before = level(e);
@@ -134,7 +134,7 @@ fn open(e: &mut Editor, p: &OpenParams) -> Outcome {
     Ok(Answer::Json(state(e)))
 }
 
-/// `context.close`: levels left as Esc leaves them (a body open, a composition, the part, a
+/// `model.context.close`: levels left as Esc leaves them (a body open, a composition, the part, a
 /// module), what was left selected.
 fn close(e: &mut Editor, p: &CloseParams) -> Answer {
     let n = if p.all { u32::MAX } else { p.levels.unwrap_or(1) };
@@ -148,7 +148,7 @@ fn close(e: &mut Editor, p: &CloseParams) -> Answer {
     Answer::Json(state(e))
 }
 
-/// `context.select`: entities of the level open, by id; refused (nothing changed) naming the
+/// `model.context.select`: entities of the level open, by id; refused (nothing changed) naming the
 /// first that is not one.
 fn select(e: &mut Editor, p: &SelectParams) -> Outcome {
     let here = e.selectable_here();
@@ -289,7 +289,7 @@ fn purge(e: &mut Editor) -> Outcome {
     Ok(library_state(e))
 }
 
-// ---- the names: components.rename, bodies.rename, context.rename -------------------------------
+// ---- the names: model.components.rename, model.components.bodies.rename, model.context.rename -------------------------------
 // The rules (trimmed, a component's never empty and unique, a body's or an occurrence's cleared
 // when empty) are the model's operations', as the app's fields apply them.
 
@@ -301,7 +301,7 @@ fn renamed(e: &Editor, name: &str) -> Answer {
 fn rename_component(e: &mut Editor, p: &ComponentRenameParams) -> Outcome {
     let c = Id(p.component);
     if e.document().component(c).is_err() {
-        return Err(Error::Failed(format!("no component {} (model.components lists them)", p.component)));
+        return Err(Error::Failed(format!("no component {} (model.components.list lists them)", p.component)));
     }
     apply(e, Operation::RenameComponent { component: c, name: p.name.clone() })?;
     let name = e.document().component(c).map(|c| c.name.clone()).unwrap_or_default();
@@ -318,7 +318,7 @@ fn rename_body_def(e: &mut Editor, p: &BodyRenameParams) -> Outcome {
     Ok(renamed(e, &name))
 }
 
-/// `context.rename`: a body of the part open, else an occurrence of the module edited.
+/// `model.context.rename`: a body of the part open, else an occurrence of the module edited.
 fn rename_here(e: &mut Editor, p: &ContextRenameParams) -> Outcome {
     let (doc, id, name) = (e.document(), Id(p.id), p.name.clone());
     let context = e.context_definition();
@@ -346,9 +346,9 @@ fn rename_here(e: &mut Editor, p: &ContextRenameParams) -> Outcome {
     Ok(renamed(e, &name.unwrap_or_default()))
 }
 
-// ---- model.materials, materials.* -------------------------------------------------------------
+// ---- model.materials.list, materials.* -------------------------------------------------------------
 
-/// `model.materials`: the catalog (docs/ui/catalog.md), family by family, each item with how
+/// `model.materials.list`: the catalog (docs/ui/catalog.md), family by family, each item with how
 /// many placed parts show it; the one « Peindre » lays.
 fn materials(e: &Editor) -> Value {
     let d = e.document();
@@ -387,7 +387,7 @@ fn apply(e: &mut Editor, op: Operation) -> Result<skraft_model::Outcome, Error> 
 
 /// The item `id`, or the error naming it.
 fn material(e: &Editor, id: u64) -> Result<&Material, Error> {
-    e.document().material(Id(id)).map_err(|_| Error::Failed(format!("no material {id} (model.materials lists them)")))
+    e.document().material(Id(id)).map_err(|_| Error::Failed(format!("no material {id} (model.materials.list lists them)")))
 }
 
 /// What `materials.*` answers after a change: the revision, the item, the one chosen.
@@ -401,7 +401,7 @@ fn material_state(e: &Editor, id: Option<Id>) -> Answer {
 
 fn material_add(e: &mut Editor, p: &MaterialAddParams) -> Outcome {
     if p.name.trim().is_empty() {
-        return Err(Error::BadParams("materials.add: `name` is empty".into()));
+        return Err(Error::BadParams("model.materials.add: `name` is empty".into()));
     }
     let kind = p.kind.unwrap_or(KindName::Generic).into();
     let op = Operation::AddMaterial { name: p.name.clone(), color: p.color.unwrap_or(Material::NEW_COLOR), kind: Some(kind), spec: None };
@@ -441,7 +441,7 @@ fn material_edit(e: &mut Editor, p: &MaterialEditParams) -> Outcome {
         }
         let name = p.name.clone().unwrap_or_else(|| m.name.clone());
         if name.trim().is_empty() {
-            return Err(Error::BadParams("materials.edit: `name` is empty".into()));
+            return Err(Error::BadParams("model.materials.edit: `name` is empty".into()));
         }
         ops.push(Operation::EditMaterial { material: id, name, color: p.color.unwrap_or(m.color) });
     }
@@ -451,7 +451,7 @@ fn material_edit(e: &mut Editor, p: &MaterialEditParams) -> Outcome {
         ops.push(Operation::SetMaterialNotes { material: id, description, url });
     }
     match ops.len() {
-        0 => return Err(Error::BadParams("materials.edit: nothing to change".into())),
+        0 => return Err(Error::BadParams("model.materials.edit: nothing to change".into())),
         1 => apply(e, ops.pop().unwrap())?,
         _ => apply(e, Operation::Batch(ops))?,
     };
@@ -462,18 +462,18 @@ fn material_edit(e: &mut Editor, p: &MaterialEditParams) -> Outcome {
 /// own with another size or rotation.
 fn texture(e: &Editor, id: Id, m: &Material, t: &TextureInput) -> Result<Operation, Error> {
     let bytes = match (&t.path, &t.data) {
-        (Some(_), Some(_)) => return Err(Error::BadParams("materials.edit: `texture` takes `path` or `data`, not both".into())),
+        (Some(_), Some(_)) => return Err(Error::BadParams("model.materials.edit: `texture` takes `path` or `data`, not both".into())),
         (Some(path), None) => Some(read_image(path)?),
         (None, Some(data)) => Some(
             base64::Engine::decode(&base64::engine::general_purpose::STANDARD, data.trim())
-                .map_err(|err| Error::BadParams(format!("materials.edit: `texture.data` is not base64: {err}")))?,
+                .map_err(|err| Error::BadParams(format!("model.materials.edit: `texture.data` is not base64: {err}")))?,
         ),
         (None, None) => None,
     };
     if let Some([w, h]) = t.size
         && !(w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0)
     {
-        return Err(Error::BadParams("materials.edit: `texture.size` must be positive".into()));
+        return Err(Error::BadParams("model.materials.edit: `texture.size` must be positive".into()));
     }
     let rotation = |op: Operation| match (op, t.rotation_deg) {
         (Operation::SetTexture { material, texture: Some(tex), image, color }, Some(deg)) => {
@@ -491,7 +491,9 @@ fn texture(e: &Editor, id: Id, m: &Material, t: &TextureInput) -> Result<Operati
         }
         None => {
             let Some(current) = m.texture() else {
-                return Err(Error::BadParams("materials.edit: the material has no texture yet: give its image (`path` or `data`)".into()));
+                return Err(Error::BadParams(
+                    "model.materials.edit: the material has no texture yet: give its image (`path` or `data`)".into(),
+                ));
             };
             let texture = skraft_model::Texture { size: t.size.unwrap_or(current.size), ..current.clone() };
             Ok(rotation(Operation::SetTexture { material: id, texture: Some(texture), image: None, color: None }))
@@ -503,14 +505,14 @@ fn texture(e: &Editor, id: Id, m: &Material, t: &TextureInput) -> Result<Operati
 #[cfg(not(target_arch = "wasm32"))]
 fn read_image(path: &str) -> Result<Vec<u8>, Error> {
     if !std::path::Path::new(path).is_absolute() {
-        return Err(Error::BadParams(format!("materials.edit: `texture.path` must be absolute: {path:?}")));
+        return Err(Error::BadParams(format!("model.materials.edit: `texture.path` must be absolute: {path:?}")));
     }
     std::fs::read(path).map_err(|err| Error::Failed(format!("{path}: {err}")))
 }
 
 #[cfg(target_arch = "wasm32")]
 fn read_image(_: &str) -> Result<Vec<u8>, Error> {
-    Err(Error::BadParams("materials.edit: no files on the web: give the image as `texture.data`".into()))
+    Err(Error::BadParams("model.materials.edit: no files on the web: give the image as `texture.data`".into()))
 }
 
 fn material_choose(e: &mut Editor, p: &MaterialChooseParams) -> Outcome {
@@ -628,7 +630,7 @@ fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams) -> Value {
                         "failed": part.is_failed(b.id),
                         "linked": d.source == skraft_model::BodySource::Linked,
                     });
-                    // A composition's children (opened by `context.open`); a node's operation, and why
+                    // A composition's children (opened by `model.context.open`); a node's operation, and why
                     // it is in error (docs/model/bodies.md#body-nodes).
                     if d.is_composition() {
                         v["children"] = json::ids(&d.children().iter().map(|c| c.id).collect::<Vec<_>>());
@@ -1159,12 +1161,12 @@ mod tests {
         let body = part["bodies"][0]["id"].as_u64().unwrap();
         assert_eq!(part["bodies"][0]["nature"], json!("extrusion"));
         // The part opened by its occurrence; an id that is not there refused.
-        let s = json_of(&mut e, "context.open", json!({ "ids": [occ] }));
+        let s = json_of(&mut e, "model.context.open", json!({ "ids": [occ] }));
         assert_eq!((s["open_part"].clone(), s["open_composition"].clone()), (json!(occ), json!([])));
-        assert!(refused(&mut e, "context.open", json!({ "ids": [987654] })).contains("ids 0"));
+        assert!(refused(&mut e, "model.context.open", json!({ "ids": [987654] })).contains("ids 0"));
         // Its body selected; the occurrence is not selectable in it.
-        assert_eq!(json_of(&mut e, "context.select", json!({ "ids": [body] }))["selection"], json!([body]));
-        assert!(refused(&mut e, "context.select", json!({ "ids": [occ] })).contains("not selectable"));
+        assert_eq!(json_of(&mut e, "model.context.select", json!({ "ids": [body] }))["selection"], json!([body]));
+        assert!(refused(&mut e, "model.context.select", json!({ "ids": [occ] })).contains("not selectable"));
         assert_eq!(e.selection(), &[Id(body)], "a refusal changes nothing");
         // An option of the tool's bar; a choice it has not, an option it has not, refused.
         let v = json_of(
@@ -1180,7 +1182,7 @@ mod tests {
         assert!(bad(&mut e, json!({ "key": "colour", "value": { "toggle": true } })).contains("no option"));
         // Closed: back to the model, nothing selected.
         e.set_tool(ToolKind::Select);
-        let s = json_of(&mut e, "context.close", json!({}));
+        let s = json_of(&mut e, "model.context.close", json!({}));
         assert_eq!((s["open_part"].clone(), s["selection"].clone()), (Value::Null, json!([])));
     }
 
@@ -1204,9 +1206,9 @@ mod tests {
         assert_eq!(node["children"].as_array().map(Vec::len), Some(1));
         // Opened down to the node in one call.
         let (occ, id) = (part["path"]["entity"].as_u64().unwrap(), node["id"].as_u64().unwrap());
-        let s = json_of(&mut e, "context.open", json!({ "ids": [occ, id] }));
+        let s = json_of(&mut e, "model.context.open", json!({ "ids": [occ, id] }));
         assert_eq!(s["open_composition"], json!([id]));
-        let s = json_of(&mut e, "context.close", json!({ "all": true }));
+        let s = json_of(&mut e, "model.context.close", json!({ "all": true }));
         assert_eq!((s["open_part"].clone(), s["open_composition"].clone(), s["context"].clone()), (Value::Null, json!([]), json!([])));
     }
 
@@ -1486,25 +1488,25 @@ mod tests {
     fn the_library_lists_places_and_purges() {
         let mut e = editor();
         draw_box(&mut e);
-        let list = json_of(&mut e, "model.components", Value::Null);
+        let list = json_of(&mut e, "model.components.list", Value::Null);
         let first = &list["components"][0];
         assert_eq!((first["kind"].as_str(), first["count"].as_u64(), first["unused"].as_bool()), (Some("part"), Some(1), Some(false)));
         let id = first["id"].as_u64().unwrap();
 
         // Placed at the cursor: carried, then put down by a click.
-        let placed = json_of(&mut e, "components.place", json!({ "component": id }));
+        let placed = json_of(&mut e, "model.components.place", json!({ "component": id }));
         assert_eq!(placed["carrying"], json!(true));
         json_of(&mut e, "tool.input", json!({ "inputs": [{ "click": { "at": [800.0, 0.0, 0.0] } }] }));
-        let list = json_of(&mut e, "model.components", Value::Null);
+        let list = json_of(&mut e, "model.components.list", Value::Null);
         assert_eq!(list["components"][0]["count"].as_u64(), Some(2));
 
         // Its occurrences selected; nothing to purge, nor an unknown component.
-        let selected = json_of(&mut e, "components.select", json!({ "component": id }));
+        let selected = json_of(&mut e, "model.components.select", json!({ "component": id }));
         assert_eq!(selected["selection"].as_array().map(Vec::len), Some(2));
-        assert!(matches!(call(&mut e, &Call::new("components.purge", Value::Null)), Some(Err(Error::Failed(_)))));
-        assert!(matches!(call(&mut e, &Call::new("components.delete", json!({ "component": 999 }))), Some(Err(Error::Failed(_)))));
-        json_of(&mut e, "components.delete", json!({ "component": id }));
-        assert_eq!(json_of(&mut e, "model.components", Value::Null)["components"], json!([]));
+        assert!(matches!(call(&mut e, &Call::new("model.components.purge", Value::Null)), Some(Err(Error::Failed(_)))));
+        assert!(matches!(call(&mut e, &Call::new("model.components.delete", json!({ "component": 999 }))), Some(Err(Error::Failed(_)))));
+        json_of(&mut e, "model.components.delete", json!({ "component": id }));
+        assert_eq!(json_of(&mut e, "model.components.list", Value::Null)["components"], json!([]));
     }
 
     #[test]
@@ -1518,24 +1520,30 @@ mod tests {
             |e: &mut Editor, method: &str, params: Value| matches!(call(e, &Call::new(method, params)), Some(Err(Error::Failed(_))));
 
         // The part: trimmed, never empty, one undo.
-        let named = json_of(&mut e, "components.rename", json!({ "component": component, "name": "  Pied " }));
+        let named = json_of(&mut e, "model.components.rename", json!({ "component": component, "name": "  Pied " }));
         assert_eq!(named["name"], "Pied");
-        assert_eq!(json_of(&mut e, "model.components", Value::Null)["components"][0]["named"], true);
-        assert!(failed(&mut e, "components.rename", json!({ "component": component, "name": " " })));
-        assert!(failed(&mut e, "components.rename", json!({ "component": 999, "name": "x" })));
+        assert_eq!(json_of(&mut e, "model.components.list", Value::Null)["components"][0]["named"], true);
+        assert!(failed(&mut e, "model.components.rename", json!({ "component": component, "name": " " })));
+        assert!(failed(&mut e, "model.components.rename", json!({ "component": 999, "name": "x" })));
 
         // The occurrence, in the model: its own name, then cleared.
-        assert_eq!(json_of(&mut e, "context.rename", json!({ "id": occurrence, "name": " Gauche " }))["name"], "Gauche");
+        assert_eq!(json_of(&mut e, "model.context.rename", json!({ "id": occurrence, "name": " Gauche " }))["name"], "Gauche");
         assert_eq!(json_of(&mut e, "model.geometry", json!({ "volume": false }))["parts"][0]["occurrence_name"], "Gauche");
-        assert_eq!(json_of(&mut e, "context.rename", json!({ "id": occurrence, "name": "" }))["name"], "");
-        assert!(failed(&mut e, "context.rename", json!({ "id": body, "name": "x" })), "a body is not of the model's level");
+        assert_eq!(json_of(&mut e, "model.context.rename", json!({ "id": occurrence, "name": "" }))["name"], "");
+        assert!(failed(&mut e, "model.context.rename", json!({ "id": body, "name": "x" })), "a body is not of the model's level");
 
         // The body definition, from anywhere; its body by itself, in the part open.
-        assert_eq!(json_of(&mut e, "bodies.rename", json!({ "part": component, "def": def, "name": "Montant" }))["name"], "Montant");
-        assert!(failed(&mut e, "bodies.rename", json!({ "part": component, "def": 999, "name": "x" })));
-        json_of(&mut e, "context.open", json!({ "ids": [occurrence] }));
-        assert_eq!(json_of(&mut e, "context.rename", json!({ "id": body, "name": "Haut" }))["name"], "Haut");
-        assert!(failed(&mut e, "context.rename", json!({ "id": occurrence, "name": "x" })), "an occurrence is not of the part's level");
+        assert_eq!(
+            json_of(&mut e, "model.components.bodies.rename", json!({ "part": component, "def": def, "name": "Montant" }))["name"],
+            "Montant"
+        );
+        assert!(failed(&mut e, "model.components.bodies.rename", json!({ "part": component, "def": 999, "name": "x" })));
+        json_of(&mut e, "model.context.open", json!({ "ids": [occurrence] }));
+        assert_eq!(json_of(&mut e, "model.context.rename", json!({ "id": body, "name": "Haut" }))["name"], "Haut");
+        assert!(
+            failed(&mut e, "model.context.rename", json!({ "id": occurrence, "name": "x" })),
+            "an occurrence is not of the part's level"
+        );
         let revision = e.history().revision();
         e.undo();
         assert_eq!(e.history().revision(), revision - 1, "one undo each");
@@ -1556,66 +1564,73 @@ mod tests {
     #[test]
     fn materials_are_added_edited_and_textured_without_a_dialog() {
         let mut e = editor();
-        assert_eq!(json_of(&mut e, "model.materials", Value::Null)["materials"], json!([]));
-        let id = json_of(&mut e, "materials.add", json!({ "name": "Chêne", "kind": "sheet" }))["material"].as_u64().unwrap();
-        let listed = &json_of(&mut e, "model.materials", Value::Null)["materials"][0];
+        assert_eq!(json_of(&mut e, "model.materials.list", Value::Null)["materials"], json!([]));
+        let id = json_of(&mut e, "model.materials.add", json!({ "name": "Chêne", "kind": "sheet" }))["material"].as_u64().unwrap();
+        let listed = &json_of(&mut e, "model.materials.list", Value::Null)["materials"][0];
         assert_eq!(
             (&listed["id"], &listed["name"], &listed["family"], &listed["kind"], &listed["color"], &listed["texture"]),
             (&json!(id), &json!("Chêne"), &json!("material"), &json!("sheet"), &json!(Material::NEW_COLOR), &Value::Null)
         );
-        assert!(failed(&mut e, "materials.add", json!({ "name": " " })));
+        assert!(failed(&mut e, "model.materials.add", json!({ "name": " " })));
 
         // Several fields, one undo.
         let before = e.history().revision();
-        json_of(&mut e, "materials.edit", json!({ "material": id, "name": "Chêne clair", "color": [200, 170, 120], "url": "https://x" }));
+        json_of(
+            &mut e,
+            "model.materials.edit",
+            json!({ "material": id, "name": "Chêne clair", "color": [200, 170, 120], "url": "https://x" }),
+        );
         assert_eq!(e.history().revision(), before + 1);
         e.undo();
         assert_eq!(e.document().material(Id(id)).unwrap().name, "Chêne");
-        json_of(&mut e, "materials.edit", json!({ "material": id, "kind": "solid" }));
-        assert!(failed(&mut e, "materials.edit", json!({ "material": id, "kind": "veneer" })), "another family");
-        assert!(failed(&mut e, "materials.edit", json!({ "material": id })), "nothing to change");
-        assert!(failed(&mut e, "materials.edit", json!({ "material": 999, "name": "x" })));
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "kind": "solid" }));
+        assert!(failed(&mut e, "model.materials.edit", json!({ "material": id, "kind": "veneer" })), "another family");
+        assert!(failed(&mut e, "model.materials.edit", json!({ "material": id })), "nothing to change");
+        assert!(failed(&mut e, "model.materials.edit", json!({ "material": 999, "name": "x" })));
 
         // A texture from base64: 600 mm wide, its height the image's, its colour the mean.
         let data = base64::Engine::encode(&base64::engine::general_purpose::STANDARD, png(64, 32));
-        json_of(&mut e, "materials.edit", json!({ "material": id, "texture": { "data": data } }));
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "texture": { "data": data } }));
         let m = e.document().material(Id(id)).unwrap().clone();
         assert_eq!((m.texture().unwrap().size, m.color), ([600.0, 300.0], [188, 188, 188]));
-        assert!(failed(&mut e, "materials.edit", json!({ "material": id, "color": [1, 2, 3] })), "colour locked by the image");
+        assert!(failed(&mut e, "model.materials.edit", json!({ "material": id, "color": [1, 2, 3] })), "colour locked by the image");
         // Its size and rotation alone, the image kept.
         let image = m.texture().unwrap().image.clone();
-        json_of(&mut e, "materials.edit", json!({ "material": id, "texture": { "size": [1000, 250], "rotation_deg": 90 } }));
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "texture": { "size": [1000, 250], "rotation_deg": 90 } }));
         let t = e.document().material(Id(id)).unwrap().texture().unwrap().clone();
         assert_eq!((&t.image, t.size), (&image, [1000.0, 250.0]));
         assert!((t.rotation - std::f64::consts::FRAC_PI_2).abs() < 1e-12);
         // From a file: an absolute path only.
         let file = std::env::temp_dir().join(format!("skraft-control-texture-{}.png", std::process::id()));
         std::fs::write(&file, png(32, 32)).unwrap();
-        json_of(&mut e, "materials.edit", json!({ "material": id, "texture": { "path": file } }));
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "texture": { "path": file } }));
         assert_ne!(e.document().material(Id(id)).unwrap().texture().unwrap().image, t.image);
-        assert!(failed(&mut e, "materials.edit", json!({ "material": id, "texture": { "path": "oak.png" } })));
+        assert!(failed(&mut e, "model.materials.edit", json!({ "material": id, "texture": { "path": "oak.png" } })));
         let _ = std::fs::remove_file(&file);
-        assert!(failed(&mut e, "materials.edit", json!({ "material": id, "texture": { "data": "bm90IGFuIGltYWdl" } })), "not an image");
+        assert!(
+            failed(&mut e, "model.materials.edit", json!({ "material": id, "texture": { "data": "bm90IGFuIGltYWdl" } })),
+            "not an image"
+        );
         // Taken off, and coloured in the same call.
-        json_of(&mut e, "materials.edit", json!({ "material": id, "texture": null, "color": [1, 2, 3] }));
+        json_of(&mut e, "model.materials.edit", json!({ "material": id, "texture": null, "color": [1, 2, 3] }));
         let m = e.document().material(Id(id)).unwrap();
         assert_eq!((m.texture(), m.color), (None, [1, 2, 3]));
 
         // Chosen for « Peindre », then « Aucune ».
-        assert_eq!(json_of(&mut e, "materials.choose", json!({ "material": id }))["chosen"], json!(id));
+        assert_eq!(json_of(&mut e, "model.materials.choose", json!({ "material": id }))["chosen"], json!(id));
         assert_eq!(e.paint_material(), Some(Id(id)));
-        assert!(failed(&mut e, "materials.choose", json!({ "material": 999 })));
-        json_of(&mut e, "materials.choose", json!({}));
+        assert!(failed(&mut e, "model.materials.choose", json!({ "material": 999 })));
+        json_of(&mut e, "model.materials.choose", json!({}));
         assert_eq!(e.paint_material(), None);
 
         // Nothing refers to it: purged; then nothing to purge.
-        json_of(&mut e, "materials.purge", Value::Null);
-        assert_eq!(json_of(&mut e, "model.materials", Value::Null)["materials"], json!([]));
-        assert!(failed(&mut e, "materials.purge", Value::Null));
-        let other = json_of(&mut e, "materials.add", json!({ "name": "Noyer", "kind": "coat" }))["material"].as_u64().unwrap();
-        assert_eq!(json_of(&mut e, "model.materials", Value::Null)["materials"][0]["family"], "finish");
-        json_of(&mut e, "materials.delete", json!({ "material": other }));
-        assert!(failed(&mut e, "materials.delete", json!({ "material": other })));
+        json_of(&mut e, "model.materials.purge", Value::Null);
+        assert_eq!(json_of(&mut e, "model.materials.list", Value::Null)["materials"], json!([]));
+        assert!(failed(&mut e, "model.materials.purge", Value::Null));
+        let other = json_of(&mut e, "model.materials.add", json!({ "name": "Noyer", "kind": "coat" }))["material"].as_u64().unwrap();
+        assert_eq!(json_of(&mut e, "model.materials.list", Value::Null)["materials"][0]["family"], "finish");
+        json_of(&mut e, "model.materials.delete", json!({ "material": other }));
+        assert!(failed(&mut e, "model.materials.delete", json!({ "material": other })));
     }
 
     /// `model.geometry` over 100 cylinders, their volumes measured, asked twice: what a call

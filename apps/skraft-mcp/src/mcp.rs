@@ -35,8 +35,8 @@ the one before: one call can make several parts.
 (the recipe), `tool_state` (the active tool, the inference under the cursor; its preview with `preview`).
 - `app_save` writes the document to its file, or to `path`, which becomes its file; without \
 it, a headless session's work ends with it.
-- Materials: `model_materials` lists the catalog; `materials_add`, `materials_edit` (a texture \
-from an image file, `path`), `materials_choose` (what the paint tool lays).
+- Materials: `model_materials_list` lists the catalog; `model_materials_add`, `model_materials_edit` (a texture \
+from an image file, `path`), `model_materials_choose` (what the paint tool lays).
 - `ui_*` tools (when connected to the window) send real input: clicks on named widgets \
 (`ui_handles` lists them) or points; `app_screenshot` / `ui_screenshot` show the view / window.
 - `journal_log`, `journal_failures` tell what happened and what the kernel failed (its job, to \
@@ -185,13 +185,13 @@ pub fn files_folder(cwd: &Path, home: Option<&Path>, documents: Option<&Path>) -
     }
 }
 
-/// The paths of `method`'s `arguments` — `app.save`'s, a texture's of `materials.edit`,
+/// The paths of `method`'s `arguments` — `app.save`'s, a texture's of `model.materials.edit`,
 /// `ui.drop`'s —, relative to `folder`, made absolute: the app's own folder means nothing to the
 /// client (docs/control-protocol.md).
 fn absolute_paths(folder: &Path, method: &str, arguments: &mut Value) {
     match method {
         "app.save" => absolute_path(folder, arguments),
-        "materials.edit" => {
+        "model.materials.edit" => {
             if let Some(texture) = arguments.get_mut("texture") {
                 absolute_path(folder, texture);
             }
@@ -285,8 +285,8 @@ mod tests {
         assert_eq!(geometry["annotations"]["readOnlyHint"], true);
         // Each method's effect, as the protocol lists it: a read added there reads here too.
         let hint = |name: &str| tools.iter().find(|t| t["name"] == name).map(|t| t["annotations"]["readOnlyHint"].clone());
-        assert_eq!(hint("model_materials"), Some(json!(true)));
-        assert_eq!(hint("model_components"), Some(json!(true)));
+        assert_eq!(hint("model_materials_list"), Some(json!(true)));
+        assert_eq!(hint("model_components_list"), Some(json!(true)));
         assert_eq!(hint("tool_input"), Some(json!(false)));
     }
 
@@ -331,7 +331,7 @@ mod tests {
         assert_eq!(s.backend.calls[1].params["path"], json!(absolute));
         // A texture's image too.
         let texture = json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {
-            "name": "materials_edit", "arguments": { "material": 1, "texture": { "path": "oak.jpg" } } } });
+            "name": "model_materials_edit", "arguments": { "material": 1, "texture": { "path": "oak.jpg" } } } });
         ask(&mut s, texture);
         let oak = folder.join("oak.jpg");
         assert_eq!(s.backend.calls[2].params["texture"]["path"], json!(oak));

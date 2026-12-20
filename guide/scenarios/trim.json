@@ -5,7 +5,7 @@
     { "note": "A board: 1000 × 200, 20 thick.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "1000;200" }, { "vcb": "20" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "note": "The tool is in the group's menu: it is not pinned.",
       "call": "ui.click", "params": { "where": { "handle": "ribbon_label:modelling/build/reshape" } }, "window": true },
     { "shot": "trim-01-tool", "around": ["ribbon_label:modelling/build/reshape", "pin_menu"], "mark": ["pin_menu:tool.trim"] },
@@ -34,7 +34,7 @@
     { "note": "One part of 750, the board itself.",
       "call": "model.geometry", "params": { "volume": false },
       "expect": { "/parts/0/dims": [750, 200, 20], "/parts/1": null } },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "shot": "trim-05-trimmed" }
   ]
 }

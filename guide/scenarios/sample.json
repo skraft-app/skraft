@@ -5,7 +5,7 @@
     { "note": "A tabletop, 600 × 400, 20 thick: no material yet.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;400" }, { "vcb": "20" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/0/material": null } },
     { "note": "The panel as a list: one row per material.",
       "call": "ui.click", "params": { "where": { "handle": "materials:list" } }, "window": true },
@@ -23,7 +23,7 @@
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "note": "The tabletop is of that material.",
       "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/0/material": 6 }, "window": true },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "note": "A leg beside the tabletop, 40 × 40, 300 high: no material.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [700, 0, 0] } }, { "vcb": "40;40" }, { "vcb": "300" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
@@ -34,7 +34,7 @@
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [300, 200, 20] } }, { "click": { "at": [720, 0, 150] } }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/1/material": 6 }, "window": true },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "shot": "sample-02-painted" }
   ]
 }

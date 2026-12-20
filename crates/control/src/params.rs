@@ -13,21 +13,21 @@ pub struct NoParams {}
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ComponentParams {
-    /// The component's id (`model.components` lists them).
+    /// The component's id (`model.components.list` lists them).
     pub component: u64,
 }
 
-/// `components.rename`: a part or a module named (docs/model/bodies.md#automatic-names).
+/// `model.components.rename`: a part or a module named (docs/model/bodies.md#automatic-names).
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ComponentRenameParams {
-    /// The component's id (`model.components` lists them).
+    /// The component's id (`model.components.list` lists them).
     pub component: u64,
     /// Its name: trimmed, never empty, unique in the document.
     pub name: String,
 }
 
-/// `bodies.rename`: a body definition of a part named, every body of it showing the name
+/// `model.components.bodies.rename`: a body definition of a part named, every body of it showing the name
 /// (docs/model/bodies.md#body-names).
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -41,7 +41,7 @@ pub struct BodyRenameParams {
     pub name: String,
 }
 
-/// `context.rename`: an entity of the level open named by itself, as an occurrence.
+/// `model.context.rename`: an entity of the level open named by itself, as an occurrence.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ContextRenameParams {
@@ -57,7 +57,7 @@ pub struct ContextRenameParams {
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MaterialParams {
-    /// The item's id (`model.materials` lists them).
+    /// The item's id (`model.materials.list` lists them).
     pub material: u64,
 }
 
@@ -94,7 +94,7 @@ impl From<KindName> for skraft_model::MaterialKind {
     }
 }
 
-/// `materials.add`.
+/// `model.materials.add`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MaterialAddParams {
@@ -107,11 +107,11 @@ pub struct MaterialAddParams {
     pub color: Option<[u8; 3]>,
 }
 
-/// `materials.edit`: what is given changes, in one undo.
+/// `model.materials.edit`: what is given changes, in one undo.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MaterialEditParams {
-    /// The item's id (`model.materials` lists them).
+    /// The item's id (`model.materials.list` lists them).
     pub material: u64,
     #[serde(default)]
     pub name: Option<String>,
@@ -131,7 +131,7 @@ pub struct MaterialEditParams {
     pub texture: Option<Option<TextureInput>>,
 }
 
-/// A texture given through `materials.edit`.
+/// A texture given through `model.materials.edit`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TextureInput {
@@ -155,11 +155,11 @@ fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(d: D) -> Resul
     T::deserialize(d).map(Some)
 }
 
-/// `materials.choose`.
+/// `model.materials.choose`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MaterialChooseParams {
-    /// The item « Peindre » lays (`model.materials` lists them); none: « Aucune », which
+    /// The item « Peindre » lays (`model.materials.list` lists them); none: « Aucune », which
     /// takes the material off what is painted.
     #[serde(default)]
     pub material: Option<u64>,
@@ -432,7 +432,7 @@ pub enum OptionSetting {
     Count(u32),
 }
 
-/// `context.open`.
+/// `model.context.open`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct OpenParams {
@@ -442,7 +442,7 @@ pub struct OpenParams {
     pub ids: Vec<u64>,
 }
 
-/// `context.close`: one level, `levels` of them, or `all`.
+/// `model.context.close`: one level, `levels` of them, or `all`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CloseParams {
@@ -453,7 +453,7 @@ pub struct CloseParams {
     pub all: bool,
 }
 
-/// `context.select`.
+/// `model.context.select`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SelectParams {

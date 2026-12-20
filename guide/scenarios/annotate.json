@@ -106,13 +106,13 @@
    }
   },
   {
-   "call": "context.close",
+   "call": "model.context.close",
    "params": {
     "all": true
    }
   },
   {
-   "call": "context.select",
+   "call": "model.context.select",
    "params": {
     "ids": []
    }
@@ -1453,7 +1453,7 @@
    "window": true
   },
   {
-   "call": "context.select",
+   "call": "model.context.select",
    "params": {
     "ids": []
    }
