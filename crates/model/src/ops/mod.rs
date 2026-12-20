@@ -37,7 +37,7 @@ pub(crate) use nodes::{InnerRefusals, NodeOutcome, note_refused};
 pub use nodes::{NodeRaw, RawAsk};
 pub(crate) use occurrences::is_rigid;
 pub use operation::{BodiesTo, Boolean, MAX_ARRAY, Operation, Scope};
-pub use solver::{Previewed, SlabOf, remember_panel, remember_slab};
+pub use solver::{FirstPass, SlabOf, remember_panel, remember_slab};
 pub(crate) use solver::{Recorder, Solver};
 
 use solver::Replayer;
@@ -140,9 +140,9 @@ pub struct Applied {
 pub enum Prepared {
     /// The operation needs no kernel: here is the result (boxed: far larger than a job).
     Done(Box<Applied>),
-    /// Run this job, then [`Document::commit`] its outputs, with what its first pass took from
-    /// the slabs and panels previewed.
-    Kernel(Job, Previewed),
+    /// Run this job, then [`Document::commit`] its outputs, with what its first pass hands its
+    /// second.
+    Kernel(Job, FirstPass),
 }
 
 /// The operation turning the content of the parts made `turns` lists, if any.
@@ -172,13 +172,15 @@ impl Document {
             let displays = std::mem::take(&mut recorder.displays);
             return Ok(Prepared::Done(Box::new(Applied { document: doc, outcome, displays })));
         }
-        Ok(Prepared::Kernel(recorder.job, recorder.previewed))
+        let (job, first) = recorder.into_passes();
+        Ok(Prepared::Kernel(job, first))
     }
 
     /// Applies `op` with the outputs of the job [`Document::prepare`] gave for it, and what its
-    /// first pass took from the slabs and panels previewed, on this same document.
-    pub fn commit(&self, op: &Operation, outputs: Vec<Output>, previewed: Previewed) -> Result<Applied> {
-        let mut replayer = Replayer { outputs: outputs.into_iter(), displays: Vec::new(), made: Default::default(), previewed };
+    /// first pass handed ([`FirstPass`]: the slabs and panels it took from those previewed, the
+    /// tasks this pass checks it makes again), on this same document.
+    pub fn commit(&self, op: &Operation, outputs: Vec<Output>, first: FirstPass) -> Result<Applied> {
+        let mut replayer = Replayer::new(outputs, first);
         let mut doc = self.clone();
         let mut outcome = doc.apply_in_place(op, &mut replayer)?;
         outcome.welds = doc.weld(self, &mut replayer)?;
@@ -188,7 +190,7 @@ impl Document {
         outcome.links = doc.follow_links(self, &mut replayer)?;
         doc.drop_dead_links();
         doc.settle_link_names();
-        if replayer.outputs.next().is_some() {
+        if !replayer.done() {
             return Err(Error::Invalid(Refusal::OutOfStep));
         }
         doc.settle_names(Some(self));
@@ -202,7 +204,7 @@ impl Document {
     pub fn apply(&self, op: &Operation) -> Result<(Document, Outcome)> {
         let applied = match self.prepare(op)? {
             Prepared::Done(a) => *a,
-            Prepared::Kernel(job, previewed) => self.commit(op, skraft_kernel::run(&job)?, previewed)?,
+            Prepared::Kernel(job, first) => self.commit(op, skraft_kernel::run(&job)?, first)?,
         };
         Ok((applied.document, applied.outcome))
     }
