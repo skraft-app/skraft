@@ -668,14 +668,14 @@ fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams) -> Value {
         out["volume"] = json!(volume(&pp.shape));
     }
     if let Some(part) = part {
-        out["bodies"] = Value::Array(
+        out["children"] = Value::Array(
             part.children
                 .iter()
                 .map(|b| {
                     let d = part.body_of(b);
                     let mut v = json!({
                         "id": b.id.0,
-                        "def": b.body.0,
+                        "body": b.body.0,
                         "name": (!d.name.is_empty()).then_some(d.name.as_str()),
                         "nature": format!("{:?}", d.nature()).to_lowercase(),
                         "sign": b.sign,
@@ -1212,8 +1212,8 @@ mod tests {
         e.poll();
         let part = json_of(&mut e, "model.geometry", json!({}))["parts"][0].clone();
         let occ = part["path"]["entity"].as_u64().unwrap();
-        let body = part["bodies"][0]["id"].as_u64().unwrap();
-        assert_eq!(part["bodies"][0]["nature"], json!("extrusion"));
+        let body = part["children"][0]["id"].as_u64().unwrap();
+        assert_eq!(part["children"][0]["nature"], json!("extrusion"));
         // The part opened by its occurrence; an id that is not there refused.
         let s = json_of(&mut e, "model.context.open", json!({ "ids": [occ] }));
         assert_eq!((s["open_part"].clone(), s["open_composition"].clone()), (json!(occ), json!([])));
@@ -1253,7 +1253,7 @@ mod tests {
         e.poll();
         e.set_tool(ToolKind::Select);
         let part = json_of(&mut e, "model.geometry", json!({}))["parts"][0].clone();
-        let node = &part["bodies"][0];
+        let node = &part["children"][0];
         assert_eq!(node["nature"], json!("round"), "{node}");
         assert_eq!(node["name"], json!("Arrondi#1"));
         assert_eq!(node["node"], json!({ "blend": "round", "size": 5.0, "edges": 1, "refused": null }));
@@ -1281,7 +1281,7 @@ mod tests {
         assert!((volume - 600.0 * 400.0 * 18.0).abs() < 1.0, "{volume}");
         assert_eq!(part["pieces"], 1);
         assert_eq!(part["topology"]["faces"], 6);
-        assert_eq!(part["bodies"][0]["sign"], "positive");
+        assert_eq!(part["children"][0]["sign"], "positive");
         assert!(part.get("brep").is_none() && part.get("mesh").is_none());
         // Filtered: by an id that places nothing, nothing.
         assert_eq!(json_of(&mut e, "model.geometry", json!({ "ids": [999_999] }))["total"], 0);
@@ -1569,7 +1569,7 @@ mod tests {
         draw_box(&mut e);
         let part = json_of(&mut e, "model.geometry", json!({ "volume": false }))["parts"][0].clone();
         let (component, occurrence) = (part["part"].as_u64().unwrap(), part["path"]["entity"].as_u64().unwrap());
-        let (body, def) = (part["bodies"][0]["id"].as_u64().unwrap(), part["bodies"][0]["def"].as_u64().unwrap());
+        let (body, def) = (part["children"][0]["id"].as_u64().unwrap(), part["children"][0]["body"].as_u64().unwrap());
         let failed =
             |e: &mut Editor, method: &str, params: Value| matches!(call(e, &Call::new(method, params)), Some(Err(Error::Failed(_))));
         let bad =
@@ -1620,7 +1620,7 @@ mod tests {
         assert_eq!(e.history().revision(), revision + 1, "one undo");
         assert!(failed(&mut e, method, json!({ "component": component, "occurrence": 999, "sign": "positive" })));
         e.undo();
-        assert_eq!(json_of(&mut e, "model.geometry", json!({ "volume": false }))["parts"][0]["bodies"][0]["sign"], json!("positive"));
+        assert_eq!(json_of(&mut e, "model.geometry", json!({ "volume": false }))["parts"][0]["children"][0]["sign"], json!("positive"));
     }
 
     /// A PNG of `w` × `h`, its left half black, its right half white: a mean of 188.

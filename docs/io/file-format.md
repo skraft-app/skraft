@@ -29,7 +29,7 @@ model.skraft
   [`.skraftmat`](#materials-alone-skraftmat)) and the app that wrote it, for information.
 - **`document.json`**: the serde serialisation of the `Document` — components, occurrences,
   the modules' [links](../model/bodies.md#links), the [generators](../model/generators.md) (each with its source),
-  the parts' bodies and body definitions with their profiles and `source`, the components' guides
+  the parts' bodies with their profiles and `source` and their occurrences (`children`), the components' guides
   ([Tape measure and guides](../tools/tape-measure.md)), the drawing's presentations, sheets and compositions
   ([Drawing](../ui/drawing.md)), the catalog (`catalog`: its three tables, `materials`,
   `coverings`, `finishes`; an item's optional `description` and `url` written only when given), the settings
@@ -217,6 +217,7 @@ The steps so far:
 | 6 | 2026-12-11 | A generated body is named after what its generator makes ([Generators](../model/generators.md#the-parts-made)): a body definition whose `source` is `generated` loses its `named` |
 | 7 | 2026-12-14 | A generator made in the part it consumed says so ([Generators](../model/generators.md#making-and-changing-them)): `in_place` set on a generator whose parts no module but the root holds alone, nor, chained, modules standing for them |
 | 8 | 2026-12-14 | A generator keeps its frames, its parts' axes read from them ([decision 0085](../decisions/0085-generators-keep-their-frames.md)): an output's `placement` → `frame`, its value the same |
+| 9 | 2026-12-20 | The code's names follow the control protocol's ([Bodies](../model/bodies.md#the-model)): a part's `defs` → `bodies` and its `bodies` → `children` (a component's part, a generator's `source`), an occurrence's and a generator's output's `def` → `body`, a property definition's `applies_to` values `body` → `body_occurrence` and `body_def` → `body` |
  **Why:** a counter tells apart what the content cannot (a field keeping its name and
 changing its meaning); steps on the JSON keep the older shapes out of the model.
 

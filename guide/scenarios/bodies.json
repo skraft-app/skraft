@@ -13,7 +13,7 @@
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "app.state", "expect": { "/open_part": 5 } },
     { "note": "Its bodies in the navigator: the blank and the two holes, which cut it (2 × π × 8² × 20 taken away).",
-      "call": "model.geometry", "params": { "volume": true }, "expect": { "/parts/0/bodies/1/id": 6, "/parts/0/bodies/2/id": 8, "/parts/0/volume": 951957.5228068102 } },
+      "call": "model.geometry", "params": { "volume": true }, "expect": { "/parts/0/children/1/id": 6, "/parts/0/children/2/id": 8, "/parts/0/volume": 951957.5228068102 } },
     { "shot": "bodies-01-navigator", "around": "card:view.navigator" },
     { "note": "The two holes selected, then « Grouper ».",
       "call": "model.context.select", "params": { "ids": [6, 8] } },
@@ -22,7 +22,7 @@
     { "call": "app.run", "params": { "id": "edit.group" }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "note": "Two bodies left in the part: the blank and the composition of the holes.",
-      "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/0/bodies/1/id": 11, "/parts/0/bodies/1/sign": "negative" }, "window": true },
+      "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/0/children/1/id": 11, "/parts/0/children/1/sign": "negative" }, "window": true },
     { "shot": "bodies-03-grouped", "around": "card:view.navigator" },
     { "note": "The composition opened, its first hole selected, then « Sortir de la composition ».",
       "call": "model.context.open", "params": { "ids": [11] }, "window": true },
@@ -30,7 +30,7 @@
     { "call": "app.run", "params": { "id": "edit.move_out" }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "note": "The hole out of the composition: the part holds the blank, the composition (one hole) and that hole.",
-      "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/0/bodies/2/id": 6, "/parts/0/bodies/2/sign": "negative" }, "window": true },
+      "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/0/children/2/id": 6, "/parts/0/children/2/sign": "negative" }, "window": true },
     { "shot": "bodies-04-moved-out", "around": "card:view.navigator" }
   ]
 }

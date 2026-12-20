@@ -9,7 +9,7 @@
       "call": "tool.input", "params": { "inputs": [{ "double_click": { "at": [100, 40, 20] } }, { "tool": "cylinder" }, { "click": { "at": [50, 40, 20] } }, { "vcb": "8;-20" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "The hole cuts the rail: π × 8² × 20 taken away.",
-      "call": "model.geometry", "params": { "volume": true }, "expect": { "/parts/0/bodies/1/id": 6, "/parts/0/bodies/1/sign": "negative", "/parts/0/volume": 955978.7614034051 } },
+      "call": "model.geometry", "params": { "volume": true }, "expect": { "/parts/0/children/1/id": 6, "/parts/0/children/1/sign": "negative", "/parts/0/volume": 955978.7614034051 } },
     { "note": "Closed: the rail's shape alone in the view.",
       "call": "model.context.close" },
     { "call": "app.state", "expect": { "/open_part": null } },

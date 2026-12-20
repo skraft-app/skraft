@@ -7,23 +7,30 @@ code: [crates/model/src/document/body.rs, crates/model/src/document/part.rs, cra
 
 A part is made of **bodies**: placed solids with a sign, the positive ones (blanks) adding
 material, the negative ones (machinings) taking it away, by a fixed formula with no history.
-Bodies share shapes through definitions, as occurrences share components, and definitions may
-be compositions of bodies — a CSG tree. This page is the reference for the part's content: the
+A body is a shape its occurrences place, as a component is, and a body may be a composition of
+occurrences of other bodies — a CSG tree. This page is the reference for the part's content: the
 model, how the part is computed, how bodies are shown, edited, named, and how booleans between
 parts and Stretch go through them. Opening a part to edit its bodies: [Opening a part](opening-a-part.md).
 
 ## The model
 
 ```
-Part = (∪ positive bodies) − (∪ negative bodies)
+Part = (∪ positive occurrences) − (∪ negative occurrences)
 
-Part    { defs: Vec<BodyDef>, bodies: Vec<Body>, shape, failed, faces }
-BodyDef { id, name, named, solid, profile, source, composition }   — a shape, in its own axes
-          profile : Option<BodyProfile>                      — a profile (Prism tool), solid its cache
-          group   : Option<BodyComposition { children, failed }>   — « Compositions » below
-Body    { id, name, def, sign: Positive | Negative | Intersect | Imprint, placement: T }
-                                                             — an occurrence of a definition, placed in the part's axes
+Part           { bodies: Vec<Body>, children: Vec<BodyOccurrence>, shape, failed, faces }
+Body           { id, name, named, solid, profile, source, composition }   — a shape, in its own axes
+                 profile     : Option<BodyProfile>                         — a profile (Prism tool), solid its cache
+                 composition : Option<BodyComposition { children, failed }> — « Compositions » below
+BodyOccurrence { id, name, body, sign: Positive | Negative | Intersect, placement: T }
+                                                             — an occurrence of a body, placed in the part's axes
 ```
+
+The names are the control protocol's (`model.components.bodies`,
+`model.components.bodies.occurrences`, [Control protocol](../control-protocol.md)): a body is the
+shape, shared by its copies; an occurrence places it, signed. What a container holds — a part, a
+composition — is its `children`; `occurrences` only ever names the copies of something, so that
+a part's `occurrences` could not be read as its own copies in the model. The prose's « body »
+is the user's: a placed solid of the part, an occurrence when the difference matters.
 
 **Why**: a profiled blank ([Prism tool and profiled blanks](../tools/prism.md)) bound to the
 part's axes — its outline in their XY plane, extruded along their Z — would make changing a
@@ -42,7 +49,7 @@ Decision record: [A part is positive and negative bodies](../decisions/0018-part
 - The operations on bodies: `AddBody { sign }`, `DeleteBodies`, `TransformBodies`,
   `DuplicateBodies`, `ArrayBodies`, `CopyBodies`, `PasteBodies`, `SetProfile { body }`,
   `SetSign`, `StretchBodies`, `MakeBodiesUnique`, `GroupBodies`, `UngroupBodies`,
-  `RenameBodyDef`, `RenameBody`; each takes the part's `target` path and a scope
+  `RenameBody`, `RenameBodyOccurrence`; each takes the part's `target` path and a scope
   ([Copies and propagation](data-model.md#copies-and-propagation)).
 
 ## Bodies placed in the part's axes
@@ -123,7 +130,7 @@ Link     { id, source: path, receiver: path, body, seat: T }
   milliseconds). A clearance that cannot be built is refused, never reduced. Without clearance
   the tool is the source's solid.
 - **The linked body** (`BodySource::Linked`, sign `−`) holds that tool as a cache, with its
-  `ImprintRecipe { clearance }` (`BodyDef::imprint`). One place in the copies of a receiver is one
+  `ImprintRecipe { clearance }` (`Body::imprint`). One place in the copies of a receiver is one
   body, of one source part.
 - **Both sides are read without their linked bodies** (`Document::own_solid`): a mortise is never
   part of what makes a tool, so two parts may imprint each other with no cycle.
@@ -246,7 +253,7 @@ body. Its row in the navigator is its generator, unfolded to the source's tree
 `crates/model/src/weld.rs`. After every operation, a planar face of a body it changed that
 lies within `WELD` (1e-4 mm) of a parallel planar face of a body of the same part it left
 alone is put on that face exactly, its body stretched by the difference (its profile kept, a
-definition it shares copied first); the part is then computed again, in the same job.
+body it shares copied first); the part is then computed again, in the same job.
 
 **Why:** faces a few 1e-5 mm apart come from values read on the `f32` display mesh or from
 sums of rounded moves; the booleans keep what lies between them (a negative a hair short left
@@ -316,7 +323,7 @@ Decision record: [A part may be empty](../decisions/0025-empty-parts.md).
 - The ⚠ goes up to the compositions and the part holding a failed body, at any depth, their names as
   they are (« Un corps de cette composition / pièce est en échec : à corriger »), and to the
   modules holding a part in error or holding one (« Une pièce de ce module est en
-  erreur : à corriger »; each definition looked at once per frame), so a folded tree still
+  erreur : à corriger »; each component looked at once per frame), so a folded tree still
   shows it.
 - The file accepts a part or a composition without a positive body.
 
@@ -373,7 +380,7 @@ components.
   rules when it stays one, else becoming a free shape; the guides selected follow their
   section. Their cutters are kept for the session only (nothing on the body in the file). The
   preview draws each body stretched from its recipe mesh (`Editor::body_swaps`).
-- Shared definitions: « Body definitions » below; groups: « Compositions » below.
+- Shared bodies: « Bodies shared by their occurrences » below; groups: « Compositions » below.
 
 ## Booleans between parts
 
@@ -384,10 +391,10 @@ several targets and tools in one operation, each target with the tools reaching 
 A tool that is its single positive body, unplaced (a shape drawn), comes as a copy of that
 body, its profile with it — still editable; any other comes as a composition of copies of its bodies
 (`tool_as_body`, its shape the composition's: no more kernel work). **Occurrences of one tool part**
-reaching a target come as bodies of **one definition** there, each placed as its occurrence
+reaching a target come as occurrences of **one body** there, each placed as its occurrence
 (`tools_as_bodies`): a part less four copies of a drill holds four machinings of one shape,
-changed together until made unique ([Body definitions](#body-definitions)). Tools of different
-parts keep definitions of their own, even of one shape: they are components of their own.
+changed together until made unique ([Bodies shared by their occurrences](#bodies-shared-by-their-occurrences)).
+Tools of different parts keep bodies of their own, even of one shape: they are components of their own.
 
 - **Union**: the tool part's root comes **as a positive sub-composition** of the target, its
   structure kept, its negatives reaching that sub-composition only; a through-hole meant to drill
@@ -409,48 +416,48 @@ parts keep definitions of their own, even of one shape: they are components of t
   **No ∩ node**, nor any ordered operation. **Why:** that would turn the tree into a feature
   history (persistent naming); the intersection needs no order, a sign does it.
 
-## Body definitions
+## Bodies shared by their occurrences
 
-Bodies are moved, copied and arrayed with the tools that do so to occurrences, so they share
-their shape as occurrences share their component: copies made by Move or Rotate with a copy,
+A part's solids are moved, copied and arrayed with the tools that do so to occurrences, so they
+share their body as occurrences share their component: copies made by Move or Rotate with a copy,
 an array, or a paste into the part copied from share it, and a change to the shape (its
 profile, a stretch) shows in every one.
 
-- **The sign is the body's**, not the definition's: one shape can be a pin (positive) here
-  and its hole (negative) there; the sign toggle flips the body clicked.
-- **Definitions belong to their part** (not to the document): copies, an array, a paste into
-  the part copied from share a definition (`copies_of_bodies` gives another part copies of the
-  definitions, still shared between its bodies — a union, a paste elsewhere, a difference's
-  plain tool; the occurrences of one tool part share them too); a definition no body uses any more is dropped (`drop_unused_defs`).
-- **A change to a shape changes the definition**: `SetProfile` edits the definition, every
+- **The sign is the occurrence's**, not the body's: one shape can be a pin (positive) here
+  and its hole (negative) there; the sign toggle flips the occurrence clicked.
+- **Bodies belong to their part** (not to the document): copies, an array, a paste into
+  the part copied from share a body (`copies_of_bodies` gives another part copies of the
+  bodies, still shared between its occurrences — a union, a paste elsewhere, a difference's
+  plain tool; the occurrences of one tool part share them too); a body no occurrence places any more is dropped (`drop_unused_bodies`).
+- **A change to a shape changes the body**: `SetProfile` edits the body, every
   copy shows it; the command `edit.make_unique` (« Faire une pièce à part ») in an open part
-  (`Operation::MakeBodiesUnique`) gives each body selected a copy of its own.
-- **Stretch** follows the components' rules ([Stretch](../tools/stretch.md), `Part::body_stretch`): bodies of one
-  definition stretched alike (what the stretch does to their pieces, up to a move along it:
+  (`Operation::MakeBodiesUnique`) gives each occurrence selected a body of its own.
+- **Stretch** follows the components' rules ([Stretch](../tools/stretch.md), `Part::body_stretch`): occurrences of one
+  body stretched alike (what the stretch does to their pieces, up to a move along it:
   [Twins](twins.md#what-makes-two-changes-the-same)) share the new shape, made by the stretch
   of the first of them, the others moved by how far their first piece moves past its; the change
   most of them take is made in place (the copies not reached show it), the others go to new
-  definitions — all of them do when a body reached keeps the shape (only moved). The preview
-  shows the same split. Unlike components, a definition changed in place is not moved back
+  bodies — all of them do when an occurrence reached keeps the shape (only moved). The preview
+  shows the same split. Unlike components, a body changed in place is not moved back
   by its anchor: the copies not reached show the change in their axes as computed.
-- **Display and file**: one mesh per definition (the recipe's key), the copies of a selected
-  body marked « related »; the entity info shows `×N` on a shared body; the file writes each
-  definition once ([File format](../io/file-format.md)).
+- **Display and file**: one mesh per body (the recipe's key), the copies of a selected
+  occurrence marked « related »; the entity info shows `×N` on a shared body; the file writes each
+  body once ([File format](../io/file-format.md)).
 
 ## Compositions
 
-A body definition may itself be a composition of bodies, so a part is a tree of CSG without
-history — the same fixed formula at every level.
+A body may itself be a composition of occurrences of other bodies, so a part is a tree of CSG
+without history — the same fixed formula at every level.
 
 ```
-BodyDef = Leaf  { id, solid, profile, source }   — a shape, in its own axes
-        | Composition { id, children: Vec<Body> } — (∪ positive children) − (∪ negative children)
-Body    = { id, def, sign, placement }           — a placed, signed occurrence
-Part    = the root composition (+ its axes, cut-list dimensions)
+Body           = Leaf  { id, solid, profile, source }               — a shape, in its own axes
+               | Composition { id, children: Vec<BodyOccurrence> }  — (∪ positive children) − (∪ negative children)
+BodyOccurrence = { id, body, sign, placement }                      — a placed, signed occurrence
+Part           = the root composition (+ its axes, cut-list dimensions)
 ```
 
-In the code: `BodyDef { composition: Option<BodyComposition> }`, `BodyComposition { children, failed }`
-(`BodyDef::composition`, `children`, `is_composition`), the composition's `solid` its cached result.
+In the code: `Body { composition: Option<BodyComposition> }`, `BodyComposition { children, failed }`
+(`Body::composition`, `children`, `is_composition`), the composition's `solid` its cached result.
 
 Decision record: [Body definitions may be groups: a CSG tree without history](../decisions/0024-body-groups.md).
 
@@ -466,18 +473,18 @@ Decision record: [Body definitions may be groups: a CSG tree without history](..
   why).
 - **No order between siblings**: only nesting carries meaning; adding a body to a composition, in
   any order, gives the same result.
-- **Definitions stay local to their part** (groups included): a composition's copies in the part
+- **Bodies stay local to their part** (compositions included): a composition's copies in the part
   share it, a change shows in every one, `edit.make_unique` as for leaves; cycles are
   forbidden (a composition cannot contain an occurrence of itself or of an ancestor); a union, a
-  difference, a paste elsewhere give the target copies of the definitions, the whole tree
-  (`copies_of_bodies`, `renamed_children`: every copy of a composition holds bodies of its own ids).
+  difference, a paste elsewhere give the target copies of the bodies, the whole tree
+  (`copies_of_bodies`, `renamed_children`: every copy of a composition holds occurrences of its own ids).
   Parts pasted into a part come as compositions too.
-- **The model**: `Part::{all_bodies, children_of}`, `copies_of` and `is_failed` go through
-  compositions, `drop_unused_defs` through them (`used_defs`); the file refuses failures outside a
+- **The model**: `Part::{descendants, descendant, children_of}`, `copies_of` and `is_failed` go
+  through compositions, `drop_unused_bodies` through them (`used_bodies`); the file refuses failures outside a
   composition's children, or a composition holding itself at any depth.
 - **Computing**: a composition is computed by one `Task::Recipe` (`Document::composition_result`; a single
   positive child, unplaced, is the result: no kernel), its children's shapes cached in their
-  definitions. A shared composition is thus computed once for all its copies. An operation reaching
+  bodies. A shared composition is thus computed once for all its copies. An operation reaching
   inside a composition computes it, then the compositions above it, innermost first, then the part, in one
   job (the recorder's stand-ins chain them): O(depth) booleans, the siblings' results reused.
 - **Failures** are reported by the body's path (composition / … / body): a failed child is skipped
@@ -490,8 +497,8 @@ Decision record: [Body definitions may be groups: a CSG tree without history](..
   holding a negative: it would add material; fresh ids for the children when the composition is
   shared).
 - **Stretch**: a composition across a cutter has its children stretched in its axes
-  (`stretched_def`, recursively), each one across a cutter given a definition of its own —
-  inside a composition, changes never go in place. **Why:** a definition shared with bodies outside
+  (`stretched_def`, recursively), each one across a cutter given a body of its own —
+  inside a composition, changes never go in place. **Why:** a body shared with occurrences outside
   it is not changed under them.
 - Not yet: extracting a sub-composition into a part of its own (« Extraire en pièce », the
   converse of the union).
@@ -509,7 +516,7 @@ Decision record: [Body definitions may be groups: a CSG tree without history](..
   [0073](../decisions/0073-group-and-compositions.md)).
 - **The navigator shows the bodies of every part under it**, a single one too (folded, open
   while the part is), drawn by their nature — an extrusion (`PRISM`), a revolution (`TURN`), a
-  free B-rep (`SOLID`), a composition (`BODY_COMPOSITION`) — and named by their definition (« Body names »
+  free B-rep (`SOLID`), a composition (`BODY_COMPOSITION`) — and named by their body (« Body names »
   below), in their order of creation, a composition's children under it. Their sign is a toggle at
   the right end, where a part's row has its eye (`UNION` / `SUBTRACT`): a click flips it
   (`Operation::SetSign`, the part open or not; the selected siblings too when the body is one
@@ -529,9 +536,9 @@ Decision record: [Body definitions may be groups: a CSG tree without history](..
   nothing selected; a composition no longer there (undone, ungrouped) closes. The entity info shows the body
   selected in the composition, as in the part.
 - **Every operation on bodies takes it**: `Document::apply_in_group` puts the composition's
-  definition in the part's place as a part of its own (`Part::composition_as_part`: its children
-  the bodies, its result the shape, every definition of the part), applies the operation to
-  it unchanged — in the composition's axes —, gives the definition the result (every copy of the
+  body in the part's place as a part of its own (`Part::composition_as_part`: its children
+  the part's, its result the shape, every body of the part), applies the operation to
+  it unchanged — in the composition's axes —, gives the body the result (every copy of the
   composition shows it), computes the compositions above it, innermost first, then the part, all in the
   operation's job; a composition made to hold itself (pasted into itself) is refused
   (`Error::Cycle`); « Celui-ci » makes the part its own first, as for its bodies.
@@ -559,7 +566,7 @@ shows at its own level only.
 A **body node** is a composition with an operation ([0042](../decisions/0042-body-nodes-operators.md)):
 its children's result, `(∪ positives) − (∪ negatives)`, then rounded or chamfered
 ([Rounds and chamfers](../tools/rounds.md)). It is a body as any composition is — a sign (a
-machining rounded: a negative node of positive children), a definition its copies share, its
+machining rounded: a negative node of positive children), a body its copies share, its
 solid a cache, opened and edited as a composition, named « Arrondi#n » / « Chanfrein#n » /
 « Effilement#n » —; the tree is its history: what is under it, its past; what is above, its
 future. A taper is one too ([Tapers](../tools/taper.md)).
@@ -616,7 +623,7 @@ sign of bodies, the mirror no node but a placement (decided 2026-11-20).
   leaf by its recipe, a composition by its face map) and gives its result's **face map** — each
   record face's tags, relative to the composition (`BodyComposition::faces`) —; a node gives its own. The
   map holds for the solid it was made for only (`faces_of`, a fingerprint of the record:
-  `BodyDef::face_map`). A node's task takes a child composition that has one **as it is**, its
+  `Body::face_map`). A node's task takes a child composition that has one **as it is**, its
   cache named by its map (`TreeNode::Mapped`), not computed again from its leaves; one without
   (a composition whose solid came from elsewhere: a part pasted as a composition, a composition edited while no
   node is above it) from its leaves, as before. A composition edited under a node is computed with
@@ -645,8 +652,8 @@ sign of bodies, the mirror no node but a placement (decided 2026-11-20).
   corner on a part of several bodies as on one. Measured (`bench_a_parts_recipe_named_or_not`,
   debug): a board drilled 30 times, 81 ms plain against 82 to 83 ms named; a tenon joined to it
   as it is, 12 ms either way.
-- **Copies**: a definition copied with its children renamed (`renamed_children`: made
-  unique, pasted, split by a stretch) renames the first body of its names' and its map's paths
+- **Copies**: a body copied with its children renamed (`renamed_children`: made
+  unique, pasted, split by a stretch) renames the first occurrence of its names' and its map's paths
   with them.
 - **Bodies moved in the tree under a node** follow its names: an operation in an opened composition
   says which bodies it moved, by their paths from there (`Outcome::relocated`: grouped,
@@ -670,11 +677,11 @@ tree under it; « Dégrouper » does the converse, keeping the children and drop
 
 - **`Operation::FlattenBodies { target, bodies, scope }`**, on a composition or a node: it becomes a
   free shape of its result, with its name, sign and placement. Only the copies given: the
-  others of a shared composition keep their tree (a definition of their own for those flattened).
+  others of a shared composition keep their tree (a body of their own for those flattened).
 - **`Operation::FlattenPart { target, scope }`**, on a part with a tree: one positive free body,
   unplaced, its shape as it is. The materials of single faces, by their index, still hold.
 - **Nothing computed**: the result is already there, the part's shape the same.
-- **Faces' names kept** (`BodyDef::kept_faces`, for the solid of fingerprint `kept_faces_of`):
+- **Faces' names kept** (`Body::kept_faces`, for the solid of fingerprint `kept_faces_of`):
   a node above named its edges by the flattened composition's children; the free shape answers with
   the same names through `face_map`, so the round stays on its edges. Once its solid changes
   (a stretch), the names no longer hold, as for any free shape.
@@ -693,11 +700,11 @@ bodies, to, copy, scope }` (`crates/model/src/moves.rs`), `to` a level of the pa
 part, at its level `path.composition`).
 
 - **Its world place kept**: its placement computed again in the axes of where it goes.
-- **Its id and definition kept** inside the part; the names of the nodes above both levels
+- **Its id and body kept** inside the part; the names of the nodes above both levels
   follow it (`[g1, b]` becomes `[g2, b]`). **A node it leaves loses the edges it took on it**:
   in error (⚠), said by a toast (`Warning::Moved`'s `in_error`); Undo takes it back.
 - **A composition shared by several copies in the part, left or entered, is made unique first**
-  (its own definition, its children new ids, the names above following them;
+  (its own body, its children new ids, the names above following them;
   `Warning::Moved`'s `made_unique`); the other copies keep what they hold. The option bar's
   scope is the part's occurrences', as for any edit.
 - **It keeps what it does**: its sign turned when the signs on its way differ — a positive
@@ -716,7 +723,7 @@ part, at its level `path.composition`).
   part ([Copy, cut and paste](../tools/copy-paste.md#across-the-parts-boundary):
   signs kept, all positive with no positive among them — a drill becomes a pin), then the
   bodies taken from the part.
-- `copy`: a new body of the same definition, the first one left where it was.
+- `copy`: a new occurrence of the same body, the first one left where it was.
 - **« Sortir de la composition »** (`edit.move_out`, Composer › Composants, after « Grouper »): the
   bodies selected one level up — out of the composition or node open into its parent; at the part's
   root, out of the part —; that level then open, what moved selected (`Editor::move_out`).
@@ -739,13 +746,13 @@ part, at its level `path.composition`).
 
 ## Body names
 
-A body definition takes a name given by the user, as a part's.
+A body takes a name given by the user, as a part's.
 
-- **On the definition** (`BodyDef::name` + `named`, as `Component`'s), not the body: every
+- **On the body** (`Body::name` + `named`, as `Component`'s), not its occurrence: every
   copy shows it, as every occurrence of a part shows the part's name. Not given: automatic
   (« Automatic names » below), the icon its nature's either way.
-- **A body's own name**, as an occurrence's: `Body::name`, empty for none, « Haut <Trou
-  charnière#1> » in the navigator (`Operation::RenameBody { part, body, name }`, a composition's
+- **An occurrence's own name**: `BodyOccurrence::name`, empty for none, « Haut <Trou
+  charnière#1> » in the navigator (`Operation::RenameBodyOccurrence { part, occurrence, name }`, a composition's
   child too; trimmed, empty to clear). Kept by its copies (as an occurrence's), a body made
   unique, a composition dissolved (its children's). Across a part's boundary it is the
   occurrence's: a part pasted into a part or a boolean's tool gives its occurrence's name to
@@ -755,15 +762,15 @@ A body definition takes a name given by the user, as a part's.
 - **Not unique** when given: unlike parts' names, they never reach the cut list; only for
   finding one's way. No scope either: the name is shared by every occurrence of the part, the
   shape left alone (no kernel).
-- **`Operation::RenameBodyDef { part, def, name }`**, trimmed, empty to clear (« Renommer » in
+- **`Operation::RenameBody { part, body, name }`**, trimmed, empty to clear (« Renommer » in
   the history).
-- **Kept** wherever the definition goes: its shape changed (stretch, profile, a boolean's
+- **Kept** wherever the body goes: its shape changed (stretch, profile, a boolean's
   result, welding), its copies (copied, arrayed, made unique, pasted), a composition ungrouped (the
-  children's definitions are the same).
+  children's bodies are the same).
 - **Across a part's boundary**: a part the user named (`Component::named`) becoming a body —
   pasted into a part (`Document::parts_as_bodies`), the tool of a union or a difference
-  (`tool_as_body`) — names that body's definition, unless it has a name; the other way, bodies
-  pasted out as a new part (`PasteAsPart`) name it after their single body's definition, if
+  (`tool_as_body`) — names that body, unless it has a name; the other way, occurrences
+  pasted out as a new part (`PasteAsPart`) name it after their single body, if
   named (made unique as any part's name).
 - **Interface**: the navigator shows the name; a double-click on a body row, or F2 while it is
   the one body selected, edits it in place (Enter or a click away names it, emptied it clears,
@@ -779,29 +786,29 @@ A body definition takes a name given by the user, as a part's.
 
 ## Automatic names
 
-One rule for components and body definitions.
+One rule for components and bodies.
 
 Decision record: [Automatic names are stored, numbered from #1](../decisions/0030-stored-automatic-names.md).
 
-- **Stored, numbered from #1** (SketchUp's format): a definition not named by the user is
+- **Stored, numbered from #1** (SketchUp's format): a component or a body not named by the user is
   named by its base and a number, stable, shared by its copies — a part « Pièce#2 », a body
-  definition « Extrusion#2 ». Components unique in the document
-  ([Components](data-model.md#components-parts-and-modules)), body definitions in their part.
-- **Per nature** (`BodyDef::nature`, `Nature::base`: `default_name.extrusion`, `revolution`,
+  « Extrusion#2 ». Components unique in the document
+  ([Components](data-model.md#components-parts-and-modules)), bodies in their part.
+- **Per nature** (`Body::nature`, `Nature::base`: `default_name.extrusion`, `revolution`,
   `solid`, `composition`, the nodes'): « Extrusion#1 », « Révolution#1 », « Solide#1 »,
   « Composition#1 » in one part. A generated body is named by its generator instead, after
   what it makes, not numbered (« Tranche », « Panneau »:
   [Generators](generators.md#the-parts-made)).
 - **Settled after each operation** (`Document::settle_names`, the parts it changed and the
   generators' sources, edited as parts; every one of a file read or imported): `Part::settle_names` names anew, from the first number free,
-  a definition with no name yet, one whose nature changed (an extrusion stretched askew is a
-  free solid now: « Solide#1 »), one whose name an earlier definition holds (a copy made
+  a body with no name yet, one whose nature changed (an extrusion stretched askew is a
+  free solid now: « Solide#1 »), one whose name an earlier body holds (a copy made
   unique, bodies pasted from another part). A name given is never touched.
 - **Names given**: the rename operations hold the rules, whoever calls them (the navigator,
   the entity info, the library, the naming dialog, the control protocol): trimmed; a
   component's never empty (`Refusal::NameEmpty`) and unique (`Refusal::NameTaken`):
-  `Document::component_name_refusal`, which the naming dialog also checks as it is typed; a body
-  definition's emptied is automatic again; an occurrence's or a body's own emptied is cleared.
+  `Document::component_name_refusal`, which the naming dialog also checks as it is typed; a body's
+  emptied is automatic again; an occurrence's own emptied (a component's or a body's) is cleared.
 - **Shown apart**: in the navigator an automatic name is in italics, attenuated — as far
   towards the background as the weak text, from the row's colour (a hidden row's paler still,
   the italics telling it there too); a name given as any text. Parts and modules the same
@@ -849,7 +856,7 @@ pièce », ⇧W, off by default) hides it instead: neither drawn nor inferred on
   what is left: the composition's bodies, the open body's box (`Editor::framed_bounds`,
   `DisplayScene::framed_bounds`); `DisplayScene::bounds` stays the whole part's, which the
   projection's depth needs.
-- **How**: the scene meshes every definition of the part with the recipe of a composition
+- **How**: the scene meshes every body of the part with the recipe of a composition
   open, and places the bodies around it with its own (`RecipeMeshes::around`, in the part's
   axes); it knows the level whose surroundings are hidden (`scene::Level`,
   `DisplayScene::set_rest_of_part_hidden`), the recipe's pieces inferred on following it;

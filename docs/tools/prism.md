@@ -163,7 +163,7 @@ height.
 
 ## The profile in the part
 
-- **The recipe keeps it**: `BodyDef::profile: Option<BodyProfile { profile, sweep }>`, in the
+- **The recipe keeps it**: `Body::profile: Option<BodyProfile { profile, sweep }>`, in the
   body's axes; for a prism `Sweep::Extrusion { z0, height, drawn }` — the outline in the body's
   XY plane, extruded from `z0` by `height` along its Z, lying on the plane it was drawn on,
   `drawn` above `z0` (`BodyProfile::plane`; saved only when not 0, the bottom cap) —

@@ -28,14 +28,14 @@ Component { id, name, named, kind, guides, behavior, props, source, description,
   behavior : how it is stretched — its cutters and locked axes (Stretch)
   source   = Made | Bought | Existing — what the parts list counts of it (Parts list)
   description, url : what it is and where it comes from, optional (A part's box)
-  kind     = Part     { defs, bodies, shape, failed, material, finish, coverings, faces }
+  kind     = Part     { bodies, children, shape, failed, material, finish, coverings, faces }
                                                                     — a part (Bodies)
            | Module { occurrences: Vec<Occurrence>, links: Vec<Link> }
                                                                     — a module (Links)
 Occurrence { id, name, component: Id, transform: T, hidden, props }  — an occurrence
 ```
 
-Guides, body definitions and bodies have `props` too: typed values by key
+Guides, bodies and their occurrences have `props` too: typed values by key
 ([Properties](properties.md)).
 
 Guides: [Tape measure and guides](../tools/tape-measure.md); `behavior`: [Stretch](../tools/stretch.md);
@@ -178,7 +178,7 @@ A machining is a negative body of its part ([Bodies](bodies.md)):
 - Low level: the tool is **any B-rep**, placed in the part's frame. Not yet: machining types
   (hole, groove, mortise…) generating that tool from their parameters (a proposal:
   [Procedural parts](../decisions/0007-procedural-parts.md)).
-- **Links**: each body definition has a `source` (`BodySource`): `Local`, or `Linked` to the
+- **Links**: each body has a `source` (`BodySource`): `Local`, or `Linked` to the
   final solid of another part, by a link its module holds ([Links](bodies.md#links)).
 
 ## Copies and propagation

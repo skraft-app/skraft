@@ -498,7 +498,7 @@ impl SkraftApp {
                 let naming = self.naming.as_ref().map(|n| {
                     let target = match n.naming.target {
                         skraft_tools::NameTarget::Component(c) => json!({ "component": c.0 }),
-                        skraft_tools::NameTarget::Body { part, body: def } => json!({ "part": part.0, "def": def.0 }),
+                        skraft_tools::NameTarget::Body { part, body } => json!({ "part": part.0, "body": body.0 }),
                     };
                     json!({ "document": n.doc, "target": target, "title": n.naming.title, "name": n.text() })
                 });

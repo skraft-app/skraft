@@ -26,7 +26,7 @@ Decision [0038](../decisions/0038-components-library-card.md).
   each workspace's definitions, as one navigator for each workspace's tree; the components have
   no use on a sheet (decided with the user, 2026-11-24).
 - **What it lists**: the document's components but the model's root — its **parts** and its
-  **modules**, not the body definitions (the navigator shows those of the open part). Each
+  **modules**, not the bodies (the navigator shows those of the open part). Each
   one with its nature's icon (a part's, `icons::COMPONENT` for a module), its name (the
   automatic ones italic and attenuated, as everywhere) and **how many times it is in the
   model** (« ×12 »: its occurrences at any depth, a module's occurrences multiplying those

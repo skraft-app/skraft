@@ -24,7 +24,7 @@
     { "call": "ui.click", "params": { "where": { "handle": "imprint.ok" } }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "note": "The upright has a housing: a machining linked to the shelf.",
-      "call": "model.geometry", "expect": { "/parts/0/bodies/1/sign": "negative", "/parts/0/bodies/1/linked": true }, "window": true },
+      "call": "model.geometry", "expect": { "/parts/0/children/1/sign": "negative", "/parts/0/children/1/linked": true }, "window": true },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "select" }] } },
     { "call": "model.context.select", "params": { "ids": [] } },
     { "note": "The shelf hidden (its eye in the navigator): the housing in the upright.",

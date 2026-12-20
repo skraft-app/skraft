@@ -111,7 +111,7 @@ After OpenCutList's Smart Draw tool (`tool/smart_draw_tool.rb`, `fn_ask_name`, t
 offers a « Renommer » button that asks it. Skraft offers the same toast after the commands that
 make a new definition (a module, a composition of bodies, one made unique), which OCL does not. The
 editor says when, checks the name and names it (`editor/naming.rs`: `Naming` on a `NameTarget`,
-a component or a body definition); the dialog is the app's (`apps/skraft/src/workspaces/common/dialogs/naming.rs`).
+a component or a body); the dialog is the app's (`apps/skraft/src/workspaces/common/dialogs/naming.rs`).
 
 - **When**: a creation tool (Cuboid, Cylinder, Regular prism, Prism, Turn) has made a part (`AddPrimitive`), not
   a body in an open part (`AddBody`: no new part), nor a copy or a paste (the same parts).
@@ -141,7 +141,7 @@ The toast only: these are commands, with no option bar to hold an `ask_name`.
   component (`RenameComponent`, a name no other component has).
 - **A composition of bodies made** (`GroupBodies`, the same command in an open part): « Nouvelle
   composition créée : Composition#1 » [Renommer], the dialog « Nom de la composition » naming
-  its body definition (`RenameBodyDef`: every body of it shows the name; names need not be
+  its body (`RenameBody`: every occurrence of it shows the name; names need not be
   unique, so only an empty one is refused, [Body names](../model/bodies.md#body-names)).
 - **Made unique** (`MakeUnique`, `MakeBodiesUnique`): what was given a definition of its own
   — none when it was unique already, no toast then. One: « Pièce rendue unique : Pièce#4 »

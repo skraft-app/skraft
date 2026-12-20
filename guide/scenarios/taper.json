@@ -20,7 +20,7 @@
     { "note": "The angle typed, Enter.",
       "call": "tool.input", "params": { "inputs": [{ "vcb": "3" }, { "key": { "name": "enter" } }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
-    { "call": "model.geometry", "expect": { "/parts/0/volume": 3506457.0109853875, "/parts/0/bodies/0/nature": "taper" } },
+    { "call": "model.geometry", "expect": { "/parts/0/volume": 3506457.0109853875, "/parts/0/children/0/nature": "taper" } },
     { "call": "model.context.select", "params": { "ids": [] } },
     { "shot": "taper-03-tapered" }
   ]
