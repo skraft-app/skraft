@@ -34,11 +34,25 @@ pub struct Vcb {
     /// `40r` on a side's middle: a radius, not its sagitta): read by the tool, given as
     /// [`VcbValue::Suffixed`]. Not an option's (`5x`, `5r`: `Tool::length_suffix`, read first).
     pub suffixes: Vec<char>,
+    /// The lengths are values whose sign says what they are (Taper's inset: negative, the faces
+    /// flaring), not a gesture's direction: shown signed, typed as they read — a typed length
+    /// keeps its own sign, not the current one's, `@` the current one sign included.
+    pub signed: bool,
 }
 
 impl Vcb {
     pub fn new(label: impl Into<String>, kind: VcbKind) -> Self {
-        Vcb { label: label.into(), kind, point: None, optional: 0, counts: 0, spacings: false, suffixes: Vec::new() }
+        Vcb { label: label.into(), kind, point: None, optional: 0, counts: 0, spacings: false, suffixes: Vec::new(), signed: false }
+    }
+
+    /// The same, its lengths signed values, not a gesture's ([`Vcb::signed`]).
+    pub fn signed(self) -> Self {
+        Vcb { signed: true, ..self }
+    }
+
+    /// `v` written as the box shows it: signed for a box of signed values, else its size.
+    fn shown(&self, v: f64, units: &Units) -> String {
+        format(if self.signed { v } else { v.abs() }, units)
     }
 
     /// The same, a length typed ending with one of `suffixes` read as what it says.
@@ -124,10 +138,10 @@ pub fn read(vcb: &Vcb, text: &str, units: &Units, context: &DAffine3) -> Result<
         VcbKind::Lengths(current) => {
             let trimmed = text.trim();
             if let Some(suffix) = trimmed.chars().last().map(|c| c.to_ascii_lowercase()).filter(|c| vcb.suffixes.contains(c)) {
-                let v = measure::lengths(&trimmed[..trimmed.len() - 1], units, current).map_err(|e| refused(&e))?;
+                let v = measure::lengths(&trimmed[..trimmed.len() - 1], units, current, vcb.signed).map_err(|e| refused(&e))?;
                 return Ok(VcbValue::Suffixed { suffix, lengths: v });
             }
-            let mut v = measure::lengths(text, units, current).map_err(|e| refused(&e))?;
+            let mut v = measure::lengths(text, units, current, vcb.signed).map_err(|e| refused(&e))?;
             let typed = measure::list(text).len();
             v.truncate(typed.max(current.len().saturating_sub(vcb.optional)));
             Ok(VcbValue::Lengths(v))
@@ -144,7 +158,7 @@ pub fn display(vcb: &Vcb, units: &Units) -> String {
     match &vcb.kind {
         VcbKind::Lengths(v) => {
             let shown = &v[..v.len().saturating_sub(vcb.optional)];
-            measure::join(shown.iter().map(|&x| format(x.abs(), units)))
+            measure::join(shown.iter().map(|&x| vcb.shown(x, units)))
         }
         VcbKind::Angle(a) => format_angle(*a),
         VcbKind::Count => String::new(),
@@ -177,8 +191,8 @@ pub fn typed(vcb: &Vcb, text: &str, units: &Units) -> Vec<Option<Typed>> {
             let last = items.last().map_or(0, |i| i.typed);
             let typed = |(slot, item): (usize, &measure::Item)| {
                 let value = item.value.as_str();
-                let read = (!value.is_empty()).then(|| measure::length(value, units, current[slot]).ok()).flatten();
-                let read = read.map(|v| format(v.abs(), units));
+                let read = (!value.is_empty()).then(|| measure::typed_length(value, units, current[slot], vcb.signed).ok()).flatten();
+                let read = read.map(|v| vcb.shown(v, units));
                 if item.repeat {
                     read.map(|r| Typed { text: String::new(), result: Some(r), active: false })
                 } else {
@@ -338,6 +352,21 @@ mod tests {
         // Beyond the values taken: left out.
         assert_eq!(read(&with_height, "1;2;3;4", &mm, &id), Ok(VcbValue::Lengths(vec![1.0, -2.0, 3.0])));
         assert_eq!(read(&base, "7====", &mm, &id), Ok(VcbValue::Lengths(vec![7.0, -7.0])));
+    }
+
+    /// A box of signed values (Taper's inset): shown signed, typed as it reads — never the
+    /// current value's sign given to it.
+    #[test]
+    fn signed_lengths_are_shown_and_typed_as_they_read() {
+        let (mm, id) = (Units::default(), DAffine3::IDENTITY);
+        let vcb = Vcb::new("Retrait", VcbKind::Lengths(vec![-2.0])).signed();
+        assert_eq!(display(&vcb, &mm), format(-2.0, &mm));
+        assert_eq!(read(&vcb, "-30", &mm, &id), Ok(VcbValue::Lengths(vec![-30.0])));
+        assert_eq!(read(&vcb, "30", &mm, &id), Ok(VcbValue::Lengths(vec![30.0])));
+        assert_eq!(read(&vcb, "@*2", &mm, &id), Ok(VcbValue::Lengths(vec![-4.0])));
+        // A gesture's box: the direction kept.
+        let gesture = Vcb::new("Longueur", VcbKind::Lengths(vec![-2.0]));
+        assert_eq!(read(&gesture, "30", &mm, &id), Ok(VcbValue::Lengths(vec![-30.0])));
     }
 
     #[test]

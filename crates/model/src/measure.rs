@@ -85,11 +85,17 @@ pub fn number(text: &str, current: f64) -> Result<f64> {
     Ok(v.number)
 }
 
-/// `;`-separated lengths (mm), one per current value (see [`length`] for each); those not
+/// A length typed in place of `current`: with `current`'s direction ([`length`]), or, `signed`,
+/// as it reads ([`coordinate`]: a value whose sign says what it is, Taper's inset).
+pub fn typed_length(text: &str, units: &Units, current: f64, signed: bool) -> Result<f64> {
+    if signed { coordinate(text, units, current) } else { length(text, units, current) }
+}
+
+/// `;`-separated lengths (mm), one per current value (see [`typed_length`] for each); those not
 /// typed keep their current value, those beyond are left out.
-pub fn lengths(text: &str, units: &Units, current: &[f64]) -> Result<Vec<f64>> {
+pub fn lengths(text: &str, units: &Units, current: &[f64], signed: bool) -> Result<Vec<f64>> {
     let items = list(text);
-    current.iter().enumerate().map(|(i, &c)| length(items.get(i).map_or("", |i| i.value.as_str()), units, c)).collect()
+    current.iter().enumerate().map(|(i, &c)| typed_length(items.get(i).map_or("", |i| i.value.as_str()), units, c, signed)).collect()
 }
 
 /// A typed point, if `text` is one (`None` otherwise): `[x;y;z]` absolute, `<dx;dy;dz>` from
@@ -251,14 +257,14 @@ mod tests {
         let typed = |text: &str| list(text).into_iter().map(|i| (i.typed, i.repeat)).collect::<Vec<_>>();
         assert_eq!(typed("1=;2;3=="), [(0, false), (0, true), (1, false), (2, false), (2, true), (2, true)]);
         assert_eq!(join(["1 mm", "2 mm"]), "1 mm; 2 mm");
-        assert_eq!(lengths("60cm;0,4m", &mm(), &[1.0, 1.0]), Ok(vec![600.0, 400.0]));
-        assert_eq!(lengths("300;;", &mm(), &[1.0, 2.0, 3.0]), Ok(vec![300.0, 2.0, 3.0]));
-        assert_eq!(lengths("600=", &mm(), &[1.0, -2.0]), Ok(vec![600.0, -600.0]));
-        assert_eq!(lengths(";@*2", &mm(), &[10.0, 20.0]), Ok(vec![10.0, 40.0]));
+        assert_eq!(lengths("60cm;0,4m", &mm(), &[1.0, 1.0], false), Ok(vec![600.0, 400.0]));
+        assert_eq!(lengths("300;;", &mm(), &[1.0, 2.0, 3.0], false), Ok(vec![300.0, 2.0, 3.0]));
+        assert_eq!(lengths("600=", &mm(), &[1.0, -2.0], false), Ok(vec![600.0, -600.0]));
+        assert_eq!(lengths(";@*2", &mm(), &[10.0, 20.0], false), Ok(vec![10.0, 40.0]));
         // Beyond the values taken: left out.
-        assert_eq!(lengths("1;2;3", &mm(), &[0.0, 0.0]), Ok(vec![1.0, 2.0]));
-        assert_eq!(lengths("1;x", &mm(), &[0.0]), Ok(vec![1.0]));
-        assert_eq!(lengths("7====", &mm(), &[0.0, 0.0]), Ok(vec![7.0, 7.0]));
+        assert_eq!(lengths("1;2;3", &mm(), &[0.0, 0.0], false), Ok(vec![1.0, 2.0]));
+        assert_eq!(lengths("1;x", &mm(), &[0.0], false), Ok(vec![1.0]));
+        assert_eq!(lengths("7====", &mm(), &[0.0, 0.0], false), Ok(vec![7.0, 7.0]));
     }
 
     #[test]
@@ -267,7 +273,7 @@ mod tests {
             assert_eq!(values("10,5"), ["10", "5"]);
             assert_eq!(values("10;5, 2="), ["10", "5", "2", "2"]);
             assert_eq!(values("min(@, 300),400"), ["min(@, 300)", "400"]);
-            assert_eq!(lengths("12.5,3", &mm(), &[0.0, 0.0]), Ok(vec![12.5, 3.0]));
+            assert_eq!(lengths("12.5,3", &mm(), &[0.0, 0.0], false), Ok(vec![12.5, 3.0]));
             assert_eq!(join(["1", "2"]), "1, 2");
             let target = DVec3::ZERO;
             assert_eq!(point("[1,2,3]", &mm(), target, target), Some(Ok(DVec3::new(1.0, 2.0, 3.0))));

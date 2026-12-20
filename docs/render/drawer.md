@@ -51,7 +51,8 @@ of a ring turning with the time (what the kernel computes still). Points and tex
 `grip`, `mark`, `length` (not written under 1 µm, nor under 30 px on screen unless its value is
 being typed),
 `length_always` (written however short on screen), `label` (any text along a segment, the
-lengths' helpers written on it). A primitive may draw both its outline and its fill.
+lengths' helpers written on it), `label_past` (a text along a grip's run, past the grip when the
+run is too short on screen for it: Taper's slope grip). A primitive may draw both its outline and its fill.
 
 ## Style
 

@@ -10813,6 +10813,27 @@ fn the_slope_grip_stops_at_the_steepest_and_gives_way_to_a_value_typed() {
     assert!((option_value(&e, "angle") - 20.0).abs() < 1e-9, "the slope before");
 }
 
+/// The slope grip's value written signed, flaring negative, as it is typed: a short run's past
+/// the grip, a longer one's on the run from the face's place (docs/tools/taper.md#the-slope-grip).
+#[test]
+fn the_slope_grip_writes_its_value_signed_on_its_run() {
+    let mut e = tapering_all_round("inset");
+    let label = |e: &Editor| e.preview().drawing.lengths.iter().find(|l| l.slot == Some(0)).cloned().expect("the grip's value");
+    for (typed, inset) in [("-2", -2.0), ("-30", -30.0)] {
+        e.input(ToolInput::Vcb(typed.into()));
+        settled(&mut e);
+        // The front face's dot hovered: the grip on its far end, `inset` in.
+        e.input(ToolInput::Hover { px: px(&e, DVec3::new(50.0, 0.0, 20.0)) });
+        let l = label(&e);
+        assert_eq!(option_value(&e, "inset"), inset, "typed as it reads");
+        assert!(l.text.starts_with('-') && l.text.contains(&typed[1..]), "{:?}", l.text);
+        let (base, grip) = (DVec3::new(50.0, 0.0, 0.0), DVec3::new(50.0, inset, 0.0));
+        let short = (grip - base).length() <= 30.0 * e.camera.world_per_pixel(e.viewport_size(), grip);
+        let from = if short { grip } else { base };
+        assert!(l.a.distance(from) < 1e-6, "{typed}: from {:?}, not {from}", l.a);
+    }
+}
+
 /// The faces taken by their dots once the fixed face is (docs/tools/taper.md#picking-the-faces):
 /// a click takes one, a drag over them takes them, a click on the fixed face's lets it go.
 #[test]

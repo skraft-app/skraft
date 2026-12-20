@@ -888,6 +888,15 @@ impl<'a> Drawer<'a> {
         self.label(a, b, text, color, slot, len < MIN_LENGTH)
     }
 
+    /// `text` written along `a`–`b`, or, too short on screen for it, along the line past `b` (a
+    /// grip's run: the value never over the grip at `b`, and always written; not under 1 µm).
+    pub fn label_past(&mut self, a: DVec3, b: DVec3, text: String, color: [f32; 4], slot: Option<usize>) -> &mut Self {
+        let len = (b - a).length();
+        let room = self.px((a + b) * 0.5, LABEL_PX);
+        let (a, b) = if len < MIN_LENGTH || len > room { (a, b) } else { (b, b + (b - a) / len * self.px(b, LABEL_PX)) };
+        self.label(a, b, text, color, slot, len < MIN_LENGTH)
+    }
+
     /// The last label written marked detached ([`PreviewLabel::detached`]), `tip` said over it.
     pub fn detached(&mut self, tip: String) -> &mut Self {
         if let Some(l) = self.out.lengths.last_mut() {

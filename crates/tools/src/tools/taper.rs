@@ -63,9 +63,6 @@ const GRIP_PX: f64 = 8.0;
 /// The radius (points) of the slope grip's angle arc, at most.
 const ARC_PX: f64 = 60.0;
 
-/// How far past the far end (points) the slope grip's inset is dimensioned.
-const DIMENSION_PX: f64 = 24.0;
-
 /// What the slope grip dragged snaps to: degrees, mm.
 const ANGLE_STEP: f64 = 0.5;
 const INSET_STEP: f64 = 1.0;
@@ -823,13 +820,9 @@ impl TaperTool {
             }
             let text = |v: String| if at_limit { t!("option_bar.limit", value = v) } else { v };
             if by_inset {
-                // A dimension past the far end, its extension lines from the face's place and the
-                // grip: the grip clear of its value however short.
+                // On the grip's run from the face's place, past the grip when too short.
                 let inset = g.inset_of(offset);
-                let past = (g.base - g.pivot).normalize() * d.px(g.base, DIMENSION_PX);
-                let (a, b) = (g.base + past, at + past);
-                d.pen(pen).segments([(g.base, a + past * 0.3), (at, b + past * 0.3), (a, b)]);
-                d.label(a, b, text(crate::vcb::format(inset.abs(), cx.units())), FACES, Some(0), false);
+                d.label_past(g.base, at, text(crate::vcb::format(inset, cx.units())), FACES, Some(0));
             } else {
                 d.pen(pen.dashed()).segments([(g.pivot, g.base)]);
                 d.pen(pen).segments([(g.pivot, at)]);
@@ -838,14 +831,7 @@ impl TaperTool {
                 if let Some(axis) = u.cross(v).try_normalize() {
                     d.pen(pen).arc(g.pivot, axis, u * r, u.angle_between(v), 0.05);
                 }
-                d.label(
-                    g.pivot + u * r,
-                    g.pivot + v * r,
-                    text(crate::vcb::format_angle(slope.0.abs().to_radians())),
-                    FACES,
-                    Some(0),
-                    false,
-                );
+                d.label(g.pivot + u * r, g.pivot + v * r, text(crate::vcb::format_angle(slope.0.to_radians())), FACES, Some(0), false);
             }
             // Held: a flat face's far end where the grip takes it, at once.
             if self.held.is_some() {
@@ -1047,7 +1033,8 @@ impl Tool for TaperTool {
     /// The angle, or the inset while it is kept.
     fn vcb(&self) -> Option<Vcb> {
         Some(match self.by_inset {
-            Some(true) => Vcb::new(t!("tool.taper.option.inset"), VcbKind::Lengths(vec![self.inset.unwrap_or(INSET)])),
+            // Signed: negative, the faces flaring, shown and typed so.
+            Some(true) => Vcb::new(t!("tool.taper.option.inset"), VcbKind::Lengths(vec![self.inset.unwrap_or(INSET)])).signed(),
             _ => Vcb::new(t!("tool.taper.vcb"), VcbKind::Angle(self.angle.unwrap_or(ANGLE).to_radians())),
         })
     }

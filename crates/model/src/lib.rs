@@ -317,7 +317,7 @@ pub fn blend_refusal(r: &kernel::names::NodeRefusal) -> String {
         R::NotFlat => t!("error.model.taper_not_flat"),
         R::Inclined => t!("error.model.taper_inclined"),
         R::TooSteep { angle: Some(angle), inset, .. } => {
-            let (angle, inset) = (props::plain(*angle, 1), props::plain(inset.unwrap_or(0.0).abs(), 1));
+            let (angle, inset) = (props::plain(*angle, 1), props::plain(inset.unwrap_or(0.0), 1));
             t!("error.model.taper_too_steep", angle = angle, inset = inset)
         }
         R::TooSteep { angle: None, .. } => t!("error.model.taper_closes"),

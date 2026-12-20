@@ -59,8 +59,9 @@ arête.
 ### Le point de la pente
 
 Le point bleu au pied d'une face (celle sous le pointeur) montre la pente : avec l'angle,
-l'arc entre la place d'origine de la face et la face inclinée ; avec le retrait, sa cote. On le
-tire pour changer la pente :
+l'arc entre la place d'origine de la face et la face inclinée ; avec le retrait, sa valeur sur
+le trait qui va du pied de la face au point (juste après le point quand le trait est trop court).
+On le tire pour changer la pente :
 
 - il avance par pas de 0,5° ou de 1 mm, ou s'accroche à un sommet, un point ou un croisement,
   une arête ou une face d'une autre pièce, comme les poignées d'« Étirer » ;
@@ -85,6 +86,8 @@ alors en erreur, et ses infos sur l'entité proposent la plus forte pente qui se
 - **Le retrait** (« Retrait ») : `3`, ou **l'angle** (« Angle ») : `3` en degrés, selon la
   mesure choisie, à tout moment pendant le choix des faces ([Taper des valeurs](values.md)).
   Positif, les faces se resserrent en s'éloignant de la face fixe ; négatif, elles s'évasent.
+  La valeur s'affiche avec son signe (`-40` pour des faces évasées) : la retaper telle quelle
+  redonne la même pente.
 
 ## Les options
 

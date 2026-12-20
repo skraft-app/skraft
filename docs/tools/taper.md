@@ -64,7 +64,11 @@ icons an angle and a distance):
   [Editing a node](#editing-a-node)).
 
 Either is positive closing in going away from the fixed face, negative flaring; typed in the
-measurements box at any time (an angle, or a length), or in the bar's field. **Switching the
+measurements box at any time (an angle, or a length), or in the bar's field. **Shown signed,
+typed as it reads**, on the grip, in the box and the bar (`Vcb::signed`): what is shown, typed
+again, gives the same slope — not the gesture's direction the other tools' lengths keep
+(docs/tools/interaction.md). **Why** (2026-12-20): a flaring inset shown « 100 » and typed again
+turned the faces back in. **Switching the
 measure gives the same slope in the other** (`inset = height · tan angle`, at the faces'
 height, `TaperTool::reach`: the kernel's, `TaperLimit::height` given with the steepest, read on
 the display mesh until then): the shape unchanged, its preview is kept, no job asked
@@ -94,8 +98,11 @@ at first): the middle of that end on a flat face, on a curved face the point of 
 cursor (`TaperTool::grip_frame`). It moves square to the face (`inward`), its offset there the
 slope at that face's height. **Its measure is drawn always**: with the angle, the face's place
 (dashed) and the face through the grip from the fixed face's plane, an arc between them and the
-angle; with the inset, its length from the face's place. Its way runs dashed to the steepest,
-marked across.
+angle; with the inset, its value written on the grip's way, from the face's place to the grip,
+past the grip when that is too short on screen for it (`Drawer::label_past`: never over the
+grip, always written). Its way runs dashed to the steepest, marked across. **Why** on its way
+(2026-12-20): a dimension beside it, with its extension lines, said the same thing with three
+lines more.
 
 - **Taken** by a press (dragged) or a click (moved, let go by the next click), as the Prism's
   grips. Held, the far end of a flat face is drawn dashed where it goes, at once, the preview
@@ -109,7 +116,7 @@ marked across.
   (2026-12-20): left out only while its preview was drawn, the snap came and went with the
   kernel's jobs.
 - **Stops at the steepest** once known, snapped to it near it on screen: the grip a half moon,
-  its value « 36,8° max ».
+  its value « 36,8° max » (« −36,8° max » flaring).
 - **Let go** by a click, the button released, or **a value typed** (the box or the bar), which
   takes its place; Esc puts back the slope before. The value is the option's (the next taper's)
   once let go, the node's on a node open.
