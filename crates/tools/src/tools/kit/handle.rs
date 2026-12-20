@@ -244,7 +244,7 @@ impl Target {
                 return None;
             }
             let a = cx.doc.module(cx.context_def).ok()?;
-            let occs: Vec<&ComponentOccurrence> = ids.iter().filter_map(|id| a.occurrence(*id)).collect();
+            let occs: Vec<&ComponentOccurrence> = ids.iter().filter_map(|id| a.child(*id)).collect();
             let in_context = match (axes, &occs[..]) {
                 (_, []) => return None,
                 (Axes::Entity, [o]) => o.transform,
@@ -277,7 +277,7 @@ impl Target {
         let mut b: Option<(DVec3, DVec3)> = None;
         for g in groups.iter().filter(|g| g.part.is_none()) {
             let a = cx.doc.module(cx.doc.context_of(&g.parent).ok()?).ok()?;
-            let occs: Vec<&ComponentOccurrence> = g.entities.iter().filter_map(|id| a.occurrence(*id)).collect();
+            let occs: Vec<&ComponentOccurrence> = g.entities.iter().filter_map(|id| a.child(*id)).collect();
             let in_parent = g.frame.inverse() * frame;
             let Some((lo, hi)) = occurrences_bounds(cx, &g.parent, &occs, in_parent) else { continue };
             b = Some(b.map_or((lo, hi), |(l, h)| (l.min(lo), h.max(hi))));

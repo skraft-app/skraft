@@ -386,10 +386,10 @@ impl Document {
             placed.push(ComponentOccurrence { id, transform: carry * o.transform, ..o });
         }
         if !copy {
-            self.module_mut(source)?.occurrences_mut().retain(|o| !occurrences.contains(&o.id));
+            self.module_mut(source)?.children_mut().retain(|o| !occurrences.contains(&o.id));
         }
         let created: Vec<Id> = placed.iter().map(|o| o.id).collect();
-        self.module_mut(into)?.occurrences_mut().extend(placed);
+        self.module_mut(into)?.children_mut().extend(placed);
         if !copy {
             self.links_moved(from, occurrences, to)?;
         }

@@ -84,7 +84,7 @@ impl Gather<'_> {
             }
             ComponentKind::Module(a) => {
                 let hand = if mirrored { MIRROR } else { DAffine3::IDENTITY };
-                for o in a.occurrences().iter().filter(|o| !o.hidden) {
+                for o in a.children().iter().filter(|o| !o.hidden) {
                     if let Some((child, placement)) = self.place(o.component, hand * o.transform) {
                         product.children.push((child, placement, o.name.clone()));
                     }
@@ -307,7 +307,7 @@ mod tests {
         let mut h = History::new(Document::new());
         let first = add_box(&mut h);
         let root = h.document().root();
-        let part = h.document().root_module().occurrence(first).unwrap().component;
+        let part = h.document().root_module().child(first).unwrap().component;
         let mirrored = DAffine3::from_translation(DVec3::new(-300.0, 0.0, 0.0)) * skraft_kernel::MIRROR;
         for transform in [DAffine3::from_translation(DVec3::new(0.0, 100.0, 0.0)), mirrored] {
             h.apply(Operation::Duplicate { context: root, entities: vec![first], transform }).unwrap();
@@ -406,8 +406,8 @@ mod tests {
         h.apply(Operation::Transform { context: root, entities: vec![shelf], transform: DAffine3::from_translation(DVec3::X * 1000.0) })
             .unwrap();
         let doc = h.document();
-        let asm = doc.root_module().occurrence(shelf).unwrap().component;
-        let inside: Vec<_> = doc.module(asm).unwrap().occurrences().iter().map(|o| crate::EntityPath::new(vec![shelf], o.id)).collect();
+        let asm = doc.root_module().child(shelf).unwrap().component;
+        let inside: Vec<_> = doc.module(asm).unwrap().children().iter().map(|o| crate::EntityPath::new(vec![shelf], o.id)).collect();
         assert_eq!(inside.len(), 2);
 
         // The second board alone: at its own origin, not at x = 1200.

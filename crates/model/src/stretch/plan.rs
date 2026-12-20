@@ -130,7 +130,7 @@ impl Document {
         if !crate::ops::is_rigid(frame) {
             return Err(Error::Invalid(crate::Refusal::NotRigid));
         }
-        let holder = self.module(self.context_of(context)?)?.occurrences();
+        let holder = self.module(self.context_of(context)?)?.children();
         let mut planner = Planner { doc: self, images: Vec::new(), detaching: BTreeSet::new() };
         let nodes = planner.level(&occs, stretch, 0.0, 0, Some(holder), &mut Vec::new());
         Ok(StretchPlan {
@@ -205,7 +205,7 @@ impl Planner<'_> {
                         let inner = match d.module(o.component) {
                             Ok(m) => {
                                 let occs: Vec<(ComponentOccurrence, DAffine3)> =
-                                    m.occurrences().iter().map(|c| (c.clone(), c.transform)).collect();
+                                    m.children().iter().map(|c| (c.clone(), c.transform)).collect();
                                 path.push(o.id);
                                 let inner = self.level(&occs, &stretch, shift + anchor, depth + 1, None, path);
                                 path.pop();

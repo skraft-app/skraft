@@ -60,7 +60,7 @@ impl Document {
             self.components.remove(id);
         }
         for Taken { holder, occurrence, component, key, transform } in t.taken {
-            if let Some(o) = self.module_mut(holder)?.occurrence_mut(occurrence) {
+            if let Some(o) = self.module_mut(holder)?.child_mut(occurrence) {
                 (o.component, o.key, o.transform) = (component, key, transform * t.from.inverse() * placement);
             }
         }
@@ -448,7 +448,7 @@ impl Document {
         let mut copies: BTreeMap<Id, Id> = BTreeMap::new();
         let mut taken: Vec<Taken> = Vec::new();
         for h in holders {
-            let standing: Vec<(Id, Id)> = self.module(h)?.occurrences().iter().filter(|o| stands(o)).map(|o| (o.id, o.component)).collect();
+            let standing: Vec<(Id, Id)> = self.module(h)?.children().iter().filter(|o| stands(o)).map(|o| (o.id, o.component)).collect();
             for (occurrence, module) in standing {
                 let to = match copies.get(&module) {
                     Some(to) => *to,
@@ -458,7 +458,7 @@ impl Document {
                         to
                     }
                 };
-                if let Some(o) = self.module_mut(h)?.occurrence_mut(occurrence) {
+                if let Some(o) = self.module_mut(h)?.child_mut(occurrence) {
                     taken.push(Taken { holder: h, occurrence, component: o.component, key: o.key.clone(), transform: o.transform });
                     (o.component, o.key) = (to, None);
                 }
@@ -495,14 +495,14 @@ impl Document {
     /// and, in place of a module holding some at any depth, its copy so made.
     pub(super) fn copy_module_onto(&mut self, module: Id, parts: &BTreeMap<Id, Id>) -> Result<Id> {
         let copy = self.copy_component(module)?;
-        let occurrences: Vec<(Id, Id)> = self.module(copy)?.occurrences().iter().map(|o| (o.id, o.component)).collect();
+        let occurrences: Vec<(Id, Id)> = self.module(copy)?.children().iter().map(|o| (o.id, o.component)).collect();
         for (occurrence, component) in occurrences {
             let to = match parts.get(&component) {
                 Some(to) => *to,
                 None if self.module(component).is_ok() && self.holds_any(component, parts) => self.copy_module_onto(component, parts)?,
                 None => continue,
             };
-            if let Some(o) = self.module_mut(copy)?.occurrence_mut(occurrence) {
+            if let Some(o) = self.module_mut(copy)?.child_mut(occurrence) {
                 o.component = to;
             }
         }
@@ -512,7 +512,7 @@ impl Document {
     /// Does the module `module` place one of `parts`, at any depth?
     pub(super) fn holds_any(&self, module: Id, parts: &BTreeMap<Id, Id>) -> bool {
         self.module(module).is_ok_and(|m| {
-            m.occurrences()
+            m.children()
                 .iter()
                 .any(|o| parts.contains_key(&o.component) || (self.module(o.component).is_ok() && self.holds_any(o.component, parts)))
         })

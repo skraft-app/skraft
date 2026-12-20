@@ -35,7 +35,7 @@ fn a_step_file_becomes_parts_and_modules() {
     let m = frag.material(board.as_part().unwrap().finish.unwrap()).unwrap();
     assert_eq!(m.color, [204, 153, 102]);
     assert_eq!(frag.materials().count(), 1);
-    assert_eq!(frag.root_module().occurrences().len(), 1);
+    assert_eq!(frag.root_module().children().len(), 1);
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn inserting_places_the_file_in_the_context_once() {
     let (doc, outcome) = apply(&doc, &op);
     assert_eq!(outcome.created.len(), 1);
     // The file's single top product is placed itself, not wrapped.
-    let placed = &doc.root_module().occurrences()[0];
+    let placed = &doc.root_module().children()[0];
     assert_eq!(doc.component(placed.component).unwrap().name, "Caisson");
     assert_eq!(placed.transform, at);
     assert_eq!(doc.placed_parts().len(), 2);

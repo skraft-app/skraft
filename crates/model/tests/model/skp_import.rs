@@ -44,7 +44,7 @@ fn definitions_become_shared_parts_and_modules() {
         assert_eq!(hidden.len(), 2, "{hidden:?}");
         assert!(hidden.iter().any(|n| n == "Planche") && hidden.iter().any(|n| n == "Pied"), "{hidden:?}");
         assert_eq!(doc.listed().len(), 8);
-        assert_eq!(doc.root_module().occurrences().len(), 7);
+        assert_eq!(doc.root_module().children().len(), 7);
         assert_eq!(doc.component(doc.root()).unwrap().name, "cabinet.skp");
 
         let board = doc.components().find(|c| c.name == "Planche").unwrap();
@@ -56,17 +56,17 @@ fn definitions_become_shared_parts_and_modules() {
 
         // The mirror stays in T; the instance's material is its part's.
         let cab = doc.components().find(|c| c.name == "Caisson").unwrap().as_module().unwrap();
-        let high = cab.occurrences().iter().find(|o| o.name == "Haut").unwrap();
+        let high = cab.children().iter().find(|o| o.name == "Haut").unwrap();
         assert!(high.transform.matrix3.determinant() < 0.0);
         assert!((high.transform.translation - DVec3::new(0.0, 0.0, 500.0)).length() < 1e-9);
         let oak = doc.material(doc.part(high.component).unwrap().material.unwrap()).unwrap();
         assert_eq!((oak.name.as_str(), oak.color), ("Chêne", [180, 140, 90]));
-        let low = cab.occurrences().iter().find(|o| o.name == "Bas").unwrap();
+        let low = cab.children().iter().find(|o| o.name == "Bas").unwrap();
         assert_ne!(low.component, high.component);
         assert_eq!(doc.part(low.component).unwrap().material, None);
 
         // The scale is in the geometry: a part 1200 long, placed by a translation only.
-        let top = doc.root_module().occurrences().iter().find(|o| o.name == "Longue").unwrap();
+        let top = doc.root_module().children().iter().find(|o| o.name == "Longue").unwrap();
         assert_eq!(top.transform.matrix3, DMat3::IDENTITY);
         assert!((top.transform.translation - DVec3::new(0.0, 1000.0, 0.0)).length() < 1e-9);
         let long = doc.component(top.component).unwrap();
@@ -85,14 +85,14 @@ fn faces_beside_instances_make_a_part_in_the_module() {
     let (doc, _) = import(CABINET);
     let socle = doc.components().find(|c| c.name == "Socle").unwrap();
     assert!(!socle.is_part());
-    let occurrences = socle.as_module().unwrap().occurrences();
+    let occurrences = socle.as_module().unwrap().children();
     assert_eq!(occurrences.len(), 2);
     let faces = doc.component(occurrences[0].component).unwrap();
     assert!(faces.is_part() && faces.name == "Socle (faces)", "{}", faces.name);
     let leg = occurrences.iter().find(|o| doc.component(o.component).unwrap().name == "Pied").unwrap();
     assert!((leg.transform.translation - DVec3::new(0.0, 0.0, 100.0)).length() < 1e-9);
     // The model's own faces: one part straight in the root.
-    let cube = doc.root_module().occurrences().iter().map(|o| doc.component(o.component).unwrap()).find(|c| c.is_part() && !c.named);
+    let cube = doc.root_module().children().iter().map(|o| doc.component(o.component).unwrap()).find(|c| c.is_part() && !c.named);
     let (lo, hi) = cube.unwrap().as_part().unwrap().shape().bounds().unwrap();
     assert!((lo - DVec3::new(0.0, -500.0, 0.0)).length() < 1e-9 && ((hi - lo) - DVec3::splat(5.0)).length() < 1e-9);
 }

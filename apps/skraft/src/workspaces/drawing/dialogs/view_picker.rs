@@ -73,7 +73,7 @@ pub(crate) fn first_path(doc: &Document, component: Id, target: Id, prefix: &mut
         return None;
     }
     let ComponentKind::Module(a) = &doc.component(component).ok()?.kind else { return None };
-    for o in a.occurrences() {
+    for o in a.children() {
         if o.component == target {
             return Some(EntityPath::new(prefix.clone(), o.id));
         }
@@ -94,9 +94,9 @@ fn walk(doc: &Document, component: Id, unfolded: &HashSet<Vec<Id>>, m: &Matcher,
         return;
     }
     let Ok(ComponentKind::Module(a)) = doc.component(component).map(|c| &c.kind) else { return };
-    for o in a.occurrences().iter().filter(|o| !o.hidden) {
+    for o in a.children().iter().filter(|o| !o.hidden) {
         let Ok(c) = doc.component(o.component) else { continue };
-        let folder = matches!(&c.kind, ComponentKind::Module(s) if !s.occurrences().is_empty());
+        let folder = matches!(&c.kind, ComponentKind::Module(s) if !s.children().is_empty());
         if m.name([o.name.as_str(), c.name.as_str()]) {
             let depth = if m.is_active() { 0 } else { prefix.len() };
             let (own, def, auto) = (o.name.clone(), c.name.clone(), !c.named);

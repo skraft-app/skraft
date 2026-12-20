@@ -1155,7 +1155,7 @@ impl Cx<'_> {
 
     /// Is `id` an occurrence of the context (not a guide, nor a machining)?
     pub fn is_occurrence(&self, id: Id) -> bool {
-        self.open_part.is_none() && self.doc.module(self.context_def).is_ok_and(|a| a.occurrence(id).is_some())
+        self.open_part.is_none() && self.doc.module(self.context_def).is_ok_and(|a| a.child(id).is_some())
     }
 
     /// The operation erasing entities of the active context: in an open part, its machinings

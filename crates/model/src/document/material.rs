@@ -453,7 +453,7 @@ impl Document {
                 return;
             }
             if let Ok(a) = doc.module(c) {
-                for o in a.occurrences() {
+                for o in a.children() {
                     walk(doc, o.component, seen, order);
                 }
             }
@@ -470,7 +470,7 @@ impl Document {
             let Ok(component) = self.component(c) else { continue };
             match &component.kind {
                 ComponentKind::Module(a) => {
-                    for o in a.occurrences() {
+                    for o in a.children() {
                         let k = reached.entry(o.component).or_insert(0);
                         *k = k.saturating_add(n);
                     }

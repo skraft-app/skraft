@@ -222,7 +222,7 @@ fn turned_bodies(cx: &Cx<'_>, part: &skraft_model::Part, t: DAffine3, only: Opti
 impl Target {
     fn of(cx: &Cx<'_>, context: Vec<Id>, occurrences: Vec<Id>, axes: Axes) -> Option<Target> {
         let a = cx.doc.module(cx.doc.context_of(&context).ok()?).ok()?;
-        let occs = occurrences.iter().map(|id| a.occurrence(*id)).collect::<Option<Vec<_>>>()?;
+        let occs = occurrences.iter().map(|id| a.child(*id)).collect::<Option<Vec<_>>>()?;
         let to_world = cx.doc.transform_of(&context).ok()?;
         let in_context = match (axes, &occs[..]) {
             (_, []) => return None,
@@ -831,7 +831,7 @@ impl StretchTool {
     /// The occurrences of the context `ids` names (not its guides).
     fn occurrences(cx: &Cx<'_>, ids: Vec<Id>) -> Vec<Id> {
         let Ok(a) = cx.doc.context_of(cx.context).and_then(|c| cx.doc.module(c)) else { return Vec::new() };
-        ids.into_iter().filter(|id| a.occurrence(*id).is_some()).collect()
+        ids.into_iter().filter(|id| a.child(*id).is_some()).collect()
     }
 
     /// The cutters kept for `target`, read again when they changed there (another target, an

@@ -154,7 +154,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
     };
     let sel = sel.as_slice();
     let Ok(asm) = doc.module(context) else { return };
-    if let Some(open) = editor.open_part().and_then(|id| asm.occurrence(id)) {
+    if let Some(open) = editor.open_part().and_then(|id| asm.child(id)) {
         let Some((part, p, _)) = editor.open_part_path().and_then(|path| doc.resolve_container(&path).ok()) else { return };
         // A body's profile edited: it is what is chosen (the navigator's « Profil » row).
         let edited = editor.profile_body().and_then(|id| p.children.iter().position(|b| b.id == id));
@@ -195,7 +195,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
             guide_info(ui, doc, context, g, actions);
         }
         [id] => {
-            let Some(o) = asm.occurrence(*id) else { return };
+            let Some(o) = asm.child(*id) else { return };
             let Ok(c) = doc.component(o.component) else { return };
             let field = info_field_width(ui);
             info_grid(ui).show(ui, |ui| {
@@ -412,7 +412,7 @@ fn placed_counts(doc: &Document, module: Id, memo: &mut FastMap<Id, (usize, usiz
         return (0, 0);
     }
     let mut counts = (0, 0);
-    for o in a.occurrences() {
+    for o in a.children() {
         if doc.part(o.component).is_ok() {
             counts.0 += 1;
         } else if doc.module(o.component).is_ok() {

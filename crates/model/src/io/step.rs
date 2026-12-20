@@ -130,7 +130,7 @@ impl Document {
             }
         }
         if let Ok(a) = doc.module_mut(root) {
-            *a.occurrences_mut() = top;
+            *a.children_mut() = top;
         }
         doc.settle_names(None);
         doc.purge();

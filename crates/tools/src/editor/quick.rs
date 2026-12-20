@@ -92,7 +92,7 @@ impl Editor {
             None => {
                 let context = made_in.unwrap_or(&self.context);
                 let module = doc.module(doc.context_of(context).ok()?).ok()?;
-                let occs: Vec<_> = module.occurrences().iter().filter(|o| made.contains(&o.id)).collect();
+                let occs: Vec<_> = module.children().iter().filter(|o| made.contains(&o.id)).collect();
                 let (lo, hi) = handle::occurrences_bounds(&cx, context, &occs, DAffine3::IDENTITY)?;
                 (lo, hi, doc.transform_of(context).ok()?)
             }

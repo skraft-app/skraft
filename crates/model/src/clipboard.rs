@@ -129,7 +129,7 @@ impl Document {
                 continue;
             }
             match &self.component(id)?.kind {
-                ComponentKind::Module(a) => stack.extend(a.occurrences().iter().map(|o| o.component)),
+                ComponentKind::Module(a) => stack.extend(a.children().iter().map(|o| o.component)),
                 ComponentKind::Part(p) => materials.extend(p.materials_held()),
             }
         }
@@ -209,7 +209,7 @@ impl Document {
             match &c.kind {
                 ComponentKind::Module(a) => {
                     // Reversed: popped in the module's order.
-                    for o in a.occurrences().iter().rev().filter(|o| !o.hidden) {
+                    for o in a.children().iter().rev().filter(|o| !o.hidden) {
                         stack.push((o.component, t * o.transform, &o.name));
                     }
                 }

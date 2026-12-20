@@ -99,7 +99,7 @@ fn pasting_in_another_document_grafts_and_keeps_occurrences_loose() {
         .unwrap();
     // Two occurrences of one part: still one part once pasted.
     h.apply(Operation::Duplicate { context: root, entities: vec![b], transform: DAffine3::from_translation(DVec3::X * 20.0) }).unwrap();
-    let all: Vec<Id> = h.document().root_module().occurrences().iter().map(|o| o.id).collect();
+    let all: Vec<Id> = h.document().root_module().children().iter().map(|o| o.id).collect();
     let fragment = Arc::new(h.document().entities_fragment(&[], &all).unwrap());
     assert_eq!(fragment.materials().count(), 1, "only the material used");
 
@@ -115,7 +115,7 @@ fn pasting_in_another_document_grafts_and_keeps_occurrences_loose() {
     let out = paste(&mut other, other_root, &fragment, DAffine3::IDENTITY, false);
     let doc = other.document();
     assert_eq!(out.created.len(), 3);
-    assert_eq!(doc.root_module().occurrences().len(), 4, "loose, not gathered in a module");
+    assert_eq!(doc.root_module().children().len(), 4, "loose, not gathered in a module");
     assert_eq!(doc.components().count(), parts + 2);
     assert_eq!(doc.materials().count(), 1, "the same oak");
     assert_eq!(doc.part(occ(doc, &EntityPath::root(out.created[0])).component).unwrap().finish, Some(oak2));

@@ -747,7 +747,7 @@ impl Editor {
         let mut todo = vec![chain[..n - 1].to_vec()];
         while let Some(context) = todo.pop() {
             let Ok(m) = doc.context_of(&context).and_then(|c| doc.module(c)) else { continue };
-            for o in m.occurrences() {
+            for o in m.children() {
                 let path = EntityPath::new(context.clone(), o.id);
                 if doc.module(o.component).is_ok() {
                     todo.push(context.iter().copied().chain([o.id]).collect());
@@ -819,7 +819,7 @@ impl Editor {
     fn part_in_context(&self) -> DAffine3 {
         let doc = self.document();
         self.open_part
-            .and_then(|id| doc.module(self.context_definition()).ok()?.occurrence(id).map(|o| o.transform))
+            .and_then(|id| doc.module(self.context_definition()).ok()?.child(id).map(|o| o.transform))
             .unwrap_or(DAffine3::IDENTITY)
     }
 
@@ -2042,7 +2042,7 @@ impl Editor {
                 let context = sketch.context_of(&s.context).and_then(|c| sketch.module(c));
                 if let (Ok(m), Ok(to_world)) = (context, sketch.transform_of(&s.context)) {
                     // What is hidden stays so.
-                    for o in s.occurrences.iter().filter_map(|o| m.occurrence(*o)).filter(|o| !o.hidden) {
+                    for o in s.occurrences.iter().filter_map(|o| m.child(*o)).filter(|o| !o.hidden) {
                         let placed: Vec<(EntityPath, Id, DAffine3)> = match sketch.module(o.component) {
                             Ok(_) => sketch
                                 .parts_below(o.component)

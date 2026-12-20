@@ -148,7 +148,7 @@ impl Document {
                 return;
             }
             let Ok(a) = doc.module(at) else { return };
-            for o in a.occurrences() {
+            for o in a.children() {
                 let placed = t * o.transform;
                 path.push(o.id);
                 if doc.part(o.component).is_ok() {

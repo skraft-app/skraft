@@ -479,7 +479,7 @@ mod tests {
         let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(18.0, 600.0, 400.0) };
         let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None };
         let a = h.apply(op).unwrap().created[0];
-        let side = h.document().module(root).unwrap().occurrence(a).unwrap().component;
+        let side = h.document().module(root).unwrap().child(a).unwrap().component;
         let mirror = glam::DAffine3::from_translation(DVec3::X * 500.0) * glam::DAffine3::from_scale(DVec3::new(-1.0, 1.0, 1.0));
         let copies = |placements: Vec<glam::DAffine3>| Operation::Copies {
             context: root,
@@ -518,7 +518,7 @@ mod tests {
         };
         let a = add(&mut h, DVec3::ZERO);
         let b = add(&mut h, DVec3::X * 100.0);
-        let shelf = h.document().module(root).unwrap().occurrence(a).unwrap().component;
+        let shelf = h.document().module(root).unwrap().child(a).unwrap().component;
         let copy = h
             .apply(Operation::Duplicate {
                 context: root,
@@ -560,7 +560,7 @@ mod tests {
             transform: glam::DAffine3::from_translation(DVec3::Z * 100.0),
         })
         .unwrap();
-        let component = |h: &History, o: Id| h.document().module(root).unwrap().occurrence(o).unwrap().component;
+        let component = |h: &History, o: Id| h.document().module(root).unwrap().child(o).unwrap().component;
         let (slide_c, wall_c, shelf_c) = (component(&h, slide), component(&h, wall), component(&h, shelf));
         assert_eq!(rows(h.document(), |s| s.vertex_bounds()).len(), 4, "made: every part");
         h.apply(Operation::SetSource { component: slide_c, source: Source::Bought }).unwrap();

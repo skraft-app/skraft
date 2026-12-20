@@ -126,7 +126,7 @@ impl Editor {
             if depth > skraft_model::MAX_DEPTH {
                 return;
             }
-            for o in a.occurrences() {
+            for o in a.children() {
                 if o.component == target {
                     out.push(EntityPath::new(prefix.clone(), o.id));
                 } else if doc.module(o.component).is_ok() && doc.contains_component(o.component, target) {
@@ -187,7 +187,7 @@ impl Editor {
         let ctx = self.context_definition();
         let placed: Vec<(Id, Id)> = if self.deep.is_empty() {
             let Ok(a) = doc.module(ctx) else { return false };
-            self.selection.iter().filter_map(|id| a.occurrence(*id)).map(|o| (ctx, o.component)).collect()
+            self.selection.iter().filter_map(|id| a.child(*id)).map(|o| (ctx, o.component)).collect()
         } else {
             self.deep.iter().filter_map(|p| Some((doc.context_of(&p.occurrences).ok()?, doc.resolve(p).ok()?.component))).collect()
         };

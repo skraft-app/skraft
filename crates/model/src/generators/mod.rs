@@ -421,7 +421,7 @@ impl Document {
     /// were panelled again since.
     pub fn module_generator(&self, module: Id) -> Option<Id> {
         let m = self.module(module).ok()?;
-        let mut stands = m.occurrences().iter().map(|o| self.standing_for(o.component).map(|(g, _)| g.id));
+        let mut stands = m.children().iter().map(|o| self.standing_for(o.component).map(|(g, _)| g.id));
         let first = stands.next()??;
         stands.all(|g| g == Some(first)).then_some(first)
     }
@@ -433,7 +433,7 @@ impl Document {
 
     /// The modules holding an occurrence `takes` takes.
     fn modules_holding(&self, takes: impl Fn(&ComponentOccurrence) -> bool) -> Vec<Id> {
-        let holds = |c: &Component| matches!(&c.kind, ComponentKind::Module(m) if m.occurrences().iter().any(&takes));
+        let holds = |c: &Component| matches!(&c.kind, ComponentKind::Module(m) if m.children().iter().any(&takes));
         self.components.iter().filter(|(_, c)| holds(c)).map(|(id, _)| *id).collect()
     }
 
@@ -442,11 +442,11 @@ impl Document {
     fn change_occurrences(&mut self, takes: impl Fn(&ComponentOccurrence) -> bool, mut change: impl FnMut(&mut ComponentOccurrence)) {
         for c in self.components.values_mut() {
             let ComponentKind::Module(m) = &c.kind else { continue };
-            if !m.occurrences().iter().any(&takes) {
+            if !m.children().iter().any(&takes) {
                 continue;
             }
             let ComponentKind::Module(m) = &mut Arc::make_mut(c).kind else { continue };
-            m.occurrences_mut().iter_mut().filter(|o| takes(o)).for_each(&mut change);
+            m.children_mut().iter_mut().filter(|o| takes(o)).for_each(&mut change);
         }
     }
 

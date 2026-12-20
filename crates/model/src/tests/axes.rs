@@ -91,7 +91,7 @@ fn a_module_changes_its_own_axes_only() {
     let (occ, part) = board(&mut h);
     let root = h.document().root();
     let out = h.apply(Operation::Group { context: root, entities: vec![occ], name: None }).unwrap();
-    let module = h.document().component(root).unwrap().as_module().unwrap().occurrence(out.created[0]).unwrap().component;
+    let module = h.document().component(root).unwrap().as_module().unwrap().child(out.created[0]).unwrap().component;
     let before = world(h.document());
     h.apply(Operation::ChangeAxes { component: module, axes: quarter() }).unwrap();
     same_points(&before, &world(h.document()));

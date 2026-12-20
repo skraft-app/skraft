@@ -20,7 +20,9 @@ use super::Id;
 /// module stays linear in all, not quadratic. An occurrence's id never changes.
 #[derive(Default, Serialize, Deserialize)]
 pub struct Module {
-    pub(super) occurrences: Vec<ComponentOccurrence>,
+    /// What it holds: occurrences of other components.
+    #[serde(rename = "occurrences")]
+    pub(super) children: Vec<ComponentOccurrence>,
     /// The links between occurrences it holds, at any depth
     /// (docs/decisions/0055-linked-bodies-through-imprints.md).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -38,12 +40,12 @@ const INDEXED_FROM: usize = 16;
 const SCANS_BEFORE_INDEX: u32 = 4;
 
 impl Module {
-    pub fn new(occurrences: Vec<ComponentOccurrence>) -> Self {
-        Module { occurrences, links: Vec::new(), index: OnceLock::new(), scans: AtomicU32::new(0) }
+    pub fn new(children: Vec<ComponentOccurrence>) -> Self {
+        Module { children, links: Vec::new(), index: OnceLock::new(), scans: AtomicU32::new(0) }
     }
 
-    pub fn occurrences(&self) -> &[ComponentOccurrence] {
-        &self.occurrences
+    pub fn children(&self) -> &[ComponentOccurrence] {
+        &self.children
     }
 
     /// The links it holds (docs/decisions/0055-linked-bodies-through-imprints.md).
@@ -56,44 +58,44 @@ impl Module {
     }
 
     /// The list, to change: the index is dropped.
-    pub(crate) fn occurrences_mut(&mut self) -> &mut Vec<ComponentOccurrence> {
+    pub(crate) fn children_mut(&mut self) -> &mut Vec<ComponentOccurrence> {
         self.index = OnceLock::new();
         self.scans = AtomicU32::new(0);
-        &mut self.occurrences
+        &mut self.children
     }
 
-    pub fn occurrence(&self, id: Id) -> Option<&ComponentOccurrence> {
-        self.position(id).map(|i| &self.occurrences[i])
+    pub fn child(&self, id: Id) -> Option<&ComponentOccurrence> {
+        self.position(id).map(|i| &self.children[i])
     }
 
     /// The occurrence at `i` (its [`Module::position`]), to change but for its id: the
     /// index stays.
-    pub(crate) fn occurrence_at_mut(&mut self, i: usize) -> &mut ComponentOccurrence {
-        &mut self.occurrences[i]
+    pub(crate) fn child_at_mut(&mut self, i: usize) -> &mut ComponentOccurrence {
+        &mut self.children[i]
     }
 
-    pub(crate) fn occurrence_mut(&mut self, id: Id) -> Option<&mut ComponentOccurrence> {
+    pub(crate) fn child_mut(&mut self, id: Id) -> Option<&mut ComponentOccurrence> {
         let i = self.position(id)?;
-        Some(&mut self.occurrences[i])
+        Some(&mut self.children[i])
     }
 
     pub(crate) fn position(&self, id: Id) -> Option<usize> {
-        let scan = || self.occurrences.iter().position(|o| o.id == id);
-        if self.occurrences.len() < INDEXED_FROM {
+        let scan = || self.children.iter().position(|o| o.id == id);
+        if self.children.len() < INDEXED_FROM {
             return scan();
         }
         if self.index.get().is_none() && self.scans.fetch_add(1, Ordering::Relaxed) < SCANS_BEFORE_INDEX {
             return scan();
         }
-        let index = self.index.get_or_init(|| self.occurrences.iter().enumerate().map(|(i, o)| (o.id, i as u32)).collect());
-        index.get(&id).map(|i| *i as usize).filter(|i| self.occurrences[*i].id == id)
+        let index = self.index.get_or_init(|| self.children.iter().enumerate().map(|(i, o)| (o.id, i as u32)).collect());
+        index.get(&id).map(|i| *i as usize).filter(|i| self.children[*i].id == id)
     }
 }
 
 impl Clone for Module {
     fn clone(&self) -> Self {
         Module {
-            occurrences: self.occurrences.clone(),
+            children: self.children.clone(),
             links: self.links.clone(),
             index: self.index.clone(),
             scans: AtomicU32::new(self.scans.load(Ordering::Relaxed)),
@@ -103,13 +105,13 @@ impl Clone for Module {
 
 impl PartialEq for Module {
     fn eq(&self, other: &Self) -> bool {
-        self.occurrences == other.occurrences && self.links == other.links
+        self.children == other.children && self.links == other.links
     }
 }
 
 impl std::fmt::Debug for Module {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Module").field("occurrences", &self.occurrences).field("links", &self.links).finish()
+        f.debug_struct("Module").field("children", &self.children).field("links", &self.links).finish()
     }
 }
 

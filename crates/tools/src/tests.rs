@@ -48,7 +48,7 @@ pub(crate) fn drawn(e: &Editor) -> Id {
         let (_, part, _) = doc.resolve_part(&EntityPath::new(e.context().to_vec(), part)).unwrap();
         return part.machinings().last().unwrap().id;
     }
-    doc.module(doc.context_of(e.context()).unwrap()).unwrap().occurrences().last().unwrap().id
+    doc.module(doc.context_of(e.context()).unwrap()).unwrap().children().last().unwrap().id
 }
 
 /// Draws a box with the tool: two corners clicked, the height typed. The selection is left
@@ -316,7 +316,7 @@ fn shape_gauge_shows_offset_and_fillet() {
 #[test]
 fn a_value_typed_after_a_shape_makes_it_again() {
     let mut e = top_editor(Document::new());
-    let parts = |e: &Editor| e.document().root_module().occurrences().len();
+    let parts = |e: &Editor| e.document().root_module().children().len();
     // A cuboid 300 × 200 × 150, then 50: its height; then two values: its base, the height kept;
     // then three: both. The base drawn right to left stays so: the lengths are unsigned.
     let (lo, hi) = box_bounds(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(0.0, 200.0, 0.0), "150");
@@ -1004,9 +1004,9 @@ fn move_with_axis_lock_and_typed_distance_then_copy() {
     e.input(ToolInput::Key { key: Key::Up, mods: Modifiers::default() });
     e.input(ToolInput::Vcb("100".into()));
     assert!(!e.tool_copying(), "back to moving after a copy");
-    assert_eq!(e.document().root_module().occurrences().len(), 2);
+    assert_eq!(e.document().root_module().children().len(), 2);
     assert!(e.selection().is_empty(), "the copy let go");
-    let copy = e.document().root_module().occurrences().iter().map(|o| o.id).find(|id| *id != a).unwrap();
+    let copy = e.document().root_module().children().iter().map(|o| o.id).find(|id| *id != a).unwrap();
     assert_ne!(copy, a);
     let (lo, _) = bounds_of(&e, &EntityPath::root(copy));
     // Up locks Z; in a top view the cursor's side is undefined, the distance is what counts.
@@ -1017,19 +1017,19 @@ fn move_with_axis_lock_and_typed_distance_then_copy() {
     // spread over the step; both one undo step.
     let steps = e.history().journal().count();
     e.input(ToolInput::Vcb("3x".into()));
-    assert_eq!(e.document().root_module().occurrences().len(), 4);
+    assert_eq!(e.document().root_module().children().len(), 4);
     assert_eq!(e.selection().len(), 3);
     let top =
         e.selection().iter().map(|id| bounds_of(&e, &EntityPath::root(*id)).0.z).fold(0.0f64, |m, z| if z.abs() > m.abs() { z } else { m });
     assert!((top - 3.0 * dz).abs() < 1e-6, "{top}");
     e.input(ToolInput::Vcb("/4".into()));
-    assert_eq!(e.document().root_module().occurrences().len(), 5);
+    assert_eq!(e.document().root_module().children().len(), 5);
     let mut zs: Vec<f64> = e.selection().iter().map(|id| bounds_of(&e, &EntityPath::root(*id)).0.z.abs()).collect();
     zs.sort_by(f64::total_cmp);
     assert!(zs.iter().zip([25.0, 50.0, 75.0, 100.0]).all(|(z, w)| (z - w).abs() < 1e-6), "{zs:?}");
     assert_eq!(e.history().journal().count(), steps);
     e.undo();
-    assert_eq!(e.document().root_module().occurrences().len(), 1);
+    assert_eq!(e.document().root_module().children().len(), 1);
 }
 
 #[test]
@@ -1043,7 +1043,7 @@ fn ungroup_is_one_action_by_what_is_selected() {
     e.group();
     assert!(e.can_ungroup());
     e.ungroup();
-    assert!(e.document().module(e.document().root()).unwrap().occurrences().iter().all(|o| e.document().part(o.component).is_ok()));
+    assert!(e.document().module(e.document().root()).unwrap().children().iter().all(|o| e.document().part(o.component).is_ok()));
     assert!(!e.can_ungroup());
 }
 
@@ -1301,7 +1301,7 @@ fn hidden_occurrences() {
     // again.
     e.undo();
     e.undo();
-    assert!(e.document().root_module().occurrence(g).is_some());
+    assert!(e.document().root_module().child(g).is_some());
     assert!(!e.has_hidden());
     assert_eq!((drawn(&e), faded(&e)), (2, 0));
     e.set_hidden(&EntityPath::root(a), true);
@@ -1355,7 +1355,7 @@ fn modules_enter_fade_exit() {
     // A box drawn now goes into the module.
     draw_box(&mut e, DVec3::new(0.0, 200.0, 0.0), DVec3::new(50.0, 250.0, 0.0), "5");
     let gdef = e.context_definition();
-    assert_eq!(e.document().module(gdef).unwrap().occurrences().len(), 2);
+    assert_eq!(e.document().module(gdef).unwrap().children().len(), 2);
     // A click in the void inside its box keeps it, the selection cleared.
     click(&mut e, DVec3::new(80.0, 225.0, 0.0));
     assert_eq!(e.context(), &[g]);
@@ -1489,7 +1489,7 @@ fn component_occurrences_and_scene_caches() {
     let i1 = out.created[0];
     let asm = d.resolve(&EntityPath::root(i1)).unwrap().component;
     // Meshes are per part: the module's one part.
-    let def = d.module(asm).unwrap().occurrences()[0].component;
+    let def = d.module(asm).unwrap().children()[0].component;
     let t = glam::DAffine3::from_translation(DVec3::new(500.0, 0.0, 0.0));
     let (d, out) = d.apply(&Operation::PlaceOccurrence { context: root, component: asm, transform: t }).unwrap();
     let i2 = out.created[0];
@@ -1553,7 +1553,7 @@ fn boolean_tool_across_contexts() {
     assert_eq!(e.view().highlights.iter().filter(|h| h.mark == Mark::Picked).count(), 1);
     click(&mut e, DVec3::new(100.0, 100.0, 130.0)); // the cylinder's top (tool)
     let doc = e.document();
-    assert!(doc.root_module().occurrence(cyl).is_none(), "tool consumed: {}", e.status());
+    assert!(doc.root_module().child(cyl).is_none(), "tool consumed: {}", e.status());
     let (_, part, _) = doc.resolve_part(&EntityPath::new(vec![g], a)).unwrap();
     assert_eq!(part.machinings().len(), 1);
     assert!(part.shape().topology_counts().0 >= 7);
@@ -1593,13 +1593,13 @@ fn rotate_tool_by_clicks_and_typed_angle() {
     e.input(ToolInput::Click { px: at, mods: Modifiers::default() });
     click(&mut e, DVec3::new(-50.0 + 100.0, 100.0, 50.0));
     click(&mut e, DVec3::new(-50.0 + 100.0, 200.0, 50.0));
-    assert_eq!(e.document().root_module().occurrences().len(), 2);
+    assert_eq!(e.document().root_module().children().len(), 2);
 
     // `/2` right after: two copies spread over the angle (the last one where the copy was).
-    let copy = e.document().root_module().occurrences().iter().map(|o| o.id).find(|id| *id != a).unwrap();
+    let copy = e.document().root_module().children().iter().map(|o| o.id).find(|id| *id != a).unwrap();
     let before = bounds_of(&e, &EntityPath::root(copy));
     e.input(ToolInput::Vcb("/2".into()));
-    assert_eq!(e.document().root_module().occurrences().len(), 3);
+    assert_eq!(e.document().root_module().children().len(), 3);
     let last = *e.selection().last().unwrap();
     let after = bounds_of(&e, &EntityPath::root(last));
     assert!(close(before.0, after.0) && close(before.1, after.1), "{before:?} {after:?}");
@@ -1867,7 +1867,7 @@ fn add_cube(e: &mut Editor, k: &Deferred) -> Id {
     assert_eq!(e.apply(op), Ok(None), "waits for the kernel");
     k.run_all();
     assert!(e.poll());
-    e.document().root_module().occurrences()[0].id
+    e.document().root_module().children()[0].id
 }
 
 #[test]
@@ -1891,12 +1891,12 @@ fn pending_operation_blocks_editing_until_its_result() {
     assert!(e.apply(op).is_err());
     e.undo();
     assert_eq!(k.queued(), 1, "nothing else reached the kernel");
-    assert!(e.document().root_module().occurrences().is_empty());
+    assert!(e.document().root_module().children().is_empty());
 
     k.run_all();
     assert!(e.poll());
     assert!(!e.busy());
-    assert_eq!(e.document().root_module().occurrences().len(), 1);
+    assert_eq!(e.document().root_module().children().len(), 1);
     // The result came with its mesh: drawn and pickable, nothing more asked.
     assert_eq!(k.queued(), 0);
     let hit = e.scene().pick(&e.camera.ray(px(&e, DVec3::new(50.0, 50.0, 100.0)), e.viewport_size()), |_| true);
@@ -1925,13 +1925,13 @@ fn escape_abandons_and_failures_leave_the_document() {
     assert!(said.contains("abandonné"), "{said}");
     k.run_all();
     e.poll();
-    assert!(e.document().root_module().occurrences().is_empty(), "the late result is dropped");
+    assert!(e.document().root_module().children().is_empty(), "the late result is dropped");
 
     assert_eq!(e.apply(op), Ok(None));
     k.crash_all();
     e.poll();
     assert!(!e.busy());
-    assert!(e.document().root_module().occurrences().is_empty());
+    assert!(e.document().root_module().children().is_empty());
     let said = notices(&mut e);
     assert!(said.contains("a échoué") && said.contains("noyau"), "{said}");
     assert!(!e.history().can_undo());
@@ -1945,7 +1945,7 @@ fn copies_and_arrays_need_no_kernel_and_a_refused_array_gives_the_copy_back() {
     let t = glam::DAffine3::from_translation(DVec3::new(200.0, 0.0, 0.0));
     let copy = Operation::Duplicate { context: root, entities: vec![s], transform: t };
     assert!(matches!(e.apply(copy.clone()), Ok(Some(_))), "done at once, more occurrences of the part");
-    assert_eq!(e.document().root_module().occurrences().len(), 2);
+    assert_eq!(e.document().root_module().children().len(), 2);
 
     // `5x` typed after the copy: the copy is replaced by the array, at once, in one step.
     e.run(Command::Replace {
@@ -1953,10 +1953,10 @@ fn copies_and_arrays_need_no_kernel_and_a_refused_array_gives_the_copy_back() {
         op: Box::new(Operation::Array { context: root, entities: vec![s], step: t, count: 5 }),
     });
     assert!(!e.busy());
-    assert_eq!(e.document().root_module().occurrences().len(), 6);
+    assert_eq!(e.document().root_module().children().len(), 6);
     assert_eq!(k.queued(), 0, "nothing to mesh: one part");
     e.undo();
-    assert_eq!(e.document().root_module().occurrences().len(), 1);
+    assert_eq!(e.document().root_module().children().len(), 1);
     e.redo();
 
     // A refused array leaves the copy as it was.
@@ -1967,7 +1967,7 @@ fn copies_and_arrays_need_no_kernel_and_a_refused_array_gives_the_copy_back() {
         op: Box::new(Operation::Array { context: root, entities: vec![s], step: t, count: 0 }),
     });
     assert_eq!(e.history().undo_op(), Some(&copy));
-    assert_eq!(e.document().root_module().occurrences().len(), 2);
+    assert_eq!(e.document().root_module().children().len(), 2);
 }
 
 #[test]
@@ -1997,7 +1997,7 @@ fn opened_solids_are_outlined_until_meshed_and_undo_does_not_remesh() {
     assert!(!e.scene().definition_meshes().next().unwrap().parts[0].mesh.indices.is_empty());
 
     // Move the part's occurrence (no kernel, the mesh stays), then undo / redo: no meshing.
-    let s = e.document().root_module().occurrences()[0].id;
+    let s = e.document().root_module().children()[0].id;
     let t = glam::DAffine3::from_translation(DVec3::new(10.0, 0.0, 0.0));
     assert!(matches!(e.apply(Operation::Transform { context: root, entities: vec![s], transform: t }), Ok(Some(_))));
     assert_eq!(k.queued(), 0);
@@ -2067,7 +2067,7 @@ fn a_step_import_is_a_load_that_can_be_cancelled() {
     // Read and inserted: its meshes asked as part of the load.
     k.run_all();
     assert!(e.poll());
-    assert_eq!(e.document().root_module().occurrences().len(), 1);
+    assert_eq!(e.document().root_module().children().len(), 1);
     let loading = e.loading().cloned().unwrap();
     assert_eq!(loading.reading, None);
     // One solid (the board, twice placed): its preview and its final mesh.
@@ -2083,7 +2083,7 @@ fn a_step_import_is_a_load_that_can_be_cancelled() {
     e.cancel_loading();
     assert_eq!(k.queued(), 0);
     e.poll();
-    assert!(e.document().root_module().occurrences().is_empty());
+    assert!(e.document().root_module().children().is_empty());
     assert!(!e.is_importing());
     assert_eq!(e.take_load_end(), Some(LoadEnd::Cancelled(LoadKind::Import { name: "assembly.step".into() })));
     let said = notices(&mut e);
@@ -2094,9 +2094,9 @@ fn a_step_import_is_a_load_that_can_be_cancelled() {
     e.import("assembly.step".into(), bytes);
     k.run_all();
     e.poll();
-    assert_eq!(e.document().root_module().occurrences().len(), 1);
+    assert_eq!(e.document().root_module().children().len(), 1);
     e.cancel_loading();
-    assert!(e.document().root_module().occurrences().is_empty());
+    assert!(e.document().root_module().children().is_empty());
     assert_eq!(k.queued(), 0);
 }
 
@@ -2176,7 +2176,7 @@ fn boolean_scope_option_counts_marks_and_cuts_one_or_all() {
     click(&mut e, DVec3::new(20.0, 320.0, 50.0));
     click(&mut e, DVec3::new(100.0, 350.0, 50.0));
     let doc = e.document();
-    assert!(doc.root_module().occurrence(d1).is_none(), "{}", e.status());
+    assert!(doc.root_module().child(d1).is_none(), "{}", e.status());
     let part = |doc: &Document, id: Id| doc.resolve_part(&EntityPath::root(id)).unwrap().0;
     assert_ne!(part(doc, b), part(doc, a));
     assert_eq!(part(doc, c), part(doc, a));
@@ -2199,7 +2199,7 @@ fn boolean_scope_option_counts_marks_and_cuts_one_or_all() {
     click(&mut e, DVec3::new(20.0, 20.0, 50.0));
     click(&mut e, DVec3::new(100.0, 50.0, 50.0));
     let doc = e.document();
-    assert!(doc.root_module().occurrence(d2).is_none(), "{}", e.status());
+    assert!(doc.root_module().child(d2).is_none(), "{}", e.status());
     assert_eq!(part(doc, c), part(doc, a));
     assert_eq!(doc.resolve_part(&EntityPath::root(c)).unwrap().1.machinings().len(), 1);
 
@@ -4391,14 +4391,14 @@ fn a_step_file_is_imported_into_the_context_in_one_step() {
     e.import("assembly.step".into(), include_bytes!("../../kernel/tests/fixtures/assembly.step").to_vec());
     assert!(!e.is_importing());
     let doc = e.document();
-    assert_eq!(doc.root_module().occurrences().len(), 1);
+    assert_eq!(doc.root_module().children().len(), 1);
     assert_eq!(doc.placed_parts().len(), 2);
     // What came in is selected; one undo takes it all out.
-    assert_eq!(e.selection(), &[doc.root_module().occurrences()[0].id][..]);
+    assert_eq!(e.selection(), &[doc.root_module().children()[0].id][..]);
     let said = notices(&mut e);
     assert!(said.contains("assembly.step importé"), "{said}");
     e.undo();
-    assert!(e.document().root_module().occurrences().is_empty());
+    assert!(e.document().root_module().children().is_empty());
 }
 
 /// A SketchUp file goes the same way as a STEP one, told by its extension
@@ -4412,11 +4412,11 @@ fn a_skp_file_is_imported_into_the_context_in_one_step() {
     let doc = e.document();
     // The model's top (two cabinets, the long board, the plinth, the cube) in one module
     // named after the file.
-    assert_eq!(doc.root_module().occurrences().len(), 1);
-    let top = doc.component(doc.root_module().occurrences()[0].component).unwrap();
+    assert_eq!(doc.root_module().children().len(), 1);
+    let top = doc.component(doc.root_module().children()[0].component).unwrap();
     assert_eq!(top.name, "cabinet.skp");
     assert_eq!(doc.placed_parts().len(), 10, "two of them hidden");
-    assert_eq!(e.selection(), &[doc.root_module().occurrences()[0].id][..]);
+    assert_eq!(e.selection(), &[doc.root_module().children()[0].id][..]);
     // The success, what comes hidden under it, then what was left out as a warning of its own.
     let said: Vec<_> = e.take_notices().into_iter().map(|n| (n.kind, n.title, n.detail)).collect();
     assert_eq!(
@@ -4431,7 +4431,7 @@ fn a_skp_file_is_imported_into_the_context_in_one_step() {
         ]
     );
     e.undo();
-    assert!(e.document().root_module().occurrences().is_empty());
+    assert!(e.document().root_module().children().is_empty());
 }
 
 #[test]
@@ -4539,7 +4539,7 @@ fn erase_tool_erases_what_it_is_clicked_or_dragged_over() {
     let g = e.apply(Operation::AddGuide { component: root, shape: line }).unwrap().unwrap().guide.unwrap();
     let none = Modifiers::default();
     let shift = Modifiers { toggle: true, copy: false };
-    let there = |e: &Editor, id: Id| e.document().module(root).unwrap().occurrence(id).is_some();
+    let there = |e: &Editor, id: Id| e.document().module(root).unwrap().child(id).is_some();
     let ghosts = |e: &Editor| e.view().batches.iter().flat_map(|(_, p)| p).filter(|p| p.ghost).count();
     // Started on a selection, it lets it go, erasing nothing (docs/tools/selection.md).
     e.select(vec![a]);
@@ -4583,8 +4583,8 @@ fn erase_tool_erases_what_it_is_clicked_or_dragged_over() {
     // With Shift, the occurrences swept are hidden, the guide is left.
     drag(&mut e, DVec3::new(650.0, 50.0, 50.0), DVec3::new(650.0, -320.0, 0.0), shift);
     let module = e.document().module(root).unwrap();
-    assert!(module.occurrence(c).unwrap().hidden);
-    assert!(!module.occurrence(a).unwrap().hidden);
+    assert!(module.child(c).unwrap().hidden);
+    assert!(!module.child(a).unwrap().hidden);
     assert_eq!(e.document().component(root).unwrap().guides.len(), 1);
 }
 
@@ -4657,13 +4657,13 @@ fn turn_by_an_axis_and_a_half_profile() {
     let id = drawn(&e);
     let (lo, hi) = exact_bounds_of(&e, &EntityPath::root(id));
     assert!(close(lo, DVec3::new(350.0, 0.0, -150.0)) && close(hi, DVec3::new(650.0, 600.0, 150.0)), "{lo} {hi}");
-    let before = e.document().module(e.document().root()).unwrap().occurrences().len();
+    let before = e.document().module(e.document().root()).unwrap().children().len();
     click(&mut e, DVec3::new(800.0, 0.0, 0.0));
     click(&mut e, DVec3::new(800.0, 600.0, 0.0));
     for (x, y) in [(700.0, -200.0), (900.0, -200.0), (900.0, 400.0), (700.0, -200.0)] {
         click(&mut e, DVec3::new(x, y, 0.0));
     }
-    assert_eq!(e.document().module(e.document().root()).unwrap().occurrences().len(), before, "refused");
+    assert_eq!(e.document().module(e.document().root()).unwrap().children().len(), before, "refused");
     assert!(e.last_notice().contains("traverse"), "{}", e.last_notice());
     // Esc takes the corners back, then the axis, end first.
     for _ in 0..3 {
@@ -5062,7 +5062,7 @@ fn prism_double_click_closes_without_pulling() {
     let mut e = top_editor(Document::new());
     // A height to take again, so a double-click that pulled would be seen.
     draw_box(&mut e, DVec3::new(-900.0, -900.0, 0.0), DVec3::new(-800.0, -800.0, 0.0), "77");
-    let count = |e: &Editor| e.document().module(e.document().root()).unwrap().occurrences().len();
+    let count = |e: &Editor| e.document().module(e.document().root()).unwrap().children().len();
     let before = count(&e);
     e.set_tool(ToolKind::Prism);
     corners(&mut e, &[(0.0, 0.0), (300.0, 0.0)]);
@@ -6370,7 +6370,7 @@ fn copy_and_paste_in_place_within_and_across_documents() {
     assert!(e.document().resolve(&EntityPath::root(a)).is_err());
     assert!(e.selection().is_empty());
     e.paste_in_place(&cut, true);
-    assert_eq!(e.document().root_module().occurrences().len(), 2);
+    assert_eq!(e.document().root_module().children().len(), 2);
     // Nothing selected: nothing to copy.
     e.select(vec![]);
     assert!(!e.can_copy() && e.copy().is_none());
@@ -6566,7 +6566,7 @@ fn paste_at_the_cursor_is_carried_from_the_low_corner_then_put_down_in_one_step(
     // One step: undone, the document is as before the paste.
     e.undo();
     assert_eq!(e.history().revision(), before);
-    assert_eq!(e.document().root_module().occurrences().len(), 1);
+    assert_eq!(e.document().root_module().children().len(), 1);
 }
 
 #[test]
@@ -6575,7 +6575,7 @@ fn a_paste_carried_is_given_up_by_escape_undo_or_another_tool() {
     draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 50.0, 0.0), "20");
     let clip = e.copy().unwrap();
     let before = e.history().revision();
-    let count = |e: &Editor| e.document().root_module().occurrences().len();
+    let count = |e: &Editor| e.document().root_module().children().len();
 
     e.paste(&clip, true);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(300.0, 0.0, 0.0)) });
@@ -6883,7 +6883,7 @@ fn stretch_tool_stretches_the_bodies_selected_alone() {
 fn a_click_in_the_navigator_selects_alone_toggles_or_takes_a_range() {
     let mut e = top_editor(Document::new());
     two_boxes(&mut e);
-    let ids: Vec<Id> = e.document().root_module().occurrences().iter().map(|o| o.id).collect();
+    let ids: Vec<Id> = e.document().root_module().children().iter().map(|o| o.id).collect();
     let (a, b) = (EntityPath::root(ids[0]), EntityPath::root(ids[1]));
     e.select_path(&a);
     assert_eq!(e.selection(), &[ids[0]]);
@@ -6907,9 +6907,9 @@ fn a_click_in_the_navigator_selects_alone_toggles_or_takes_a_range() {
 fn copy_along_a_line_by_a_click_then_a_count_and_a_distance() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
-    let occurrences = |e: &Editor| e.document().root_module().occurrences().len();
+    let occurrences = |e: &Editor| e.document().root_module().children().len();
     let xs = |e: &Editor| {
-        let mut xs: Vec<f64> = e.document().root_module().occurrences().iter().map(|o| bounds_of(e, &EntityPath::root(o.id)).0.x).collect();
+        let mut xs: Vec<f64> = e.document().root_module().children().iter().map(|o| bounds_of(e, &EntityPath::root(o.id)).0.x).collect();
         xs.sort_by(f64::total_cmp);
         xs
     };
@@ -6962,7 +6962,7 @@ fn copy_along_a_line_by_a_click_then_a_count_and_a_distance() {
     assert!(!badge(&e), "not for several copies");
     e.input(ToolInput::Vcb("/1".into()));
     e.input(ToolInput::Vcb("200".into()));
-    let copy = e.document().root_module().occurrences().iter().find(|o| o.id != a).unwrap().clone();
+    let copy = e.document().root_module().children().iter().find(|o| o.id != a).unwrap().clone();
     assert!(copy.transform.matrix3.determinant() < 0.0, "mirrored");
     let (lo, hi) = bounds_of(&e, &EntityPath::root(copy.id));
     assert!(close(lo, DVec3::new(0.0, 100.0, 0.0)) && close(hi, DVec3::new(100.0, 200.0, 50.0)), "{lo} {hi}");
@@ -6971,7 +6971,7 @@ fn copy_along_a_line_by_a_click_then_a_count_and_a_distance() {
 #[test]
 fn shift_plus_minus_step_the_copies_count() {
     let key = |e: &mut Editor, key: Key| e.input(ToolInput::Key { key, mods: Modifiers::default() });
-    let occurrences = |e: &Editor| e.document().root_module().occurrences().len();
+    let occurrences = |e: &Editor| e.document().root_module().children().len();
     let ghosts = |e: &Editor| e.view().highlights.iter().filter(|h| h.mark == Mark::Ghost).count();
 
     // Along a line: while placing only; never below one copy, `/` kept.
@@ -7061,7 +7061,7 @@ fn distribute_between_two_points_then_spacings_and_a_double_click() {
     e.set_tool(ToolKind::Select);
     e.select(vec![shelf]);
     let los = |e: &Editor| {
-        let mut xs: Vec<f64> = e.document().root_module().occurrences().iter().map(|o| bounds_of(e, &EntityPath::root(o.id)).0.x).collect();
+        let mut xs: Vec<f64> = e.document().root_module().children().iter().map(|o| bounds_of(e, &EntityPath::root(o.id)).0.x).collect();
         xs.sort_by(f64::total_cmp);
         xs
     };
@@ -7077,7 +7077,7 @@ fn distribute_between_two_points_then_spacings_and_a_double_click() {
     e.input(ToolInput::Vcb("3x".into()));
     e.input(ToolInput::Click { px: px(&e, DVec3::new(700.0, 160.0, 0.0)), mods: Modifiers::default() });
     assert!(near(&los(&e), &[236.5, 391.0, 545.5]), "{:?}", los(&e));
-    assert!(e.document().root_module().occurrences().iter().any(|o| o.id == shelf), "the source moved, not copied");
+    assert!(e.document().root_module().children().iter().any(|o| o.id == shelf), "the source moved, not copied");
     assert!(e.selection().is_empty());
 
     // The first gap 30, then the rest spread: in place of the first, one undo step.
@@ -7102,12 +7102,12 @@ fn distribute_between_two_points_then_spacings_and_a_double_click() {
 fn copy_along_a_grid_by_a_click_then_counts_and_sides() {
     let mut e = top_editor(Document::new());
     draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
-    let occurrences = |e: &Editor| e.document().root_module().occurrences().len();
+    let occurrences = |e: &Editor| e.document().root_module().children().len();
     let lows = |e: &Editor| -> Vec<(f64, f64)> {
         let mut v: Vec<(f64, f64)> = e
             .document()
             .root_module()
-            .occurrences()
+            .children()
             .iter()
             .map(|o| bounds_of(e, &EntityPath::root(o.id)).0)
             // To the pixel's precision.
@@ -7220,7 +7220,7 @@ fn the_quick_tools_card_shows_on_a_body_drawn_in_the_open_part() {
 fn a_quick_tool_hands_back_to_the_creation_tool_and_takes_what_is_typed_next() {
     let mut e = top_editor(Document::new());
     box_then_quick(&mut e);
-    let occurrences = |e: &Editor| e.document().root_module().occurrences().len();
+    let occurrences = |e: &Editor| e.document().root_module().children().len();
     e.start_quick_tool(ToolKind::CopyLine);
     assert!(e.quick_tool_running());
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(500.0, 60.0, 0.0)) });
@@ -7278,7 +7278,7 @@ fn escape_gives_a_quick_tool_up_and_a_tool_chosen_drops_the_return() {
 fn move_started_as_a_quick_tool_hands_back_after_its_copy_and_takes_a_count() {
     let mut e = top_editor(Document::new());
     box_then_quick(&mut e);
-    let occurrences = |e: &Editor| e.document().root_module().occurrences().len();
+    let occurrences = |e: &Editor| e.document().root_module().children().len();
     e.start_quick_tool(ToolKind::Move);
     e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
     click(&mut e, DVec3::new(100.0, 100.0, 0.0));
@@ -7301,11 +7301,11 @@ fn distribute_and_paint_started_as_quick_tools_hand_back_at_their_action() {
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(700.0, 160.0, 0.0)) });
     e.input(ToolInput::Vcb("3x".into()));
     e.input(ToolInput::Click { px: px(&e, DVec3::new(700.0, 160.0, 0.0)), mods: Modifiers::default() });
-    assert_eq!(e.document().root_module().occurrences().len(), 3);
+    assert_eq!(e.document().root_module().children().len(), 3);
     assert_eq!(e.tool_kind(), ToolKind::Cuboid);
     assert_eq!(e.previous_tool(), Some(ToolKind::Distribute));
     e.input(ToolInput::Vcb("4x".into()));
-    assert_eq!(e.document().root_module().occurrences().len(), 4, "{}", e.status());
+    assert_eq!(e.document().root_module().children().len(), 4, "{}", e.status());
     e.undo();
 
     // Paint: its first click paints, and hands back.
@@ -7622,7 +7622,7 @@ fn two_in_a_module() -> (Editor, Id, [Id; 2], Id) {
     e.select(vec![a, b]);
     e.group();
     let asm = e.selection()[0];
-    let inner = e.document().module(part_of(&e, asm)).unwrap().occurrences().iter().map(|o| o.id).collect::<Vec<_>>();
+    let inner = e.document().module(part_of(&e, asm)).unwrap().children().iter().map(|o| o.id).collect::<Vec<_>>();
     e.take_notices();
     (e, asm, [inner[0], inner[1]], c)
 }
@@ -7642,9 +7642,9 @@ fn under_parts_a_module_is_made_in_the_parts_module() {
     e.group();
     assert_eq!(e.history().journal().count(), steps + 1);
     let outer = e.document().module(part_of(&e, asm)).unwrap();
-    assert_eq!(outer.occurrences().len(), 1);
-    let made = outer.occurrences()[0].clone();
-    assert_eq!(e.document().module(made.component).unwrap().occurrences().len(), 2);
+    assert_eq!(outer.children().len(), 1);
+    let made = outer.children()[0].clone();
+    assert_eq!(e.document().module(made.component).unwrap().children().len(), 2);
     assert_eq!(e.deep_selection(), [EntityPath::new(vec![asm], made.id)]);
     let notices = e.take_notices();
     assert_eq!(notices.len(), 1, "{notices:?}");
@@ -7659,22 +7659,22 @@ fn a_module_emptied_goes() {
     let steps = e.history().journal().count();
     e.select_paths(vec![EntityPath::new(vec![asm], a), EntityPath::new(vec![asm], b)]);
     e.delete_selection();
-    assert!(e.document().module(root).unwrap().occurrence(asm).is_none());
+    assert!(e.document().module(root).unwrap().child(asm).is_none());
     assert_eq!(e.history().journal().count(), steps + 1);
     e.undo();
-    assert_eq!(e.document().module(part_of(&e, asm)).unwrap().occurrences().len(), 2, "one undo brings both back");
+    assert_eq!(e.document().module(part_of(&e, asm)).unwrap().children().len(), 2, "one undo brings both back");
 
     // Emptied from inside: kept while edited, gone once left, within the erasing step.
     e.enter(asm);
     e.select_all();
     e.delete_selection();
-    assert!(e.document().module(root).unwrap().occurrence(asm).is_some(), "kept while edited");
+    assert!(e.document().module(root).unwrap().child(asm).is_some(), "kept while edited");
     e.exit();
-    assert!(e.document().module(root).unwrap().occurrence(asm).is_none(), "gone once left");
+    assert!(e.document().module(root).unwrap().child(asm).is_none(), "gone once left");
     assert!(e.selection().is_empty());
     assert_eq!(e.history().journal().count(), steps + 1);
     e.undo();
-    assert_eq!(e.document().module(part_of(&e, asm)).unwrap().occurrences().len(), 2);
+    assert_eq!(e.document().module(part_of(&e, asm)).unwrap().children().len(), 2);
 
     // Nested: a module holding only the emptied one goes as well, once left in turn.
     e.select(vec![asm]);
@@ -7685,11 +7685,11 @@ fn a_module_emptied_goes() {
     e.select_all();
     e.delete_selection();
     e.exit();
-    assert!(e.document().module(root).unwrap().occurrence(top).is_some(), "the context, kept");
+    assert!(e.document().module(root).unwrap().child(top).is_some(), "the context, kept");
     e.exit();
-    assert!(e.document().module(root).unwrap().occurrence(top).is_none());
+    assert!(e.document().module(root).unwrap().child(top).is_none());
     e.undo();
-    assert!(e.document().module(root).unwrap().occurrence(top).is_some(), "one undo brings it all back");
+    assert!(e.document().module(root).unwrap().child(top).is_some(), "one undo brings it all back");
 }
 
 #[test]
@@ -8311,7 +8311,7 @@ fn parts_at_any_depth_move_in_their_module_all_copies_or_this_one() {
 fn copy_tools_stretch_paint_and_the_clipboard_take_parts_at_any_depth() {
     let (mut e, [a, b, _, g, g2]) = drawers_editor();
     let none = Modifiers::default();
-    let in_g = |e: &Editor| e.document().module(e.document().resolve(&EntityPath::root(g)).unwrap().component).unwrap().occurrences().len();
+    let in_g = |e: &Editor| e.document().module(e.document().resolve(&EntityPath::root(g)).unwrap().component).unwrap().children().len();
     parts_scope(&mut e);
 
     // Copy along a line: the part picked in its module, copied there (both copies of it).
@@ -8338,7 +8338,7 @@ fn copy_tools_stretch_paint_and_the_clipboard_take_parts_at_any_depth() {
     // The clipboard: both copied, in world axes, ids made distinct.
     let clip = e.copy().expect("copied");
     let Content::Entities(f) = &clip.content else { panic!("entities") };
-    assert_eq!(f.root_module().occurrences().len(), 2);
+    assert_eq!(f.root_module().children().len(), 2);
 
     // Paint: the part under the cursor, in its module (the definition shared: both copies).
     e.set_tool(ToolKind::Select);
@@ -8481,11 +8481,11 @@ fn a_module_selected_at_any_depth_ungroups() {
     assert!(e.can_ungroup());
     e.ungroup();
     let model = e.document().module(root).unwrap();
-    assert!(model.occurrence(g).is_none() && model.occurrence(g2).is_some());
+    assert!(model.child(g).is_none() && model.child(g2).is_some());
     assert_eq!(e.deep_selection().len(), 2, "what it held selected");
-    assert!(e.deep_selection().iter().all(|p| p.occurrences.is_empty() && model.occurrence(p.entity).is_some()));
+    assert!(e.deep_selection().iter().all(|p| p.occurrences.is_empty() && model.child(p.entity).is_some()));
     e.undo();
-    assert!(e.document().module(root).unwrap().occurrence(g).is_some());
+    assert!(e.document().module(root).unwrap().child(g).is_some());
 
     // A part selected is no module to ungroup.
     e.select_paths(vec![EntityPath::new(vec![g], a)]);
@@ -8498,12 +8498,12 @@ fn a_module_selected_at_any_depth_ungroups() {
     e.select_paths(vec![EntityPath::new(vec![outer], g), EntityPath::new(vec![twin], g)]);
     e.ungroup();
     let inside = e.document().context_of(&[twin]).unwrap();
-    assert!(e.document().module(inside).unwrap().occurrence(g).is_none(), "both copies changed, once");
+    assert!(e.document().module(inside).unwrap().child(g).is_none(), "both copies changed, once");
     assert_eq!(e.deep_selection().len(), 2);
     e.undo();
     e.select_paths(vec![EntityPath::root(outer), EntityPath::new(vec![outer], g)]);
     e.ungroup();
-    assert!(e.document().module(root).unwrap().occurrence(outer).is_none());
+    assert!(e.document().module(root).unwrap().child(outer).is_none());
     assert!(e.deep_selection().iter().all(|p| p.occurrences.is_empty()));
 }
 
@@ -8685,11 +8685,11 @@ fn draw_in_makes_the_part_in_the_module_of_the_part_picked_with_its_material() {
     e.take_notices();
     box_on_a(&mut e);
     let asm = e.document().resolve(&EntityPath::root(g)).unwrap().component;
-    let occs = e.document().module(asm).unwrap().occurrences().to_vec();
+    let occs = e.document().module(asm).unwrap().children().to_vec();
     assert_eq!(occs.len(), 3, "made in the module");
     let made = occs.iter().find(|o| o.id != a && o.id != b).unwrap();
     assert_eq!(part_material(&e, &EntityPath::new(vec![g], made.id)), Some(oak));
-    assert_eq!(e.document().module(e.document().root()).unwrap().occurrences().len(), 3, "not in the model");
+    assert_eq!(e.document().module(e.document().root()).unwrap().children().len(), 3, "not in the model");
     // Placed where it was drawn, in both copies of the module (« Portée » all).
     let path = EntityPath::new(vec![g], made.id);
     let (lo, hi) = bounds_of(&e, &path);
@@ -8708,7 +8708,7 @@ fn draw_in_makes_the_part_in_the_module_of_the_part_picked_with_its_material() {
     // One undo takes it away.
     e.set_tool(ToolKind::Cuboid);
     e.undo();
-    assert_eq!(e.document().module(asm).unwrap().occurrences().len(), 2);
+    assert_eq!(e.document().module(asm).unwrap().children().len(), 2);
 }
 
 #[test]
@@ -8725,7 +8725,7 @@ fn turn_draws_in_the_module_of_the_part_under_its_axis_first_point_with_its_mate
         click(&mut e, DVec3::new(x, y, 50.0));
     }
     let asm = e.document().resolve(&EntityPath::root(g)).unwrap().component;
-    let occs = e.document().module(asm).unwrap().occurrences().to_vec();
+    let occs = e.document().module(asm).unwrap().children().to_vec();
     assert_eq!(occs.len(), 3, "made in the module");
     let made = occs.iter().find(|o| o.id != a && o.id != b).unwrap();
     assert_eq!(part_material(&e, &EntityPath::new(vec![g], made.id)), Some(oak));
@@ -8739,8 +8739,8 @@ fn draw_in_only_this_copy_makes_the_module_unique_first() {
     let doc = e.document();
     let (one, two) = (doc.resolve(&EntityPath::root(g)).unwrap().component, doc.resolve(&EntityPath::root(g2)).unwrap().component);
     assert_ne!(one, two, "made unique");
-    assert_eq!(doc.module(one).unwrap().occurrences().len(), 3);
-    assert_eq!(doc.module(two).unwrap().occurrences().len(), 2);
+    assert_eq!(doc.module(one).unwrap().children().len(), 3);
+    assert_eq!(doc.module(two).unwrap().children().len(), 2);
 }
 
 #[test]
@@ -8751,17 +8751,17 @@ fn without_the_options_or_over_a_part_of_the_context_the_part_goes_in_the_contex
     // « Pipette » alone: in the model, oak.
     e.set_tool_option(crate::tools::DRAW_IN, OptionValue::Toggle(false));
     box_on_a(&mut e);
-    assert_eq!(e.document().module(asm).unwrap().occurrences().len(), 2);
+    assert_eq!(e.document().module(asm).unwrap().children().len(), 2);
     let made = drawn(&e);
     assert_eq!(part_material(&e, &EntityPath::root(made)), Some(oak));
     // « Dessiner dans » over a part of the model: in the model, no At.
     e.set_tool_option(crate::tools::DRAW_IN, OptionValue::Toggle(true));
     e.set_tool_option(crate::tools::PICK_MATERIAL, OptionValue::Toggle(false));
-    let before = e.document().module(root).unwrap().occurrences().len();
+    let before = e.document().module(root).unwrap().children().len();
     click(&mut e, DVec3::new(620.0, 20.0, 50.0));
     click(&mut e, DVec3::new(680.0, 80.0, 50.0));
     e.input(ToolInput::Vcb("10".into()));
-    assert_eq!(e.document().module(root).unwrap().occurrences().len(), before + 1);
+    assert_eq!(e.document().module(root).unwrap().children().len(), before + 1);
     assert_eq!(part_material(&e, &EntityPath::root(drawn(&e))), None);
     let _ = c;
 }
@@ -8822,7 +8822,7 @@ fn editor_with_deleted_boxes(n: usize) -> Editor {
         let primitive = Primitive::Box { origin: DVec3::X * 50.0 * i as f64, size: DVec3::splat(10.0) };
         e.apply(Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None }).unwrap();
         // The part deleted with it (an occurrence erased leaves its part unused, still there).
-        let part = e.document().module(root).unwrap().occurrences().last().unwrap().component;
+        let part = e.document().module(root).unwrap().children().last().unwrap().component;
         e.apply(Operation::DeleteComponent { component: part }).unwrap();
     }
     e
@@ -8967,7 +8967,7 @@ fn solid_tools_gather_targets_and_tools_with_shift() {
     click(&mut e, DVec3::new(400.0, 100.0, 70.0));
     enter(&mut e);
     let doc = e.document();
-    assert!(doc.root_module().occurrence(d1).is_none() && doc.root_module().occurrence(d2).is_none(), "{}", e.status());
+    assert!(doc.root_module().child(d1).is_none() && doc.root_module().child(d2).is_none(), "{}", e.status());
     for o in [left, right] {
         assert_eq!(doc.resolve_part(&EntityPath::root(o)).unwrap().1.machinings().len(), 1);
     }
@@ -9057,7 +9057,7 @@ fn library_chooses_selects_replaces_deletes_and_purges() {
     e.delete_component(pa);
     let doc = e.document();
     assert!(doc.component(pa).is_err());
-    assert_eq!(doc.module(asm).unwrap().occurrences().len(), 1, "B left in each copy");
+    assert_eq!(doc.module(asm).unwrap().children().len(), 1, "B left in each copy");
     e.undo();
 
     // A part placed nowhere is unused, purged with « Purger les inutilisés ».
@@ -9078,7 +9078,7 @@ fn library_places_a_component_carried_by_its_origin() {
     let root = e.document().root();
     let pc = e.document().resolve(&EntityPath::root(c)).unwrap().component;
     let asm = e.document().resolve(&EntityPath::root(g)).unwrap().component;
-    let count = |e: &Editor| e.document().root_module().occurrences().len();
+    let count = |e: &Editor| e.document().root_module().children().len();
     let before = count(&e);
     let steps = e.history().journal().count();
 
@@ -9665,7 +9665,7 @@ fn move_out_takes_a_body_one_level_up_and_out_of_the_part() {
     e.move_out();
     e.poll();
     assert_eq!(e.open_part(), None);
-    assert_eq!(e.document().module(e.document().root()).unwrap().occurrences().len(), 2);
+    assert_eq!(e.document().module(e.document().root()).unwrap().children().len(), 2);
     assert_eq!(e.selection().len(), 1);
     assert_ne!(e.selection()[0], a);
 }
@@ -10097,7 +10097,7 @@ fn a_linked_body_is_refused_by_move_and_leads_to_its_source() {
     hover(&mut e, mortise);
     assert_eq!(e.tool_cursor(), Some(Cursor::Refused));
     let doc = e.document();
-    let name = doc.component(doc.root_module().occurrence(rail).unwrap().component).unwrap().name.clone();
+    let name = doc.component(doc.root_module().child(rail).unwrap().component).unwrap().name.clone();
     assert!(e.preview().tip.is_some_and(|t| t.contains(&name)), "{:?}", e.preview().tip);
     click(&mut e, mortise);
     assert!(e.selection().is_empty());
@@ -10447,7 +10447,7 @@ fn capture_waits_for_its_validation_and_esc_gives_it_up() {
 #[test]
 fn flip_turns_parts_over_in_place() {
     use crate::tools::OptionValue;
-    let occ = |e: &Editor, id: Id| e.document().root_module().occurrence(id).unwrap().clone();
+    let occ = |e: &Editor, id: Id| e.document().root_module().child(id).unwrap().clone();
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 50.0, 0.0), "20");
     let b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 200.0, 0.0), "20");
@@ -10549,7 +10549,7 @@ fn hiding_several_is_one_step() {
     let b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
     e.select(vec![a, b]);
     e.set_hidden_all(&[EntityPath::root(a), EntityPath::root(b)], true);
-    let hidden = |e: &Editor, id| e.document().root_module().occurrence(id).is_some_and(|o| o.hidden);
+    let hidden = |e: &Editor, id| e.document().root_module().child(id).is_some_and(|o| o.hidden);
     assert!(hidden(&e, a) && hidden(&e, b));
     // Out of the selection; one undo shows both again.
     assert!(e.selection().is_empty());
@@ -10562,7 +10562,7 @@ fn shift_eraser_shows_what_it_takes_hidden_first() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
     let b = draw_box(&mut e, DVec3::new(300.0, 0.0, 0.0), DVec3::new(400.0, 100.0, 0.0), "50");
-    let hidden = |e: &Editor, id| e.document().root_module().occurrence(id).is_some_and(|o| o.hidden);
+    let hidden = |e: &Editor, id| e.document().root_module().child(id).is_some_and(|o| o.hidden);
     let shift = Modifiers { toggle: true, ..Modifiers::default() };
     let (on_a, on_b) = (px(&e, DVec3::new(50.0, 50.0, 50.0)), px(&e, DVec3::new(350.0, 50.0, 50.0)));
     e.set_tool(ToolKind::Erase);
@@ -10859,7 +10859,7 @@ fn slice_from_an_axis_end_at_a_distance_typed() {
     assert!(matches!(g.kind, skraft_model::GeneratorKind::Slice(ref s) if s.cuts == [skraft_kernel::Bound::At(300.0)]));
     // The occurrence now places the module; the selection let go.
     let d = e.document();
-    assert!(d.module(d.root_module().occurrence(a).unwrap().component).is_ok());
+    assert!(d.module(d.root_module().child(a).unwrap().component).is_ok());
     assert!(e.selection().is_empty());
 }
 
@@ -11309,7 +11309,7 @@ fn a_generator_is_reached_from_an_object_s_menu() {
     let (g, _) = sliced_lengths(&e);
     let module = EntityPath::root(a);
     let slabs: Vec<Id> =
-        e.document().module(e.document().resolve(&module).unwrap().component).unwrap().occurrences().iter().map(|o| o.id).collect();
+        e.document().module(e.document().resolve(&module).unwrap().component).unwrap().children().iter().map(|o| o.id).collect();
     let slab = EntityPath::new(vec![a], slabs[1]);
     assert_eq!(e.generator_at(&module).map(|x| x.id), Some(g.id));
     assert_eq!(e.generator_at(&slab).map(|x| x.id), Some(g.id));
@@ -11450,14 +11450,14 @@ fn a_generator_whose_parts_were_all_consumed_is_still_reached() {
     let g1 = e.document().generators()[0].id;
     let module = EntityPath::root(a);
     let panels: Vec<Id> =
-        e.document().module(e.document().resolve(&module).unwrap().component).unwrap().occurrences().iter().map(|o| o.id).collect();
+        e.document().module(e.document().resolve(&module).unwrap().component).unwrap().children().iter().map(|o| o.id).collect();
     for p in &panels {
         panel(&mut e, EntityPath::new(vec![a], *p), [0, 1]);
     }
     let d = e.document();
     assert_eq!(d.generators().len(), 3);
     let held = d.module(d.resolve(&module).unwrap().component).unwrap();
-    assert!(held.occurrences().iter().all(|o| d.module(o.component).is_ok()), "modules only");
+    assert!(held.children().iter().all(|o| d.module(o.component).is_ok()), "modules only");
     // From its module: the first paneling.
     assert_eq!(e.generator_at(&module).map(|g| g.id), Some(g1));
     e.edit_generator_at(&module);
@@ -11513,7 +11513,7 @@ fn a_generator_whose_parts_were_all_consumed_is_still_reached() {
     // first paneling, not the second.
     let d = e.document();
     let inner = d.resolve(&EntityPath::new(vec![a], panels[0])).unwrap().component;
-    let made = d.module(inner).unwrap().occurrences()[0].clone();
+    let made = d.module(inner).unwrap().children()[0].clone();
     let part = d.part(made.component).unwrap();
     let through = part.children[0].id;
     let g2 = d.generator_of(made.component).unwrap().0.clone();
@@ -11735,7 +11735,7 @@ fn a_generator_left_keeps_the_parts_sliced_again_hidden_until_made() {
     // The second slab sliced again across Y: a module standing for its key (generators chained).
     let first = e.document().generators().last().unwrap().clone();
     let module = e.document().resolve(&EntityPath::root(cube)).unwrap().component;
-    let second = e.document().module(module).unwrap().occurrences().iter().find(|o| o.component == first.outputs[1].part).unwrap().id;
+    let second = e.document().module(module).unwrap().children().iter().find(|o| o.component == first.outputs[1].part).unwrap().id;
     let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(50.0)], dropped: Vec::new(), reuse: false };
     let target = (EntityPath::new(vec![cube], second), GeneratorKind::Slice(across));
     let _ = e.apply(Operation::Generate { targets: vec![target], kept: Vec::new(), removed: Vec::new(), scope: Scope::This });
@@ -11785,7 +11785,7 @@ fn cut_erases_the_parts_it_leaves_wholly_at_any_depth() {
     }
     let d = e.document();
     let inside = d.module(d.resolve(&EntityPath::root(m)).unwrap().component).unwrap();
-    assert_eq!(inside.occurrences().len(), 1, "the far board erased, {}", e.status());
+    assert_eq!(inside.children().len(), 1, "the far board erased, {}", e.status());
     let (_, lengths) = sliced_lengths(&e);
     assert!(near_all(&lengths, &[300.0]), "{lengths:?}");
 }
@@ -11875,7 +11875,7 @@ fn paneling_takes_its_thickness_before_a_part_is_taken() {
 fn paneling_refuses_a_face_without_a_name_of_its_own() {
     use crate::editor::NoticeKind;
     let (mut e, centre) = carcass_editor();
-    let occurrence = e.document().root_module().occurrences()[0].id;
+    let occurrence = e.document().root_module().children()[0].id;
     let primitive = Primitive::Box { origin: DVec3::new(250.0, -10.0, 280.0), size: DVec3::new(100.0, 420.0, 30.0) };
     let target = EntityPath::root(occurrence);
     e.apply(Operation::AddBody {
@@ -11917,7 +11917,7 @@ fn paneling_again_on_another_part_computes_its_panels() {
     draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
     draw_box(&mut e, DVec3::new(-900.0, -900.0, 0.0), DVec3::new(-300.0, -500.0, 0.0), "300");
     let mut e = iso_editor(e.document().clone());
-    let first = e.document().root_module().occurrences()[0].id;
+    let first = e.document().root_module().children()[0].id;
     e.select(vec![first]);
     let centre = |o: DVec3, n: DVec3| o + DVec3::new(300.0, 200.0, 150.0) + n * DVec3::new(300.0, 200.0, 150.0);
     e.set_tool(ToolKind::Paneling);
@@ -11973,7 +11973,7 @@ fn paneling_takes_parts_alone() {
         e.set_tool(ToolKind::Select);
         e.enter(m);
         e.set_tool(kind);
-        let inside = e.document().module(e.document().resolve(&EntityPath::root(m)).unwrap().component).unwrap().occurrences()[0].id;
+        let inside = e.document().module(e.document().resolve(&EntityPath::root(m)).unwrap().component).unwrap().children()[0].id;
         e.enter(inside);
         assert!(e.open_part().is_some());
         assert_eq!(e.tool_kind(), ToolKind::Select, "{kind:?}");
@@ -12037,8 +12037,8 @@ fn the_panels_of_a_panel_stretched_stay_hidden_behind_their_source_while_compute
     let d = e.document().clone();
     let made: Vec<Id> = d.generators().last().expect("panelled").outputs.iter().map(|o| o.part).collect();
     // The top panel, in the module the paneling made.
-    let module = d.root_module().occurrences()[0].clone();
-    let top = d.module(module.component).unwrap().occurrences().iter().find(|o| o.component == made[0]).unwrap().id;
+    let module = d.root_module().children()[0].clone();
+    let top = d.module(module.component).unwrap().children().iter().find(|o| o.component == made[0]).unwrap().id;
     let (mut e, k) = deferred_editor(d);
     // Its meshes, to pick on.
     k.run_all();
@@ -12098,8 +12098,8 @@ fn one_panel_stretched_alone_is_said_to_be_detached() {
     e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
     let d = e.document().clone();
     let made: Vec<Id> = d.generators().last().expect("panelled").outputs.iter().map(|o| o.part).collect();
-    let module = d.root_module().occurrences()[0].clone();
-    let top = d.module(module.component).unwrap().occurrences().iter().find(|o| o.component == made[0]).unwrap().id;
+    let module = d.root_module().children()[0].clone();
+    let top = d.module(module.component).unwrap().children().iter().find(|o| o.component == made[0]).unwrap().id;
     let (mut e, k) = deferred_editor(d);
     k.run_all();
     e.poll();
@@ -12416,7 +12416,7 @@ fn the_source_opened_from_a_panel_stands_where_it_is() {
 fn a_source_of_other_axes_opened_stands_where_it_is() {
     let (mut e, centre) = carcass_editor();
     let occurrence = e.selection()[0];
-    let part = e.document().module(e.document().root()).unwrap().occurrence(occurrence).unwrap().component;
+    let part = e.document().module(e.document().root()).unwrap().child(occurrence).unwrap().component;
     // Its axes a quarter turn about Z and one about X, nothing moving in the world.
     let axes = glam::DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2) * glam::DAffine3::from_rotation_x(std::f64::consts::FRAC_PI_2);
     e.apply(Operation::ChangeAxes { component: part, axes }).unwrap();

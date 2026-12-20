@@ -130,7 +130,7 @@ impl Document {
         if !keep.tools {
             for t in &used {
                 let ctx = self.context_of(&t.path.occurrences)?;
-                self.module_mut(ctx)?.occurrences_mut().retain(|o| o.id != t.path.entity);
+                self.module_mut(ctx)?.children_mut().retain(|o| o.id != t.path.entity);
             }
         }
         if keep.drop_unused {
@@ -176,7 +176,7 @@ impl Document {
             let o = self.resolve(&targets[k])?.clone();
             let id = self.fresh_id();
             let ctx = self.context_of(&targets[k].occurrences)?;
-            self.module_mut(ctx)?.occurrences_mut().push(ComponentOccurrence { id, component: copy, hidden: false, ..o });
+            self.module_mut(ctx)?.children_mut().push(ComponentOccurrence { id, component: copy, hidden: false, ..o });
             targets[k] = EntityPath::new(targets[k].occurrences.clone(), id);
         }
         Ok(())
@@ -244,7 +244,7 @@ impl Document {
             ))?;
         }
         let ctx = self.context_of(&path.occurrences)?;
-        if let Some(o) = self.module_mut(ctx)?.occurrence_mut(path.entity) {
+        if let Some(o) = self.module_mut(ctx)?.child_mut(path.entity) {
             o.component = part;
         }
         Ok(())

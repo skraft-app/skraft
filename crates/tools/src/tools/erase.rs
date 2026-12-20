@@ -88,7 +88,7 @@ impl EraseTool {
         let op = match hide {
             // The first taken sets the way: hidden, they are all shown again.
             true => {
-                let first_hidden = cx.doc.module(cx.context_def).is_ok_and(|a| a.occurrence(entities[0]).is_some_and(|o| o.hidden));
+                let first_hidden = cx.doc.module(cx.context_def).is_ok_and(|a| a.child(entities[0]).is_some_and(|o| o.hidden));
                 Operation::SetHidden { context: cx.context_def, entities, hidden: !first_hidden }
             }
             false => cx.erase(entities),
@@ -170,7 +170,7 @@ impl Tool for EraseTool {
         // Shift on a hidden one first: shown again, not gone.
         let erasing_shows = cx.shift_down
             && match (erasing.first(), erasing_paths.first()) {
-                (Some(id), _) => cx.doc.module(cx.context_def).is_ok_and(|a| a.occurrence(*id).is_some_and(|o| o.hidden)),
+                (Some(id), _) => cx.doc.module(cx.context_def).is_ok_and(|a| a.child(*id).is_some_and(|o| o.hidden)),
                 (None, Some(p)) => cx.doc.resolve(p).is_ok_and(|o| o.hidden),
                 (None, None) => false,
             };

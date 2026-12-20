@@ -34,7 +34,7 @@ impl Document {
             }
         };
         let id = placed.id;
-        self.module_mut(context)?.occurrences_mut().push(placed);
+        self.module_mut(context)?.children_mut().push(placed);
         Ok(Outcome { created: vec![id], warning: Warning::renamed(renamed), ..Outcome::default() })
     }
 
@@ -87,7 +87,7 @@ impl Document {
         self.recompute(part, None, solver)?;
         let id = self.fresh_id();
         let placed = ComponentOccurrence { name: occurrence_name, ..ComponentOccurrence::new(id, part, transform * fragment.world) };
-        self.module_mut(context)?.occurrences_mut().push(placed);
+        self.module_mut(context)?.children_mut().push(placed);
         Ok(Outcome { created: vec![id], warning: Warning::renamed(renamed), ..Outcome::default() })
     }
 

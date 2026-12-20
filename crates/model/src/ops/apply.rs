@@ -295,8 +295,8 @@ impl Document {
                 self.occurrences_of(*context, entities)?;
                 let entities = id_set(entities);
                 // The module copied only when something changes.
-                if self.module(*context)?.occurrences().iter().any(|o| entities.contains(&o.id) && o.hidden != *hidden) {
-                    for o in self.module_mut(*context)?.occurrences_mut() {
+                if self.module(*context)?.children().iter().any(|o| entities.contains(&o.id) && o.hidden != *hidden) {
+                    for o in self.module_mut(*context)?.children_mut() {
                         if entities.contains(&o.id) {
                             o.hidden = *hidden;
                         }
@@ -308,11 +308,11 @@ impl Document {
                 let holding: Vec<Id> = self
                     .components
                     .values()
-                    .filter(|c| c.as_module().is_some_and(|a| a.occurrences().iter().any(|o| o.hidden)))
+                    .filter(|c| c.as_module().is_some_and(|a| a.children().iter().any(|o| o.hidden)))
                     .map(|c| c.id)
                     .collect();
                 for id in holding {
-                    for o in self.module_mut(id)?.occurrences_mut() {
+                    for o in self.module_mut(id)?.children_mut() {
                         o.hidden = false;
                     }
                 }
@@ -350,7 +350,7 @@ impl Document {
                 }
                 let mut created: Vec<Id> = top.iter().map(|o| o.id).collect();
                 let placed = top.into_iter().map(|o| ComponentOccurrence { transform: *transform * o.transform, ..o });
-                self.module_mut(*context)?.occurrences_mut().extend(placed);
+                self.module_mut(*context)?.children_mut().extend(placed);
                 let guides: Vec<Guide> = sources.iter().map(|g| g.moved(self.fresh_id(), transform)).collect();
                 created.extend(guides.iter().map(|g| g.id));
                 self.component_mut(*context)?.guides.extend(guides);
@@ -400,7 +400,7 @@ impl Document {
                 let part = self.insert_component(&t!("default_name.part"), false, ComponentKind::Part(part));
                 let id = self.fresh_id();
                 let transform = *placement * DAffine3::from_translation(at);
-                self.module_mut(*context)?.occurrences_mut().push(ComponentOccurrence::new(id, part, transform));
+                self.module_mut(*context)?.children_mut().push(ComponentOccurrence::new(id, part, transform));
                 Ok(Outcome { created: vec![id], ..Outcome::default() })
             }
             Operation::DrawPrimitive { context, primitive, placement, material } => {
@@ -413,7 +413,7 @@ impl Document {
                 };
                 let outcome = self.apply_in_place(&add, solver)?;
                 if let Some(axes) = born.axes {
-                    let made = self.module(*context)?.occurrence(outcome.created[0]).map(|o| o.component);
+                    let made = self.module(*context)?.child(outcome.created[0]).map(|o| o.component);
                     self.change_axes(made.ok_or(Error::NotFound(outcome.created[0]))?, &axes, solver)?;
                 }
                 Ok(outcome)
@@ -428,7 +428,7 @@ impl Document {
                 let at = self.positions_of(*context, entities)?;
                 let a = self.module_mut(*context)?;
                 for i in at {
-                    let o = a.occurrence_at_mut(i);
+                    let o = a.child_at_mut(i);
                     o.transform = *transform * o.transform;
                 }
                 self.move_guides(*context, guides, transform)?;
@@ -477,7 +477,7 @@ impl Document {
                     let at = self.positions_of(*context, entities)?;
                     let a = self.module_mut(*context)?;
                     for i in at {
-                        let o = a.occurrence_at_mut(i);
+                        let o = a.child_at_mut(i);
                         o.transform = *moved * o.transform;
                     }
                     self.move_guides(*context, guides, moved)?;
@@ -488,13 +488,13 @@ impl Document {
                 let (guides, entities) = &self.split_guides(*context, entities)?;
                 self.occurrences_of(*context, entities)?;
                 let entities = id_set(entities);
-                self.module_mut(*context)?.occurrences_mut().retain(|o| !entities.contains(&o.id));
+                self.module_mut(*context)?.children_mut().retain(|o| !entities.contains(&o.id));
                 self.component_mut(*context)?.guides.retain(|g| !guides.contains(&g.id));
                 Ok(Outcome::default())
             }
             Operation::RenameComponentOccurrence { context, occurrence, name } => {
                 self.occurrences_of(*context, &[*occurrence])?;
-                if let Some(o) = self.module_mut(*context)?.occurrence_mut(*occurrence) {
+                if let Some(o) = self.module_mut(*context)?.child_mut(*occurrence) {
                     o.name = name.trim().to_owned();
                 }
                 Ok(Outcome::default())
@@ -531,7 +531,7 @@ impl Document {
             Operation::Group { context, entities, name } => self.group(*context, entities, name),
             Operation::Ungroup { context, occurrence } => {
                 let o = self.occurrences_of(*context, &[*occurrence])?.remove(0);
-                let contents = self.module(o.component).map_err(|_| Error::Invalid(Refusal::NotUngrouped))?.occurrences().to_vec();
+                let contents = self.module(o.component).map_err(|_| Error::Invalid(Refusal::NotUngrouped))?.children().to_vec();
                 let mut copies = Vec::with_capacity(contents.len());
                 let mut copied = Vec::with_capacity(contents.len());
                 for c in contents {
@@ -547,7 +547,7 @@ impl Document {
                 self.component_mut(*context)?.guides.extend(guides);
                 let ctx = self.module_mut(*context)?;
                 let at = ctx.position(*occurrence).ok_or(Error::NotFound(*occurrence))?;
-                ctx.occurrences_mut().splice(at..=at, copies);
+                ctx.children_mut().splice(at..=at, copies);
                 self.links_ungrouped(*context, *occurrence, o.component, &copied)?;
                 Ok(Outcome { created, ..Outcome::default() })
             }
@@ -588,7 +588,7 @@ impl Document {
                     return Ok(Outcome::default());
                 }
                 let copy = self.copy_component(o.component)?;
-                if let Some(o) = self.module_mut(*context)?.occurrence_mut(*occurrence) {
+                if let Some(o) = self.module_mut(*context)?.child_mut(*occurrence) {
                     o.component = copy;
                 }
                 // A part made: separated, still made, or detached (docs/model/generators.md).
@@ -608,7 +608,7 @@ impl Document {
                     return Err(Error::Cycle);
                 }
                 let id = self.fresh_id();
-                self.module_mut(*context)?.occurrences_mut().push(ComponentOccurrence::new(id, *component, *transform));
+                self.module_mut(*context)?.children_mut().push(ComponentOccurrence::new(id, *component, *transform));
                 Ok(Outcome { created: vec![id], ..Outcome::default() })
             }
             Operation::ReplaceOccurrences { context, entities, component } => {
@@ -623,8 +623,8 @@ impl Document {
                 }
                 let entities = id_set(entities);
                 // The module copied only when something changes.
-                if self.module(*context)?.occurrences().iter().any(|o| entities.contains(&o.id) && o.component != *component) {
-                    for o in self.module_mut(*context)?.occurrences_mut() {
+                if self.module(*context)?.children().iter().any(|o| entities.contains(&o.id) && o.component != *component) {
+                    for o in self.module_mut(*context)?.children_mut() {
                         if entities.contains(&o.id) {
                             o.component = *component;
                         }
@@ -640,11 +640,11 @@ impl Document {
                 let holding: Vec<Id> = self
                     .components
                     .values()
-                    .filter(|c| c.as_module().is_some_and(|a| a.occurrences().iter().any(|o| o.component == *component)))
+                    .filter(|c| c.as_module().is_some_and(|a| a.children().iter().any(|o| o.component == *component)))
                     .map(|c| c.id)
                     .collect();
                 for id in holding {
-                    self.module_mut(id)?.occurrences_mut().retain(|o| o.component != *component);
+                    self.module_mut(id)?.children_mut().retain(|o| o.component != *component);
                 }
                 self.components.remove(component);
                 Ok(Outcome::default())
@@ -887,7 +887,7 @@ impl Document {
                 let stretched = self.stretch_tree(&plan, *scope, &mut |doc, part, s| doc.stretch_part(part, s, solver))?;
                 self.stretch_made(&plan, *scope, solver)?;
                 if let (Some(cutters), [o]) = (cutters, &occurrences[..]) {
-                    let component = self.module(self.context_of(context)?)?.occurrence(*o).ok_or(Error::NotFound(*o))?.component;
+                    let component = self.module(self.context_of(context)?)?.child(*o).ok_or(Error::NotFound(*o))?.component;
                     let mut behavior = self.component(component)?.behavior.clone();
                     behavior.cutters = Some((**cutters).clone());
                     let behavior = behavior.normalized();

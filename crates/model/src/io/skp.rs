@@ -392,7 +392,7 @@ impl Document {
         // The root's own part, first when it has one, is not painted.
         let painted_top = top.iter().skip(top.len() - top_paints.len()).zip(&top_paints);
         painted.extend(painted_top.filter_map(|(o, m)| m.map(|m| ((root_id, o.id), m))));
-        *doc.module_mut(root_id)?.occurrences_mut() = top;
+        *doc.module_mut(root_id)?.children_mut() = top;
         // Instances' materials onto their parts (docs/io/skp-import.md): the copies it
         // makes are counted.
         let before: std::collections::HashSet<Id> = doc.components.keys().copied().collect();
@@ -406,7 +406,7 @@ impl Document {
         }
         // Parts nothing places any more (only under excluded modules) are dropped.
         let used: std::collections::HashSet<Id> =
-            doc.components.values().filter_map(|c| c.as_module()).flat_map(|a| a.occurrences().iter().map(|o| o.component)).collect();
+            doc.components.values().filter_map(|c| c.as_module()).flat_map(|a| a.children().iter().map(|o| o.component)).collect();
         let unused: Vec<Id> = doc.components.keys().copied().filter(|id| *id != root_id && !used.contains(id)).collect();
         for id in unused {
             if let Some(c) = doc.components.remove(&id) {
@@ -417,7 +417,7 @@ impl Document {
                 }
             }
         }
-        report.occurrences = doc.components.values().filter_map(|c| c.as_module()).map(|a| a.occurrences().len()).sum();
+        report.occurrences = doc.components.values().filter_map(|c| c.as_module()).map(|a| a.children().len()).sum();
         report.placed_parts = doc.placed_parts().len();
         report.assemble = t.elapsed();
         doc.settle_names(None);

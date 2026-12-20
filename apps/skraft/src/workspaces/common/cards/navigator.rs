@@ -276,7 +276,7 @@ fn rows(
     if state.births.next_id != doc.next_id() {
         state.births.update(doc.next_id());
     }
-    if doc.root_module().occurrences().is_empty() {
+    if doc.root_module().children().is_empty() {
         area.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             let top = ui.cursor().top();
@@ -702,7 +702,7 @@ fn occurrence_row(
         true => doc
             .context_of(&path.occurrences)
             .and_then(|c| doc.module(c))
-            .map(|a| a.occurrences().iter().map(|x| x.id).filter(|id| selection.contains(id)).collect())
+            .map(|a| a.children().iter().map(|x| x.id).filter(|id| selection.contains(id)).collect())
             .unwrap_or_default(),
         false => vec![o.id],
     };
@@ -1003,7 +1003,7 @@ fn occurrences_ordered<'d>(doc: &Document, a: &'d skraft_model::Module, by_name:
         let own = (!o.name.is_empty()).then_some(o.name.as_str());
         NameKey::new(own.or_else(|| doc.component(o.component).ok().map(|c| c.name.as_str())).unwrap_or_default())
     };
-    ordered(a.occurrences(), by_name, |o| doc.module(o.component).is_ok(), name)
+    ordered(a.children(), by_name, |o| doc.module(o.component).is_ok(), name)
 }
 
 /// The bodies `bodies` of `p` as the navigator lists them: the compositions (and the nodes) first, each
@@ -1142,7 +1142,7 @@ impl<'d> Filtered<'_, 'd> {
         let h = match self.doc.component(c).map(|c| &c.kind) {
             Ok(ComponentKind::Part(p)) => self.holds_body(p, &p.children, 0),
             Ok(ComponentKind::Module(a)) if depth <= skraft_model::MAX_DEPTH => {
-                a.occurrences().iter().any(|o| self.occurrence(o) || self.holds(o.component, depth + 1))
+                a.children().iter().any(|o| self.occurrence(o) || self.holds(o.component, depth + 1))
             }
             _ => false,
         };
@@ -1233,7 +1233,7 @@ fn in_error(doc: &Document, id: Id, memo: &mut FastMap<Id, bool>, depth: usize) 
         Ok(p) => p.pieces() != 1 || holds_failure(p, &p.children, 0),
         Err(_) => {
             depth <= skraft_model::MAX_DEPTH
-                && doc.module(id).is_ok_and(|a| a.occurrences().iter().any(|o| in_error(doc, o.component, memo, depth + 1)))
+                && doc.module(id).is_ok_and(|a| a.children().iter().any(|o| in_error(doc, o.component, memo, depth + 1)))
         }
     };
     memo.insert(id, e);
@@ -1418,7 +1418,7 @@ impl PartsDrag {
         let component = doc.resolve(part).ok()?.component;
         let context = doc.context_of(&self.from).ok()?;
         let placed =
-            doc.module(context).ok()?.occurrences().iter().filter(|o| self.occurrences.contains(&o.id)).any(|o| o.component == component);
+            doc.module(context).ok()?.children().iter().filter(|o| self.occurrences.contains(&o.id)).any(|o| o.component == component);
         (!inside && !itself && !placed).then(|| Operation::MoveParts {
             from: self.from.clone(),
             occurrences: self.occurrences.clone(),
@@ -1436,7 +1436,7 @@ impl PartsDrag {
         let holds = doc
             .module(from)
             .ok()?
-            .occurrences()
+            .children()
             .iter()
             .filter(|o| self.occurrences.contains(&o.id))
             .any(|o| doc.contains_component(o.component, into));

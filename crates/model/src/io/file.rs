@@ -621,7 +621,7 @@ impl Document {
     /// [`Self::check`]'s module `a` of component `id`, its ids apart from those in `here`: its
     /// occurrences (of known components, no cycle) and its links.
     fn check_module(&self, id: Id, a: &Module, here: &mut HashSet<Id>) -> Result<()> {
-        for o in a.occurrences() {
+        for o in a.children() {
             if o.id.0 >= self.next_id {
                 return Err(Error::File(FileError::BadOccurrenceId(o.id)));
             }
