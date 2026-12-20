@@ -27,6 +27,9 @@ mod stretch;
 mod twins;
 mod weld;
 
+#[cfg(any(test, feature = "engine"))]
+#[doc(hidden)]
+pub mod testing;
 #[cfg(test)]
 mod tests;
 

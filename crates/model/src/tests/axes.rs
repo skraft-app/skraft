@@ -419,3 +419,15 @@ fn the_axes_point_towards_the_material_the_thickness_first() {
     let points = [DVec3::splat(-1.0), DVec3::splat(1.0)];
     assert_eq!(kernel::orient::signed_axes(&points, DVec3::X, DVec3::Z), DMat3::IDENTITY);
 }
+
+/// The turn about an axis of a rotation (docs/model/generators.md#recomputing): none for a tilt
+/// of that axis alone, the turn itself for one about it, the turn left of a tilt and a turn.
+#[test]
+fn a_rotation_s_turn_about_an_axis_leaves_out_its_tilt() {
+    use crate::axes::turn_about;
+    let tilt = DMat3::from_rotation_x(0.3);
+    let turn = DMat3::from_rotation_z(1.1);
+    assert!(turn_about(&tilt, DVec3::Z).abs_diff_eq(DMat3::IDENTITY, 1e-12));
+    assert!(turn_about(&turn, DVec3::Z).abs_diff_eq(turn, 1e-12));
+    assert!(turn_about(&(tilt * turn), DVec3::Z).abs_diff_eq(turn, 1e-12));
+}

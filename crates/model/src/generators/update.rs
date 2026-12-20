@@ -2,6 +2,7 @@
 //! keys computed, then settled alike — a part of its own, shared, split, chained.
 
 use super::*;
+use crate::axes::turn_about;
 
 impl Document {
     /// The parts generators made after an operation (`before` the document it was applied
@@ -335,17 +336,20 @@ impl Document {
         Ok(split)
     }
 
-    /// The part of the output `o`, its own and its key first, its axes turning with its key's
-    /// frame (`to`; red along its face's longest edge, docs/tools/paneling.md) from where they lay
-    /// (`from`): what it holds besides its generated body turned into the new axes by that turn,
-    /// about the part's origin (`turn_content`), so that it keeps its orientation in the world
-    /// once its occurrences are moved by its key ([`Document::settle_key`]) and follows the panel
-    /// there as before. Its generated body stays where the part holds it, its new solid in the new
-    /// frame; the part's shape is computed again after.
+    /// The part of the output `o`, its own and its key first, its axes turning in its panel's
+    /// plane with its key's frame (`to`; red along its face's longest edge, docs/tools/paneling.md)
+    /// from where they lay (`from`): what it holds besides its generated body turned into the new
+    /// axes by that turn, about the part's origin (`turn_content`), so that it keeps its
+    /// orientation on the panel once its occurrences are moved by its key
+    /// ([`Document::settle_key`]). Only the turn about the frame's blue axis: the face tilting
+    /// (a taper's slope changed) carries the part's bodies with it. Its generated body stays where
+    /// the part holds it, its new solid in the new frame; the part's shape is computed again after.
     fn turn_made(&mut self, o: &GeneratorOutput, from: &DAffine3, to: &DAffine3) -> Result<()> {
         let Some(i) = self.part(o.part)?.children.iter().position(|b| b.body == o.body) else { return Ok(()) };
         let kept = self.part(o.part)?.children[i].placement;
-        let turn = from.matrix3.inverse() * (*to * kept.inverse()).matrix3;
+        // The frame's change in its own axes, its tilt left out, brought into the part's.
+        let change = turn_about(&((*from * kept).matrix3.inverse() * to.matrix3), DVec3::Z);
+        let turn = kept.matrix3 * change * kept.matrix3.inverse();
         if turn.abs_diff_eq(glam::DMat3::IDENTITY, 1e-9) || turn.determinant() <= 0.0 {
             return Ok(());
         }
