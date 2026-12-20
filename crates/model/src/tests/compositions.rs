@@ -73,7 +73,7 @@ fn bodies_are_edited_inside_a_composition_for_every_copy() {
     assert_eq!(back.part(part).unwrap(), h.document().part(part).unwrap());
     // A file of revision 2 named a composition `group` (docs/io/file-format.md#revisions).
     let mut file: serde_json::Value = serde_json::from_str(&h.document().to_json().unwrap()).unwrap();
-    with_body_definitions(&mut file);
+    as_revision_8(&mut file);
     let older = file.to_string().replace(r#""composition":{"#, r#""group":{"#);
     assert_ne!(older, file.to_string(), "the file holds a composition");
     file = serde_json::from_str(&older).unwrap();
@@ -346,7 +346,7 @@ fn bodies_take_names_of_their_own_as_occurrences_do() {
     // A single body pasted out as a part: its name the occurrence's.
     let fragment = Arc::new(h.document().bodies_fragment(&target, &[hole]).unwrap());
     let out = h.apply(Operation::PasteAsPart { context: root, fragment, transform: DAffine3::IDENTITY }).unwrap();
-    let o = h.document().root_module().occurrence(out.created[0]).unwrap();
+    let o = h.document().root_module().child(out.created[0]).unwrap();
     assert_eq!(o.name, "Haut");
     let (_, p, _) = h.document().resolve_part(&EntityPath::root(o.id)).unwrap();
     assert_eq!(p.children[0].name, "");

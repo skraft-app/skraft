@@ -73,7 +73,7 @@ fn panels(h: &History, occurrence: Id) -> Vec<(Id, (DVec3, DVec3))> {
     let module = d.resolve(&EntityPath::root(occurrence)).unwrap();
     d.module(module.component)
         .unwrap()
-        .occurrences()
+        .children()
         .iter()
         .map(|o| (o.component, placed_box(d.part(o.component).unwrap().shape(), &(module.transform * o.transform))))
         .collect()
@@ -216,7 +216,7 @@ fn panels_previewed_and_forgotten_between_the_passes_are_still_taken() {
 fn into_source(h: &History, occurrence: Id) -> EntityPath {
     let d = h.document();
     let module = d.resolve(&EntityPath::root(occurrence)).unwrap().component;
-    let first = &d.module(module).unwrap().occurrences()[0];
+    let first = &d.module(module).unwrap().children()[0];
     let p = d.part(first.component).unwrap();
     EntityPath::new(vec![occurrence], first.id).in_composition(vec![p.children[0].id])
 }
@@ -399,7 +399,7 @@ fn a_paneling_is_read_back_as_saved() {
     let d = Document::from_file(&h.document().to_file().unwrap()).unwrap();
     assert_eq!(d.generators(), h.document().generators());
     let module = |d: &Document| d.resolve(&EntityPath::root(o)).unwrap().component;
-    assert_eq!(d.module(module(&d)).unwrap().occurrences(), h.document().module(module(h.document())).unwrap().occurrences());
+    assert_eq!(d.module(module(&d)).unwrap().children(), h.document().module(module(h.document())).unwrap().children());
 }
 
 /// What a stretch's preview draws of a carcass panelled: its source once, where it lies, the
@@ -466,8 +466,8 @@ fn a_panel_panelled_again_makes_panels_that_follow() {
         placed_box(d.part(x.component).unwrap().shape(), &(d.transform_of(&path.occurrences).unwrap() * x.transform))
     };
     let m = d.resolve(&EntityPath::root(o)).unwrap().component;
-    let holder = d.module(m).unwrap().occurrences().iter().find(|x| d.module(x.component).is_ok()).unwrap().clone();
-    for x in d.module(holder.component).unwrap().occurrences() {
+    let holder = d.module(m).unwrap().children().iter().find(|x| d.module(x.component).is_ok()).unwrap().clone();
+    for x in d.module(holder.component).unwrap().children() {
         let (lo, hi) = within(EntityPath::new(vec![o, holder.id], x.id));
         assert!(lo.x > -1e-6 && hi.x < 36.0 + 1e-6, "a panel of the side off it: {lo} {hi}");
     }
@@ -479,7 +479,7 @@ fn a_panel_panelled_again_makes_panels_that_follow() {
         let x = d.resolve(&path).unwrap();
         placed_box(d.part(x.component).unwrap().shape(), &(d.transform_of(&path.occurrences).unwrap() * x.transform))
     };
-    for x in d.module(holder.component).unwrap().occurrences() {
+    for x in d.module(holder.component).unwrap().children() {
         let (lo, hi) = within(EntityPath::new(vec![o, holder.id], x.id));
         assert!(lo.x > -36.0 - 1e-6 && hi.x < 1e-6, "a panel of the side off it: {lo} {hi}");
     }
@@ -502,7 +502,7 @@ fn a_panel_panelled_again_makes_panels_that_follow() {
         placed_box(d.part(x.component).unwrap().shape(), &(d.transform_of(&path.occurrences).unwrap() * x.transform))
     };
     let boxes: Vec<(DVec3, DVec3)> =
-        d.module(holder.component).unwrap().occurrences().iter().map(|x| within(EntityPath::new(vec![o, holder.id], x.id))).collect();
+        d.module(holder.component).unwrap().children().iter().map(|x| within(EntityPath::new(vec![o, holder.id], x.id))).collect();
     let low = boxes.iter().map(|b| b.0.z).fold(f64::MAX, f64::min);
     let high = boxes.iter().map(|b| b.1.z).fold(f64::MIN, f64::max);
     assert!(low.abs() < 1e-6 && (high - 400.0).abs() < 1e-6, "the side's panels off it: {boxes:?}");
@@ -526,7 +526,7 @@ fn panelled_again(h: &mut History) -> (Id, Paneling, Paneling) {
     panel(h, o, first.clone()).unwrap();
     let d = h.document();
     let module = d.resolve(&EntityPath::root(o)).unwrap().component;
-    let side = d.module(module).unwrap().occurrences()[0].clone();
+    let side = d.module(module).unwrap().children()[0].clone();
     // Two opposite edges of the side panel (its normals ±Y in its own axes).
     let side_faces = faces(h, side.component);
     let again = Paneling {
@@ -553,10 +553,10 @@ fn panelled_again(h: &mut History) -> (Id, Paneling, Paneling) {
 fn side_panels(h: &History, o: Id) -> Vec<(DVec3, DVec3)> {
     let d = h.document();
     let m = d.resolve(&EntityPath::root(o)).unwrap().component;
-    let holder = d.module(m).unwrap().occurrences().iter().find(|x| d.module(x.component).is_ok()).unwrap().clone();
+    let holder = d.module(m).unwrap().children().iter().find(|x| d.module(x.component).is_ok()).unwrap().clone();
     d.module(holder.component)
         .unwrap()
-        .occurrences()
+        .children()
         .iter()
         .map(|x| {
             let path = EntityPath::new(vec![o, holder.id], x.id);
@@ -633,11 +633,11 @@ fn two_sides(h: &mut History, extra: &[DVec3]) -> (Id, Id, Paneling) {
 fn a_shared_panel_made_unique_keeps_its_generator() {
     let mut h = History::new(Document::new());
     let (_, module, p) = two_sides(&mut h, &[]);
-    let occurrences = h.document().module(module).unwrap().occurrences().to_vec();
+    let occurrences = h.document().module(module).unwrap().children().to_vec();
     assert_eq!(occurrences[0].component, occurrences[1].component, "one part, shared");
     h.apply(Operation::MakeUnique { context: module, occurrence: occurrences[1].id }).unwrap();
     let d = h.document();
-    let copy = d.module(module).unwrap().occurrence(occurrences[1].id).unwrap().clone();
+    let copy = d.module(module).unwrap().child(occurrences[1].id).unwrap().clone();
     assert_ne!(copy.component, occurrences[0].component);
     assert_eq!(copy.key, None);
     let g = d.generators()[0].clone();
@@ -661,7 +661,7 @@ fn a_shared_panel_made_unique_keeps_its_generator() {
 fn a_shared_panel_panelled_again_splits_when_no_longer_equal() {
     let mut h = History::new(Document::new());
     let (o, module, p) = two_sides(&mut h, &[]);
-    let side = h.document().module(module).unwrap().occurrences()[0].clone();
+    let side = h.document().module(module).unwrap().children()[0].clone();
     let side_faces = faces(&h, side.component);
     let edges = Paneling {
         faces: vec![face(&side_faces, DVec3::Y), face(&side_faces, DVec3::NEG_Y)],
@@ -685,7 +685,7 @@ fn a_shared_panel_panelled_again_splits_when_no_longer_equal() {
     h.apply(Operation::SetGenerator { generator: g1, kind: GeneratorKind::Paneling(Paneling { thickness: 36.0, ..p.clone() }) }).unwrap();
     let d = h.document();
     assert_eq!(d.generators().len(), 2, "still one second paneling");
-    let held: std::collections::BTreeSet<Id> = d.module(module).unwrap().occurrences().iter().map(|x| x.component).collect();
+    let held: std::collections::BTreeSet<Id> = d.module(module).unwrap().children().iter().map(|x| x.component).collect();
     assert_eq!(held.len(), 1, "one module for both sides: {held:?}");
     // The top between the sides, after the left one: the right one shortened by it.
     let g1 = h.document().generators()[0].clone();
@@ -707,8 +707,8 @@ fn a_shared_panel_panelled_again_splits_when_no_longer_equal() {
     let d = h.document();
     assert_eq!(d.generators().len(), 3, "the second paneling copied for the side that changed");
     // Each side's edge panels, up to its top: the left's 300, the right's under the top, 264.
-    let holders: Vec<Occurrence> =
-        d.module(module).unwrap().occurrences().iter().filter(|x| d.module(x.component).is_ok()).cloned().collect();
+    let holders: Vec<ComponentOccurrence> =
+        d.module(module).unwrap().children().iter().filter(|x| d.module(x.component).is_ok()).cloned().collect();
     assert_eq!(holders.len(), 2);
     assert_ne!(holders[0].component, holders[1].component, "a module of its own for each side");
     let heights: Vec<f64> = holders
@@ -717,7 +717,7 @@ fn a_shared_panel_panelled_again_splits_when_no_longer_equal() {
             let t = d.transform_of(&[o, x.id]).unwrap();
             d.module(x.component)
                 .unwrap()
-                .occurrences()
+                .children()
                 .iter()
                 .map(|y| {
                     let (lo, hi) = placed_box(d.part(y.component).unwrap().shape(), &(t * y.transform));
@@ -740,7 +740,7 @@ fn a_shared_panel_sliced_alone_keeps_its_source_made() {
     for dropped in [vec![], vec![1]] {
         let mut h = History::new(Document::new());
         let (o, module, p) = two_sides(&mut h, &[]);
-        let sides = h.document().module(module).unwrap().occurrences().to_vec();
+        let sides = h.document().module(module).unwrap().children().to_vec();
         let shared = sides[0].component;
         let slice = Slice {
             frame: frame_across(DVec3::ZERO, DVec3::Z),
@@ -758,7 +758,7 @@ fn a_shared_panel_sliced_alone_keeps_its_source_made() {
         let d = h.document();
         let panels = d.generators()[0].clone();
         let sliced = d.generators()[1].clone();
-        assert_eq!(d.module(module).unwrap().occurrence(sides[0].id).unwrap().component, shared, "the other side left");
+        assert_eq!(d.module(module).unwrap().child(sides[0].id).unwrap().component, shared, "the other side left");
         assert_eq!(panels.outputs.iter().map(|x| x.part).collect::<Vec<_>>(), [shared, sliced.id], "{dropped:?}: the key taken along");
         assert!(sliced.source.bodies.iter().any(|x| x.is_generated()), "{dropped:?}: the source still made");
         // Thicker: the side left and the slices follow.
@@ -784,7 +784,7 @@ fn a_shared_panel_sliced_alone_keeps_its_source_made() {
 fn a_shared_panel_changed_alone_keeps_its_generator() {
     let mut h = History::new(Document::new());
     let (o, module, p) = two_sides(&mut h, &[]);
-    let sides = h.document().module(module).unwrap().occurrences().to_vec();
+    let sides = h.document().module(module).unwrap().children().to_vec();
     let shared = sides[0].component;
     let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::splat(5.0) };
     h.apply(Operation::AddBody {
@@ -796,7 +796,7 @@ fn a_shared_panel_changed_alone_keeps_its_generator() {
     })
     .unwrap();
     let d = h.document();
-    let copy = d.module(module).unwrap().occurrence(sides[1].id).unwrap().component;
+    let copy = d.module(module).unwrap().child(sides[1].id).unwrap().component;
     assert_ne!(copy, shared, "a copy of its own");
     let g = d.generators()[0].clone();
     assert_eq!(g.outputs.iter().map(|x| x.part).collect::<Vec<_>>(), [shared, copy], "the key taken along");
@@ -906,8 +906,8 @@ fn a_panel_whose_axes_turn_keeps_its_bodies_turned_alike() {
     let (o, first, _) = panelled_again(&mut h);
     let d = h.document();
     let m = d.resolve(&EntityPath::root(o)).unwrap().component;
-    let holder = d.module(m).unwrap().occurrences().iter().find(|x| d.module(x.component).is_ok()).unwrap().clone();
-    let path = EntityPath::new(vec![o, holder.id], d.module(holder.component).unwrap().occurrences()[0].id);
+    let holder = d.module(m).unwrap().children().iter().find(|x| d.module(x.component).is_ok()).unwrap().clone();
+    let path = EntityPath::new(vec![o, holder.id], d.module(holder.component).unwrap().children()[0].id);
     let body = block(&mut h, &path);
     let (lo, hi) = body_box(&h, &path, body);
     let g1 =
@@ -933,7 +933,7 @@ fn a_carcass_stretched_past_its_width_keeps_its_panels_bodies_turned_alike() {
     let d = h.document();
     let m = d.resolve(&EntityPath::root(o)).unwrap().component;
     let back = at(&panels(&h, o), [18.0, 382.0, 18.0], [582.0, 400.0, 282.0]);
-    let path = EntityPath::new(vec![o], d.module(m).unwrap().occurrences().iter().find(|x| x.component == back).unwrap().id);
+    let path = EntityPath::new(vec![o], d.module(m).unwrap().children().iter().find(|x| x.component == back).unwrap().id);
     let body = block(&mut h, &path);
     let (lo, hi) = body_box(&h, &path, body);
     h.apply(Operation::Stretch {
@@ -964,7 +964,7 @@ fn a_panel_gone_empty_keeps_its_axes() {
     let transforms = |h: &History| {
         let d = h.document();
         let m = d.resolve(&EntityPath::root(o)).unwrap().component;
-        d.module(m).unwrap().occurrences().iter().map(|x| (x.id, x.transform)).collect::<Vec<_>>()
+        d.module(m).unwrap().children().iter().map(|x| (x.id, x.transform)).collect::<Vec<_>>()
     };
     let back = at(&panels(&h, o), [18.0, 382.0, 18.0], [582.0, 400.0, 282.0]);
     let was = transforms(&h);
@@ -973,7 +973,7 @@ fn a_panel_gone_empty_keeps_its_axes() {
     assert!(h.document().part(back).unwrap().shape().is_empty(), "the back panel empty");
     let d = h.document();
     let m = d.resolve(&EntityPath::root(o)).unwrap().component;
-    let occurrence = d.module(m).unwrap().occurrences().iter().find(|x| x.component == back).unwrap().clone();
+    let occurrence = d.module(m).unwrap().children().iter().find(|x| x.component == back).unwrap().clone();
     let kept = was.iter().find(|(id, _)| *id == occurrence.id).unwrap().1;
     assert!(occurrence.transform.abs_diff_eq(kept, 1e-9), "{:?}", occurrence.transform);
     h.apply(Operation::SetGenerator { generator: g, kind: GeneratorKind::Paneling(p) }).unwrap();
@@ -1006,7 +1006,7 @@ fn a_source_changed_through_panelings_made_in_place_stays_where_it_is() {
             let inner = d
                 .module(module)
                 .unwrap()
-                .occurrences()
+                .children()
                 .iter()
                 .find(|x| d.part(x.component).unwrap().shape().volume().unwrap() > 1e6)
                 .unwrap()
@@ -1050,7 +1050,7 @@ fn a_source_changed_through_panelings_made_in_place_stays_where_it_is() {
             d.components
                 .values()
                 .filter_map(|c| c.as_module())
-                .flat_map(|m| m.occurrences().iter().filter(|o| o.component != part).map(|o| o.transform).collect::<Vec<_>>())
+                .flat_map(|m| m.children().iter().filter(|o| o.component != part).map(|o| o.transform).collect::<Vec<_>>())
                 .collect()
         };
         assert!(near(source(&h), [0.0, 0.0, 0.0], [600.0, 400.0, 300.0]), "{:?}", source(&h));
@@ -1079,7 +1079,7 @@ fn placed(h: &History, o: Id, part: Id) -> Vec<(Id, DAffine3)> {
     let d = h.document();
     let module = d.resolve(&EntityPath::root(o)).unwrap();
     let m = d.module(module.component).unwrap();
-    m.occurrences().iter().filter(|x| x.component == part).map(|x| (x.id, module.transform * x.transform)).collect()
+    m.children().iter().filter(|x| x.component == part).map(|x| (x.id, module.transform * x.transform)).collect()
 }
 
 /// The box, in the world, of the source of the generator that made `part`, placed through its
@@ -1088,7 +1088,7 @@ fn placed(h: &History, o: Id, part: Id) -> Vec<(Id, DAffine3)> {
 fn source_through(h: &History, o: Id, part: Id, occurrence: Id) -> (DVec3, DVec3) {
     let d = h.document();
     let module = d.resolve(&EntityPath::root(o)).unwrap();
-    let x = d.module(module.component).unwrap().occurrence(occurrence).unwrap();
+    let x = d.module(module.component).unwrap().child(occurrence).unwrap();
     let g = d.generator_of(part).unwrap().0;
     placed_box(g.source.shape(), &(module.transform * x.transform * d.source_in_part(x)))
 }
@@ -1099,7 +1099,7 @@ fn source_through(h: &History, o: Id, part: Id, occurrence: Id) -> (DVec3, DVec3
 fn source_entered(h: &History, o: Id, part: Id, occurrence: Id) -> (DVec3, DVec3) {
     let d = h.document();
     let module = d.resolve(&EntityPath::root(o)).unwrap();
-    let x = d.module(module.component).unwrap().occurrence(occurrence).unwrap();
+    let x = d.module(module.component).unwrap().child(occurrence).unwrap();
     let (g, out) = d.generator_of(part).unwrap();
     let body = d.part(part).unwrap().children.iter().find(|b| b.body == out.body).unwrap().id;
     let path = EntityPath::new(vec![o], occurrence).in_composition(vec![body]);
@@ -1211,7 +1211,7 @@ fn side_and_top(h: &mut History) -> (Id, Id, Id) {
     let module = h.document().resolve(&EntityPath::root(o)).unwrap().component;
     let side = panels(h, o)
         .iter()
-        .zip(h.document().module(module).unwrap().occurrences())
+        .zip(h.document().module(module).unwrap().children())
         .find(|((_, b), _)| b.0.x > 300.0)
         .map(|(_, x)| x.id)
         .unwrap();
@@ -1255,7 +1255,7 @@ fn one_panel_stretched_alone_is_detached_and_stretched() {
         assert!(near(after[k].1, lo.to_array(), (hi + axis * 100.0).to_array()), "{axis} {scope:?}: {:?}", after[k].1);
         assert!(near(after[1 - k].1, before[1 - k].1.0.to_array(), before[1 - k].1.1.to_array()), "{axis} {scope:?}: the top moved");
         // The side no longer made, the top still: one generator, nothing it makes left unplaced.
-        let placed = d.module(module).unwrap().occurrence(side).unwrap().clone();
+        let placed = d.module(module).unwrap().child(side).unwrap().clone();
         assert!(d.generator_of(placed.component).is_none() && placed.key.is_none(), "{axis} {scope:?}: the side detached");
         assert!(d.part(placed.component).unwrap().bodies.iter().all(|x| !x.is_generated()));
         assert_eq!(d.generators().len(), 1, "{axis} {scope:?}");
@@ -1270,8 +1270,8 @@ fn one_of_two_equal_panels_stretched_alone() {
     for scope in [Scope::This, Scope::All] {
         let mut h = History::new(Document::new());
         let (o, module, _) = two_sides(&mut h, &[DVec3::Z]);
-        let occs = h.document().module(module).unwrap().occurrences().to_vec();
-        let shares = |x: &Occurrence| occs.iter().filter(|y| y.component == x.component).count() == 2;
+        let occs = h.document().module(module).unwrap().children().to_vec();
+        let shares = |x: &ComponentOccurrence| occs.iter().filter(|y| y.component == x.component).count() == 2;
         let (first, other) = {
             let sides: Vec<Id> = occs.iter().filter(|x| shares(x)).map(|x| x.id).collect();
             (sides[0], sides[1])
@@ -1288,7 +1288,7 @@ fn one_of_two_equal_panels_stretched_alone() {
         })
         .unwrap();
         let d = h.document();
-        let made = |id: Id| d.generator_of(d.module(module).unwrap().occurrence(id).unwrap().component).is_some();
+        let made = |id: Id| d.generator_of(d.module(module).unwrap().child(id).unwrap().component).is_some();
         assert!(!made(first), "{scope:?}: the side stretched detached");
         assert_eq!(made(other), scope == Scope::This, "{scope:?}: the other side");
         no_orphan(&h);
@@ -1313,7 +1313,7 @@ fn a_panel_detached_is_not_made_again() {
         cutters: None,
     })
     .unwrap();
-    let count = |h: &History| h.document().module(module).unwrap().occurrences().len();
+    let count = |h: &History| h.document().module(module).unwrap().children().len();
     let detached = |h: &History| h.document().generator(g.id).unwrap().detached.len();
     assert_eq!((count(&h), detached(&h)), (2, 1));
     // Validated again, unchanged: nothing made over it.
@@ -1355,7 +1355,7 @@ fn a_stretch_of_a_source_says_its_detached_parts_stay() {
     };
     assert_eq!(h.document().stretch_warnings(&op(o)).left_behind, 0);
     // The side detached: the carcass stretched leaves it as it is.
-    let part = h.document().module(module).unwrap().occurrence(side).unwrap().component;
+    let part = h.document().module(module).unwrap().child(side).unwrap().component;
     h.apply(Operation::Detach { parts: vec![part] }).unwrap();
     assert_eq!(h.document().stretch_warnings(&op(o)).left_behind, 1);
 }

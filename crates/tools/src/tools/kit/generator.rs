@@ -38,7 +38,7 @@ pub fn generator_tool(kind: &GeneratorKind) -> ToolKind {
 fn show_generator_source(cx: &Cx<'_>, e: &GeneratorEdit, p: &mut Preview) {
     p.shows = vec![e.source.clone()];
     let Ok(m) = cx.doc.context_of(&e.source.occurrences).and_then(|c| cx.doc.module(c)) else { return };
-    for o in m.occurrences() {
+    for o in m.children() {
         if cx.doc.source_for(o, e.generator).is_none() {
             continue;
         }
@@ -176,7 +176,7 @@ pub(in crate::tools) fn picked_paths(picker: &Picker, cx: &Cx<'_>) -> Vec<Entity
         && cx.generator_edit.is_none()
     {
         for id in picker.selection(cx) {
-            let Some(o) = m.occurrence(id) else { continue };
+            let Some(o) = m.child(id) else { continue };
             if cx.doc.part(o.component).is_ok() {
                 paths.push(EntityPath::new(cx.context.to_vec(), id));
             } else {

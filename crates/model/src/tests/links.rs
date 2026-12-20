@@ -246,7 +246,7 @@ fn a_linked_body_leads_to_its_source() {
     let (rail, leg) = rail_and_leg(&mut h);
     let root = h.document().root();
     let cabinet = h.apply(Operation::Group { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
-    let module = h.document().root_module().occurrence(cabinet).unwrap().component;
+    let module = h.document().root_module().child(cabinet).unwrap().component;
     h.apply(Operation::Imprint { context: module, pairs: vec![pair(rail, leg)], around: 0.0, deep: 0.0 }).unwrap();
     let body = h.document().module(module).unwrap().links()[0].body;
     assert_eq!(h.document().link_source_path(&[cabinet, leg], body), Some(EntityPath::new(vec![cabinet], rail)));
@@ -258,7 +258,7 @@ fn a_copied_module_keeps_its_links() {
     let (rail, leg) = rail_and_leg(&mut h);
     let root = h.document().root();
     let cabinet = h.apply(Operation::Group { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
-    let module = h.document().root_module().occurrence(cabinet).unwrap().component;
+    let module = h.document().root_module().child(cabinet).unwrap().component;
     h.apply(Operation::Imprint { context: module, pairs: vec![pair(rail, leg)], around: 0.0, deep: 0.0 }).unwrap();
 
     // Placed again: the same definition, its links with it.
@@ -634,7 +634,7 @@ fn gathering_the_two_ends_lowers_the_link_and_a_copy_follows() {
     link(&mut h, rail, leg);
     let root = h.document().root();
     let cabinet = h.apply(Operation::Group { context: root, entities: vec![rail, leg], name: None }).unwrap().created[0];
-    let module = h.document().root_module().occurrence(cabinet).unwrap().component;
+    let module = h.document().root_module().child(cabinet).unwrap().component;
     assert!(h.document().root_module().links().is_empty());
     let a = h.document().module(module).unwrap();
     assert_eq!((a.links().len(), a.links()[0].source.clone(), a.links()[0].receiver.clone()), (1, vec![rail], vec![leg]));
@@ -707,7 +707,7 @@ fn an_occurrence_moved_between_modules_keeps_its_links() {
     // The other end too: the link goes down with them.
     h.apply(Operation::MoveOccurrences { from: vec![], occurrences: vec![leg], to: vec![group], copy: false }).unwrap();
     assert!(root_links(&h).is_empty());
-    let module = h.document().root_module().occurrence(group).unwrap().component;
+    let module = h.document().root_module().child(group).unwrap().component;
     let a = h.document().module(module).unwrap();
     assert_eq!((a.links()[0].source.clone(), a.links()[0].receiver.clone()), (vec![rail], vec![leg]));
     assert_eq!(h.document().link_state(module, &a.links()[0]), LinkState::Seated);
@@ -773,7 +773,7 @@ fn the_status_tells_the_sources_off_up_the_tree() {
     let group = h.apply(Operation::Group { context: root, entities: vec![leg], name: None }).unwrap().created[0];
     let outer = h.apply(Operation::Group { context: root, entities: vec![group], name: None }).unwrap().created[0];
     let outer_part = part_of(&h, outer);
-    let inner = h.document().module(outer_part).unwrap().occurrence(group).unwrap().component;
+    let inner = h.document().module(outer_part).unwrap().child(group).unwrap().component;
 
     // The leg moved in its module: the rail, at the root, is off.
     h.apply(Operation::Transform { context: inner, entities: vec![leg], transform: moved(DVec3::Z) }).unwrap();

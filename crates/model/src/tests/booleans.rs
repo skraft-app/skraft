@@ -43,7 +43,7 @@ fn a_difference_machines_the_part_for_all_its_occurrences() {
     // Both occurrences show the hole; the drill left the model (its module emptied: the
     // editor takes it away), its part unused.
     assert_eq!(doc.resolve_part(&EntityPath::root(copy)).unwrap().0, part);
-    assert!(doc.resolve(&EntityPath::root(g)).is_err() || doc.module(doc.context_of(&[g]).unwrap()).unwrap().occurrences().is_empty());
+    assert!(doc.resolve(&EntityPath::root(g)).is_err() || doc.module(doc.context_of(&[g]).unwrap()).unwrap().children().is_empty());
     let counts = doc.counts_in_model();
     assert_eq!(doc.components().filter(|c| c.is_part() && counts.contains_key(&c.id)).count(), 1);
 
@@ -87,10 +87,10 @@ fn a_difference_cuts_each_target_with_the_tools_reaching_it() {
     let machinings = |o: Id| doc.resolve_part(&EntityPath::root(o)).unwrap().1.machinings().len();
     assert_eq!((machinings(left), machinings(right)), (2, 1));
     // The tools that cut left; the one reaching nothing stays.
-    let root: Vec<Id> = doc.root_module().occurrences().iter().map(|o| o.id).collect();
+    let root: Vec<Id> = doc.root_module().children().iter().map(|o| o.id).collect();
     assert_eq!(root, vec![left, right, tools[3]]);
     assert!(h.undo());
-    assert_eq!(h.document().root_module().occurrences().len(), 6, "one step");
+    assert_eq!(h.document().root_module().children().len(), 6, "one step");
 }
 
 #[test]
@@ -160,7 +160,7 @@ fn a_union_takes_one_target_and_nothing_reached_is_refused() {
     h.apply(booleans(&[a], &[b, c], Boolean::Union, Scope::All, (false, false, false))).unwrap();
     let p = h.document().resolve_part(&EntityPath::root(a)).unwrap().1;
     assert_eq!(p.positives().count(), 3);
-    assert_eq!(h.document().root_module().occurrences().len(), 1);
+    assert_eq!(h.document().root_module().children().len(), 1);
 }
 
 #[test]

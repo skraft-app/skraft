@@ -40,7 +40,7 @@ fn counts_in_the_model_multiply_down_the_modules() {
     // A part placed nowhere is not in the model, nor what an unused module holds.
     let root = h.document().root();
     h.apply(Operation::RenameComponent { component: asm, name: "Caisson".into() }).unwrap();
-    let placed: Vec<Id> = h.document().root_module().occurrences().iter().filter(|o| o.component == asm).map(|o| o.id).collect();
+    let placed: Vec<Id> = h.document().root_module().children().iter().filter(|o| o.component == asm).map(|o| o.id).collect();
     h.apply(Operation::Delete { context: root, entities: placed }).unwrap();
     let counts = h.document().counts_in_model();
     assert!(h.document().component(asm).is_ok(), "kept while unused");
@@ -54,7 +54,7 @@ fn purging_drops_what_the_model_does_not_place_the_named_too() {
     let root = h.document().root();
     h.apply(Operation::RenameComponent { component: asm, name: "Caisson".into() }).unwrap();
     h.apply(Operation::RenameComponent { component: pb, name: "Fond".into() }).unwrap();
-    let placed: Vec<Id> = h.document().root_module().occurrences().iter().filter(|o| o.component == asm).map(|o| o.id).collect();
+    let placed: Vec<Id> = h.document().root_module().children().iter().filter(|o| o.component == asm).map(|o| o.id).collect();
     h.apply(Operation::Delete { context: root, entities: placed }).unwrap();
     assert!(h.document().component(asm).is_ok() && h.document().component(pb).is_ok());
 
@@ -77,7 +77,7 @@ fn deleting_a_component_takes_all_its_occurrences() {
     let doc = h.document();
     assert!(doc.component(pa).is_err());
     assert!(doc.resolve(&EntityPath::root(a3)).is_err(), "the root's occurrence too");
-    assert_eq!(doc.module(asm).unwrap().occurrences().len(), 1, "B left in the module");
+    assert_eq!(doc.module(asm).unwrap().children().len(), 1, "B left in the module");
     assert_eq!(doc.counts_in_model()[&pb], 2);
     assert!(h.undo());
     assert_eq!(h.document().counts_in_model()[&pa], 5);
@@ -95,24 +95,24 @@ fn deleting_a_component_takes_all_its_occurrences() {
 fn replacing_occurrences_keeps_their_placement_name_and_visibility() {
     let (mut h, a3, groups, asm, pa, pb) = library();
     let root = h.document().root();
-    h.apply(Operation::RenameOccurrence { context: root, occurrence: a3, name: "Gauche".into() }).unwrap();
+    h.apply(Operation::RenameComponentOccurrence { context: root, occurrence: a3, name: "Gauche".into() }).unwrap();
     h.apply(Operation::SetHidden { context: root, entities: vec![a3], hidden: true }).unwrap();
     let before = occ(h.document(), &EntityPath::root(a3));
 
     h.apply(Operation::ReplaceOccurrences { context: root, entities: vec![a3], component: pb }).unwrap();
     let after = occ(h.document(), &EntityPath::root(a3));
     assert_eq!(after.component, pb);
-    assert_eq!(Occurrence { component: before.component, ..after }, before, "all but its component kept");
+    assert_eq!(ComponentOccurrence { component: before.component, ..after }, before, "all but its component kept");
     assert!(h.document().component(pa).is_ok(), "A still in the modules");
 
     // No module into itself; the model is not placed.
-    let b_in_g = h.document().module(asm).unwrap().occurrences().iter().find(|o| o.component == pb).unwrap().id;
+    let b_in_g = h.document().module(asm).unwrap().children().iter().find(|o| o.component == pb).unwrap().id;
     assert!(matches!(h.apply(Operation::ReplaceOccurrences { context: asm, entities: vec![b_in_g], component: asm }), Err(Error::Cycle)));
     assert!(h.apply(Operation::ReplaceOccurrences { context: root, entities: vec![a3], component: root }).is_err());
 
     // At depth, through the module placed twice: both copies change (`unique` off), and the
     // part A left unused stays.
-    let in_g: Vec<Id> = h.document().module(asm).unwrap().occurrences().iter().filter(|o| o.component == pa).map(|o| o.id).collect();
+    let in_g: Vec<Id> = h.document().module(asm).unwrap().children().iter().filter(|o| o.component == pa).map(|o| o.id).collect();
     let op = Operation::ReplaceOccurrences { context: root, entities: in_g, component: pb };
     h.apply(Operation::At { parent: vec![groups[0]], unique: false, op: Box::new(op) }).unwrap();
     let doc = h.document();

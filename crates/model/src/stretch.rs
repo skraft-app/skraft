@@ -40,7 +40,7 @@ use skraft_kernel::Stretch;
 
 #[cfg(doc)]
 use crate::document::StretchMask;
-use crate::document::{ComponentKind, Document, EntityPath, GuideShape, Id, MAX_DEPTH, Occurrence};
+use crate::document::{ComponentKind, ComponentOccurrence, Document, EntityPath, GuideShape, Id, MAX_DEPTH};
 use crate::{Error, Result, Scope};
 
 /// A part stretched by an operation: the part as it is after it (the same, or a copy), the part
@@ -154,7 +154,7 @@ impl Document {
         match &self.component(component).ok()?.kind {
             ComponentKind::Part(p) => s.extent(p.shape()),
             ComponentKind::Module(a) => a
-                .occurrences()
+                .children()
                 .iter()
                 .filter_map(|o| self.placed_extent(o.component, s, &o.transform, depth + 1))
                 .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))),
@@ -176,7 +176,7 @@ impl Document {
         context: &[Id],
         occurrences: &[Id],
         frame: &DAffine3,
-    ) -> Result<Vec<(Occurrence, DAffine3)>> {
+    ) -> Result<Vec<(ComponentOccurrence, DAffine3)>> {
         let a = self.module(self.context_of(context)?)?;
         if occurrences.is_empty() {
             return Err(Error::Invalid(crate::Refusal::NothingStretched));
@@ -185,7 +185,7 @@ impl Document {
         occurrences
             .iter()
             .map(|id| {
-                let o = a.occurrence(*id).ok_or(Error::NotFound(*id))?;
+                let o = a.child(*id).ok_or(Error::NotFound(*id))?;
                 Ok((o.clone(), to_frame * o.transform))
             })
             .collect()
@@ -260,7 +260,7 @@ impl Document {
         match &c.kind {
             ComponentKind::Part(p) => out.extend(s.closed_curve_spans(p.shape()).into_iter().map(|(lo, hi)| (lo + shift, hi + shift))),
             ComponentKind::Module(a) => {
-                for o in a.occurrences() {
+                for o in a.children() {
                     let at = s.axis().dot(o.transform.translation);
                     self.collect_closed_spans(o.component, &s.in_frame(&o.transform), shift + at, out, depth + 1);
                 }
@@ -308,7 +308,7 @@ impl Document {
                 }
             }
             ComponentKind::Module(a) => {
-                self.collect_occurrence_spans(a.occurrences().iter().map(|o| (o.component, o.transform)), s, shift, spans, depth + 1);
+                self.collect_occurrence_spans(a.children().iter().map(|o| (o.component, o.transform)), s, shift, spans, depth + 1);
             }
         }
     }
@@ -385,19 +385,15 @@ impl Document {
                 .values()
                 .filter_map(|x| {
                     let a = x.as_module()?;
-                    let ids: Vec<Id> = a
-                        .occurrences()
-                        .iter()
-                        .filter(|o| o.component == *c && !walk.walked.contains(&(x.id, o.id)))
-                        .map(|o| o.id)
-                        .collect();
+                    let ids: Vec<Id> =
+                        a.children().iter().filter(|o| o.component == *c && !walk.walked.contains(&(x.id, o.id))).map(|o| o.id).collect();
                     (!ids.is_empty()).then_some((x.id, ids))
                 })
                 .collect();
             for (holder, ids) in holders {
                 let a = self.module_mut(holder)?;
                 for id in ids {
-                    if let Some(o) = a.occurrence_mut(id) {
+                    if let Some(o) = a.child_mut(id) {
                         o.transform *= DAffine3::from_translation(*v);
                     }
                 }
@@ -436,7 +432,7 @@ impl Document {
             ComponentKind::Part(p) => p.piece_moves(s, out),
             ComponentKind::Module(a) => {
                 // Each as the plan finds it ([`Document::reach`]), along the canonical axis.
-                for o in a.occurrences() {
+                for o in a.children() {
                     let local = s.in_frame(&o.transform);
                     match self.reach(o.component, &local, depth + 1) {
                         Reach::Empty => {}
@@ -485,7 +481,7 @@ impl Document {
         // Runs of the same component counted before one lookup each.
         let mut at: FastMap<Id, usize> = FastMap::default();
         let mut counts: Vec<(Id, usize)> = Vec::new();
-        let mut occs = a.occurrences().iter().peekable();
+        let mut occs = a.children().iter().peekable();
         while let Some(o) = occs.next() {
             let mut run = 1;
             while occs.next_if(|n| n.component == o.component).is_some() {
@@ -588,7 +584,7 @@ impl Document {
             };
             walk.walked.insert((id, o.id));
             let detached = component != o.component && walk.detaching.contains(&o.component);
-            if let Some(occ) = self.module_mut(id)?.occurrence_mut(o.id) {
+            if let Some(occ) = self.module_mut(id)?.child_mut(o.id) {
                 (occ.transform, occ.component) = (transform, component);
                 // A copy detached stands for no key.
                 if detached {
@@ -657,7 +653,7 @@ impl Walk<'_> {
             return;
         }
         let Ok(a) = self.before.module(c) else { return };
-        let below: Vec<Id> = a.occurrences().iter().map(|o| o.component).collect();
+        let below: Vec<Id> = a.children().iter().map(|o| o.component).collect();
         for b in below {
             self.keep(b, depth + 1);
         }

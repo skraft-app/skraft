@@ -292,7 +292,7 @@ impl Default for PanelingTool {
 /// parts alone, [`super::Tool::parts_only`]).
 fn parts_here(cx: &Cx<'_>, ids: Vec<skraft_model::Id>) -> Vec<skraft_model::Id> {
     let Ok(m) = cx.doc.module(cx.context_def) else { return Vec::new() };
-    ids.into_iter().filter(|id| m.occurrence(*id).is_some_and(|o| cx.doc.part(o.component).is_ok())).collect()
+    ids.into_iter().filter(|id| m.child(*id).is_some_and(|o| cx.doc.part(o.component).is_ok())).collect()
 }
 
 impl PanelingTool {

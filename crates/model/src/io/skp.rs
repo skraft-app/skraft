@@ -17,8 +17,8 @@ use web_time::Instant;
 
 use crate::Result;
 use crate::document::{
-    Allowance2, Allowance3, AtStd, Behavior, ComponentKind, CoveringSpec, Density, Document, Family, Id, MassUnit, Material, MaterialKind,
-    MaterialSpec, Module, Occurrence, Per, Price, Rated, Rates, Std, StretchMask, TypeSpec,
+    Allowance2, Allowance3, AtStd, Behavior, ComponentKind, ComponentOccurrence, CoveringSpec, Density, Document, Family, Id, MassUnit,
+    Material, MaterialKind, MaterialSpec, Module, Per, Price, Rated, Rates, Std, StretchMask, TypeSpec,
 };
 use skraft_kernel::SkpImport;
 
@@ -355,7 +355,7 @@ impl Document {
                         paints.push((id, m));
                     }
                     report.hidden += usize::from(hidden);
-                    list.push(Occurrence { name, hidden, ..Occurrence::new(id, component, transform) });
+                    list.push(ComponentOccurrence { name, hidden, ..ComponentOccurrence::new(id, component, transform) });
                 }
                 let module = Module::new(list);
                 report.modules += 1;
@@ -370,14 +370,18 @@ impl Document {
         let mut top = Vec::new();
         let mut top_paints = Vec::new();
         if let Some(p) = root_node.part.and_then(|p| part_ids[p]) {
-            top.push(Occurrence::new(Id(0), p, DAffine3::IDENTITY));
+            top.push(ComponentOccurrence::new(Id(0), p, DAffine3::IDENTITY));
         }
         for c in &root_node.children {
             match component_of[c.node] {
                 Some(component) => {
                     top_paints.push(c.material.and_then(|m| items.item(&mut doc, skp, m, Laid::Instance)));
                     report.hidden += usize::from(c.hidden);
-                    top.push(Occurrence { name: c.name.clone(), hidden: c.hidden, ..Occurrence::new(Id(0), component, c.transform) });
+                    top.push(ComponentOccurrence {
+                        name: c.name.clone(),
+                        hidden: c.hidden,
+                        ..ComponentOccurrence::new(Id(0), component, c.transform)
+                    });
                 }
                 None => report.dropped_instances += 1,
             }
@@ -388,7 +392,7 @@ impl Document {
         // The root's own part, first when it has one, is not painted.
         let painted_top = top.iter().skip(top.len() - top_paints.len()).zip(&top_paints);
         painted.extend(painted_top.filter_map(|(o, m)| m.map(|m| ((root_id, o.id), m))));
-        *doc.module_mut(root_id)?.occurrences_mut() = top;
+        *doc.module_mut(root_id)?.children_mut() = top;
         // Instances' materials onto their parts (docs/io/skp-import.md): the copies it
         // makes are counted.
         let before: std::collections::HashSet<Id> = doc.components.keys().copied().collect();
@@ -402,7 +406,7 @@ impl Document {
         }
         // Parts nothing places any more (only under excluded modules) are dropped.
         let used: std::collections::HashSet<Id> =
-            doc.components.values().filter_map(|c| c.as_module()).flat_map(|a| a.occurrences().iter().map(|o| o.component)).collect();
+            doc.components.values().filter_map(|c| c.as_module()).flat_map(|a| a.children().iter().map(|o| o.component)).collect();
         let unused: Vec<Id> = doc.components.keys().copied().filter(|id| *id != root_id && !used.contains(id)).collect();
         for id in unused {
             if let Some(c) = doc.components.remove(&id) {
@@ -413,7 +417,7 @@ impl Document {
                 }
             }
         }
-        report.occurrences = doc.components.values().filter_map(|c| c.as_module()).map(|a| a.occurrences().len()).sum();
+        report.occurrences = doc.components.values().filter_map(|c| c.as_module()).map(|a| a.children().len()).sum();
         report.placed_parts = doc.placed_parts().len();
         report.assemble = t.elapsed();
         doc.settle_names(None);

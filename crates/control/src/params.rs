@@ -532,7 +532,7 @@ pub struct CloseParams {
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SelectParams {
-    /// The entities of the level open: occurrences of its module, bodies of the part or
+    /// The entities of the level open: children of its module, bodies of the part or
     /// composition open, its guides. Empty: nothing selected.
     pub ids: Vec<u64>,
     /// Added to the selection rather than replacing it.

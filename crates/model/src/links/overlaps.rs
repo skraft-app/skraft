@@ -128,7 +128,7 @@ impl Document {
                 list.push(Entering { path, part, t: t * from, source });
             }
         }
-        for o in a.occurrences() {
+        for o in a.children() {
             if self.module(o.component).is_ok() {
                 prefix.push(o.id);
                 self.entering(o.component, prefix, t * o.transform, out);
@@ -194,7 +194,7 @@ impl Document {
 
     /// The name of a link's source as its row shows it: the copy's own, else its component's.
     pub fn link_source_name(&self, source: LinkSource) -> String {
-        let Some(o) = self.module(source.module).ok().and_then(|a| a.occurrence(source.occurrence)) else { return String::new() };
+        let Some(o) = self.module(source.module).ok().and_then(|a| a.child(source.occurrence)) else { return String::new() };
         if o.name.is_empty() { self.component(o.component).map_or_else(|_| String::new(), |c| c.name.clone()) } else { o.name.clone() }
     }
 }

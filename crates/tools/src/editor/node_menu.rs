@@ -131,7 +131,7 @@ impl Editor {
         let standing = |c: Id, g: Id| doc.standing_for(c).is_some_and(|(x, _)| x.id == g);
         let Some((made, first)) = doc.standing_for(o.component).filter(|(x, _)| x.id == g) else {
             // A module of the generator's parts: through one standing for it.
-            let inner = doc.module(o.component).ok()?.occurrences().iter().find(|x| standing(x.component, g))?.id;
+            let inner = doc.module(o.component).ok()?.children().iter().find(|x| standing(x.component, g))?.id;
             return self.source_entry(&inside(inner), g);
         };
         let key = o.key.clone().unwrap_or(first.key.clone());
@@ -141,7 +141,7 @@ impl Editor {
         }
         // A module standing for a part consumed by the generator `out.part`: its source holds
         // the body, reached through one of that generator's parts.
-        let inner = doc.module(o.component).ok()?.occurrences().iter().find(|x| standing(x.component, out.part))?.id;
+        let inner = doc.module(o.component).ok()?.children().iter().find(|x| standing(x.component, out.part))?.id;
         let (container, through) = self.source_entry(&inside(inner), out.part)?;
         let body = doc.generator(out.part)?.source.children.iter().find(|b| b.body == out.body)?.id;
         let mut composition = container.composition.clone();
@@ -165,7 +165,7 @@ impl Editor {
         let Some(inner) = doc
             .module(o.component)
             .ok()
-            .and_then(|m| m.occurrences().iter().find(|x| doc.standing_for(x.component).is_some_and(|(x, _)| x.id == g)).map(|x| x.id))
+            .and_then(|m| m.children().iter().find(|x| doc.standing_for(x.component).is_some_and(|(x, _)| x.id == g)).map(|x| x.id))
         else {
             return;
         };
@@ -230,7 +230,7 @@ impl Editor {
     pub fn edit_generator(&mut self, id: Id) {
         let doc = self.document();
         let Ok(here) = doc.context_of(&self.context) else { return };
-        let Some(o) = doc.module(here).ok().and_then(|m| m.occurrence(id)) else { return };
+        let Some(o) = doc.module(here).ok().and_then(|m| m.child(id)) else { return };
         let Some(g) = doc.standing_for(o.component).map(|(g, _)| g.id) else { return };
         self.edit_generator_of(id, g);
     }
@@ -240,7 +240,7 @@ impl Editor {
     fn edit_generator_of(&mut self, id: Id, generator: Id) {
         let doc = self.document();
         let Ok(here) = doc.context_of(&self.context) else { return };
-        let Some(o) = doc.module(here).ok().and_then(|m| m.occurrence(id)) else { return };
+        let Some(o) = doc.module(here).ok().and_then(|m| m.child(id)) else { return };
         let Some(g) = doc.generator(generator).cloned() else { return };
         let Some(source) = doc.source_for(o, generator) else { return };
         let Ok(to_here) = doc.transform_of(&self.context) else { return };

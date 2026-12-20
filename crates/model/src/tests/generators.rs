@@ -41,7 +41,7 @@ fn sliced(h: &History, occurrence: Id) -> (Id, Generator) {
     let module = d.resolve(&EntityPath::root(occurrence)).unwrap().component;
     // Not one chained into it (a part made cut in itself).
     let chained = |g: &Generator| d.generators().iter().any(|x| x.outputs.iter().any(|o| o.part == g.id));
-    let made = d.module(module).unwrap().occurrences().iter().filter_map(|o| d.generator_of(o.component)).map(|(g, _)| g);
+    let made = d.module(module).unwrap().children().iter().filter_map(|o| d.generator_of(o.component)).map(|(g, _)| g);
     let g = made.clone().find(|g| !chained(g)).or(made.clone().next()).unwrap();
     (module, g.clone())
 }
@@ -70,7 +70,7 @@ fn into_source(h: &History, occurrence: Id) -> EntityPath {
     let (made, out) = g
         .outputs
         .iter()
-        .find_map(|out| d.module(module).unwrap().occurrences().iter().find(|o| o.component == out.part).map(|o| (o.id, out.clone())))
+        .find_map(|out| d.module(module).unwrap().children().iter().find(|o| o.component == out.part).map(|o| (o.id, out.clone())))
         .unwrap();
     // Its generated body, under the nodes over it.
     let p = d.part(out.part).unwrap();
@@ -113,7 +113,7 @@ fn a_part_sliced_becomes_a_module_of_its_source_and_its_slabs() {
     assert_eq!(g.name, name);
     assert!(d.component(part).is_err());
     assert!(close(g.source.shape().volume().unwrap(), LENGTH * SECTION));
-    assert_eq!(d.module(module).unwrap().occurrences().len(), 2);
+    assert_eq!(d.module(module).unwrap().children().len(), 2);
     // Two slabs, numbered after the part (automatic, as its name), from #1: the part consumed
     // no longer holds it.
     assert_eq!(g.outputs.iter().map(|o| o.key.clone()).collect::<Vec<_>>(), [OutputKey::Rank(0), OutputKey::Rank(1)]);
@@ -144,7 +144,7 @@ fn an_older_file_s_generator_reads_its_source() {
     slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
     let json = h.document().to_json().unwrap();
     let mut file: serde_json::Value = serde_json::from_str(&json).unwrap();
-    super::support::with_body_definitions(&mut file);
+    super::support::as_revision_8(&mut file);
     assert!(file["document"]["generators"][0]["source"]["defs"].is_array());
     assert!(file["document"]["generators"][0]["outputs"][0]["def"].is_u64());
     file["revision"] = 8.into();
@@ -186,7 +186,7 @@ fn a_cut_is_made_in_the_part_itself() {
     let d = h.document();
     assert_eq!(d.resolve(&EntityPath::root(o)).unwrap().component, part);
     assert_eq!(d.component(part).unwrap().name, name);
-    assert_eq!(d.module(root).unwrap().occurrences().len(), 1);
+    assert_eq!(d.module(root).unwrap().children().len(), 1);
     let g = d.generator_of(part).unwrap().0.clone();
     assert_eq!(g.outputs.len(), 1);
     assert!(close(lengths(&h, &g)[0], 250.0));
@@ -229,7 +229,7 @@ fn a_slab_cut_chains_its_generators() {
     let o = board(&mut h);
     slice(&mut h, o, along_x(vec![Bound::Extent { fraction: 0.5, offset: 0.0 }], vec![]), Scope::This).unwrap();
     let (module, first) = sliced(&h, o);
-    let half = h.document().module(module).unwrap().occurrences()[0].clone();
+    let half = h.document().module(module).unwrap().children()[0].clone();
     let half = (half.id, half.component);
     // The first half cut across its width, in itself: its slab now made in the cut's source.
     let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(50.0)], dropped: vec![1], reuse: false };
@@ -289,7 +289,7 @@ fn a_generated_body_is_not_edited_but_what_is_added_to_its_part_stays() {
     slice(&mut h, o, along_x(vec![Bound::At(500.0)], vec![]), Scope::This).unwrap();
     let (module, g) = sliced(&h, o);
     let piece = g.outputs[0].clone();
-    let occurrence = h.document().module(module).unwrap().occurrences()[0].id;
+    let occurrence = h.document().module(module).unwrap().children()[0].id;
     let target = EntityPath::new(vec![o], occurrence);
     let body = h.document().part(piece.part).unwrap().children[0].id;
     let moved = DAffine3::from_translation(DVec3::Z * 10.0);
@@ -321,7 +321,7 @@ fn a_shared_part_detached_leaves_no_key_on_its_occurrences() {
     let (module, g) = sliced(&h, o);
     // Equal halves: one part, its second occurrence standing for the second key.
     assert_eq!(g.outputs[0].part, g.outputs[1].part);
-    let keys = |h: &History| h.document().module(module).unwrap().occurrences().iter().map(|x| x.key.clone()).collect::<Vec<_>>();
+    let keys = |h: &History| h.document().module(module).unwrap().children().iter().map(|x| x.key.clone()).collect::<Vec<_>>();
     assert!(keys(&h).iter().any(Option::is_some));
     h.apply(Operation::Detach { parts: vec![g.outputs[0].part] }).unwrap();
     assert!(keys(&h).iter().all(Option::is_none), "{:?}", keys(&h));
@@ -368,7 +368,7 @@ fn generators_chain() {
     let (module, g) = sliced(&h, o);
     // The first half sliced again across its width: consumed, its generator makes it into the
     // second's source.
-    let half = h.document().module(module).unwrap().occurrences()[0].id;
+    let half = h.document().module(module).unwrap().children()[0].id;
     let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(50.0)], dropped: vec![], reuse: false };
     h.apply(Operation::Generate {
         kept: Vec::new(),
@@ -422,7 +422,7 @@ fn a_stretch_reaching_parts_made_stretches_their_source() {
     assert!(close(l[0], 300.0) && close(l[1], 800.0), "{l:?}");
     // A slab alone, in its module: detached, stretched as any part, its source kept.
     let (module, g) = sliced(&h, o);
-    let second = h.document().module(module).unwrap().occurrences().iter().find(|x| x.component == g.outputs[1].part).unwrap().id;
+    let second = h.document().module(module).unwrap().children().iter().find(|x| x.component == g.outputs[1].part).unwrap().id;
     h.apply(stretch(vec![o], vec![second], 700.0)).unwrap();
     let after = sliced(&h, o).1;
     assert_eq!(after.outputs.len(), 1, "the second slab no longer made");
@@ -451,7 +451,7 @@ fn slabs_side_by_side_widened_alike_by_two_cutters_share_their_generator() {
     // Both sets of slabs placed at the root, beside each other.
     h.apply(Operation::Ungroup { context: root, occurrence: o }).unwrap();
     h.apply(Operation::Ungroup { context: root, occurrence: o2 }).unwrap();
-    let slabs: Vec<Id> = h.document().module(root).unwrap().occurrences().iter().map(|x| x.id).collect();
+    let slabs: Vec<Id> = h.document().module(root).unwrap().children().iter().map(|x| x.id).collect();
     assert_eq!(slabs.len(), 4);
     h.apply(Operation::Stretch {
         context: Vec::new(),
@@ -468,7 +468,7 @@ fn slabs_side_by_side_widened_alike_by_two_cutters_share_their_generator() {
     let mut spans: Vec<(f64, f64)> = d
         .module(root)
         .unwrap()
-        .occurrences()
+        .children()
         .iter()
         .map(|x| {
             let (lo, hi) = d.part(x.component).unwrap().shape().vertex_bounds().unwrap();
@@ -488,7 +488,7 @@ fn root_spans(h: &History) -> Vec<(f64, f64)> {
     let mut spans: Vec<(f64, f64)> = d
         .module(d.root())
         .unwrap()
-        .occurrences()
+        .children()
         .iter()
         .map(|x| {
             let (lo, hi) = d.part(x.component).unwrap().shape().vertex_bounds().unwrap();
@@ -516,11 +516,11 @@ fn slabs_a_stretch_does_not_reach_follow_their_source_s_anchor() {
     h.apply(Operation::Ungroup { context: root, occurrence: o2 }).unwrap();
     // The first set: the slabs starting before the second's.
     let d = h.document();
-    let starts = |x: &&Occurrence| {
+    let starts = |x: &&ComponentOccurrence| {
         let (lo, _) = d.part(x.component).unwrap().shape().vertex_bounds().unwrap();
         x.transform.transform_point3(lo).x
     };
-    let first: Vec<Id> = d.module(root).unwrap().occurrences().iter().filter(|x| starts(x) < 1000.0).map(|x| x.id).collect();
+    let first: Vec<Id> = d.module(root).unwrap().children().iter().filter(|x| starts(x) < 1000.0).map(|x| x.id).collect();
     assert_eq!(first.len(), 2);
     // The second slab cut at 600, its low side and the first slab pulled back 100.
     h.apply(Operation::Stretch {
@@ -555,7 +555,7 @@ fn ungrouping_the_module_keeps_the_generator() {
     assert_eq!(d.generator(g.id).map(|x| x.outputs.len()), Some(2));
     assert!(Document::from_file(&d.to_file().unwrap()).is_ok());
     // Changed, its new part lies beside the first one, where it is.
-    let first = d.module(root).unwrap().occurrences().iter().find(|x| x.component == g.outputs[0].part).unwrap().transform;
+    let first = d.module(root).unwrap().children().iter().find(|x| x.component == g.outputs[0].part).unwrap().transform;
     let created = h
         .apply(Operation::SetGenerator {
             generator: g.id,
@@ -565,7 +565,7 @@ fn ungrouping_the_module_keeps_the_generator() {
         .created;
     let d = h.document();
     assert_eq!(created.len(), 1);
-    let new = d.module(root).unwrap().occurrence(created[0]).unwrap();
+    let new = d.module(root).unwrap().child(created[0]).unwrap();
     assert_eq!(new.transform, first);
     assert!(close(volume(&h, new.component) / SECTION, 400.0));
 }
@@ -578,7 +578,7 @@ fn a_generator_goes_with_its_last_part() {
     let (module, g) = sliced(&h, o);
     let root = h.document().root();
     h.apply(Operation::Ungroup { context: root, occurrence: o }).unwrap();
-    let slabs: Vec<Id> = h.document().module(root).unwrap().occurrences().iter().map(|x| x.id).collect();
+    let slabs: Vec<Id> = h.document().module(root).unwrap().children().iter().map(|x| x.id).collect();
     h.apply(Operation::Delete { context: root, entities: slabs }).unwrap();
     h.apply(Operation::PurgeUnused).unwrap();
     let d = h.document();
@@ -670,14 +670,14 @@ fn a_slicing_changed_keeps_the_slabs_still_there() {
     let lengths = lengths(&h, &g);
     assert!(lengths.iter().all(|l| close(*l, LENGTH / 3.0)), "{lengths:?}");
     assert_eq!(created.len(), 1);
-    assert_eq!(h.document().module(module).unwrap().occurrences().len(), 3);
+    assert_eq!(h.document().module(module).unwrap().children().len(), 3);
     // One cut, the first slab dropped: one part left, the others out of the module.
     let op = Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Slice(along_x(vec![Bound::At(400.0)], vec![0])) };
     h.apply(op).unwrap();
     let g2 = sliced(&h, o).1;
     assert_eq!(g2.outputs.iter().map(|o| o.part).collect::<Vec<_>>(), [g.outputs[1].part]);
     assert!(close(lengths_of(&h, &g2)[0], 600.0));
-    assert_eq!(h.document().module(module).unwrap().occurrences().len(), 1);
+    assert_eq!(h.document().module(module).unwrap().children().len(), 1);
     // Undone: as it was.
     h.undo();
     assert_eq!(sliced(&h, o).1, g);
@@ -698,7 +698,7 @@ fn a_slab_given_other_axes_keeps_them_when_its_slicing_changes() {
     let placed = |h: &History| {
         let d = h.document();
         let at = d.resolve(&EntityPath::root(o)).unwrap().transform;
-        let x = d.module(module).unwrap().occurrences().iter().find(|x| x.component == slab).unwrap().transform;
+        let x = d.module(module).unwrap().children().iter().find(|x| x.component == slab).unwrap().transform;
         let r = d.part(slab).unwrap().shape().record();
         let (lo, hi) = r
             .vertices
@@ -713,7 +713,7 @@ fn a_slab_given_other_axes_keeps_them_when_its_slicing_changes() {
     let source = |h: &History| {
         let d = h.document();
         let at = d.resolve(&EntityPath::root(o)).unwrap().transform;
-        let x = d.module(module).unwrap().occurrences().iter().find(|x| x.component == slab).unwrap().clone();
+        let x = d.module(module).unwrap().children().iter().find(|x| x.component == slab).unwrap().clone();
         let r = d.generator_of(slab).unwrap().0.source.shape().record();
         r.vertices
             .iter()
@@ -726,7 +726,7 @@ fn a_slab_given_other_axes_keeps_them_when_its_slicing_changes() {
     let entered = |h: &History| {
         let d = h.document();
         let at = d.resolve(&EntityPath::root(o)).unwrap().transform;
-        let x = d.module(module).unwrap().occurrences().iter().find(|x| x.component == slab).unwrap().clone();
+        let x = d.module(module).unwrap().children().iter().find(|x| x.component == slab).unwrap().clone();
         let (g, out) = d.generator_of(slab).unwrap();
         let body = d.part(slab).unwrap().children.iter().find(|b| b.body == out.body).unwrap().id;
         let (_, _, placed) = d.source_through(&EntityPath::new(vec![o], x.id).in_composition(vec![body])).unwrap();
@@ -759,7 +759,7 @@ fn a_part_made_gone_leaves_its_generator() {
     let o = board(&mut h);
     slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
     let (module, g) = sliced(&h, o);
-    let slab = h.document().module(module).unwrap().occurrences().iter().find(|x| x.component == g.outputs[1].part).unwrap().id;
+    let slab = h.document().module(module).unwrap().children().iter().find(|x| x.component == g.outputs[1].part).unwrap().id;
     h.apply(Operation::Delete { context: module, entities: vec![slab] }).unwrap();
     h.apply(Operation::PurgeUnused).unwrap();
     assert_eq!(sliced(&h, o).1.outputs.len(), 1, "its output dropped");
@@ -796,7 +796,7 @@ fn a_round_on_a_part_made_follows_its_source() {
     slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
     let (module, g) = sliced(&h, o);
     let first = g.outputs[0].clone();
-    let slab = h.document().module(module).unwrap().occurrences().iter().find(|x| x.component == first.part).unwrap().id;
+    let slab = h.document().module(module).unwrap().children().iter().find(|x| x.component == first.part).unwrap().id;
     let body = h.document().part(first.part).unwrap().children[0].id;
     // The top front edge of the first slab (along X at y = 0, z = 20), rounded 3.
     let target = EntityPath::new(vec![o], slab);
@@ -867,7 +867,7 @@ fn a_generated_body_is_named_after_what_its_generator_makes() {
     assert_eq!(names(&h, o), [auto.clone(), auto.clone()]);
     let mut h = History::new(Document::new());
     let o = board(&mut h);
-    let part = h.document().root_module().occurrence(o).unwrap().component;
+    let part = h.document().root_module().child(o).unwrap().component;
     h.apply(Operation::RenameComponent { component: part, name: "Plateau".into() }).unwrap();
     slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
     assert_eq!(names(&h, o), [auto.clone(), auto.clone()]);
@@ -1044,7 +1044,7 @@ fn a_cut_erases_the_parts_it_leaves_wholly_from_their_module() {
         let removed = vec![EntityPath::new(vec![m], far)];
         h.apply(Operation::Generate { targets, kept: Vec::new(), removed, scope }).unwrap();
         let d = h.document();
-        let held = |o: Id| d.module(d.resolve(&EntityPath::root(o)).unwrap().component).unwrap().occurrences().len();
+        let held = |o: Id| d.module(d.resolve(&EntityPath::root(o)).unwrap().component).unwrap().children().len();
         // Out of this module; under « all occurrences », of the module's copy too.
         assert_eq!(held(m), 1, "{scope:?}");
         assert_eq!(held(copy), if scope == Scope::This { 2 } else { 1 }, "{scope:?}");
@@ -1065,7 +1065,7 @@ fn laid(h: &History, module: Id) -> Vec<(f64, Id, f64)> {
     let mut out: Vec<(f64, Id, f64)> = d
         .module(module)
         .unwrap()
-        .occurrences()
+        .children()
         .iter()
         .map(|o| {
             let (min, max) = d.part(o.component).unwrap().shape().bounds().unwrap();
@@ -1104,7 +1104,7 @@ fn equal_slabs_share_a_part() {
     // One part, each key its placement; the occurrences of the later ones say theirs.
     assert!(g.outputs.iter().all(|x| x.part == g.outputs[0].part && x.body == g.outputs[0].body));
     let d = h.document();
-    assert_eq!(d.module(module).unwrap().occurrences().iter().filter(|o| o.key.is_some()).count(), 3);
+    assert_eq!(d.module(module).unwrap().children().iter().filter(|o| o.key.is_some()).count(), 3);
     assert_eq!(d.components().filter(|c| matches!(c.kind, ComponentKind::Part(_))).count(), 1);
     // Undone and done again: the same.
     h.undo();
@@ -1259,7 +1259,7 @@ fn a_shared_slab_sliced_again_splits_when_no_longer_equal() {
     // That part cut in two across Y.
     let d = h.document();
     let shared = g1.outputs[0].part;
-    let at = d.module(module).unwrap().occurrences().iter().find(|x| x.component == shared).unwrap().id;
+    let at = d.module(module).unwrap().children().iter().find(|x| x.component == shared).unwrap().id;
     let across = Slice { frame: frame_across(DVec3::ZERO, DVec3::Y), cuts: vec![Bound::At(100.0)], dropped: vec![], reuse: false };
     h.apply(Operation::Generate {
         kept: Vec::new(),
@@ -1279,7 +1279,7 @@ fn a_shared_slab_sliced_again_splits_when_no_longer_equal() {
     let lengths: Vec<f64> = d
         .module(module)
         .unwrap()
-        .occurrences()
+        .children()
         .iter()
         .filter(|x| d.module(x.component).is_ok())
         .map(|x| {
@@ -1287,7 +1287,7 @@ fn a_shared_slab_sliced_again_splits_when_no_longer_equal() {
             let boxes: Vec<f64> = d
                 .module(x.component)
                 .unwrap()
-                .occurrences()
+                .children()
                 .iter()
                 .map(|y| {
                     let r = d.part(y.component).unwrap().shape().record().clone();
@@ -1353,11 +1353,11 @@ fn parts_made_no_cutter_crosses_move_with_their_section() {
         // Each leg's lowest x in the model.
         let xs = |h: &History| -> Vec<f64> {
             let d = h.document();
-            let at = d.module(root).unwrap().occurrence(m).unwrap().transform;
+            let at = d.module(root).unwrap().child(m).unwrap().transform;
             let (lo, hi) = d.part(part).unwrap().shape().bounds().unwrap();
             d.module(module)
                 .unwrap()
-                .occurrences()
+                .children()
                 .iter()
                 .map(|x| {
                     let t = at * x.transform;
@@ -1388,7 +1388,7 @@ fn parts_made_a_cutter_crosses_get_a_source_of_their_own() {
         let shape = volume(&h, part);
         stretch_table(&mut h, m, 1800.0, [0.0, 100.0], scope);
         let d = h.document();
-        let parts: Vec<Id> = d.module(module).unwrap().occurrences().iter().map(|o| o.component).collect();
+        let parts: Vec<Id> = d.module(module).unwrap().children().iter().map(|o| o.component).collect();
         assert_eq!(parts[0], part, "{scope:?}");
         assert_eq!(parts[1], part, "{scope:?}");
         assert_ne!(parts[2], part, "{scope:?}");
@@ -1414,7 +1414,7 @@ fn parts_made_a_cutter_crosses_get_a_source_of_their_own() {
     })
     .unwrap();
     let d = h.document();
-    assert!(d.module(module).unwrap().occurrences().iter().all(|o| o.component == part));
+    assert!(d.module(module).unwrap().children().iter().all(|o| o.component == part));
     assert_eq!(d.generators().len(), 1);
 }
 
@@ -1497,7 +1497,7 @@ fn a_part_made_both_followed_and_detached_stays_made_where_it_follows() {
     h.apply(Operation::Ungroup { context: root, occurrence: o }).unwrap();
     h.apply(Operation::Ungroup { context: root, occurrence: second }).unwrap();
     let (short, long) = (g.outputs[0].part, g.outputs[1].part);
-    let at_root: Vec<Occurrence> = h.document().module(root).unwrap().occurrences().to_vec();
+    let at_root: Vec<ComponentOccurrence> = h.document().module(root).unwrap().children().to_vec();
     let of = |part: Id| at_root.iter().filter(|x| x.component == part).map(|x| x.id).collect::<Vec<Id>>();
     let (shorts, longs) = (of(short), of(long));
     assert_eq!((shorts.len(), longs.len()), (2, 2));
@@ -1513,7 +1513,7 @@ fn a_part_made_both_followed_and_detached_stays_made_where_it_follows() {
     })
     .unwrap();
     let d = h.document();
-    let component = |id: Id| d.module(root).unwrap().occurrence(id).unwrap().component;
+    let component = |id: Id| d.module(root).unwrap().child(id).unwrap().component;
     let made = d.generator(g.id).unwrap();
     assert_eq!(made.outputs.len(), 2, "both slabs still made");
     assert_eq!(component(longs[0]), long, "the first board's long slab follows its source");

@@ -156,7 +156,7 @@ impl Document {
         let mut stack: Vec<(Id, Vec<Id>, Option<Id>)> = vec![(self.root, Vec::new(), None)];
         while let Some((module, path, above)) = stack.pop() {
             let Ok(a) = self.module(module) else { continue };
-            for o in a.occurrences() {
+            for o in a.children() {
                 let material = painted.get(&(module, o.id)).copied().or(above);
                 if self.part(o.component).is_ok() {
                     let k = *at.entry(o.component).or_insert_with(|| {
@@ -219,7 +219,7 @@ impl Document {
                 }
                 for ((module, entity), list) in slots {
                     if placed.get(&module).copied().unwrap_or(0) == list.len() {
-                        if let Some(o) = self.module_mut(module)?.occurrence_mut(entity) {
+                        if let Some(o) = self.module_mut(module)?.child_mut(entity) {
                             o.component = copy;
                         }
                     } else {

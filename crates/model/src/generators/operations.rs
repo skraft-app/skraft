@@ -30,11 +30,11 @@ impl Document {
     /// (a key is one part) the copy is detached (docs/model/generators.md#the-parts-made).
     pub(crate) fn made_unique(&mut self, context: Id, occurrence: Id, part: Id, copy: Id) -> Result<()> {
         let Some((g, first)) = self.generator_of(part).map(|(g, f)| (g.clone(), f)) else { return Ok(()) };
-        let Some(key) = self.module(context)?.occurrence(occurrence).map(|o| o.key.clone().unwrap_or(first.key.clone())) else {
+        let Some(key) = self.module(context)?.child(occurrence).map(|o| o.key.clone().unwrap_or(first.key.clone())) else {
             return Ok(());
         };
-        let stands = |o: &Occurrence| o.component == part && o.key.as_ref().unwrap_or(&first.key) == &key;
-        let others = self.components.values().filter_map(|c| c.as_module()).flat_map(|m| m.occurrences()).any(stands);
+        let stands = |o: &ComponentOccurrence| o.component == part && o.key.as_ref().unwrap_or(&first.key) == &key;
+        let others = self.components.values().filter_map(|c| c.as_module()).flat_map(|m| m.children()).any(stands);
         let shared = g.outputs.iter().filter(|o| o.part == part).count() > 1;
         if shared && !others {
             if let Some(o) = self.generator_mut(g.id)?.outputs.iter_mut().find(|o| o.part == part && o.key == key) {
@@ -45,7 +45,7 @@ impl Document {
                 d.source = BodySource::Local;
             }
         }
-        if let Some(o) = self.module_mut(context)?.occurrence_mut(occurrence) {
+        if let Some(o) = self.module_mut(context)?.child_mut(occurrence) {
             o.key = None;
         }
         Ok(())
@@ -96,7 +96,7 @@ impl Document {
             erased.push((self.context_of(&path.occurrences)?, path.entity));
         }
         for (holder, occurrence) in erased {
-            self.module_mut(holder)?.occurrences_mut().retain(|o| o.id != occurrence);
+            self.module_mut(holder)?.children_mut().retain(|o| o.id != occurrence);
         }
         // Each occurrence reached, by the module holding it, its part and its change; one reached
         // through a module placed elsewhere changed otherwise gets that module of its own
@@ -143,7 +143,7 @@ impl Document {
             let taken = if in_place { Vec::new() } else { self.keys_of_twins(part, occurrences) };
             let point = |d: &mut Document, to: Id| -> Result<()> {
                 for (holder, occurrence) in occurrences {
-                    if let Some(o) = d.module_mut(*holder)?.occurrence_mut(*occurrence) {
+                    if let Some(o) = d.module_mut(*holder)?.child_mut(*occurrence) {
                         o.component = to;
                     }
                 }
@@ -190,7 +190,7 @@ impl Document {
         let (mut keys, mut others) = (Vec::new(), Vec::new());
         for (holder, c) in &self.components {
             let ComponentKind::Module(m) = &c.kind else { continue };
-            for o in m.occurrences().iter().filter(|o| o.component == part) {
+            for o in m.children().iter().filter(|o| o.component == part) {
                 let key = o.key.clone().unwrap_or_else(|| first.key.clone());
                 let to = if twins.contains(&(*holder, o.id)) { &mut keys } else { &mut others };
                 if !to.contains(&key) {
@@ -248,7 +248,7 @@ impl Document {
         let mut outputs = Vec::new();
         for key in kind.keys() {
             let out = self.new_output(&consumed, kind, &base, key)?;
-            occurrences.push(Occurrence::new(self.fresh_id(), out.part, DAffine3::IDENTITY));
+            occurrences.push(ComponentOccurrence::new(self.fresh_id(), out.part, DAffine3::IDENTITY));
             outputs.push(out);
         }
         let id = self.fresh_id();
@@ -365,20 +365,20 @@ impl Document {
             let mut out = self.new_output(&from, kind, &base, key.clone())?;
             out.frame = first_placement;
             for (module, at) in &beside {
-                let o = Occurrence::new(self.fresh_id(), out.part, *at);
+                let o = ComponentOccurrence::new(self.fresh_id(), out.part, *at);
                 created.push(o.id);
-                self.module_mut(*module)?.occurrences_mut().push(o);
+                self.module_mut(*module)?.children_mut().push(o);
             }
             outputs.push(out);
         }
         outputs.sort_by_key(|o| keys.iter().position(|k| *k == o.key));
         if !gone.is_empty() {
             let kept: BTreeSet<Id> = outputs.iter().map(|o| o.part).collect();
-            let leaves = |o: &Occurrence| {
+            let leaves = |o: &ComponentOccurrence| {
                 gone.iter().any(|(part, key, first)| o.component == *part && (!kept.contains(part) || stands_for(o, key, *first)))
             };
             for m in self.modules_holding(leaves) {
-                self.module_mut(m)?.occurrences_mut().retain(|o| !leaves(o));
+                self.module_mut(m)?.children_mut().retain(|o| !leaves(o));
             }
         }
         let g = self.generator_mut(generator)?;
@@ -407,11 +407,7 @@ impl Document {
             .iter()
             .filter_map(|(id, c)| match &c.kind {
                 ComponentKind::Module(m) => Some(
-                    m.occurrences()
-                        .iter()
-                        .filter(|o| o.component == component)
-                        .map(|o| (*id, o.transform, o.key.clone()))
-                        .collect::<Vec<_>>(),
+                    m.children().iter().filter(|o| o.component == component).map(|o| (*id, o.transform, o.key.clone())).collect::<Vec<_>>(),
                 ),
                 ComponentKind::Part(_) => None,
             })

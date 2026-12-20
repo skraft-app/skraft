@@ -182,7 +182,7 @@ fn a_body_out_of_a_machining_composition_keeps_taking_away() {
 fn a_body_out_of_the_part_becomes_a_part_beside_it() {
     let mut h = History::new(Document::new());
     let (target, part, _, drills) = drilled(&mut h, &[20.0]);
-    let parts = |h: &History| h.document().module(h.document().root()).unwrap().occurrences().len();
+    let parts = |h: &History| h.document().module(h.document().root()).unwrap().children().len();
     let out = h
         .apply(Operation::MoveBodies {
             from: target.clone(),
@@ -273,7 +273,7 @@ fn a_body_moved_into_a_module_becomes_a_part_there() {
     h.apply(op).unwrap();
     let doc = h.document();
     let inside = doc.context_of(&[module]).unwrap();
-    assert_eq!(doc.module(inside).unwrap().occurrences().len(), 2, "the block and the drill's part");
+    assert_eq!(doc.module(inside).unwrap().children().len(), 2, "the block and the drill's part");
 }
 
 #[test]
@@ -285,7 +285,7 @@ fn a_part_moved_into_another_becomes_its_body_and_not_into_itself() {
     let op = Operation::MoveParts { from: Vec::new(), occurrences: vec![above], to: target.clone(), copy: false };
     let out = h.apply(op).unwrap();
     let root = h.document().root();
-    assert_eq!(h.document().module(root).unwrap().occurrences().len(), 1, "the block's occurrence gone");
+    assert_eq!(h.document().module(root).unwrap().children().len(), 1, "the block's occurrence gone");
     let p = h.document().part(part).unwrap();
     assert_eq!(p.child(out.body_occurrences[0]).unwrap().sign, Sign::Positive);
     // The block joined above the board (the drill cuts 5 mm of it, as a body of the part).
@@ -293,7 +293,7 @@ fn a_part_moved_into_another_becomes_its_body_and_not_into_itself() {
     assert!((volume(h.document(), part) - (before + 200.0 * 50.0 * 18.0 - pin)).abs() < 1e-2, "{}", volume(h.document(), part));
     // A part into itself.
     let root = h.document().root();
-    let own = h.document().module(root).unwrap().occurrences()[0].id;
+    let own = h.document().module(root).unwrap().children()[0].id;
     let into_itself = Operation::MoveParts { from: Vec::new(), occurrences: vec![own], to: target.clone(), copy: false };
     assert!(matches!(h.apply(into_itself), Err(Error::Cycle)));
 }
@@ -310,18 +310,18 @@ fn an_occurrence_moved_into_another_module_keeps_its_world_place() {
         .unwrap();
     let world = |h: &History, path: &[Id], id: Id| {
         let doc = h.document();
-        let o = doc.module(doc.context_of(path).unwrap()).unwrap().occurrences().iter().find(|o| o.id == id).unwrap().clone();
+        let o = doc.module(doc.context_of(path).unwrap()).unwrap().children().iter().find(|o| o.id == id).unwrap().clone();
         doc.transform_of(path).unwrap() * o.transform
     };
     let before = world(&h, &[], a);
     let out = h.apply(Operation::MoveOccurrences { from: Vec::new(), occurrences: vec![a], to: vec![s], copy: false }).unwrap();
     assert_eq!(out.created, vec![a], "its id kept");
     assert!(world(&h, &[s], a).abs_diff_eq(before, 1e-9), "where it was");
-    assert_eq!(h.document().module(root).unwrap().occurrences().len(), 1, "out of the model's root");
+    assert_eq!(h.document().module(root).unwrap().children().len(), 1, "out of the model's root");
     // Back out, a copy: the one in the module left.
     let out = h.apply(Operation::MoveOccurrences { from: vec![s], occurrences: vec![a], to: Vec::new(), copy: true }).unwrap();
     assert!(world(&h, &[], out.created[0]).abs_diff_eq(before, 1e-9));
-    assert_eq!(h.document().module(h.document().context_of(&[s]).unwrap()).unwrap().occurrences().len(), 2);
+    assert_eq!(h.document().module(h.document().context_of(&[s]).unwrap()).unwrap().children().len(), 2);
     // The module into itself.
     let into_itself = Operation::MoveOccurrences { from: Vec::new(), occurrences: vec![s], to: vec![s], copy: false };
     assert!(matches!(h.apply(into_itself), Err(Error::Cycle)));

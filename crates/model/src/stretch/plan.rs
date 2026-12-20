@@ -11,7 +11,7 @@ use glam::DAffine3;
 use skraft_kernel::Stretch;
 
 use super::{Key, anchor_move, relative, within};
-use crate::document::{Document, Id, MAX_DEPTH, Occurrence};
+use crate::document::{ComponentOccurrence, Document, Id, MAX_DEPTH};
 use crate::generators::{ImageAt, MadeImage};
 use crate::{Error, Result};
 
@@ -47,7 +47,7 @@ pub struct StretchPlan {
 /// An occurrence a stretch reaches.
 #[derive(Clone, Debug)]
 pub(crate) struct Node {
-    pub occurrence: Occurrence,
+    pub occurrence: ComponentOccurrence,
     /// Its placement in the axes of the stretch reaching it.
     pub placed: DAffine3,
     pub fate: Fate,
@@ -79,7 +79,7 @@ pub(crate) struct Change {
     pub key: Key,
     pub axis: glam::DVec3,
     pub first: f64,
-    /// A module's occurrences, as the stretch reaches them.
+    /// A module's children, as the stretch reaches them.
     pub inner: Vec<Node>,
 }
 
@@ -130,7 +130,7 @@ impl Document {
         if !crate::ops::is_rigid(frame) {
             return Err(Error::Invalid(crate::Refusal::NotRigid));
         }
-        let holder = self.module(self.context_of(context)?)?.occurrences();
+        let holder = self.module(self.context_of(context)?)?.children();
         let mut planner = Planner { doc: self, images: Vec::new(), detaching: BTreeSet::new() };
         let nodes = planner.level(&occs, stretch, 0.0, 0, Some(holder), &mut Vec::new());
         Ok(StretchPlan {
@@ -147,17 +147,17 @@ impl Document {
 impl Planner<'_> {
     /// What the stretch `s` does to the occurrences `occs` of one module (each with its placement
     /// in `s`'s axes), `shift` how far along its axis the modules on the way moved their origins,
-    /// `holder` at the top the module's occurrences, `path` the occurrences leading here from the
+    /// `holder` at the top the module's children, `path` the occurrences leading here from the
     /// top. Its parts made sorted into images there ([`Document::made_images`]): an image a
     /// cutter crosses follows its source, or is detached (at the top, picked partly or along an
     /// axis its generator fixes); a module standing for a part made counts as that part.
     fn level(
         &mut self,
-        occs: &[(Occurrence, DAffine3)],
+        occs: &[(ComponentOccurrence, DAffine3)],
         s: &Stretch,
         shift: f64,
         depth: usize,
-        holder: Option<&[Occurrence]>,
+        holder: Option<&[ComponentOccurrence]>,
         path: &mut Vec<Id>,
     ) -> Vec<Node> {
         if depth > MAX_DEPTH {
@@ -204,7 +204,8 @@ impl Planner<'_> {
                         let (key, axis, first) = d.signature(o.component, &stretch, depth);
                         let inner = match d.module(o.component) {
                             Ok(m) => {
-                                let occs: Vec<(Occurrence, DAffine3)> = m.occurrences().iter().map(|c| (c.clone(), c.transform)).collect();
+                                let occs: Vec<(ComponentOccurrence, DAffine3)> =
+                                    m.children().iter().map(|c| (c.clone(), c.transform)).collect();
                                 path.push(o.id);
                                 let inner = self.level(&occs, &stretch, shift + anchor, depth + 1, None, path);
                                 path.pop();

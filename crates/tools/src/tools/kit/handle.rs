@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use glam::{DAffine3, DMat3, DQuat, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_kernel::box_corners;
-use skraft_model::{BodyOccurrence, EntityPath, GuidePath, Id, Occurrence, Part};
+use skraft_model::{BodyOccurrence, ComponentOccurrence, EntityPath, GuidePath, Id, Part};
 
 use crate::draw::{BoxStyle, Drawer, Ends, Pen};
 use crate::tools::{Cx, Key, Moved, OptionChoice, OptionValue, PointShape, ToolInput, ToolOption, WHITE, axis_ink, copy_key};
@@ -95,7 +95,12 @@ impl Bounds {
 /// `occs` of the context `context` hold: a part's exact box when it lies square to the axes
 /// (read from the document: there before its mesh is), else its display mesh's vertices (its
 /// box's corners would swell it); a module's parts as the scene places them.
-pub(crate) fn occurrences_bounds(cx: &Cx<'_>, context: &[Id], occs: &[&Occurrence], in_context: DAffine3) -> Option<(DVec3, DVec3)> {
+pub(crate) fn occurrences_bounds(
+    cx: &Cx<'_>,
+    context: &[Id],
+    occs: &[&ComponentOccurrence],
+    in_context: DAffine3,
+) -> Option<(DVec3, DVec3)> {
     let to_world = cx.doc.transform_of(context).ok()?;
     let mut b = Bounds::new();
     // What stands in a part's stead (a generator open's source) is measured in its place.
@@ -239,7 +244,7 @@ impl Target {
                 return None;
             }
             let a = cx.doc.module(cx.context_def).ok()?;
-            let occs: Vec<&Occurrence> = ids.iter().filter_map(|id| a.occurrence(*id)).collect();
+            let occs: Vec<&ComponentOccurrence> = ids.iter().filter_map(|id| a.child(*id)).collect();
             let in_context = match (axes, &occs[..]) {
                 (_, []) => return None,
                 (Axes::Entity, [o]) => o.transform,
@@ -272,7 +277,7 @@ impl Target {
         let mut b: Option<(DVec3, DVec3)> = None;
         for g in groups.iter().filter(|g| g.part.is_none()) {
             let a = cx.doc.module(cx.doc.context_of(&g.parent).ok()?).ok()?;
-            let occs: Vec<&Occurrence> = g.entities.iter().filter_map(|id| a.occurrence(*id)).collect();
+            let occs: Vec<&ComponentOccurrence> = g.entities.iter().filter_map(|id| a.child(*id)).collect();
             let in_parent = g.frame.inverse() * frame;
             let Some((lo, hi)) = occurrences_bounds(cx, &g.parent, &occs, in_parent) else { continue };
             b = Some(b.map_or((lo, hi), |(l, h)| (l.min(lo), h.max(hi))));

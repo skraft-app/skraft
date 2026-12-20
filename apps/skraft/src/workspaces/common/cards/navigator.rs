@@ -6,7 +6,7 @@ use crate::workspaces::common::object_menu::{self, Place, RenameRequest, scope_i
 use skraft_tools::MenuTarget;
 use skraft_tools::search::NameKey;
 
-fn occurrence_icon(doc: &Document, o: &Occurrence) -> egui::ImageSource<'static> {
+fn occurrence_icon(doc: &Document, o: &ComponentOccurrence) -> egui::ImageSource<'static> {
     if doc.part(o.component).is_ok() { icons::PART } else { icons::COMPONENT }
 }
 
@@ -139,7 +139,7 @@ pub(super) type Holds = FastMap<Id, bool>;
 pub(super) struct NavigatorRow<'d> {
     /// The occurrences above it.
     pub(super) path: Vec<Id>,
-    pub(super) occurrence: &'d Occurrence,
+    pub(super) occurrence: &'d ComponentOccurrence,
     /// Its folding state, for a module, a part, a composition.
     pub(super) fold: Option<Fold>,
     /// A module above it is hidden: it is not drawn either.
@@ -276,7 +276,7 @@ fn rows(
     if state.births.next_id != doc.next_id() {
         state.births.update(doc.next_id());
     }
-    if doc.root_module().occurrences().is_empty() {
+    if doc.root_module().children().is_empty() {
         area.show(ui, |ui| {
             ui.set_min_width(ui.available_width());
             let top = ui.cursor().top();
@@ -451,7 +451,7 @@ struct OccurrenceLinks {
     shapes: Option<String>,
 }
 
-fn occurrence_links(editor: &Editor, doc: &Document, here: Id, o: &Occurrence) -> OccurrenceLinks {
+fn occurrence_links(editor: &Editor, doc: &Document, here: Id, o: &ComponentOccurrence) -> OccurrenceLinks {
     let source = skraft_model::LinkSource { module: here, occurrence: o.id };
     let list: Vec<_> = editor.link_overlaps().of(source).collect();
     let overlap_tip = (!list.is_empty()).then(|| {
@@ -609,7 +609,7 @@ fn occurrence_line(
 fn drop_on_occurrence(
     ui: &egui::Ui,
     editor: &Editor,
-    o: &Occurrence,
+    o: &ComponentOccurrence,
     path: &EntityPath,
     response: &egui::Response,
     actions: &mut Vec<Action>,
@@ -694,7 +694,7 @@ fn occurrence_row(
         crate::kit::handles::publish(|| format!("navigator:fold:{}", o.id.0), fold);
     }
     // Bodies dragged onto their part's row: to its root (decision 0044).
-    // Dragged (decision 0044): the selected occurrences of its module with it when it
+    // Dragged (decision 0044): the selected children of its module with it when it
     // is selected. Dropped on: a part takes bodies or parts in, at its root; a module
     // makes a part of bodies.
     let (response, lifted) = crate::kit::touch::drag_source(ui, response);
@@ -702,7 +702,7 @@ fn occurrence_row(
         true => doc
             .context_of(&path.occurrences)
             .and_then(|c| doc.module(c))
-            .map(|a| a.occurrences().iter().map(|x| x.id).filter(|id| selection.contains(id)).collect())
+            .map(|a| a.children().iter().map(|x| x.id).filter(|id| selection.contains(id)).collect())
             .unwrap_or_default(),
         false => vec![o.id],
     };
@@ -725,7 +725,7 @@ fn occurrence_row(
     match (renaming, start_rename(ui, &response, renaming.is_some(), alone, key, renamed)) {
         (Some(true), Some(Some(name))) => {
             let context = doc.context_of(&path.occurrences).unwrap_or(doc.root());
-            actions.push(Action::Apply(Operation::RenameOccurrence { context, occurrence: o.id, name }));
+            actions.push(Action::Apply(Operation::RenameComponentOccurrence { context, occurrence: o.id, name }));
         }
         (_, Some(Some(name))) if !name.is_empty() => {
             actions.push(Action::Apply(Operation::RenameComponent { component: o.component, name }));
@@ -996,14 +996,14 @@ fn ordered<T>(items: &[T], by_name: bool, ahead: impl Fn(&T) -> bool, name: impl
     rows
 }
 
-/// The occurrences of a module as the navigator lists them: the modules first, each kind
+/// The children of a module as the navigator lists them: the modules first, each kind
 /// by the name its row shows first (its own, else its component's) when `by_name`.
-fn occurrences_ordered<'d>(doc: &Document, a: &'d skraft_model::Module, by_name: bool) -> Vec<&'d Occurrence> {
-    let name = |o: &Occurrence| {
+fn occurrences_ordered<'d>(doc: &Document, a: &'d skraft_model::Module, by_name: bool) -> Vec<&'d ComponentOccurrence> {
+    let name = |o: &ComponentOccurrence| {
         let own = (!o.name.is_empty()).then_some(o.name.as_str());
         NameKey::new(own.or_else(|| doc.component(o.component).ok().map(|c| c.name.as_str())).unwrap_or_default())
     };
-    ordered(a.occurrences(), by_name, |o| doc.module(o.component).is_ok(), name)
+    ordered(a.children(), by_name, |o| doc.module(o.component).is_ok(), name)
 }
 
 /// The bodies `bodies` of `p` as the navigator lists them: the compositions (and the nodes) first, each
@@ -1119,7 +1119,7 @@ pub(super) struct Filtered<'a, 'd> {
 
 impl<'d> Filtered<'_, 'd> {
     /// Does the occurrence `o` pass itself?
-    pub(super) fn occurrence(&self, o: &Occurrence) -> bool {
+    pub(super) fn occurrence(&self, o: &ComponentOccurrence) -> bool {
         let Ok(c) = self.doc.component(o.component) else { return false };
         self.matcher.name([o.name.as_str(), c.name.as_str()])
     }
@@ -1142,7 +1142,7 @@ impl<'d> Filtered<'_, 'd> {
         let h = match self.doc.component(c).map(|c| &c.kind) {
             Ok(ComponentKind::Part(p)) => self.holds_body(p, &p.children, 0),
             Ok(ComponentKind::Module(a)) if depth <= skraft_model::MAX_DEPTH => {
-                a.occurrences().iter().any(|o| self.occurrence(o) || self.holds(o.component, depth + 1))
+                a.children().iter().any(|o| self.occurrence(o) || self.holds(o.component, depth + 1))
             }
             _ => false,
         };
@@ -1186,7 +1186,7 @@ impl<'d> Filtered<'_, 'd> {
         bodies: &'d [skraft_model::BodyOccurrence],
         group: &mut Vec<Id>,
         path: &[Id],
-        o: &'d Occurrence,
+        o: &'d ComponentOccurrence,
         hidden_above: bool,
         out: &mut Vec<NavigatorRow<'d>>,
     ) {
@@ -1233,7 +1233,7 @@ fn in_error(doc: &Document, id: Id, memo: &mut FastMap<Id, bool>, depth: usize) 
         Ok(p) => p.pieces() != 1 || holds_failure(p, &p.children, 0),
         Err(_) => {
             depth <= skraft_model::MAX_DEPTH
-                && doc.module(id).is_ok_and(|a| a.occurrences().iter().any(|o| in_error(doc, o.component, memo, depth + 1)))
+                && doc.module(id).is_ok_and(|a| a.children().iter().any(|o| in_error(doc, o.component, memo, depth + 1)))
         }
     };
     memo.insert(id, e);
@@ -1418,7 +1418,7 @@ impl PartsDrag {
         let component = doc.resolve(part).ok()?.component;
         let context = doc.context_of(&self.from).ok()?;
         let placed =
-            doc.module(context).ok()?.occurrences().iter().filter(|o| self.occurrences.contains(&o.id)).any(|o| o.component == component);
+            doc.module(context).ok()?.children().iter().filter(|o| self.occurrences.contains(&o.id)).any(|o| o.component == component);
         (!inside && !itself && !placed).then(|| Operation::MoveParts {
             from: self.from.clone(),
             occurrences: self.occurrences.clone(),
@@ -1436,7 +1436,7 @@ impl PartsDrag {
         let holds = doc
             .module(from)
             .ok()?
-            .occurrences()
+            .children()
             .iter()
             .filter(|o| self.occurrences.contains(&o.id))
             .any(|o| doc.contains_component(o.component, into));

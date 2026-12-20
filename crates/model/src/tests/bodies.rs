@@ -383,7 +383,7 @@ fn an_older_file_names_bodies_as_definitions() {
     let (h, part, _) = board_and_drilled_block();
     let json = h.document().to_json().unwrap();
     let mut file: serde_json::Value = serde_json::from_str(&json).unwrap();
-    with_body_definitions(&mut file);
+    as_revision_8(&mut file);
     let older = &file["document"]["components"][part.0.to_string()]["kind"]["part"];
     assert!(older["defs"].as_array().unwrap().iter().any(|d| d["composition"]["children"][0]["def"].is_u64()), "{older}");
     file["revision"] = 8.into();

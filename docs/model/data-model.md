@@ -30,10 +30,16 @@ Component { id, name, named, kind, guides, behavior, props, source, description,
   description, url : what it is and where it comes from, optional (A part's box)
   kind     = Part     { bodies, children, shape, failed, material, finish, coverings, faces }
                                                                     — a part (Bodies)
-           | Module { occurrences: Vec<Occurrence>, links: Vec<Link> }
+           | Module   { children: Vec<ComponentOccurrence>, links: Vec<Link> }
                                                                     — a module (Links)
-Occurrence { id, name, component: Id, transform: T, hidden, props }  — an occurrence
+ComponentOccurrence { id, name, component: Id, transform: T, hidden, props }  — an occurrence
 ```
+
+A module holds its `children`, as a part does ([Bodies](bodies.md#the-model)): `occurrences`
+only ever names the copies of something — a component's in the model, a body's in its part —,
+so that a component's `occurrences` are never read as what it holds. The occurrences of a
+component and of a body are `ComponentOccurrence` and `BodyOccurrence`, as the control
+protocol's `model.components.occurrences` and `model.components.bodies.occurrences`.
 
 Guides, bodies and their occurrences have `props` too: typed values by key
 ([Properties](properties.md)).

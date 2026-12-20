@@ -218,6 +218,7 @@ The steps so far:
 | 7 | 2026-12-14 | A generator made in the part it consumed says so ([Generators](../model/generators.md#making-and-changing-them)): `in_place` set on a generator whose parts no module but the root holds alone, nor, chained, modules standing for them |
 | 8 | 2026-12-14 | A generator keeps its frames, its parts' axes read from them ([decision 0085](../decisions/0085-generators-keep-their-frames.md)): an output's `placement` → `frame`, its value the same |
 | 9 | 2026-12-20 | The code's names follow the control protocol's ([Bodies](../model/bodies.md#the-model)): a part's `defs` → `bodies` and its `bodies` → `children` (a component's part, a generator's `source`), an occurrence's and a generator's output's `def` → `body`, a property definition's `applies_to` values `body` → `body_occurrence` and `body_def` → `body` |
+| 10 | 2026-12-20 | A module holds its `children`, as a part does ([Data model](../model/data-model.md)): a module's `occurrences` → `children`, a property definition's `applies_to` value `occurrence` → `component_occurrence` |
  **Why:** a counter tells apart what the content cannot (a field keeping its name and
 changing its meaning); steps on the JSON keep the older shapes out of the model.
 

@@ -97,9 +97,9 @@ fn a_replaced_step_undoes_to_the_state_before_it() {
     assert_eq!(h.journal().count(), 1);
     assert_eq!(h.undo_op(), Some(&again), "the step takes the operation done again");
     assert!(h.undo());
-    assert!(h.document().root_module().occurrences().is_empty(), "one undo, back before it");
+    assert!(h.document().root_module().children().is_empty(), "one undo, back before it");
     assert!(h.redo());
-    assert_eq!(h.document().root_module().occurrences().len(), 1);
+    assert_eq!(h.document().root_module().children().len(), 1);
     assert!(h.undo());
     assert!(!h.replace_last(Document::new(), cube_op(&Document::new(), 5.0)), "not with steps undone");
 }

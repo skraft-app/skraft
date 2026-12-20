@@ -195,7 +195,7 @@ impl Editor {
             After::SelectDeep => {
                 let doc = self.document();
                 let holds = |parent: &[skraft_model::Id], id| {
-                    doc.context_of(parent).and_then(|c| doc.module(c)).is_ok_and(|a| a.occurrence(id).is_some())
+                    doc.context_of(parent).and_then(|c| doc.module(c)).is_ok_and(|a| a.child(id).is_some())
                 };
                 let paths: Vec<EntityPath> = outcome
                     .created
@@ -535,7 +535,7 @@ impl Editor {
         }
         let doc = self.document();
         let Ok(context) = doc.module(self.context_definition()) else { return Vec::new() };
-        self.selection.iter().filter(|id| context.occurrence(**id).is_some()).map(|id| EntityPath::new(self.context.clone(), *id)).collect()
+        self.selection.iter().filter(|id| context.child(**id).is_some()).map(|id| EntityPath::new(self.context.clone(), *id)).collect()
     }
 
     /// The export of the selection (`selection`), else of the whole model named `model`, as
@@ -871,7 +871,7 @@ impl Editor {
                 {
                     // By the module's index: the selection and the module can hold tens
                     // of thousands.
-                    self.selection.retain(|id| a.occurrence(*id).is_some() || guide(id));
+                    self.selection.retain(|id| a.child(*id).is_some() || guide(id));
                 }
             }
         }

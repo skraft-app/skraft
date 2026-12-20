@@ -7,7 +7,7 @@ use glam::DAffine3;
 use skraft_i18n::t;
 
 use crate::clipboard::BodyFragment;
-use crate::document::{Body, BodyOccurrence, ComponentKind, Document, EntityPath, Guide, Id, Module, Occurrence, Part, Sign};
+use crate::document::{Body, BodyOccurrence, ComponentKind, ComponentOccurrence, Document, EntityPath, Guide, Id, Module, Part, Sign};
 use crate::{Error, FastMap, Refusal, Result};
 
 use super::{Outcome, Scope, Solver, Warning, is_rigid};
@@ -30,11 +30,11 @@ impl Document {
             _ => {
                 let name = fragment.component(fragment.root)?.name.clone();
                 let module = self.insert_component(&name, true, ComponentKind::Module(Module::new(top)));
-                Occurrence::new(self.fresh_id(), module, transform)
+                ComponentOccurrence::new(self.fresh_id(), module, transform)
             }
         };
         let id = placed.id;
-        self.module_mut(context)?.occurrences_mut().push(placed);
+        self.module_mut(context)?.children_mut().push(placed);
         Ok(Outcome { created: vec![id], warning: Warning::renamed(renamed), ..Outcome::default() })
     }
 
@@ -86,8 +86,8 @@ impl Document {
         self.component_mut(part)?.guides = fragment.guides.iter().map(|g| Guide { id: self.fresh_id(), ..g.clone() }).collect();
         self.recompute(part, None, solver)?;
         let id = self.fresh_id();
-        let placed = Occurrence { name: occurrence_name, ..Occurrence::new(id, part, transform * fragment.world) };
-        self.module_mut(context)?.occurrences_mut().push(placed);
+        let placed = ComponentOccurrence { name: occurrence_name, ..ComponentOccurrence::new(id, part, transform * fragment.world) };
+        self.module_mut(context)?.children_mut().push(placed);
         Ok(Outcome { created: vec![id], warning: Warning::renamed(renamed), ..Outcome::default() })
     }
 

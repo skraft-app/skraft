@@ -122,7 +122,7 @@ impl Document {
         }
         let (mut at, mut t) = (module, DAffine3::IDENTITY);
         for &i in path {
-            let o = self.module(at)?.occurrence(i).ok_or(Error::NotFound(i))?;
+            let o = self.module(at)?.child(i).ok_or(Error::NotFound(i))?;
             t *= o.transform;
             at = o.component;
         }
@@ -214,7 +214,7 @@ impl Document {
     pub(crate) fn link_source(&self, holder: Id, link: &Link) -> Option<LinkSource> {
         let (last, above) = link.source.split_last()?;
         let (module, _) = self.module_through(holder, above)?;
-        self.module(module).ok()?.occurrence(*last)?;
+        self.module(module).ok()?.child(*last)?;
         Some(LinkSource { module, occurrence: *last })
     }
 
@@ -225,7 +225,7 @@ impl Document {
         // The module each prefix of `receiver` leads to, the model first.
         let mut holders = vec![self.root()];
         for &i in &receiver[..receiver.len().saturating_sub(1)] {
-            let next = self.module(*holders.last()?).ok()?.occurrence(i)?.component;
+            let next = self.module(*holders.last()?).ok()?.child(i)?.component;
             holders.push(next);
         }
         holders.iter().enumerate().rev().find_map(|(k, &holder)| {
@@ -241,7 +241,7 @@ impl Document {
     fn module_through(&self, holder: Id, path: &[Id]) -> Option<(Id, DAffine3)> {
         let (mut at, mut t) = (holder, DAffine3::IDENTITY);
         for &i in path {
-            let o = self.module(at).ok()?.occurrence(i)?;
+            let o = self.module(at).ok()?.child(i)?;
             t *= o.transform;
             at = o.component;
         }
@@ -283,7 +283,7 @@ impl Document {
                 .iter()
                 .filter(|(id, c)| {
                     !holding.contains(*id)
-                        && matches!(&c.kind, ComponentKind::Module(a) if a.occurrences().iter().any(|o| holding.contains(&o.component)))
+                        && matches!(&c.kind, ComponentKind::Module(a) if a.children().iter().any(|o| holding.contains(&o.component)))
                 })
                 .map(|(id, _)| *id)
                 .collect();
@@ -419,7 +419,7 @@ impl Document {
                 if !targets.iter().all(|t| t.abs_diff_eq(first, SEATED)) {
                     return None;
                 }
-                doc.module_mut(s.module).ok()?.occurrence_mut(s.occurrence)?.transform = first;
+                doc.module_mut(s.module).ok()?.child_mut(s.occurrence)?.transform = first;
                 pending.retain(|p| *p != s);
             }
         }
@@ -444,7 +444,7 @@ impl Document {
                 moves.push((*s, *first));
             } else {
                 gap = targets.iter().fold(gap, |g, t| g.max(t.translation.distance(first.translation)));
-                let o = self.module(s.module)?.occurrence(s.occurrence).ok_or(Error::NotFound(s.occurrence))?;
+                let o = self.module(s.module)?.child(s.occurrence).ok_or(Error::NotFound(s.occurrence))?;
                 names.push(self.component(o.component)?.name.clone());
             }
         }
@@ -452,7 +452,7 @@ impl Document {
         // where it is not seated after all (a closed cycle of copies) goes back and is told.
         let mut was = Vec::with_capacity(moves.len());
         for (s, t) in &moves {
-            let o = self.module_mut(s.module)?.occurrence_mut(s.occurrence).ok_or(Error::NotFound(s.occurrence))?;
+            let o = self.module_mut(s.module)?.child_mut(s.occurrence).ok_or(Error::NotFound(s.occurrence))?;
             was.push(std::mem::replace(&mut o.transform, *t));
         }
         let mut kept = vec![true; moves.len()];
@@ -473,10 +473,10 @@ impl Document {
                 kept[k] = false;
                 gap = gap.max(far);
                 let s = moves[k].0;
-                if let Some(o) = self.module_mut(s.module)?.occurrence_mut(s.occurrence) {
+                if let Some(o) = self.module_mut(s.module)?.child_mut(s.occurrence) {
                     o.transform = was[k];
                 }
-                let o = self.module(s.module)?.occurrence(s.occurrence).ok_or(Error::NotFound(s.occurrence))?;
+                let o = self.module(s.module)?.child(s.occurrence).ok_or(Error::NotFound(s.occurrence))?;
                 names.push(self.component(o.component)?.name.clone());
             }
         }
@@ -503,7 +503,7 @@ impl Document {
             let mut at = holder;
             for &occurrence in &path {
                 self.apply_in_place(&crate::Operation::MakeUnique { context: at, occurrence }, solver)?;
-                at = self.module(at)?.occurrence(occurrence).ok_or(Error::NotFound(occurrence))?.component;
+                at = self.module(at)?.child(occurrence).ok_or(Error::NotFound(occurrence))?.component;
             }
             touched.extend([old, at]);
         }
@@ -687,7 +687,7 @@ impl Document {
         while i < path.len() {
             let (n, ids) = step(at, &path[i..]).unwrap_or_else(|| (1, vec![path[i]]));
             for id in ids {
-                at = self.module(at).ok()?.occurrence(id)?.component;
+                at = self.module(at).ok()?.child(id)?.component;
                 out.push(id);
             }
             i += n;
@@ -726,7 +726,7 @@ impl Document {
             for l in a.links() {
                 let (mut at, mut depth) = (id, 0);
                 while l.source.len() > depth + 1 && l.receiver.len() > depth + 1 && l.source[depth] == l.receiver[depth] {
-                    let Some(next) = self.module(at).ok().and_then(|a| a.occurrence(l.source[depth])).map(|o| o.component) else { break };
+                    let Some(next) = self.module(at).ok().and_then(|a| a.child(l.source[depth])).map(|o| o.component) else { break };
                     (at, depth) = (next, depth + 1);
                 }
                 if depth == 0 {

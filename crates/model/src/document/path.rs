@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{Error, Result};
 
-use super::{Document, Guide, Id, Occurrence, Part};
+use super::{ComponentOccurrence, Document, Guide, Id, Part};
 
 /// A guide in the scene (docs/tools/tape-measure.md): the occurrences from the root to the
 /// component it belongs to — a module, or a part placed by the last one —, then its id. Two
@@ -78,7 +78,7 @@ impl Document {
             self.context_of(&occurrences[..k])
                 .ok()
                 .and_then(|c| self.module(c).ok())
-                .and_then(|a| a.occurrence(occurrences[k]))
+                .and_then(|a| a.child(occurrences[k]))
                 .is_some_and(|o| self.occurrence_count(o.component) > 1)
         })
     }
@@ -87,7 +87,7 @@ impl Document {
     pub fn context_of(&self, occurrences: &[Id]) -> Result<Id> {
         let mut at = self.root;
         for &i in occurrences {
-            let o = self.module(at)?.occurrence(i).ok_or(Error::NotFound(i))?;
+            let o = self.module(at)?.child(i).ok_or(Error::NotFound(i))?;
             self.module(o.component)?;
             at = o.component;
         }
@@ -98,7 +98,7 @@ impl Document {
     /// places — and its axes to the root's.
     pub fn component_at(&self, occurrences: &[Id]) -> Result<(Id, DAffine3)> {
         let Some((&last, parents)) = occurrences.split_last() else { return Ok((self.root, DAffine3::IDENTITY)) };
-        let o = self.module(self.context_of(parents)?)?.occurrence(last).ok_or(Error::NotFound(last))?;
+        let o = self.module(self.context_of(parents)?)?.child(last).ok_or(Error::NotFound(last))?;
         Ok((o.component, self.transform_of(parents)? * o.transform))
     }
 
@@ -113,7 +113,7 @@ impl Document {
         let mut at = self.root;
         let mut t = DAffine3::IDENTITY;
         for &i in occurrences {
-            let o = self.module(at)?.occurrence(i).ok_or(Error::NotFound(i))?;
+            let o = self.module(at)?.child(i).ok_or(Error::NotFound(i))?;
             t *= o.transform;
             at = o.component;
         }
@@ -121,9 +121,9 @@ impl Document {
     }
 
     /// The occurrence a path names.
-    pub fn resolve(&self, path: &EntityPath) -> Result<&Occurrence> {
+    pub fn resolve(&self, path: &EntityPath) -> Result<&ComponentOccurrence> {
         let ctx = self.context_of(&path.occurrences)?;
-        self.module(ctx)?.occurrence(path.entity).ok_or(Error::NotFound(path.entity))
+        self.module(ctx)?.child(path.entity).ok_or(Error::NotFound(path.entity))
     }
 
     /// The part a path names, and its part-to-world transform.
@@ -169,6 +169,6 @@ impl Document {
 
     /// Is the occurrence `id` of the module `context` a module's (can it be entered)?
     pub fn is_module_occurrence(&self, context: Id, id: Id) -> bool {
-        self.module(context).ok().and_then(|a| a.occurrence(id)).is_some_and(|o| self.module(o.component).is_ok())
+        self.module(context).ok().and_then(|a| a.child(id)).is_some_and(|o| self.module(o.component).is_ok())
     }
 }

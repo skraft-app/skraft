@@ -79,7 +79,7 @@ impl Document {
         let world = self.transform_of(from)?;
         let (guides, entities) = self.split_guides(context, ids)?;
         let occurrences = self.occurrences_of(context, &entities)?;
-        let occurrences = occurrences.into_iter().map(|o| crate::Occurrence { transform: world * o.transform, ..o }).collect();
+        let occurrences = occurrences.into_iter().map(|o| crate::ComponentOccurrence { transform: world * o.transform, ..o }).collect();
         let shown = self.component(context)?;
         let guides = shown.guides.iter().filter(|g| guides.contains(&g.id)).map(|g| g.moved(g.id, &world)).collect();
         self.fragment(occurrences, guides, self.next_id)
@@ -119,7 +119,7 @@ impl Document {
     /// A fragment whose root holds `occurrences` and `guides` (in world axes), with the
     /// components they use at any depth and the materials they are painted with; ids counted
     /// from `next_id`.
-    fn fragment(&self, occurrences: Vec<crate::Occurrence>, guides: Vec<Guide>, next_id: u64) -> Result<Document> {
+    fn fragment(&self, occurrences: Vec<crate::ComponentOccurrence>, guides: Vec<Guide>, next_id: u64) -> Result<Document> {
         // The components the occurrences use, at any depth, and their materials.
         let mut components = BTreeSet::new();
         let mut materials: BTreeSet<Id> = BTreeSet::new();
@@ -129,7 +129,7 @@ impl Document {
                 continue;
             }
             match &self.component(id)?.kind {
-                ComponentKind::Module(a) => stack.extend(a.occurrences().iter().map(|o| o.component)),
+                ComponentKind::Module(a) => stack.extend(a.children().iter().map(|o| o.component)),
                 ComponentKind::Part(p) => materials.extend(p.materials_held()),
             }
         }
@@ -209,7 +209,7 @@ impl Document {
             match &c.kind {
                 ComponentKind::Module(a) => {
                     // Reversed: popped in the module's order.
-                    for o in a.occurrences().iter().rev().filter(|o| !o.hidden) {
+                    for o in a.children().iter().rev().filter(|o| !o.hidden) {
                         stack.push((o.component, t * o.transform, &o.name));
                     }
                 }

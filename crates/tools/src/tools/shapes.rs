@@ -811,7 +811,7 @@ fn part_options(cx: &Cx<'_>, first: &First) -> Vec<ToolOption> {
 /// The box of the module `parent` (its occurrences from the root), in its axes.
 fn container_bounds(cx: &Cx<'_>, parent: &[Id]) -> Option<(DVec3, DVec3)> {
     let module = cx.doc.module(cx.doc.context_of(parent).ok()?).ok()?;
-    let occs: Vec<_> = module.occurrences().iter().collect();
+    let occs: Vec<_> = module.children().iter().collect();
     super::kit::handle::occurrences_bounds(cx, parent, &occs, DAffine3::IDENTITY)
 }
 

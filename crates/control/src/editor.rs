@@ -347,16 +347,16 @@ fn occurrence_edit(e: &mut Editor, p: &OccurrenceEditParams) -> Outcome {
     };
     let parents: Vec<Id> = parents.iter().map(|&i| Id(i)).collect();
     let (doc, occurrence) = (e.document(), Id(last));
-    let context = doc.context_of(&parents).ok().filter(|&m| doc.module(m).ok().and_then(|m| m.occurrence(occurrence)).is_some());
+    let context = doc.context_of(&parents).ok().filter(|&m| doc.module(m).ok().and_then(|m| m.child(occurrence)).is_some());
     let Some(context) = context else {
         return Err(Error::Failed(format!("no occurrence at the path {:?} (model.geometry gives the paths)", p.path)));
     };
     let mut ops = Vec::new();
     if let Some(name) = &p.name {
-        ops.push(Operation::RenameOccurrence { context, occurrence, name: name.clone() });
+        ops.push(Operation::RenameComponentOccurrence { context, occurrence, name: name.clone() });
     }
     apply_all(e, "model.components.occurrences.edit", ops)?;
-    let name = e.document().module(context).ok().and_then(|m| m.occurrence(occurrence)).map(|o| o.name.clone());
+    let name = e.document().module(context).ok().and_then(|m| m.child(occurrence)).map(|o| o.name.clone());
     Ok(Answer::Json(json!({ "revision": e.history().revision(), "name": name.unwrap_or_default() })))
 }
 

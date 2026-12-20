@@ -617,10 +617,10 @@ impl Document {
     pub(crate) fn separate(&mut self, path: &EntityPath) -> Result<()> {
         let mut at = self.root;
         for &i in path.occurrences.iter().chain(std::iter::once(&path.entity)) {
-            let o = self.module(at)?.occurrence(i).ok_or(Error::NotFound(i))?.component;
+            let o = self.module(at)?.child(i).ok_or(Error::NotFound(i))?.component;
             let own = if self.occurrence_count(o) > 1 {
                 let copy = self.copy_component(o)?;
-                if let Some(occ) = self.module_mut(at)?.occurrence_mut(i) {
+                if let Some(occ) = self.module_mut(at)?.child_mut(i) {
                     occ.component = copy;
                 }
                 self.made_unique(at, i, o, copy)?;

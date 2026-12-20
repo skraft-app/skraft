@@ -5,8 +5,8 @@
 use glam::DAffine3;
 use skraft_i18n::{t, tp};
 use skraft_model::{
-    BodiesTo, ComponentKind, Document, EntityPath, Family, FastMap, FastSet, GuideShape, Id, MaterialKind, Nature, Occurrence, Operation,
-    PropTarget, Scope, Sign, Source, measure,
+    BodiesTo, ComponentKind, ComponentOccurrence, Document, EntityPath, Family, FastMap, FastSet, GuideShape, Id, MaterialKind, Nature,
+    Operation, PropTarget, Scope, Sign, Source, measure,
 };
 use skraft_tools::Editor;
 

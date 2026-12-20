@@ -96,7 +96,7 @@ impl Editor {
                 let root = f.component(f.root()).ok()?;
                 let mut hull = guide_points(&root.guides.iter().map(|g| g.shape).collect::<Vec<_>>(), &DAffine3::IDENTITY);
                 if let Some(ctx) = ContextIndex::new(doc, &self.context) {
-                    for o in f.root_module().occurrences() {
+                    for o in f.root_module().children() {
                         let b = self.content_bounds(&ctx, o.id, DAffine3::IDENTITY);
                         hull.extend(b.map(|b| b.corners()).into_iter().flatten());
                     }

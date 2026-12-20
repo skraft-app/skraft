@@ -86,7 +86,7 @@ impl Editor {
             let show_hidden = self.document().settings().display.show_hidden;
             self.document()
                 .module(self.context_definition())
-                .map(|a| a.occurrences().iter().filter(|o| show_hidden || !o.hidden).map(|o| o.id).collect())
+                .map(|a| a.children().iter().filter(|o| show_hidden || !o.hidden).map(|o| o.id).collect())
                 .unwrap_or_default()
         };
         ids.extend(self.shown_guides());
@@ -308,7 +308,7 @@ impl Editor {
         }
         let doc = self.document();
         let ctx = self.context_definition();
-        let is_part = doc.module(ctx).ok().and_then(|a| a.occurrence(id)).is_some_and(|o| doc.part(o.component).is_ok());
+        let is_part = doc.module(ctx).ok().and_then(|a| a.child(id)).is_some_and(|o| doc.part(o.component).is_ok());
         if doc.is_module_occurrence(ctx, id) {
             self.context.push(id);
         } else if is_part {
@@ -432,7 +432,7 @@ impl Editor {
         }
         let doc = self.document();
         let modules = doc.components().filter_map(|c| c.as_module()).chain([doc.root_module()]);
-        let any = modules.flat_map(|a| a.occurrences()).any(|o| o.hidden);
+        let any = modules.flat_map(|a| a.children()).any(|o| o.hidden);
         self.has_hidden.set(Some((revision, any)));
         any
     }
@@ -670,7 +670,7 @@ impl Editor {
         }
         let context = self.context_definition();
         let Ok(a) = self.document().module(context) else { return };
-        let occurrences: Vec<Id> = self.selection.iter().copied().filter(|id| a.occurrence(*id).is_some()).collect();
+        let occurrences: Vec<Id> = self.selection.iter().copied().filter(|id| a.child(*id).is_some()).collect();
         for occurrence in occurrences {
             self.queue.push_back((Operation::MakeUnique { context, occurrence }, After::Unique));
         }

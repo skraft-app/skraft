@@ -24,10 +24,10 @@ fn a_primitive_is_a_part_in_its_own_axes() {
     assert!(!doc.component(o.component).unwrap().named);
 
     assert!(h.undo());
-    assert!(h.document().root_module().occurrences().is_empty());
+    assert!(h.document().root_module().children().is_empty());
     assert_eq!(h.document().components().count(), 0, "the part went with its occurrence");
     assert!(h.redo());
-    assert_eq!(h.document().root_module().occurrences()[0].id, a);
+    assert_eq!(h.document().root_module().children()[0].id, a);
 }
 
 #[test]
@@ -113,7 +113,7 @@ fn modules_group_ungroup_and_share() {
     let b = add(&mut h, cube(DVec3::new(20.0, 0.0, 0.0), 10.0));
     let g = h.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().created[0];
     let doc = h.document();
-    assert_eq!(doc.root_module().occurrences().len(), 1);
+    assert_eq!(doc.root_module().children().len(), 1);
     let asm = occ(doc, &EntityPath::root(g)).component;
     assert_eq!(doc.component(asm).unwrap().name, "Module#1");
     assert_eq!(doc.context_of(&[g]).unwrap(), asm);
@@ -289,7 +289,7 @@ fn occurrences_hide_and_show() {
     // Ungrouped, a hidden module leaves its content hidden.
     let mut x = h.clone();
     let out = x.apply(Operation::Ungroup { context: root, occurrence: asm }).unwrap();
-    assert!(out.created.iter().all(|id| x.document().root_module().occurrence(*id).unwrap().hidden));
+    assert!(out.created.iter().all(|id| x.document().root_module().child(*id).unwrap().hidden));
 
     // Shown again one by one, or all at once; undone in one step.
     h.apply(Operation::SetHidden { context: root, entities: vec![asm], hidden: false }).unwrap();
@@ -307,7 +307,7 @@ fn occurrences_hide_and_show() {
 
 /// The module the occurrence `o` of the root places.
 pub(super) fn asm_def(h: &History, o: Id) -> Id {
-    h.document().root_module().occurrence(o).unwrap().component
+    h.document().root_module().child(o).unwrap().component
 }
 
 /// What `placed_changes` should find, the long way: every placement compared by path.
@@ -346,7 +346,7 @@ fn placed_changes_skip_only_what_is_shared() {
     h.apply(Operation::Duplicate { context: root, entities: vec![asm], transform: DAffine3::from_translation(DVec3::Y * 300.0) }).unwrap();
     let before = h.document().clone();
     let component = before.resolve(&EntityPath::root(asm)).unwrap().component;
-    let inner = before.module(component).unwrap().occurrences()[0].id;
+    let inner = before.module(component).unwrap().children()[0].id;
     let part_b = before.resolve(&EntityPath::root(b)).unwrap().component;
 
     // Nothing changed: nothing found; a part named touched: each of its placements.
@@ -383,35 +383,35 @@ fn placed_changes_skip_only_what_is_shared() {
 }
 
 /// An occurrence of `component`, for the module's own tests.
-fn bare_occurrence(id: u64, component: Id) -> Occurrence {
-    Occurrence::new(Id(id), component, DAffine3::IDENTITY)
+fn bare_occurrence(id: u64, component: Id) -> ComponentOccurrence {
+    ComponentOccurrence::new(Id(id), component, DAffine3::IDENTITY)
 }
 
 #[test]
 fn a_module_finds_its_occurrences_as_a_scan_does() {
-    let scan = |a: &Module, id: Id| a.occurrences().iter().position(|o| o.id == id);
+    let scan = |a: &Module, id: Id| a.children().iter().position(|o| o.id == id);
     let check = |a: &Module, what: &str| {
         // Every id there, some that are not; each asked often enough to build the index.
         for _ in 0..2 {
             for id in (0..400).map(Id) {
                 assert_eq!(a.position(id), scan(a, id), "{what}: {id:?}");
-                assert_eq!(a.occurrence(id).map(|o| o.id), scan(a, id).map(|_| id), "{what}");
+                assert_eq!(a.child(id).map(|o| o.id), scan(a, id).map(|_| id), "{what}");
             }
         }
     };
     let part = Id(10_000);
     let mut a = Module::new((0..200).map(|i| bare_occurrence(i * 2, part)).collect());
     check(&a, "built");
-    a.occurrences_mut().retain(|o| o.id.0 % 3 != 0);
+    a.children_mut().retain(|o| o.id.0 % 3 != 0);
     check(&a, "some removed");
-    a.occurrences_mut().insert(5, bare_occurrence(301, part));
-    a.occurrences_mut().push(bare_occurrence(303, part));
-    a.occurrences_mut().reverse();
+    a.children_mut().insert(5, bare_occurrence(301, part));
+    a.children_mut().push(bare_occurrence(303, part));
+    a.children_mut().reverse();
     check(&a, "added, reordered");
     // A clone keeps the index; changing it leaves the original as it was.
     let mut b = a.clone();
     check(&b, "clone");
-    b.occurrences_mut().truncate(10);
+    b.children_mut().truncate(10);
     check(&b, "clone cut");
     check(&a, "original");
     // A few: scanned, never indexed.
@@ -424,7 +424,7 @@ fn placements_are_counted_over_the_distinct_modules() {
     // The counts every path gives, one by one.
     fn by_path(doc: &Document, component: Id, placed: &mut std::collections::HashMap<Id, usize>) {
         let Ok(a) = doc.module(component) else { return };
-        for o in a.occurrences() {
+        for o in a.children() {
             *placed.entry(o.component).or_default() += 1;
             by_path(doc, o.component, placed);
         }

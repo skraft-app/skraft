@@ -109,16 +109,16 @@ impl Document {
     /// `crossed[k]` when a cutter crosses `occs[k]`, as the stretch's plan finds it,
     /// [`Document::reach`]) sorted into images ([`MadeImage`]): each its generator, its members
     /// (indices into `occs`, in order), those a cutter crosses, and — `holder` given, the
-    /// occurrences of the module at the top of the stretch — whether it is partial (another of
+    /// children of the module at the top of the stretch — whether it is partial (another of
     /// them stands for a key of its generator it lacks) or fixed (a member crossed along an axis
     /// its generator fixes). A module standing for a part made consumed by another generator
     /// (generators chained) counts as that part.
     pub(crate) fn made_images(
         &self,
-        occs: &[(Occurrence, DAffine3)],
+        occs: &[(ComponentOccurrence, DAffine3)],
         s: &Stretch,
         crossed: &[bool],
-        holder: Option<&[Occurrence]>,
+        holder: Option<&[ComponentOccurrence]>,
     ) -> Vec<ImageAt> {
         let mut images: Vec<ImageAt> = Vec::new();
         for (k, (o, t)) in occs.iter().enumerate() {
@@ -194,7 +194,7 @@ impl Document {
             // Its generator's parts beside them the stretch does not reach follow too.
             if let Ok(m) = self.context_of(&p.occurrences).and_then(|c| self.module(c)) {
                 let beside: Vec<EntityPath> = m
-                    .occurrences()
+                    .children()
                     .iter()
                     .filter(|x| self.standing_for(x.component).is_some_and(|(g, _)| g.id == image.generator))
                     .map(|x| EntityPath::new(p.occurrences.clone(), x.id))
@@ -312,14 +312,14 @@ impl Document {
             .components
             .values()
             .filter_map(|c| Some((c.id, c.as_module()?)))
-            .flat_map(|(module, a)| a.occurrences().iter().map(move |o| (module, o)))
+            .flat_map(|(module, a)| a.children().iter().map(move |o| (module, o)))
             .filter(|(module, o)| {
                 !reached.contains(&(*module, o.id)) && self.standing_for(o.component).is_some_and(|(g, _)| g.id == generator)
             })
             .map(|(module, o)| (module, o.id, o.transform.transform_vector3(self.source_in_part(o).transform_vector3(by))))
             .collect();
         for (module, occurrence, v) in moves {
-            if let Some(o) = self.module_mut(module)?.occurrence_mut(occurrence) {
+            if let Some(o) = self.module_mut(module)?.child_mut(occurrence) {
                 o.transform = DAffine3::from_translation(v) * o.transform;
             }
         }
@@ -331,9 +331,9 @@ impl Document {
     fn shift_made(&mut self, context: &[Id], path: &[Id], by: DVec3) -> Result<()> {
         let Some(EntityPath { occurrences, entity: occurrence, .. }) = member_path(context, path) else { return Ok(()) };
         let module = self.context_of(&occurrences)?;
-        let o = self.module(module)?.occurrence(occurrence).ok_or(Error::NotFound(occurrence))?;
+        let o = self.module(module)?.child(occurrence).ok_or(Error::NotFound(occurrence))?;
         let v = o.transform.transform_vector3(self.source_in_part(o).transform_vector3(by));
-        if let Some(o) = self.module_mut(module)?.occurrence_mut(occurrence) {
+        if let Some(o) = self.module_mut(module)?.child_mut(occurrence) {
             o.transform = DAffine3::from_translation(v) * o.transform;
         }
         Ok(())
@@ -345,7 +345,7 @@ impl Document {
     fn place_copies(&mut self, context: &[Id], path: &[Id], copies: &BTreeMap<Id, Id>) -> Result<()> {
         let mut at = self.context_of(context)?;
         for (k, &occurrence) in path.iter().enumerate() {
-            let component = self.module(at)?.occurrence(occurrence).ok_or(Error::NotFound(occurrence))?.component;
+            let component = self.module(at)?.child(occurrence).ok_or(Error::NotFound(occurrence))?.component;
             let last = k + 1 == path.len();
             let to = if let Some(to) = copies.get(&component) {
                 Some(*to)
@@ -356,7 +356,7 @@ impl Document {
                 None
             };
             if let Some(to) = to {
-                if let Some(o) = self.module_mut(at)?.occurrence_mut(occurrence) {
+                if let Some(o) = self.module_mut(at)?.child_mut(occurrence) {
                     o.component = to;
                 }
                 return Ok(());

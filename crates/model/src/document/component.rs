@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use crate::props::Props;
 use crate::{Error, FastMap, FastSet, Operation, Result};
 
-use super::{Document, Id, MAX_DEPTH, Module, Occurrence, Part, name_base, numbered_name};
+use super::{ComponentOccurrence, Document, Id, MAX_DEPTH, Module, Part, name_base, numbered_name};
 
 /// A shared, named definition: a part or a module (docs/model/data-model.md).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -262,7 +262,7 @@ impl Document {
             .iter()
             .filter(|(c, _)| !empty.contains(&c.id))
             .filter_map(|(c, a)| {
-                let entities: Vec<Id> = a.occurrences().iter().filter(|o| empty.contains(&o.component)).map(|o| o.id).collect();
+                let entities: Vec<Id> = a.children().iter().filter(|o| empty.contains(&o.component)).map(|o| o.id).collect();
                 (!entities.is_empty()).then_some(Operation::Delete { context: c.id, entities })
             })
             .collect();
@@ -282,7 +282,7 @@ impl Document {
                     && c.id != keep
                     && !empty.contains(&c.id)
                     && c.guides.is_empty()
-                    && a.occurrences().iter().all(|o| empty.contains(&o.component))
+                    && a.children().iter().all(|o| empty.contains(&o.component))
                 {
                     empty.insert(c.id);
                 }
@@ -301,7 +301,7 @@ impl Document {
     pub(crate) fn drop_unused_empty_modules(&mut self) {
         loop {
             let used: FastSet<Id> =
-                self.components.values().filter_map(|c| c.as_module()).flat_map(|a| a.occurrences.iter().map(|o| o.component)).collect();
+                self.components.values().filter_map(|c| c.as_module()).flat_map(|a| a.children.iter().map(|o| o.component)).collect();
             let gone: Vec<Id> = self.empty_modules(self.root).into_iter().filter(|id| !used.contains(id)).collect();
             if gone.is_empty() {
                 return;
@@ -315,7 +315,7 @@ impl Document {
     /// How many occurrences of `component` there are, in all modules (not multiplied by
     /// the occurrences of those modules).
     pub fn occurrence_count(&self, component: Id) -> usize {
-        self.components.values().filter_map(|c| c.as_module()).flat_map(|a| &a.occurrences).filter(|o| o.component == component).count()
+        self.components.values().filter_map(|c| c.as_module()).flat_map(|a| &a.children).filter(|o| o.component == component).count()
     }
 
     /// How many times each component is in the model: its occurrences at any depth under the
@@ -330,7 +330,7 @@ impl Document {
                 return;
             }
             if let Ok(a) = doc.module(c) {
-                for o in a.occurrences() {
+                for o in a.children() {
                     walk(doc, o.component, seen, order);
                 }
             }
@@ -344,7 +344,7 @@ impl Document {
         for &c in order.iter().rev() {
             let n = counts.get(&c).copied().unwrap_or(0);
             if let Ok(a) = self.module(c) {
-                for o in a.occurrences() {
+                for o in a.children() {
                     let k = counts.entry(o.component).or_insert(0);
                     *k = k.saturating_add(n);
                 }
@@ -362,7 +362,7 @@ impl Document {
             if depth > MAX_DEPTH {
                 return true; // treat a runaway as a cycle
             }
-            doc.module(c).is_ok_and(|a| a.occurrences.iter().any(|o| go(doc, o.component, target, depth + 1)))
+            doc.module(c).is_ok_and(|a| a.children.iter().any(|o| go(doc, o.component, target, depth + 1)))
         }
         go(self, component, target, 0)
     }
@@ -487,7 +487,7 @@ impl Document {
             let mut used = crate::FastSet::default();
             for c in self.components.values() {
                 if let ComponentKind::Module(a) = &c.kind {
-                    used.extend(a.occurrences.iter().map(|o| o.component));
+                    used.extend(a.children.iter().map(|o| o.component));
                 }
             }
             let unused: Vec<Id> =
@@ -509,7 +509,7 @@ impl Document {
     /// With `reuse` (the fragment was copied from this document, whose ids still name the same
     /// things, docs/tools/copy-paste.md), the components and materials still here are used as they are; only
     /// the others are copied.
-    pub(crate) fn graft(&mut self, fragment: &Document, reuse: bool) -> Result<(Vec<Occurrence>, BTreeMap<String, String>)> {
+    pub(crate) fn graft(&mut self, fragment: &Document, reuse: bool) -> Result<(Vec<ComponentOccurrence>, BTreeMap<String, String>)> {
         // Its properties' definitions taken in, its keys renamed where they would contradict
         // ours (docs/model/properties.md).
         let renamed = self.adopt_prop_defs(&fragment.prop_defs, fragment.each_props());
@@ -569,11 +569,11 @@ impl Document {
             .filter(|id| **id != fragment.root)
             .map(|id| (*id, if kept.contains(id) { *id } else { self.fresh_id() }))
             .collect();
-        let occurrences = |doc: &mut Document, list: &[Occurrence]| -> Result<Vec<Occurrence>> {
+        let occurrences = |doc: &mut Document, list: &[ComponentOccurrence]| -> Result<Vec<ComponentOccurrence>> {
             list.iter()
                 .map(|o| {
                     let component = *components.get(&o.component).ok_or(Error::NotFound(o.component))?;
-                    Ok(Occurrence { id: doc.fresh_id(), component, key: None, ..o.clone() })
+                    Ok(ComponentOccurrence { id: doc.fresh_id(), component, key: None, ..o.clone() })
                 })
                 .collect()
         };
@@ -581,7 +581,7 @@ impl Document {
         for (old, c) in fragment.components.iter().filter(|(id, _)| **id != fragment.root && !kept.contains(*id)) {
             let new = &components[old];
             let kind = match &c.kind {
-                ComponentKind::Module(a) => ComponentKind::Module(Module::new(occurrences(self, &a.occurrences)?)),
+                ComponentKind::Module(a) => ComponentKind::Module(Module::new(occurrences(self, &a.children)?)),
                 ComponentKind::Part(p) => {
                     let mut p = p.clone();
                     // Its bodies' ids drawn afresh too: the fragment's may be past
@@ -657,8 +657,8 @@ impl Document {
                 for &i in path {
                     let from = fragment.module(at).ok()?;
                     let k = from.position(i)?;
-                    out.push(if kept.contains(&at) { i } else { doc.module(components[&at]).ok()?.occurrences[k].id });
-                    at = from.occurrences[k].component;
+                    out.push(if kept.contains(&at) { i } else { doc.module(components[&at]).ok()?.children[k].id });
+                    at = from.children[k].component;
                 }
                 Some((out, at))
             };
@@ -683,6 +683,6 @@ impl Document {
             }
             self.module_mut(components[old])?.links = links;
         }
-        Ok((occurrences(self, &fragment.root_module().occurrences)?, renamed))
+        Ok((occurrences(self, &fragment.root_module().children)?, renamed))
     }
 }

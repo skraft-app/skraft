@@ -66,7 +66,7 @@ impl Document {
             }
             _ => return Err(ImportError::Unexpected),
         };
-        if fragment.root_module().occurrences().is_empty() {
+        if fragment.root_module().children().is_empty() {
             return Err(ImportError::Empty(Box::new(imported)));
         }
         Ok((fragment, imported))

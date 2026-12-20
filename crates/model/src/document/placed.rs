@@ -8,7 +8,7 @@ use skraft_kernel::Solid;
 
 use crate::{FastMap, FastSet};
 
-use super::{ComponentKind, Document, EntityPath, Family, Guide, Id, MAX_DEPTH, Occurrence, Source};
+use super::{ComponentKind, ComponentOccurrence, Document, EntityPath, Family, Guide, Id, MAX_DEPTH, Source};
 
 /// [`Document::placed_changes`]'s walk: what it compares with, and what it found.
 struct ChangesWalk<'a> {
@@ -140,7 +140,7 @@ impl Document {
             if path.len() > MAX_DEPTH {
                 return;
             }
-            for o in a.occurrences.iter().filter(|o| !o.hidden) {
+            for o in a.children.iter().filter(|o| !o.hidden) {
                 let Ok(c) = doc.component(o.component) else { continue };
                 let mirrored = mirrored ^ (o.transform.matrix3.determinant() < 0.0);
                 match (c.source, &c.kind) {
@@ -184,7 +184,7 @@ impl Document {
             || match (self.components.get(&id), walk.before.components.get(&id)) {
                 (Some(c), Some(cb)) if Arc::ptr_eq(c, cb) => match &c.kind {
                     ComponentKind::Part(_) => false,
-                    ComponentKind::Module(a) => a.occurrences.iter().any(|o| self.dirty(walk, o.component, depth + 1)),
+                    ComponentKind::Module(a) => a.children.iter().any(|o| self.dirty(walk, o.component, depth + 1)),
                 },
                 _ => true,
             };
@@ -207,15 +207,15 @@ impl Document {
             return;
         }
         // Occurrences keep their order: matched by place, else (some added or removed) by id.
-        let mut by_id: Option<FastMap<Id, &Occurrence>> = None;
+        let mut by_id: Option<FastMap<Id, &ComponentOccurrence>> = None;
         // Placed alike above: an occurrence left as it was is placed alike (no product to
         // work out). Neighbours often share their component: the last one found unchanged.
         let same_above = t == tb;
         let mut unchanged: Option<Id> = None;
-        for (i, o) in a.occurrences.iter().enumerate() {
-            let ob = match b.occurrences.get(i) {
+        for (i, o) in a.children.iter().enumerate() {
+            let ob = match b.children.get(i) {
                 Some(ob) if ob.id == o.id => ob,
-                _ => match by_id.get_or_insert_with(|| b.occurrences.iter().map(|o| (o.id, o)).collect()).get(&o.id) {
+                _ => match by_id.get_or_insert_with(|| b.children.iter().map(|o| (o.id, o)).collect()).get(&o.id) {
                     Some(ob) => *ob,
                     None => continue,
                 },
@@ -281,7 +281,7 @@ impl Document {
         if depth > MAX_DEPTH {
             return;
         }
-        for o in &a.occurrences {
+        for o in &a.children {
             if let Some(max) = shown {
                 if out.len() >= max {
                     return;
@@ -329,7 +329,7 @@ impl Document {
         }
         let (mut at, mut t, mut hidden_at) = (self.root, DAffine3::IDENTITY, None);
         for (i, &id) in occurrences.iter().enumerate() {
-            let Some(o) = self.module(at).ok().and_then(|m| m.occurrence(id)) else { return Vec::new() };
+            let Some(o) = self.module(at).ok().and_then(|m| m.child(id)) else { return Vec::new() };
             if o.hidden {
                 hidden_at = Some(i as u32);
             }
@@ -353,7 +353,7 @@ impl Document {
                 return true;
             }
             if let ComponentKind::Module(m) = &c.kind {
-                stack.extend(m.occurrences.iter().map(|o| o.component).filter(|&c| seen.insert(c)));
+                stack.extend(m.children.iter().map(|o| o.component).filter(|&c| seen.insert(c)));
             }
         }
         false
@@ -376,7 +376,7 @@ impl Document {
             out.push(PlacedGuide { path: path.clone(), component, transform: t, guide: g.clone(), hidden_at });
         }
         if let ComponentKind::Module(a) = &c.kind {
-            for o in &a.occurrences {
+            for o in &a.children {
                 path.push(o.id);
                 let hidden_at = if o.hidden { Some(depth as u32) } else { hidden_at };
                 self.walk_guides(o.component, path, t * o.transform, hidden_at, out, depth + 1);

@@ -25,7 +25,7 @@ use std::sync::Arc;
 use glam::{DAffine3, DVec3};
 use skraft_kernel::{Display, Mesh, Quality, Snaps, Solid};
 use skraft_model::{
-    ComponentKind, Document, EntityPath, FastMap, FastSet, GuideShape, Id, MAX_DEPTH, Module, Occurrence, Section, Seen, Sign,
+    ComponentKind, ComponentOccurrence, Document, EntityPath, FastMap, FastSet, GuideShape, Id, MAX_DEPTH, Module, Section, Seen, Sign,
 };
 
 use crate::bvh::{Aabb, Bvh, ray_box_entry};
@@ -501,7 +501,7 @@ pub(crate) fn is_chain_hidden(doc: &Document, chain: &[Id], active: &[Id]) -> bo
     let mut at = doc.root();
     let mut hidden_at = None;
     for (k, &id) in chain.iter().enumerate() {
-        let Some(o) = doc.module(at).ok().and_then(|a| a.occurrence(id)) else { return false };
+        let Some(o) = doc.module(at).ok().and_then(|a| a.child(id)) else { return false };
         if o.hidden {
             hidden_at = Some(k as u32);
         }
@@ -1528,13 +1528,13 @@ pub struct Under {
     pub material: Seen,
 }
 
-/// The occurrences of the module a context path leads into, indexed by id: built once, it answers many occurrences (a selection of tens of
+/// The children of the module a context path leads into, indexed by id: built once, it answers many occurrences (a selection of tens of
 /// thousands) without searching the module for each.
 pub struct ContextIndex<'d> {
     doc: &'d Document,
     /// Context to world.
     transform: DAffine3,
-    /// Searched by id through its own index (`Module::occurrence`).
+    /// Searched by id through its own index (`Module::child`).
     module: &'d Module,
     /// The occurrences hidden by the user are shown.
     show_hidden: bool,
@@ -1553,8 +1553,8 @@ impl<'d> ContextIndex<'d> {
         self.transform
     }
 
-    pub fn occurrence(&self, id: Id) -> Option<&'d Occurrence> {
-        self.module.occurrence(id)
+    pub fn occurrence(&self, id: Id) -> Option<&'d ComponentOccurrence> {
+        self.module.child(id)
     }
 
     /// Where the parts under the occurrence `entity` are drawn. For a module's
@@ -1596,7 +1596,7 @@ impl<'d> ContextIndex<'d> {
                     out.push(Under { part: component, transform: t, material })
                 }
                 Ok(ComponentKind::Module(a)) => {
-                    for o in a.occurrences().iter().filter(|o| show_hidden || !o.hidden) {
+                    for o in a.children().iter().filter(|o| show_hidden || !o.hidden) {
                         walk(doc, show_hidden, o.component, t * o.transform, painted, out, depth + 1);
                     }
                 }

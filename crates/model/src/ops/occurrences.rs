@@ -1,10 +1,10 @@
-//! A module's occurrences and guides: where they stand, copied, moved, gathered in a new
+//! A module's children and guides: where they stand, copied, moved, gathered in a new
 //! module.
 
 use glam::{DAffine3, DVec3};
 use skraft_i18n::t;
 
-use crate::document::{ComponentKind, Document, Guide, Id, Module, Occurrence, is_identity};
+use crate::document::{ComponentKind, ComponentOccurrence, Document, Guide, Id, Module, is_identity};
 use crate::{Error, FastSet, Refusal, Result};
 
 use super::{MAX_ARRAY, Outcome};
@@ -25,7 +25,7 @@ impl Document {
         // nothing moves in the context.
         let corner = self.component_bounds(module).map_or(DVec3::ZERO, |(lo, _)| lo);
         let to_axes = DAffine3::from_translation(-corner);
-        for o in self.module_mut(module)?.occurrences_mut() {
+        for o in self.module_mut(module)?.children_mut() {
             o.transform = to_axes * o.transform;
         }
         let taken: Vec<Guide> =
@@ -36,10 +36,10 @@ impl Document {
         let entities = id_set(entities);
         let ctx = self.module_mut(context)?;
         // The new occurrence stands where the first moved one stood, in the tree.
-        let at = ctx.occurrences().iter().position(|o| entities.contains(&o.id)).unwrap_or(ctx.occurrences().len());
-        ctx.occurrences_mut().retain(|o| !entities.contains(&o.id));
-        let at = at.min(ctx.occurrences().len());
-        ctx.occurrences_mut().insert(at, Occurrence::new(id, module, DAffine3::from_translation(corner)));
+        let at = ctx.children().iter().position(|o| entities.contains(&o.id)).unwrap_or(ctx.children().len());
+        ctx.children_mut().retain(|o| !entities.contains(&o.id));
+        let at = at.min(ctx.children().len());
+        ctx.children_mut().insert(at, ComponentOccurrence::new(id, module, DAffine3::from_translation(corner)));
         let gathered: Vec<Id> = entities.iter().copied().collect();
         self.links_gathered(context, &gathered, id);
         Ok(Outcome { created: vec![id], ..Outcome::default() })
@@ -86,15 +86,15 @@ impl Document {
     /// every id must be there.
     pub(super) fn positions_of(&self, context: Id, ids: &[Id]) -> Result<Vec<usize>> {
         let a = self.module(context)?;
-        let mut at = if ids.len() * 8 <= a.occurrences().len() {
+        let mut at = if ids.len() * 8 <= a.children().len() {
             // A few among many: looked up one by one, by the module's index.
             ids.iter().map(|id| a.position(*id).ok_or(Error::NotFound(*id))).collect::<Result<Vec<usize>>>()?
         } else {
             // Sets both ways: a selection can hold tens of thousands of occurrences.
             let wanted = id_set(ids);
-            let at: Vec<usize> = a.occurrences().iter().enumerate().filter(|(_, o)| wanted.contains(&o.id)).map(|(i, _)| i).collect();
+            let at: Vec<usize> = a.children().iter().enumerate().filter(|(_, o)| wanted.contains(&o.id)).map(|(i, _)| i).collect();
             if at.len() < wanted.len() {
-                let present: FastSet<Id> = at.iter().map(|i| a.occurrences()[*i].id).collect();
+                let present: FastSet<Id> = at.iter().map(|i| a.children()[*i].id).collect();
                 if let Some(&missing) = ids.iter().find(|id| !present.contains(id)) {
                     return Err(Error::NotFound(missing));
                 }
@@ -108,21 +108,21 @@ impl Document {
 
     /// Clones of the occurrences `ids` of `context`, in the context's order; every id must be
     /// there.
-    pub(crate) fn occurrences_of(&self, context: Id, ids: &[Id]) -> Result<Vec<Occurrence>> {
+    pub(crate) fn occurrences_of(&self, context: Id, ids: &[Id]) -> Result<Vec<ComponentOccurrence>> {
         let at = self.positions_of(context, ids)?;
-        let occurrences = self.module(context)?.occurrences();
+        let occurrences = self.module(context)?.children();
         Ok(at.into_iter().map(|i| occurrences[i].clone()).collect())
     }
 
     /// Adds copies of `sources` (fresh ids, same components) to `context`, moved by `t`.
-    pub(super) fn add_copies(&mut self, context: Id, sources: &[Occurrence], t: &DAffine3) -> Result<Vec<Id>> {
+    pub(super) fn add_copies(&mut self, context: Id, sources: &[ComponentOccurrence], t: &DAffine3) -> Result<Vec<Id>> {
         let mut copies = Vec::with_capacity(sources.len());
         for s in sources {
             let id = self.fresh_id();
-            copies.push(Occurrence { id, transform: *t * s.transform, ..s.clone() });
+            copies.push(ComponentOccurrence { id, transform: *t * s.transform, ..s.clone() });
         }
         let created = copies.iter().map(|c| c.id).collect();
-        self.module_mut(context)?.occurrences_mut().extend(copies);
+        self.module_mut(context)?.children_mut().extend(copies);
         Ok(created)
     }
 }
