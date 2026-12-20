@@ -6725,10 +6725,12 @@ fn positive_bodies_are_drawn_picked_erased_and_their_profile_edited_in_the_open_
     let path = EntityPath::root(board);
     e.enter(board);
     let blank = e.document().resolve_part(&path).unwrap().1.bodies[0].id;
-    // « Ajouter »: a block drawn on the board's top joins it (docs/model/bodies.md).
-    assert_eq!(e.body_sign(), Sign::Negative);
-    e.set_body_sign(Sign::Positive);
+    // « Ajouter »: a block drawn on the board's top joins it (docs/model/bodies.md). « Solide »
+    // is the drawing tool's first option in an open part, a machining until said otherwise.
     e.set_tool(ToolKind::Cuboid);
+    assert_eq!(e.tool_options()[0].key, crate::tools::BODY_SIGN);
+    assert_eq!(e.body_sign(), Sign::Negative);
+    e.set_tool_option(crate::tools::BODY_SIGN, OptionValue::Choice("positive".into()));
     click(&mut e, DVec3::new(300.0, 50.0, 18.0));
     click(&mut e, DVec3::new(380.0, 150.0, 18.0));
     e.input(ToolInput::Vcb("30".into()));
@@ -6789,15 +6791,20 @@ fn positive_bodies_are_drawn_picked_erased_and_their_profile_edited_in_the_open_
     let p = e.document().resolve_part(&path).unwrap().1.clone();
     assert!(p.bodies.is_empty() && p.shape().is_empty() && p.pieces() == 0);
 
-    // Reopened, a shape drawn takes material away again.
+    // A setting of the drawing tools: none outside a part (a shape drawn there is a new part),
+    // kept from one opening to the next, shared by them all.
     e.exit();
+    e.set_tool(ToolKind::Cuboid);
+    assert!(!e.tool_options().iter().any(|o| o.key == crate::tools::BODY_SIGN));
     e.enter(board);
-    assert_eq!(e.body_sign(), Sign::Negative);
+    for kind in crate::tools::PART_TOOLS {
+        e.set_tool(*kind);
+        assert_eq!(e.body_sign(), Sign::Positive, "{kind:?}");
+    }
 }
 
 #[test]
 fn a_body_drawn_shows_as_the_ghost_of_its_sign() {
-    use skraft_model::Sign;
     let key = crate::scene::BODY_GHOST_KEY;
     // The ghost drawn: its look, and its mesh's triangles.
     let ghost = |e: &Editor| {
@@ -6826,7 +6833,7 @@ fn a_body_drawn_shows_as_the_ghost_of_its_sign() {
     e.input(ToolInput::Vcb("-10".into()));
     assert_eq!(ghost(&e), None);
     // « Ajouter »: a blank's ghost.
-    e.set_body_sign(Sign::Positive);
+    e.set_tool_option(crate::tools::BODY_SIGN, OptionValue::Choice("positive".into()));
     click(&mut e, DVec3::new(20.0, 20.0, 18.0));
     click(&mut e, DVec3::new(100.0, 100.0, 18.0));
     hover(&mut e, DVec3::new(100.0, 100.0, 50.0));

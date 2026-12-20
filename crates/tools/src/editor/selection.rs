@@ -312,7 +312,6 @@ impl Editor {
         } else if is_part {
             self.open_part = Some(id);
             self.part_scope = skraft_model::Scope::All;
-            self.body_sign = skraft_model::Sign::Negative;
         } else {
             return;
         }

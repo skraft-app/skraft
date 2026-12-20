@@ -49,5 +49,6 @@ part's.
 As OCL's `get_action_option_sync_actions`, a setting changed in one part creation tool is changed
 in the others that have it (`shapes::synced_with`) — the offset and the centred height between
 Cuboid, Cylinder, Regular prism and Prism (Turn has neither); « Dessiner dans », « Pipette » and « Nommage des
-pièces » ([Naming what was just made](quick-tools.md#naming-what-was-just-made)) between all five.
+pièces » ([Naming what was just made](quick-tools.md#naming-what-was-just-made)) between all five,
+and in an open part « Solide » ([Bodies](../model/bodies.md#the-interface-of-bodies)), first of their options.
 The others stay each tool's own (the cuboid's « Centré », the fillet, the prism's « Inversé »).

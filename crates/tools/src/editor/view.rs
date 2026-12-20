@@ -740,7 +740,7 @@ impl Editor {
             && self.body_meshed.as_ref() == Some(g)
             && self.scene.definition_mesh(crate::scene::BODY_GHOST_KEY).is_some()
         {
-            let look = match self.body_sign {
+            let look = match self.body_sign() {
                 skraft_model::Sign::Positive => Look::Blank,
                 skraft_model::Sign::Negative => Look::Tool,
                 skraft_model::Sign::Intersect => Look::Intersect,

@@ -850,15 +850,6 @@ option_bar:
   # The group of the lone options (toggles), at the end of the bar.
   options: "Options"
   options_tip: "Les options à activer ou désactiver"
-  # What a shape drawn in an open part does (docs/model/bodies.md).
-  body_sign: "Solide"
-  body_sign_tip: "Ce que fait une forme dessinée dans la pièce ouverte (revient à « Enlever » à chaque ouverture)"
-  remove: "Enlever"
-  remove_tip: "La forme dessinée est un usinage : elle enlève de la matière à la pièce"
-  add: "Ajouter"
-  add_tip: "La forme dessinée est un brut : elle ajoute de la matière à la pièce"
-  intersect: "Intersecter"
-  intersect_tip: "La forme dessinée est une intersection : la pièce ne garde que ce qui est dedans"
   # The open part's scope, before its choices (those of the booleans' scope).
   part_scope_tip: "Ce que les modifications de la pièce ouverte changent (revient à tous les exemplaires à chaque ouverture)"
 
@@ -1857,6 +1848,15 @@ tool:
       pick_material_tip: "Appliquer la matière de la pièce ciblée par le premier point à la pièce créée"
       ask_name: "Nommage des pièces"
       ask_name_tip: "Saisir le nom de chaque pièce dès qu'elle est faite (sinon, le bouton Renommer de la notification)"
+      # What a shape drawn in an open part makes (docs/model/bodies.md), shared by the drawing tools.
+      sign: "Solide"
+      sign_tip: "Ce que fait une forme dessinée dans la pièce ouverte"
+      sign_negative: "Enlever"
+      sign_negative_tip: "La forme dessinée est un usinage : elle enlève de la matière à la pièce"
+      sign_positive: "Ajouter"
+      sign_positive_tip: "La forme dessinée est un brut : elle ajoute de la matière à la pièce"
+      sign_intersect: "Intersecter"
+      sign_intersect_tip: "La forme dessinée est une intersection : la pièce ne garde que ce qui est dedans"
   cuboid:
     name: "Cuboïde"
     hint:

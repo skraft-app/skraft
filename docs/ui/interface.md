@@ -935,8 +935,8 @@ module). The two cards are centered together under the ribbon, between the dock'
 (`App` lays them out, `viewport::options::context_options` and `tool_options` fill them, in `style::option_card`: 3 pt
 above and below the buttons, as the view bar, 6 on the sides), each translucent at rest and
 nearly opaque under the pointer or while a field of it is typed in, as the view bar
-(`style::hover_card`). The open
-part's « Solide » stays in the tool's card: only the shape tools show it. **Why:** these choices
+(`style::hover_card`). The
+drawing tools' « Solide » is theirs, first in the tool's card ([Bodies](../model/bodies.md#the-interface-of-bodies)). **Why:** these choices
 are not the tool's — switching from Select to Move to Rotate keeps them —, a card apart says so,
 always first; mixed in the tool's options, they sat among them at a place of each tool's. The
 row centered as a whole, not split at the view's center (the context card ending there, the
@@ -967,7 +967,7 @@ test changes an option like a click does.
 
 A choice's value or a toggle may name an icon (`icon`, a name the app maps to
 `apps/skraft/assets/icons/options/<name>.svg`, `icons::option`; `union` and `subtract` are the
-booleans' icons, shared with the open part's « Solide »); the bar then draws the icon, its label
+booleans' icons, shared with the drawing tools' « Solide »); the bar then draws the icon, its label
 going into the tip. Drawn after OCL's motifs (`get_action_option_btn_child` of Smart Reshape and
 Smart Draw): Stretch, Cuboid, Cylinder; the radius, "from a corner" and the regular prism's « Point » have none in OCL, drawn in the same style. The option's name stays as text before a choice. The card's items are centered
 in it.

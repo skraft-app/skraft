@@ -131,7 +131,7 @@ pub fn methods() -> Vec<Method> {
         m("app.methods", "The methods, with their parameters' JSON Schemas.", true, Effect::Reads, schema::<NoParams>),
         m(
             "app.state",
-            "The active document: tool, the level open (`context`, `open_part`, `open_composition`), selection, the sign of the bodies drawn (`body_sign`), status, revision, busy, modified, path; and which app answers (`instance`: its build, worktree, pid, who launched it).",
+            "The active document: tool, the level open (`context`, `open_part`, `open_composition`), selection, status, revision, busy, modified, path; and which app answers (`instance`: its build, worktree, pid, who launched it).",
             true,
             Effect::Reads,
             schema::<NoParams>,
@@ -194,13 +194,6 @@ pub fn methods() -> Vec<Method> {
             true,
             Effect::Changes,
             schema::<SelectParams>,
-        ),
-        m(
-            "context.sign",
-            "The sign of the bodies the drawing tools add to an open part (its « Solide »): `positive` adds material, `negative` is a machining.",
-            true,
-            Effect::Changes,
-            schema::<SignParams>,
         ),
         m(
             "context.rename",

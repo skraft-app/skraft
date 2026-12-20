@@ -39,7 +39,7 @@ and [Compositions](bodies.md#compositions).
   axis locks, inferred axes, the ground, typed points, the frame of a box drawn. The tools see
   two frames: the context's, which operations are expressed in, and the axes
   (`Cx::axes`, `Cx::axes_in_context` = the occurrence's T). **Drawing in an open part adds a
-  body** to it (`Operation::AddBody { sign }`, a machining unless the bar's « Solide » choice says
+  body** to it (`Operation::AddBody { sign }`, a machining unless the drawing tool's « Solide » option says
   « Ajouter », [Bodies](bodies.md#the-interface-of-bodies)): the shape drawn, in the part's
   axes, cut (or joined) at once; the part stays open. While drawn, it shows as the ghost of
   the body it becomes ([The interface of bodies](bodies.md#the-interface-of-bodies)).

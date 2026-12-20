@@ -1,8 +1,8 @@
 //! The tool option bar and the context card (docs/ui/interface.md#tool-option-bar).
 
 use skraft_i18n::t;
-use skraft_model::{Scope, Sign};
-use skraft_tools::{Editor, Key, OptionValue, PART_TOOLS, ToolKind, ToolOption};
+use skraft_model::Scope;
+use skraft_tools::{Editor, Key, OptionValue, ToolKind, ToolOption};
 
 use crate::commands::Action;
 use crate::kit::style::Tip;
@@ -14,10 +14,10 @@ pub fn has_context_options(editor: &Editor) -> bool {
     shows_part_scope(editor) || editor.tool_options().iter().any(is_context_option)
 }
 
-/// Whether the tool's card has anything to show: the active tool's own options, or an open
-/// part's « Solide ».
+/// Whether the tool's card has anything to show: the active tool's own options (a drawing
+/// tool's « Solide » among them, in an open part).
 pub fn has_tool_options(editor: &Editor) -> bool {
-    shows_body_sign(editor) || editor.tool_options().iter().any(|o| !is_context_option(o))
+    editor.tool_options().iter().any(|o| !is_context_option(o))
 }
 
 /// An option of the context's, not the tool's: the selection's scope, which the editor adds to
@@ -49,11 +49,6 @@ fn deep_scope(editor: &Editor) -> bool {
                 | ToolKind::Distribute
         )
         && editor.deep_shared()
-}
-
-/// The open part's « Solide », while a shape is drawn in it (docs/model/bodies.md).
-fn shows_body_sign(editor: &Editor) -> bool {
-    editor.open_part().is_some() && PART_TOOLS.contains(&editor.tool_kind())
 }
 
 /// A group's name before its buttons, after a separator but for the first of its card: grey, a
@@ -179,34 +174,12 @@ pub fn touch_keys(ui: &mut egui::Ui, editor: &Editor, latched: &super::Latched, 
 
 /// The active tool's card (docs/ui/interface.md): its fields and choices in its order, each
 /// after its name (a choice a segmented control), then its lone toggles together in an
-/// "Options" group, all drawn like the ribbon's buttons. An open part puts its « Solide » first (docs/model/bodies.md).
+/// "Options" group, all drawn like the ribbon's buttons.
 pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action>) {
     let options: Vec<_> = editor.tool_options().into_iter().filter(|o| !is_context_option(o)).collect();
     ui.horizontal(|ui| {
         ui.set_min_height(OPTION_HEIGHT);
         let mut first = true;
-        if shows_body_sign(editor) {
-            option_group(ui, &mut first, &t!("option_bar.body_sign"), &t!("option_bar.body_sign_tip"));
-            let sign = editor.body_sign();
-            let signs = [
-                (
-                    Sign::Negative,
-                    Segment::new(&t!("option_bar.remove"), &t!("option_bar.remove_tip"), Some("subtract"), sign == Sign::Negative),
-                ),
-                (Sign::Positive, Segment::new(&t!("option_bar.add"), &t!("option_bar.add_tip"), Some("union"), sign == Sign::Positive)),
-                // An intersection (docs/decisions/0045-intersection-a-third-sign.md).
-                (
-                    Sign::Intersect,
-                    Segment::new(&t!("option_bar.intersect"), &t!("option_bar.intersect_tip"), Some("intersect"), sign == Sign::Intersect),
-                ),
-            ];
-            let (values, segments): (Vec<_>, Vec<_>) = signs.into_iter().unzip();
-            if let Some(i) = segmented(ui, egui::Id::unique("option_bar_body_sign"), &segments, |i| {
-                ["option:body_sign:negative", "option:body_sign:positive", "option:body_sign:intersect"][i].into()
-            }) {
-                actions.push(Action::BodySign(values[i]));
-            }
-        }
         // The fields and the choices in the tool's order (a choice that decides which fields
         // follow comes first: « Arrondir »'s profile), its toggles together after them.
         let listed = editor.tool_lists_choices();

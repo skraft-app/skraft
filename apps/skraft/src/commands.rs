@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 
 use skraft_i18n::{ellipsis, t};
-use skraft_model::{Boolean, EntityPath, Id, Operation, Scope, Sign};
+use skraft_model::{Boolean, EntityPath, Id, Operation, Scope};
 use skraft_tools::{OptionValue, ToolKind};
 
 /// A command's menu: File is shown (the title bar's and the macOS menu bar's); the others
@@ -540,8 +540,6 @@ pub enum Action {
     ImportMaterials,
     /// What changes to the open part reach (docs/model/data-model.md).
     PartScope(Scope),
-    /// Whether shapes drawn in the open part add material or take it away (docs/model/bodies.md).
-    BodySign(Sign),
     /// The body of the open part hovered in the navigator, if any (its part open on it, the
     /// bodies shown).
     HoverMachining(Option<Id>),

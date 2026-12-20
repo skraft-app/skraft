@@ -465,23 +465,6 @@ pub struct SelectParams {
     pub add: bool,
 }
 
-/// `context.sign`: the sign of the bodies the drawing tools add to an open part (its
-/// « Solide »: positive adds material, negative is a machining).
-#[derive(Clone, Debug, PartialEq, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct SignParams {
-    pub sign: SignName,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum SignName {
-    Positive,
-    Negative,
-    /// An intersection (∩, docs/decisions/0045-intersection-a-third-sign.md).
-    Intersect,
-}
-
 /// `tool.state`.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

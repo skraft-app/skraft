@@ -12,7 +12,7 @@ use crate::params::{
     CameraParams, ComponentParams, DocumentParams, GeometryParams, Input, KeyName, NoParams, PickParams, Pointer, ProjectParams,
     ToolInputParams, ToolStateParams, ViewName,
 };
-use crate::params::{CloseParams, OpenParams, OptionInput, OptionSetting, SelectParams, SignName, SignParams};
+use crate::params::{CloseParams, OpenParams, OptionInput, OptionSetting, SelectParams};
 use crate::params::{FailuresParams, LogParams, RecordAction, RecordParams};
 use crate::params::{KindName, MaterialAddParams, MaterialChooseParams, MaterialEditParams, MaterialParams, TextureInput};
 use crate::{Answer, Call, Error, Outcome};
@@ -46,7 +46,6 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
         "context.open" => call.params().and_then(|p| open(e, &p)),
         "context.close" => call.params().map(|p| close(e, &p)),
         "context.select" => call.params().and_then(|p| select(e, &p)),
-        "context.sign" => call.params().map(|p| sign(e, &p)),
         "context.rename" => call.params().and_then(|p| rename_here(e, &p)),
         "tool.list" => call.params::<NoParams>().map(|_| tool_list()),
         "tool.state" => call.params::<ToolStateParams>().map(|p| tool_state(e, p.preview)),
@@ -90,7 +89,6 @@ pub fn state(e: &Editor) -> Value {
         "context": json::ids(e.context()),
         "open_part": e.open_part().map(|i| i.0),
         "open_composition": json::ids(e.open_composition()),
-        "body_sign": e.body_sign(),
         "selection": json::ids(e.selection()),
         "status": e.status(),
         "busy": e.busy(),
@@ -165,16 +163,6 @@ fn select(e: &mut Editor, p: &SelectParams) -> Outcome {
     }
     e.select(ids);
     Ok(Answer::Json(state(e)))
-}
-
-/// `context.sign`: the sign of the bodies the drawing tools add to an open part.
-fn sign(e: &mut Editor, p: &SignParams) -> Answer {
-    e.set_body_sign(match p.sign {
-        SignName::Positive => skraft_model::Sign::Positive,
-        SignName::Negative => skraft_model::Sign::Negative,
-        SignName::Intersect => skraft_model::Sign::Intersect,
-    });
-    Answer::Json(state(e))
 }
 
 /// The document `document`'s identity and state, as every `app.wait` answers it — the app's
@@ -1178,9 +1166,6 @@ mod tests {
         assert_eq!(json_of(&mut e, "context.select", json!({ "ids": [body] }))["selection"], json!([body]));
         assert!(refused(&mut e, "context.select", json!({ "ids": [occ] })).contains("not selectable"));
         assert_eq!(e.selection(), &[Id(body)], "a refusal changes nothing");
-        // The sign of the bodies drawn.
-        assert_eq!(json_of(&mut e, "context.sign", json!({ "sign": "positive" }))["body_sign"], json!("positive"));
-        assert_eq!(e.body_sign(), skraft_model::Sign::Positive);
         // An option of the tool's bar; a choice it has not, an option it has not, refused.
         let v = json_of(
             &mut e,

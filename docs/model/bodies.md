@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/model/src/document/body.rs, crates/model/src/document/part.rs, crates/model/src/ops/bodies.rs, crates/model/src/weld.rs, crates/model/src/stretch.rs, crates/model/src/clipboard.rs, crates/kernel/src/engine.rs, crates/tools/src/editor/mod.rs, crates/tools/src/editor/selection.rs, crates/tools/src/editor/view.rs, crates/tools/src/editor/navigation.rs, crates/tools/src/scene.rs, crates/tools/src/tools/kit/body_ghost.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/]
+code: [crates/model/src/document/body.rs, crates/model/src/document/part.rs, crates/model/src/ops/bodies.rs, crates/model/src/weld.rs, crates/model/src/stretch.rs, crates/model/src/clipboard.rs, crates/kernel/src/engine.rs, crates/tools/src/editor/mod.rs, crates/tools/src/editor/selection.rs, crates/tools/src/editor/view.rs, crates/tools/src/editor/navigation.rs, crates/tools/src/tools/shapes.rs, crates/tools/src/scene.rs, crates/tools/src/tools/kit/body_ghost.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/]
 ---
 
 # Bodies: a part as positive and negative solids
@@ -94,7 +94,7 @@ level — the part's root, a composition — keeps only what lies inside it
   ungroups freely; intersections beside positives group as negatives do (they then limit that
   composition only).
 - **Drawn**: the drawing tools' « Solide » in an open part has a third choice, « Intersecter »
-  (`Editor::body_sign`); `context.sign` takes `intersect` (docs/control-protocol.md).
+  (the option `body_sign`'s `intersect`, [The interface of bodies](#the-interface-of-bodies)).
 - **Shown** in an open part as a ghost of its own hue (`theme.intersect`, a blue-green; the
   machinings' red; `Look::Intersect`), the ∩ icon on its navigator row; the navigator's sign
   button cycles `− → + → ∩ → −`, the order of the drawing tools' choices (« Intersection : la
@@ -322,9 +322,14 @@ Decision record: [A part may be empty](../decisions/0025-empty-parts.md).
 
 ## The interface of bodies
 
-- **Drawing in an open part** ([Opening a part](opening-a-part.md)): the drawing tools' bar has
-  a « Solide » choice, « Enlever » (a machining, the subtraction's icon) / « Ajouter » (a
-  positive body, the union's icon; the names in the tips), back to « Enlever » at each opening.
+- **Drawing in an open part** ([Opening a part](opening-a-part.md)): the drawing tools' first
+  option, « Solide » (`tools::BODY_SIGN`, `shapes::sign_option`), « Enlever » (a machining, the
+  subtraction's icon) / « Ajouter » (a positive body, the union's icon) / « Intersecter » (the
+  names in the tips); shown in an open part only, a shape drawn elsewhere making a new part. A
+  setting of theirs, as their others: shared by the five ([Shared settings](../tools/draw-options.md#shared-settings)),
+  kept from one opening to the next, « Enlever » until changed. **Why** the tools' and not the
+  open part's: it says what the tool makes, and a client sets it as any option (`tool.input`'s
+  `option`); held by the part opened, it needed a drawing and a method of its own.
 - **The body drawn shows as it will** (Cuboid, Cylinder, Prism, Turn): from its base on, the
   shape made (offset and fillets applied) fills as the ghost of its sign — a machining's red,
   a blank's in the part's material, an intersection's hue —, flat while the base is drawn, the

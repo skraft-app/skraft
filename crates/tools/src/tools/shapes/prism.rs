@@ -1628,13 +1628,13 @@ impl Tool for PrismTool {
             "measure_reversed",
         );
         if self.turning {
-            return [fillet_option(cx), reversed].into_iter().chain(part_options(cx, &self.first)).collect();
+            return drawing_options(cx, &self.first, [fillet_option(cx), reversed]);
         }
-        [offset_option(cx), fillet_option(cx), reversed]
-            .into_iter()
-            .chain(shared_options(cx, &self.first))
-            .chain(part_options(cx, &self.first))
-            .collect()
+        drawing_options(
+            cx,
+            &self.first,
+            [offset_option(cx), fillet_option(cx), reversed].into_iter().chain(shared_options(cx, &self.first)),
+        )
     }
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {
