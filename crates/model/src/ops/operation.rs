@@ -121,15 +121,15 @@ pub enum Operation {
     Unlink { part: Id, occurrences: Vec<Id> },
     /// « Retirer »: these linked bodies, each by its part and id, taken away with their links.
     RemoveLinked { occurrences: Vec<(Id, Id)> },
-    /// Moves (rotates, mirrors) occurrences of `context` by `transform`, in `context`'s axes.
+    /// Moves (rotates, mirrors) children of `context` by `transform`, in `context`'s axes.
     /// Rigid only: a scale changes a part, not its place (docs/model/data-model.md).
     Transform { context: Id, entities: Vec<Id>, transform: DAffine3 },
-    /// Copies occurrences of `context`, moved by `transform`: more copies of the same parts.
+    /// Copies children of `context`, moved by `transform`: more copies of the same parts.
     Duplicate { context: Id, entities: Vec<Id>, transform: DAffine3 },
-    /// `count` copies of occurrences of `context`, the k-th moved by `step` applied k times (a
+    /// `count` copies of children of `context`, the k-th moved by `step` applied k times (a
     /// linear array for a translation, a circular one for a rotation).
     Array { context: Id, entities: Vec<Id>, step: DAffine3, count: u32 },
-    /// Copies of occurrences of `context` (or its guides), one set per placement: each copy at
+    /// Copies of children of `context` (or its guides), one set per placement: each copy at
     /// `placement · T`, `T` the source's as it was; the sources themselves moved by `moved`
     /// (identity but for Distribute, which moves them to the first slot). Copy along a line or
     /// a grid, Distribute (docs/tools/copy-array.md). Rigid placements only (isometries:
@@ -155,9 +155,9 @@ pub enum Operation {
     /// Names the body occurrence `occurrence` of the part `part` (its own, or a composition's) by
     /// itself (« Haut <Trou#1> », docs/model/bodies.md#body-names); trimmed, empty to clear.
     RenameBodyOccurrence { part: Id, occurrence: Id, name: String },
-    /// Moves occurrences of `context` into a new module, placed by one new occurrence.
+    /// Moves children of `context` into a new module, placed by one new occurrence.
     Group { context: Id, entities: Vec<Id>, name: Option<String> },
-    /// Replaces an occurrence of a module by the module's occurrences, placed by it.
+    /// Replaces an occurrence of a module by the module's children, placed by it.
     Ungroup { context: Id, occurrence: Id },
     /// Gives one occurrence a component of its own, a copy of the one it shared ("faire une
     /// pièce à part").
@@ -545,7 +545,7 @@ pub enum Operation {
     /// definition, every occurrence of it showing it — placed or not (the entity info of a
     /// part chosen in the library, docs/ui/components-library.md#managing).
     PaintPart { part: Id, layer: Family, material: Option<Id> },
-    /// Hides occurrences of `context`, or shows them again (docs/tools/interaction.md). A module's occurrence
+    /// Hides children of `context`, or shows them again (docs/tools/interaction.md). A module's occurrence
     /// is hidden in every occurrence of the module.
     SetHidden { context: Id, entities: Vec<Id>, hidden: bool },
     /// Shows every occurrence hidden, in every module.

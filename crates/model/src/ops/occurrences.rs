@@ -1,4 +1,4 @@
-//! A module's occurrences and guides: where they stand, copied, moved, gathered in a new
+//! A module's children and guides: where they stand, copied, moved, gathered in a new
 //! module.
 
 use glam::{DAffine3, DVec3};

@@ -109,7 +109,7 @@ impl Document {
     /// `crossed[k]` when a cutter crosses `occs[k]`, as the stretch's plan finds it,
     /// [`Document::reach`]) sorted into images ([`MadeImage`]): each its generator, its members
     /// (indices into `occs`, in order), those a cutter crosses, and — `holder` given, the
-    /// occurrences of the module at the top of the stretch — whether it is partial (another of
+    /// children of the module at the top of the stretch — whether it is partial (another of
     /// them stands for a key of its generator it lacks) or fixed (a member crossed along an axis
     /// its generator fixes). A module standing for a part made consumed by another generator
     /// (generators chained) counts as that part.

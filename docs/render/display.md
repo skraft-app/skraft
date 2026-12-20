@@ -189,9 +189,9 @@ index instead of building one.
 
 ### Occurrences by id
 
-`Module::occurrences` is private; a search by id (`occurrence`, `position`) goes through an
+`Module::children` is private; a search by id (`child`, `position`) goes through an
 index (id → position) built after a few searches since the last change to the list
-(`occurrences_mut` drops it; a clone keeps it), so that a search per occurrence stays linear in
+(`children_mut` drops it; a clone keeps it), so that a search per occurrence stays linear in
 all. Below 16 occurrences, a scan.
 
 ## Coincident faces

@@ -694,7 +694,7 @@ fn occurrence_row(
         crate::kit::handles::publish(|| format!("navigator:fold:{}", o.id.0), fold);
     }
     // Bodies dragged onto their part's row: to its root (decision 0044).
-    // Dragged (decision 0044): the selected occurrences of its module with it when it
+    // Dragged (decision 0044): the selected children of its module with it when it
     // is selected. Dropped on: a part takes bodies or parts in, at its root; a module
     // makes a part of bodies.
     let (response, lifted) = crate::kit::touch::drag_source(ui, response);
@@ -996,7 +996,7 @@ fn ordered<T>(items: &[T], by_name: bool, ahead: impl Fn(&T) -> bool, name: impl
     rows
 }
 
-/// The occurrences of a module as the navigator lists them: the modules first, each kind
+/// The children of a module as the navigator lists them: the modules first, each kind
 /// by the name its row shows first (its own, else its component's) when `by_name`.
 fn occurrences_ordered<'d>(doc: &Document, a: &'d skraft_model::Module, by_name: bool) -> Vec<&'d ComponentOccurrence> {
     let name = |o: &ComponentOccurrence| {

@@ -21,9 +21,9 @@ Document  { components, …, generators: Vec<Generator> }
 Generator { id, name, named, source: Arc<Part>, kind: GeneratorKind, outputs: Vec<GeneratorOutput>, in_place }
   kind = Slice    { frame, cuts: Vec<Bound>, dropped: Vec<u32>, reuse }
        | Paneling { faces: Vec<FaceTag>, thickness, outward, joint, joints, reuse, mirrored }
-GeneratorOutput { key: OutputKey, part, def, frame }
+GeneratorOutput { key: OutputKey, part, body, frame }
   key = Rank(u32) | Face(FaceTag)
-Occurrence { …, key: Option<OutputKey> }
+ComponentOccurrence { …, key: Option<OutputKey> }
 ```
 
 - **The parts made carry it together**: no module holds a generator; it lies in the document,

@@ -44,7 +44,7 @@ On the entities themselves, each a field `props` (absent from the file when empt
 |---|---|---|
 | The model: the root module | `model` | `Component(root)` |
 | A part, a module | `part`, `module` | `Component(id)` |
-| An occurrence | `occurrence` | `Occurrence { context, occurrence }` |
+| A component's occurrence | `component_occurrence` | `ComponentOccurrence { context, occurrence }` |
 | A body (every occurrence of it) | `body` | `Body { part, body }` |
 | A body's occurrence | `body_occurrence` | `BodyOccurrence { part, occurrence }` |
 | A material | `material` | `Material(id)` |

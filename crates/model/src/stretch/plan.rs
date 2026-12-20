@@ -79,7 +79,7 @@ pub(crate) struct Change {
     pub key: Key,
     pub axis: glam::DVec3,
     pub first: f64,
-    /// A module's occurrences, as the stretch reaches them.
+    /// A module's children, as the stretch reaches them.
     pub inner: Vec<Node>,
 }
 
@@ -147,7 +147,7 @@ impl Document {
 impl Planner<'_> {
     /// What the stretch `s` does to the occurrences `occs` of one module (each with its placement
     /// in `s`'s axes), `shift` how far along its axis the modules on the way moved their origins,
-    /// `holder` at the top the module's occurrences, `path` the occurrences leading here from the
+    /// `holder` at the top the module's children, `path` the occurrences leading here from the
     /// top. Its parts made sorted into images there ([`Document::made_images`]): an image a
     /// cutter crosses follows its source, or is detached (at the top, picked partly or along an
     /// axis its generator fixes); a module standing for a part made counts as that part.

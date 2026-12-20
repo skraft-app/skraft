@@ -1528,7 +1528,7 @@ pub struct Under {
     pub material: Seen,
 }
 
-/// The occurrences of the module a context path leads into, indexed by id: built once, it answers many occurrences (a selection of tens of
+/// The children of the module a context path leads into, indexed by id: built once, it answers many occurrences (a selection of tens of
 /// thousands) without searching the module for each.
 pub struct ContextIndex<'d> {
     doc: &'d Document,

@@ -116,7 +116,7 @@ that follows it ([0055](../decisions/0055-linked-bodies-through-imprints.md)). T
 nothing for it.
 
 ```
-Module { occurrences, links: Vec<Link> }
+Module { children, links: Vec<Link> }
 Link     { id, source: path, receiver: path, body, seat: T }
 ```
 
@@ -778,7 +778,7 @@ A body takes a name given by the user, as a part's.
   A part's or a module's row the same: its component's name edited in place
   (`RenameComponent`; emptied, it is kept; one taken, refused and told) — or, where the
   occurrence has a name of its own (« Occurrence <Composant> », the entity info's
-  « Occurrence »), that name when the double-click is on it, or on F2 (`RenameOccurrence`;
+  « Occurrence »), that name when the double-click is on it, or on F2 (`RenameComponentOccurrence`;
   emptied, cleared), alone in the field, the row's whole width.
 - **No naming at creation**: « Nommage des pièces » ([Quick tools after a creation, naming what was just made](../tools/quick-tools.md)) stays for parts; a body
   added to an open part is not asked its name. A composition made, or a body made unique, is offered
