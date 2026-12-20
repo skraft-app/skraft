@@ -107,6 +107,11 @@ reservation, and reading stops with `FileError::TooLarge` past what the file may
 times its size, at least 64 MiB, at most 4 GiB (1 GiB on the web). `view.json` stops at 1 MiB,
 and is then ignored, as an unreadable view is.
 
+Each B-rep entry passes SolidCore's validation of a record from outside (`Solid::check_read`,
+`Brep::validate_file`): numbers finite and within 1e12, as many items as the entry's size pays
+for, tolerances, ranges and references; one refused, the file is (`FileError::BadSolid`). The
+kernel validates a record only once it converts it, and the mesher not at all.
+
 **Why:** a forged size of a few bytes aborted the app, an allocation failure being impossible to
 catch, and lost the other tabs; a few hundred kilobytes could fill the memory. Real files expand
 less than 10 times, so the limit leaves them a wide margin.

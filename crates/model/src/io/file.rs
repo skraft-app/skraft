@@ -394,7 +394,9 @@ impl Document {
             }
             let name = [BREPS, CACHE].iter().find_map(|dir| path.strip_prefix(dir)).and_then(|n| n.strip_suffix(".json"));
             let Some(name) = name.map(str::to_owned) else { continue };
-            let solid: Solid = serde_json::from_slice(&read(&path)?).map_err(|e| file_err(format!("{path}: {e}")))?;
+            let bytes = read(&path)?;
+            let solid: Solid = serde_json::from_slice(&bytes).map_err(|e| file_err(format!("{path}: {e}")))?;
+            solid.check_read(bytes.len() as u64).map_err(|reason| Error::File(FileError::BadSolid { entry: path.clone(), reason }))?;
             let solid = Arc::new(solid);
             raw.push((path, name.clone(), solid.clone()));
             solids.insert(name, solid);
