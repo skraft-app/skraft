@@ -162,9 +162,7 @@ pub enum EntityKind {
     Part,
     Module,
     Occurrence,
-    #[serde(rename = "body_def")]
     Body,
-    #[serde(rename = "body")]
     BodyOccurrence,
     Material,
     Guide,

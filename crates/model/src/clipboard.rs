@@ -22,9 +22,7 @@ use crate::{Error, Result};
 /// the bodies (pasted into the same part, its bodies are copies of them).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BodyFragment {
-    #[serde(rename = "defs")]
     pub bodies: Vec<Body>,
-    #[serde(rename = "bodies")]
     pub children: Vec<BodyOccurrence>,
     /// Their ids those of the guides copied (fresh ones drawn when pasted).
     pub guides: Vec<Guide>,

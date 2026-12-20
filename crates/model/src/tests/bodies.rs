@@ -376,6 +376,21 @@ fn a_stretch_goes_through_compositions() {
     assert_eq!(back.part(part).unwrap(), p);
 }
 
+/// A file of revision 8, where a part's bodies were its `defs`, its occurrences its `bodies`
+/// and an occurrence's body its `def`, read through its step (docs/io/file-format.md#revisions).
+#[test]
+fn an_older_file_names_bodies_as_definitions() {
+    let (h, part, _) = board_and_drilled_block();
+    let json = h.document().to_json().unwrap();
+    let mut file: serde_json::Value = serde_json::from_str(&json).unwrap();
+    with_body_definitions(&mut file);
+    let older = &file["document"]["components"][part.0.to_string()]["kind"]["part"];
+    assert!(older["defs"].as_array().unwrap().iter().any(|d| d["composition"]["children"][0]["def"].is_u64()), "{older}");
+    file["revision"] = 8.into();
+    let back = Document::from_json(&file.to_string()).unwrap();
+    assert_eq!(back.to_json().unwrap(), json);
+}
+
 #[test]
 fn a_file_with_a_composition_holding_itself_is_refused() {
     let (h, part, _) = board_and_drilled_block();
@@ -392,8 +407,8 @@ fn a_file_with_a_composition_holding_itself_is_refused() {
                     && let Some(children) = m.get_mut("composition").and_then(|g| g.get_mut("children")).and_then(|c| c.as_array_mut())
                 {
                     for c in children {
-                        if c.get("def").and_then(|d| d.as_u64()) == Some(from) {
-                            c["def"] = group.into();
+                        if c.get("body").and_then(|d| d.as_u64()) == Some(from) {
+                            c["body"] = group.into();
                         }
                     }
                 }

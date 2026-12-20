@@ -135,6 +135,23 @@ fn a_part_sliced_becomes_a_module_of_its_source_and_its_slabs() {
     assert_eq!(d.component(sliced(&h, o2).0).unwrap().name, "Tranchage#2");
 }
 
+/// A file of revision 8 holding a generator: its source a part with the names of then — its
+/// bodies `defs`, its occurrences `bodies` —, its outputs' body `def` (docs/io/file-format.md#revisions).
+#[test]
+fn an_older_file_s_generator_reads_its_source() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
+    let json = h.document().to_json().unwrap();
+    let mut file: serde_json::Value = serde_json::from_str(&json).unwrap();
+    super::support::with_body_definitions(&mut file);
+    assert!(file["document"]["generators"][0]["source"]["defs"].is_array());
+    assert!(file["document"]["generators"][0]["outputs"][0]["def"].is_u64());
+    file["revision"] = 8.into();
+    let back = Document::from_json(&file.to_string()).unwrap();
+    assert_eq!(back.to_json().unwrap(), json);
+}
+
 #[test]
 fn shares_of_the_extent_follow_the_source() {
     let mut h = History::new(Document::new());

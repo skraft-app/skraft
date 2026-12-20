@@ -73,6 +73,7 @@ fn bodies_are_edited_inside_a_composition_for_every_copy() {
     assert_eq!(back.part(part).unwrap(), h.document().part(part).unwrap());
     // A file of revision 2 named a composition `group` (docs/io/file-format.md#revisions).
     let mut file: serde_json::Value = serde_json::from_str(&h.document().to_json().unwrap()).unwrap();
+    with_body_definitions(&mut file);
     let older = file.to_string().replace(r#""composition":{"#, r#""group":{"#);
     assert_ne!(older, file.to_string(), "the file holds a composition");
     file = serde_json::from_str(&older).unwrap();

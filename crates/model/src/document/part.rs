@@ -20,10 +20,8 @@ use super::{Body, BodyOccurrence, Family, Id, Seen, Sign, is_identity, name_base
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Part {
     /// Its bodies, each placed by one occurrence at least.
-    #[serde(rename = "defs")]
     pub bodies: Vec<Body>,
     /// What it holds: occurrences of its bodies, placed in its axes.
-    #[serde(rename = "bodies")]
     pub children: Vec<BodyOccurrence>,
     /// The part as last computed from its bodies; absent when it is its single positive body,
     /// unplaced (no kernel). A cache saved with the file: the bodies are the source.

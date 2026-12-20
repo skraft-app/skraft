@@ -298,7 +298,6 @@ pub struct BodyOccurrence {
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub name: String,
     /// The body it is an occurrence of.
-    #[serde(rename = "def")]
     pub body: Id,
     pub sign: Sign,
     pub placement: DAffine3,

@@ -10,8 +10,17 @@ pub(crate) type Step = fn(&mut Value);
 
 /// The steps, in order: `STEPS[n]` brings revision `n` to `n + 1`. A step is added, never
 /// changed nor removed, each with a file of its revision in the tests.
-const STEPS: &[Step] =
-    &[typed_catalog, spacing_and_margin, compositions, modules, tapers, generated_names, generators_in_place, generator_frames];
+const STEPS: &[Step] = &[
+    typed_catalog,
+    spacing_and_margin,
+    compositions,
+    modules,
+    tapers,
+    generated_names,
+    generators_in_place,
+    generator_frames,
+    body_occurrences,
+];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
 /// (docs/decisions/0064-material-standards-and-parts-list-groups.md). An item's `kind` becomes
@@ -225,6 +234,53 @@ pub(crate) fn catch_up(revision: u32, document: &mut Value) {
     catch_up_with(STEPS, revision, document);
 }
 
+/// 8 → 9 (2026-12-20): the code's names follow the control protocol's
+/// (docs/model/bodies.md): a body definition is a body, a body an occurrence of it. A part's
+/// `defs` become its `bodies` and its `bodies` its `children` — a component's part, a generator's
+/// `source` —; an occurrence's `def`, in a part or a composition, and a generator's output's
+/// become `body`; a property definition's
+/// `applies_to` names `body` (was `body_def`) and `body_occurrence` (was `body`). A part
+/// without `defs` is left as it is: every part of an older file has them.
+fn body_occurrences(document: &mut Value) {
+    fn occurrences(items: Option<&mut Value>) {
+        for o in items.and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
+            if let Some(v) = o.remove("def") {
+                o.insert("body".to_owned(), v);
+            }
+        }
+    }
+    fn part(part: Option<&mut Value>) {
+        let Some(part) = part.and_then(Value::as_object_mut) else { return };
+        let Some(mut defs) = part.remove("defs") else { return };
+        for def in defs.as_array_mut().into_iter().flatten() {
+            occurrences(def.get_mut("composition").and_then(|g| g.get_mut("children")));
+        }
+        if let Some(mut bodies) = part.insert("bodies".to_owned(), defs) {
+            occurrences(Some(&mut bodies));
+            part.insert("children".to_owned(), bodies);
+        }
+    }
+    let components = document.get_mut("components").and_then(Value::as_object_mut).into_iter().flat_map(|c| c.values_mut());
+    for c in components {
+        part(c.get_mut("kind").and_then(|k| k.get_mut("part")));
+    }
+    for g in document.get_mut("generators").and_then(Value::as_array_mut).into_iter().flatten() {
+        part(g.get_mut("source"));
+        occurrences(g.get_mut("outputs"));
+    }
+    let defs = document.get_mut("prop_defs").and_then(Value::as_object_mut).into_iter().flat_map(|d| d.values_mut());
+    for kinds in defs.filter_map(|d| d.get_mut("applies_to")?.as_array_mut()) {
+        for kind in kinds.iter_mut() {
+            let renamed = match kind.as_str() {
+                Some("body") => "body_occurrence",
+                Some("body_def") => "body",
+                _ => continue,
+            };
+            *kind = Value::String(renamed.to_owned());
+        }
+    }
+}
+
 fn catch_up_with(steps: &[Step], revision: u32, document: &mut Value) {
     for step in steps.iter().skip(revision as usize) {
         step(document);
@@ -369,6 +425,35 @@ mod tests {
         let outputs = &document["generators"][0]["outputs"];
         assert_eq!(outputs[0], json!({ "part": 4, "def": 7, "frame": [0, 1, 0, -1, 0, 0, 0, 0, 1, 5, 6, 7] }));
         assert_eq!(outputs[1], json!({ "part": 5, "def": 8 }));
+    }
+
+    #[test]
+    fn bodies_and_their_occurrences_renamed() {
+        let composition = json!({ "id": 3, "composition": { "children": [{ "id": 5, "def": 4, "sign": "positive" }] } });
+        let mut document = json!({
+            "components": {
+                "1": { "kind": { "module": { "occurrences": [{ "id": 9, "component": 2 }] } } },
+                "2": { "kind": { "part": { "defs": [composition, { "id": 4 }], "bodies": [{ "id": 6, "def": 3, "sign": "positive" }] } } },
+            },
+            "generators": [{
+                "id": 7,
+                "source": { "defs": [{ "id": 4 }], "bodies": [{ "id": 8, "def": 4 }] },
+                "outputs": [{ "part": 2, "def": 3, "frame": [] }],
+            }],
+            "prop_defs": { "x": { "applies_to": ["part", "body_def", "body"] }, "y": {} },
+            "props": { "def": 1 },
+        });
+        body_occurrences(&mut document);
+        let part = &document["components"]["2"]["kind"]["part"];
+        assert_eq!(part["children"], json!([{ "id": 6, "body": 3, "sign": "positive" }]));
+        assert_eq!(part["bodies"][0]["composition"]["children"], json!([{ "id": 5, "body": 4, "sign": "positive" }]));
+        assert_eq!(part["bodies"][1], json!({ "id": 4 }));
+        assert!(part.get("defs").is_none());
+        assert_eq!(document["components"]["1"]["kind"]["module"]["occurrences"][0], json!({ "id": 9, "component": 2 }));
+        assert_eq!(document["generators"][0]["outputs"][0], json!({ "part": 2, "body": 3, "frame": [] }));
+        assert_eq!(document["generators"][0]["source"], json!({ "bodies": [{ "id": 4 }], "children": [{ "id": 8, "body": 4 }] }));
+        assert_eq!(document["prop_defs"]["x"]["applies_to"], json!(["part", "body", "body_occurrence"]));
+        assert_eq!(document["props"], json!({ "def": 1 }), "a property's key left alone");
     }
 
     #[test]

@@ -84,7 +84,6 @@ impl PartialEq for Generator {
 pub struct GeneratorOutput {
     pub key: OutputKey,
     pub part: Id,
-    #[serde(rename = "def")]
     pub body: Id,
     /// Where its generated body's own axes lie in the source's, as last computed: those the
     /// generator built its solid in (a panel's, OpenCutList's; a slab's, the source's, or those
