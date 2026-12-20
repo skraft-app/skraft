@@ -161,7 +161,6 @@ pub enum EntityKind {
     Model,
     Part,
     Module,
-    #[serde(rename = "occurrence")]
     ComponentOccurrence,
     Body,
     BodyOccurrence,

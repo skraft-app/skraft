@@ -20,6 +20,7 @@ const STEPS: &[Step] = &[
     generators_in_place,
     generator_frames,
     body_occurrences,
+    module_children,
 ];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
@@ -281,6 +282,26 @@ fn body_occurrences(document: &mut Value) {
     }
 }
 
+/// 9 → 10 (2026-12-20): a module holds its `children`, as a part does, `occurrences` naming
+/// only the copies of something (docs/model/data-model.md): a module's `occurrences` become its
+/// `children`, and a property definition's `applies_to` names `component_occurrence` (was
+/// `occurrence`), as it names `body_occurrence`. A module without `occurrences` is left as it is:
+/// every module of an older file has them.
+fn module_children(document: &mut Value) {
+    let components = document.get_mut("components").and_then(Value::as_object_mut).into_iter().flat_map(|c| c.values_mut());
+    for module in components.filter_map(|c| c.get_mut("kind")?.get_mut("module")?.as_object_mut()) {
+        if let Some(occurrences) = module.remove("occurrences") {
+            module.insert("children".to_owned(), occurrences);
+        }
+    }
+    let defs = document.get_mut("prop_defs").and_then(Value::as_object_mut).into_iter().flat_map(|d| d.values_mut());
+    for kinds in defs.filter_map(|d| d.get_mut("applies_to")?.as_array_mut()) {
+        for kind in kinds.iter_mut().filter(|k| k.as_str() == Some("occurrence")) {
+            *kind = Value::String("component_occurrence".to_owned());
+        }
+    }
+}
+
 fn catch_up_with(steps: &[Step], revision: u32, document: &mut Value) {
     for step in steps.iter().skip(revision as usize) {
         step(document);
@@ -454,6 +475,21 @@ mod tests {
         assert_eq!(document["generators"][0]["source"], json!({ "bodies": [{ "id": 4 }], "children": [{ "id": 8, "body": 4 }] }));
         assert_eq!(document["prop_defs"]["x"]["applies_to"], json!(["part", "body", "body_occurrence"]));
         assert_eq!(document["props"], json!({ "def": 1 }), "a property's key left alone");
+    }
+
+    #[test]
+    fn modules_hold_their_children() {
+        let mut document = json!({
+            "components": {
+                "1": { "kind": { "module": { "occurrences": [{ "id": 9, "component": 2 }], "links": [] } } },
+                "2": { "kind": { "part": { "bodies": [], "children": [] } } },
+            },
+            "prop_defs": { "x": { "applies_to": ["occurrence", "body_occurrence"] } },
+        });
+        module_children(&mut document);
+        assert_eq!(document["components"]["1"]["kind"]["module"], json!({ "children": [{ "id": 9, "component": 2 }], "links": [] }));
+        assert_eq!(document["components"]["2"]["kind"]["part"], json!({ "bodies": [], "children": [] }));
+        assert_eq!(document["prop_defs"]["x"]["applies_to"], json!(["component_occurrence", "body_occurrence"]));
     }
 
     #[test]

@@ -60,10 +60,11 @@ impl Outcome {
     }
 }
 
-/// A file's JSON (`Document::to_json`) written with the names of revisions before 9, where a
-/// part's bodies were its `defs`, its occurrences its `bodies` and an occurrence's body its `def`
-/// (docs/io/file-format.md#revisions): what an older file holds.
-pub(super) fn with_body_definitions(file: &mut serde_json::Value) {
+/// A file's JSON (`Document::to_json`) written with the names of revision 8, where a part's
+/// bodies were its `defs`, its occurrences its `bodies` and an occurrence's body its `def`, a
+/// module's children its `occurrences` (docs/io/file-format.md#revisions): what an older file
+/// holds.
+pub(super) fn as_revision_8(file: &mut serde_json::Value) {
     use serde_json::Value;
     fn to_def(occurrences: Option<&mut Value>) {
         for o in occurrences.and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
@@ -86,6 +87,10 @@ pub(super) fn with_body_definitions(file: &mut serde_json::Value) {
     for c in document["components"].as_object_mut().unwrap().values_mut() {
         if let Some(p) = c.get_mut("kind").and_then(|k| k.get_mut("part")) {
             part(p);
+        }
+        if let Some(m) = c.get_mut("kind").and_then(|k| k.get_mut("module")).and_then(Value::as_object_mut) {
+            let children = m.remove("children").unwrap();
+            m.insert("occurrences".to_owned(), children);
         }
     }
     for g in document.get_mut("generators").and_then(Value::as_array_mut).into_iter().flatten() {

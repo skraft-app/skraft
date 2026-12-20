@@ -21,7 +21,6 @@ use super::Id;
 #[derive(Default, Serialize, Deserialize)]
 pub struct Module {
     /// What it holds: occurrences of other components.
-    #[serde(rename = "occurrences")]
     pub(super) children: Vec<ComponentOccurrence>,
     /// The links between occurrences it holds, at any depth
     /// (docs/decisions/0055-linked-bodies-through-imprints.md).

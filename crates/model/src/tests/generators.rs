@@ -144,7 +144,7 @@ fn an_older_file_s_generator_reads_its_source() {
     slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
     let json = h.document().to_json().unwrap();
     let mut file: serde_json::Value = serde_json::from_str(&json).unwrap();
-    super::support::with_body_definitions(&mut file);
+    super::support::as_revision_8(&mut file);
     assert!(file["document"]["generators"][0]["source"]["defs"].is_array());
     assert!(file["document"]["generators"][0]["outputs"][0]["def"].is_u64());
     file["revision"] = 8.into();
