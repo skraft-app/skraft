@@ -320,7 +320,7 @@ impl Editor {
         // The generator open: its source's, standing in the stead of the part made
         // (docs/decisions/0078).
         if let Some(e) = &self.generator_edit {
-            let chain: Vec<Id> = e.source.occurrences.iter().copied().chain([e.source.entity]).collect();
+            let chain: Vec<Id> = e.source.chain().collect();
             if self.scene.stand_in_at(&chain).is_some() {
                 let u = crate::scene::Under { part: crate::scene::SOURCE_KEY, transform: e.source_world, material: Default::default() };
                 return self.content_box(e.source_world, DAffine3::IDENTITY, &[u]);
@@ -447,11 +447,11 @@ impl Editor {
                 ghost: key.4,
                 face: None,
             }));
-            let chain = p.occurrences.iter().copied().chain([p.entity]).collect();
+            let chain = p.chain().collect();
             owners.push(SelectionOwner { chain, marks: from_mark..marks.len(), boxes: from_box..boxes.len() });
         }
         let set = self.selection.iter().copied().collect();
-        let deep = self.deep.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect()).collect();
+        let deep = self.deep.iter().map(|p| p.chain().collect()).collect();
         SelectionDrawing { key, marks, boxes, owners, set, deep }
     }
 
@@ -569,8 +569,7 @@ impl Editor {
         let mut ghosts: Batches = Vec::new();
         // The parts picked that make a change (the solid tools' tools): see-through, as the
         // bodies they become (docs/tools/solid-tools.md).
-        let acting: skraft_model::FastSet<Vec<Id>> =
-            preview.picked_tools.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect()).collect();
+        let acting: skraft_model::FastSet<Vec<Id>> = preview.picked_tools.iter().map(|p| p.chain().collect()).collect();
         let acting_look = match preview.picked_sign {
             Some(skraft_model::Sign::Negative) => Look::Tool,
             Some(skraft_model::Sign::Intersect) => Look::Intersect,
@@ -930,7 +929,7 @@ impl Editor {
         let (doc, active) = (f.doc, &f.active);
         if let Some(p) = &self.navigator_hover
             && f.open.as_ref() != Some(p)
-            && let hovered = p.occurrences.iter().copied().chain([p.entity]).collect::<Vec<Id>>()
+            && let hovered = p.chain().collect::<Vec<Id>>()
             // Hidden (it or a module above it, out of the active path): not marked, unless
             // the hidden are shown. What is hidden below it, `solids_under` leaves out.
             && (f.show_hidden || !crate::scene::is_chain_hidden(doc, &hovered, active))
@@ -1309,8 +1308,7 @@ impl<'a> ViewFrame<'a> {
         let dropped = match selecting {
             Some(m) => {
                 let hits = m.hits.iter().map(|h| editor.context.iter().copied().chain([*h]).collect());
-                let taken: skraft_model::FastSet<Vec<Id>> =
-                    hits.chain(m.paths.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect())).collect();
+                let taken: skraft_model::FastSet<Vec<Id>> = hits.chain(m.paths.iter().map(|p| p.chain().collect())).collect();
                 drawing.owners.iter().filter(|o| taken.contains(&o.chain) == toggle).collect()
             }
             None => Vec::new(),
@@ -1335,9 +1333,9 @@ impl<'a> ViewFrame<'a> {
             hide_rest_of_part: display.hide_rest_of_part,
             opened_source: editor.generator_edit.as_ref().map(|e| e.source.clone()),
             show_hidden: display.show_hidden,
-            hidden_deep: preview.hides_deep.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect()).collect(),
+            hidden_deep: preview.hides_deep.iter().map(|p| p.chain().collect()).collect(),
             erasing: preview.erasing.iter().copied().collect(),
-            erasing_deep: preview.erasing_paths.iter().map(|p| p.occurrences.iter().copied().chain([p.entity]).collect()).collect(),
+            erasing_deep: preview.erasing_paths.iter().map(|p| p.chain().collect()).collect(),
             index: std::cell::OnceCell::new(),
         }
     }

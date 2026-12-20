@@ -63,7 +63,7 @@ impl Editor {
             return;
         }
         let doc = self.document();
-        let chain: Vec<_> = part.occurrences.iter().copied().chain([part.entity]).collect();
+        let chain: Vec<_> = part.chain().collect();
         let mut rows = Vec::new();
         for k in 0..chain.len() {
             let path = EntityPath::new(chain[..k].to_vec(), chain[k]);

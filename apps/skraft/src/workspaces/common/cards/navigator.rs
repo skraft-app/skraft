@@ -636,7 +636,7 @@ fn drop_on_occurrence(
                 drag.to(same, path, Vec::new()).map(|to| (Mark::Into, Box::new(move |copy| drag.op(editor, to, copy)) as Box<_>))
             }
             (Some(drag), _) => {
-                let inside: Vec<Id> = path.occurrences.iter().copied().chain([o.id]).collect();
+                let inside: Vec<Id> = path.chain().collect();
                 Some((Mark::Into, Box::new(move |copy| drag.op(editor, BodiesTo::NewPart(inside), copy)) as Box<_>))
             }
             (None, Some(drag)) if is_part => {
@@ -645,7 +645,7 @@ fn drop_on_occurrence(
                     .map(|_| (Mark::Into, Box::new(move |copy| drag.onto_part(doc, &at, Vec::new(), copy).expect("checked")) as Box<_>))
             }
             (None, Some(drag)) => {
-                let inside: Vec<Id> = path.occurrences.iter().copied().chain([o.id]).collect();
+                let inside: Vec<Id> = path.chain().collect();
                 drag.onto_module(doc, inside.clone(), false)
                     .map(|_| (Mark::Into, Box::new(move |copy| drag.onto_module(doc, inside, copy).expect("checked")) as Box<_>))
             }

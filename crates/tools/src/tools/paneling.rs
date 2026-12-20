@@ -125,7 +125,7 @@ impl Source {
                 // made it is opened on is drawn there until then.
                 let drawn = match cx.generator_edit {
                     Some(_) => {
-                        let chain: Vec<_> = path.occurrences.iter().copied().chain([path.entity]).collect();
+                        let chain: Vec<_> = path.chain().collect();
                         if !cx.scene.stand_in_at(&chain).is_some_and(|s| Arc::ptr_eq(s, &shape)) {
                             return None;
                         }
