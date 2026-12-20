@@ -60,7 +60,15 @@ Decision record: [The kernel runs off the UI thread, as stateless jobs](../decis
   2. the `Job` goes to the kernel service, which returns for each solid produced its record
      **and its display** (mesh + snaps), in a single round trip;
   3. `Document::commit` replays the operation on the same document, handing out the results in
-     order; `History::push` records it.
+     order; `History::push` records it. Each call is made again as a task (the same code as the
+     recorder's) and checked against the one recorded at its place (`FirstPass`): another — a
+     solid placed otherwise, another solid — refuses the operation (`Refusal::OutOfStep`) rather
+     than take an output computed for another call. A node's bodies are checked down to its
+     leaves; how faces are named, and a level of its tree computed already on either side, are
+     left out: the first pass decides them before the kernel answers, the shapes the same
+     (`same_call`, `same_tree`). What the second pass would do that the first cannot know (a part
+     made turned with its panel's frame) it leaves to an operation following it, in its undo
+     step (`Outcome::then`; [0092](../decisions/0092-an-operation-s-second-pass-checks-its-calls.md)).
 
   The document, the history and the scene stay on the UI thread; the service is stateless.
 - **One service, three executions** (`kernel::KernelService`: `submit(id, job)`, `poll()`,

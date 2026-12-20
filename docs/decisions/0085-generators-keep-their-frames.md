@@ -1,6 +1,8 @@
 # A generator keeps its frames, and reads its parts' axes from the parts
 
-- Status: accepted (2026-12-14; built)
+- Status: accepted (2026-12-14; built; amended 2026-12-20 by
+  [0092](0092-an-operation-s-second-pass-checks-its-calls.md): the content turned in the panel's
+  plane only, by the operation following)
 - Design: [Generators](../model/generators.md#the-model)
 - Amends [0078](0078-generators-parts-made-from-a-source.md): what an output keeps of where its
   part lies
@@ -52,7 +54,8 @@ user asked that a tool need not know the others for this to hold.
   holding the generated body): a few calls per key and per operation, no kernel task.
 - A part made reoriented keeps that orientation through its generator's changes; its key's frame
   turning (a panel's longest edge another) turns it alike, what it holds besides its generated
-  body kept turned as in the world (`turn_made`).
+  body kept turned as on the panel (`turn_made`) — its turn in the panel's plane only, done by
+  the operation following ([0092](0092-an-operation-s-second-pass-checks-its-calls.md)).
 - Not covered: a module standing for a key chained (the module « Panneauter » made, its panels
   panelled again) given other axes — its axes are taken for those of the source of the generator
   its parts are.

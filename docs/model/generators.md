@@ -152,15 +152,21 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   (`TriedSplit`, `undo_split`) — the copy's parts computed for nothing then; a stretch
   reaching a part made reaches its source in the
   source's axes (its own undone by its placement).
-- **A part made whose axes turn keeps its bodies turned alike** (`turn_made`): its key's
-  frame turned (a panel's face's longest edge another, after a thickness or a stretch), what
-  the part holds besides its generated body is brought into the new axes by that turn alone,
-  about the part's origin (`Document::turn_content`, what « Réorienter » does to a component's
-  content, asking the kernel nothing, so both passes of the operation record the same tasks),
-  its generated body held where it was: once its occurrences are moved by its key, it keeps its
-  orientation in the world and follows the panel's origin as before. For a part of its own, its
-  key first, its generated body not in a composition; not for a split part, nor for a chained
-  one, nor for the bodies it imprints elsewhere (their seats are not turned).
+- **A part made whose axes turn in its panel's plane keeps its bodies turned alike**: its key's
+  frame turned about its blue axis (a panel's face's longest edge another, after a thickness or
+  a stretch), what the part holds besides its generated body is brought into the new axes by
+  that turn alone, about the part's origin (`Document::turn_content`, what « Réorienter » does
+  to a component's content), its generated body held where it was: once its occurrences are
+  moved by its key, it keeps its orientation on the panel and follows the panel's origin as
+  before. Only that turn (`turn_about`): the face tilting (a taper's slope changed) carries the
+  part's bodies with it, a hole square to the panel stays so. The turn is known only once the
+  kernel gave the panel's frame: the operation turns nothing, and leaves the turns found
+  (`made_turn`, `MadeTurn`) to the operation following it, in its undo step
+  (`Operation::TurnMade`, `Document::turn_made`, the parts computed again;
+  [0092](../decisions/0092-an-operation-s-second-pass-checks-its-calls.md)). For a part of its
+  own, its key first, its generated body not in a composition, still there once all is made;
+  not for a split part, nor for a chained one, nor for the bodies it imprints elsewhere (their
+  seats are not turned).
 - **Slice's slab** is a kernel task (`Task::Slab`, `crates/kernel/src/slab.rs`): what of the
   source lies between two bounds along its frame's Z, each `Bound::Open`, `At(z)` or
   `Extent { fraction, offset }` — a share of the source's extent the kernel reads itself, so a
@@ -196,7 +202,7 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   differs between an operation's two passes ([The kernel](kernel.md)).
 - **What was previewed is taken as it is**: a slab the tool previewed is remembered
   (`remember_slab`, keyed by the source, the frame, the bounds and the names) and reused by the
-  operation, whose second pass takes what its first did (`Previewed`, handed from
+  operation, whose second pass takes what its first did (`FirstPass`, handed from
   `Document::prepare` to `Document::commit`): what is remembered or forgotten between them —
   another document's preview — changes nothing. So is a panel previewed along an arc
   (`remember_panel`, keyed by the source, the names and its task but its candidates): which
