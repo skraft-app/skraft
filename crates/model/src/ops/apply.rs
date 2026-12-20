@@ -523,8 +523,8 @@ impl Document {
                 d.set_name((!name.is_empty()).then(|| name.to_owned()));
                 Ok(Outcome::default())
             }
-            Operation::RenameBodyOccurrence { part, occurrence: body, name } => {
-                let b = self.part_mut(*part)?.descendant_mut(*body).ok_or(Error::NotFound(*body))?;
+            Operation::RenameBodyOccurrence { part, occurrence, name } => {
+                let b = self.part_mut(*part)?.descendant_mut(*occurrence).ok_or(Error::NotFound(*occurrence))?;
                 b.name = name.trim().to_owned();
                 Ok(Outcome::default())
             }
@@ -567,7 +567,7 @@ impl Document {
                 for op in ops {
                     let o = self.apply_in_place(op, solver)?;
                     all.created.extend(o.created);
-                    all.bodies.extend(o.bodies);
+                    all.body_occurrences.extend(o.body_occurrences);
                     all.material = all.material.or(o.material);
                     all.guide = all.guide.or(o.guide);
                     all.stretched.extend(o.stretched);
@@ -677,19 +677,19 @@ impl Document {
                 p.children.push(BodyOccurrence::new(id, def.id, *sign, placement));
                 p.bodies.push(def);
                 self.recompute(part, Some(&[id]), solver)?;
-                Ok(Outcome { bodies: vec![id], ..Outcome::default() })
+                Ok(Outcome { body_occurrences: vec![id], ..Outcome::default() })
             }
             Operation::Imprint { context, pairs, around, deep } => self.imprint(*context, pairs, *around, *deep, solver),
-            Operation::SetClearance { part, body, around, deep } => self.set_clearance(*part, *body, (*around, *deep), solver),
+            Operation::SetClearance { part, occurrence: body, around, deep } => self.set_clearance(*part, *body, (*around, *deep), solver),
             Operation::ReseatSources { sources } => self.reseat_sources(sources),
             Operation::SeparateReceivers { sources } => self.separate_receivers(sources, solver),
             Operation::BringLinkedBody { source } => self.bring_linked_body(*source, solver),
             Operation::Generate { targets, kept, removed, scope } => self.generate(targets, kept, removed, *scope),
             Operation::Detach { parts } => self.detach(parts),
             Operation::SetGenerator { generator, kind } => self.set_generator(*generator, kind),
-            Operation::Unlink { part, bodies } => self.unlink_bodies(*part, bodies),
-            Operation::RemoveLinked { bodies } => self.remove_linked(bodies, solver),
-            Operation::DeleteBodies { target, bodies, scope } => {
+            Operation::Unlink { part, occurrences: bodies } => self.unlink_bodies(*part, bodies),
+            Operation::RemoveLinked { occurrences: bodies } => self.remove_linked(bodies, solver),
+            Operation::DeleteBodies { target, occurrences: bodies, scope } => {
                 // The last positive ones too: the part is then empty, an error shown (docs/model/bodies.md
                 // « Empty parts »).
                 let (part, guides, bodies) = &self.bodies_of(target, bodies, *scope)?;
@@ -708,13 +708,13 @@ impl Document {
                 }
                 Ok(Outcome::default())
             }
-            Operation::MoveBodies { from, bodies, to, copy, scope } => {
+            Operation::MoveBodies { from, occurrences: bodies, to, copy, scope } => {
                 let bodies = if *copy { bodies.clone() } else { self.editable(self.resolve_part(from)?.0, bodies, false)? };
                 self.move_bodies(from, &bodies, to, *copy, *scope, solver)
             }
             Operation::MoveParts { from, occurrences, to, copy } => self.move_parts(from, occurrences, to, *copy, solver),
             Operation::MoveOccurrences { from, occurrences, to, copy } => self.move_occurrences(from, occurrences, to, *copy),
-            Operation::GroupBodies { target, bodies, scope } => {
+            Operation::GroupBodies { target, occurrences: bodies, scope } => {
                 let (part, _, bodies) = self.bodies_of(target, bodies, *scope)?;
                 let bodies = self.editable(part, &bodies, false)?;
                 if bodies.is_empty() {
@@ -722,14 +722,14 @@ impl Document {
                 }
                 let id = self.group_bodies(part, &bodies, solver)?;
                 let relocated = bodies.iter().map(|&b| (vec![b], vec![id, b])).collect();
-                Ok(Outcome { bodies: vec![id], relocated, ..Outcome::default() })
+                Ok(Outcome { body_occurrences: vec![id], relocated, ..Outcome::default() })
             }
-            Operation::UngroupBodies { target, bodies, scope } => {
+            Operation::UngroupBodies { target, occurrences: bodies, scope } => {
                 let (part, _, bodies) = self.bodies_of(target, bodies, *scope)?;
                 let (created, relocated) = self.ungroup_bodies(part, &bodies, solver)?;
-                Ok(Outcome { bodies: created, relocated, ..Outcome::default() })
+                Ok(Outcome { body_occurrences: created, relocated, ..Outcome::default() })
             }
-            Operation::DissolveNode { target, body, scope } => {
+            Operation::DissolveNode { target, occurrence: body, scope } => {
                 self.check_dissolve_node(target, *body)?;
                 let def = self.resolve_container(target)?.1.child(*body).ok_or(Error::NotFound(*body))?.body;
                 let whole = EntityPath { composition: Vec::new(), ..target.clone() };
@@ -746,10 +746,10 @@ impl Document {
                 let created = moves.get(&level).into_iter().flatten().filter(|(old, _)| old[0] == *body).map(|(_, new)| new[0]).collect();
                 Ok(Outcome { created, ..Outcome::default() })
             }
-            Operation::FlattenBodies { target, bodies, scope } => {
+            Operation::FlattenBodies { target, occurrences: bodies, scope } => {
                 let (part, _, bodies) = self.bodies_of(target, bodies, *scope)?;
                 let flat = self.flatten_bodies(part, &bodies, solver)?;
-                Ok(Outcome { bodies: flat, ..Outcome::default() })
+                Ok(Outcome { body_occurrences: flat, ..Outcome::default() })
             }
             Operation::FlattenPart { target, scope } => {
                 let ids: Vec<Id> = self.resolve_part(target)?.1.children.iter().map(|b| b.id).collect();
@@ -769,9 +769,9 @@ impl Document {
                 p.children = vec![BodyOccurrence::new(id, def, Sign::Positive, DAffine3::IDENTITY)];
                 p.shape = None;
                 p.failed.clear();
-                Ok(Outcome { bodies: vec![id], ..Outcome::default() })
+                Ok(Outcome { body_occurrences: vec![id], ..Outcome::default() })
             }
-            Operation::MakeBodiesUnique { target, bodies, scope } => {
+            Operation::MakeBodiesUnique { target, occurrences: bodies, scope } => {
                 let (part, _, bodies) = self.bodies_of(target, bodies, *scope)?;
                 let mut relocated = Vec::new();
                 for id in bodies {
@@ -792,7 +792,7 @@ impl Document {
                 }
                 Ok(Outcome { relocated, ..Outcome::default() })
             }
-            Operation::SetSign { target, bodies, sign, scope } => {
+            Operation::SetSign { target, occurrences: bodies, sign, scope } => {
                 let (part, _, bodies) = self.bodies_of(target, bodies, *scope)?;
                 let bodies = self.editable(part, &bodies, false)?;
                 let p = self.part(part)?;
@@ -809,7 +809,7 @@ impl Document {
                 self.recompute(part, None, solver)?;
                 Ok(Outcome::default())
             }
-            Operation::TransformBodies { target, bodies, transform, scope } => {
+            Operation::TransformBodies { target, occurrences: bodies, transform, scope } => {
                 if !is_rigid(transform) {
                     return Err(Error::Invalid(Refusal::NotRigid));
                 }
@@ -826,7 +826,7 @@ impl Document {
                 }
                 Ok(Outcome::default())
             }
-            Operation::DuplicateBodies { target, bodies, transform, scope } => {
+            Operation::DuplicateBodies { target, occurrences: bodies, transform, scope } => {
                 if !is_rigid(transform) {
                     return Err(Error::Invalid(Refusal::NotRigid));
                 }
@@ -837,9 +837,9 @@ impl Document {
                     self.recompute(part, Some(&created), solver)?;
                 }
                 created.extend(self.copy_guides(part, &guides, &[*transform])?);
-                Ok(Outcome { bodies: created, ..Outcome::default() })
+                Ok(Outcome { body_occurrences: created, ..Outcome::default() })
             }
-            Operation::ArrayBodies { target, bodies, step, count, scope } => {
+            Operation::ArrayBodies { target, occurrences: bodies, step, count, scope } => {
                 if *count == 0 || *count > MAX_ARRAY {
                     return Err(Error::Invalid(Refusal::ArrayCount));
                 }
@@ -854,9 +854,9 @@ impl Document {
                     self.recompute(part, Some(&created), solver)?;
                 }
                 created.extend(self.copy_guides(part, &guides, &steps)?);
-                Ok(Outcome { bodies: created, ..Outcome::default() })
+                Ok(Outcome { body_occurrences: created, ..Outcome::default() })
             }
-            Operation::CopyBodies { target, bodies, moved, placements, scope } => {
+            Operation::CopyBodies { target, occurrences: bodies, moved, placements, scope } => {
                 check_copies(moved, placements)?;
                 let (part, guides, bodies) = self.bodies_of(target, bodies, *scope)?;
                 let bodies = self.editable(part, &bodies, false)?;
@@ -877,7 +877,7 @@ impl Document {
                 }
                 created.extend(self.copy_guides(part, &guides, placements)?);
                 self.move_guides(part, &guides, moved)?;
-                Ok(Outcome { bodies: created, ..Outcome::default() })
+                Ok(Outcome { body_occurrences: created, ..Outcome::default() })
             }
             Operation::Stretch { context, occurrences, frame, axis, cuts, moves, scope, cutters } => {
                 // Planned once (docs/tools/stretch.md#the-plan); the parts generators made a cutter
@@ -898,7 +898,7 @@ impl Document {
                 }
                 Ok(Outcome { stretched, ..Outcome::default() })
             }
-            Operation::StretchBodies { target, bodies, frame, axis, cuts, moves, scope } => {
+            Operation::StretchBodies { target, occurrences: bodies, frame, axis, cuts, moves, scope } => {
                 if !is_rigid(frame) {
                     return Err(Error::Invalid(Refusal::NotRigid));
                 }
@@ -914,7 +914,7 @@ impl Document {
                 }
                 Ok(Outcome::default())
             }
-            Operation::SetProfile { target, body, profile, scope } => {
+            Operation::SetProfile { target, occurrence: body, profile, scope } => {
                 let (_, p, _) = self.resolve_part(target)?;
                 let b = p.child(*body).ok_or(Error::NotFound(*body))?;
                 if p.profile_of(b).is_none() || !profile.is_valid() {
@@ -926,7 +926,7 @@ impl Document {
                 }
                 let (part, _, _) = self.resolve_part(target)?;
                 let solid = solver.primitive(&profile.primitive())?;
-                // Its definition's: every copy of the body shows it.
+                // Its body's: every occurrence of the body shows it.
                 if let Some(d) = self.part_mut(part)?.bodies.iter_mut().find(|d| d.id == def) {
                     d.solid = solid;
                     // A corner the edit inserted gets its id: its side's name.
@@ -935,16 +935,16 @@ impl Document {
                 self.recompute(part, None, solver)?;
                 Ok(Outcome::default())
             }
-            Operation::Blend { target, bodies, blend, size, picks, scope } => {
+            Operation::Blend { target, occurrences: bodies, blend, size, picks, scope } => {
                 self.blend(target, bodies, *blend, *size, picks, *scope, solver)
             }
-            Operation::SetBlend { target, body, blend, size, picks, scope } => {
+            Operation::SetBlend { target, occurrence: body, blend, size, picks, scope } => {
                 self.set_blend(target, *body, *blend, *size, picks, *scope, solver)
             }
-            Operation::Taper { target, bodies, angle, pull, picks, scope } => {
+            Operation::Taper { target, occurrences: bodies, angle, pull, picks, scope } => {
                 self.taper(target, bodies, *angle, *pull, picks, *scope, solver)
             }
-            Operation::SetTaper { target, body, angle, pull, picks, scope } => {
+            Operation::SetTaper { target, occurrence: body, angle, pull, picks, scope } => {
                 self.set_taper(target, *body, *angle, *pull, picks, *scope, solver)
             }
             Operation::SetSource { component, source } => {

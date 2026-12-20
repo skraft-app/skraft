@@ -45,8 +45,8 @@ along, a choice that did not convince.
 
 ## What it makes
 
-`Operation::Blend { target, bodies, blend, size, picks, scope }`:
-- in an open part, the body the edges are of is wrapped (`bodies` that one);
+`Operation::Blend { target, occurrences, blend, size, picks, scope }`:
+- in an open part, the body the edges are of is wrapped (`occurrences` that one);
 - on a closed part, all its bodies (its root's content).
 
 The kernel names the edges the picks are nearest (in the node's children), applies the

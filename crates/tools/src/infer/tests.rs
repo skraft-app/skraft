@@ -745,7 +745,7 @@ fn infer_timing() {
             let step = if i < 4 { DVec3::X * (100.0 * (1 << i) as f64) } else { DVec3::Y * (100.0 * (1 << (i - 4)) as f64) };
             e.apply(Operation::DuplicateBodies {
                 target: target.clone(),
-                bodies: holes,
+                occurrences: holes,
                 transform: DAffine3::from_translation(step),
                 scope: Scope::All,
             })

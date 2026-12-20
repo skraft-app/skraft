@@ -894,7 +894,7 @@ fn body_box(h: &History, path: &EntityPath, body: Id) -> (DVec3, DVec3) {
 fn block(h: &mut History, path: &EntityPath) -> Id {
     let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(10.0, 20.0, 30.0) };
     let op = Operation::AddBody { target: path.clone(), primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All };
-    h.apply(op).unwrap().bodies[0]
+    h.apply(op).unwrap().body_occurrences[0]
 }
 
 /// A panel's axes turning (its face's longest edge another, the first paneling 500 thick: the
@@ -1420,7 +1420,10 @@ fn a_tapered_source_changed_through_a_panel_keeps_its_panels() {
     // The top fixed, then the four sides.
     let picks = [[300.0, 200.0, 300.0], [0.0, 200.0, 150.0], [600.0, 200.0, 150.0], [300.0, 0.0, 150.0], [300.0, 400.0, 150.0]];
     let picks = picks.map(DVec3::from_array).to_vec();
-    let node = h.apply(Operation::Taper { target, bodies, angle: 10.0, pull: DVec3::NEG_Z, picks, scope: Scope::All }).unwrap().bodies[0];
+    let node = h
+        .apply(Operation::Taper { target, occurrences: bodies, angle: 10.0, pull: DVec3::NEG_Z, picks, scope: Scope::All })
+        .unwrap()
+        .body_occurrences[0];
     let all = faces(&h, part);
     let sides: Vec<FaceTag> = all.iter().filter(|(_, n)| n.z.abs() < 0.9).map(|(t, _)| t.clone()).collect();
     assert_eq!(sides.len(), 4, "{all:?}");
@@ -1438,6 +1441,6 @@ fn a_tapered_source_changed_through_a_panel_keeps_its_panels() {
         |h: &History| panels(h, o).iter().map(|(p, _)| h.document().part(*p).unwrap().shape().record().faces.len()).collect::<Vec<_>>();
     assert!(made(&h).iter().all(|&n| n > 0), "{:?}", made(&h));
     let target = into_source(&h, o);
-    h.apply(Operation::SetTaper { target, body: node, angle: 5.0, pull: None, picks: Vec::new(), scope: Scope::All }).unwrap();
+    h.apply(Operation::SetTaper { target, occurrence: node, angle: 5.0, pull: None, picks: Vec::new(), scope: Scope::All }).unwrap();
     assert!(made(&h).iter().all(|&n| n > 0), "{:?}", made(&h));
 }

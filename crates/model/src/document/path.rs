@@ -134,7 +134,7 @@ impl Document {
     }
 
     /// What `path` leads into: the part it places — its id, the part, part to world — or,
-    /// when it names a composition (`path.composition`), that composition seen as a part (docs/model/bodies.md#compositions): its children as the bodies, its result as the shape, every definition of
+    /// when it names a composition (`path.composition`), that composition seen as a part (docs/model/bodies.md#compositions): its children as the part's children, its result as the shape, every body of
     /// the part, and composition to world.
     pub fn resolve_container(&self, path: &EntityPath) -> Result<(Id, std::borrow::Cow<'_, Part>, DAffine3)> {
         let (id, p, t) = self.resolve_part(path)?;

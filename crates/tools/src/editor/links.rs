@@ -259,13 +259,13 @@ impl Editor {
         let op = match act {
             LinkAct::Replace => Operation::ReseatSources { sources: offer.replace },
             LinkAct::Separate => Operation::SeparateReceivers { sources: offer.separate },
-            LinkAct::RemoveLost => Operation::RemoveLinked { bodies: offer.lost },
+            LinkAct::RemoveLost => Operation::RemoveLinked { occurrences: offer.lost },
             LinkAct::KeepLost => {
                 let mut parts: std::collections::BTreeMap<Id, Vec<Id>> = Default::default();
                 for (part, body) in offer.lost {
                     parts.entry(part).or_default().push(body);
                 }
-                Operation::Batch(parts.into_iter().map(|(part, bodies)| Operation::Unlink { part, bodies }).collect())
+                Operation::Batch(parts.into_iter().map(|(part, bodies)| Operation::Unlink { part, occurrences: bodies }).collect())
             }
         };
         let _ = self.apply(op);

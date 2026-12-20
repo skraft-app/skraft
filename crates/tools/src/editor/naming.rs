@@ -3,7 +3,7 @@
 //! naming dialog opens at once (the tool's option « Nommage des pièces ») or a success toast
 //! offers a « Renommer » button that opens it; a module or a composition made, a part,
 //! a module or a body made unique, the toast only. The dialog is the app's; the editor says
-//! when, checks the name and names the component or the body definition — within the creation's
+//! when, checks the name and names the component or the body — within the creation's
 //! step when the dialog opened by itself.
 
 use skraft_i18n::t;
@@ -81,8 +81,8 @@ fn named(doc: &Document, target: NameTarget) -> Option<(String, Nature)> {
 }
 
 /// What `op` (`before` → `after`, its `outcome`) made that the user may name: the module
-/// `Group` made, the composition `GroupBodies` made, the components `MakeUnique` and the body
-/// definitions `MakeBodiesUnique` gave their own (none when already unique).
+/// `Group` made, the composition `GroupBodies` made, the components `MakeUnique` and the
+/// bodies `MakeBodiesUnique` gave their own (none when already unique).
 pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, outcome: &Outcome) -> Vec<NameTarget> {
     let component_of =
         |doc: &Document, context: Id, occurrence: Id| doc.module(context).ok().and_then(|a| a.occurrence(occurrence)).map(|o| o.component);
@@ -114,7 +114,7 @@ pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, 
         Operation::GroupBodies { target, .. } => {
             let Ok((part, _, _)) = after.resolve_part(target) else { return Vec::new() };
             outcome
-                .bodies
+                .body_occurrences
                 .first()
                 .and_then(|b| def_of(after, part, *b))
                 .map(|def| NameTarget::Body { part, body: def })
@@ -125,7 +125,7 @@ pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, 
             let now = component_of(after, *context, *occurrence);
             now.filter(|_| now != component_of(before, *context, *occurrence)).map(NameTarget::Component).into_iter().collect()
         }
-        Operation::MakeBodiesUnique { target, bodies, .. } => {
+        Operation::MakeBodiesUnique { target, occurrences: bodies, .. } => {
             let Ok((part, _, _)) = after.resolve_part(target) else { return Vec::new() };
             bodies
                 .iter()
@@ -249,7 +249,7 @@ impl Editor {
 
     /// Why `name` cannot be given to what `naming` names: empty, or (a component's) another
     /// component's — the model's rule. `None` when it can (its own name too: nothing changes).
-    /// A body definition is never cleared here: the dialog names, the entity info clears.
+    /// A body's name is never cleared here: the dialog names, the entity info clears.
     pub fn name_refusal(&self, naming: &Naming, name: &str) -> Option<String> {
         let why = match naming.target {
             NameTarget::Component(id) => self.document().component_name_refusal(id, name),

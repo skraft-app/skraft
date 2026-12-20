@@ -294,7 +294,7 @@ impl Document {
     }
 
     /// The content of a part a generator of kind `kind` makes: its generated body alone, still
-    /// empty, named after what the kind makes (« Tranche »), and that body's definition.
+    /// empty, named after what the kind makes (« Tranche »), and that body's id.
     fn generated_piece(&mut self, kind: &GeneratorKind) -> (Id, Part) {
         let (def, body) = (self.fresh_id(), self.fresh_id());
         let generated =

@@ -12,7 +12,7 @@ fn occurrence_icon(doc: &Document, o: &Occurrence) -> egui::ImageSource<'static>
 
 /// The name of an occurrence — of a component, of a body — in its navigator row, its colour `color`,
 /// on `back`, as [`crate::workspaces::common::occurrence_name`] writes it (own name, then the definition's — `def`:
-/// its component's, its body definition's — between brackets; automatic, `auto`, attenuated
+/// its component's, its body's — between brackets; automatic, `auto`, attenuated
 /// unless the row is selected). Its response, and where its own name ends and the
 /// definition's starts (halfway across the space between them) where it has one.
 fn occurrence_label(
@@ -193,7 +193,7 @@ pub(crate) fn weak_share(v: &egui::Visuals) -> f32 {
     if span > 0.0 { (d(text, weak) / span).clamp(0.0, 1.0) } else { 0.0 }
 }
 
-/// What the interface calls the body `b` of `p`: its definition's name (docs/model/bodies.md#body-names),
+/// What the interface calls the occurrence `b` of `p`: its body's name (docs/model/bodies.md#body-names),
 /// automatic or not.
 pub(super) fn body_label(p: &skraft_model::Part, b: &skraft_model::BodyOccurrence) -> String {
     p.body_of(b).name.clone()
@@ -1007,7 +1007,7 @@ fn occurrences_ordered<'d>(doc: &Document, a: &'d skraft_model::Module, by_name:
 }
 
 /// The bodies `bodies` of `p` as the navigator lists them: the compositions (and the nodes) first, each
-/// kind by the name its row shows first (its own, else its definition's) when `by_name`.
+/// kind by the name its row shows first (its own, else its body's) when `by_name`.
 fn bodies_ordered<'d>(
     p: &skraft_model::Part,
     bodies: &'d [skraft_model::BodyOccurrence],
@@ -1105,8 +1105,8 @@ fn flatten<'d>(
 }
 
 /// The navigator's rows under a search (docs/ui/components-library.md#search): the rows it lets
-/// through — an occurrence by its name or its component's, a body by its name or its
-/// definition's —, and the rows above them, attenuated when they do not pass themselves. No
+/// through — an occurrence by its name or its component's, a body occurrence by its name or its
+/// body's —, and the rows above them, attenuated when they do not pass themselves. No
 /// folds: what holds a match is shown open, the rest closed.
 pub(super) struct Filtered<'a, 'd> {
     pub(super) matcher: &'a skraft_tools::search::Matcher,
@@ -1249,7 +1249,7 @@ fn holds_failure(p: &skraft_model::Part, bodies: &[skraft_model::BodyOccurrence]
 /// A body row's parts: its folding state (a composition's, a profiled body's), the compositions it lies in,
 /// the body, its siblings, whether the row is the body's profile's.
 /// A body's line: its fold, its compositions, itself, its siblings, its profile's line or not, the
-/// part (or generator's source) whose definitions it is of.
+/// part (or generator's source) whose bodies it places.
 pub(super) type BodyLine<'d> =
     (Option<Fold>, Vec<Id>, &'d skraft_model::BodyOccurrence, &'d [skraft_model::BodyOccurrence], bool, &'d skraft_model::Part);
 
@@ -1389,7 +1389,7 @@ impl BodiesDrag {
     /// The move to `to`, with the scope of their part when it is open.
     pub(super) fn op(&self, editor: &Editor, to: BodiesTo, copy: bool) -> Operation {
         let scope = scope_in(editor, &self.from);
-        Operation::MoveBodies { from: self.from.clone(), bodies: self.bodies.clone(), to, copy, scope }
+        Operation::MoveBodies { from: self.from.clone(), occurrences: self.bodies.clone(), to, copy, scope }
     }
 }
 
@@ -1525,7 +1525,7 @@ struct BodyLook<'d> {
     source: Option<String>,
     rename: egui::Id,
     rename_own: egui::Id,
-    /// Its name edited: the body's own (true) or its definition's.
+    /// Its name edited: the occurrence's own (true) or its body's.
     renaming: Option<bool>,
 }
 
@@ -1560,8 +1560,8 @@ fn body_look<'d>(ui: &egui::Ui, editor: &Editor, row: &NavigatorRow<'d>, b: &Bod
     let source = editor.link_map().source_of(row.occurrence.component, b.body.id);
     let source = source.and_then(|s| editor.document().component(s).ok()).map(|c| c.name.clone());
     // A name edited in place (docs/model/bodies.md#body-names), from a double-click, or F2 while it is the
-    // one body selected: the body's own, shown first, where it has one and the double-click is
-    // on it (F2: where it has one), else its definition's (« Haut <Trou#1> »), as an
+    // one body selected: the occurrence's own, shown first, where it has one and the double-click is
+    // on it (F2: where it has one), else its body's (« Haut <Trou#1> »), as an
     // occurrence's row.
     let rename = ui.make_persistent_id(("navigator_rename", &row.path, row.occurrence.id, &b.group, b.body.id));
     let rename_own = rename.with("own");
@@ -1777,7 +1777,7 @@ fn body_row(
         };
         // Selected (in its part or composition, opened): the selected siblings with it.
         let scope = scope_in(editor, &look.path);
-        actions.push(Action::Apply(Operation::SetSign { target: look.path, bodies: with, sign, scope }));
+        actions.push(Action::Apply(Operation::SetSign { target: look.path, occurrences: with, sign, scope }));
     } else if list_select::clicked(ui.ctx(), &response) {
         *clicked = Some((Pickable::Body(look.path, b.body.id), list_select::gesture(ui.input(|i| i.modifiers))));
     }

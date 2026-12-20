@@ -294,10 +294,13 @@ fn a_generated_body_is_not_edited_but_what_is_added_to_its_part_stays() {
     let body = h.document().part(piece.part).unwrap().children[0].id;
     let moved = DAffine3::from_translation(DVec3::Z * 10.0);
     refused(
-        h.apply(Operation::TransformBodies { target: target.clone(), bodies: vec![body], transform: moved, scope: Scope::All }),
+        h.apply(Operation::TransformBodies { target: target.clone(), occurrences: vec![body], transform: moved, scope: Scope::All }),
         Refusal::GeneratedBody,
     );
-    refused(h.apply(Operation::DeleteBodies { target: target.clone(), bodies: vec![body], scope: Scope::All }), Refusal::GeneratedBody);
+    refused(
+        h.apply(Operation::DeleteBodies { target: target.clone(), occurrences: vec![body], scope: Scope::All }),
+        Refusal::GeneratedBody,
+    );
     // A hole drilled in the piece stays through a change of the source.
     let primitive = Primitive::Box { origin: DVec3::new(100.0, 50.0, 0.0), size: DVec3::new(10.0, 10.0, 20.0) };
     h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Negative, scope: Scope::All }).unwrap();
@@ -799,7 +802,7 @@ fn a_round_on_a_part_made_follows_its_source() {
     let target = EntityPath::new(vec![o], slab);
     let op = Operation::Blend {
         target,
-        bodies: vec![body],
+        occurrences: vec![body],
         blend: kernel::names::Blend::Round,
         size: 3.0,
         picks: vec![DVec3::new(150.0, 0.0, 20.0)],

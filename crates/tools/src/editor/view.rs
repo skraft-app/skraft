@@ -374,7 +374,7 @@ impl Editor {
                     });
                 }
             }
-            // The other copies of the bodies selected (one definition, one mesh): a change to
+            // The other copies of the bodies selected (one body, one mesh): a change to
             // the shape shows there too.
             let keys: Vec<Id> = self.selection.iter().filter_map(|id| r.body(*id)).map(|b| b.key).collect();
             for b in r.bodies().filter(|b| keys.contains(&b.key) && !self.selection.contains(&b.body)) {
@@ -1472,7 +1472,7 @@ fn push_around_bodies(r: &crate::scene::RecipeMeshes, t: DAffine3, material: See
 }
 
 /// The selection where a move or a copy tool would put it, marked as its ghost: the selection
-/// alone moves, not the other copies of its bodies' definitions (`Related`).
+/// alone moves, not the other occurrences of its bodies (`Related`).
 fn mark_ghosts(f: &ViewFrame<'_>, v: &mut View) {
     for g in f.preview.ghost.iter().chain(&f.preview.copies) {
         let selection = f.drawing.marks.iter().filter(|h| h.mark == Mark::Selected);

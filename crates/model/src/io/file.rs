@@ -465,8 +465,8 @@ impl Document {
 
     /// The structural invariants a file must keep: the root a module, known components, no
     /// cycle, ids below `next_id` — unique in the document for components, within their
-    /// module for occurrences and within their part for bodies and their definitions (docs/model/data-model.md),
-    /// every body's definition there, guides within their
+    /// module for occurrences and within their part for bodies and their occurrences (docs/model/data-model.md),
+    /// every occurrence's body there, guides within their
     /// component and apart from its occurrences or bodies —, a positive body in every part, its
     /// shape there exactly when it is not plain ([`Part::is_plain`]), and only its bodies
     /// marked failed.
@@ -579,7 +579,7 @@ impl Document {
     }
 
     /// [`Self::check`]'s part `p` of component `id`, its ids apart from those in `here`: its
-    /// definitions and bodies, its compositions, its failures, its materials, its shape.
+    /// bodies and their occurrences, its compositions, its failures, its materials, its shape.
     fn check_part(&self, id: Id, p: &Part, here: &mut HashSet<Id>) -> Result<()> {
         for d in &p.bodies {
             if d.id.0 >= self.next_id || !here.insert(d.id) || d.imprint.as_ref().is_some_and(|r| !r.clearance.is_valid()) {

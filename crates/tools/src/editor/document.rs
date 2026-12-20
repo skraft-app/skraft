@@ -188,8 +188,8 @@ impl Editor {
                 self.set_selection(outcome.created.clone())
             }
             // Machinings made in an open part: selected while they are shown.
-            After::Select | After::SelectNamed | After::Carry(_) if !outcome.bodies.is_empty() => {
-                self.set_selection(if self.showing_machinings() { outcome.bodies.clone() } else { Vec::new() });
+            After::Select | After::SelectNamed | After::Carry(_) if !outcome.body_occurrences.is_empty() => {
+                self.set_selection(if self.showing_machinings() { outcome.body_occurrences.clone() } else { Vec::new() });
             }
             After::Collect => self.collected.extend(outcome.created.iter().copied()),
             After::SelectDeep => {

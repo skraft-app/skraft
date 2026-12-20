@@ -62,7 +62,7 @@ impl Editor {
     /// cannot be selected (bodies of an open part whose machinings are not shown).
     pub(super) fn offer_card(&mut self, outcome: &Outcome, made_in: Option<&[Id]>) {
         self.card = None;
-        let made = if self.open_part.is_some() { &outcome.bodies } else { &outcome.created };
+        let made = if self.open_part.is_some() { &outcome.body_occurrences } else { &outcome.created };
         if made.is_empty() || (self.open_part.is_some() && !self.showing_machinings()) {
             return;
         }

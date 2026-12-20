@@ -73,7 +73,7 @@ pub struct Notice {
 /// A notice's button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoticeAction {
-    /// Opens the naming dialog on this part, module or body definition, just made
+    /// Opens the naming dialog on this part, module or body, just made
     /// (docs/tools/quick-tools.md#naming-what-was-just-made, [`Editor::naming_of`]).
     Rename(NameTarget),
     /// Acts on what an operation left of linked bodies
@@ -1911,7 +1911,7 @@ impl Editor {
         let mut in_place = std::collections::HashSet::new();
         let mut body_swaps = HashMap::new();
         let mut sources = Vec::new();
-        if let Some(s) = wanted.as_ref().filter(|s| s.bodies.is_some()) {
+        if let Some(s) = wanted.as_ref().filter(|s| s.children.is_some()) {
             // Bodies of the open part, each from its recipe mesh, in its own axes (docs/model/bodies.md).
             let path = EntityPath::new(s.context.clone(), s.occurrences[0]).in_composition(self.open_composition.clone());
             let stretch = skraft_model::kernel::Stretch::new(s.axis, s.cuts.clone(), s.moves.clone());
@@ -1919,9 +1919,9 @@ impl Editor {
             let recipe = self.scene.recipe().cloned();
             if let (Ok((_, part, _)), Ok(stretch), Some(r)) = (doc.resolve_container(&path), stretch, recipe) {
                 let stretch = stretch.in_frame(&s.frame.inverse());
-                // As the operation splits them: moved, or a definition changed — shown by the
-                // copies it reaches, and made in place, by those it does not (docs/model/bodies.md).
-                let plan = part.body_stretch(s.bodies.as_deref(), &stretch);
+                // As the operation splits them: moved, or a body changed — shown by the
+                // occurrences it reaches, and made in place, by those it does not (docs/model/bodies.md).
+                let plan = part.body_stretch(s.children.as_deref(), &stretch);
                 // Moved only: in wireframe too, the whole stretch one look
                 // (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
                 let mut wired: HashMap<Id, Id> = HashMap::new();

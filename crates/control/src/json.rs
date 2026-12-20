@@ -173,7 +173,7 @@ pub fn preview(p: &Preview) -> Value {
             json!({
                 "context": ids(&s.context),
                 "occurrences": ids(&s.occurrences),
-                "bodies": s.bodies.as_deref().map(ids),
+                "children": s.children.as_deref().map(ids),
                 "frame": affine(&s.frame),
                 "all": s.all,
                 "axis": v3(s.axis),

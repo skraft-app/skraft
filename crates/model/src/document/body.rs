@@ -1,4 +1,4 @@
-//! A part's bodies and their definitions: a sign, a solid or a composition — a node when an
+//! A part's bodies and their occurrences: a sign, a solid or a composition — a node when an
 //! operator rounds it (docs/model/bodies.md, docs/decisions/0042-body-nodes-operators.md).
 
 use std::collections::BTreeSet;
@@ -141,7 +141,7 @@ impl Body {
     }
 }
 
-/// What a body definition is (docs/model/bodies.md#body-names): a composition, a body of a profile extruded or
+/// What a body is (docs/model/bodies.md#body-names): a composition, a body of a profile extruded or
 /// turned, else a free solid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Nature {
@@ -191,8 +191,8 @@ pub(crate) fn numbered_name(base: &str, first: u32, taken: impl Fn(&str) -> bool
     (first..).map(|i| format!("{base}#{i}")).find(|n| !taken(n)).unwrap_or_default()
 }
 
-/// The content of a composition (docs/model/bodies.md#compositions): its bodies, each an occurrence of a
-/// definition of the same part, placed in the composition's axes. Its negatives cut its positives
+/// The content of a composition (docs/model/bodies.md#compositions): its children, each an occurrence of a
+/// body of the same part, placed in the composition's axes. Its negatives cut its positives
 /// only. Body ids are unique in the whole part, compositions included.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct BodyComposition {
@@ -307,8 +307,8 @@ pub struct BodyOccurrence {
 }
 
 impl BodyOccurrence {
-    pub fn new(id: Id, def: Id, sign: Sign, placement: DAffine3) -> Self {
-        BodyOccurrence { id, name: String::new(), body: def, sign, placement, props: Props::default() }
+    pub fn new(id: Id, body: Id, sign: Sign, placement: DAffine3) -> Self {
+        BodyOccurrence { id, name: String::new(), body, sign, placement, props: Props::default() }
     }
 }
 

@@ -26,7 +26,7 @@ pub struct NodeMenu {
     pub tool: ToolKind,
     /// Its first row: its tool started on it.
     pub edit: String,
-    /// Its second row, the node opened: the node's own name (empty: none), its definition's,
+    /// Its second row, the node opened: the node's own name (empty: none), its body's,
     /// that one automatic (written as the navigator writes them).
     pub own: String,
     pub def: String,

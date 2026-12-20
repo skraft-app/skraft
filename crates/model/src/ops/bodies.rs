@@ -132,7 +132,7 @@ impl Document {
             None if cached && task.len() == 1 => composition.raw.clone(),
             None => crate::RawCell::default(),
         };
-        // A node inside refused: its definition, down its path of bodies.
+        // A node inside refused: its body, down its path of occurrences.
         let def_at = |path: &[u64]| {
             let mut def = None;
             let mut bodies: &[BodyOccurrence] = &composition.children;
@@ -185,7 +185,7 @@ impl Document {
 
     /// [`Operation::FlattenBodies`]: the compositions among the bodies `ids` of `part` made free
     /// shapes of their results, their faces' names kept for the nodes above: the part's shape
-    /// is the same, nothing to compute. A definition some copy not given still uses is left to
+    /// is the same, nothing to compute. A body some occurrence not given still uses is left to
     /// it. Returns the bodies flattened.
     pub(super) fn flatten_bodies(&mut self, part: Id, ids: &[Id], solver: &mut dyn Solver) -> Result<Vec<Id>> {
         let p = self.part(part)?.clone();
@@ -288,10 +288,10 @@ impl Document {
         }
     }
 
-    /// [`Operation::DissolveNode`]: every body of definition `def`, at every level of `part`,
+    /// [`Operation::DissolveNode`]: every occurrence of the body `def`, at every level of `part`,
     /// replaced by its children; the names of the nodes above follow them, the compositions that
     /// held it computed again from the inside out. Returns the moves by level (`None`: the
-    /// part's own bodies, else the composition definition).
+    /// part's own bodies, else the composition body).
     pub(super) fn dissolve_node(&mut self, part: Id, def: Id, solver: &mut dyn Solver) -> Result<FastMap<Option<Id>, Relocated>> {
         let mut p = self.part(part)?.clone();
         let before = p.bodies.clone();
@@ -340,7 +340,7 @@ impl Document {
         Ok(moves)
     }
 
-    /// `bodies`, those of definition `def` replaced by `children` brought up, with the moves.
+    /// `bodies`, those of the body `def` replaced by `children` brought up, with the moves.
     fn bodies_brought_up(
         &mut self,
         bodies: &[BodyOccurrence],
@@ -460,9 +460,9 @@ impl Document {
     }
 
     /// `op`, an operation on the bodies of the part `path` places (no composition in it), applied
-    /// inside its composition `group` (docs/model/bodies.md#compositions): the composition's definition is
+    /// inside its composition `group` (docs/model/bodies.md#compositions): the composition's body is
     /// put in the part's place as a part of its own — its children the bodies, its result the
-    /// shape —, `op` applied to it as to any part (in the composition's axes), then the definition
+    /// shape —, `op` applied to it as to any part (in the composition's axes), then the body
     /// takes the result: every copy of the composition shows it. The compositions above it, then the part,
     /// are computed again. A composition made to hold itself, at any depth, is refused.
     pub(super) fn apply_in_composition(
@@ -507,7 +507,7 @@ impl Document {
             .collect();
         self.component_mut(part)?.guides = back;
         let edited = self.part(part)?.clone();
-        // The definitions: the composition's part's, then those it never saw used elsewhere.
+        // The bodies: the composition's part's, then those it never saw used elsewhere.
         let mut defs = edited.bodies.clone();
         for d in &original.bodies {
             if !defs.iter().any(|e| e.id == d.id) {
@@ -573,9 +573,9 @@ impl Document {
     }
 
     /// The part `q` as one positive body of another part, placed by `relative` in its axes,
-    /// with the definitions it needs (fresh ids): its single positive body when it is plain
+    /// with the bodies it needs (fresh ids): its single positive body when it is plain
     /// (its profile kept), else a composition of copies of its bodies, the composition's result `q`'s shape.
-    /// `named`: the name of `q`'s part, given by the user, for the body's definition unless it
+    /// `named`: the name of `q`'s part, given by the user, for the body unless it
     /// has one.
     pub(crate) fn tool_as_body(&mut self, q: &Part, relative: &DAffine3, named: Option<String>) -> (Vec<Body>, BodyOccurrence) {
         if q.is_one_body() {
@@ -702,7 +702,7 @@ fn follow_moves(
     }
 }
 
-/// Pushes `id` onto `order` after the composition definitions it holds, each once.
+/// Pushes `id` onto `order` after the composition bodies it holds, each once.
 fn held_first(defs: &[Body], id: Id, order: &mut Vec<Id>) {
     if order.contains(&id) {
         return;

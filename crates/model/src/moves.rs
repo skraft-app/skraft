@@ -1,6 +1,6 @@
 //! Bodies moved in a part's tree (docs/model/bodies.md#moving-bodies, decision 0044): from a
 //! level of the part — its root, a composition or a body node — to another, or out of the part as a
-//! new one. The world place is kept. Inside the part a body keeps its id and its definition,
+//! new one. The world place is kept. Inside the part an occurrence keeps its id and its body,
 //! and the names of the body nodes above both levels follow it (`[g1, b]` becomes `[g2, b]`);
 //! a node it leaves loses the edges it took on it (in error, said). A composition shared by several
 //! copies, left or entered, is made unique first. A body keeps what it does: its sign is
@@ -70,7 +70,7 @@ fn prefixes(path: &[Id]) -> impl Iterator<Item = Vec<Id>> + '_ {
     (1..=path.len()).map(|n| path[..n].to_vec())
 }
 
-/// The body nodes of `p` in error, by definition.
+/// The body nodes of `p` in error, by body.
 fn refused(p: &Part) -> BTreeSet<Id> {
     p.bodies.iter().filter(|d| d.composition.as_ref().is_some_and(|g| g.refused.is_some())).map(|d| d.id).collect()
 }
@@ -123,8 +123,8 @@ impl Document {
         Ok(outcome)
     }
 
-    /// The composition the bodies `path` leads to, made its own when its definition is shared by
-    /// several bodies of `part`: its children's ids, old → new; none when it is not shared (or
+    /// The composition the bodies `path` leads to, made its own when its body is shared by
+    /// several occurrences of `part`: its children's ids, old → new; none when it is not shared (or
     /// `path` is the root).
     fn own_composition(&mut self, part: Id, path: &[Id]) -> Result<Option<Vec<(Id, Id)>>> {
         let Some(&g) = path.last() else { return Ok(None) };
@@ -254,7 +254,7 @@ impl Document {
         let p = self.part(part)?;
         let made_unique: Vec<String> = made_unique.iter().filter_map(|g| p.descendant(*g)).map(|b| p.body_of(b).name.clone()).collect();
         Ok(Outcome {
-            bodies: placed.iter().map(|b| b.id).collect(),
+            body_occurrences: placed.iter().map(|b| b.id).collect(),
             warning: Some(Warning::Moved { made_unique, in_error: Vec::new() }),
             ..Outcome::default()
         })
@@ -282,7 +282,7 @@ impl Document {
         let transform = self.transform_of(occurrences)?.inverse();
         let outcome = self.apply_in_place(&Operation::PasteAsPart { context, fragment: Arc::new(fragment), transform }, solver)?;
         if !copy {
-            self.apply_in_place(&Operation::DeleteBodies { target: from.clone(), bodies: bodies.to_vec(), scope }, solver)?;
+            self.apply_in_place(&Operation::DeleteBodies { target: from.clone(), occurrences: bodies.to_vec(), scope }, solver)?;
         }
         Ok(outcome)
     }
@@ -313,7 +313,7 @@ impl Document {
             solver,
         )?;
         if !copy {
-            self.apply_in_place(&Operation::DeleteBodies { target: from.clone(), bodies: bodies.to_vec(), scope }, solver)?;
+            self.apply_in_place(&Operation::DeleteBodies { target: from.clone(), occurrences: bodies.to_vec(), scope }, solver)?;
         }
         Ok(outcome)
     }
@@ -348,8 +348,13 @@ impl Document {
             &Operation::PasteParts { target: to.clone(), fragment: Arc::new(fragment), transform: world.inverse(), scope: Scope::All },
             solver,
         )?;
-        if negative && !outcome.bodies.is_empty() {
-            let set = Operation::SetSign { target: to.clone(), bodies: outcome.bodies.clone(), sign: Sign::Negative, scope: Scope::All };
+        if negative && !outcome.body_occurrences.is_empty() {
+            let set = Operation::SetSign {
+                target: to.clone(),
+                occurrences: outcome.body_occurrences.clone(),
+                sign: Sign::Negative,
+                scope: Scope::All,
+            };
             self.apply_in_place(&set, solver)?;
         }
         if !copy {

@@ -311,14 +311,20 @@ impl TaperTool {
         if let Some((parent, node, _)) = Self::node(cx) {
             let to_node = cx.axes().inverse();
             let pull = -to_node.transform_vector3(out).normalize();
-            let op =
-                Operation::SetTaper { target: parent, body: node, angle, pull: Some(pull), picks: picks_in(to_node), scope: cx.part_scope };
+            let op = Operation::SetTaper {
+                target: parent,
+                occurrence: node,
+                angle,
+                pull: Some(pull),
+                picks: picks_in(to_node),
+                scope: cx.part_scope,
+            };
             return BlendPreview::in_node(cx, op);
         }
         let t = NodeTarget::of(cx, fixed.piece, &fixed.path, fixed.transform)?;
         let pull = -t.to_target.transform_vector3(out).normalize();
         let (target, bodies) = (t.target.clone(), t.bodies.clone());
-        let op = Operation::Taper { target, bodies, angle, pull, picks: picks_in(t.to_target), scope: cx.part_scope };
+        let op = Operation::Taper { target, occurrences: bodies, angle, pull, picks: picks_in(t.to_target), scope: cx.part_scope };
         Some(t.preview(op))
     }
 
@@ -571,6 +577,6 @@ impl NodeTool for TaperTool {
             return Ok(None);
         }
         cx.doc.check_dissolve_node(&target, body).map_err(|e| e.to_string())?;
-        Ok(Some(Operation::DissolveNode { target, body, scope: cx.part_scope }))
+        Ok(Some(Operation::DissolveNode { target, occurrence: body, scope: cx.part_scope }))
     }
 }

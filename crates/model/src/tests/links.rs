@@ -35,7 +35,7 @@ fn add_body(h: &mut History, target: Id, origin: DVec3, size: DVec3, sign: Sign)
     let o = h
         .apply(Operation::AddBody { target, primitive: cuboid(origin, size), placement: DAffine3::IDENTITY, sign, scope: Scope::All })
         .unwrap();
-    (o.bodies[0], o)
+    (o.body_occurrences[0], o)
 }
 
 fn volume(h: &History, part: Id) -> f64 {
@@ -183,7 +183,7 @@ fn a_link_is_seated_off_or_broken() {
         assert!(root_links(h).is_empty());
         assert!(h.undo());
     };
-    receiver_gone(&mut h, Operation::DeleteBodies { target: EntityPath::root(leg), bodies: vec![body], scope: Scope::All });
+    receiver_gone(&mut h, Operation::DeleteBodies { target: EntityPath::root(leg), occurrences: vec![body], scope: Scope::All });
     receiver_gone(&mut h, Operation::Delete { context: root, entities: vec![leg] });
     assert_eq!(states(&h), vec![LinkState::Seated]);
 }
@@ -285,7 +285,7 @@ fn a_linked_body_copied_to_another_part_is_a_shape_of_its_own() {
     let o = h
         .apply(Operation::MoveBodies {
             from: EntityPath::root(leg),
-            bodies: vec![body],
+            occurrences: vec![body],
             to: BodiesTo::NewPart(Vec::new()),
             copy: true,
             scope: Scope::All,
@@ -549,23 +549,24 @@ fn a_linked_body_takes_no_edit() {
     let (blank, def) = (q.positives().next().unwrap().id, q.child(body).unwrap().body);
     let target = EntityPath::root(leg);
     let scope = Scope::All;
-    let shift = |bodies: Vec<Id>| Operation::TransformBodies { target: target.clone(), bodies, transform: moved(DVec3::Z), scope };
+    let shift =
+        |bodies: Vec<Id>| Operation::TransformBodies { target: target.clone(), occurrences: bodies, transform: moved(DVec3::Z), scope };
     let one = vec![body];
     for op in [
         shift(one.clone()),
-        Operation::SetSign { target: target.clone(), bodies: one.clone(), sign: Sign::Positive, scope },
-        Operation::GroupBodies { target: target.clone(), bodies: one.clone(), scope },
-        Operation::DuplicateBodies { target: target.clone(), bodies: one.clone(), transform: moved(DVec3::Z), scope },
+        Operation::SetSign { target: target.clone(), occurrences: one.clone(), sign: Sign::Positive, scope },
+        Operation::GroupBodies { target: target.clone(), occurrences: one.clone(), scope },
+        Operation::DuplicateBodies { target: target.clone(), occurrences: one.clone(), transform: moved(DVec3::Z), scope },
         Operation::StretchBodies {
             target: target.clone(),
-            bodies: one.clone(),
+            occurrences: one.clone(),
             frame: DAffine3::IDENTITY,
             axis: DVec3::X,
             cuts: vec![30.0],
             moves: vec![0.0, 5.0],
             scope,
         },
-        Operation::MoveBodies { from: target.clone(), bodies: one.clone(), to: BodiesTo::NewPart(Vec::new()), copy: false, scope },
+        Operation::MoveBodies { from: target.clone(), occurrences: one.clone(), to: BodiesTo::NewPart(Vec::new()), copy: false, scope },
         Operation::RenameBody { part: leg_part, body: def, name: "Autre".into() },
     ] {
         refused(h.apply(op), Refusal::LinkedBody);
@@ -580,7 +581,7 @@ fn a_linked_body_takes_no_edit() {
     assert_eq!(states(&h), vec![LinkState::Seated]);
 
     // It can still be taken away.
-    h.apply(Operation::DeleteBodies { target, bodies: one, scope }).unwrap();
+    h.apply(Operation::DeleteBodies { target, occurrences: one, scope }).unwrap();
     assert!(root_links(&h).is_empty());
 }
 
@@ -802,7 +803,7 @@ fn a_broken_link_is_told_only_when_no_other_holds_the_body() {
     assert!(close(volume(&h, leg_part), LEG_VOLUME - IMPRINT_VOLUME), "the machining stays");
 
     // « Rompre le lien »: a plain body, nothing more to say.
-    h.apply(Operation::Unlink { part: leg_part, bodies: vec![body] }).unwrap();
+    h.apply(Operation::Unlink { part: leg_part, occurrences: vec![body] }).unwrap();
     assert!(root_links(&h).is_empty());
     assert_eq!(h.document().link_status(), LinkStatus::default());
     let q = h.document().part(leg_part).unwrap();
@@ -1185,7 +1186,7 @@ fn changing_the_clearance_reshapes_the_mortises() {
     let leg_part = part_of(&h, legs[0]);
     imprint(&mut h, rails[0], &[legs[0], legs[1]], 0.1, 2.0);
     for (body, _) in machinings_of(&h, leg_part) {
-        h.apply(Operation::SetClearance { part: leg_part, body, around: 0.2, deep: 2.5 }).unwrap();
+        h.apply(Operation::SetClearance { part: leg_part, occurrence: body, around: 0.2, deep: 2.5 }).unwrap();
     }
     assert!(all_seated(&h), "still in their mortises");
     // Not so deep that the two mortises of a leg meet.
@@ -1194,7 +1195,7 @@ fn changing_the_clearance_reshapes_the_mortises() {
     assert!(clashes(&h, &rails, &legs) < 1e-6);
 
     let body = machinings_of(&h, leg_part)[0].0;
-    refused(h.apply(Operation::SetClearance { part: leg_part, body, around: f64::NAN, deep: 0.0 }), Refusal::BadClearance);
+    refused(h.apply(Operation::SetClearance { part: leg_part, occurrence: body, around: f64::NAN, deep: 0.0 }), Refusal::BadClearance);
 }
 
 #[test]
@@ -1205,7 +1206,7 @@ fn a_tenon_moved_in_its_part_reshapes_its_mortise() {
     let tenon = h.document().part(rail_part).unwrap().positives().nth(1).unwrap().id;
     h.apply(Operation::TransformBodies {
         target: EntityPath::root(rails[0]),
-        bodies: vec![tenon],
+        occurrences: vec![tenon],
         transform: moved(DVec3::Z * 4.0),
         scope: Scope::All,
     })
@@ -1225,7 +1226,7 @@ fn a_tenon_changing_shape_reshapes_its_mortises() {
     let middle = (RAIL_W - TENON.1) / 2.0 + TENON.1 / 2.0;
     h.apply(Operation::StretchBodies {
         target: EntityPath::root(rails[0]),
-        bodies: vec![tenon],
+        occurrences: vec![tenon],
         frame: DAffine3::IDENTITY,
         axis: DVec3::Y,
         cuts: vec![middle],
@@ -1248,7 +1249,7 @@ fn a_tenon_deleted_leaves_its_mortise_as_it_was() {
     imprint(&mut h, rails[0], &[legs[0], legs[1]], 0.1, 2.0);
     let before = volume(&h, leg_part);
     let tenon = h.document().part(rail_part).unwrap().positives().nth(1).unwrap().id;
-    h.apply(Operation::DeleteBodies { target: EntityPath::root(rails[0]), bodies: vec![tenon], scope: Scope::All }).unwrap();
+    h.apply(Operation::DeleteBodies { target: EntityPath::root(rails[0]), occurrences: vec![tenon], scope: Scope::All }).unwrap();
     assert!(all_seated(&h), "the mortise keeps its place and shape");
     assert!(close(volume(&h, leg_part), before));
 }
@@ -1316,7 +1317,7 @@ fn two_parts_imprint_each_other_from_their_own_solids() {
     assert!(close(va - volume(&h, pa), common));
     assert!(all_seated(&h));
     let (body, c) = machinings_of(&h, pb)[0];
-    h.apply(Operation::SetClearance { part: pb, body, around: 1.0, deep: c.deep }).unwrap();
+    h.apply(Operation::SetClearance { part: pb, occurrence: body, around: 1.0, deep: c.deep }).unwrap();
     assert!(all_seated(&h), "changed on one side, the other is seated still");
     assert!(close(va - volume(&h, pa), common));
 }
@@ -1359,7 +1360,7 @@ fn the_machinings_left_by_their_last_source_can_be_taken_away() {
 
     // A body that is not linked is left alone, whatever it is asked.
     let (plain, _) = add_body(&mut h, leg, at(5.0, 5.0, 5.0), DVec3::splat(5.0), Sign::Negative);
-    h.apply(Operation::RemoveLinked { bodies: vec![(leg_part, body), (leg_part, plain)] }).unwrap();
+    h.apply(Operation::RemoveLinked { occurrences: vec![(leg_part, body), (leg_part, plain)] }).unwrap();
     let q = h.document().part(leg_part).unwrap();
     assert!(q.child(body).is_none() && q.child(plain).is_some());
     assert!(root_links(&h).is_empty(), "its link went with it");

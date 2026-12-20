@@ -1117,7 +1117,7 @@ impl StretchTool {
         if let Some(bodies) = &target.bodies {
             return Operation::StretchBodies {
                 target: target.body_path(),
-                bodies: bodies.clone(),
+                occurrences: bodies.clone(),
                 frame: target.in_context,
                 axis: DVec3::AXES[k],
                 cuts,
@@ -1619,7 +1619,7 @@ impl Tool for StretchTool {
                 p.stretch = Some(StretchPreview {
                     context: target.context.clone(),
                     occurrences: target.occurrences.clone(),
-                    bodies: target.bodies.clone(),
+                    children: target.bodies.clone(),
                     frame: target.in_context,
                     all: scope(cx) == Scope::All,
                     axis: DVec3::AXES[k],

@@ -49,7 +49,7 @@ as a negative body's.
 
 ## What it makes
 
-`Operation::Taper { target, bodies, angle, pull, picks, scope }`, the bodies wrapped as a
+`Operation::Taper { target, occurrences, angle, pull, picks, scope }`, the bodies wrapped as a
 round's (the body the faces are of, in an open part; else the part's root content). The
 kernel names the faces the picks fall in (in the node's children: `FaceTag`, the fixed one
 apart; a face to lean by all its names, a cylinder's side by both its half circles), builds the taper (SolidCore's `solidcore_ops::draft`, `crates/kernel/src/node.rs`), and the node

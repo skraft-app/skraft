@@ -225,7 +225,7 @@ impl Cached {
 /// document's counter).
 const RECIPE_KEY: u64 = 1 << 63;
 const TOOL_KEY: u64 = 1 << 62;
-/// The key of the mesh of a body definition of the part open (its recipe's,
+/// The key of the mesh of a body of the part open (its recipe's,
 /// [`DisplayScene::sync`]).
 pub fn recipe_key(def: Id) -> Id {
     Id(RECIPE_KEY | TOOL_KEY | def.0)

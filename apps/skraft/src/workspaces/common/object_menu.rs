@@ -217,10 +217,10 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 };
                 if entry(ui, "move_out", label) {
                     let scope = scope_in(editor, path);
-                    actions.push(Action::Apply(Operation::MoveBodies { from: path.clone(), bodies: with, to, copy: false, scope }));
+                    actions.push(Action::Apply(Operation::MoveBodies { from: path.clone(), occurrences: with, to, copy: false, scope }));
                 }
             } else if path.composition.is_empty() && entry(ui, "unlink", t!("operation.unlink")) {
-                actions.push(Action::Apply(Operation::Unlink { part: facts.part, bodies: vec![*body] }));
+                actions.push(Action::Apply(Operation::Unlink { part: facts.part, occurrences: vec![*body] }));
             }
         }
     }
@@ -240,7 +240,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 Operation::Batch(targets.into_iter().map(|target| Operation::FlattenPart { target, scope }).collect())
             }
             MenuTarget::Body(path, _) => {
-                Operation::FlattenBodies { target: path.clone(), bodies: facts.bodies.clone(), scope: scope_in(editor, path) }
+                Operation::FlattenBodies { target: path.clone(), occurrences: facts.bodies.clone(), scope: scope_in(editor, path) }
             }
         };
         actions.push(Action::Apply(op));

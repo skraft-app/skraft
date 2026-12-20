@@ -47,7 +47,7 @@ Decision record: [A part is positive and negative bodies](../decisions/0018-part
 - `Solid::pieces` counts the record's bounded regions that are not voids (« One piece »
   below).
 - The operations on bodies: `AddBody { sign }`, `DeleteBodies`, `TransformBodies`,
-  `DuplicateBodies`, `ArrayBodies`, `CopyBodies`, `PasteBodies`, `SetProfile { body }`,
+  `DuplicateBodies`, `ArrayBodies`, `CopyBodies`, `PasteBodies`, `SetProfile { occurrence }`,
   `SetSign`, `StretchBodies`, `MakeBodiesUnique`, `GroupBodies`, `UngroupBodies`,
   `RenameBody`, `RenameBodyOccurrence`; each takes the part's `target` path and a scope
   ([Copies and propagation](data-model.md#copies-and-propagation)).
@@ -358,7 +358,7 @@ Decision record: [A part may be empty](../decisions/0025-empty-parts.md).
   its edges as any highlight's.
 - **The sign**: a toggle on the body's navigator row ([The interface](#the-interface)) flips
   it — the selected bodies' too when it is one of them
-  (`Operation::SetSign { target, bodies, sign, scope }`, the last positive too, leaving the part
+  (`Operation::SetSign { target, occurrences, sign, scope }`, the last positive too, leaving the part
   empty), the part computed again.
 - **Words**: the interface says « corps » for any body, « brut » (a blank) for a positive one,
   « usinage » (a machining) for a negative one. Positives and negatives are not two lists:
@@ -373,7 +373,7 @@ Decision record: [A part may be empty](../decisions/0025-empty-parts.md).
 components.
 
 - In an open part, the Stretch tool takes the bodies selected
-  (`Operation::StretchBodies { target, bodies, frame, … }`, the stretch's axes placed in the
+  (`Operation::StretchBodies { target, occurrences, frame, … }`, the stretch's axes placed in the
   part's): along the body's own axes (one, « entity »), the part's (several, or « context »),
   or the model's. Each body in one section is moved; one across a cutter is stretched in its
   own axes, keeping its profile under [Prism tool and profiled blanks](../tools/prism.md)'
@@ -675,7 +675,7 @@ sign of bodies, the mirror no node but a placement (decided 2026-11-20).
 « Aplatir », in a navigator row's menu, keeps the final solid as a plain B-rep and drops the
 tree under it; « Dégrouper » does the converse, keeping the children and dropping the level.
 
-- **`Operation::FlattenBodies { target, bodies, scope }`**, on a composition or a node: it becomes a
+- **`Operation::FlattenBodies { target, occurrences, scope }`**, on a composition or a node: it becomes a
   free shape of its result, with its name, sign and placement. Only the copies given: the
   others of a shared composition keep their tree (a body of their own for those flattened).
 - **`Operation::FlattenPart { target, scope }`**, on a part with a tree: one positive free body,

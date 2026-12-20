@@ -535,7 +535,7 @@ impl Editor {
         }
         if self.open_part.is_some() {
             let Some((target, bodies)) = self.selected_bodies().filter(|(_, b)| !b.is_empty()) else { return };
-            let _ = self.start(Operation::UngroupBodies { target, bodies, scope: self.part_scope }, After::Select, false);
+            let _ = self.start(Operation::UngroupBodies { target, occurrences: bodies, scope: self.part_scope }, After::Select, false);
             return;
         }
         if !self.deep.is_empty() {
@@ -600,7 +600,7 @@ impl Editor {
             self.notify(super::NoticeKind::Error, t!("status.nothing_to_group"), None);
             return;
         };
-        let _ = self.start(Operation::GroupBodies { target, bodies, scope: self.part_scope }, After::SelectNamed, false);
+        let _ = self.start(Operation::GroupBodies { target, occurrences: bodies, scope: self.part_scope }, After::SelectNamed, false);
     }
 
     /// Can the bodies selected go one level up: bodies selected in the open part or composition
@@ -621,13 +621,13 @@ impl Editor {
             Some((_, up)) => skraft_model::BodiesTo::Level(up.to_vec()),
             None => skraft_model::BodiesTo::NewPart(from.occurrences.clone()),
         };
-        let op = Operation::MoveBodies { from, bodies, to, copy: false, scope: self.part_scope };
+        let op = Operation::MoveBodies { from, occurrences: bodies, to, copy: false, scope: self.part_scope };
         let Ok(done) = self.start(op, After::Select, false) else { return };
         // Up a level (that selects the level left); what moved selected there, once it lands
         // — now, when the operation is done already.
         self.exit();
         if let Some(outcome) = done {
-            let moved = if outcome.created.is_empty() { outcome.bodies } else { outcome.created };
+            let moved = if outcome.created.is_empty() { outcome.body_occurrences } else { outcome.created };
             self.set_selection(moved);
         }
     }
@@ -642,12 +642,12 @@ impl Editor {
             return;
         }
         self.made_unique.clear();
-        // In an open part: its bodies selected, each given its own definition (docs/model/bodies.md).
+        // In an open part: its occurrences selected, each given its own body (docs/model/bodies.md).
         if let Some(target) = self.open_part_path() {
             let Ok((_, p, _)) = self.document().resolve_container(&target) else { return };
             let bodies: Vec<Id> = self.selection.iter().copied().filter(|id| p.child(*id).is_some()).collect();
             if !bodies.is_empty() {
-                let op = Operation::MakeBodiesUnique { target, bodies, scope: self.part_scope };
+                let op = Operation::MakeBodiesUnique { target, occurrences: bodies, scope: self.part_scope };
                 self.queue.push_back((op, After::Unique));
                 self.pump();
             }

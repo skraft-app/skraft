@@ -665,7 +665,7 @@ impl Walk<'_> {
 }
 
 /// How a stretch splits the bodies of a part (docs/model/bodies.md, after the components' rules above): the
-/// bodies only moved, and the changes of definitions.
+/// bodies only moved, and the changes of bodies.
 #[derive(Clone, Debug, Default)]
 pub struct BodyStretch {
     /// Bodies lying in one section: their new placements.
@@ -682,8 +682,8 @@ pub struct ProfileRebuild {
     pub to: crate::BodyProfile,
 }
 
-/// A change of a body definition: the stretch in its axes, the bodies reached taking it, and
-/// whether it is made to the definition in place (the bodies not reached show it too) or to a
+/// A change of a body: the stretch in its axes, the occurrences reached taking it, and
+/// whether it is made to the body in place (the occurrences not reached show it too) or to a
 /// copy.
 #[derive(Clone, Debug)]
 pub struct BodyChange {
@@ -697,8 +697,8 @@ pub struct BodyChange {
 }
 
 impl BodyStretch {
-    /// Places `bodies` as the stretch leaves them: each body a change reaches on its
-    /// definition's copy `copies[k]` (`None`: the change made in place) and shifted as the
+    /// Places `bodies` as the stretch leaves them: each occurrence a change reaches on its
+    /// body's copy `copies[k]` (`None`: the change made in place) and shifted as the
     /// change says, each body in one section moved.
     pub fn place(&self, bodies: &mut [crate::BodyOccurrence], copies: &[Option<Id>]) {
         for (c, copy) in self.changes.iter().zip(copies) {
@@ -735,8 +735,8 @@ impl crate::Part {
     }
 
     /// How `stretch` (in the part's axes) splits the bodies `ids` (all: `None`): a body lying
-    /// in one section is moved; one across a cutter changes its definition, the stretch taken
-    /// in its own axes. Bodies of one definition stretched alike share the change; the one most
+    /// in one section is moved; one across a cutter changes its body, the stretch taken
+    /// in its own axes. Occurrences of one body stretched alike share the change; the one most
     /// of them take is made in place, the others go to copies — all of them do when a body
     /// reached keeps the shape (only moved).
     pub fn body_stretch(&self, ids: Option<&[Id]>, stretch: &Stretch) -> BodyStretch {
@@ -754,7 +754,7 @@ impl crate::Part {
         out
     }
 
-    /// [`Part::profile_rebuilds`](crate::Part::profile_rebuilds) of the definition `def`, stretched
+    /// [`Part::profile_rebuilds`](crate::Part::profile_rebuilds) of the body `def`, stretched
     /// by `local` (in its axes) and placed by `at`, added to `out`: a leaf's own, a composition's
     /// children's.
     pub fn def_profile_rebuilds(&self, def: &crate::Body, local: &Stretch, at: DAffine3, out: &mut Vec<ProfileRebuild>, depth: usize) {
@@ -776,7 +776,7 @@ impl crate::Part {
     }
 
     /// The bodies showing the change `c` once made: those it reaches, and, made in place, the
-    /// others of its definition it does not.
+    /// other occurrences of its body it does not.
     pub fn shown_by(&self, c: &BodyChange, s: &BodyStretch) -> Vec<Id> {
         let reached = |id: Id| s.moved.iter().any(|(m, _)| *m == id) || s.changes.iter().any(|x| x.bodies.contains(&id));
         let mut out = c.bodies.clone();
@@ -787,7 +787,7 @@ impl crate::Part {
     }
 }
 
-/// [`Part::body_stretch`](crate::Part::body_stretch) for `bodies` of the definitions `defs`:
+/// [`Part::body_stretch`](crate::Part::body_stretch) for the occurrences `bodies` of the bodies `defs`:
 /// a part's, or a composition's children (in the composition's axes).
 pub(crate) fn bodies_stretch(defs: &[crate::Body], bodies: &[crate::BodyOccurrence], ids: Option<&[Id]>, stretch: &Stretch) -> BodyStretch {
     let solid_of = |b: &crate::BodyOccurrence| defs.iter().find(|d| d.id == b.body).map(|d| d.solid.clone());
@@ -827,7 +827,7 @@ pub(crate) fn bodies_stretch(defs: &[crate::Body], bodies: &[crate::BodyOccurren
             }
         }
     }
-    // Per definition, the change made in place: the one most bodies take, none when a body
+    // Per body, the change made in place: the one most bodies take, none when a body
     // reached keeps the shape.
     let mut best: FastMap<Id, usize> = FastMap::default();
     for (i, c) in out.changes.iter().enumerate() {

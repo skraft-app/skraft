@@ -269,7 +269,7 @@ pub(crate) fn exclusive_bytes(a: &Document, b: &Document, solid: &dyn Fn(&Arc<So
     (in_a, in_b)
 }
 
-/// The solids a component holds: a part's shape and its bodies' definitions.
+/// The solids a component holds: a part's shape and its bodies'.
 fn solids_of(c: &Component) -> impl Iterator<Item = &Arc<Solid>> {
     let part = c.as_part();
     // A node's children's result cached too (docs/model/bodies.md#body-nodes).

@@ -375,28 +375,28 @@ fn body_edit(e: &mut Editor, p: &BodyEditParams) -> Outcome {
 }
 
 fn body_occurrence_edit(e: &mut Editor, p: &BodyOccurrenceEditParams) -> Outcome {
-    let (part, body) = (Id(p.component), Id(p.occurrence));
+    let (part, occurrence) = (Id(p.component), Id(p.occurrence));
     let doc = e.document();
-    let Some(q) = doc.part(part).ok().filter(|q| q.descendant(body).is_some()) else {
-        return Err(Error::Failed(format!("no body {} in part {} (model.geometry lists them)", p.occurrence, p.component)));
+    let Some(q) = doc.part(part).ok().filter(|q| q.descendant(occurrence).is_some()) else {
+        return Err(Error::Failed(format!("no occurrence {} in part {} (model.geometry lists them)", p.occurrence, p.component)));
     };
     let mut ops = Vec::new();
     if let Some(name) = &p.name {
-        ops.push(Operation::RenameBodyOccurrence { part, occurrence: body, name: name.clone() });
+        ops.push(Operation::RenameBodyOccurrence { part, occurrence, name: name.clone() });
     }
     if let Some(sign) = p.sign {
         // The part's own bodies: the operation takes them through a placed occurrence of the
         // part, every occurrence changing with it.
-        if q.child(body).is_none() {
-            return Err(Error::Failed(format!("body {} is a composition's: its sign is not set here", p.occurrence)));
+        if q.child(occurrence).is_none() {
+            return Err(Error::Failed(format!("occurrence {} is a composition's: its sign is not set here", p.occurrence)));
         }
         let Some(target) = doc.placed_parts().into_iter().find(|placed| placed.part == part).map(|placed| placed.path) else {
             return Err(Error::Failed(format!("part {} is placed nowhere: its bodies' signs are set once it is", p.component)));
         };
-        ops.push(Operation::SetSign { target, bodies: vec![body], sign: sign.into(), scope: skraft_model::Scope::All });
+        ops.push(Operation::SetSign { target, occurrences: vec![occurrence], sign: sign.into(), scope: skraft_model::Scope::All });
     }
     apply_all(e, "model.components.bodies.occurrences.edit", ops)?;
-    let b = e.document().part(part).ok().and_then(|q| q.descendant(body)).cloned();
+    let b = e.document().part(part).ok().and_then(|q| q.descendant(occurrence)).cloned();
     Ok(Answer::Json(json!({
         "revision": e.history().revision(),
         "name": b.as_ref().map_or(String::new(), |b| b.name.clone()),
@@ -1607,7 +1607,7 @@ mod tests {
         assert!(failed(&mut e, "model.components.occurrences.edit", json!({ "path": [987654], "name": "x" })));
         assert!(bad(&mut e, "model.components.occurrences.edit", json!({ "path": [], "name": "x" })));
 
-        // The body definition, and its occurrence in the part, nothing opened.
+        // The body, and its occurrence in the part, nothing opened.
         let named = json_of(&mut e, "model.components.bodies.edit", json!({ "component": component, "body": def, "name": "Montant" }));
         assert_eq!(named["name"], "Montant");
         assert!(failed(&mut e, "model.components.bodies.edit", json!({ "component": component, "body": 999, "name": "x" })));

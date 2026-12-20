@@ -35,7 +35,7 @@ fn a_stretch_stretches_the_blank_and_moves_or_stretches_the_machinings() {
     let far = h
         .apply(Operation::DuplicateBodies {
             target: target.clone(),
-            bodies: vec![hole],
+            occurrences: vec![hole],
             transform: DAffine3::from_translation(DVec3::X * 160.0),
             scope: Scope::All,
         })

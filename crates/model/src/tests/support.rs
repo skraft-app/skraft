@@ -56,7 +56,7 @@ impl Part {
 
 impl Outcome {
     pub(super) fn machinings(&self) -> Vec<Id> {
-        self.bodies.clone()
+        self.body_occurrences.clone()
     }
 }
 

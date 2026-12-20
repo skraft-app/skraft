@@ -146,7 +146,7 @@ impl Document {
             if done.is_empty() {
                 continue;
             }
-            // Its own definition: one it shares keeps its shape for the others.
+            // Its own body: one it shares keeps its shape for the others.
             if p.copies_of(l.body.body) > 1 {
                 let copy = Body { id: self.fresh_id(), solid, profile: Some(profile), ..def.clone() };
                 let new = copy.id;

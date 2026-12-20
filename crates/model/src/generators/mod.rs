@@ -38,7 +38,7 @@ pub struct Generator {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub named: bool,
     /// What it makes its parts from: the content of the part it consumed — its bodies, their
-    /// definitions, its shape — in that part's axes; no part of the model.
+    /// occurrences, its shape — in that part's axes; no part of the model.
     pub source: Arc<Part>,
     pub kind: GeneratorKind,
     /// The parts made, each by its key.
@@ -70,10 +70,10 @@ impl PartialEq for Generator {
     }
 }
 
-/// One part a generator made: what of the source it is (`key`), and its generated body's
-/// definition, whose solid is that part of the source as last computed. `part` names the part
+/// One part a generator made: what of the source it is (`key`), and its generated
+/// body, whose solid is that part of the source as last computed. `part` names the part
 /// made — or, a part made consumed by another generator (generators chained), that generator,
-/// whose source holds the definition now. Several keys may share one part (equal panels): each
+/// whose source holds the body now. Several keys may share one part (equal panels): each
 /// its own `frame`.
 ///
 /// It keeps only what its generator computes, the frame; where the part's axes lie for its key
@@ -426,9 +426,9 @@ impl Document {
         stands.all(|g| g == Some(first)).then_some(first)
     }
 
-    /// The generator whose output `def` is a generated body definition of.
-    pub fn generator_of_body(&self, def: Id) -> Option<&Generator> {
-        self.generators.iter().find(|g| g.outputs.iter().any(|o| o.body == def))
+    /// The generator whose output the generated body `body` is.
+    pub fn generator_of_body(&self, body: Id) -> Option<&Generator> {
+        self.generators.iter().find(|g| g.outputs.iter().any(|o| o.body == body))
     }
 
     /// The modules holding an occurrence `takes` takes.
@@ -571,7 +571,7 @@ pub fn frame_across(origin: DVec3, normal: DVec3) -> DAffine3 {
     DAffine3::from_cols(x, y, z, origin)
 }
 
-/// Where the body of definition `def` lies in the part `p` among `bodies` (placed by `placed`), in
+/// Where the body `def` lies in the part `p` among the occurrences `bodies` (placed by `placed`), in
 /// a composition too: the first found.
 fn held_at(p: &Part, bodies: &[crate::document::BodyOccurrence], def: Id, placed: DAffine3) -> Option<DAffine3> {
     bodies.iter().find_map(|b| match b.body == def {

@@ -471,10 +471,10 @@ fn profile_info(ui: &mut egui::Ui, p: &skraft_model::Part, k: usize) {
     });
 }
 
-/// The body `k` of `p` (the open part, or the composition open in it, docs/model/bodies.md): a body or a composition, its
-/// name as the navigator gives it — its definition's, edited here —, blank or machining (its
-/// sign toggled in the navigator), failed or not, its solid's size, how many bodies share its
-/// definition.
+/// The occurrence `k` of `p` (the open part, or the composition open in it, docs/model/bodies.md): a body or a composition, its
+/// name as the navigator gives it — its body's, edited here —, blank or machining (its
+/// sign toggled in the navigator), failed or not, its solid's size, how many occurrences share its
+/// body.
 fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Part, k: usize, actions: &mut Vec<Action>) {
     let units = &editor.document().settings().units;
     let b = &p.children[k];
@@ -491,7 +491,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
         });
         ui.end_row();
         // What it follows, whose name it bears (docs/model/bodies.md#links); one that lost its
-        // source keeps that name. Else its definition's: every copy shows it; emptied, it is named
+        // source keeps that name. Else its body's: every copy shows it; emptied, it is named
         // by its nature again.
         let source = editor.link_map().source_of(part, b.id).and_then(|s| editor.document().component(s).ok());
         if let Some(c) = source {
@@ -536,7 +536,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
                     && let Ok(v) = measure::length(&text, units, value)
                 {
                     let (around, deep) = if key == "around" { (v, c.deep) } else { (c.around, v) };
-                    actions.push(Action::Apply(Operation::SetClearance { part, body: b.id, around, deep }));
+                    actions.push(Action::Apply(Operation::SetClearance { part, occurrence: b.id, around, deep }));
                 }
                 ui.end_row();
             }
@@ -571,7 +571,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
         ui.separator();
         info_grid_salted(ui, "info_node").show(ui, |ui| node_settings(ui, editor, b, def, field, actions));
     }
-    // Its definition's (every copy's), then its own (docs/model/properties.md).
+    // Its body's (every copy's), then its own (docs/model/properties.md).
     let doc = editor.document();
     props::section(ui, doc, &PropTarget::Body { part, body: def.id }, t!("panel.properties.title"), actions);
     props::section(ui, doc, &PropTarget::BodyOccurrence { part, occurrence: b.id }, t!("panel.properties.occurrence_title"), actions);
@@ -608,7 +608,7 @@ fn node_settings(
             && let Some(target) = editor.open_part_path()
         {
             let scope = editor.part_scope();
-            actions.push(Action::Apply(Operation::SetBlend { target, body: b.id, blend: op.kind, size, picks: Vec::new(), scope }));
+            actions.push(Action::Apply(Operation::SetBlend { target, occurrence: b.id, blend: op.kind, size, picks: Vec::new(), scope }));
         }
         ui.end_row();
         // Its edges, picked again on its children (the node opened).
@@ -630,7 +630,7 @@ fn node_settings(
             && let Some(target) = editor.open_part_path()
         {
             let scope = editor.part_scope();
-            actions.push(Action::Apply(Operation::SetTaper { target, body: b.id, angle, pull: None, picks: Vec::new(), scope }));
+            actions.push(Action::Apply(Operation::SetTaper { target, occurrence: b.id, angle, pull: None, picks: Vec::new(), scope }));
         }
         ui.end_row();
         // Its fixed face and faces, picked again on its children (the node opened).

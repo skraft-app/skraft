@@ -112,8 +112,8 @@ impl Document {
             self.separate(target)?;
         }
         let (part, p, _) = self.resolve_part(target)?;
-        // Into the part copied from, its definitions as they are: the bodies pasted are
-        // copies of theirs; elsewhere, copies of the definitions.
+        // Into the part copied from, its bodies as they are: the occurrences pasted are
+        // copies of theirs; elsewhere, copies of the bodies.
         let here = |b: &BodyOccurrence| {
             let from = fragment.bodies.iter().find(|d| d.id == b.body);
             p.body(b.body).is_some_and(|d| from.is_some_and(|f| Arc::ptr_eq(&f.solid, &d.solid) && f.profile == d.profile))
@@ -136,11 +136,11 @@ impl Document {
         let guides: Vec<Guide> = fragment.guides.iter().map(|g| g.moved(self.fresh_id(), transform)).collect();
         created.extend(guides.iter().map(|g| g.id));
         self.component_mut(part)?.guides.extend(guides);
-        Ok(Outcome { bodies: created, ..Outcome::default() })
+        Ok(Outcome { body_occurrences: created, ..Outcome::default() })
     }
 
-    /// Copies of `bodies` moved by `t`, and of the definitions `defs` they use through compositions,
-    /// all with fresh ids — bodies sharing a definition still share its copy: what another part
+    /// Copies of the occurrences `bodies` moved by `t`, and of the bodies `defs` they use through compositions,
+    /// all with fresh ids — occurrences sharing a body still share its copy: what another part
     /// receives.
     pub(super) fn copies_of_bodies(&mut self, defs: &[Body], bodies: &[BodyOccurrence], t: &DAffine3) -> (Vec<Body>, Vec<BodyOccurrence>) {
         let used = crate::document::used_bodies(defs, bodies);

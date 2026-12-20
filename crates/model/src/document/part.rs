@@ -1,4 +1,4 @@
-//! A part: its bodies and their definitions, its shape, what paints it (docs/model/bodies.md).
+//! A part: its bodies and their occurrences, its shape, what paints it (docs/model/bodies.md).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -57,17 +57,17 @@ pub struct Part {
 }
 
 impl Part {
-    /// A part of the single positive body `solid`, unplaced: its definition `def`, its body
+    /// A part of the single positive body `solid`, unplaced: its body `body`, the occurrence
     /// `id`.
-    pub fn new(def: Id, id: Id, solid: Arc<Solid>) -> Self {
-        Part::of_body(Body::new(def, solid), BodyOccurrence::new(id, def, Sign::Positive, DAffine3::IDENTITY))
+    pub fn new(body: Id, id: Id, solid: Arc<Solid>) -> Self {
+        Part::of_body(Body::new(body, solid), BodyOccurrence::new(id, body, Sign::Positive, DAffine3::IDENTITY))
     }
 
-    /// A part of the single positive body `body`, of `def`; computed when it is placed.
-    pub(crate) fn of_body(def: Body, body: BodyOccurrence) -> Self {
+    /// A part of the single positive occurrence `occurrence` of `body`; computed when it is placed.
+    pub(crate) fn of_body(body: Body, occurrence: BodyOccurrence) -> Self {
         Part {
-            bodies: vec![def],
-            children: vec![body],
+            bodies: vec![body],
+            children: vec![occurrence],
             shape: None,
             failed: BTreeSet::new(),
             face_names: Vec::new(),
@@ -79,9 +79,9 @@ impl Part {
         }
     }
 
-    /// Settles the automatic names of its body definitions (docs/model/bodies.md#body-names): each its
+    /// Settles the automatic names of its bodies (docs/model/bodies.md#body-names): each its
     /// nature's, numbered from #1, unique in the part — one of another nature (an extrusion
-    /// stretched askew is a free solid now), or taken by an earlier definition (a copy made
+    /// stretched askew is a free solid now), or taken by an earlier body (a copy made
     /// unique), or none yet, numbered anew. A generated body is left to its generator
     /// ([`Document::settle_names`]). Whether one changed.
     pub(crate) fn settle_names(&mut self) -> bool {
@@ -108,7 +108,7 @@ impl Part {
     }
 
     /// Whether its automatic names are settled ([`Part::settle_names`]), without allocating
-    /// for the usual few definitions (many: not known, settled again).
+    /// for the usual few bodies (many: not known, settled again).
     pub(super) fn names_settled(&self) -> bool {
         self.bodies.len() <= 32
             && self.bodies.iter().enumerate().all(|(i, d)| {
@@ -134,7 +134,7 @@ impl Part {
         self.bodies.iter().find(|d| d.id == id)
     }
 
-    /// The definition of `b`, a body of this part (a part read or changed keeps every body's).
+    /// The body of `b`, an occurrence in this part (a part read or changed keeps every occurrence's).
     pub fn body_of(&self, b: &BodyOccurrence) -> &Body {
         self.body(b.body).expect("a body's definition is in its part")
     }
@@ -149,25 +149,25 @@ impl Part {
         self.body_of(b).profile.as_ref()
     }
 
-    /// How many bodies use the definition `def`, those of compositions included (a composition's children
-    /// counted once, however many copies of the composition there are).
-    pub fn copies_of(&self, def: Id) -> usize {
-        self.descendants().filter(|b| b.body == def).count()
+    /// How many occurrences the body `body` has, those in compositions included (a composition's
+    /// children counted once, however many copies of the composition there are).
+    pub fn copies_of(&self, body: Id) -> usize {
+        self.descendants().filter(|b| b.body == body).count()
     }
 
-    /// Every body of the part: its own, then those of the compositions they lead to, at any depth
-    /// (each composition's once, however many copies of it there are).
+    /// Every body occurrence of the part: its own, then those of the compositions they lead to, at
+    /// any depth (each composition's once, however many copies of it there are).
     pub fn descendants(&self) -> impl Iterator<Item = &BodyOccurrence> {
         let used = used_bodies(&self.bodies, &self.children);
         self.children.iter().chain(self.bodies.iter().filter(move |d| used.contains(&d.id)).flat_map(|d| d.children()))
     }
 
-    /// The bodies of the composition `def` uses (none for a leaf or an unknown definition).
-    pub fn children_of(&self, def: Id) -> &[BodyOccurrence] {
-        self.body(def).map_or(&[], |d| d.children())
+    /// The children of the composition `body` (none for a leaf or an unknown body).
+    pub fn children_of(&self, body: Id) -> &[BodyOccurrence] {
+        self.body(body).map_or(&[], |d| d.children())
     }
 
-    /// The composition definitions the bodies `group` lead through (the part's own body first, each
+    /// The composition bodies the occurrences `group` lead through (the part's own body first, each
     /// a composition's, the next one among its children), and the last one's placement in the part's
     /// axes.
     pub fn composition_chain(&self, composition: &[Id]) -> crate::Result<(Vec<Id>, DAffine3)> {
@@ -191,10 +191,10 @@ impl Part {
         Ok((*chain.last().expect("a composition path is not empty"), placed))
     }
 
-    /// The composition `def` (one of this part's) seen as a part: its children as the bodies, its
-    /// result as the shape, every definition of the part.
-    pub(crate) fn composition_as_part(&self, def: &Body) -> Part {
-        let g = def.composition.clone().unwrap_or_default();
+    /// The composition `body` (one of this part's) seen as a part: its children as the part's,
+    /// its result as the shape, every body of the part.
+    pub(crate) fn composition_as_part(&self, body: &Body) -> Part {
+        let g = body.composition.clone().unwrap_or_default();
         let mut p = Part {
             bodies: self.bodies.clone(),
             children: g.children,
@@ -209,7 +209,7 @@ impl Part {
         };
         // Only a plain part reads its shape from its body: an emptied composition has none to read.
         if !p.is_plain() {
-            p.shape = Some(def.solid.clone());
+            p.shape = Some(body.solid.clone());
         }
         p
     }
@@ -259,7 +259,7 @@ impl Part {
         }
     }
 
-    /// Drops the definitions no body uses, through compositions.
+    /// Drops the bodies no occurrence uses, through compositions.
     pub(crate) fn drop_unused_bodies(&mut self) {
         let used = used_bodies(&self.bodies, &self.children);
         self.bodies.retain(|d| used.contains(&d.id));

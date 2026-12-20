@@ -328,10 +328,10 @@ impl Document {
         Ok(())
     }
 
-    /// Each tool as a body of `part` ([`Document::tool_as_body`]), placed by `to_target` (world
-    /// to the part's axes), named after its occurrence; the definitions they need added to the
-    /// part. Occurrences of one tool part share the definitions the first of them brought, as
-    /// copies of a body do (docs/model/bodies.md#body-definitions): tools of different parts,
+    /// Each tool as an occurrence of a body of `part` ([`Document::tool_as_body`]), placed by
+    /// `to_target` (world to the part's axes), named after its occurrence; the bodies they need
+    /// added to the part. Occurrences of one tool part share the bodies the first of them brought,
+    /// as copies of a body do (docs/model/bodies.md#bodies-shared-by-their-occurrences): tools of different parts,
     /// even of one shape, do not.
     fn tools_as_bodies(&mut self, part: Id, tools: &[&ToolPart], to_target: &DAffine3) -> Result<Vec<BodyOccurrence>> {
         // Per tool part, the body its first occurrence became and that body's placement in the

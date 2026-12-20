@@ -20,8 +20,8 @@ impl Document {
 
     /// Stretches the bodies `ids` of `part` (all of them: `None`) by `stretch`, in the part's
     /// axes (docs/model/bodies.md, after docs/tools/stretch.md' components): a body lying in one section is moved; one
-    /// across a cutter changes its definition, the stretch taken in its own axes (its profile
-    /// kept when it stays one, docs/tools/prism.md). Bodies of one definition stretched alike keep one;
+    /// across a cutter changes its body, the stretch taken in its own axes (its profile
+    /// kept when it stays one, docs/tools/prism.md). Occurrences of one body stretched alike keep one;
     /// the change most of them take is made to it in place — the bodies not reached show it
     /// too —, the others go to copies; all of them do when a body reached keeps the shape (only
     /// moved). The part is not computed again.
@@ -54,10 +54,10 @@ impl Document {
         Ok(())
     }
 
-    /// The definition `def` (of the definitions `defs`) stretched by `local`, in its axes, under
-    /// its id; and the definitions it now needs that `defs` lacks. A leaf has its solid
+    /// The body `def` (of the bodies `defs`) stretched by `local`, in its axes, under
+    /// its id; and the bodies it now needs that `defs` lacks. A leaf has its solid
     /// stretched (its profile kept when it stays one, docs/tools/prism.md); a composition has its children
-    /// stretched in turn — each in one section moved, each across a cutter given a definition
+    /// stretched in turn — each in one section moved, each across a cutter given a body
     /// of its own, stretched in its axes — then is computed again.
     fn stretched_def(&mut self, defs: &[Body], def: &Body, local: &Stretch, solver: &mut dyn Solver) -> Result<(Body, Vec<Body>)> {
         let Some(g) = &def.composition else {
@@ -203,7 +203,7 @@ impl Document {
                     }
                 }
             }
-            crate::Operation::StretchBodies { target, bodies, frame, axis, cuts, moves, .. } => {
+            crate::Operation::StretchBodies { target, occurrences: bodies, frame, axis, cuts, moves, .. } => {
                 let (Ok((_, p, _)), Ok(s)) = (self.resolve_part(target), Stretch::new(*axis, cuts.clone(), moves.clone())) else {
                     return out;
                 };

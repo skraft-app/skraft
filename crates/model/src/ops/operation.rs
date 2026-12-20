@@ -108,7 +108,7 @@ pub enum Operation {
     /// « Détacher »: these parts, made by generators, keep their shape as a body of their own.
     Detach { parts: Vec<Id> },
     /// A linked body's clearance: on its cheeks, on its bottom.
-    SetClearance { part: Id, body: Id, around: f64, deep: f64 },
+    SetClearance { part: Id, occurrence: Id, around: f64, deep: f64 },
     /// « Replacer »: each source goes back on its seats, when they agree
     /// (docs/decisions/0055-linked-bodies-through-imprints.md).
     ReseatSources { sources: Vec<crate::LinkSource> },
@@ -117,10 +117,10 @@ pub enum Operation {
     SeparateReceivers { sources: Vec<crate::LinkSource> },
     /// « Amener l'usinage ici »: the linked bodies of this source's links off, brought under it.
     BringLinkedBody { source: crate::LinkSource },
-    /// « Rompre le lien »: the linked bodies `bodies` of `part` become plain bodies.
-    Unlink { part: Id, bodies: Vec<Id> },
+    /// « Rompre le lien »: the linked bodies `occurrences` of `part` become plain bodies.
+    Unlink { part: Id, occurrences: Vec<Id> },
     /// « Retirer »: these linked bodies, each by its part and id, taken away with their links.
-    RemoveLinked { bodies: Vec<(Id, Id)> },
+    RemoveLinked { occurrences: Vec<(Id, Id)> },
     /// Moves (rotates, mirrors) occurrences of `context` by `transform`, in `context`'s axes.
     /// Rigid only: a scale changes a part, not its place (docs/model/data-model.md).
     Transform { context: Id, entities: Vec<Id>, transform: DAffine3 },
@@ -148,12 +148,12 @@ pub enum Operation {
     /// Names a part or a module (no more automatic: docs/model/bodies.md#automatic-names);
     /// trimmed, never empty, unique in the document.
     RenameComponent { component: Id, name: String },
-    /// Names the body definition `def` of the part `part` (docs/model/bodies.md#body-names): every body
+    /// Names the body `body` of the part `part` (docs/model/bodies.md#body-names): every occurrence
     /// of it, copies included, shows the name; empty to clear (named automatically again,
     /// by its nature: « Extrusion#2 »). Names given need not be unique. No scope: the shape is left alone.
     RenameBody { part: Id, body: Id, name: String },
-    /// Names the body `body` of the part `part` (its own, or a composition's) by itself, as an
-    /// occurrence (« Haut <Trou#1> », docs/model/bodies.md#body-names); trimmed, empty to clear.
+    /// Names the body occurrence `occurrence` of the part `part` (its own, or a composition's) by
+    /// itself (« Haut <Trou#1> », docs/model/bodies.md#body-names); trimmed, empty to clear.
     RenameBodyOccurrence { part: Id, occurrence: Id, name: String },
     /// Moves occurrences of `context` into a new module, placed by one new occurrence.
     Group { context: Id, entities: Vec<Id>, name: Option<String> },
@@ -211,18 +211,18 @@ pub enum Operation {
     /// computed again.
     DeleteBodies {
         target: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         #[serde(default)]
         scope: Scope,
     },
-    /// Moves (or copies, `copy`) the bodies `bodies` of the level `from` names — the part's
+    /// Moves (or copies, `copy`) the bodies `occurrences` of the level `from` names — the part's
     /// root, or a composition or body node in it (`from.composition`) — to `to`, their world place kept
-    /// (docs/model/bodies.md#moving-bodies, decision 0044): a body keeps its id and definition
+    /// (docs/model/bodies.md#moving-bodies, decision 0044): an occurrence keeps its id and body
     /// inside the part, the names of the nodes above follow it; a shared composition left or entered
     /// is made unique first; each body keeps what it does (adds or takes away).
     MoveBodies {
         from: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         to: BodiesTo,
         #[serde(default, skip_serializing_if = "is_false")]
         copy: bool,
@@ -250,21 +250,21 @@ pub enum Operation {
         #[serde(default, skip_serializing_if = "is_false")]
         copy: bool,
     },
-    /// Gives each of the bodies of the part `target` places that shares its definition a copy of
+    /// Gives each of the occurrences of the part `target` places that shares its body a copy of
     /// its own (docs/model/bodies.md): a change to its shape no longer shows in the others.
     MakeBodiesUnique {
         target: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         #[serde(default)]
         scope: Scope,
     },
-    /// Groups bodies of the part `target` places (docs/model/bodies.md#compositions): one body of a new
-    /// composition definition takes their place, the composition's axes the part's. Their negatives then
+    /// Groups bodies of the part `target` places (docs/model/bodies.md#compositions): one occurrence of a new
+    /// composition body takes their place, the composition's axes the part's. Their negatives then
     /// cut their positives only. Negatives alone make a negative composition of positive children
     /// (a compound machining); otherwise the composition is positive, the signs kept.
     GroupBodies {
         target: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         #[serde(default)]
         scope: Scope,
     },
@@ -274,16 +274,16 @@ pub enum Operation {
     /// (it would add material).
     UngroupBodies {
         target: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         #[serde(default)]
         scope: Scope,
     },
-    /// Undoes the body node `body` of the level `target` names, its last edge let go
+    /// Undoes the body node `occurrence` of the level `target` names, its last edge let go
     /// (docs/tools/rounds.md): every copy of it in the part, at any level, gives way to its
     /// children, as [`Operation::UngroupBodies`] brings them up. Refused whole if one cannot be.
     DissolveNode {
         target: EntityPath,
-        body: Id,
+        occurrence: Id,
         #[serde(default)]
         scope: Scope,
     },
@@ -292,7 +292,7 @@ pub enum Operation {
     /// given: the others of a shared composition keep their tree.
     FlattenBodies {
         target: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         #[serde(default)]
         scope: Scope,
     },
@@ -306,7 +306,7 @@ pub enum Operation {
     /// or the reverse; a positive one is left); the part is computed again.
     SetSign {
         target: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         sign: Sign,
         #[serde(default)]
         scope: Scope,
@@ -315,7 +315,7 @@ pub enum Operation {
     /// part's axes; the part is computed again.
     TransformBodies {
         target: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         transform: DAffine3,
         #[serde(default)]
         scope: Scope,
@@ -324,7 +324,7 @@ pub enum Operation {
     /// copies are added to the part as it is.
     DuplicateBodies {
         target: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         transform: DAffine3,
         #[serde(default)]
         scope: Scope,
@@ -333,17 +333,17 @@ pub enum Operation {
     /// applied k times, in its axes.
     ArrayBodies {
         target: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         step: DAffine3,
         count: u32,
         #[serde(default)]
         scope: Scope,
     },
     /// `Copies` for bodies of the part `target` places (or its guides), in its axes: one copy
-    /// per placement, sharing its definition, the sources moved by `moved`.
+    /// per placement, sharing its body, the sources moved by `moved`.
     CopyBodies {
         target: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         #[serde(default = "identity", skip_serializing_if = "is_identity")]
         moved: DAffine3,
         placements: Vec<DAffine3>,
@@ -376,13 +376,13 @@ pub enum Operation {
         cutters: Option<Box<[Vec<f64>; 3]>>,
     },
     /// Stretches bodies of the part `target` places, each in its own axes (docs/model/bodies.md, docs/tools/stretch.md),
-    /// and its guides among `bodies`: along `axis`, in the axes `frame` places in the part's,
+    /// and its guides among `occurrences`: along `axis`, in the axes `frame` places in the part's,
     /// the cutters at `cuts` splitting them into sections moved by `moves` (as
     /// [`Operation::Stretch`]). A body in one section is moved, one across a cutter stretched
     /// (its profile kept when it stays one); then the part is computed again.
     StretchBodies {
         target: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         frame: DAffine3,
         axis: DVec3,
         cuts: Vec<f64>,
@@ -390,17 +390,17 @@ pub enum Operation {
         #[serde(default)]
         scope: Scope,
     },
-    /// Gives the body `body` of the part `target` places a new profile (docs/tools/prism.md, docs/model/bodies.md), in
+    /// Gives the body `occurrence` of the part `target` places a new profile (docs/tools/prism.md, docs/model/bodies.md), in
     /// the body's axes: its solid is built again from it, then the part; under the scope,
     /// "only this one" making it a separate part. The body must have a profile already.
     SetProfile {
         target: EntityPath,
-        body: Id,
+        occurrence: Id,
         profile: crate::BodyProfile,
         #[serde(default)]
         scope: Scope,
     },
-    /// Rounds or chamfers edges of the bodies `bodies` of the part `target` places
+    /// Rounds or chamfers edges of the bodies `occurrences` of the part `target` places
     /// (docs/decisions/0042-body-nodes-operators.md): a body node takes their place, where the
     /// first of them stood, they its children; its edges those nearest `picks` (points in the
     /// part's axes, on its children's result), named in its children. Negatives alone make a
@@ -408,18 +408,18 @@ pub enum Operation {
     /// not build it (a size too large: [`Error::Blend`] says the largest).
     Blend {
         target: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         blend: Blend,
         size: f64,
         picks: Vec<DVec3>,
         #[serde(default)]
         scope: Scope,
     },
-    /// Changes the body node `body` of the part `target` places: its kind and size, and with
+    /// Changes the body node `occurrence` of the part `target` places: its kind and size, and with
     /// `picks` (not empty) its edges, taken again nearest them. Every copy of the node shows it.
     SetBlend {
         target: EntityPath,
-        body: Id,
+        occurrence: Id,
         blend: Blend,
         size: f64,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -427,24 +427,24 @@ pub enum Operation {
         #[serde(default)]
         scope: Scope,
     },
-    /// Tapers faces of the bodies `bodies` of the part `target` places (docs/tools/taper.md): a
+    /// Tapers faces of the bodies `occurrences` of the part `target` places (docs/tools/taper.md): a
     /// body node takes their place, as [`Operation::Blend`]'s does; `picks` (points in the
     /// part's axes, on its children's result) the first on the fixed face, the others on the
     /// faces to lean by `angle` degrees along `pull`, off the fixed face into the body.
     Taper {
         target: EntityPath,
-        bodies: Vec<Id>,
+        occurrences: Vec<Id>,
         angle: f64,
         pull: DVec3,
         picks: Vec<DVec3>,
         #[serde(default)]
         scope: Scope,
     },
-    /// Changes the taper node `body` of the part `target` places: its angle, and with `picks`
+    /// Changes the taper node `occurrence` of the part `target` places: its angle, and with `picks`
     /// (not empty) its fixed face and faces, taken again there (`pull` given with them).
     SetTaper {
         target: EntityPath,
-        body: Id,
+        occurrence: Id,
         angle: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pull: Option<DVec3>,

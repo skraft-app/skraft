@@ -687,7 +687,7 @@ impl ProfileTool {
             return vec![];
         }
         self.done();
-        let out = vec![Command::Apply(Operation::SetProfile { target, body, profile: now, scope: cx.part_scope })];
+        let out = vec![Command::Apply(Operation::SetProfile { target, occurrence: body, profile: now, scope: cx.part_scope })];
         keep_made(out, step, &mut self.done)
     }
 

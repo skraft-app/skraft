@@ -557,7 +557,7 @@ impl Document {
         Ok(id)
     }
 
-    /// Is the definition of `o` there: in the part it names, or in the source of the generator
+    /// Is the body of `o` there: in the part it names, or in the source of the generator
     /// it names (chained)?
     fn makes(&self, o: &GeneratorOutput) -> bool {
         match self.part(o.part) {
@@ -625,7 +625,7 @@ struct TriedSplit {
     generators: Vec<Id>,
 }
 
-/// The generated body's definition `def` of `defs` given `solid` and its names (held while that
+/// The generated body `def` of `defs` given `solid` and its names (held while that
 /// solid is its), then the compositions holding it computed again, the innermost first: a round
 /// over it found on its edges again (docs/decisions/0042-body-nodes-operators.md).
 fn renew(defs: &mut [Body], def: Id, solid: Arc<Solid>, faces: Option<FaceMap>, solver: &mut dyn Solver) -> Result<()> {

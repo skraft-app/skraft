@@ -416,7 +416,7 @@ impl Document {
         numbered_name(numbered, if named && numbered == base { 2 } else { 1 }, taken)
     }
 
-    /// Settles the automatic names of the body definitions ([`Part::settle_names`]) of the
+    /// Settles the automatic names of the bodies ([`Part::settle_names`]) of the
     /// parts and generators' sources changed since `before` (all of them without it: a document
     /// read or imported), then those of the generated bodies, their generator's
     /// ([`Document::settle_generated_names`]).
@@ -584,8 +584,8 @@ impl Document {
                 ComponentKind::Module(a) => ComponentKind::Module(Module::new(occurrences(self, &a.occurrences)?)),
                 ComponentKind::Part(p) => {
                     let mut p = p.clone();
-                    // Its body definitions' ids drawn afresh too: the fragment's may be past
-                    // this document's counter, or taken by the ids drawn for its bodies.
+                    // Its bodies' ids drawn afresh too: the fragment's may be past
+                    // this document's counter, or taken by the ids drawn for its occurrences.
                     let defs: HashMap<Id, Id> = p.bodies.iter().map(|d| (d.id, self.fresh_id())).collect();
                     for d in &mut p.bodies {
                         d.id = defs[&d.id];
