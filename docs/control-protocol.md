@@ -286,8 +286,12 @@ library, nothing loaded from elsewhere); the title bar's mark opens it while the
 - **Served** with a policy allowing its inline script and style and calls to its origin only,
   no frame around it (`frame-ancestors 'none'`, `X-Frame-Options`), no referrer, no cache;
   neither counted nor flashed by the mark, being no call.
-- **What it shows**: the methods of `app.methods` by namespace, filtered, each with its badges
-  (`reads` or not, headless); a form made from the method's parameters' JSON Schema — `$ref`s,
+- **What it shows**: the methods of `app.methods` as a tree of their paths — a section per
+  level (`model`, `.components`, `.bodies`…), indented, its methods by their verb under it, the
+  roots in the registry's order and each path under its parent; a section's name stays at the
+  top, under its parents', while its methods scroll — in a column widened by dragging its edge
+  (kept by the browser); filtered on the whole name, a match keeping its sections; each method
+  with its badges (`reads` or not, headless); a form made from the method's parameters' JSON Schema — `$ref`s,
   nullable types as optional, `enum`s and `oneOf`s of `const`s as a choice, `oneOf`s of objects
   of one key as a choice of variant (`tool.input`'s inputs), arrays of 2 to 4 numbers as a
   vector, other arrays as a list, the rest as JSON — or the parameters as JSON, either way
