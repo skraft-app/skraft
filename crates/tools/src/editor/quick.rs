@@ -85,7 +85,7 @@ impl Editor {
         let (lo, hi, to_world) = match self.open_part_path() {
             Some(path) => {
                 let (_, part, t) = doc.resolve_container(&path).ok()?;
-                let bodies: Vec<_> = made.iter().filter_map(|id| part.body(*id)).collect();
+                let bodies: Vec<_> = made.iter().filter_map(|id| part.child(*id)).collect();
                 let (lo, hi) = handle::bodies_bounds(&cx, &part, &bodies, DAffine3::IDENTITY)?;
                 (lo, hi, t)
             }

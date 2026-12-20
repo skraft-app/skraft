@@ -94,10 +94,10 @@ fn a_link_cuts_the_source_in_the_receiver() {
     let body = link(&mut h, rail, leg);
     assert!(close(volume(&h, leg_part), LEG_VOLUME - IMPRINT_VOLUME));
     assert!(close(volume(&h, rail_part), rail_volume), "the source is left as it is");
-    assert_eq!(h.document().part(rail_part).unwrap().bodies.len(), 2, "nothing added to it");
+    assert_eq!(h.document().part(rail_part).unwrap().children.len(), 2, "nothing added to it");
 
     let q = h.document().part(leg_part).unwrap();
-    let b = q.body(body).unwrap();
+    let b = q.child(body).unwrap();
     assert_eq!((b.sign, q.def_of(b).source), (Sign::Negative, BodySource::Linked));
     let links = root_links(&h);
     assert_eq!(links.len(), 1);
@@ -199,7 +199,7 @@ fn links_are_saved() {
     assert_eq!(read.root_module().links(), h.document().root_module().links());
     assert_eq!(read.link_state(read.root(), &read.root_module().links()[0]), LinkState::Seated);
     let q = read.part(part_of(&h, leg)).unwrap();
-    assert_eq!(q.def_of(q.body(body).unwrap()).source, BodySource::Linked);
+    assert_eq!(q.def_of(q.child(body).unwrap()).source, BodySource::Linked);
     assert!(close(q.shape().volume().unwrap(), LEG_VOLUME - IMPRINT_VOLUME));
 }
 
@@ -213,7 +213,7 @@ fn a_file_with_a_malformed_link_is_refused() {
     // A linked body is a machining: any other sign is a bad file.
     let mut doc = h.document().clone();
     let q = doc.part_mut(part_of(&h, leg)).unwrap();
-    q.bodies.iter_mut().find(|b| b.id == body).unwrap().sign = Sign::Positive;
+    q.children.iter_mut().find(|b| b.id == body).unwrap().sign = Sign::Positive;
     assert!(matches!(Document::from_file(&doc.to_file().unwrap()), Err(Error::File(FileError::BadBodyId(i))) if i == body));
 
     let mut doc = h.document().clone();
@@ -293,7 +293,7 @@ fn a_linked_body_copied_to_another_part_is_a_shape_of_its_own() {
         .unwrap();
     let made = o.created[0];
     let p = h.document().part(part_of(&h, made)).unwrap();
-    assert!(p.bodies.iter().all(|b| p.def_of(b).source == BodySource::Local));
+    assert!(p.children.iter().all(|b| p.def_of(b).source == BodySource::Local));
     assert_eq!(states(&h), vec![LinkState::Seated], "the link stays with the body it was");
 }
 
@@ -546,7 +546,7 @@ fn a_linked_body_takes_no_edit() {
     let body = link(&mut h, rail, leg);
     let leg_part = part_of(&h, leg);
     let q = h.document().part(leg_part).unwrap();
-    let (blank, def) = (q.positives().next().unwrap().id, q.body(body).unwrap().def);
+    let (blank, def) = (q.positives().next().unwrap().id, q.child(body).unwrap().def);
     let target = EntityPath::root(leg);
     let scope = Scope::All;
     let shift = |bodies: Vec<Id>| Operation::TransformBodies { target: target.clone(), bodies, transform: moved(DVec3::Z), scope };
@@ -572,11 +572,11 @@ fn a_linked_body_takes_no_edit() {
     }
 
     // Among other bodies, it stays under its source.
-    let placed = h.document().part(leg_part).unwrap().body(body).unwrap().placement;
+    let placed = h.document().part(leg_part).unwrap().child(body).unwrap().placement;
     h.apply(shift(vec![blank, body])).unwrap();
     let q = h.document().part(leg_part).unwrap();
-    assert_eq!(q.body(body).unwrap().placement, placed);
-    assert_eq!(q.body(blank).unwrap().placement, moved(DVec3::Z));
+    assert_eq!(q.child(body).unwrap().placement, placed);
+    assert_eq!(q.child(blank).unwrap().placement, moved(DVec3::Z));
     assert_eq!(states(&h), vec![LinkState::Seated]);
 
     // It can still be taken away.
@@ -592,7 +592,7 @@ fn a_linked_body_is_named_after_its_source() {
     let (rail_part, leg_part) = (part_of(&h, rail), part_of(&h, leg));
     let name = |h: &History| {
         let q = h.document().part(leg_part).unwrap();
-        q.def_of(q.body(body).unwrap()).name.clone()
+        q.def_of(q.child(body).unwrap()).name.clone()
     };
     assert_eq!(name(&h), h.document().component(rail_part).unwrap().name);
 
@@ -600,7 +600,7 @@ fn a_linked_body_is_named_after_its_source() {
     assert_eq!(name(&h), "Traverse");
     let read = Document::from_file(&h.document().to_file().unwrap()).unwrap();
     let q = read.part(leg_part).unwrap();
-    assert_eq!(q.def_of(q.body(body).unwrap()).name, "Traverse");
+    assert_eq!(q.def_of(q.child(body).unwrap()).name, "Traverse");
 
     let root = h.document().root();
     h.apply(Operation::Delete { context: root, entities: vec![rail] }).unwrap();
@@ -806,7 +806,7 @@ fn a_broken_link_is_told_only_when_no_other_holds_the_body() {
     assert!(root_links(&h).is_empty());
     assert_eq!(h.document().link_status(), LinkStatus::default());
     let q = h.document().part(leg_part).unwrap();
-    assert_eq!(q.def_of(q.body(body).unwrap()).source, BodySource::Local);
+    assert_eq!(q.def_of(q.child(body).unwrap()).source, BodySource::Local);
     assert!(close(volume(&h, leg_part), LEG_VOLUME - IMPRINT_VOLUME));
     assert!(h.undo());
     assert_eq!(h.document().link_status().broken.len(), 1);
@@ -1042,7 +1042,7 @@ fn imprint(h: &mut History, source: Id, receivers: &[Id], around: f64, deep: f64
 /// The linked bodies of `part` made by « Empreindre », with their clearance.
 fn machinings_of(h: &History, part: Id) -> Vec<(Id, Clearance)> {
     let p = h.document().part(part).unwrap();
-    p.bodies.iter().filter_map(|b| p.def_of(b).imprint.as_ref().map(|r| (b.id, r.clearance))).collect()
+    p.children.iter().filter_map(|b| p.def_of(b).imprint.as_ref().map(|r| (b.id, r.clearance))).collect()
 }
 
 #[test]
@@ -1147,7 +1147,7 @@ fn a_stretch_reshapes_the_mortise_and_never_stretches_it() {
     assert!(close(volume(&h, leg_part), LEG_VOLUME - IMPRINT_VOLUME));
 
     // The leg alone, across the mortise's height: it stays the source's shape, where it is.
-    let before = h.document().part(leg_part).unwrap().body(body).unwrap().placement;
+    let before = h.document().part(leg_part).unwrap().child(body).unwrap().placement;
     let tall = Operation::Stretch {
         context: Vec::new(),
         occurrences: vec![leg],
@@ -1161,7 +1161,7 @@ fn a_stretch_reshapes_the_mortise_and_never_stretches_it() {
     h.apply(tall).unwrap();
     assert_eq!(states(&h), vec![LinkState::Seated]);
     let q = h.document().part(leg_part).unwrap();
-    assert_eq!(q.body(body).unwrap().placement, before);
+    assert_eq!(q.child(body).unwrap().placement, before);
     assert!(close(q.shape().volume().unwrap(), 40.0 * 40.0 * 140.0 - IMPRINT_VOLUME), "{}", q.shape().volume().unwrap());
 }
 
@@ -1361,7 +1361,7 @@ fn the_machinings_left_by_their_last_source_can_be_taken_away() {
     let (plain, _) = add_body(&mut h, leg, at(5.0, 5.0, 5.0), DVec3::splat(5.0), Sign::Negative);
     h.apply(Operation::RemoveLinked { bodies: vec![(leg_part, body), (leg_part, plain)] }).unwrap();
     let q = h.document().part(leg_part).unwrap();
-    assert!(q.body(body).is_none() && q.body(plain).is_some());
+    assert!(q.child(body).is_none() && q.child(plain).is_some());
     assert!(root_links(&h).is_empty(), "its link went with it");
     assert_eq!(h.document().link_status(), LinkStatus::default());
     assert!(close(volume(&h, leg_part), LEG_VOLUME - 125.0));

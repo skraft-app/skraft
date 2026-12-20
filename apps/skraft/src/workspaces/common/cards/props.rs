@@ -36,7 +36,7 @@ const ENTITIES: [EntityKind; 8] = [
     EntityKind::Module,
     EntityKind::Occurrence,
     EntityKind::BodyDef,
-    EntityKind::Body,
+    EntityKind::BodyOccurrence,
     EntityKind::Material,
     EntityKind::Guide,
 ];
@@ -68,7 +68,7 @@ fn entity_name(kind: EntityKind) -> String {
         EntityKind::Module => t!("property.entity.module"),
         EntityKind::Occurrence => t!("property.entity.occurrence"),
         EntityKind::BodyDef => t!("property.entity.body_def"),
-        EntityKind::Body => t!("property.entity.body"),
+        EntityKind::BodyOccurrence => t!("property.entity.body_occurrence"),
         EntityKind::Material => t!("property.entity.material"),
         EntityKind::Guide => t!("property.entity.guide"),
     }

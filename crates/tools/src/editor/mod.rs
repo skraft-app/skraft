@@ -622,7 +622,7 @@ impl Editor {
     pub(super) fn navigator_body_now(&self) -> Option<HoveredBody> {
         let (path, body, profiled) = self.navigator_body.as_ref()?;
         let (_, p, t) = self.document().resolve_container(path).ok()?;
-        let b = p.body(*body)?;
+        let b = p.child(*body)?;
         let linked = p.def_of(b).source.follows();
         // Its look as its part open would give it (docs/model/opening-a-part.md).
         let look = match b.sign {
@@ -1093,7 +1093,7 @@ impl Editor {
         let (&node, above) = self.open_composition.split_last()?;
         let parent = self.open_part_path()?.in_composition(above.to_vec());
         let (_, p, _) = self.document().resolve_container(&parent).ok()?;
-        let def = p.body(node).map(|b| p.def_of(b))?;
+        let def = p.child(node).map(|b| p.def_of(b))?;
         Some((node, def.name.clone(), def.op()?.clone()))
     }
 
@@ -1970,7 +1970,7 @@ impl Editor {
                     let faces = dm.faces.clone();
                     meshes.push(crate::scene::DefinitionMesh { definition: key, revision: self.preview_revision, parts, faces });
                     for id in part.shown_by(c, &plan) {
-                        if let Some(b) = part.body(id) {
+                        if let Some(b) = part.child(id) {
                             body_swaps.insert(id, (key, c.placement_of(b)));
                         }
                     }

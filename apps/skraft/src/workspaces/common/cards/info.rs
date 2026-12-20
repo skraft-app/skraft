@@ -157,7 +157,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
     if let Some(open) = editor.open_part().and_then(|id| asm.occurrence(id)) {
         let Some((part, p, _)) = editor.open_part_path().and_then(|path| doc.resolve_container(&path).ok()) else { return };
         // A body's profile edited: it is what is chosen (the navigator's « Profil » row).
-        let edited = editor.profile_body().and_then(|id| p.bodies.iter().position(|b| b.id == id));
+        let edited = editor.profile_body().and_then(|id| p.children.iter().position(|b| b.id == id));
         match sel {
             [] => match edited {
                 Some(k) => profile_info(ui, &p, k),
@@ -166,7 +166,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
                 }
             },
             [id] => {
-                if let Some(k) = p.bodies.iter().position(|b| b.id == *id) {
+                if let Some(k) = p.children.iter().position(|b| b.id == *id) {
                     body_info(ui, editor, part, &p, k, actions);
                 } else if let Some(g) = doc.component(open.component).ok().and_then(|c| c.guide(*id)) {
                     guide_info(ui, doc, open.component, g, actions);
@@ -456,7 +456,7 @@ fn guide_info(ui: &mut egui::Ui, doc: &Document, component: Id, g: &skraft_model
 /// The profile of the body `k` of `p` (the open part, or the composition open in it), being edited:
 /// its body, how it is swept, its corners.
 fn profile_info(ui: &mut egui::Ui, p: &skraft_model::Part, k: usize) {
-    let b = &p.bodies[k];
+    let b = &p.children[k];
     let Some(profile) = p.profile_of(b) else { return };
     info_grid(ui).show(ui, |ui| {
         ui.label(t!("panel.entity_info.type"));
@@ -477,7 +477,7 @@ fn profile_info(ui: &mut egui::Ui, p: &skraft_model::Part, k: usize) {
 /// definition.
 fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Part, k: usize, actions: &mut Vec<Action>) {
     let units = &editor.document().settings().units;
-    let b = &p.bodies[k];
+    let b = &p.children[k];
     let def = p.def_of(b);
     let field = info_field_width(ui);
     info_grid(ui).show(ui, |ui| {
@@ -510,7 +510,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
         // Its own, as an occurrence's: emptied, cleared.
         field_label(ui, t!("panel.entity_info.occurrence"));
         if let Some(name) = name_field(ui, (b.id, 3), &b.name, field, true) {
-            actions.push(Action::Apply(Operation::RenameBody { part, body: b.id, name }));
+            actions.push(Action::Apply(Operation::RenameBodyOccurrence { part, occurrence: b.id, name }));
         }
         ui.end_row();
         ui.label(t!("panel.entity_info.role"));
@@ -574,7 +574,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
     // Its definition's (every copy's), then its own (docs/model/properties.md).
     let doc = editor.document();
     props::section(ui, doc, &PropTarget::BodyDef { part, def: def.id }, t!("panel.properties.title"), actions);
-    props::section(ui, doc, &PropTarget::Body { part, body: b.id }, t!("panel.properties.occurrence_title"), actions);
+    props::section(ui, doc, &PropTarget::BodyOccurrence { part, occurrence: b.id }, t!("panel.properties.occurrence_title"), actions);
 }
 
 /// A body node's settings, rows of an entity info's grid: its size or its angle, edited here,
@@ -582,7 +582,7 @@ fn body_info(ui: &mut egui::Ui, editor: &Editor, part: Id, p: &skraft_model::Par
 fn node_settings(
     ui: &mut egui::Ui,
     editor: &Editor,
-    b: &skraft_model::Body,
+    b: &skraft_model::BodyOccurrence,
     def: &skraft_model::BodyDef,
     field: f32,
     actions: &mut Vec<Action>,

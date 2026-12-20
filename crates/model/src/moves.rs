@@ -12,15 +12,15 @@ use std::sync::Arc;
 
 use glam::DAffine3;
 
-use crate::document::{Body, BodyDef, Document, EntityPath, Id, Occurrence, Part, Sign};
+use crate::document::{BodyDef, BodyOccurrence, Document, EntityPath, Id, Occurrence, Part, Sign};
 use crate::ops::{BodiesTo, Operation, Outcome, Scope, Solver, Warning, note_refused, relocate};
 use crate::{Error, Refusal, Result};
 
 /// The bodies of the level `path` of `p` (the bodies leading to a composition from the part's root;
 /// empty: its root).
-fn level<'a>(p: &'a Part, path: &[Id]) -> Result<&'a [Body]> {
+fn level<'a>(p: &'a Part, path: &[Id]) -> Result<&'a [BodyOccurrence]> {
     match path.last() {
-        None => Ok(&p.bodies),
+        None => Ok(&p.children),
         Some(_) => {
             let (def, _) = p.composition_at(path)?;
             Ok(p.def(def).map_or(&[][..], |d| d.children()))
@@ -29,9 +29,9 @@ fn level<'a>(p: &'a Part, path: &[Id]) -> Result<&'a [Body]> {
 }
 
 /// [`level`], to change; its failures with it.
-fn level_mut<'a>(p: &'a mut Part, path: &[Id]) -> Result<(&'a mut Vec<Body>, &'a mut BTreeSet<Id>)> {
+fn level_mut<'a>(p: &'a mut Part, path: &[Id]) -> Result<(&'a mut Vec<BodyOccurrence>, &'a mut BTreeSet<Id>)> {
     match path.last() {
-        None => Ok((&mut p.bodies, &mut p.failed)),
+        None => Ok((&mut p.children, &mut p.failed)),
         Some(_) => {
             let (def, _) = p.composition_at(path)?;
             let g = p.defs.iter_mut().find(|d| d.id == def).and_then(|d| d.composition.as_mut()).ok_or(Error::NotFound(def))?;
@@ -44,7 +44,7 @@ fn level_mut<'a>(p: &'a mut Part, path: &[Id]) -> Result<(&'a mut Vec<Body>, &'a
 /// of the compositions on its way multiplied.
 fn effective(p: &Part, path: &[Id]) -> Result<Sign> {
     let mut sign = Sign::Positive;
-    let mut bodies: &[Body] = &p.bodies;
+    let mut bodies: &[BodyOccurrence] = &p.children;
     for id in path {
         let b = bodies.iter().find(|b| b.id == *id).ok_or(Error::NotFound(*id))?;
         if b.sign == Sign::Negative {
@@ -129,7 +129,7 @@ impl Document {
     fn own_composition(&mut self, part: Id, path: &[Id]) -> Result<Option<Vec<(Id, Id)>>> {
         let Some(&g) = path.last() else { return Ok(None) };
         let p = self.part(part)?;
-        let def = p.any_body(g).ok_or(Error::NotFound(g))?.def;
+        let def = p.descendant(g).ok_or(Error::NotFound(g))?.def;
         if p.copies_of(def) < 2 {
             return Ok(None);
         }
@@ -137,7 +137,7 @@ impl Document {
         let fresh = self.fresh_id();
         let (copy, renamed) = self.renamed_children_map(BodyDef { id: fresh, ..d });
         let p = self.part_mut(part)?;
-        if let Some(b) = p.any_body_mut(g) {
+        if let Some(b) = p.descendant_mut(g) {
             b.def = copy.id;
         }
         p.defs.push(copy);
@@ -199,12 +199,12 @@ impl Document {
         let ((_, src_t), (_, dst_t)) = (p.composition_chain(&src)?, p.composition_chain(&dst)?);
         let into: DAffine3 = dst_t.inverse() * src_t;
         let turn = effective(p, &src)? != effective(p, &dst)?;
-        let moving: Vec<Body> = level(p, &src)?.iter().filter(|b| bodies.contains(&b.id)).cloned().collect();
+        let moving: Vec<BodyOccurrence> = level(p, &src)?.iter().filter(|b| bodies.contains(&b.id)).cloned().collect();
         let mut placed = Vec::with_capacity(moving.len());
         for b in moving {
             let id = if copy { self.fresh_id() } else { b.id };
             let sign = if turn { flip(b.sign) } else { b.sign };
-            placed.push(Body { id, sign, placement: into * b.placement, ..b });
+            placed.push(BodyOccurrence { id, sign, placement: into * b.placement, ..b });
         }
         let p = self.part_mut(part)?;
         if !copy {
@@ -252,7 +252,7 @@ impl Document {
         p.drop_unused_defs();
         self.recompute(part, None, solver)?;
         let p = self.part(part)?;
-        let made_unique: Vec<String> = made_unique.iter().filter_map(|g| p.any_body(*g)).map(|b| p.def_of(b).name.clone()).collect();
+        let made_unique: Vec<String> = made_unique.iter().filter_map(|g| p.descendant(*g)).map(|b| p.def_of(b).name.clone()).collect();
         Ok(Outcome {
             bodies: placed.iter().map(|b| b.id).collect(),
             warning: Some(Warning::Moved { made_unique, in_error: Vec::new() }),

@@ -594,7 +594,7 @@ impl Document {
                         }
                     }
                     let mut bodies: HashMap<Id, Id> = HashMap::new();
-                    for b in &mut p.bodies {
+                    for b in &mut p.children {
                         let id = self.fresh_id();
                         bodies.insert(b.id, id);
                         b.id = id;
@@ -613,7 +613,7 @@ impl Document {
                     }
                     // The face names kept with the shape, under the bodies' ids: theirs too.
                     let mut moves: Vec<(Vec<Id>, Vec<Id>)> = bodies.iter().map(|(old, new)| (vec![*old], vec![*new])).collect();
-                    for b in &p.bodies {
+                    for b in &p.children {
                         if let Some((_, map)) = children.iter().find(|(def, _)| *def == b.def) {
                             moves.extend(map.iter().map(|(old, new)| (vec![b.id, *old], vec![b.id, *new])));
                         }
@@ -666,8 +666,8 @@ impl Document {
                 if kept.contains(&part) {
                     return Some(id);
                 }
-                let k = fragment.part(part).ok()?.bodies.iter().position(|b| b.id == id)?;
-                Some(doc.part(components[&part]).ok()?.bodies.get(k)?.id)
+                let k = fragment.part(part).ok()?.children.iter().position(|b| b.id == id)?;
+                Some(doc.part(components[&part]).ok()?.children.get(k)?.id)
             };
             let mut links = Vec::with_capacity(a.links.len());
             for l in &a.links {

@@ -21,7 +21,7 @@ fn bodies_are_edited_inside_a_composition_for_every_copy() {
     let inside = target.clone().in_composition(vec![group.id]);
     // Seen as a part: its children, in the composition's axes, placed in the world.
     let (_, g, t) = h.document().resolve_container(&inside).unwrap();
-    assert_eq!(g.bodies.len(), 2);
+    assert_eq!(g.children.len(), 2);
     assert!(close(t.translation, group.placement.translation));
     let drill = g.negatives().next().unwrap().id;
 
@@ -30,12 +30,12 @@ fn bodies_are_edited_inside_a_composition_for_every_copy() {
     let down = DAffine3::from_translation(DVec3::Z * -13.0);
     h.apply(Operation::TransformBodies { target: inside.clone(), bodies: vec![drill], transform: down, scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
-    assert_eq!(p.bodies.len(), 2, "nothing came out of the group");
+    assert_eq!(p.children.len(), 2, "nothing came out of the group");
     let (_, g, _) = h.document().resolve_container(&inside).unwrap();
     assert!(
-        close(g.body(drill).unwrap().placement.translation.z * DVec3::Z, DVec3::Z * (5.0 - 13.0 - 18.0)),
+        close(g.child(drill).unwrap().placement.translation.z * DVec3::Z, DVec3::Z * (5.0 - 13.0 - 18.0)),
         "{}",
-        g.body(drill).unwrap().placement.translation
+        g.child(drill).unwrap().placement.translation
     );
     assert!((volume(h.document(), part) - (whole - hole(14.0))).abs() < 1e-3, "{}", volume(h.document(), part));
 
@@ -51,7 +51,7 @@ fn bodies_are_edited_inside_a_composition_for_every_copy() {
         })
         .unwrap();
     let (_, g, _) = h.document().resolve_container(&inside).unwrap();
-    assert!(g.body(out.bodies[0]).is_some());
+    assert!(g.child(out.bodies[0]).is_some());
     assert!((volume(h.document(), part) - (whole - hole(14.0) - std::f64::consts::PI * 4.0 * 20.0)).abs() < 1e-3);
 
     // Copied along the board: the copies show what is done inside the composition.
@@ -67,7 +67,7 @@ fn bodies_are_edited_inside_a_composition_for_every_copy() {
     h.apply(Operation::DeleteBodies { target: inside.clone(), bodies: vec![block], scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
     assert!(p.solid_of(&group).is_empty());
-    assert!(p.bodies.iter().filter(|b| b.def == group.def).all(|b| p.is_failed(b.id)));
+    assert!(p.children.iter().filter(|b| b.def == group.def).all(|b| p.is_failed(b.id)));
     assert!((volume(h.document(), part) - 200.0 * 50.0 * 18.0).abs() < 1e-3, "{}", volume(h.document(), part));
     let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
     assert_eq!(back.part(part).unwrap(), h.document().part(part).unwrap());
@@ -98,14 +98,14 @@ fn compositions_nest_and_never_hold_themselves() {
     let out = h.apply(Operation::GroupBodies { target: inside.clone(), bodies: vec![drill], scope: Scope::All }).unwrap();
     let deeper = target.clone().in_composition(vec![group, out.bodies[0]]);
     let (_, g2, _) = h.document().resolve_container(&deeper).unwrap();
-    assert_eq!(g2.bodies.len(), 1);
+    assert_eq!(g2.children.len(), 1);
     let hole = |length: f64| std::f64::consts::PI * 16.0 * length;
     let whole = 200.0 * 50.0 * 18.0 + 30.0 * 30.0 * 20.0;
     assert!((volume(h.document(), part) - (whole - hole(20.0))).abs() < 1e-3);
     // Edited two levels down: wider, every level computed again.
     let (_, g2, _) = h.document().resolve_container(&deeper).unwrap();
-    let inner = g2.bodies[0].id;
-    let mut disc = g2.profile_of(&g2.bodies[0]).cloned().unwrap();
+    let inner = g2.children[0].id;
+    let mut disc = g2.profile_of(&g2.children[0]).cloned().unwrap();
     disc.profile = kernel::profile::with_radius(&disc.profile, 6.0).unwrap();
     h.apply(Operation::SetProfile { target: deeper.clone(), body: inner, profile: disc, scope: Scope::All }).unwrap();
     assert!((volume(h.document(), part) - (whole - std::f64::consts::PI * 36.0 * 20.0)).abs() < 1e-3, "{}", volume(h.document(), part));
@@ -115,7 +115,7 @@ fn compositions_nest_and_never_hold_themselves() {
     let op = Operation::PasteBodies { target: inside.clone(), fragment, transform: DAffine3::IDENTITY, scope: Scope::All };
     assert!(matches!(h.apply(op), Err(Error::Cycle)));
     // A path through a leaf, or to nothing: refused.
-    let blank = h.document().part(part).unwrap().bodies[0].id;
+    let blank = h.document().part(part).unwrap().children[0].id;
     let op = Operation::DeleteBodies { target: target.clone().in_composition(vec![blank]), bodies: vec![drill], scope: Scope::All };
     assert!(h.apply(op).is_err());
 }
@@ -214,7 +214,7 @@ fn bodies_inside_compositions_weld_onto_bodies_anywhere_in_the_part() {
     assert_eq!(out.welds.len(), 1, "{:?}", out.welds);
     assert_eq!(out.welds[0].body, id);
     let (_, g, _) = h.document().resolve_container(&inside).unwrap();
-    let b = g.body(id).unwrap();
+    let b = g.child(id).unwrap();
     let (lo, _) = g.solid_of(b).vertex_bounds().unwrap();
     assert!(b.placement.transform_point3(lo).z.abs() < 1e-12);
     // Through: the board's six faces and three holes' sides, no skin.
@@ -239,16 +239,16 @@ fn bodies_inside_compositions_weld_onto_bodies_anywhere_in_the_part() {
 fn body_definitions_take_a_name_their_copies_share() {
     let mut h = History::new(Document::new());
     let (target, part, hole) = drilled_board(&mut h);
-    let def = h.document().part(part).unwrap().body(hole).unwrap().def;
+    let def = h.document().part(part).unwrap().child(hole).unwrap().def;
     // The name given, None while automatic.
     let name = |h: &History, body: Id| {
         let p = h.document().part(part).unwrap();
-        let d = p.def_of(p.body(body).unwrap());
+        let d = p.def_of(p.child(body).unwrap());
         d.named.then(|| d.name.clone())
     };
     let auto = |h: &History, body: Id| {
         let p = h.document().part(part).unwrap();
-        p.def_of(p.body(body).unwrap()).name.clone()
+        p.def_of(p.child(body).unwrap()).name.clone()
     };
     assert_eq!(name(&h, hole), None);
     assert_eq!(auto(&h, hole), "Extrusion#2");
@@ -266,7 +266,7 @@ fn body_definitions_take_a_name_their_copies_share() {
     assert_eq!(name(&h, copy).as_deref(), Some("Trou de tourillon"));
     h.apply(Operation::MakeBodiesUnique { target: target.clone(), bodies: vec![copy], scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
-    assert_ne!(p.body(copy).unwrap().def, def);
+    assert_ne!(p.child(copy).unwrap().def, def);
     assert_eq!(name(&h, copy).as_deref(), Some("Trou de tourillon"));
 
     // Saved and read back.
@@ -294,7 +294,7 @@ fn named_parts_name_the_bodies_they_become_and_back() {
     // The names given, None where automatic.
     let names = |h: &History| -> Vec<Option<String>> {
         let p = h.document().part(part).unwrap();
-        p.bodies.iter().map(|b| p.def_of(b)).map(|d| d.named.then(|| d.name.clone())).collect()
+        p.children.iter().map(|b| p.def_of(b)).map(|d| d.named.then(|| d.name.clone())).collect()
     };
 
     // A part pasted into a part: the body it becomes takes its name, an unnamed one none.
@@ -310,7 +310,7 @@ fn named_parts_name_the_bodies_they_become_and_back() {
     assert_eq!(names(&h)[3].as_deref(), Some("Tourillon"));
 
     // A named body pasted out of its part: a new part of its name (made unique).
-    let body = h.document().part(part).unwrap().bodies[1].id;
+    let body = h.document().part(part).unwrap().children[1].id;
     let fragment = Arc::new(h.document().bodies_fragment(&target, &[body]).unwrap());
     let out = h.apply(Operation::PasteAsPart { context: root, fragment, transform: DAffine3::IDENTITY }).unwrap();
     let (new, _, _) = h.document().resolve_part(&EntityPath::root(out.created[0])).unwrap();
@@ -323,11 +323,11 @@ fn bodies_take_names_of_their_own_as_occurrences_do() {
     let mut h = History::new(Document::new());
     let root = h.document().root();
     let (target, part, hole) = drilled_board(&mut h);
-    let name = |h: &History, body: Id| h.document().part(part).unwrap().body(body).unwrap().name.clone();
+    let name = |h: &History, body: Id| h.document().part(part).unwrap().child(body).unwrap().name.clone();
     assert_eq!(name(&h, hole), "");
 
     // Named, trimmed, no kernel; its copy keeps it, the definition's name untouched.
-    let op = Operation::RenameBody { part, body: hole, name: " Haut ".into() };
+    let op = Operation::RenameBodyOccurrence { part, occurrence: hole, name: " Haut ".into() };
     assert!(matches!(h.document().prepare(&op).unwrap(), Prepared::Done(_)));
     h.apply(op).unwrap();
     assert_eq!(name(&h, hole), "Haut");
@@ -336,10 +336,10 @@ fn bodies_take_names_of_their_own_as_occurrences_do() {
     let copy = h.apply(op).unwrap().machinings()[0];
     assert_eq!(name(&h, copy), "Haut");
     let p = h.document().part(part).unwrap();
-    assert!(!p.def_of(p.body(hole).unwrap()).named);
-    h.apply(Operation::RenameBody { part, body: copy, name: "".into() }).unwrap();
+    assert!(!p.def_of(p.child(hole).unwrap()).named);
+    h.apply(Operation::RenameBodyOccurrence { part, occurrence: copy, name: "".into() }).unwrap();
     assert_eq!((name(&h, hole), name(&h, copy)), ("Haut".into(), "".into()));
-    assert!(h.apply(Operation::RenameBody { part, body: Id(999), name: "x".into() }).is_err());
+    assert!(h.apply(Operation::RenameBodyOccurrence { part, occurrence: Id(999), name: "x".into() }).is_err());
 
     // A single body pasted out as a part: its name the occurrence's.
     let fragment = Arc::new(h.document().bodies_fragment(&target, &[hole]).unwrap());
@@ -347,7 +347,7 @@ fn bodies_take_names_of_their_own_as_occurrences_do() {
     let o = h.document().root_module().occurrence(out.created[0]).unwrap();
     assert_eq!(o.name, "Haut");
     let (_, p, _) = h.document().resolve_part(&EntityPath::root(o.id)).unwrap();
-    assert_eq!(p.bodies[0].name, "");
+    assert_eq!(p.children[0].name, "");
 
     // And back: an occurrence's name, the body's it becomes (pasted into a part).
     let tool = o.id;
@@ -370,12 +370,12 @@ fn automatic_names_are_numbered_by_nature_and_follow_it() {
     assert!(names.contains(&"Pièce#1".to_owned()) && names.contains(&"Pièce#2".to_owned()), "{names:?}");
     let defs = |h: &History| -> Vec<String> {
         let p = h.document().part(part).unwrap();
-        p.bodies.iter().map(|b| p.def_of(b).name.clone()).collect()
+        p.children.iter().map(|b| p.def_of(b).name.clone()).collect()
     };
     assert_eq!(defs(&h), ["Extrusion#1"]);
 
     // A copy shares its definition's name; made unique, numbered anew.
-    let b0 = h.document().part(part).unwrap().bodies[0].id;
+    let b0 = h.document().part(part).unwrap().children[0].id;
     let dx = DAffine3::from_translation(DVec3::Y * 60.0);
     let op = Operation::DuplicateBodies { target: target.clone(), bodies: vec![b0], transform: dx, scope: Scope::All };
     let copy = h.apply(op).unwrap().machinings()[0];
@@ -388,12 +388,12 @@ fn automatic_names_are_numbered_by_nature_and_follow_it() {
     p.defs[1].profile = None;
     p.defs[0].set_name(Some("Plateau".into()));
     assert!(p.settle_names());
-    assert_eq!(p.bodies.iter().map(|b| p.def_of(b).name.as_str()).collect::<Vec<_>>(), ["Plateau", "Solide#1"]);
+    assert_eq!(p.children.iter().map(|b| p.def_of(b).name.as_str()).collect::<Vec<_>>(), ["Plateau", "Solide#1"]);
     assert!(!p.settle_names());
     // An automatic name a given one took: renumbered.
     p.defs[0].set_name(Some("Solide#1".into()));
     p.settle_names();
-    assert_eq!(p.def_of(&p.bodies[1]).name, "Solide#2");
+    assert_eq!(p.def_of(&p.children[1]).name, "Solide#2");
 
     // A named component's copy: the next number of its base.
     assert_eq!(h.document().unique_name("Caisson#2", true), "Caisson#2");

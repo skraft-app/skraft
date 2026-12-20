@@ -218,7 +218,7 @@ fn into_source(h: &History, occurrence: Id) -> EntityPath {
     let module = d.resolve(&EntityPath::root(occurrence)).unwrap().component;
     let first = &d.module(module).unwrap().occurrences()[0];
     let p = d.part(first.component).unwrap();
-    EntityPath::new(vec![occurrence], first.id).in_composition(vec![p.bodies[0].id])
+    EntityPath::new(vec![occurrence], first.id).in_composition(vec![p.children[0].id])
 }
 
 #[test]
@@ -437,7 +437,7 @@ fn a_panel_panelled_again_makes_panels_that_follow() {
     let mut h = History::new(Document::new());
     let (o, first, again) = panelled_again(&mut h);
     let second = |h: &History| {
-        h.document().generators().iter().find(|g| matches!(&*g.source.bodies, [b] if g.source.def_of(b).is_generated())).unwrap().clone()
+        h.document().generators().iter().find(|g| matches!(&*g.source.children, [b] if g.source.def_of(b).is_generated())).unwrap().clone()
     };
     let volumes = |h: &History| -> Vec<f64> {
         let d = h.document();
@@ -886,7 +886,7 @@ fn body_box(h: &History, path: &EntityPath, body: Id) -> (DVec3, DVec3) {
     let d = h.document();
     let x = d.resolve(path).unwrap();
     let p = d.part(x.component).unwrap();
-    let b = p.body(body).unwrap();
+    let b = p.child(body).unwrap();
     placed_box(&p.def_of(b).solid, &(d.transform_of(&path.occurrences).unwrap() * x.transform * b.placement))
 }
 
@@ -910,7 +910,8 @@ fn a_panel_whose_axes_turn_keeps_its_bodies_turned_alike() {
     let path = EntityPath::new(vec![o, holder.id], d.module(holder.component).unwrap().occurrences()[0].id);
     let body = block(&mut h, &path);
     let (lo, hi) = body_box(&h, &path, body);
-    let g1 = h.document().generators().iter().find(|g| matches!(&*g.source.bodies, [b] if !g.source.def_of(b).is_generated())).unwrap().id;
+    let g1 =
+        h.document().generators().iter().find(|g| matches!(&*g.source.children, [b] if !g.source.def_of(b).is_generated())).unwrap().id;
     h.apply(Operation::SetGenerator { generator: g1, kind: GeneratorKind::Paneling(Paneling { thickness: 500.0, ..first }) }).unwrap();
     let (a, b) = body_box(&h, &path, body);
     assert!((b - a).abs_diff_eq(hi - lo, 1e-6), "turned: {:?} for {:?}", b - a, hi - lo);
@@ -1058,8 +1059,8 @@ fn a_source_changed_through_panelings_made_in_place_stays_where_it_is() {
         let d = h.document();
         let x = d.resolve(&path).unwrap();
         let (second, out) = d.generator_of(x.component).unwrap();
-        let made = d.part(x.component).unwrap().bodies.iter().find(|b| b.def == out.def).unwrap().id;
-        let target = path.clone().in_composition(vec![made, second.source.bodies[0].id]);
+        let made = d.part(x.component).unwrap().children.iter().find(|b| b.def == out.def).unwrap().id;
+        let target = path.clone().in_composition(vec![made, second.source.children[0].id]);
         let primitive = Primitive::Box { origin: DVec3::new(500.0, 0.0, 300.0), size: DVec3::new(100.0, 400.0, 100.0) };
         h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All }).unwrap();
         assert!(near(source(&h), [0.0, 0.0, 0.0], [600.0, 400.0, 400.0]), "grouped {grouped}: {:?}", source(&h));
@@ -1100,7 +1101,7 @@ fn source_entered(h: &History, o: Id, part: Id, occurrence: Id) -> (DVec3, DVec3
     let module = d.resolve(&EntityPath::root(o)).unwrap();
     let x = d.module(module.component).unwrap().occurrence(occurrence).unwrap();
     let (g, out) = d.generator_of(part).unwrap();
-    let body = d.part(part).unwrap().bodies.iter().find(|b| b.def == out.def).unwrap().id;
+    let body = d.part(part).unwrap().children.iter().find(|b| b.def == out.def).unwrap().id;
     let path = EntityPath::new(vec![o], occurrence).in_composition(vec![body]);
     let (through, _, placed) = d.source_through(&path).expect("its source reached");
     assert_eq!(through, g.id);
@@ -1122,7 +1123,7 @@ fn a_panel_given_other_axes_keeps_them_when_its_paneling_changes() {
     h.apply(Operation::ChangeAxes { component: back, axes: quarter() }).unwrap();
     at(&panels(&h, o), [18.0, 382.0, 18.0], [582.0, 400.0, 282.0]);
     let [(occurrence, turned)] = placed(&h, o, back)[..] else { panic!("one back") };
-    let held = |h: &History| h.document().part(back).unwrap().bodies[0].placement;
+    let held = |h: &History| h.document().part(back).unwrap().children[0].placement;
     let kept = held(&h);
     assert!(!kept.abs_diff_eq(DAffine3::IDENTITY, 1e-9), "its generated body held turned");
     assert!(near(source_through(&h, o, back, occurrence), [0.0, 0.0, 0.0], [600.0, 400.0, 300.0]));
@@ -1415,7 +1416,7 @@ fn a_tapered_source_changed_through_a_panel_keeps_its_panels() {
     let o = carcass(&mut h);
     let target = EntityPath::root(o);
     let (part, p, _) = h.document().resolve_part(&target).unwrap();
-    let bodies = vec![p.bodies[0].id];
+    let bodies = vec![p.children[0].id];
     // The top fixed, then the four sides.
     let picks = [[300.0, 200.0, 300.0], [0.0, 200.0, 150.0], [600.0, 200.0, 150.0], [300.0, 0.0, 150.0], [300.0, 400.0, 150.0]];
     let picks = picks.map(DVec3::from_array).to_vec();

@@ -45,12 +45,12 @@ impl Part {
     }
 
     /// The negative bodies: the machinings.
-    pub(super) fn machinings(&self) -> Vec<&Body> {
+    pub(super) fn machinings(&self) -> Vec<&BodyOccurrence> {
         self.negatives().collect()
     }
 
-    pub(super) fn machining(&self, id: Id) -> Option<&Body> {
-        self.body(id).filter(|b| b.sign == Sign::Negative)
+    pub(super) fn machining(&self, id: Id) -> Option<&BodyOccurrence> {
+        self.child(id).filter(|b| b.sign == Sign::Negative)
     }
 }
 

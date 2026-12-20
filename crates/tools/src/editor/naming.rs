@@ -86,7 +86,7 @@ fn named(doc: &Document, target: NameTarget) -> Option<(String, Nature)> {
 pub(super) fn made_to_name(before: &Document, after: &Document, op: &Operation, outcome: &Outcome) -> Vec<NameTarget> {
     let component_of =
         |doc: &Document, context: Id, occurrence: Id| doc.module(context).ok().and_then(|a| a.occurrence(occurrence)).map(|o| o.component);
-    let def_of = |doc: &Document, part: Id, body: Id| doc.part(part).ok().and_then(|p| p.any_body(body)).map(|b| b.def);
+    let def_of = |doc: &Document, part: Id, body: Id| doc.part(part).ok().and_then(|p| p.descendant(body)).map(|b| b.def);
     match op {
         // « Grouper » under « Pièces »: in the parts' parent module.
         Operation::At { parent, op, .. } if matches!(**op, Operation::Group { .. }) => {

@@ -7,7 +7,7 @@ use glam::DAffine3;
 use skraft_i18n::t;
 
 use crate::clipboard::BodyFragment;
-use crate::document::{Body, BodyDef, ComponentKind, Document, EntityPath, Guide, Id, Module, Occurrence, Part, Sign};
+use crate::document::{BodyDef, BodyOccurrence, ComponentKind, Document, EntityPath, Guide, Id, Module, Occurrence, Part, Sign};
 use crate::{Error, FastMap, Refusal, Result};
 
 use super::{Outcome, Scope, Solver, Warning, is_rigid};
@@ -72,7 +72,7 @@ impl Document {
         };
         let part = Part {
             defs,
-            bodies,
+            children: bodies,
             shape: None,
             failed: Default::default(),
             face_names: Vec::new(),
@@ -114,15 +114,15 @@ impl Document {
         let (part, p, _) = self.resolve_part(target)?;
         // Into the part copied from, its definitions as they are: the bodies pasted are
         // copies of theirs; elsewhere, copies of the definitions.
-        let here = |b: &Body| {
+        let here = |b: &BodyOccurrence| {
             let from = fragment.defs.iter().find(|d| d.id == b.def);
             p.def(b.def).is_some_and(|d| from.is_some_and(|f| Arc::ptr_eq(&f.solid, &d.solid) && f.profile == d.profile))
         };
-        let (same, other): (Vec<&Body>, Vec<&Body>) = fragment.bodies.iter().partition(|b| here(b));
-        let other: Vec<Body> = other.into_iter().cloned().collect();
-        let mut copies: Vec<Body> = Vec::with_capacity(fragment.bodies.len());
+        let (same, other): (Vec<&BodyOccurrence>, Vec<&BodyOccurrence>) = fragment.bodies.iter().partition(|b| here(b));
+        let other: Vec<BodyOccurrence> = other.into_iter().cloned().collect();
+        let mut copies: Vec<BodyOccurrence> = Vec::with_capacity(fragment.bodies.len());
         for b in same {
-            copies.push(Body { id: self.fresh_id(), placement: *transform * b.placement, ..b.clone() });
+            copies.push(BodyOccurrence { id: self.fresh_id(), placement: *transform * b.placement, ..b.clone() });
         }
         let (defs, rest) = self.copies_of_bodies(&fragment.defs, &other, transform);
         copies.extend(rest);
@@ -130,7 +130,7 @@ impl Document {
         if !copies.is_empty() {
             let p = self.part_mut(part)?;
             p.defs.extend(defs);
-            p.bodies.extend(copies);
+            p.children.extend(copies);
             self.recompute(part, Some(&created), solver)?;
         }
         let guides: Vec<Guide> = fragment.guides.iter().map(|g| g.moved(self.fresh_id(), transform)).collect();
@@ -142,7 +142,12 @@ impl Document {
     /// Copies of `bodies` moved by `t`, and of the definitions `defs` they use through compositions,
     /// all with fresh ids — bodies sharing a definition still share its copy: what another part
     /// receives.
-    pub(super) fn copies_of_bodies(&mut self, defs: &[BodyDef], bodies: &[Body], t: &DAffine3) -> (Vec<BodyDef>, Vec<Body>) {
+    pub(super) fn copies_of_bodies(
+        &mut self,
+        defs: &[BodyDef],
+        bodies: &[BodyOccurrence],
+        t: &DAffine3,
+    ) -> (Vec<BodyDef>, Vec<BodyOccurrence>) {
         let used = crate::document::used_defs(defs, bodies);
         let kept: Vec<&BodyDef> = defs.iter().filter(|d| used.contains(&d.id)).collect();
         let renamed: FastMap<Id, Id> = kept.iter().map(|d| (d.id, self.fresh_id())).collect();
@@ -160,7 +165,7 @@ impl Document {
         let mut out = Vec::with_capacity(bodies.len());
         for b in bodies {
             let Some(&def) = renamed.get(&b.def) else { continue };
-            out.push(Body { id: self.fresh_id(), def, placement: *t * b.placement, ..b.clone() });
+            out.push(BodyOccurrence { id: self.fresh_id(), def, placement: *t * b.placement, ..b.clone() });
         }
         (out_defs, out)
     }

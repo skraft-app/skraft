@@ -85,12 +85,12 @@ impl BodyDef {
     }
 
     /// A composition of `children`, `solid` their result, `failed` those whose boolean failed.
-    pub fn composition(id: Id, solid: Arc<Solid>, children: Vec<Body>, failed: BTreeSet<Id>) -> Self {
+    pub fn composition(id: Id, solid: Arc<Solid>, children: Vec<BodyOccurrence>, failed: BTreeSet<Id>) -> Self {
         BodyDef { composition: Some(BodyComposition::plain(children, failed)), ..BodyDef::new(id, solid) }
     }
 
     /// The bodies of a composition, none for a leaf.
-    pub fn children(&self) -> &[Body] {
+    pub fn children(&self) -> &[BodyOccurrence] {
         self.composition.as_ref().map_or(&[], |g| &g.children)
     }
 
@@ -196,7 +196,7 @@ pub(crate) fn numbered_name(base: &str, first: u32, taken: impl Fn(&str) -> bool
 /// only. Body ids are unique in the whole part, compositions included.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct BodyComposition {
-    pub children: Vec<Body>,
+    pub children: Vec<BodyOccurrence>,
     /// The children whose boolean failed when the composition was computed (skipped).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub failed: BTreeSet<Id>,
@@ -273,7 +273,7 @@ pub(super) fn is_zero_u64(v: &u64) -> bool {
 
 impl BodyComposition {
     /// A plain composition of `children`, `failed` those whose boolean failed.
-    pub fn plain(children: Vec<Body>, failed: BTreeSet<Id>) -> BodyComposition {
+    pub fn plain(children: Vec<BodyOccurrence>, failed: BTreeSet<Id>) -> BodyComposition {
         BodyComposition { children, failed, op: None, refused: None, faces: Vec::new(), faces_of: 0, raw: RawCell::default() }
     }
 
@@ -291,7 +291,7 @@ impl BodyComposition {
 /// A solid of a part: an occurrence of the definition `def`, placed by `placement` in the part's
 /// axes, adding material or taking it away (`sign`; a negative body is a machining, docs/model/data-model.md).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Body {
+pub struct BodyOccurrence {
     pub id: Id,
     /// Its own name, as an occurrence's (« Haut <Trou charnière#1> », docs/model/bodies.md#body-names):
     /// empty for none; kept by its copies.
@@ -305,9 +305,9 @@ pub struct Body {
     pub props: Props,
 }
 
-impl Body {
+impl BodyOccurrence {
     pub fn new(id: Id, def: Id, sign: Sign, placement: DAffine3) -> Self {
-        Body { id, name: String::new(), def, sign, placement, props: Props::default() }
+        BodyOccurrence { id, name: String::new(), def, sign, placement, props: Props::default() }
     }
 }
 

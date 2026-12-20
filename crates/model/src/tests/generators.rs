@@ -74,7 +74,7 @@ fn into_source(h: &History, occurrence: Id) -> EntityPath {
         .unwrap();
     // Its generated body, under the nodes over it.
     let p = d.part(out.part).unwrap();
-    fn to(p: &Part, bodies: &[Body], def: Id, path: &mut Vec<Id>) -> bool {
+    fn to(p: &Part, bodies: &[BodyOccurrence], def: Id, path: &mut Vec<Id>) -> bool {
         bodies.iter().any(|b| {
             path.push(b.id);
             let found = b.def == def || to(p, p.def_of(b).children(), def, path);
@@ -85,7 +85,7 @@ fn into_source(h: &History, occurrence: Id) -> EntityPath {
         })
     }
     let mut chain = Vec::new();
-    assert!(to(p, &p.bodies, out.def, &mut chain));
+    assert!(to(p, &p.children, out.def, &mut chain));
     EntityPath::new(vec![occurrence], made).in_composition(chain)
 }
 
@@ -274,7 +274,7 @@ fn a_generated_body_is_not_edited_but_what_is_added_to_its_part_stays() {
     let piece = g.outputs[0].clone();
     let occurrence = h.document().module(module).unwrap().occurrences()[0].id;
     let target = EntityPath::new(vec![o], occurrence);
-    let body = h.document().part(piece.part).unwrap().bodies[0].id;
+    let body = h.document().part(piece.part).unwrap().children[0].id;
     let moved = DAffine3::from_translation(DVec3::Z * 10.0);
     refused(
         h.apply(Operation::TransformBodies { target: target.clone(), bodies: vec![body], transform: moved, scope: Scope::All }),
@@ -708,7 +708,7 @@ fn a_slab_given_other_axes_keeps_them_when_its_slicing_changes() {
         let at = d.resolve(&EntityPath::root(o)).unwrap().transform;
         let x = d.module(module).unwrap().occurrences().iter().find(|x| x.component == slab).unwrap().clone();
         let (g, out) = d.generator_of(slab).unwrap();
-        let body = d.part(slab).unwrap().bodies.iter().find(|b| b.def == out.def).unwrap().id;
+        let body = d.part(slab).unwrap().children.iter().find(|b| b.def == out.def).unwrap().id;
         let (_, _, placed) = d.source_through(&EntityPath::new(vec![o], x.id).in_composition(vec![body])).unwrap();
         g.source
             .shape()
@@ -777,7 +777,7 @@ fn a_round_on_a_part_made_follows_its_source() {
     let (module, g) = sliced(&h, o);
     let first = g.outputs[0].clone();
     let slab = h.document().module(module).unwrap().occurrences().iter().find(|x| x.component == first.part).unwrap().id;
-    let body = h.document().part(first.part).unwrap().bodies[0].id;
+    let body = h.document().part(first.part).unwrap().children[0].id;
     // The top front edge of the first slab (along X at y = 0, z = 20), rounded 3.
     let target = EntityPath::new(vec![o], slab);
     let op = Operation::Blend {
@@ -791,7 +791,7 @@ fn a_round_on_a_part_made_follows_its_source() {
     h.apply(op).unwrap();
     let rounded = |h: &History| {
         let p = h.document().part(first.part).unwrap();
-        let node = p.bodies[0].id;
+        let node = p.children[0].id;
         (p.refusal_of(node).cloned(), p.shape().volume().unwrap())
     };
     let (refused, v) = rounded(&h);

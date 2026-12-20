@@ -587,7 +587,7 @@ impl Document {
             }
         }
         // A linked body is a machining (docs/model/bodies.md#links).
-        for b in p.all_bodies() {
+        for b in p.descendants() {
             let linked_off = |d: &crate::BodyDef| d.source == crate::BodySource::Linked && b.sign != crate::Sign::Negative;
             if b.id.0 >= self.next_id || !here.insert(b.id) || p.def(b.def).is_none_or(linked_off) {
                 return Err(Error::File(FileError::BadBodyId(b.id)));
@@ -604,7 +604,7 @@ impl Document {
                 return Err(Error::File(FileError::BadBodyId(d.id)));
             }
         }
-        if p.failed.iter().any(|id| p.body(*id).is_none()) {
+        if p.failed.iter().any(|id| p.child(*id).is_none()) {
             return Err(Error::File(FileError::ShapeOutOfStep(id)));
         }
         for m in p.materials_held() {
@@ -659,7 +659,7 @@ impl Document {
                 Err(_) => self.generator(o.part).is_some_and(|x| x.source.def(o.def).is_some_and(generated)),
             };
             let source = &g.source;
-            let sound = !source.bodies.is_empty() && source.all_bodies().all(|b| source.def(b.def).is_some());
+            let sound = !source.children.is_empty() && source.descendants().all(|b| source.def(b.def).is_some());
             if g.id.0 >= self.next_id
                 || self.components.contains_key(&g.id)
                 || !here.insert(g.id)

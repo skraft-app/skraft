@@ -168,7 +168,7 @@ impl Document {
     /// covering?
     fn untouched(&self, o: &GeneratorOutput) -> bool {
         self.part(o.part).is_ok_and(|p| {
-            p.is_plain() && p.bodies[0].def == o.def && p.coverings.is_empty() && p.def(o.def).is_some_and(|d| !d.is_composition())
+            p.is_plain() && p.children[0].def == o.def && p.coverings.is_empty() && p.def(o.def).is_some_and(|d| !d.is_composition())
         })
     }
 
@@ -343,14 +343,14 @@ impl Document {
     /// there as before. Its generated body stays where the part holds it, its new solid in the new
     /// frame; the part's shape is computed again after.
     fn turn_made(&mut self, o: &GeneratorOutput, from: &DAffine3, to: &DAffine3) -> Result<()> {
-        let Some(i) = self.part(o.part)?.bodies.iter().position(|b| b.def == o.def) else { return Ok(()) };
-        let kept = self.part(o.part)?.bodies[i].placement;
+        let Some(i) = self.part(o.part)?.children.iter().position(|b| b.def == o.def) else { return Ok(()) };
+        let kept = self.part(o.part)?.children[i].placement;
         let turn = from.matrix3.inverse() * (*to * kept.inverse()).matrix3;
         if turn.abs_diff_eq(glam::DMat3::IDENTITY, 1e-9) || turn.determinant() <= 0.0 {
             return Ok(());
         }
         self.turn_content(o.part, &DAffine3::from_mat3(turn))?;
-        self.part_mut(o.part)?.bodies[i].placement = kept;
+        self.part_mut(o.part)?.children[i].placement = kept;
         Ok(())
     }
 

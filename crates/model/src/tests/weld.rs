@@ -19,7 +19,7 @@ pub(super) fn add_body(h: &mut History, board: Id, primitive: Primitive, sign: S
 /// The bounds, in the part's axes, of its body `id`.
 fn body_bounds(h: &History, board: Id, id: Id) -> (DVec3, DVec3) {
     let (_, p, _) = h.document().resolve_part(&EntityPath::root(board)).unwrap();
-    let b = p.body(id).unwrap();
+    let b = p.child(id).unwrap();
     let (lo, hi) = p.solid_of(b).vertex_bounds().unwrap();
     let (a, c) = (b.placement.transform_point3(lo), b.placement.transform_point3(hi));
     (a.min(c), a.max(c))
@@ -48,7 +48,7 @@ fn a_hole_a_hair_short_of_a_face_goes_through() {
     assert_eq!(faces_of(&h, board), 7);
     // One undo step.
     h.undo();
-    assert_eq!(h.document().resolve_part(&EntityPath::root(board)).unwrap().1.bodies.len(), 1);
+    assert_eq!(h.document().resolve_part(&EntityPath::root(board)).unwrap().1.children.len(), 1);
 }
 
 #[test]
@@ -73,7 +73,7 @@ fn a_side_goes_onto_a_side_and_the_references_stay() {
     assert!((hi.y - 300.0).abs() < 1e-12 && (lo.y - 280.0).abs() < 1e-12, "{lo} {hi}");
     // The board, left alone, did not move.
     let (_, p, _) = h.document().resolve_part(&EntityPath::root(board)).unwrap();
-    let blank = p.bodies[0].id;
+    let blank = p.children[0].id;
     assert_eq!(body_bounds(&h, board, blank), (DVec3::ZERO, DVec3::new(600.0, 300.0, 18.0)));
 }
 
@@ -113,7 +113,7 @@ fn welding_never_drifts() {
             planes.push((*id, k, b[k]));
         }
     }
-    planes.extend([(p.bodies[0].id, 2, 0.0), (p.bodies[0].id, 2, 18.0)]);
+    planes.extend([(p.children[0].id, 2, 0.0), (p.children[0].id, 2, 18.0)]);
     for (i, (ia, ka, a)) in planes.iter().enumerate() {
         for (ib, kb, b) in &planes[i + 1..] {
             if ia != ib && ka == kb {

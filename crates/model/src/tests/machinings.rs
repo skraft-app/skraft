@@ -95,7 +95,7 @@ fn a_machining_swallowing_the_part_leaves_it_empty() {
     let def = doc.fresh_id();
     let p = doc.part_mut(part).unwrap();
     p.defs.push(BodyDef::new(def, tool));
-    p.bodies.push(Body::new(huge, def, Sign::Negative, DAffine3::IDENTITY));
+    p.children.push(BodyOccurrence::new(huge, def, Sign::Negative, DAffine3::IDENTITY));
     let mut h = History::new(doc);
 
     // Moving the hole computes the part from the blank: the huge tool leaves nothing, no

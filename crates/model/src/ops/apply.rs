@@ -5,8 +5,8 @@ use skraft_i18n::t;
 use skraft_kernel::Stretch;
 
 use crate::document::{
-    Body, BodyDef, ComponentKind, Document, EntityPath, Family, FinishSpec, Guide, Id, Material, MaterialKind, Occurrence, Part, Sign,
-    TypeSpec, is_identity,
+    BodyDef, BodyOccurrence, ComponentKind, Document, EntityPath, Family, FinishSpec, Guide, Id, Material, MaterialKind, Occurrence, Part,
+    Sign, TypeSpec, is_identity,
 };
 use crate::props::Props;
 use crate::{Error, Refusal, Result};
@@ -392,7 +392,7 @@ impl Document {
                 // The shapes drawn keep their profile, on the plane they were drawn on: the
                 // primitive's own XY (docs/tools/prism.md, step 3).
                 let def = BodyDef { profile: crate::BodyProfile::drawn(primitive), ..BodyDef::new(self.fresh_id(), solid) };
-                let body = Body::new(self.fresh_id(), def.id, Sign::Positive, DAffine3::IDENTITY);
+                let body = BodyOccurrence::new(self.fresh_id(), def.id, Sign::Positive, DAffine3::IDENTITY);
                 let mut part = Part::of_body(def, body);
                 if let Some(slot) = layer.and_then(|l| part.slot_mut(l)) {
                     *slot = *material;
@@ -523,8 +523,8 @@ impl Document {
                 d.set_name((!name.is_empty()).then(|| name.to_owned()));
                 Ok(Outcome::default())
             }
-            Operation::RenameBody { part, body, name } => {
-                let b = self.part_mut(*part)?.any_body_mut(*body).ok_or(Error::NotFound(*body))?;
+            Operation::RenameBodyOccurrence { part, occurrence: body, name } => {
+                let b = self.part_mut(*part)?.descendant_mut(*body).ok_or(Error::NotFound(*body))?;
                 b.name = name.trim().to_owned();
                 Ok(Outcome::default())
             }
@@ -674,7 +674,7 @@ impl Document {
                 // Drawn, it keeps its profile, on the plane it was drawn on (docs/tools/prism.md).
                 let def = BodyDef { profile: crate::BodyProfile::drawn(primitive), ..BodyDef::new(self.fresh_id(), solid) };
                 let p = self.part_mut(part)?;
-                p.bodies.push(Body::new(id, def.id, *sign, placement));
+                p.children.push(BodyOccurrence::new(id, def.id, *sign, placement));
                 p.defs.push(def);
                 self.recompute(part, Some(&[id]), solver)?;
                 Ok(Outcome { bodies: vec![id], ..Outcome::default() })
@@ -696,13 +696,13 @@ impl Document {
                 // A generated body is its part's very matter: its generator makes it (« Détacher »
                 // first, docs/decisions/0078-generators-parts-made-from-a-source.md).
                 let p = self.part(*part)?;
-                if bodies.iter().any(|id| p.any_body(*id).is_some_and(|b| p.def_of(b).source == crate::BodySource::Generated)) {
+                if bodies.iter().any(|id| p.descendant(*id).is_some_and(|b| p.def_of(b).source == crate::BodySource::Generated)) {
                     return Err(Error::Invalid(Refusal::GeneratedBody));
                 }
                 self.component_mut(*part)?.guides.retain(|g| !guides.contains(&g.id));
                 if !bodies.is_empty() {
                     let p = self.part_mut(*part)?;
-                    p.bodies.retain(|b| !bodies.contains(&b.id));
+                    p.children.retain(|b| !bodies.contains(&b.id));
                     p.drop_unused_defs();
                     self.recompute(*part, None, solver)?;
                 }
@@ -731,7 +731,7 @@ impl Document {
             }
             Operation::DissolveNode { target, body, scope } => {
                 self.check_dissolve_node(target, *body)?;
-                let def = self.resolve_container(target)?.1.body(*body).ok_or(Error::NotFound(*body))?.def;
+                let def = self.resolve_container(target)?.1.child(*body).ok_or(Error::NotFound(*body))?.def;
                 let whole = EntityPath { composition: Vec::new(), ..target.clone() };
                 if *scope == Scope::This {
                     self.separate(&whole)?;
@@ -752,10 +752,10 @@ impl Document {
                 Ok(Outcome { bodies: flat, ..Outcome::default() })
             }
             Operation::FlattenPart { target, scope } => {
-                let ids: Vec<Id> = self.resolve_part(target)?.1.bodies.iter().map(|b| b.id).collect();
+                let ids: Vec<Id> = self.resolve_part(target)?.1.children.iter().map(|b| b.id).collect();
                 let (part, _, _) = self.bodies_of(target, &ids, *scope)?;
                 let p = self.part(part)?;
-                if p.bodies.iter().any(|b| !p.is_sound(b)) || p.shape().is_empty() {
+                if p.children.iter().any(|b| !p.is_sound(b)) || p.shape().is_empty() {
                     return Err(Error::Invalid(Refusal::FlattenFailed));
                 }
                 if !p.has_tree() {
@@ -766,7 +766,7 @@ impl Document {
                 let (def, id) = (self.fresh_id(), self.fresh_id());
                 let p = self.part_mut(part)?;
                 p.defs = vec![BodyDef::new(def, shape)];
-                p.bodies = vec![Body::new(id, def, Sign::Positive, DAffine3::IDENTITY)];
+                p.children = vec![BodyOccurrence::new(id, def, Sign::Positive, DAffine3::IDENTITY)];
                 p.shape = None;
                 p.failed.clear();
                 Ok(Outcome { bodies: vec![id], ..Outcome::default() })
@@ -776,7 +776,7 @@ impl Document {
                 let mut relocated = Vec::new();
                 for id in bodies {
                     let p = self.part(part)?;
-                    let Some(b) = p.body(id) else { continue };
+                    let Some(b) = p.child(id) else { continue };
                     if p.copies_of(b.def) < 2 {
                         continue;
                     }
@@ -785,7 +785,7 @@ impl Document {
                     let (copy, renamed) = self.renamed_children_map(BodyDef { id: fresh, ..def });
                     relocated.extend(renamed.into_iter().map(|(old, new)| (vec![id, old], vec![id, new])));
                     let p = self.part_mut(part)?;
-                    if let Some(b) = p.bodies.iter_mut().find(|b| b.id == id) {
+                    if let Some(b) = p.children.iter_mut().find(|b| b.id == id) {
                         b.def = copy.id;
                     }
                     p.defs.push(copy);
@@ -796,12 +796,12 @@ impl Document {
                 let (part, _, bodies) = self.bodies_of(target, bodies, *scope)?;
                 let bodies = self.editable(part, &bodies, false)?;
                 let p = self.part(part)?;
-                let flipped: Vec<Id> = p.bodies.iter().filter(|b| bodies.contains(&b.id) && b.sign != *sign).map(|b| b.id).collect();
+                let flipped: Vec<Id> = p.children.iter().filter(|b| bodies.contains(&b.id) && b.sign != *sign).map(|b| b.id).collect();
                 // The last positive ones too: the part is then empty (docs/model/bodies.md#empty-parts).
                 if flipped.is_empty() {
                     return Ok(Outcome::default());
                 }
-                for b in &mut self.part_mut(part)?.bodies {
+                for b in &mut self.part_mut(part)?.children {
                     if flipped.contains(&b.id) {
                         b.sign = *sign;
                     }
@@ -817,7 +817,7 @@ impl Document {
                 let bodies = self.editable(part, &bodies, false)?;
                 self.move_guides(part, &guides, transform)?;
                 if !bodies.is_empty() {
-                    for b in &mut self.part_mut(part)?.bodies {
+                    for b in &mut self.part_mut(part)?.children {
                         if bodies.contains(&b.id) {
                             b.placement = *transform * b.placement;
                         }
@@ -863,7 +863,7 @@ impl Document {
                 let mut created = self.copy_bodies(part, &bodies, placements)?;
                 let shifted = !is_identity(moved);
                 if shifted {
-                    for b in &mut self.part_mut(part)?.bodies {
+                    for b in &mut self.part_mut(part)?.children {
                         if bodies.contains(&b.id) {
                             b.placement = *moved * b.placement;
                         }
@@ -916,7 +916,7 @@ impl Document {
             }
             Operation::SetProfile { target, body, profile, scope } => {
                 let (_, p, _) = self.resolve_part(target)?;
-                let b = p.body(*body).ok_or(Error::NotFound(*body))?;
+                let b = p.child(*body).ok_or(Error::NotFound(*body))?;
                 if p.profile_of(b).is_none() || !profile.is_valid() {
                     return Err(Error::Invalid(Refusal::BadProfile));
                 }

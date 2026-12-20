@@ -14,7 +14,8 @@ use skraft_kernel::paneling::{Joint, PanelTask};
 use skraft_kernel::{Bound, SlabNames, Solid, Stretch};
 
 use crate::document::{
-    Body, BodyDef, BodySource, Component, ComponentKind, Document, EntityPath, Id, Module, Occurrence, Part, Sign, identity, numbered_name,
+    BodyDef, BodyOccurrence, BodySource, Component, ComponentKind, Document, EntityPath, Id, Module, Occurrence, Part, Sign, identity,
+    numbered_name,
 };
 use crate::ops::{Outcome, Scope, Solver, is_rigid};
 use crate::twins::Twins;
@@ -370,7 +371,7 @@ impl Document {
             Ok(p) => Some(p),
             Err(_) => self.generator(o.part).map(|g| &*g.source),
         };
-        let held = content.and_then(|p| held_at(p, &p.bodies, o.def, DAffine3::IDENTITY)).unwrap_or(DAffine3::IDENTITY);
+        let held = content.and_then(|p| held_at(p, &p.children, o.def, DAffine3::IDENTITY)).unwrap_or(DAffine3::IDENTITY);
         o.frame * held.inverse()
     }
 
@@ -515,7 +516,7 @@ fn stands_for(o: &Occurrence, key: &OutputKey, first: bool) -> bool {
 /// its nature (generated) or the names it keeps, not whether they fit its solid.
 pub fn slab_names(p: &Part, later: bool) -> SlabNames {
     if p.is_plain() {
-        let (b, d) = (&p.bodies[0], p.def_of(&p.bodies[0]));
+        let (b, d) = (&p.children[0], p.def_of(&p.children[0]));
         // A generated body's names are its generator's, given with its solid: not yet while an
         // operation records the job that remakes it, so read on its nature.
         if !d.is_composition() && !d.is_generated() && d.kept_faces.is_empty() {
@@ -572,7 +573,7 @@ pub fn frame_across(origin: DVec3, normal: DVec3) -> DAffine3 {
 
 /// Where the body of definition `def` lies in the part `p` among `bodies` (placed by `placed`), in
 /// a composition too: the first found.
-fn held_at(p: &Part, bodies: &[crate::document::Body], def: Id, placed: DAffine3) -> Option<DAffine3> {
+fn held_at(p: &Part, bodies: &[crate::document::BodyOccurrence], def: Id, placed: DAffine3) -> Option<DAffine3> {
     bodies.iter().find_map(|b| match b.def == def {
         true => Some(placed * b.placement),
         false => p.def(b.def).filter(|d| d.is_composition()).and_then(|d| held_at(p, d.children(), def, placed * b.placement)),

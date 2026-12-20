@@ -862,7 +862,7 @@ impl Editor {
             // it (a composition, a generator's source, docs/decisions/0078).
             Some((_, p, _)) => {
                 let open = self.open_part_path().and_then(|o| doc.resolve_container(&o).ok()).map(|(_, c, _)| c);
-                let held = |id: &skraft_model::Id| open.as_ref().map_or(p.body(*id).is_some(), |c| c.body(*id).is_some());
+                let held = |id: &skraft_model::Id| open.as_ref().map_or(p.child(*id).is_some(), |c| c.child(*id).is_some());
                 self.selection.retain(|id| held(id) || guide(id));
             }
             None => {

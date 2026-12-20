@@ -11,7 +11,7 @@ use skraft_kernel::names::FaceMap;
 
 use crate::Error;
 
-use super::{Body, BodyDef, Family, Id, Seen, Sign, is_identity, name_base, numbered_name};
+use super::{BodyDef, BodyOccurrence, Family, Id, Seen, Sign, is_identity, name_base, numbered_name};
 
 /// A part: the union of its positive bodies minus the union of its negative ones, every body
 /// placed in the part's own axes (docs/model/data-model.md, docs/model/data-model.md, docs/model/bodies.md). A body is an
@@ -21,7 +21,9 @@ use super::{Body, BodyDef, Family, Id, Seen, Sign, is_identity, name_base, numbe
 pub struct Part {
     /// The shapes of the bodies, each used by one body at least.
     pub defs: Vec<BodyDef>,
-    pub bodies: Vec<Body>,
+    /// What it holds: occurrences of its bodies, placed in its axes.
+    #[serde(rename = "bodies")]
+    pub children: Vec<BodyOccurrence>,
     /// The part as last computed from its bodies; absent when it is its single positive body,
     /// unplaced (no kernel). A cache saved with the file: the bodies are the source.
     #[serde(default, skip_serializing_if = "Option::is_none", with = "crate::io::file::solid_opt")]
@@ -59,14 +61,14 @@ impl Part {
     /// A part of the single positive body `solid`, unplaced: its definition `def`, its body
     /// `id`.
     pub fn new(def: Id, id: Id, solid: Arc<Solid>) -> Self {
-        Part::of_body(BodyDef::new(def, solid), Body::new(id, def, Sign::Positive, DAffine3::IDENTITY))
+        Part::of_body(BodyDef::new(def, solid), BodyOccurrence::new(id, def, Sign::Positive, DAffine3::IDENTITY))
     }
 
     /// A part of the single positive body `body`, of `def`; computed when it is placed.
-    pub(crate) fn of_body(def: BodyDef, body: Body) -> Self {
+    pub(crate) fn of_body(def: BodyDef, body: BodyOccurrence) -> Self {
         Part {
             defs: vec![def],
-            bodies: vec![body],
+            children: vec![body],
             shape: None,
             failed: BTreeSet::new(),
             face_names: Vec::new(),
@@ -125,7 +127,7 @@ impl Part {
         match &self.shape {
             Some(s) => s,
             // The single positive body is the shape (`is_plain`).
-            None => self.solid_of(&self.bodies[0]),
+            None => self.solid_of(&self.children[0]),
         }
     }
 
@@ -134,35 +136,35 @@ impl Part {
     }
 
     /// The definition of `b`, a body of this part (a part read or changed keeps every body's).
-    pub fn def_of(&self, b: &Body) -> &BodyDef {
+    pub fn def_of(&self, b: &BodyOccurrence) -> &BodyDef {
         self.def(b.def).expect("a body's definition is in its part")
     }
 
     /// The solid of `b`, in its own axes.
-    pub fn solid_of(&self, b: &Body) -> &Arc<Solid> {
+    pub fn solid_of(&self, b: &BodyOccurrence) -> &Arc<Solid> {
         &self.def_of(b).solid
     }
 
     /// The profile `b`'s solid is built from, if any.
-    pub fn profile_of(&self, b: &Body) -> Option<&crate::BodyProfile> {
+    pub fn profile_of(&self, b: &BodyOccurrence) -> Option<&crate::BodyProfile> {
         self.def_of(b).profile.as_ref()
     }
 
     /// How many bodies use the definition `def`, those of compositions included (a composition's children
     /// counted once, however many copies of the composition there are).
     pub fn copies_of(&self, def: Id) -> usize {
-        self.all_bodies().filter(|b| b.def == def).count()
+        self.descendants().filter(|b| b.def == def).count()
     }
 
     /// Every body of the part: its own, then those of the compositions they lead to, at any depth
     /// (each composition's once, however many copies of it there are).
-    pub fn all_bodies(&self) -> impl Iterator<Item = &Body> {
-        let used = used_defs(&self.defs, &self.bodies);
-        self.bodies.iter().chain(self.defs.iter().filter(move |d| used.contains(&d.id)).flat_map(|d| d.children()))
+    pub fn descendants(&self) -> impl Iterator<Item = &BodyOccurrence> {
+        let used = used_defs(&self.defs, &self.children);
+        self.children.iter().chain(self.defs.iter().filter(move |d| used.contains(&d.id)).flat_map(|d| d.children()))
     }
 
     /// The bodies of the composition `def` uses (none for a leaf or an unknown definition).
-    pub fn children_of(&self, def: Id) -> &[Body] {
+    pub fn children_of(&self, def: Id) -> &[BodyOccurrence] {
         self.def(def).map_or(&[], |d| d.children())
     }
 
@@ -172,7 +174,7 @@ impl Part {
     pub fn composition_chain(&self, composition: &[Id]) -> crate::Result<(Vec<Id>, DAffine3)> {
         let mut chain = Vec::with_capacity(composition.len());
         let mut placed = DAffine3::IDENTITY;
-        let mut bodies: &[Body] = &self.bodies;
+        let mut bodies: &[BodyOccurrence] = &self.children;
         for id in composition {
             let b = bodies.iter().find(|b| b.id == *id).ok_or(Error::NotFound(*id))?;
             let d = self.def(b.def).filter(|d| d.is_composition()).ok_or(Error::NotFound(*id))?;
@@ -196,7 +198,7 @@ impl Part {
         let g = def.composition.clone().unwrap_or_default();
         let mut p = Part {
             defs: self.defs.clone(),
-            bodies: g.children,
+            children: g.children,
             shape: None,
             failed: g.failed,
             face_names: g.faces.clone(),
@@ -219,13 +221,13 @@ impl Part {
     /// while it is that shape's.
     pub fn face_names(&self) -> Option<FaceMap> {
         match self.is_one_body() {
-            true => self.body_names(&self.bodies[0]),
+            true => self.body_names(&self.children[0]),
             false => self.computed_names(),
         }
     }
 
     /// The names of the faces of `b`, one of its bodies, seen from the part: under its id.
-    pub(crate) fn body_names(&self, b: &Body) -> Option<FaceMap> {
+    pub(crate) fn body_names(&self, b: &BodyOccurrence) -> Option<FaceMap> {
         let def = self.def_of(b);
         match (def.face_map(), &def.composition) {
             (Some(m), _) => Some(m.iter().map(|tags| tags.iter().map(|t| skraft_kernel::names::under(&[b.id.0], t)).collect()).collect()),
@@ -260,13 +262,13 @@ impl Part {
 
     /// Drops the definitions no body uses, through compositions.
     pub(crate) fn drop_unused_defs(&mut self) {
-        let used = used_defs(&self.defs, &self.bodies);
+        let used = used_defs(&self.defs, &self.children);
         self.defs.retain(|d| used.contains(&d.id));
     }
 
     /// Is the part its single positive body, unplaced: its own shape, with no kernel?
     pub fn is_plain(&self) -> bool {
-        matches!(&self.bodies[..], [b] if b.sign == Sign::Positive && is_identity(&b.placement))
+        matches!(&self.children[..], [b] if b.sign == Sign::Positive && is_identity(&b.placement))
     }
 
     /// Is the part its single positive body, placed or not: its shape that body's, its faces
@@ -313,40 +315,40 @@ impl Part {
     }
 
     pub fn is_one_body(&self) -> bool {
-        matches!(&self.bodies[..], [b] if b.sign == Sign::Positive)
+        matches!(&self.children[..], [b] if b.sign == Sign::Positive)
     }
 
-    pub fn body(&self, id: Id) -> Option<&Body> {
-        self.bodies.iter().find(|b| b.id == id)
+    pub fn child(&self, id: Id) -> Option<&BodyOccurrence> {
+        self.children.iter().find(|b| b.id == id)
     }
 
     /// The body `id`, the part's own or a composition's (ids are unique in the whole part).
-    pub fn any_body(&self, id: Id) -> Option<&Body> {
+    pub fn descendant(&self, id: Id) -> Option<&BodyOccurrence> {
         let compositions = self.defs.iter().filter_map(|d| d.composition.as_ref()).flat_map(|g| g.children.iter());
-        self.bodies.iter().chain(compositions).find(|b| b.id == id)
+        self.children.iter().chain(compositions).find(|b| b.id == id)
     }
 
     /// The body `id`, the part's own or a composition's, to change.
-    pub(crate) fn any_body_mut(&mut self, id: Id) -> Option<&mut Body> {
+    pub(crate) fn descendant_mut(&mut self, id: Id) -> Option<&mut BodyOccurrence> {
         let compositions = self.defs.iter_mut().filter_map(|d| d.composition.as_mut()).flat_map(|g| g.children.iter_mut());
-        self.bodies.iter_mut().chain(compositions).find(|b| b.id == id)
+        self.children.iter_mut().chain(compositions).find(|b| b.id == id)
     }
 
-    pub fn positives(&self) -> impl Iterator<Item = &Body> {
-        self.bodies.iter().filter(|b| b.sign == Sign::Positive)
+    pub fn positives(&self) -> impl Iterator<Item = &BodyOccurrence> {
+        self.children.iter().filter(|b| b.sign == Sign::Positive)
     }
 
-    pub fn negatives(&self) -> impl Iterator<Item = &Body> {
-        self.bodies.iter().filter(|b| b.sign == Sign::Negative)
+    pub fn negatives(&self) -> impl Iterator<Item = &BodyOccurrence> {
+        self.children.iter().filter(|b| b.sign == Sign::Negative)
     }
 
     /// Its intersections (∩ bodies), each limiting it (docs/decisions/0045-intersection-a-third-sign.md).
-    pub fn intersects(&self) -> impl Iterator<Item = &Body> {
-        self.bodies.iter().filter(|b| b.sign == Sign::Intersect)
+    pub fn intersects(&self) -> impl Iterator<Item = &BodyOccurrence> {
+        self.children.iter().filter(|b| b.sign == Sign::Intersect)
     }
 
     /// The first positive body with a profile: the one the Profile tool edits for now.
-    pub fn profiled(&self) -> Option<&Body> {
+    pub fn profiled(&self) -> Option<&BodyOccurrence> {
         self.positives().find(|b| self.profile_of(b).is_some())
     }
 
@@ -360,14 +362,14 @@ impl Part {
     /// Why the body node `id` (at any depth) left its children's result as it was, when it did
     /// (docs/decisions/0042-body-nodes-operators.md).
     pub fn refusal_of(&self, id: Id) -> Option<&skraft_kernel::names::NodeRefusal> {
-        let body = self.bodies.iter().chain(self.defs.iter().flat_map(|d| d.children())).find(|b| b.id == id)?;
+        let body = self.children.iter().chain(self.defs.iter().flat_map(|d| d.children())).find(|b| b.id == id)?;
         self.def(body.def)?.composition.as_ref()?.refused.as_ref()
     }
 
     /// Is the body `b` computed as it should be, all it holds too (nothing failed, no node
     /// refused)?
-    pub(crate) fn is_sound(&self, b: &Body) -> bool {
-        fn sound(p: &Part, b: &Body, depth: usize) -> bool {
+    pub(crate) fn is_sound(&self, b: &BodyOccurrence) -> bool {
+        fn sound(p: &Part, b: &BodyOccurrence, depth: usize) -> bool {
             !p.is_failed(b.id) && depth <= crate::MAX_DEPTH && p.def_of(b).children().iter().all(|c| sound(p, c, depth + 1))
         }
         sound(self, b, 0)
@@ -375,7 +377,7 @@ impl Part {
 
     /// Does it hold more than one plain body: several, or a composition or node?
     pub fn has_tree(&self) -> bool {
-        self.bodies.len() > 1 || self.bodies.iter().any(|b| self.def_of(b).is_composition())
+        self.children.len() > 1 || self.children.iter().any(|b| self.def_of(b).is_composition())
     }
 
     /// How many separate lumps of material the shape holds: a part is one piece, more
@@ -386,7 +388,7 @@ impl Part {
 }
 
 /// The definitions `bodies` use, through compositions (`defs` the part's).
-pub(crate) fn used_defs(defs: &[BodyDef], bodies: &[Body]) -> BTreeSet<Id> {
+pub(crate) fn used_defs(defs: &[BodyDef], bodies: &[BodyOccurrence]) -> BTreeSet<Id> {
     let mut used = BTreeSet::new();
     let mut stack: Vec<Id> = bodies.iter().map(|b| b.def).collect();
     while let Some(id) = stack.pop() {

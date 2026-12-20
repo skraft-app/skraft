@@ -1518,7 +1518,7 @@ mod tests {
         let target = skraft_model::EntityPath::root(b);
         for (blend, size, pick) in [(Blend::Round, 3.0, DVec3::new(100.0, 0.0, 18.0)), (Blend::Chamfer, 4.0, DVec3::new(100.0, 50.0, 18.0))]
         {
-            let bodies = h.document().resolve_part(&target).unwrap().1.bodies.iter().map(|b| b.id).collect();
+            let bodies = h.document().resolve_part(&target).unwrap().1.children.iter().map(|b| b.id).collect();
             let op = Operation::Blend { target: target.clone(), bodies, blend, size, picks: vec![pick], scope: Default::default() };
             h.apply(op).unwrap();
         }

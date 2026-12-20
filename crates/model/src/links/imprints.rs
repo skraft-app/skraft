@@ -11,7 +11,7 @@ use glam::{DAffine3, DVec3};
 use serde::{Deserialize, Serialize};
 use skraft_kernel::{Clearance, Job, Output, Solid, Stretch};
 
-use crate::document::{Body, BodyDef, BodySource, ComponentKind, Document, Id, MAX_DEPTH, Part, Sign};
+use crate::document::{BodyDef, BodyOccurrence, BodySource, ComponentKind, Document, Id, MAX_DEPTH, Part, Sign};
 use crate::links::{Link, LinkState, same_place};
 use crate::ops::{Operation, Outcome, Recorder, Solver};
 use crate::{Error, FastSet, Refusal, Result};
@@ -133,7 +133,7 @@ pub(crate) fn boxes_meet(a: &(DVec3, DVec3), b: &(DVec3, DVec3)) -> bool {
 
 /// What a part's tools are made of, to tell whether it changed: its bodies but its linked ones.
 fn own_bodies(p: &Part) -> Vec<(Id, Sign, DAffine3, *const Solid)> {
-    p.bodies
+    p.children
         .iter()
         .filter(|b| p.def_of(b).source != BodySource::Linked)
         .map(|b| (b.id, b.sign, b.placement, Arc::as_ptr(p.solid_of(b))))
@@ -170,9 +170,9 @@ impl Document {
             return Ok(s.clone());
         }
         let p = self.part(part)?;
-        let solid = if p.bodies.iter().any(|b| p.def_of(b).source == BodySource::Linked) {
+        let solid = if p.children.iter().any(|b| p.def_of(b).source == BodySource::Linked) {
             let list = |sign: Sign| -> Vec<(Arc<Solid>, DAffine3)> {
-                p.bodies
+                p.children
                     .iter()
                     .filter(|b| b.sign == sign && p.def_of(b).source != BodySource::Linked)
                     .map(|b| (p.solid_of(b).clone(), b.placement))
@@ -379,7 +379,7 @@ impl Document {
             let d = BodyDef { source: BodySource::Linked, imprint: Some(ImprintRecipe { clearance }), ..BodyDef::new(def, tool) };
             let q = self.part_mut(s.to)?;
             q.defs.push(d);
-            q.bodies.push(Body::new(id, def, Sign::Negative, resolved[s.first].pose));
+            q.children.push(BodyOccurrence::new(id, def, Sign::Negative, resolved[s.first].pose));
             added.entry(s.to).or_default().push(id);
             bodies[k] = Some(id);
         }
@@ -410,7 +410,7 @@ impl Document {
         solver: &mut dyn Solver,
     ) -> Result<()> {
         let q = self.part(to)?;
-        let b = q.body(body).ok_or(Error::NotFound(body))?;
+        let b = q.child(body).ok_or(Error::NotFound(body))?;
         let Some(recipe) = q.def_of(b).imprint.clone() else { return Ok(()) };
         let (def, previous, placed) = (b.def, q.solid_of(b).clone(), b.placement);
         let previous = if placed.abs_diff_eq(*pose, SAME) { previous } else { solver.transform(&previous, &(pose.inverse() * placed))? };
@@ -423,7 +423,7 @@ impl Document {
             d.solid = tool;
             d.imprint = Some(ImprintRecipe { clearance });
         }
-        if let Some(b) = q.bodies.iter_mut().find(|b| b.id == body) {
+        if let Some(b) = q.children.iter_mut().find(|b| b.id == body) {
             b.placement = *pose;
         }
         Ok(())
@@ -432,7 +432,7 @@ impl Document {
     /// [`Operation::SetClearance`]: on this linked body, its tool built again.
     pub(crate) fn set_clearance(&mut self, part: Id, body: Id, (around, deep): (f64, f64), solver: &mut dyn Solver) -> Result<Outcome> {
         let q = self.part(part)?;
-        let b = q.body(body).filter(|b| q.def_of(b).source == BodySource::Linked).ok_or(Error::Invalid(Refusal::BadClearance))?;
+        let b = q.child(body).filter(|b| q.def_of(b).source == BodySource::Linked).ok_or(Error::Invalid(Refusal::BadClearance))?;
         let recipe = q.def_of(b).imprint.clone().ok_or(Error::Invalid(Refusal::BadClearance))?;
         let clearance = Clearance { around, deep };
         if !clearance.is_valid() {
@@ -498,11 +498,11 @@ impl Document {
                 let Ok((from0, to0, _)) = before.link_pose(holder, was) else { continue };
                 if !(reshaped(from0, from) || reshaped(to0, to))
                     || before.link_state(holder, was) != LinkState::Seated
-                    || self.part(to).map_or(true, |q| q.body(l.body).is_none())
+                    || self.part(to).map_or(true, |q| q.child(l.body).is_none())
                 {
                     continue;
                 }
-                let placed = before.part(to0).ok().and_then(|q| Some(q.body(was.body)?.placement));
+                let placed = before.part(to0).ok().and_then(|q| Some(q.child(was.body)?.placement));
                 let on_body = placed.is_some_and(|p| p.abs_diff_eq(was.seat, SAME));
                 seated.entry((to, l.body)).or_default().push(Seated { holder, link: l.id, pose });
                 let target = Target { from, pose, on_body };

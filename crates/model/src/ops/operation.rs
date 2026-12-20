@@ -154,7 +154,7 @@ pub enum Operation {
     RenameBodyDef { part: Id, def: Id, name: String },
     /// Names the body `body` of the part `part` (its own, or a composition's) by itself, as an
     /// occurrence (« Haut <Trou#1> », docs/model/bodies.md#body-names); trimmed, empty to clear.
-    RenameBody { part: Id, body: Id, name: String },
+    RenameBodyOccurrence { part: Id, occurrence: Id, name: String },
     /// Moves occurrences of `context` into a new module, placed by one new occurrence.
     Group { context: Id, entities: Vec<Id>, name: Option<String> },
     /// Replaces an occurrence of a module by the module's occurrences, placed by it.
@@ -718,7 +718,7 @@ impl Operation {
             Operation::RenameOccurrence { .. }
             | Operation::RenameComponent { .. }
             | Operation::RenameBodyDef { .. }
-            | Operation::RenameBody { .. } => {
+            | Operation::RenameBodyOccurrence { .. } => {
                 t!("operation.rename")
             }
             Operation::Group { .. } => t!("operation.group"),

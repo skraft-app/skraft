@@ -1021,7 +1021,7 @@ impl Cx<'_> {
             return None;
         }
         let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
-        let b = part.body(id)?;
+        let b = part.child(id)?;
         let d = part.def_of(b);
         (d.source == skraft_model::BodySource::Linked).then(|| d.name.clone())
     }
@@ -1039,7 +1039,7 @@ impl Cx<'_> {
     pub fn profiled_body_at(&self, px: DVec2) -> Option<Id> {
         let id = self.pick_body(px)?;
         let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
-        part.body(id).filter(|b| part.profile_of(b).is_some()).map(|b| b.id)
+        part.child(id).filter(|b| part.profile_of(b).is_some()).map(|b| b.id)
     }
 
     /// The composition of the open part (or composition) under `px`, while they are shown: what a
@@ -1047,7 +1047,7 @@ impl Cx<'_> {
     pub fn composition_body_at(&self, px: DVec2) -> Option<Id> {
         let id = self.pick_body(px)?;
         let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
-        part.body(id).filter(|b| part.def_of(b).is_composition()).map(|b| b.id)
+        part.child(id).filter(|b| part.def_of(b).is_composition()).map(|b| b.id)
     }
 
     /// The generated body of the open part (or composition) under `px`, while they are shown:
@@ -1055,14 +1055,14 @@ impl Cx<'_> {
     pub fn generated_body_at(&self, px: DVec2) -> Option<Id> {
         let id = self.pick_body(px)?;
         let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
-        part.body(id).filter(|b| part.def_of(b).source == skraft_model::BodySource::Generated).map(|b| b.id)
+        part.child(id).filter(|b| part.def_of(b).source == skraft_model::BodySource::Generated).map(|b| b.id)
     }
 
     /// Is the body `id` of the open part (or composition) a node (a round, a chamfer, a taper)?
     pub fn is_node(&self, id: Id) -> bool {
         let Some(path) = self.open_part_path() else { return false };
         let Ok((_, part, _)) = self.doc.resolve_container(&path) else { return false };
-        part.body(id).is_some_and(|b| part.def_of(b).op().is_some())
+        part.child(id).is_some_and(|b| part.def_of(b).op().is_some())
     }
 
     /// The occurrences from the root to the component guides are drawn in now: the open

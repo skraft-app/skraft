@@ -33,10 +33,10 @@ mod tests;
 pub use clipboard::BodyFragment;
 pub use dimensions::{Anchor, DIM_TEXT_MM, DIM_TEXT_RANGE, DimArrows, DimKind, DimPlace, Dimension, Entity, Found, Orient, part_names};
 pub use document::{
-    Allowance2, Allowance3, AtStd, Behavior, BlendMode, Body, BodyComposition, BodyDef, BodySource, Catalog, Component, ComponentKind,
-    CoveringSpec, Density, Document, EntityPath, Family, FinishSpec, Fit, Guide, GuidePath, GuideShape, Id, Listed, MAX_DEPTH, MassUnit,
-    Material, MaterialKind, MaterialSpec, Module, Nature, Occurrence, Part, Per, PlacedGuide, PlacedPart, Price, Rated, Rates, RawCache,
-    RawCell, Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec, name_base,
+    Allowance2, Allowance3, AtStd, Behavior, BlendMode, BodyComposition, BodyDef, BodyOccurrence, BodySource, Catalog, Component,
+    ComponentKind, CoveringSpec, Density, Document, EntityPath, Family, FinishSpec, Fit, Guide, GuidePath, GuideShape, Id, Listed,
+    MAX_DEPTH, MassUnit, Material, MaterialKind, MaterialSpec, Module, Nature, Occurrence, Part, Per, PlacedGuide, PlacedPart, Price,
+    Rated, Rates, RawCache, RawCell, Seen, Sign, Source, Spec, Std, StdDim, StretchMask, Texture, TypeSpec, name_base,
 };
 pub use drawing::{
     Border, Container, Corner, Crop, Direction, Drawing, Element, ElementComposition, ElementKind, FieldOn, Frame, Look, Paper,

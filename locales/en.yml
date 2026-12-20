@@ -2541,7 +2541,7 @@ property:
     module: "Module"
     occurrence: "Instance"
     body_def: "Body"
-    body: "Body Instance"
+    body_occurrence: "Body Instance"
     material: "Material"
     guide: "Guide"
   yes: "Yes"

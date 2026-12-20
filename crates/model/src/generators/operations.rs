@@ -299,7 +299,7 @@ impl Document {
         let (def, body) = (self.fresh_id(), self.fresh_id());
         let generated =
             BodyDef { source: BodySource::Generated, name: kind.body_name(), named: false, ..BodyDef::new(def, Arc::new(Solid::empty())) };
-        (def, Part::of_body(generated, Body::new(body, def, Sign::Positive, DAffine3::IDENTITY)))
+        (def, Part::of_body(generated, BodyOccurrence::new(body, def, Sign::Positive, DAffine3::IDENTITY)))
     }
 
     /// A generator changed (« Modifier le tranchage »): the generator `generator` makes its parts

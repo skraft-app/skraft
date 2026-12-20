@@ -242,7 +242,7 @@ fn around_bodies(doc: &Document, path: &EntityPath) -> Vec<AroundBody> {
     for (level, &next) in path.composition.iter().enumerate() {
         let at = path.part_path().in_composition(path.composition[..level].to_vec());
         let (Ok((_, p, _)), Ok(within)) = (doc.resolve_container(&at), doc.container_in_part(&at)) else { return Vec::new() };
-        out.extend(p.bodies.iter().filter(|b| b.id != next).map(|b| AroundBody {
+        out.extend(p.children.iter().filter(|b| b.id != next).map(|b| AroundBody {
             body: b.id,
             key: recipe_key(b.def),
             placement: within * b.placement,
@@ -574,11 +574,11 @@ impl DisplayScene {
             }
             // Its result: most often a solid meshed already (the part's, the composition's
             // definition's).
-            if !p.bodies.is_empty() {
+            if !p.children.is_empty() {
                 self.define(p.shape(), RESULT_KEY, &BTreeMap::new(), &mut seen);
             }
-            let (mut blanks, mut tools) = (Vec::new(), Vec::with_capacity(p.bodies.len()));
-            for b in &p.bodies {
+            let (mut blanks, mut tools) = (Vec::new(), Vec::with_capacity(p.children.len()));
+            for b in &p.children {
                 let key = Id(RECIPE_KEY | TOOL_KEY | b.def.0);
                 let t = RecipeTool {
                     body: b.id,

@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use glam::{DAffine3, DMat3, DQuat, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_kernel::box_corners;
-use skraft_model::{Body, EntityPath, GuidePath, Id, Occurrence, Part};
+use skraft_model::{BodyOccurrence, EntityPath, GuidePath, Id, Occurrence, Part};
 
 use crate::draw::{BoxStyle, Drawer, Ends, Pen};
 use crate::tools::{Cx, Key, Moved, OptionChoice, OptionValue, PointShape, ToolInput, ToolOption, WHITE, axis_ink, copy_key};
@@ -131,7 +131,7 @@ pub(crate) fn occurrences_bounds(cx: &Cx<'_>, context: &[Id], occs: &[&Occurrenc
 
 /// The bounds, in the axes `in_part` places in the part's, of its bodies `bodies` (docs/model/bodies.md): a
 /// body's exact box when square to the axes, else its mesh's vertices.
-pub(crate) fn bodies_bounds(cx: &Cx<'_>, part: &Part, bodies: &[&Body], in_part: DAffine3) -> Option<(DVec3, DVec3)> {
+pub(crate) fn bodies_bounds(cx: &Cx<'_>, part: &Part, bodies: &[&BodyOccurrence], in_part: DAffine3) -> Option<(DVec3, DVec3)> {
     let to_target = in_part.inverse();
     let mut b = Bounds::new();
     for body in bodies {
@@ -224,7 +224,7 @@ impl Target {
         let to_world = |in_context: DAffine3| (in_context, cx.context_transform * in_context);
         let (frame, lo, hi, filled) = if cx.machinings_shown() {
             let (_, part, part_to_world) = cx.doc.resolve_container(&cx.open_part_path()?).ok()?;
-            let bodies: Vec<&Body> = ids.iter().filter_map(|id| part.body(*id)).collect();
+            let bodies: Vec<&BodyOccurrence> = ids.iter().filter_map(|id| part.child(*id)).collect();
             let in_part = match (axes, &bodies[..]) {
                 (_, []) => return None,
                 (Axes::Entity, [b]) => b.placement,

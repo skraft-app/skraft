@@ -227,7 +227,7 @@ fn parts_paste_into_a_part_as_compositions_unless_plain() {
     assert_eq!(p.positives().count(), 3);
     // The drilled board, a composition of its blank and its hole, its shape the final one, at its
     // world place.
-    let group = p.body(out.machinings()[0]).unwrap();
+    let group = p.child(out.machinings()[0]).unwrap();
     let def = p.def_of(group);
     assert!(def.is_composition() && p.profile_of(group).is_none());
     assert_eq!(def.children().iter().map(|c| c.sign).collect::<Vec<_>>(), vec![Sign::Positive, Sign::Negative]);
@@ -236,7 +236,7 @@ fn parts_paste_into_a_part_as_compositions_unless_plain() {
     let (_, _, t_drilled) = h.document().resolve_part(&drilled).unwrap();
     assert!(close((t * group.placement).translation, t_drilled.translation));
     // The dowel, its profile kept.
-    let kept = p.body(out.machinings()[1]).unwrap();
+    let kept = p.child(out.machinings()[1]).unwrap();
     assert!(p.profile_of(kept).is_some());
     let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
     assert_eq!(back.part(part).unwrap(), p);

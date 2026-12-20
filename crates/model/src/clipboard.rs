@@ -12,7 +12,8 @@ use glam::DAffine3;
 use serde::{Deserialize, Serialize};
 
 use crate::document::{
-    Body, BodyDef, Component, ComponentKind, Document, EntityPath, Guide, GuidePath, Id, Module, Sign, identity, is_identity, used_defs,
+    BodyDef, BodyOccurrence, Component, ComponentKind, Document, EntityPath, Guide, GuidePath, Id, Module, Sign, identity, is_identity,
+    used_defs,
 };
 use crate::props::{EntityKind, PropDef, Props};
 use crate::{Error, Result};
@@ -22,7 +23,7 @@ use crate::{Error, Result};
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct BodyFragment {
     pub defs: Vec<BodyDef>,
-    pub bodies: Vec<Body>,
+    pub bodies: Vec<BodyOccurrence>,
     /// Their ids those of the guides copied (fresh ones drawn when pasted).
     pub guides: Vec<Guide>,
     /// The world transformation of the part copied from: pasted out of a part, the new part
@@ -48,7 +49,7 @@ impl BodyFragment {
     /// Every properties it holds, with the kind of their entity.
     pub(crate) fn each_props(&self) -> impl Iterator<Item = (EntityKind, &Props)> {
         let defs = self.defs.iter().map(|d| (EntityKind::BodyDef, &d.props));
-        let children = self.defs.iter().flat_map(|d| d.children()).chain(&self.bodies).map(|b| (EntityKind::Body, &b.props));
+        let children = self.defs.iter().flat_map(|d| d.children()).chain(&self.bodies).map(|b| (EntityKind::BodyOccurrence, &b.props));
         defs.chain(children).chain(self.guides.iter().map(|g| (EntityKind::Guide, &g.props)))
     }
 
@@ -179,7 +180,8 @@ impl Document {
         // In an open composition, its bodies (docs/model/bodies.md#compositions), in its axes.
         let (part, p, world) = self.resolve_container(target)?;
         let (guides, bodies) = self.split_guides(part, ids)?;
-        let bodies: Vec<Body> = bodies.iter().map(|id| p.body(*id).cloned().ok_or(Error::NotFound(*id))).collect::<Result<_>>()?;
+        let bodies: Vec<BodyOccurrence> =
+            bodies.iter().map(|id| p.child(*id).cloned().ok_or(Error::NotFound(*id))).collect::<Result<_>>()?;
         let used = used_defs(&p.defs, &bodies);
         let defs = p.defs.iter().filter(|d| used.contains(&d.id)).cloned().collect();
         // The part's guides, in the axes of what is open (a composition's, docs/model/bodies.md#compositions).
@@ -212,17 +214,17 @@ impl Document {
                     }
                 }
                 ComponentKind::Part(p) => {
-                    let used = used_defs(&p.defs, &p.bodies);
+                    let used = used_defs(&p.defs, &p.children);
                     for d in p.defs.iter().filter(|d| used.contains(&d.id)) {
                         if !out.defs.iter().any(|o| o.id == d.id) {
                             out.defs.push(d.clone());
                         }
                     }
                     let (def, placement) = match p.is_one_body() {
-                        true => (p.bodies[0].def, t * p.bodies[0].placement),
+                        true => (p.children[0].def, t * p.children[0].placement),
                         false => {
                             if !out.defs.iter().any(|d| d.id == id) {
-                                let mut g = BodyDef::composition(id, p.shape().clone(), p.bodies.clone(), p.failed.clone());
+                                let mut g = BodyDef::composition(id, p.shape().clone(), p.children.clone(), p.failed.clone());
                                 g.composition = g.composition.take().map(|x| x.with_faces(p.shape(), p.face_names()));
                                 out.defs.push(g);
                             }
@@ -235,9 +237,9 @@ impl Document {
                     {
                         d.set_name(named);
                     }
-                    let mut body = Body::new(Id(out.bodies.len() as u64), def, Sign::Positive, placement);
+                    let mut body = BodyOccurrence::new(Id(out.bodies.len() as u64), def, Sign::Positive, placement);
                     body.name = match (occurrence, p.is_one_body()) {
-                        ("", true) => p.bodies[0].name.clone(),
+                        ("", true) => p.children[0].name.clone(),
                         (name, _) => name.to_owned(),
                     };
                     out.bodies.push(body);

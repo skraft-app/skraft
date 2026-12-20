@@ -23,7 +23,7 @@ impl Document {
         // What holds the bodies walked: the part, or the generator whose source stands in it.
         let mut holder = self.standing.iter().rev().find(|(x, _)| *x == part).map_or(part, |(_, g)| *g);
         let (mut content, mut placed) = (p, DAffine3::IDENTITY);
-        let mut bodies = &content.bodies[..];
+        let mut bodies = &content.children[..];
         for (k, id) in path.composition.iter().enumerate() {
             let Some(b) = bodies.iter().find(|b| b.id == *id) else { break };
             placed *= b.placement;
@@ -53,7 +53,7 @@ impl Document {
             levels.push((g.id, k, placed));
             content = &g.source;
             holder = g.id;
-            bodies = &content.bodies[..];
+            bodies = &content.children[..];
         }
         levels
     }

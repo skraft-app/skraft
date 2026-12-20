@@ -157,6 +157,6 @@ fn a_profile_is_kept_set_and_stretched() {
     let common = EntityPath::root(a);
     assert!(profile_of(h.document(), &common).is_none());
     let any = profile_of(h.document(), &path).unwrap();
-    let only = h.document().resolve_part(&common).unwrap().1.bodies[0].id;
+    let only = h.document().resolve_part(&common).unwrap().1.children[0].id;
     assert!(h.apply(Operation::SetProfile { target: common, body: only, profile: any, scope: Scope::All }).is_err());
 }

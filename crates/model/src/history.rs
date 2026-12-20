@@ -283,9 +283,9 @@ fn component_bytes(c: &Component, other: Option<&Component>, solid: &dyn Fn(&Arc
     let solids = solids_of(c).filter(|s| !shared.contains(&Arc::as_ptr(s))).map(solid).sum::<u64>();
     let own = match &c.kind {
         ComponentKind::Part(p) => {
-            let names = p.defs.iter().map(|d| d.name.len()).chain(p.bodies.iter().map(|b| b.name.len())).sum::<usize>();
+            let names = p.defs.iter().map(|d| d.name.len()).chain(p.children.iter().map(|b| b.name.len())).sum::<usize>();
             std::mem::size_of_val(p.defs.as_slice())
-                + std::mem::size_of_val(p.bodies.as_slice())
+                + std::mem::size_of_val(p.children.as_slice())
                 + names
                 + (p.faces.len() + p.coverings.len() + p.failed.len()) * MAP_ENTRY as usize
         }

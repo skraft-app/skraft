@@ -29,7 +29,7 @@ impl Document {
         let mut p = self.part(part)?.clone();
         let plan = p.body_stretch(ids, stretch);
         let mut defs = p.defs.clone();
-        let mut bodies = std::mem::take(&mut p.bodies);
+        let mut bodies = std::mem::take(&mut p.children);
         let mut copies = Vec::with_capacity(plan.changes.len());
         for c in &plan.changes {
             let def = p.def(c.def).ok_or(Error::NotFound(c.def))?;
@@ -49,7 +49,7 @@ impl Document {
         }
         plan.place(&mut bodies, &copies);
         let p = self.part_mut(part)?;
-        (p.defs, p.bodies) = (defs, bodies);
+        (p.defs, p.children) = (defs, bodies);
         p.drop_unused_defs();
         Ok(())
     }
@@ -204,7 +204,7 @@ impl Document {
                 let Ok((_, parts)) = self.stretch_sketch(plan, *scope) else { return out };
                 for sp in parts {
                     let Ok(p) = self.part(sp.from) else { continue };
-                    for b in &p.bodies {
+                    for b in &p.children {
                         leaf_profiles(p, p.def_of(b), &sp.stretch.in_frame(&b.placement), &mut out, 0);
                     }
                 }

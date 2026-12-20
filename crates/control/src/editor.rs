@@ -377,17 +377,17 @@ fn body_edit(e: &mut Editor, p: &BodyEditParams) -> Outcome {
 fn body_occurrence_edit(e: &mut Editor, p: &BodyOccurrenceEditParams) -> Outcome {
     let (part, body) = (Id(p.component), Id(p.occurrence));
     let doc = e.document();
-    let Some(q) = doc.part(part).ok().filter(|q| q.any_body(body).is_some()) else {
+    let Some(q) = doc.part(part).ok().filter(|q| q.descendant(body).is_some()) else {
         return Err(Error::Failed(format!("no body {} in part {} (model.geometry lists them)", p.occurrence, p.component)));
     };
     let mut ops = Vec::new();
     if let Some(name) = &p.name {
-        ops.push(Operation::RenameBody { part, body, name: name.clone() });
+        ops.push(Operation::RenameBodyOccurrence { part, occurrence: body, name: name.clone() });
     }
     if let Some(sign) = p.sign {
         // The part's own bodies: the operation takes them through a placed occurrence of the
         // part, every occurrence changing with it.
-        if q.body(body).is_none() {
+        if q.child(body).is_none() {
             return Err(Error::Failed(format!("body {} is a composition's: its sign is not set here", p.occurrence)));
         }
         let Some(target) = doc.placed_parts().into_iter().find(|placed| placed.part == part).map(|placed| placed.path) else {
@@ -396,7 +396,7 @@ fn body_occurrence_edit(e: &mut Editor, p: &BodyOccurrenceEditParams) -> Outcome
         ops.push(Operation::SetSign { target, bodies: vec![body], sign: sign.into(), scope: skraft_model::Scope::All });
     }
     apply_all(e, "model.components.bodies.occurrences.edit", ops)?;
-    let b = e.document().part(part).ok().and_then(|q| q.any_body(body)).cloned();
+    let b = e.document().part(part).ok().and_then(|q| q.descendant(body)).cloned();
     Ok(Answer::Json(json!({
         "revision": e.history().revision(),
         "name": b.as_ref().map_or(String::new(), |b| b.name.clone()),
@@ -669,7 +669,7 @@ fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams) -> Value {
     }
     if let Some(part) = part {
         out["bodies"] = Value::Array(
-            part.bodies
+            part.children
                 .iter()
                 .map(|b| {
                     let d = part.def_of(b);

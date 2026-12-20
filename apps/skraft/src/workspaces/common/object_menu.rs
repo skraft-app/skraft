@@ -301,11 +301,11 @@ impl Facts {
             }
             MenuTarget::Body(path, body) => {
                 let (part, p, _) = doc.resolve_container(path).ok()?;
-                let b = p.body(*body)?;
+                let b = p.child(*body)?;
                 let def = p.def_of(b);
                 let linked = def.source == skraft_model::BodySource::Linked;
                 let bodies = match editor.menu_in_selection(target) {
-                    true => editor.selection().iter().copied().filter(|id| p.body(*id).is_some()).collect(),
+                    true => editor.selection().iter().copied().filter(|id| p.child(*id).is_some()).collect(),
                     false => vec![*body],
                 };
                 let ungroup_refusal = doc.check_ungroup_bodies(path, &bodies).err().map(|e| e.to_string());

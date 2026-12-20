@@ -210,12 +210,12 @@ fn samples() -> Vec<Sample> {
         },
         |h| {
             let (_, part, _, drill) = drilled(h);
-            let def = h.document().part(part).unwrap().body(drill).unwrap().def;
+            let def = h.document().part(part).unwrap().child(drill).unwrap().def;
             Operation::RenameBodyDef { part, def, name: "Trou de tourillon".into() }
         },
         |h| {
             let (_, part, _, drill) = drilled(h);
-            Operation::RenameBody { part, body: drill, name: "Haut".into() }
+            Operation::RenameBodyOccurrence { part, occurrence: drill, name: "Haut".into() }
         },
         // Rounds and chamfers (docs/tools/rounds.md).
         |h| {
@@ -469,7 +469,7 @@ fn samples() -> Vec<Sample> {
         |h| {
             let (target, part, _, drill) = drilled(h);
             let p = h.document().part(part).unwrap();
-            let mut profile = p.profile_of(p.body(drill).unwrap()).cloned().unwrap();
+            let mut profile = p.profile_of(p.child(drill).unwrap()).cloned().unwrap();
             profile.profile = kernel::profile::with_radius(&profile.profile, 6.0).unwrap();
             Operation::SetProfile { target, body: drill, profile, scope: Scope::All }
         },

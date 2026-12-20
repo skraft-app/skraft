@@ -138,7 +138,7 @@ fn open(cx: &Cx<'_>, body: Option<Id>) -> Option<(EntityPath, Id, BodyProfile, D
     let path = cx.open_part_path()?;
     let (_, part, _) = cx.doc.resolve_container(&path).ok()?;
     let b = match body {
-        Some(id) => part.body(id)?,
+        Some(id) => part.child(id)?,
         None => part.profiled()?,
     };
     Some((path, b.id, part.profile_of(b)?.clone(), b.placement))

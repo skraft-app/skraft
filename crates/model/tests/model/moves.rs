@@ -21,7 +21,7 @@ fn drilled(h: &mut History, xs: &[f64]) -> (EntityPath, Id, Id, Vec<Id>) {
         .created[0];
     let target = EntityPath::root(occ);
     let (part, p, _) = h.document().resolve_part(&target).unwrap();
-    let board = p.bodies[0].id;
+    let board = p.children[0].id;
     let drills = xs.iter().map(|x| drill(h, &target, *x)).collect();
     (target, part, board, drills)
 }
@@ -65,14 +65,14 @@ fn a_drill_taken_out_of_a_round_keeps_itself_and_the_round_its_edge() {
     assert_eq!(out.bodies, vec![drills[1]], "its id kept");
     assert_eq!(out.warning, None);
     let p = h.document().part(part).unwrap();
-    assert!(p.bodies.iter().any(|b| b.id == drills[1] && b.sign == Sign::Negative), "at the root");
-    assert!(p.def_of(p.body(node).unwrap()).children().iter().all(|c| c.id != drills[1]), "out of the node");
+    assert!(p.children.iter().any(|b| b.id == drills[1] && b.sign == Sign::Negative), "at the root");
+    assert!(p.def_of(p.child(node).unwrap()).children().iter().all(|c| c.id != drills[1]), "out of the node");
     assert_eq!(p.refusal_of(node), None);
     assert!((volume(h.document(), part) - sharp).abs() < 1e-2, "{}", volume(h.document(), part));
     // And back into it.
     h.apply(move_to(target.clone(), vec![drills[1]], vec![node])).unwrap();
     let p = h.document().part(part).unwrap();
-    assert!(p.def_of(p.body(node).unwrap()).children().iter().any(|c| c.id == drills[1]));
+    assert!(p.def_of(p.child(node).unwrap()).children().iter().any(|c| c.id == drills[1]));
     assert!((volume(h.document(), part) - sharp).abs() < 1e-2);
 }
 
@@ -118,7 +118,7 @@ fn a_node_over_both_levels_follows_a_body_moved_between_its_compositions() {
     let v = volume(h.document(), part);
     let name_path = |h: &History| {
         let p = h.document().part(part).unwrap();
-        p.def_of(p.body(node).unwrap()).op().unwrap().edges()[0].name.faces[0].path.clone()
+        p.def_of(p.child(node).unwrap()).op().unwrap().edges()[0].name.faces[0].path.clone()
     };
     assert_eq!(name_path(&h), vec![g1.0, board.0]);
     // The board moved from g1 to g2: the round finds its edge through g2.
@@ -149,11 +149,11 @@ fn a_shared_composition_left_is_made_unique_the_other_copies_keep_the_body() {
     let out = h.apply(move_to(target.clone().in_composition(vec![g]), drills.clone(), Vec::new())).unwrap();
     assert!(matches!(&out.warning, Some(Warning::Moved { made_unique, .. }) if made_unique.len() == 1), "{:?}", out.warning);
     let p = h.document().part(part).unwrap();
-    let (d1, d2) = (p.def_of(p.body(g).unwrap()), p.def_of(p.body(g2).unwrap()));
+    let (d1, d2) = (p.def_of(p.child(g).unwrap()), p.def_of(p.child(g2).unwrap()));
     assert_ne!(d1.id, d2.id);
     assert_eq!((d1.children().len(), d2.children().len()), (1, 2));
     // The drill at the root, a new id (the copy's children renamed): the same shape.
-    assert_eq!(p.bodies.len(), 3);
+    assert_eq!(p.children.len(), 3);
     assert!((volume(h.document(), part) - v).abs() < 1e-2);
 }
 
@@ -164,11 +164,11 @@ fn a_body_out_of_a_machining_composition_keeps_taking_away() {
     // Two drills grouped: a negative composition of positive children.
     let g = h.apply(Operation::GroupBodies { target: target.clone(), bodies: drills.clone(), scope: Scope::All }).unwrap().bodies[0];
     let p = h.document().part(part).unwrap();
-    assert_eq!(p.body(g).unwrap().sign, Sign::Negative);
+    assert_eq!(p.child(g).unwrap().sign, Sign::Negative);
     let v = volume(h.document(), part);
     h.apply(move_to(target.clone().in_composition(vec![g]), vec![drills[0]], Vec::new())).unwrap();
     let p = h.document().part(part).unwrap();
-    assert_eq!(p.body(drills[0]).unwrap().sign, Sign::Negative, "still a drill");
+    assert_eq!(p.child(drills[0]).unwrap().sign, Sign::Negative, "still a drill");
     assert!((volume(h.document(), part) - v).abs() < 1e-2);
 }
 
@@ -209,7 +209,7 @@ fn a_copy_leaves_the_body_where_it_was_and_into_itself_is_refused() {
     let out = h.apply(copy).unwrap();
     assert_ne!(out.bodies, drills, "a new body");
     let p = h.document().part(part).unwrap();
-    assert!(p.def_of(p.body(node).unwrap()).children().iter().any(|c| c.id == drills[0]), "the first one left");
+    assert!(p.def_of(p.child(node).unwrap()).children().iter().any(|c| c.id == drills[0]), "the first one left");
     assert_eq!(p.refusal_of(node), None);
     // The node into itself.
     assert!(matches!(h.apply(move_to(target.clone(), vec![node], vec![node])), Err(Error::Cycle)));
@@ -247,7 +247,7 @@ fn a_body_moved_into_another_part_keeps_its_world_place() {
     let pin = std::f64::consts::PI * 16.0 * 5.0;
     assert!((part_volume(&h, above) - (full - pin)).abs() < 1e-2, "{}", part_volume(&h, above));
     let (_, q, _) = h.document().resolve_part(&EntityPath::root(above)).unwrap();
-    assert_eq!(q.body(out.bodies[0]).unwrap().sign, Sign::Negative, "still a drill");
+    assert_eq!(q.child(out.bodies[0]).unwrap().sign, Sign::Negative, "still a drill");
 }
 
 #[test]
@@ -281,7 +281,7 @@ fn a_part_moved_into_another_becomes_its_body_and_not_into_itself() {
     let root = h.document().root();
     assert_eq!(h.document().module(root).unwrap().occurrences().len(), 1, "the block's occurrence gone");
     let p = h.document().part(part).unwrap();
-    assert_eq!(p.body(out.bodies[0]).unwrap().sign, Sign::Positive);
+    assert_eq!(p.child(out.bodies[0]).unwrap().sign, Sign::Positive);
     // The block joined above the board (the drill cuts 5 mm of it, as a body of the part).
     let pin = std::f64::consts::PI * 16.0 * 5.0;
     assert!((volume(h.document(), part) - (before + 200.0 * 50.0 * 18.0 - pin)).abs() < 1e-2, "{}", volume(h.document(), part));
