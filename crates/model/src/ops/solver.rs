@@ -82,7 +82,7 @@ pub(crate) trait Solver {
 /// Slabs already computed (a preview of « Trancher », docs/decisions/0078-generators-parts-made-from-a-source.md),
 /// with their displays: a slab asked again of a solid the operation did not make is taken from
 /// here, with no kernel task. Filled by the app's previews at any time: what an operation's first
-/// pass took from here is handed to its second ([`Previewed`]), so both read the same, whatever is
+/// pass took from here is handed to its second ([`FirstPass`]), so both read the same, whatever is
 /// remembered or forgotten meanwhile. Each with its source: the key's fingerprint reads only the
 /// counts and the vertices, so a source of the same vertices but other curves (a bulge turned
 /// over keeps its ends) is told apart by its whole record ([`same_source`]).
@@ -174,7 +174,7 @@ pub fn remember_slab(of: SlabOf<'_>, slab: Arc<Solid>, display: std::result::Res
 /// make is taken from here, built no more — which candidate it is equal to, depending on the
 /// operation, still asked of the kernel ([`Task::PanelMade`]) when it has candidates. Filled by
 /// the app's previews at any time, an operation's second pass reading what its first took
-/// ([`Previewed`]). Each with its source, told apart by its whole record as a slab's
+/// ([`FirstPass`]). Each with its source, told apart by its whole record as a slab's
 /// ([`KnownSlab`]).
 type KnownPanel = Entry<PanelKey, PanelOut>;
 /// Kept known: a preview's, of a few sources.
@@ -212,14 +212,130 @@ pub fn remember_panel(
     KNOWN_PANELS.remember(key, source, (panel, display, faces, frame));
 }
 
-/// The slabs and panels an operation's first pass took from those remembered
-/// ([`remember_slab`], [`remember_panel`]): its second pass ([`crate::Document::commit`]) takes
-/// them from here, never from what is remembered then — another document's preview may have
-/// remembered or forgotten some meanwhile, and the two passes must make the same calls.
+/// What an operation's first pass ([`crate::Document::prepare`]) hands to its second
+/// ([`crate::Document::commit`]): the slabs and panels it took from those remembered
+/// ([`remember_slab`], [`remember_panel`]) — the second takes them from here, never from what is
+/// remembered then, another document's preview may have remembered or forgotten some meanwhile —
+/// and the tasks it recorded, which the second makes again and checks, call by call: the two
+/// passes must make the same calls, or the outputs handed out are another's
+/// (docs/model/kernel.md#pure-kernel-tasks).
 #[derive(Clone, Debug, Default)]
-pub struct Previewed {
+pub struct FirstPass {
     slabs: Vec<KnownSlab>,
     panels: Vec<KnownPanel>,
+    tasks: Vec<Task>,
+}
+
+/// Whether `now`, a call of the second pass, is `first`, the first's at its place: the same
+/// shape asked — the same solids, placed alike, the same parameters. How faces are named is left
+/// out, and where a node's tree starts from a result computed already: the first pass names a
+/// solid, and starts a node from an earlier one ([`Solver::named_later`]), from what it knows
+/// before the kernel answers, the shapes the same.
+fn same_call(first: &Task, now: &Task) -> bool {
+    use Task::*;
+    match (first, now) {
+        (
+            Recipe { base: b1, positives: p1, negatives: n1, intersects: i1, .. },
+            Recipe { base: b2, positives: p2, negatives: n2, intersects: i2, .. },
+        ) => b1 == b2 && p1 == p2 && n1 == n2 && i1 == i2,
+        (Slab { solid: s1, frame: f1, lower: l1, upper: u1, .. }, Slab { solid: s2, frame: f2, lower: l2, upper: u2, .. }) => {
+            s1 == s2 && f1 == f2 && l1 == l2 && u1 == u2
+        }
+        (Panel { solid: s1, panel: p1, .. }, Panel { solid: s2, panel: p2, .. })
+        | (PanelMade { solid: s1, panel: p1, .. }, PanelMade { solid: s2, panel: p2, .. }) => s1 == s2 && p1 == p2,
+        (Node { children: c1, op: o1, picks: k1 }, Node { children: c2, op: o2, picks: k2 }) => o1 == o2 && k1 == k2 && same_tree(c1, c2),
+        (first, now) => first == now,
+    }
+}
+
+/// Whether the bodies of two levels of a node's tree are the same, placed alike, down to their
+/// leaves — a level computed already on either side (an earlier task's, a cache) standing for
+/// what is under it.
+fn same_tree(first: &[TreeBody], now: &[TreeBody]) -> bool {
+    use skraft_kernel::names::TreeNode::{Group, Leaf};
+    first.len() == now.len()
+        && first.iter().zip(now).all(|(a, b)| {
+            a.id == b.id
+                && a.negative == b.negative
+                && a.intersect == b.intersect
+                && a.placement == b.placement
+                && match (&a.node, &b.node) {
+                    (Leaf { solid: s1, .. }, Leaf { solid: s2, .. }) => s1 == s2,
+                    (Group { children: c1, op: o1 }, Group { children: c2, op: o2 }) => o1 == o2 && same_tree(c1, c2),
+                    _ => true,
+                }
+        })
+}
+
+/// How the calls of a pass name their solids: as the job does, an input by its index in the
+/// job's inputs, a solid an earlier call made as `EARLIER | task`.
+trait Numbers {
+    fn input(&mut self, s: &Arc<Solid>) -> u32;
+}
+
+// The tasks the calls make, written once for both passes: the first records them, the second
+// makes them again to check it calls as the first did.
+
+fn primitive_task(primitive: &Primitive) -> Task {
+    Task::Primitive { primitive: primitive.clone(), placement: DAffine3::IDENTITY }
+}
+
+fn stretch_task(n: &mut impl Numbers, solid: &Arc<Solid>, stretch: &Stretch) -> Task {
+    Task::Stretch { solid: n.input(solid), stretch: stretch.clone() }
+}
+
+fn transform_task(n: &mut impl Numbers, solid: &Arc<Solid>, transform: &DAffine3) -> Task {
+    Task::Transform { solid: n.input(solid), transform: *transform }
+}
+
+fn slab_task(n: &mut impl Numbers, solid: &Arc<Solid>, frame: &DAffine3, lower: Bound, upper: Bound, names: Option<&SlabNames>) -> Task {
+    Task::Slab { solid: n.input(solid), frame: *frame, lower, upper, names: names.cloned() }
+}
+
+fn recipe_task(
+    n: &mut impl Numbers,
+    base: Option<&Arc<Solid>>,
+    positives: &[(Arc<Solid>, DAffine3)],
+    negatives: &[(Arc<Solid>, DAffine3)],
+    intersects: &[(Arc<Solid>, DAffine3)],
+    names: Option<RecipeNames>,
+) -> Task {
+    let base = base.map(|b| n.input(b));
+    let positives = positives.iter().map(|(s, p)| (n.input(s), *p)).collect();
+    let negatives = negatives.iter().map(|(s, p)| (n.input(s), *p)).collect();
+    let intersects = intersects.iter().map(|(s, p)| (n.input(s), *p)).collect();
+    Task::Recipe { base, positives, negatives, intersects, names }
+}
+
+fn imprint_task(
+    n: &mut impl Numbers,
+    source: &Arc<Solid>,
+    receiver: &Arc<Solid>,
+    placed: &DAffine3,
+    previous: Option<&Arc<Solid>>,
+    clearance: &skraft_kernel::Clearance,
+) -> Task {
+    let (source, receiver) = (n.input(source), n.input(receiver));
+    let previous = previous.map(|p| n.input(p));
+    Task::Imprint { source, receiver, placed: *placed, previous, clearance: *clearance }
+}
+
+fn panel_task(n: &mut impl Numbers, solid: &Arc<Solid>, names: &SlabNames, task: &PanelTask, made: bool) -> Task {
+    let (solid, names, panel) = (n.input(solid), names.clone(), Box::new(task.clone()));
+    if made { Task::PanelMade { solid, names, panel } } else { Task::Panel { solid, names, panel } }
+}
+
+fn congruent_task(n: &mut impl Numbers, solid: &Arc<Solid>, candidates: &[Arc<Solid>]) -> Task {
+    let solid = n.input(solid);
+    let candidates = candidates.iter().map(|c| n.input(c)).collect();
+    Task::Congruent { solid, candidates }
+}
+
+fn node_task(n: &mut impl Numbers, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Task {
+    let inputs: Vec<u32> = leaves.iter().map(|s| n.input(s)).collect();
+    let mut children = children.to_vec();
+    skraft_kernel::names::map_leaves(&mut children, &mut |i| inputs[i as usize]);
+    Task::Node { children, op: op.clone(), picks: picks.to_vec() }
 }
 
 /// Records the calls into a job and answers with stand-ins (the operation only stores them,
@@ -237,7 +353,16 @@ pub(crate) struct Recorder {
     /// The solids known already (slabs previewed), with their displays: no task for them.
     pub(super) displays: Vec<(Arc<Solid>, std::result::Result<Display, String>)>,
     /// What it took from the slabs and panels remembered, for the second pass.
-    pub(super) previewed: Previewed,
+    pub(super) first: FirstPass,
+}
+
+impl Numbers for Recorder {
+    fn input(&mut self, s: &Arc<Solid>) -> u32 {
+        *self.inputs.entry(Arc::as_ptr(s)).or_insert_with(|| {
+            self.job.inputs.push(s.clone());
+            (self.job.inputs.len() - 1) as u32
+        })
+    }
 }
 
 impl Recorder {
@@ -254,11 +379,10 @@ impl Recorder {
         self.job
     }
 
-    fn input(&mut self, s: &Arc<Solid>) -> u32 {
-        *self.inputs.entry(Arc::as_ptr(s)).or_insert_with(|| {
-            self.job.inputs.push(s.clone());
-            (self.job.inputs.len() - 1) as u32
-        })
+    /// The job recorded, and what the second pass is handed: the tasks among it.
+    pub(super) fn into_passes(mut self) -> (Job, FirstPass) {
+        self.first.tasks = self.job.tasks.clone();
+        (self.job, self.first)
     }
 
     fn task(&mut self, task: Task) -> Result<Arc<Solid>> {
@@ -273,7 +397,7 @@ impl Recorder {
 
 impl Solver for Recorder {
     fn primitive(&mut self, primitive: &Primitive) -> Result<Arc<Solid>> {
-        self.task(Task::Primitive { primitive: primitive.clone(), placement: DAffine3::IDENTITY })
+        self.task(primitive_task(primitive))
     }
 
     fn recipe(
@@ -283,11 +407,8 @@ impl Solver for Recorder {
         negatives: &[(Arc<Solid>, DAffine3)],
         intersects: &[(Arc<Solid>, DAffine3)],
     ) -> Result<(Arc<Solid>, Vec<usize>)> {
-        let base = base.map(|b| self.input(b));
-        let positives = positives.iter().map(|(s, p)| (self.input(s), *p)).collect();
-        let negatives = negatives.iter().map(|(s, p)| (self.input(s), *p)).collect();
-        let intersects = intersects.iter().map(|(s, p)| (self.input(s), *p)).collect();
-        Ok((self.task(Task::Recipe { base, positives, negatives, intersects, names: None })?, Vec::new()))
+        let task = recipe_task(self, base, positives, negatives, intersects, None);
+        Ok((self.task(task)?, Vec::new()))
     }
 
     fn named_recipe(
@@ -298,12 +419,9 @@ impl Solver for Recorder {
         intersects: &[(Arc<Solid>, DAffine3)],
         names: Option<RecipeNames>,
     ) -> Result<(Arc<Solid>, Vec<usize>, Option<FaceMap>)> {
-        let base = base.map(|b| self.input(b));
-        let positives = positives.iter().map(|(s, p)| (self.input(s), *p)).collect();
-        let negatives = negatives.iter().map(|(s, p)| (self.input(s), *p)).collect();
-        let intersects = intersects.iter().map(|(s, p)| (self.input(s), *p)).collect();
         let named = names.is_some();
-        let solid = self.task(Task::Recipe { base, positives, negatives, intersects, names })?;
+        let task = recipe_task(self, base, positives, negatives, intersects, names);
+        let solid = self.task(task)?;
         // Its face map comes with it: what is cut from it in this job is named by it.
         if named {
             self.nodes.insert(Arc::as_ptr(&solid));
@@ -315,13 +433,13 @@ impl Solver for Recorder {
     /// prepared, not when the kernel answers.
     fn stretch(&mut self, solid: &Arc<Solid>, stretch: &Stretch) -> Result<Arc<Solid>> {
         stretch.apply(solid).map_err(skraft_kernel::Error::from)?;
-        let solid = self.input(solid);
-        self.task(Task::Stretch { solid, stretch: stretch.clone() })
+        let task = stretch_task(self, solid, stretch);
+        self.task(task)
     }
 
     fn transform(&mut self, solid: &Arc<Solid>, transform: &DAffine3) -> Result<Arc<Solid>> {
-        let solid = self.input(solid);
-        self.task(Task::Transform { solid, transform: *transform })
+        let task = transform_task(self, solid, transform);
+        self.task(task)
     }
 
     fn imprint(
@@ -332,9 +450,8 @@ impl Solver for Recorder {
         previous: Option<&Arc<Solid>>,
         clearance: &skraft_kernel::Clearance,
     ) -> Result<Arc<Solid>> {
-        let (source, receiver) = (self.input(source), self.input(receiver));
-        let previous = previous.map(|p| self.input(p));
-        self.task(Task::Imprint { source, receiver, placed: *placed, previous, clearance: *clearance })
+        let task = imprint_task(self, source, receiver, placed, previous, clearance);
+        self.task(task)
     }
 
     fn slab(
@@ -349,12 +466,12 @@ impl Solver for Recorder {
         let made = self.inputs.get(&Arc::as_ptr(solid)).is_some_and(|i| i & EARLIER != 0);
         if !made && let Some(known) = KNOWN_SLABS.find(&slab_key(solid, frame, lower, upper, names), solid) {
             let (s, d, f) = known.2.clone();
-            self.previewed.slabs.push(known);
+            self.first.slabs.push(known);
             self.displays.push((s.clone(), d));
             return Ok((s, f));
         }
-        let solid = self.input(solid);
-        let s = self.task(Task::Slab { solid, frame: *frame, lower, upper, names: names.cloned() })?;
+        let task = slab_task(self, solid, frame, lower, upper, names);
+        let s = self.task(task)?;
         // Named, its face map comes with it: a node over it in this job names it so.
         if names.is_some() {
             self.nodes.insert(Arc::as_ptr(&s));
@@ -367,33 +484,30 @@ impl Solver for Recorder {
         let made = self.inputs.get(&Arc::as_ptr(solid)).is_some_and(|i| i & EARLIER != 0);
         if !made && let Some(known) = panel_key(solid, names, task).and_then(|key| KNOWN_PANELS.find(&key, solid)) {
             let (s, d, f, frame) = known.2.clone();
-            self.previewed.panels.push(known);
+            self.first.panels.push(known);
             self.displays.push((s.clone(), d));
             if !task.candidates.is_empty() {
-                let solid = self.input(solid);
-                self.job.tasks.push(Task::PanelMade { solid, names: names.clone(), panel: Box::new(task.clone()) });
+                let made = panel_task(self, solid, names, task, true);
+                self.job.tasks.push(made);
             }
             return Ok((s, f, PanelMade { frame, equal: None }));
         }
-        let solid = self.input(solid);
-        let s = self.task(Task::Panel { solid, names: names.clone(), panel: Box::new(task.clone()) })?;
+        let task = panel_task(self, solid, names, task, false);
+        let s = self.task(task)?;
         // Named, its face map comes with it: a node over it in this job names it so.
         self.nodes.insert(Arc::as_ptr(&s));
         Ok((s, None, PanelMade::default()))
     }
 
     fn congruent(&mut self, solid: &Arc<Solid>, candidates: &[Arc<Solid>]) -> Result<Option<(usize, DAffine3)>> {
-        let solid = self.input(solid);
-        let candidates = candidates.iter().map(|c| self.input(c)).collect();
-        self.job.tasks.push(Task::Congruent { solid, candidates });
+        let task = congruent_task(self, solid, candidates);
+        self.job.tasks.push(task);
         Ok(None)
     }
 
     fn node(&mut self, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeOutcome> {
-        let inputs: Vec<u32> = leaves.iter().map(|s| self.input(s)).collect();
-        let mut children = children.to_vec();
-        skraft_kernel::names::map_leaves(&mut children, &mut |i| inputs[i as usize]);
-        let solid = self.task(Task::Node { children, op: op.clone(), picks: picks.to_vec() })?;
+        let task = node_task(self, leaves, children, op, picks);
+        let solid = self.task(task)?;
         self.nodes.insert(Arc::as_ptr(&solid));
         Ok(NodeOutcome { solid, faces: Vec::new(), op: op.clone(), failed: Vec::new(), refusal: None, inner: Vec::new(), raw: None })
     }
@@ -403,24 +517,83 @@ impl Solver for Recorder {
     }
 }
 
-/// Hands out the job's outputs, in the order the calls come (the order they were recorded).
+/// Hands out the job's outputs, in the order the calls come — each call first made again as a
+/// task and checked against the one the first pass recorded at its place: another (a placement
+/// that differs, a solid of another task) is refused, [`Refusal::OutOfStep`], rather than given
+/// an output computed for another call.
 pub(super) struct Replayer {
-    pub(super) outputs: std::vec::IntoIter<Output>,
+    outputs: std::vec::IntoIter<Output>,
     pub(super) displays: Vec<(Arc<Solid>, std::result::Result<Display, String>)>,
-    /// The solids the kernel gave, by `Arc` address: what the operation made, never known.
-    pub(super) made: HashSet<*const Solid>,
-    /// The slabs and panels the first pass took from those remembered: taken again from here.
-    pub(super) previewed: Previewed,
+    /// The solids its calls named, by `Arc` address, as the first pass's job does: an input by
+    /// its index, a solid the kernel gave as `EARLIER | task` — what the operation made, never
+    /// known.
+    numbers: HashMap<*const Solid, u32>,
+    /// How many inputs are numbered.
+    inputs: u32,
+    /// The solids numbered, held so their addresses stay theirs.
+    held: Vec<Arc<Solid>>,
+    /// The next task, and the output it gave.
+    at: usize,
+    /// What the first pass handed: its slabs and panels taken from those remembered, its tasks.
+    first: FirstPass,
+}
+
+impl Numbers for Replayer {
+    fn input(&mut self, s: &Arc<Solid>) -> u32 {
+        *self.numbers.entry(Arc::as_ptr(s)).or_insert_with(|| {
+            self.held.push(s.clone());
+            self.inputs += 1;
+            self.inputs - 1
+        })
+    }
 }
 
 impl Replayer {
-    fn next(&mut self) -> Result<Arc<Solid>> {
-        match self.outputs.next() {
-            Some(Output::Solid { solid, display }) => {
-                let solid = Arc::new(solid);
-                self.displays.push((solid.clone(), display));
-                self.made.insert(Arc::as_ptr(&solid));
-                Ok(solid)
+    pub(super) fn new(outputs: Vec<Output>, first: FirstPass) -> Self {
+        Replayer { outputs: outputs.into_iter(), displays: Vec::new(), numbers: HashMap::new(), inputs: 0, held: Vec::new(), at: 0, first }
+    }
+
+    /// Whether every output was handed out.
+    pub(super) fn done(&mut self) -> bool {
+        self.outputs.next().is_none()
+    }
+
+    /// Did a call of this pass give `solid`, from the kernel?
+    fn made(&self, solid: &Arc<Solid>) -> bool {
+        self.numbers.get(&Arc::as_ptr(solid)).is_some_and(|i| i & EARLIER != 0)
+    }
+
+    /// The output of the call making `task`: refused unless the first pass recorded that task
+    /// at its place.
+    fn output(&mut self, task: Task) -> Result<Output> {
+        let at = self.at;
+        self.at += 1;
+        if !self.first.tasks.get(at).is_some_and(|first| same_call(first, &task)) {
+            return Err(Error::Invalid(Refusal::OutOfStep));
+        }
+        self.outputs.next().ok_or(Error::Invalid(Refusal::OutOfStep))
+    }
+
+    /// `solid`, the kernel's answer to the last call: known from now as that task's.
+    fn made_now(&mut self, solid: Solid, display: std::result::Result<Display, String>) -> Arc<Solid> {
+        let solid = Arc::new(solid);
+        self.displays.push((solid.clone(), display));
+        self.numbers.insert(Arc::as_ptr(&solid), EARLIER | (self.at - 1) as u32);
+        self.held.push(solid.clone());
+        solid
+    }
+
+    fn next(&mut self, task: Task) -> Result<Arc<Solid>> {
+        match self.output(task)? {
+            Output::Solid { solid, display } => Ok(self.made_now(solid, display)),
+            _ => Err(Error::Invalid(Refusal::OutOfStep)),
+        }
+    }
+
+    fn recipe_output(&mut self, task: Task) -> Result<(Arc<Solid>, Vec<usize>, Option<FaceMap>)> {
+        match self.output(task)? {
+            Output::Recipe { solid, display, failed, faces } => {
+                Ok((self.made_now(solid, display), failed.into_iter().map(|k| k as usize).collect(), faces))
             }
             _ => Err(Error::Invalid(Refusal::OutOfStep)),
         }
@@ -428,62 +601,53 @@ impl Replayer {
 }
 
 impl Solver for Replayer {
-    fn primitive(&mut self, _: &Primitive) -> Result<Arc<Solid>> {
-        self.next()
+    fn primitive(&mut self, primitive: &Primitive) -> Result<Arc<Solid>> {
+        self.next(primitive_task(primitive))
     }
 
     fn recipe(
         &mut self,
-        _: Option<&Arc<Solid>>,
-        _: &[(Arc<Solid>, DAffine3)],
-        _: &[(Arc<Solid>, DAffine3)],
-        _: &[(Arc<Solid>, DAffine3)],
+        base: Option<&Arc<Solid>>,
+        positives: &[(Arc<Solid>, DAffine3)],
+        negatives: &[(Arc<Solid>, DAffine3)],
+        intersects: &[(Arc<Solid>, DAffine3)],
     ) -> Result<(Arc<Solid>, Vec<usize>)> {
-        match self.outputs.next() {
-            Some(Output::Recipe { solid, display, failed, .. }) => {
-                let solid = Arc::new(solid);
-                self.displays.push((solid.clone(), display));
-                Ok((solid, failed.into_iter().map(|k| k as usize).collect()))
-            }
-            _ => Err(Error::Invalid(Refusal::OutOfStep)),
-        }
+        let task = recipe_task(self, base, positives, negatives, intersects, None);
+        self.recipe_output(task).map(|(solid, failed, _)| (solid, failed))
     }
 
     fn named_recipe(
         &mut self,
-        _: Option<&Arc<Solid>>,
-        _: &[(Arc<Solid>, DAffine3)],
-        _: &[(Arc<Solid>, DAffine3)],
-        _: &[(Arc<Solid>, DAffine3)],
-        _: Option<RecipeNames>,
+        base: Option<&Arc<Solid>>,
+        positives: &[(Arc<Solid>, DAffine3)],
+        negatives: &[(Arc<Solid>, DAffine3)],
+        intersects: &[(Arc<Solid>, DAffine3)],
+        names: Option<RecipeNames>,
     ) -> Result<(Arc<Solid>, Vec<usize>, Option<FaceMap>)> {
-        match self.outputs.next() {
-            Some(Output::Recipe { solid, display, failed, faces }) => {
-                let solid = Arc::new(solid);
-                self.displays.push((solid.clone(), display));
-                Ok((solid, failed.into_iter().map(|k| k as usize).collect(), faces))
-            }
-            _ => Err(Error::Invalid(Refusal::OutOfStep)),
-        }
+        let task = recipe_task(self, base, positives, negatives, intersects, names);
+        self.recipe_output(task)
     }
 
-    fn stretch(&mut self, _: &Arc<Solid>, _: &Stretch) -> Result<Arc<Solid>> {
-        self.next()
+    fn stretch(&mut self, solid: &Arc<Solid>, stretch: &Stretch) -> Result<Arc<Solid>> {
+        let task = stretch_task(self, solid, stretch);
+        self.next(task)
     }
 
     fn imprint(
         &mut self,
-        _: &Arc<Solid>,
-        _: &Arc<Solid>,
-        _: &DAffine3,
-        _: Option<&Arc<Solid>>,
-        _: &skraft_kernel::Clearance,
+        source: &Arc<Solid>,
+        receiver: &Arc<Solid>,
+        placed: &DAffine3,
+        previous: Option<&Arc<Solid>>,
+        clearance: &skraft_kernel::Clearance,
     ) -> Result<Arc<Solid>> {
-        self.next()
+        let task = imprint_task(self, source, receiver, placed, previous, clearance);
+        self.next(task)
     }
 
-    fn transform(&mut self, _: &Arc<Solid>, _: &DAffine3) -> Result<Arc<Solid>> {
-        self.next()
+    fn transform(&mut self, solid: &Arc<Solid>, transform: &DAffine3) -> Result<Arc<Solid>> {
+        let task = transform_task(self, solid, transform);
+        self.next(task)
     }
 
     fn slab(
@@ -494,63 +658,54 @@ impl Solver for Replayer {
         upper: Bound,
         names: Option<&SlabNames>,
     ) -> Result<(Arc<Solid>, Option<FaceMap>)> {
-        if !self.made.contains(&Arc::as_ptr(solid))
-            && let Some((.., (s, d, f))) = find(&self.previewed.slabs, &slab_key(solid, frame, lower, upper, names), solid).cloned()
+        if !self.made(solid)
+            && let Some((.., (s, d, f))) = find(&self.first.slabs, &slab_key(solid, frame, lower, upper, names), solid).cloned()
         {
             self.displays.push((s.clone(), d));
             return Ok((s, f));
         }
+        let task = slab_task(self, solid, frame, lower, upper, names);
         if names.is_none() {
-            return Ok((self.next()?, None));
+            return Ok((self.next(task)?, None));
         }
-        match self.outputs.next() {
-            Some(Output::Recipe { solid, display, faces, .. }) => {
-                let solid = Arc::new(solid);
-                self.displays.push((solid.clone(), display));
-                self.made.insert(Arc::as_ptr(&solid));
-                Ok((solid, faces))
-            }
-            _ => Err(Error::Invalid(Refusal::OutOfStep)),
-        }
+        self.recipe_output(task).map(|(solid, _, faces)| (solid, faces))
     }
 
     fn panel(&mut self, solid: &Arc<Solid>, names: &SlabNames, task: &PanelTask) -> Result<(Arc<Solid>, Option<FaceMap>, PanelMade)> {
-        if !self.made.contains(&Arc::as_ptr(solid))
+        if !self.made(solid)
             && let Some((.., (s, d, f, frame))) =
-                panel_key(solid, names, task).and_then(|key| find(&self.previewed.panels, &key, solid).cloned())
+                panel_key(solid, names, task).and_then(|key| find(&self.first.panels, &key, solid).cloned())
         {
             self.displays.push((s.clone(), d));
             if task.candidates.is_empty() {
                 return Ok((s, f, PanelMade { frame, equal: None }));
             }
-            return match self.outputs.next() {
-                Some(Output::PanelMade(made)) => Ok((s, f, made)),
+            let made = panel_task(self, solid, names, task, true);
+            return match self.output(made)? {
+                Output::PanelMade(made) => Ok((s, f, made)),
                 _ => Err(Error::Invalid(Refusal::OutOfStep)),
             };
         }
-        match self.outputs.next() {
-            Some(Output::Panel { solid, display, faces, made }) => {
-                let solid = Arc::new(solid);
-                self.displays.push((solid.clone(), display));
-                self.made.insert(Arc::as_ptr(&solid));
-                Ok((solid, faces, made))
-            }
+        let task = panel_task(self, solid, names, task, false);
+        match self.output(task)? {
+            Output::Panel { solid, display, faces, made } => Ok((self.made_now(solid, display), faces, made)),
             _ => Err(Error::Invalid(Refusal::OutOfStep)),
         }
     }
 
-    fn congruent(&mut self, _: &Arc<Solid>, _: &[Arc<Solid>]) -> Result<Option<(usize, DAffine3)>> {
-        match self.outputs.next() {
-            Some(Output::Congruent(found)) => Ok(found.map(|(k, t)| (k as usize, t))),
+    fn congruent(&mut self, solid: &Arc<Solid>, candidates: &[Arc<Solid>]) -> Result<Option<(usize, DAffine3)>> {
+        let task = congruent_task(self, solid, candidates);
+        match self.output(task)? {
+            Output::Congruent(found) => Ok(found.map(|(k, t)| (k as usize, t))),
             _ => Err(Error::Invalid(Refusal::OutOfStep)),
         }
     }
 
-    fn node(&mut self, _: &[Arc<Solid>], _: &[TreeBody], _: &NodeOp, _: &[[f64; 3]]) -> Result<NodeOutcome> {
-        match self.outputs.next() {
-            Some(Output::Node { solid, display, faces, op, failed, refusal, inner, raw }) => {
-                let solid = Arc::new(solid);
-                self.displays.push((solid.clone(), display));
+    fn node(&mut self, leaves: &[Arc<Solid>], children: &[TreeBody], op: &NodeOp, picks: &[[f64; 3]]) -> Result<NodeOutcome> {
+        let task = node_task(self, leaves, children, op, picks);
+        match self.output(task)? {
+            Output::Node { solid, display, faces, op, failed, refusal, inner, raw } => {
+                let solid = self.made_now(solid, display);
                 let raw = raw.map(|(s, f)| (Arc::new(s), f));
                 Ok(NodeOutcome { solid, faces, op, failed, refusal, inner, raw })
             }
@@ -578,6 +733,45 @@ mod tests {
         let print = skraft_kernel::names::fingerprint;
         assert_eq!(print(shape.record()), print(other.record()));
         (shape, other)
+    }
+
+    /// A call of the second pass is the first's when it asks the same shape, however it names
+    /// its faces; a solid placed otherwise is another call.
+    #[test]
+    fn a_call_placed_otherwise_is_out_of_step() {
+        let recipe = |placement: DAffine3, names: Option<RecipeNames>| Task::Recipe {
+            base: None,
+            positives: vec![(EARLIER, DAffine3::IDENTITY)],
+            negatives: vec![(0, placement)],
+            intersects: Vec::new(),
+            names,
+        };
+        let first = recipe(DAffine3::IDENTITY, None);
+        assert!(
+            same_call(
+                &first,
+                &recipe(
+                    DAffine3::IDENTITY,
+                    Some(RecipeNames { positives: Vec::new(), negatives: Vec::new(), intersects: Vec::new(), base: None })
+                )
+            ),
+            "named otherwise"
+        );
+        assert!(!same_call(&first, &recipe(DAffine3::from_rotation_y(0.4), None)), "placed otherwise");
+    }
+
+    /// A node's leaf placed otherwise is another call; a level computed already on one side
+    /// stands for what is under it on the other.
+    #[test]
+    fn a_node_s_leaf_placed_otherwise_is_out_of_step() {
+        use skraft_kernel::names::TreeNode;
+        let body = |placement: DAffine3, node: TreeNode| TreeBody { id: 3, negative: true, intersect: false, placement, node };
+        let leaf = || TreeNode::Leaf { solid: 0, recipe: None };
+        let group = |placement: DAffine3| TreeNode::Group { children: vec![body(placement, leaf())], op: None };
+        let first = [body(DAffine3::IDENTITY, group(DAffine3::IDENTITY))];
+        assert!(same_tree(&first, &[body(DAffine3::IDENTITY, group(DAffine3::IDENTITY))]));
+        assert!(!same_tree(&first, &[body(DAffine3::IDENTITY, group(DAffine3::from_rotation_y(0.4)))]), "a leaf placed otherwise");
+        assert!(same_tree(&first, &[body(DAffine3::IDENTITY, TreeNode::Earlier { solid: EARLIER })]), "computed already");
     }
 
     #[test]

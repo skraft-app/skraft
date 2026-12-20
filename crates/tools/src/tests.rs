@@ -13060,3 +13060,77 @@ fn each_tool_shows_its_own_axes_by_default() {
         assert_eq!(axes(&e).as_deref(), Some(default), "{tool:?}");
     }
 }
+
+/// A box panelled on all its faces, a block in a side panel's part, the box made 400 higher: the
+/// side's longest edge another, its panel's axes turn in its plane. The block, turned into the
+/// new axes by the operation following the stretch ([`Operation::TurnMade`]), keeps its
+/// orientation on the panel; the part's shape is made with it there; both are one undo step
+/// (docs/model/generators.md#recomputing).
+#[test]
+fn a_panel_turned_in_its_plane_turns_its_bodies_in_the_same_step() {
+    use glam::DAffine3;
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
+    e.set_tool(ToolKind::Select);
+    panel_faces(&mut e, EntityPath::root(a), |tags| tags.iter().map(|t| t[0].clone()).collect());
+    // A side panel: as high as the box.
+    let d = e.document();
+    let module = d.resolve(&EntityPath::root(a)).unwrap().component;
+    let side = d
+        .module(module)
+        .unwrap()
+        .children()
+        .iter()
+        .filter(|x| d.part(x.component).is_ok())
+        .find(|x| {
+            let (lo, hi) = bounds_of(&e, &EntityPath::new(vec![a], x.id));
+            (hi.z - lo.z - 300.0).abs() < 1e-6 && (hi.y - lo.y - 400.0).abs() > 1.0
+        })
+        .unwrap()
+        .id;
+    let path = EntityPath::new(vec![a], side);
+    let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(10.0, 20.0, 30.0) };
+    let op = Operation::AddBody {
+        target: path.clone(),
+        primitive,
+        placement: DAffine3::IDENTITY,
+        sign: skraft_model::Sign::Positive,
+        scope: Scope::All,
+    };
+    e.apply(op).unwrap();
+    e.poll();
+    let p = e.document().part(e.document().resolve(&path).unwrap().component).unwrap();
+    let block = p.children.iter().find(|b| !p.body_of(b).is_generated()).unwrap().id;
+    // The block's orientation in the world, and the steps.
+    let held = |e: &Editor| {
+        let d = e.document();
+        let x = d.resolve(&path).unwrap();
+        let p = d.part(x.component).unwrap();
+        (d.transform_of(&path.occurrences).unwrap() * x.transform * p.child(block).unwrap().placement).matrix3
+    };
+    let before = held(&e);
+    e.apply(Operation::Stretch {
+        context: Vec::new(),
+        occurrences: vec![a],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::Z,
+        cuts: vec![150.0],
+        moves: vec![0.0, 400.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    for _ in 0..4 {
+        e.poll();
+    }
+    assert!(!e.busy(), "the turn done too");
+    assert!(held(&e).abs_diff_eq(before, 1e-9), "turned with the panel's axes: {:?} for {:?}", held(&e), before);
+    let d = e.document();
+    let p = d.part(d.resolve(&path).unwrap().component).unwrap();
+    assert!(skraft_model::testing::shape_follows(p, block), "the shape made with the block turned");
+    // One undo: before the stretch.
+    e.undo();
+    assert!(held(&e).abs_diff_eq(before, 1e-9));
+    let (lo, hi) = bounds_of(&e, &path);
+    assert!((hi.z - lo.z - 300.0).abs() < 1e-6, "the stretch undone with its turn: {lo} {hi}");
+}

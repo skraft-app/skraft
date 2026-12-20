@@ -2383,6 +2383,8 @@ operation:
   set_clearance: "Set the Imprint"
   slice: "Slice"
   detach: "Detach"
+  # The content of parts made turned with their panel's axes, after the operation that turned them.
+  turn_made: "Turn the Parts' Content"
   set_slice: "Edit the Slicing"
   trim: "Trim"
   set_trim: "Edit the Trimming"

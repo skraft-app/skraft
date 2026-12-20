@@ -27,6 +27,9 @@ mod stretch;
 mod twins;
 mod weld;
 
+#[cfg(any(test, feature = "engine"))]
+#[doc(hidden)]
+pub mod testing;
 #[cfg(test)]
 mod tests;
 
@@ -45,7 +48,7 @@ pub use drawing::{
 };
 pub use fast_hash::{FastBuild, FastHasher, FastMap, FastSet};
 pub use generators::{
-    Generator, GeneratorKind, GeneratorOutput, OutputKey, Paneling, Slice, SourceStretched, frame_across, own_names, slab_names,
+    Generator, GeneratorKind, GeneratorOutput, MadeTurn, OutputKey, Paneling, Slice, SourceStretched, frame_across, own_names, slab_names,
     source_face_tags,
 };
 pub use history::History;
@@ -59,7 +62,7 @@ pub use links::imprints::{ImprintPair, ImprintPlan, ImprintProbe, ImprintRecipe}
 pub use links::overlaps::{LinkOverlap, LinkOverlaps, OverlapMemo, OverlapProbe};
 pub use links::{Followed, Link, LinkMap, LinkSource, LinkState, LinkStatus};
 pub use ops::{
-    Applied, BodiesTo, Boolean, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, Previewed, ProfileRange, RawAsk, Scope, SlabOf,
+    Applied, BodiesTo, Boolean, FirstPass, MAX_ARRAY, NodeRaw, Operation, Outcome, Prepared, ProfileRange, RawAsk, Scope, SlabOf,
     StretchWarnings, Warning, remember_panel, remember_slab,
 };
 pub use paint::{Coat, compose};

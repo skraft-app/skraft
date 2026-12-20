@@ -1,7 +1,7 @@
 //! Changing a component's axes (docs/decisions/0054-changing-a-components-axes.md): nothing moves
 //! in the world, what is stored in those axes is brought into the new ones.
 
-use glam::{DAffine3, DMat3, DVec3};
+use glam::{DAffine3, DMat3, DQuat, DVec3};
 use skraft_kernel::orient;
 
 use crate::document::{Behavior, ComponentKind, Document, Id, StretchMask, is_identity};
@@ -129,6 +129,19 @@ impl Document {
         }
         Ok(())
     }
+}
+
+/// What of the rotation `m` turns about `axis` (a unit vector): its twist, the rotation left once
+/// the one tilting `axis` (its swing) is taken away — `m` = swing × twist. The identity for a
+/// rotation that only tilts `axis`, or a half turn about a line square to it.
+pub(crate) fn turn_about(m: &DMat3, axis: DVec3) -> DMat3 {
+    let q = DQuat::from_mat3(m);
+    let along = axis * q.xyz().dot(axis);
+    let twist = DQuat::from_xyzw(along.x, along.y, along.z, q.w);
+    if twist.length_squared() < 1e-24 {
+        return DMat3::IDENTITY;
+    }
+    DMat3::from_quat(twist.normalize())
 }
 
 /// `t`, exactly the identity when it is one to rounding: a part back in its body's axes is plain.

@@ -27,6 +27,15 @@ fn board(h: &mut History) -> Id {
     add(h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(100.0, 50.0, 18.0) })
 }
 
+/// A board sliced across at 40, at the root: its occurrence, the slicing.
+fn sliced_board(h: &mut History) -> (Id, Slice) {
+    let a = board(h);
+    let slice = Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![kernel::Bound::At(40.0)], dropped: vec![], reuse: false };
+    let targets = vec![(EntityPath::root(a), GeneratorKind::Slice(slice.clone()))];
+    h.apply(Operation::Generate { kept: Vec::new(), removed: Vec::new(), targets, scope: Scope::This }).unwrap();
+    (a, slice)
+}
+
 /// A board and a pin through it, at the root.
 fn board_and_pin(h: &mut History) -> (Id, Id) {
     let a = board(h);
@@ -420,32 +429,28 @@ fn samples() -> Vec<Sample> {
             }
         },
         |h| {
-            let a = board(h);
-            let slice =
-                Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![kernel::Bound::At(40.0)], dropped: vec![], reuse: false };
-            h.apply(Operation::Generate {
-                kept: Vec::new(),
-                removed: Vec::new(),
-                targets: vec![(EntityPath::root(a), GeneratorKind::Slice(slice))],
-                scope: Scope::This,
-            })
-            .unwrap();
+            sliced_board(h);
             let half = h.document().generators()[0].outputs[0].part;
             Operation::Detach { parts: vec![half] }
         },
         |h| {
-            let a = board(h);
-            let slice =
-                Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![kernel::Bound::At(40.0)], dropped: vec![], reuse: false };
-            h.apply(Operation::Generate {
-                kept: Vec::new(),
-                removed: Vec::new(),
-                targets: vec![(EntityPath::root(a), GeneratorKind::Slice(slice.clone()))],
-                scope: Scope::This,
-            })
-            .unwrap();
+            let (_, slice) = sliced_board(h);
             let g = h.document().generators()[0].id;
             Operation::SetGenerator { generator: g, kind: GeneratorKind::Slice(Slice { cuts: vec![kernel::Bound::At(60.0)], ..slice }) }
+        },
+        |h| {
+            let (a, _) = sliced_board(h);
+            let o = h.document().generators()[0].outputs[0].clone();
+            // A block in the part besides its slab: what turns.
+            let d = h.document();
+            let module = d.resolve(&EntityPath::root(a)).unwrap().component;
+            let at = d.module(module).unwrap().children().iter().find(|x| x.component == o.part).unwrap().id;
+            let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(10.0, 20.0, 30.0) };
+            let target = EntityPath::new(vec![a], at);
+            h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All })
+                .unwrap();
+            let turn = glam::DMat3::from_rotation_z(std::f64::consts::FRAC_PI_2);
+            Operation::TurnMade { turns: vec![MadeTurn { part: o.part, body: o.body, turn }] }
         },
         // Stretching (docs/tools/stretch.md) and profiles (docs/tools/prism.md).
         |h| {

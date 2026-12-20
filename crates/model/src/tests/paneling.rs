@@ -890,6 +890,13 @@ fn body_box(h: &History, path: &EntityPath, body: Id) -> (DVec3, DVec3) {
     placed_box(&p.body_of(b).solid, &(d.transform_of(&path.occurrences).unwrap() * x.transform * b.placement))
 }
 
+/// Whether the shape of the part `path` leads to is made with its body `body` where its recipe
+/// places it ([`crate::testing::shape_follows`]).
+fn shape_follows(h: &History, path: &EntityPath, body: Id) -> bool {
+    let d = h.document();
+    crate::testing::shape_follows(d.part(d.resolve(path).unwrap().component).unwrap(), body)
+}
+
 /// A block 10 × 20 × 30 drawn at the origin of the part `path` leads to: its body.
 fn block(h: &mut History, path: &EntityPath) -> Id {
     let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(10.0, 20.0, 30.0) };
@@ -915,6 +922,7 @@ fn a_panel_whose_axes_turn_keeps_its_bodies_turned_alike() {
     h.apply(Operation::SetGenerator { generator: g1, kind: GeneratorKind::Paneling(Paneling { thickness: 500.0, ..first }) }).unwrap();
     let (a, b) = body_box(&h, &path, body);
     assert!((b - a).abs_diff_eq(hi - lo, 1e-6), "turned: {:?} for {:?}", b - a, hi - lo);
+    assert!(shape_follows(&h, &path, body), "the part's shape made with the body turned");
     // Undone: as it was.
     assert!(h.undo());
     let (a, b) = body_box(&h, &path, body);
@@ -950,6 +958,7 @@ fn a_carcass_stretched_past_its_width_keeps_its_panels_bodies_turned_alike() {
     at(&panels(&h, o), [0.0, 0.0, 0.0], [18.0, 400.0, 700.0]);
     let (a, b) = body_box(&h, &path, body);
     assert!((b - a).abs_diff_eq(hi - lo, 1e-6), "turned: {:?} for {:?}", b - a, hi - lo);
+    assert!(shape_follows(&h, &path, body), "the part's shape made with the body turned");
 }
 
 /// A thickness through the carcass (250 inward, its top and bottom meeting): the back gives no
@@ -1407,13 +1416,10 @@ fn a_panel_alone_pulled_across_its_thickness_is_detached() {
     }
 }
 
-/// A box tapered on its four sides, its sides lined, the taper changed through a panel: its
-/// faces named under the node's body in the operation as after it, the panels made again
-/// (reported 2026-12-19: emptied, their faces named under the node's child only).
-#[test]
-fn a_tapered_source_changed_through_a_panel_keeps_its_panels() {
-    let mut h = History::new(Document::new());
-    let o = carcass(&mut h);
+/// A carcass tapered 10° on its four sides, its top fixed, its sides lined (mitred): its
+/// occurrence, the taper's node.
+fn tapered_carcass(h: &mut History) -> (Id, Id) {
+    let o = carcass(h);
     let target = EntityPath::root(o);
     let (part, p, _) = h.document().resolve_part(&target).unwrap();
     let bodies = vec![p.children[0].id];
@@ -1424,7 +1430,7 @@ fn a_tapered_source_changed_through_a_panel_keeps_its_panels() {
         .apply(Operation::Taper { target, occurrences: bodies, angle: 10.0, inset: None, pull: DVec3::NEG_Z, picks, scope: Scope::All })
         .unwrap()
         .body_occurrences[0];
-    let all = faces(&h, part);
+    let all = faces(h, part);
     let sides: Vec<FaceTag> = all.iter().filter(|(_, n)| n.z.abs() < 0.9).map(|(t, _)| t.clone()).collect();
     assert_eq!(sides.len(), 4, "{all:?}");
     let p = Paneling {
@@ -1436,7 +1442,17 @@ fn a_tapered_source_changed_through_a_panel_keeps_its_panels() {
         reuse: true,
         mirrored: true,
     };
-    panel(&mut h, o, p).unwrap();
+    panel(h, o, p).unwrap();
+    (o, node)
+}
+
+/// A box tapered on its four sides, its sides lined, the taper changed through a panel: its
+/// faces named under the node's body in the operation as after it, the panels made again
+/// (reported 2026-12-19: emptied, their faces named under the node's child only).
+#[test]
+fn a_tapered_source_changed_through_a_panel_keeps_its_panels() {
+    let mut h = History::new(Document::new());
+    let (o, node) = tapered_carcass(&mut h);
     let made =
         |h: &History| panels(h, o).iter().map(|(p, _)| h.document().part(*p).unwrap().shape().record().faces.len()).collect::<Vec<_>>();
     assert!(made(&h).iter().all(|&n| n > 0), "{:?}", made(&h));
@@ -1444,4 +1460,29 @@ fn a_tapered_source_changed_through_a_panel_keeps_its_panels() {
     h.apply(Operation::SetTaper { target, occurrence: node, angle: 5.0, inset: None, pull: None, picks: Vec::new(), scope: Scope::All })
         .unwrap();
     assert!(made(&h).iter().all(|&n| n > 0), "{:?}", made(&h));
+}
+
+/// A box tapered on its four sides, its sides lined, a block in a side panel's part, the taper
+/// changed through a panel: the panel's face tilts, its axes with it, not turned in its plane —
+/// the block follows the panel, held in its part as it was, and the part's shape is made with
+/// it there (reported 2026-12-20: a hole through a panel kept its orientation in the world
+/// instead, and the part's shape kept the hole as it was before the change).
+#[test]
+fn a_panel_whose_face_tilts_carries_its_bodies_with_it() {
+    let mut h = History::new(Document::new());
+    let (o, node) = tapered_carcass(&mut h);
+    let d = h.document();
+    let m = d.resolve(&EntityPath::root(o)).unwrap().component;
+    let path = EntityPath::new(vec![o], d.module(m).unwrap().children()[0].id);
+    let body = block(&mut h, &path);
+    let held = |h: &History| {
+        let d = h.document();
+        d.part(d.resolve(&path).unwrap().component).unwrap().child(body).unwrap().placement
+    };
+    let was = held(&h);
+    let target = into_source(&h, o);
+    h.apply(Operation::SetTaper { target, occurrence: node, angle: 5.0, inset: None, pull: None, picks: Vec::new(), scope: Scope::All })
+        .unwrap();
+    assert!(held(&h).abs_diff_eq(was, 1e-9), "held as it was: {:?} for {:?}", held(&h), was);
+    assert!(shape_follows(&h, &path, body), "the part's shape made with the block where it is held");
 }

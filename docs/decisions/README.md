@@ -91,10 +91,11 @@ state and link the records behind it.
 | 0082 | [The parts list is filtered by a search, its letters the whole model's](0082-parts-list-filter.md) | accepted (2026-12-13; built) |
 | 0083 | [Parts are checked in the parts list, apart from the 3D selection](0083-parts-list-checked-parts.md) | accepted (2026-12-14; built) |
 | 0084 | [Stretch keeps a profile's arcs circular, and never loses a profile in silence](0084-stretch-keeps-profile-arcs-circular.md) | accepted (2026-12-14; built) |
-| 0085 | [A generator keeps its frames, and reads its parts' axes from the parts](0085-generators-keep-their-frames.md) | accepted (2026-12-14; built) |
+| 0085 | [A generator keeps its frames, and reads its parts' axes from the parts](0085-generators-keep-their-frames.md) | accepted (2026-12-14; built; amended 2026-12-20 by 0092) |
 | 0086 | [The orbit has no bound at the poles; a free orbit rolls the view, the orbit levels it again](0086-free-orbit-and-gravity.md) | accepted (2026-12-14; built) |
 | 0087 | [Modified documents are saved automatically, and offered back at launch](0087-autosave-and-recovery.md) | accepted (2026-12-15; built) |
 | 0088 | [A solid seen closely is drawn from a finer mesh](0088-display-meshes-refined-by-the-view.md) | accepted (2026-12-16; built) |
 | 0089 | [One logic, one owner](0089-one-logic-one-owner.md) | accepted (2026-12-17) |
 | 0090 | [A tool done is kept as the previous tool, which takes what is typed after it](0090-the-previous-tool-takes-what-is-typed-after.md) | accepted (2026-12-18; built for Move, Rotate, the drawing tools and Stretch) |
 | 0091 | [Agents learn Skraft from its MCP server: a skill and the guide's pages built in](0091-agents-learn-skraft-from-the-server.md) | accepted (2026-12-19) |
+| 0092 | [An operation's second pass checks it makes the first's calls; what it cannot, the next one does](0092-an-operation-s-second-pass-checks-its-calls.md) | accepted (2026-12-20; built) |
