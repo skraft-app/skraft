@@ -371,10 +371,7 @@ impl<S: Round> Tool for RoundTool<S> {
     }
 
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
-        let mut options = self.shape.options(cx);
-        options.extend(shared_options(cx, &self.first));
-        options.extend(part_options(cx, &self.first));
-        options
+        drawing_options(cx, &self.first, self.shape.options(cx).into_iter().chain(shared_options(cx, &self.first)))
     }
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {

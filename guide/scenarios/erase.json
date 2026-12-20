@@ -9,7 +9,7 @@
     { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 600, 0] } }, { "vcb": "300;100" }, { "vcb": "18" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 3, "/parts/1/bounds/world/min": [0, 300, 0] } },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "call": "view.camera", "params": { "perspective": true, "eye": [800, -600, 800], "target": [150, 350, 0] } },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "erase" }] } },
     { "shot": "erase-01-tool", "around": ["ribbon_label:modelling/selection", "ribbon:tool.erase"], "mark": ["ribbon:tool.erase"] },

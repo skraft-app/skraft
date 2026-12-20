@@ -161,9 +161,6 @@ pub struct Editor {
     /// What a change to the open part reaches (docs/model/data-model.md): every occurrence, until said otherwise
     /// for this opening.
     part_scope: Scope,
-    /// Whether a shape drawn in the open part takes material away (a machining) or adds it
-    /// (docs/model/bodies.md): taking away, until said otherwise for this opening.
-    body_sign: Sign,
     /// The machining hovered in the entity info's list (drawn hovered in the view).
     listed_hover: Option<Id>,
     /// The parts selected at any depth under « Parts » (docs/tools/selection.md), by their
@@ -419,7 +416,6 @@ impl Editor {
             open_part: None,
             open_composition: Vec::new(),
             part_scope: Scope::All,
-            body_sign: Sign::Negative,
             listed_hover: None,
             model_selected: false,
             chosen: None,
@@ -674,13 +670,10 @@ impl Editor {
         self.part_scope = scope;
     }
 
-    /// Whether a shape drawn in the open part adds material or takes it away (docs/model/bodies.md).
+    /// The sign the active drawing tool gives the body it draws in the open part: its « Solide »
+    /// (docs/model/bodies.md#the-interface-of-bodies), a machining for another tool.
     pub fn body_sign(&self) -> Sign {
-        self.body_sign
-    }
-
-    pub fn set_body_sign(&mut self, sign: Sign) {
-        self.body_sign = sign;
+        tools::sign_of(self.tool_settings.get(self.tool.kind().id()).unwrap_or(&NO_SETTINGS))
     }
 
     /// Are an open part's bodies shown (blanks ghosts, machinings solids): is a part open?
@@ -1141,7 +1134,6 @@ impl Editor {
             axes_in_context: self.axes_in_context(),
             recipe: self.scene.recipe().filter(|_| self.showing_machinings()),
             part_scope: self.part_scope,
-            body_sign: self.body_sign,
             selection: &self.selection,
             deep: &self.deep,
             deep_guides: &self.deep_guides,

@@ -55,13 +55,13 @@
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::kernel::profile::{self, Corner};
-use skraft_model::{EntityPath, Id, Primitive};
+use skraft_model::{EntityPath, Id, Primitive, Sign};
 
 use super::kit::again::{Made, Replays, keep_made, typed_again};
 use super::kit::face::{self, Face};
 use super::{
-    ASK_NAME, BLUE, Command, Cx, DRAW_IN, DragClicks, GREEN, INK, Key, MAGENTA, OptionChoice, OptionValue, PICK_MATERIAL, Preview, RED,
-    Tool, ToolInput, ToolKind, ToolOption, alt_key, copy_key,
+    ASK_NAME, BLUE, BODY_SIGN, Command, Cx, DRAW_IN, DragClicks, GREEN, INK, Key, MAGENTA, OptionChoice, OptionValue, OptionValues,
+    PICK_MATERIAL, Preview, RED, Tool, ToolInput, ToolKind, ToolOption, alt_key, copy_key,
 };
 use crate::camera::Ray;
 use crate::draw::{BoxStyle, Drawer, Drawing, Pen};
@@ -726,16 +726,67 @@ pub const PART_TOOLS: &[ToolKind] = &[ToolKind::Cuboid, ToolKind::Cylinder, Tool
 /// The part creation tools a setting of one of them is shared with, after OpenCutList's
 /// `get_action_option_sync_actions` (Rectangle, Circle, Polygon): the offset and the centred
 /// height with the tools that have them, « Dessiner dans », « Pipette » and « Nommage des
-/// pièces » with all five; the solid tools' « Conserver A », « Conserver B » and broom with
+/// pièces » and « Solide » with all five; the solid tools' « Conserver A », « Conserver B » and broom with
 /// the three of them (docs/tools/solid-tools.md); none for the others.
 pub fn synced_with(key: &str) -> &'static [ToolKind] {
     const DRAWN: &[ToolKind] = &[ToolKind::Cuboid, ToolKind::Cylinder, ToolKind::RegularPrism, ToolKind::Prism];
     match key {
         OFFSET | PULL_CENTERED => DRAWN,
-        DRAW_IN | PICK_MATERIAL | ASK_NAME => PART_TOOLS,
+        DRAW_IN | PICK_MATERIAL | ASK_NAME | BODY_SIGN => PART_TOOLS,
         super::boolean::KEEP_TARGETS | super::boolean::KEEP_TOOLS | super::boolean::DROP_UNUSED => super::boolean::SOLID_TOOLS,
         _ => &[],
     }
+}
+
+/// The signs of « Solide » ([`BODY_SIGN`]), in its order — a machining first, what a part opened
+/// is most often for —, each with its value and icon.
+const SIGNS: [(Sign, &str, &str); 3] =
+    [(Sign::Negative, "negative", "subtract"), (Sign::Positive, "positive", "union"), (Sign::Intersect, "intersect", "intersect")];
+
+/// The sign « Solide » gives among a drawing tool's saved settings `options`: a machining until
+/// said otherwise.
+pub fn sign_of(options: &OptionValues) -> Sign {
+    let saved = match options.get(BODY_SIGN) {
+        Some(OptionValue::Choice(v)) => SIGNS.iter().find(|(_, value, _)| v == value),
+        _ => None,
+    };
+    saved.map_or(Sign::Negative, |(sign, _, _)| *sign)
+}
+
+/// « Solide », in an open part only (docs/model/bodies.md#the-interface-of-bodies): what the
+/// shape drawn makes there — a machining, a blank or an intersection.
+fn sign_option(cx: &Cx<'_>) -> Option<ToolOption> {
+    cx.open_part?;
+    let sign = sign_of(cx.options);
+    let texts = |s: Sign| match s {
+        Sign::Negative => (t!("tool.shape.option.sign_negative"), t!("tool.shape.option.sign_negative_tip")),
+        Sign::Positive => (t!("tool.shape.option.sign_positive"), t!("tool.shape.option.sign_positive_tip")),
+        Sign::Intersect => (t!("tool.shape.option.sign_intersect"), t!("tool.shape.option.sign_intersect_tip")),
+    };
+    let choices = SIGNS
+        .iter()
+        .map(|&(s, value, icon)| {
+            let (label, tip) = texts(s);
+            OptionChoice { value, label, tip, icon: Some(icon) }
+        })
+        .collect();
+    let value = SIGNS.iter().find(|(s, _, _)| *s == sign).map_or("negative", |(_, v, _)| v);
+    Some(ToolOption {
+        key: BODY_SIGN,
+        label: t!("tool.shape.option.sign"),
+        tip: t!("tool.shape.option.sign_tip"),
+        value: OptionValue::Choice(value.into()),
+        choices,
+        saved: true,
+        icon: None,
+        swatch: None,
+    })
+}
+
+/// A drawing tool's options: « Solide » first in an open part (what the shape will be decides
+/// the rest), then the tool's `own`, then its part options.
+fn drawing_options(cx: &Cx<'_>, first: &First, own: impl IntoIterator<Item = ToolOption>) -> Vec<ToolOption> {
+    sign_option(cx).into_iter().chain(own).chain(part_options(cx, first)).collect()
 }
 
 /// The part creation tools' last options (none in an open part, a body made there is no new
@@ -1241,11 +1292,11 @@ impl Tool for CuboidTool {
             true,
             "rectangle_centered",
         );
-        [offset_option(cx), fillet_option(cx), centered]
-            .into_iter()
-            .chain(shared_options(cx, &self.first))
-            .chain(part_options(cx, &self.first))
-            .collect()
+        drawing_options(
+            cx,
+            &self.first,
+            [offset_option(cx), fillet_option(cx), centered].into_iter().chain(shared_options(cx, &self.first)),
+        )
     }
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {

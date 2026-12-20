@@ -168,7 +168,7 @@ Decision [0038](../decisions/0038-components-library-card.md).
     it held stays, unused when placed nowhere else; the modules left empty go
     ([Empty modules](../model/data-model.md#components-parts-and-modules)). Disabled for
     the module edited and those above it.
-- **« Purger les inutilisés »** (the card's menu, and `components.purge`): drops every
+- **« Purger les inutilisés »** (the card's menu, and `model.components.purge`): drops every
   component of « Inutilisés », with what they hold that the model does not place elsewhere — `Operation::PurgeUnused`, one step, undone as any.
 
 ## Search
@@ -204,11 +204,11 @@ Decision [0038](../decisions/0038-components-library-card.md).
 
 ## Commands and driving
 
-- `view.library` shows or closes the card; `components.purge` (the card's menu, the command
+- `view.library` shows or closes the card; `model.components.purge` (the card's menu, the command
   palette).
 - Control protocol ([Control protocol](../control-protocol.md), `crates/control/src/editor.rs`):
-  `model.components` lists them (id, name, kind, named, count, unused) with the one chosen and
-  whether the library is disabled; `components.place { component }` starts carrying one, put
-  down by a `tool.input` click (Escape gives it up); `components.select`,
-  `components.replace`, `components.delete` (`{ component }`) and `components.purge` do as
+  `model.components.list` lists them (id, name, kind, named, count, unused) with the one chosen and
+  whether the library is disabled; `model.components.place { component }` starts carrying one, put
+  down by a `tool.input` click (Escape gives it up); `model.components.select`,
+  `model.components.replace`, `model.components.delete` (`{ component }`) and `model.components.purge` do as
   the menu's, refused (422) when the menu's entry is greyed. Headless too.

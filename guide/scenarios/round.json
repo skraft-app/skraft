@@ -5,7 +5,7 @@
     { "note": "A tabletop, 600 × 400, 20 thick.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;400" }, { "vcb": "20" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "round" }] } },
     { "shot": "round-01-tool", "around": ["ribbon_label:modelling/build/reshape", "ribbon:tool.round"], "mark": ["ribbon:tool.round"] },
     { "shot": "round-04-options", "around": "tool_card",
@@ -19,7 +19,7 @@
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "The tabletop, its two edges rounded: a round node over its blank.",
       "call": "model.geometry", "expect": { "/parts/0/volume": 4790729.2007, "/parts/0/bodies/0/nature": "round" } },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "shot": "round-03-rounded" }
   ]
 }

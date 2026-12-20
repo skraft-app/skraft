@@ -36,19 +36,38 @@ header h1 { font-size: 14px; margin: 0; font-weight: 600; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--weak); }
 .dot.on { background: var(--ok); }
 .dot.off { background: var(--bad); }
-main { flex: 1; display: grid; grid-template-columns: 290px 1fr; min-height: 0; }
-aside { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+main { flex: 1; display: grid; grid-template-columns: var(--side, 340px) 1fr; min-height: 0; }
+aside { border-right: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; position: relative; }
+/* Its right edge, dragged: the column's width. */
+.resize { position: absolute; top: 0; right: -3px; width: 6px; height: 100%; cursor: col-resize; z-index: 1; }
+.resize:hover, .resize.on { background: var(--accent); opacity: .4; }
 .tabs { display: flex; gap: 2px; padding: 8px 8px 0; }
 .tabs button { flex: 1; }
 .search { padding: 8px; }
 .list { overflow: auto; flex: 1; padding: 0 4px 8px; }
-.group { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--weak); padding: 10px 8px 4px; }
+/* A section, as a tree: its own name, indented by its depth (--depth), a dot before a level's;
+   each section a block holding its methods and its own sections, so that its name stays at the
+   top, under its parents' names (--top), while its methods scroll, and goes with its section. */
+.section.root { border-top: 1px solid var(--line); margin-top: 6px; }
+.list > .section.root:first-child { border-top: none; margin-top: 0; }
+.group {
+  display: flex; align-items: center; height: 28px; box-sizing: border-box;
+  font: 600 13px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--text);
+  padding: 0 8px 0 calc(8px + var(--depth, 0) * 14px);
+  white-space: nowrap; overflow: hidden;
+  position: sticky; top: var(--top, 0); background: var(--panel); z-index: calc(10 - var(--depth, 0));
+}
+.group.root { height: 36px; font-size: 14px; }
+.group .sep { color: var(--weak); font-weight: 400; }
+.item.in { margin-left: calc(var(--depth, 0) * 14px + 14px); }
 .item {
   display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 5px; cursor: pointer;
   white-space: nowrap; overflow: hidden;
 }
 .item:hover { background: var(--code); }
-.item.sel { background: var(--accent-soft); }
+/* The method chosen: lit, a bar of the accent on its left, its verb in the accent. */
+.item.sel { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+.item.sel .name { color: var(--accent); font-weight: 600; }
 .item .name { overflow: hidden; text-overflow: ellipsis; flex: 1; }
 .item .when { color: var(--weak); font-size: 11px; }
 .empty { color: var(--weak); padding: 16px 8px; }
@@ -252,11 +271,13 @@ function unnull(s, root) {
 /** The choices of an enumeration (`enum`, or `oneOf` of `const`s): `[{value, tip}]`, or none. */
 function choices(s, root) {
   if (Array.isArray(s.enum)) return s.enum.map((v) => ({ value: v }));
+  // `const`s and `enum`s together: schemars puts the values without a description in one `enum`.
   const alts = s.oneOf || s.anyOf;
   if (Array.isArray(alts)) {
     const all = alts.map((a) => deref(a, root));
-    if (all.every((a) => "const" in a)) return all.map((a) => ({ value: a.const, tip: a.description }));
-    if (all.every((a) => Array.isArray(a.enum))) return all.flatMap((a) => a.enum.map((v) => ({ value: v, tip: a.description })));
+    if (all.every((a) => "const" in a || Array.isArray(a.enum))) {
+      return all.flatMap((a) => ("const" in a ? [a.const] : a.enum).map((v) => ({ value: v, tip: a.description })));
+    }
   }
   return null;
 }
@@ -303,7 +324,7 @@ function field(schema, root, optional) {
 }
 
 function choiceField(ch, s, optional) {
-  const sel = h("select", {}, optional || s.default === undefined ? h("option", { value: "", text: t("unset") }) : null,
+  const sel = h("select", {}, optional || s.default == null ? h("option", { value: "", text: t("unset") }) : null,
     ch.map((c, i) => h("option", { value: String(i), text: c.label ?? String(c.value), title: c.tip })));
   const index = (v) => ch.findIndex((c) => JSON.stringify(c.value) === JSON.stringify(v));
   if (s.default !== undefined && index(s.default) >= 0) sel.value = String(index(s.default));
@@ -350,7 +371,8 @@ function objectField(s, root) {
   for (const [name, sub] of Object.entries(s.properties)) {
     const [inner] = unnull(sub, root);
     const f = field(sub, root, !required.has(name));
-    const def = inner.default !== undefined ? inner.default : sub.default;
+    // A default of `null` (an optional's, schemars') says nothing: none shown.
+    const def = [inner.default, sub.default].find((d) => d !== undefined && d !== null);
     const desc = deref(sub, root).description || inner.description;
     grid.append(
       h("div", { class: "label" }, h("span", { class: "key", text: name }),
@@ -405,7 +427,8 @@ function listField(s, root) {
 }
 
 function boolField(s, optional) {
-  if (optional && s.default === undefined) {
+  // Optional without a default of its own (none, or schemars' `null`): yes, no, or left out.
+  if (optional && s.default == null) {
     return choiceField([{ value: true, label: t("bool_yes") }, { value: false, label: t("bool_no") }], {}, true);
   }
   const box = h("input", { type: "checkbox" });
@@ -419,7 +442,7 @@ function boolField(s, optional) {
 }
 
 function numberField(s, type) {
-  const input = h("input", { type: "number", class: "mono", step: type === "integer" ? "1" : "any", placeholder: s.default !== undefined ? String(s.default) : "" });
+  const input = h("input", { type: "number", class: "mono", step: type === "integer" ? "1" : "any", placeholder: s.default != null ? String(s.default) : "" });
   if (s.minimum !== undefined) input.min = s.minimum;
   if (s.maximum !== undefined) input.max = s.maximum;
   return {
@@ -430,7 +453,7 @@ function numberField(s, type) {
 }
 
 function textField(s) {
-  const input = h("input", { type: "text", class: "mono", placeholder: s.default !== undefined ? String(s.default) : "" });
+  const input = h("input", { type: "text", class: "mono", placeholder: s.default != null ? String(s.default) : "" });
   return {
     el: input,
     get: () => (input.value === "" ? undefined : input.value),
@@ -501,24 +524,48 @@ function listOf() {
   if (tab === "methods") {
     const f = filter.toLowerCase();
     const shown = methods.filter((m) => !f || m.name.toLowerCase().includes(f) || m.summary.toLowerCase().includes(f));
-    // By namespace, in the order they first come (`app.methods` mixes them).
+    // By namespace: the path before the verb.
     const groups = new Map();
     for (const m of shown) {
-      const g = m.name.split(".")[0];
+      const g = m.name.slice(0, m.name.lastIndexOf("."));
       if (!groups.has(g)) groups.set(g, []);
       groups.get(g).push(m);
     }
-    for (const [g, ms] of groups) {
-      list.append(h("div", { class: "group", text: g }));
-      for (const m of ms) list.append(h("div", { class: "item" + (current === m ? " sel" : ""), title: m.summary, onclick: () => select(m) },
-        h("span", { class: "name mono", text: m.name }), badges(m)));
+    // The roots in their order, each path under its parent (`model`, `model.components`,
+    // `model.components.bodies`…), whatever order the registry lists them in.
+    const roots = [...new Set(methods.map((m) => m.name.split(".")[0]))];
+    const rank = (g) => roots.indexOf(g.split(".")[0]);
+    const ordered = [...groups].sort(([a], [b]) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0));
+    // One block per section, made with its parents (a parent whose methods are all filtered
+    // out still holds its sections).
+    const ROOT_H = 36, SUB_H = 28;
+    const sections = new Map();
+    const section = (g) => {
+      if (sections.has(g)) return sections.get(g);
+      const depth = g.split(".").length - 1;
+      const cut = g.lastIndexOf(".") + 1;
+      const head = h("div", { class: "group" + (depth === 0 ? " root" : ""), title: g },
+        cut ? h("span", { class: "sep", text: "." }) : null, g.slice(cut));
+      head.style.setProperty("--depth", depth);
+      head.style.setProperty("--top", (depth === 0 ? 0 : ROOT_H + (depth - 1) * SUB_H) + "px");
+      const el = h("div", { class: "section" + (depth === 0 ? " root" : "") }, head);
+      (depth === 0 ? list : section(g.slice(0, cut - 1))).append(el);
+      sections.set(g, el);
+      return el;
+    };
+    for (const [g, ms] of ordered) {
+      const depth = g.split(".").length - 1;
+      const el = section(g);
+      for (const m of ms) el.append(h("div", { class: "item in" + (current === m ? " sel" : ""), style: `--depth: ${depth}`, title: m.name + "\n" + m.summary, onclick: () => select(m) },
+        // Its verb: the section says the path.
+        h("span", { class: "name mono", text: m.name.slice(m.name.lastIndexOf(".") + 1) }), badges(m)));
     }
   } else if (!historyList.length) {
     list.append(h("div", { class: "empty", text: t("history_empty") }));
   } else {
     for (const e of historyList) {
       const m = methods.find((x) => x.name === e.method);
-      list.append(h("div", { class: "item", title: e.params === undefined ? "" : JSON.stringify(e.params), onclick: () => m && select(m, e.params) },
+      list.append(h("div", { class: "item", title: e.method + (e.params === undefined ? "" : "\n" + JSON.stringify(e.params)), onclick: () => m && select(m, e.params) },
         h("span", { class: "name mono", text: e.method }),
         h("span", { class: "when", text: new Date(e.at).toLocaleTimeString() }),
         h("span", { class: "badge " + (e.ok ? "ok" : "bad"), text: String(e.status || "—") })));
@@ -528,17 +575,45 @@ function listOf() {
 }
 
 function renderSide() {
+  let list = listOf();
   const side = h("aside", {},
     h("div", { class: "tabs" },
       h("button", { class: tab === "methods" ? "on" : "", text: t("methods"), onclick: () => { tab = "methods"; renderSideAgain(); } }),
       h("button", { class: tab === "history" ? "on" : "", text: t("history"), onclick: () => { tab = "history"; renderSideAgain(); } })),
     tab === "methods"
       ? h("div", { class: "search" }, h("input", { type: "search", placeholder: t("filter"), value: filter,
-          oninput: (e) => { filter = e.target.value; side.replaceChild(listOf(), side.lastChild); } }))
+          oninput: (e) => { filter = e.target.value; const fresh = listOf(); list.replaceWith(fresh); list = fresh; } }))
       : h("div", { class: "search" }, h("button", { class: "small", text: t("clear"), disabled: !historyList.length,
           onclick: () => { historyList = []; localStorage.removeItem(HISTORY_KEY); renderSideAgain(); } })),
-    listOf());
+    list,
+    h("div", { class: "resize", onpointerdown: startResize }));
   return side;
+}
+
+// ---- the column's width: dragged by its edge, kept ------------------------------------------
+const SIDE_KEY = "skraft-console-side";
+const SIDE_MIN = 220;
+function setSide(px) {
+  const w = Math.round(Math.max(SIDE_MIN, Math.min(px, window.innerWidth * 0.6)));
+  document.documentElement.style.setProperty("--side", w + "px");
+  return w;
+}
+const savedSide = Number(localStorage.getItem(SIDE_KEY));
+if (savedSide) setSide(savedSide);
+function startResize(e) {
+  e.preventDefault();
+  const bar = e.currentTarget;
+  bar.classList.add("on");
+  bar.setPointerCapture(e.pointerId);
+  const move = (ev) => setSide(ev.clientX);
+  const up = (ev) => {
+    localStorage.setItem(SIDE_KEY, String(setSide(ev.clientX)));
+    bar.classList.remove("on");
+    bar.removeEventListener("pointermove", move);
+    bar.removeEventListener("pointerup", up);
+  };
+  bar.addEventListener("pointermove", move);
+  bar.addEventListener("pointerup", up);
 }
 
 /** The side again, the work and what is typed there left as they are. */
@@ -651,7 +726,11 @@ function renderAnswer() {
 
 function render() {
   const main = $("main");
+  // The list stays where it was scrolled: a method chosen in it is still in sight.
+  const scrolled = document.querySelector("aside .list")?.scrollTop ?? 0;
   main.replaceChildren(renderSide(), renderWork());
+  const list = document.querySelector("aside .list");
+  if (list) list.scrollTop = scrolled;
   renderAnswer();
 }
 

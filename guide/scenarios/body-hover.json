@@ -11,7 +11,7 @@
     { "note": "The hole cuts the rail: π × 8² × 20 taken away.",
       "call": "model.geometry", "params": { "volume": true }, "expect": { "/parts/0/bodies/1/id": 6, "/parts/0/bodies/1/sign": "negative", "/parts/0/volume": 955978.7614034051 } },
     { "note": "Closed: the rail's shape alone in the view.",
-      "call": "context.close" },
+      "call": "model.context.close" },
     { "call": "app.state", "expect": { "/open_part": null } },
     { "note": "Its bodies unfolded in the navigator, the hole hovered.",
       "call": "ui.click", "params": { "where": { "handle": "navigator:fold:5" } }, "window": true },

@@ -70,8 +70,9 @@ pub struct Bar<'a> {
 
 /// The control channel's mark (docs/ui/commands.md#external-driving): faint while it is off,
 /// green while it runs, flashing at each request; in red when it could not start. Its menu: off,
-/// what it is for, start it, copy the MCP configuration, the guide's page; on, the address, open
-/// the console, copy a test command or the MCP configuration, the journal, stop (or try again).
+/// what it is for, start it, copy the MCP configuration, the guide's page; on, the address, then
+/// stop it (try again first when it failed); open the console, the journal; copy a test command
+/// or the MCP configuration.
 pub struct RemoteMark {
     /// Asked for (running, or failed to start).
     pub on: bool,
@@ -476,12 +477,20 @@ fn remote_mark(ui: &mut egui::Ui, mark: &RemoteMark, actions: &mut Vec<Action>) 
         if mark.error.is_some() && crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.retry")).show(ui) {
             actions.push(Action::RemoteRetry);
         }
+        if crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.stop")).show(ui) {
+            actions.push(Action::Command("app.remote_control"));
+        }
+        ui.separator();
         // Running only: its address holds the token.
         if let Some(console) = &mark.console
             && crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.console")).show(ui)
         {
             crate::system::open::url(ui.ctx(), console.clone());
         }
+        if crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.journal")).show(ui) {
+            actions.push(Action::Command("app.journal"));
+        }
+        ui.separator();
         if mark.error.is_none() && crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.copy_ping")).show(ui) {
             let token =
                 mark.token_file.as_ref().map_or_else(|| "$SKRAFT_CONTROL_TOKEN".to_owned(), |f| format!("$(cat '{}')", f.display()));
@@ -493,12 +502,6 @@ fn remote_mark(ui: &mut egui::Ui, mark: &RemoteMark, actions: &mut Vec<Action>) 
             });
         }
         copy_mcp_entry(ui, actions);
-        if crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.journal")).show(ui) {
-            actions.push(Action::Command("app.journal"));
-        }
-        if crate::kit::widgets::MenuEntry::new(t!("titlebar.remote.stop")).show(ui) {
-            actions.push(Action::Command("app.remote_control"));
-        }
     });
     crate::kit::handles::publish(|| "titlebar:remote".to_owned(), r.rect);
     if mark.flash > 0.0 {

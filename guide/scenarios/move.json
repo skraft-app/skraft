@@ -25,7 +25,7 @@
       "call": "tool.input", "params": { "inputs": [{ "click": { "at": [0, 200, 0] } }, { "key": { "name": "copy" } }, { "vcb": "<0;150;0>" }, { "vcb": "4x" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 5, "/parts/4/bounds/world/min": [0, 800, 0] } },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
     { "shot": "move-04-row" }
   ]

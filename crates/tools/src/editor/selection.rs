@@ -76,7 +76,7 @@ impl Editor {
         self.selection = self.selectable_here();
     }
 
-    /// What can be selected at the level open (Select all's, the control's `context.select`):
+    /// What can be selected at the level open (Select all's, the control's `model.context.select`):
     /// the bodies of the part open while its machinings are shown, else the occurrences of the
     /// module edited — not those hidden, unless the hidden are shown —; its guides shown.
     pub fn selectable_here(&self) -> Vec<Id> {
@@ -312,7 +312,6 @@ impl Editor {
         } else if is_part {
             self.open_part = Some(id);
             self.part_scope = skraft_model::Scope::All;
-            self.body_sign = skraft_model::Sign::Negative;
         } else {
             return;
         }

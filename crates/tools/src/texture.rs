@@ -1,5 +1,5 @@
 //! An image given to a material as its texture (docs/render/look.md#textures): its real size,
-//! its colour. The material box and the control protocol (`materials.edit`) both go through
+//! its colour. The material box and the control protocol (`model.materials.edit`) both go through
 //! here.
 
 use skraft_model::{Asset, Document, Id, Operation, Texture};

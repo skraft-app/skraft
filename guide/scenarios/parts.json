@@ -16,8 +16,8 @@
     { "note": "A top on the uprights, 600 × 300, 25 thick: no sheet of that thickness.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 800] } }, { "click": { "at": [600, 300, 800] } }, { "vcb": "25" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
-    { "call": "context.select", "params": { "ids": [] } },
-    { "call": "model.components", "expect": { "/components/0/count": 2, "/components/1/count": 3, "/components/2/count": 1 } },
+    { "call": "model.context.select", "params": { "ids": [] } },
+    { "call": "model.components.list", "expect": { "/components/0/count": 2, "/components/1/count": 3, "/components/2/count": 1 } },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 6, "/parts/2/bounds/world/min": [18, 0, 80], "/parts/5/bounds/world/min": [0, 0, 800] } },
 
     { "note": "A material, « Panneau »: its standard thicknesses the defaults (8 to 22).",
@@ -33,7 +33,7 @@
     { "note": "Painted on the uprights, the shelves and the top.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "paint" }, { "click": { "at": [9, 0, 400] } }, { "click": { "at": [300, 150, 98] } }, { "click": { "at": [300, 150, 825] } }, { "tool": "select" }] }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
-    { "call": "context.select", "params": { "ids": [] }, "window": true },
+    { "call": "model.context.select", "params": { "ids": [] }, "window": true },
 
     { "note": "The « Liste des pièces » workspace: the table beside the view.",
       "call": "ui.click", "params": { "where": { "handle": "ribbon_workspace" } }, "window": true },
@@ -53,11 +53,11 @@
     { "call": "app.wait", "params": { "idle": true }, "window": true },
 
     { "note": "The three shelves selected in the view: the list counts them alone.",
-      "call": "components.select", "params": { "component": 9 }, "window": true },
+      "call": "model.components.select", "params": { "component": 9 }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "call": "app.state", "expect": { "/selection": [10, 11, 12] }, "window": true },
     { "shot": "parts-04-selection", "around": "window" },
-    { "call": "context.select", "params": { "ids": [] }, "window": true },
+    { "call": "model.context.select", "params": { "ids": [] }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "note": "A search over the list: Pièce#2 alone, its whole model's letter B; cleared.",
       "call": "ui.click", "params": { "where": { "handle": "parts_list:search" } }, "window": true },

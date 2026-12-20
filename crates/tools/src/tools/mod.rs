@@ -48,7 +48,7 @@ pub use rotate::RotateTool;
 pub use sample::SampleTool;
 pub use section::SectionTool;
 pub use select::SelectTool;
-pub use shapes::{CuboidTool, CylinderTool, PART_TOOLS, PrismTool, RegularPrismTool, synced_with};
+pub use shapes::{CuboidTool, CylinderTool, PART_TOOLS, PrismTool, RegularPrismTool, sign_of, synced_with};
 pub use slice::SliceTool;
 pub use stretch::StretchTool;
 pub use taper::{ANGLE_OPTION as TAPER_ANGLE_OPTION, TaperTool, option_default as taper_option_default};
@@ -636,6 +636,11 @@ pub const ASK_NAME: &str = "ask_name";
 pub const DRAW_IN: &str = "draw_in";
 pub const PICK_MATERIAL: &str = "pick_material";
 
+/// The drawing tools' « Solide » in an open part (docs/model/bodies.md#the-interface-of-bodies):
+/// the sign of the body the shape drawn makes, a choice shared by the tools that draw and kept
+/// as their other settings.
+pub const BODY_SIGN: &str = "body_sign";
+
 /// The selection's scope (docs/tools/selection.md), shared by Select and every tool's
 /// picking: what a click takes, the active context's child or the part at any depth. Saved
 /// once for all the tools, under [`SELECTION_SETTINGS`].
@@ -888,8 +893,6 @@ pub struct Cx<'a> {
     pub recipe: Option<&'a RecipeMeshes>,
     /// What a change to the open part reaches (docs/model/data-model.md).
     pub part_scope: Scope,
-    /// Whether a shape drawn in the open part adds material or takes it away (docs/model/bodies.md).
-    pub body_sign: Sign,
     pub selection: &'a [Id],
     /// The parts selected at any depth (« Parts », docs/tools/selection.md), by their paths from the root.
     pub deep: &'a [EntityPath],
@@ -1264,7 +1267,7 @@ impl Cx<'_> {
     /// docs/model/bodies.md); else a new part of the context.
     pub fn add_primitive(&self, primitive: Primitive, placement: DAffine3) -> Operation {
         match self.open_part_path() {
-            Some(target) => Operation::AddBody { target, primitive, placement, sign: self.body_sign, scope: self.part_scope },
+            Some(target) => Operation::AddBody { target, primitive, placement, sign: sign_of(self.options), scope: self.part_scope },
             None => Operation::DrawPrimitive {
                 context: self.context_def,
                 primitive,

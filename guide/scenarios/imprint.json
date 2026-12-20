@@ -11,7 +11,7 @@
     { "call": "tool.input", "params": { "inputs": [{ "tool": "move" }, { "click": { "at": [300, -375, 18] } }, { "click": { "at": [100, -500, 0] } }, { "vcb": "<-92;525;300>" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 2, "/parts/1/bounds/world/min": [8, 25, 300] } },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "note": "« Empreindre » is in the « Composer » tab, « Composants » group.",
       "call": "ui.click", "params": { "where": { "handle": "ribbon_tab:compose" } }, "window": true },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "imprint" }] } },
@@ -26,7 +26,7 @@
     { "note": "The upright has a housing: a machining linked to the shelf.",
       "call": "model.geometry", "expect": { "/parts/0/bodies/1/sign": "negative", "/parts/0/bodies/1/linked": true }, "window": true },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "select" }] } },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "note": "The shelf hidden (its eye in the navigator): the housing in the upright.",
       "call": "ui.click", "params": { "where": { "handle": "navigator:eye:9" } }, "window": true },
     { "shot": "imprint-03-housing" },
@@ -35,7 +35,7 @@
       "call": "tool.input", "params": { "inputs": [{ "tool": "move" }, { "click": { "at": [250, 150, 318] } }, { "click": { "at": [408, 25, 300] } }, { "vcb": "<0;0;100>" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/1/bounds/world/min": [8, 25, 400] } },
-    { "call": "context.select", "params": { "ids": [] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
     { "call": "ui.click", "params": { "where": { "handle": "navigator:eye:9" } }, "window": true },
     { "shot": "imprint-04-moved" }
   ]

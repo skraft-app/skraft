@@ -23,7 +23,7 @@ skraft-guide-files.workspace = true
 glam.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-# A texture's image given as `data` (`materials.edit`).
+# A texture's image given as `data` (`model.materials.edit`).
 base64.workspace = true
 # The JSON Schemas of the methods' parameters (`app.methods`, later the MCP tools').
 schemars = "1"

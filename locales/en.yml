@@ -345,10 +345,10 @@ titlebar:
     copy_mcp: "Copy the MCP Configuration"
     copied_ping: "Test command copied to the clipboard"
     copied_mcp: "MCP configuration copied to the clipboard"
-    journal: "$t(menu.edit.journal)"
+    journal: "Open the Journal"
     retry: "Retry"
     # Opens the control console in the browser (docs/control-protocol.md#console).
-    console: "Open the Console"
+    console: "Open the Control Console"
     stop: "Stop Remote Control"
   instance:
     title: "Development build “%{label}”"
@@ -773,14 +773,6 @@ option_bar:
     z_tip: "Lock on the blue axis (up arrow)"
   options: "Options"
   options_tip: "The options to turn on or off"
-  body_sign: "Solid"
-  body_sign_tip: "What a shape drawn in the open part does (back to “Remove” each time a part opens)"
-  remove: "Remove"
-  remove_tip: "The shape drawn is a machining: it removes material from the part"
-  add: "Add"
-  add_tip: "The shape drawn is a blank: it adds material to the part"
-  intersect: "Intersect"
-  intersect_tip: "The shape drawn is an intersection: the part keeps only what lies inside it"
   part_scope_tip: "What the changes to the open part affect (back to all instances each time a part opens)"
 
 prefs:
@@ -1694,6 +1686,15 @@ tool:
       pick_material_tip: "Apply the material of the part the first point targets to the part created"
       ask_name: "Name Parts"
       ask_name_tip: "Type each part's name as soon as it is made (otherwise, the notification's Rename button)"
+      # What a shape drawn in an open part makes (docs/model/bodies.md), shared by the drawing tools.
+      sign: "Solid"
+      sign_tip: "What a shape drawn in the open part does"
+      sign_negative: "Remove"
+      sign_negative_tip: "The shape drawn is a machining: it removes material from the part"
+      sign_positive: "Add"
+      sign_positive_tip: "The shape drawn is a blank: it adds material to the part"
+      sign_intersect: "Intersect"
+      sign_intersect_tip: "The shape drawn is an intersection: the part keeps only what lies inside it"
   cuboid:
     name: "Cuboid"
     hint:
