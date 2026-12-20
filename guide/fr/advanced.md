@@ -37,8 +37,9 @@ n'accepte que les programmes de l'ordinateur lui-même. Dans la version web, il 
 Sa marque, dans la barre de titre à gauche des « Préférences », est grise tant qu'il est
 arrêté ; un clic ouvre son menu : « Activer le pilotage distant », « Copier la configuration
 MCP » ou la page « Connecter un assistant d'IA ». Actif, la marque est verte et clignote à
-chaque requête ; son menu propose alors d'« Ouvrir la console », de « Copier une commande de
-test » ou la configuration MCP, d'ouvrir le « Journal » ou d'« Arrêter le pilotage distant ». Il se règle aussi dans les
+chaque requête ; son menu propose alors, dans cet ordre, d'« Arrêter le pilotage distant », puis
+d'« Ouvrir la console de pilotage » ou d'« Ouvrir le journal », enfin de « Copier une commande de
+test » ou de « Copier la configuration MCP ». Il se règle aussi dans les
 « Préférences », onglet « Général » : « Pilotage distant » et « Port du pilotage distant ». Dans le journal, ce que le pilote a fait est marqué comme
 tel.
 
@@ -47,7 +48,7 @@ Un assistant d'IA s'y branche une fois pour toutes, puis modélise dans Skraft :
 
 ### La console de pilotage
 
-« Ouvrir la console » ouvre, dans le navigateur, la « Console de pilotage » : de quoi essayer à
+« Ouvrir la console de pilotage » ouvre, dans le navigateur, la « Console de pilotage » : de quoi essayer à
 la main ce qu'un programme peut demander à Skraft, sans rien écrire ni installer.
 
 - À gauche, les « Méthodes » du pilotage, rangées par famille (`app`, `model`, `tool`…), avec

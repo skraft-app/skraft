@@ -388,10 +388,10 @@ titlebar:
     # Their toasts, once copied.
     copied_ping: "Commande de test copiée dans le presse-papiers"
     copied_mcp: "Configuration MCP copiée dans le presse-papiers"
-    journal: "$t(menu.edit.journal)"
+    journal: "Ouvrir le journal"
     retry: "Réessayer"
     # Opens the control console in the browser (docs/control-protocol.md#console).
-    console: "Ouvrir la console"
+    console: "Ouvrir la console de pilotage"
     stop: "Arrêter le pilotage distant"
   # A dev build's badge after the app's name: which build runs (several may, one per worktree).
   instance:

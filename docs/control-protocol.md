@@ -274,7 +274,7 @@ the server, without the UI. `GET /` gives the [console](#console)'s page. Off by
 A page to try the methods by hand, served by the desktop's server at `GET /`
 (`crates/control/src/console.rs`, the page `console.html`: its style and script inside, no
 library, nothing loaded from elsewhere); the title bar's mark opens it while the channel runs
-(« Ouvrir la console », [External driving](ui/commands.md#external-driving)).
+(« Ouvrir la console de pilotage », [External driving](ui/commands.md#external-driving)).
 
 - **The token** comes in its address's fragment, `http://127.0.0.1:<port>/#<token>`
   (`console::url`), which a browser never sends: the page takes it, keeps it in the tab's

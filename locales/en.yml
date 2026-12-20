@@ -345,10 +345,10 @@ titlebar:
     copy_mcp: "Copy the MCP Configuration"
     copied_ping: "Test command copied to the clipboard"
     copied_mcp: "MCP configuration copied to the clipboard"
-    journal: "$t(menu.edit.journal)"
+    journal: "Open the Journal"
     retry: "Retry"
     # Opens the control console in the browser (docs/control-protocol.md#console).
-    console: "Open the Console"
+    console: "Open the Control Console"
     stop: "Stop Remote Control"
   instance:
     title: "Development build “%{label}”"
