@@ -1,0 +1,7 @@
+/target
+# Made by scripts/fuzz.sh, kept between runs: the corpus grown, the inputs that failed, the
+# dictionary of the format's keys.
+/corpus
+/artifacts
+/seeds
+/skraft.dict

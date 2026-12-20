@@ -1,0 +1,42 @@
+# The fuzzing of the files the app opens (docs/tests.md#fuzzing): a workspace of its own, built
+# by cargo-fuzz with the coverage instrumentation, apart from the main build's cache.
+# `scripts/fuzz.sh` runs it.
+[package]
+name = "skraft-fuzz"
+version = "0.0.0"
+edition = "2024"
+publish = false
+license = "GPL-3.0-or-later"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+skraft-model = { path = "../crates/model", features = ["engine"] }
+# The JSON-aware mutation (src/lib.rs, mutate_json).
+serde_json = "1"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+
+[workspace]
+members = ["."]
+
+[profile.release]
+# Line numbers in a crash's backtrace.
+debug = "line-tables-only"
+
+# A `.skraft` file's bytes as they are: the ZIP, then all that is in it.
+[[bin]]
+name = "skraft_zip"
+path = "fuzz_targets/skraft_zip.rs"
+test = false
+doc = false
+bench = false
+
+# A `.skraft` file's entries ([`skraft_fuzz::zip_of`]): their JSON mutated, the ZIP passed.
+[[bin]]
+name = "skraft_entries"
+path = "fuzz_targets/skraft_entries.rs"
+test = false
+doc = false
+bench = false

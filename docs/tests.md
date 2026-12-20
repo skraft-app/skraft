@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [scripts/check.sh, crates/model/src/tests/operations.rs, crates/model/src/tests/unsampled.txt, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/skraft/src/kit/guard.rs, crates/i18n/src/tests.rs, crates/kernel/tests/kernel/solidcore_quirks.rs]
+code: [scripts/check.sh, crates/model/src/tests/operations.rs, crates/model/src/tests/unsampled.txt, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/skraft/src/kit/guard.rs, crates/i18n/src/tests.rs, crates/kernel/tests/kernel/solidcore_quirks.rs, fuzz/src/lib.rs, scripts/fuzz.sh]
 ---
 
 # Tests
@@ -98,6 +98,40 @@ Every variant of `Operation` has, or waits for, a **sample**: a small document b
 The variants are read from the enum's source, a sample's variant from its JSON: no list to keep
 by hand. A sample is the plainest case of its operation; its behaviour stays tested in the
 topic's own tests.
+
+## Fuzzing
+
+A file can come from anyone ([File format](io/file-format.md#untrusted-files)): reading one
+must never panic, abort, run out of memory or take seconds. `scripts/fuzz.sh <target> [seconds]`
+feeds the reading with inputs libFuzzer mutates (`cargo-fuzz`), in `fuzz/`, a workspace of its
+own:
+
+| Target | Its input | What it reaches |
+|---|---|---|
+| `skraft_zip` | a `.skraft` file's bytes | the ZIP, its limits |
+| `skraft_entries` | the file's entries (`\0@@ <name>\n` then the bytes), put into a ZIP as they come | the JSON, the document's checks, the B-reps |
+
+Both open the file as the app does (`skraft_fuzz::open`): its view, its picture, its document,
+then a display mesh of each of its solids. A kernel panic counts, although the desktop app
+catches it: on the web it aborts the app. `skraft_entries` mutates three times in four through
+its JSON (`skraft_fuzz::mutate_json`): a value changed — a number pushed to an extreme or taken
+from elsewhere in the entry, an item dropped or doubled, a subtree copied over another — the
+JSON kept valid; the fourth time its bytes.
+
+The seeds are the guide's scenarios' models (`skraft-guide save`, [User guide](guide.md)), with
+a dictionary of their keys; the corpus grows in `fuzz/corpus/`, kept between runs, ignored by
+git. An input that fails, in `fuzz/artifacts/`, becomes a test in the crate where it fails, its
+record a fixture when it needs one (`crates/kernel/tests/fixtures/absurd-vertex.json`).
+`SKRAFT_FUZZ_REPORT=1` on a target run with `-runs=0` over a corpus says how far each input
+went: refused and why, or read and its solids meshed.
+
+It runs on demand, not in `scripts/check.sh` nor in CI: its first build takes some 40 minutes
+(SolidCore built again with the coverage instrumentation, in `fuzz/target/`), then seconds.
+Without a sanitizer (`-s none`): the repository's stable toolchain, safe Rust needing none.
+
+**Why** a JSON-aware mutation: mutated byte by byte, the JSON breaks at once, and most inputs
+stop at its syntax. On the same corpus, five minutes of it added 17 % of coverage, and twice
+as many solids reached the mesher.
 
 ## SolidCore's quirks
 
