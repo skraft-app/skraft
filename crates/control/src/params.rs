@@ -17,40 +17,115 @@ pub struct ComponentParams {
     pub component: u64,
 }
 
-/// `model.components.rename`: a part or a module named (docs/model/bodies.md#automatic-names).
+/// `model.components.edit`: a part's or a module's properties, any of them, the others kept
+/// (its box's, docs/decisions/0069-resource-editors-in-modal-boxes.md).
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ComponentRenameParams {
+pub struct ComponentEditParams {
     /// The component's id (`model.components.list` lists them).
     pub component: u64,
-    /// Its name: trimmed, never empty, unique in the document.
-    pub name: String,
+    /// Its name: trimmed, never empty, unique in the document; every occurrence shows it.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// Its description; empty, none.
+    #[serde(default)]
+    pub description: Option<String>,
+    /// Its URL; empty, none.
+    #[serde(default)]
+    pub url: Option<String>,
+    /// Where it comes from: what the parts list counts of it (docs/ui/parts-list.md#rows).
+    #[serde(default)]
+    pub source: Option<SourceName>,
+    /// Its own mirror image: the parts list counts its mirrored occurrences with the others.
+    #[serde(default)]
+    pub symmetric: Option<bool>,
 }
 
-/// `model.components.bodies.rename`: a body definition of a part named, every body of it showing the name
-/// (docs/model/bodies.md#body-names).
+/// Where a component comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceName {
+    /// Made in the workshop: a row of the parts list.
+    Made,
+    /// Bought (hardware, an appliance): one row, not gone through.
+    Bought,
+    /// There already (a wall, a fridge): no row.
+    Existing,
+}
+
+impl From<SourceName> for skraft_model::Source {
+    fn from(s: SourceName) -> Self {
+        match s {
+            SourceName::Made => skraft_model::Source::Made,
+            SourceName::Bought => skraft_model::Source::Bought,
+            SourceName::Existing => skraft_model::Source::Existing,
+        }
+    }
+}
+
+/// `model.components.occurrences.edit`: one occurrence of a component, wherever it is placed.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct BodyRenameParams {
+pub struct OccurrenceEditParams {
+    /// The occurrence by its path from the root, the occurrence last (`model.geometry`'s path:
+    /// its `occurrences` then its `entity`): an id is unique only in its module.
+    pub path: Vec<u64>,
+    /// Its own name (« Gauche »), trimmed; empty, cleared: shown by its component's alone.
+    #[serde(default)]
+    pub name: Option<String>,
+}
+
+/// `model.components.bodies.edit`: a body definition of a part (docs/model/bodies.md), every
+/// occurrence of it showing what it is given.
+#[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct BodyEditParams {
     /// The part's id (`model.geometry`'s `part`).
-    pub part: u64,
+    pub component: u64,
     /// The body definition's id (`model.geometry`'s body `def`).
-    pub def: u64,
+    pub body: u64,
     /// Its name, trimmed; empty, named automatically again by its nature (« Extrusion#2 »).
     /// Need not be unique.
-    pub name: String,
+    #[serde(default)]
+    pub name: Option<String>,
 }
 
-/// `model.context.rename`: an entity of the level open named by itself, as an occurrence.
+/// `model.components.bodies.occurrences.edit`: one body of a part, an occurrence of a body
+/// definition placed in it (docs/model/bodies.md).
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub struct ContextRenameParams {
-    /// An occurrence of the module edited, or a body of the part open (a composition's child
-    /// too): `model.geometry`'s path entity, or a body's `id`.
-    pub id: u64,
-    /// Its own name (« Gauche »), trimmed; empty, cleared: shown by its component's or its
-    /// definition's name alone.
-    pub name: String,
+pub struct BodyOccurrenceEditParams {
+    /// The part's id (`model.geometry`'s `part`).
+    pub component: u64,
+    /// The body's id (`model.geometry`'s body `id`): unique in its part, a composition's
+    /// children included.
+    pub occurrence: u64,
+    /// Its own name (« Haut »), trimmed; empty, cleared: shown by its definition's alone.
+    #[serde(default)]
+    pub name: Option<String>,
+    /// What it does to the part: `positive` adds material, `negative` is a machining,
+    /// `intersect` keeps what lies inside it. A body of the part's own, not a composition's.
+    #[serde(default)]
+    pub sign: Option<SignName>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum SignName {
+    Positive,
+    Negative,
+    /// An intersection (∩, docs/decisions/0045-intersection-a-third-sign.md).
+    Intersect,
+}
+
+impl From<SignName> for skraft_model::Sign {
+    fn from(s: SignName) -> Self {
+        match s {
+            SignName::Positive => skraft_model::Sign::Positive,
+            SignName::Negative => skraft_model::Sign::Negative,
+            SignName::Intersect => skraft_model::Sign::Intersect,
+        }
+    }
 }
 
 /// `materials.*` on one item of the catalog (docs/ui/catalog.md).

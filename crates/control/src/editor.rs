@@ -7,7 +7,7 @@ use skraft_model::{Asset, Id, Material, Operation, PlacedPart};
 use skraft_tools::{Editor, Key, Modifiers, OptionValue, PilotPoint, Projection, StandardView, ToolInput, ToolKind};
 
 use crate::json::{self, v3};
-use crate::params::{BodyRenameParams, ComponentRenameParams, ContextRenameParams};
+use crate::params::{BodyEditParams, BodyOccurrenceEditParams, ComponentEditParams, OccurrenceEditParams};
 use crate::params::{
     CameraParams, ComponentParams, DocumentParams, GeometryParams, Input, KeyName, NoParams, PickParams, Pointer, ProjectParams,
     ToolInputParams, ToolStateParams, ViewName,
@@ -35,8 +35,10 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
         "model.components.replace" => call.params().and_then(|p| library(e, &p, Library::Replace)),
         "model.components.delete" => call.params().and_then(|p| library(e, &p, Library::Delete)),
         "model.components.purge" => call.params::<NoParams>().and_then(|_| purge(e)),
-        "model.components.rename" => call.params().and_then(|p| rename_component(e, &p)),
-        "model.components.bodies.rename" => call.params().and_then(|p| rename_body_def(e, &p)),
+        "model.components.edit" => call.params().and_then(|p| component_edit(e, &p)),
+        "model.components.occurrences.edit" => call.params().and_then(|p| occurrence_edit(e, &p)),
+        "model.components.bodies.edit" => call.params().and_then(|p| body_edit(e, &p)),
+        "model.components.bodies.occurrences.edit" => call.params().and_then(|p| body_occurrence_edit(e, &p)),
         "model.materials.list" => call.params::<NoParams>().map(|_| Answer::Json(materials(e))),
         "model.materials.add" => call.params().and_then(|p| material_add(e, &p)),
         "model.materials.edit" => call.params().and_then(|p| material_edit(e, &p)),
@@ -46,7 +48,6 @@ pub fn call(e: &mut Editor, call: &Call) -> Option<Outcome> {
         "model.context.open" => call.params().and_then(|p| open(e, &p)),
         "model.context.close" => call.params().map(|p| close(e, &p)),
         "model.context.select" => call.params().and_then(|p| select(e, &p)),
-        "model.context.rename" => call.params().and_then(|p| rename_here(e, &p)),
         "tool.list" => call.params::<NoParams>().map(|_| tool_list()),
         "tool.state" => call.params::<ToolStateParams>().map(|p| tool_state(e, p.preview)),
         "tool.input" => call.params().and_then(|p| match ToolInputRun::new(p).step(e) {
@@ -202,6 +203,9 @@ fn components(e: &Editor) -> Answer {
                 "kind": if c.is_part() { "part" } else { "module" },
                 "named": c.named,
                 "source": c.source,
+                "description": c.description,
+                "url": c.url,
+                "symmetric": c.symmetric,
                 "count": count.unwrap_or(0),
                 "unused": count.is_none(),
             })
@@ -289,61 +293,115 @@ fn purge(e: &mut Editor) -> Outcome {
     Ok(library_state(e))
 }
 
-// ---- the names: model.components.rename, model.components.bodies.rename, model.context.rename -------------------------------
-// The rules (trimmed, a component's never empty and unique, a body's or an occurrence's cleared
-// when empty) are the model's operations', as the app's fields apply them.
+// ---- the edits: model.components.edit, .occurrences.edit, .bodies.edit, .bodies.occurrences.edit
+// Each sets what it is given, the rest kept, in one undo; the rules (trimmed, a component's name
+// never empty and unique, an occurrence's or a body's cleared when empty) are the model's
+// operations', as the app's fields and boxes apply them.
 
-/// What a rename answers: the revision and the name now.
-fn renamed(e: &Editor, name: &str) -> Answer {
-    Answer::Json(json!({ "revision": e.history().revision(), "name": name }))
+/// The operations `ops` as one step: none refused as nothing to change.
+fn apply_all(e: &mut Editor, method: &str, mut ops: Vec<Operation>) -> Result<(), Error> {
+    match ops.len() {
+        0 => return Err(Error::BadParams(format!("{method}: nothing to change"))),
+        1 => apply(e, ops.pop().unwrap())?,
+        _ => apply(e, Operation::Batch(ops))?,
+    };
+    Ok(())
 }
 
-fn rename_component(e: &mut Editor, p: &ComponentRenameParams) -> Outcome {
-    let c = Id(p.component);
-    if e.document().component(c).is_err() {
+fn component_edit(e: &mut Editor, p: &ComponentEditParams) -> Outcome {
+    let component = Id(p.component);
+    let Ok(c) = e.document().component(component) else {
         return Err(Error::Failed(format!("no component {} (model.components.list lists them)", p.component)));
+    };
+    let c = c.clone();
+    let mut ops = Vec::new();
+    if let Some(name) = &p.name {
+        ops.push(Operation::RenameComponent { component, name: name.clone() });
     }
-    apply(e, Operation::RenameComponent { component: c, name: p.name.clone() })?;
-    let name = e.document().component(c).map(|c| c.name.clone()).unwrap_or_default();
-    Ok(renamed(e, &name))
+    if p.description.is_some() || p.url.is_some() {
+        let description = p.description.clone().unwrap_or(c.description);
+        let url = p.url.clone().unwrap_or(c.url);
+        ops.push(Operation::SetComponentNotes { component, description, url });
+    }
+    if let Some(source) = p.source {
+        ops.push(Operation::SetSource { component, source: source.into() });
+    }
+    if let Some(symmetric) = p.symmetric {
+        ops.push(Operation::SetSymmetric { component, symmetric });
+    }
+    apply_all(e, "model.components.edit", ops)?;
+    let c = e.document().component(component).map_err(|err| Error::Failed(err.to_string()))?;
+    Ok(Answer::Json(json!({
+        "revision": e.history().revision(),
+        "name": c.name,
+        "description": c.description,
+        "url": c.url,
+        "source": c.source,
+        "symmetric": c.symmetric,
+    })))
 }
 
-fn rename_body_def(e: &mut Editor, p: &BodyRenameParams) -> Outcome {
-    let (part, def) = (Id(p.part), Id(p.def));
+fn occurrence_edit(e: &mut Editor, p: &OccurrenceEditParams) -> Outcome {
+    let Some((&last, parents)) = p.path.split_last() else {
+        return Err(Error::BadParams("model.components.occurrences.edit: `path` is empty".into()));
+    };
+    let parents: Vec<Id> = parents.iter().map(|&i| Id(i)).collect();
+    let (doc, occurrence) = (e.document(), Id(last));
+    let context = doc.context_of(&parents).ok().filter(|&m| doc.module(m).ok().and_then(|m| m.occurrence(occurrence)).is_some());
+    let Some(context) = context else {
+        return Err(Error::Failed(format!("no occurrence at the path {:?} (model.geometry gives the paths)", p.path)));
+    };
+    let mut ops = Vec::new();
+    if let Some(name) = &p.name {
+        ops.push(Operation::RenameOccurrence { context, occurrence, name: name.clone() });
+    }
+    apply_all(e, "model.components.occurrences.edit", ops)?;
+    let name = e.document().module(context).ok().and_then(|m| m.occurrence(occurrence)).map(|o| o.name.clone());
+    Ok(Answer::Json(json!({ "revision": e.history().revision(), "name": name.unwrap_or_default() })))
+}
+
+fn body_edit(e: &mut Editor, p: &BodyEditParams) -> Outcome {
+    let (part, def) = (Id(p.component), Id(p.body));
     if e.document().part(part).ok().and_then(|q| q.def(def)).is_none() {
-        return Err(Error::Failed(format!("no body definition {} in part {} (model.geometry lists them)", p.def, p.part)));
+        return Err(Error::Failed(format!("no body definition {} in part {} (model.geometry lists them)", p.body, p.component)));
     }
-    apply(e, Operation::RenameBodyDef { part, def, name: p.name.clone() })?;
-    let name = e.document().part(part).ok().and_then(|q| q.def(def)).map(|d| d.name.clone()).unwrap_or_default();
-    Ok(renamed(e, &name))
+    let mut ops = Vec::new();
+    if let Some(name) = &p.name {
+        ops.push(Operation::RenameBodyDef { part, def, name: name.clone() });
+    }
+    apply_all(e, "model.components.bodies.edit", ops)?;
+    let name = e.document().part(part).ok().and_then(|q| q.def(def)).map(|d| d.name.clone());
+    Ok(Answer::Json(json!({ "revision": e.history().revision(), "name": name.unwrap_or_default() })))
 }
 
-/// `model.context.rename`: a body of the part open, else an occurrence of the module edited.
-fn rename_here(e: &mut Editor, p: &ContextRenameParams) -> Outcome {
-    let (doc, id, name) = (e.document(), Id(p.id), p.name.clone());
-    let context = e.context_definition();
-    let op = match e.open_part_path() {
-        Some(open) => {
-            let part = doc.resolve(&open).ok().map(|o| o.component);
-            let Some(part) = part.filter(|&q| doc.part(q).ok().and_then(|q| q.any_body(id)).is_some()) else {
-                return Err(Error::Failed(format!("{} is not a body of the part open", p.id)));
-            };
-            Operation::RenameBody { part, body: id, name }
-        }
-        None => {
-            if doc.module(context).ok().and_then(|m| m.occurrence(id)).is_none() {
-                return Err(Error::Failed(format!("{} is not an occurrence of the module edited", p.id)));
-            }
-            Operation::RenameOccurrence { context, occurrence: id, name }
-        }
-    };
-    apply(e, op.clone())?;
+fn body_occurrence_edit(e: &mut Editor, p: &BodyOccurrenceEditParams) -> Outcome {
+    let (part, body) = (Id(p.component), Id(p.occurrence));
     let doc = e.document();
-    let name = match op {
-        Operation::RenameBody { part, body, .. } => doc.part(part).ok().and_then(|q| q.any_body(body)).map(|b| b.name.clone()),
-        _ => doc.module(context).ok().and_then(|m| m.occurrence(id)).map(|o| o.name.clone()),
+    let Some(q) = doc.part(part).ok().filter(|q| q.any_body(body).is_some()) else {
+        return Err(Error::Failed(format!("no body {} in part {} (model.geometry lists them)", p.occurrence, p.component)));
     };
-    Ok(renamed(e, &name.unwrap_or_default()))
+    let mut ops = Vec::new();
+    if let Some(name) = &p.name {
+        ops.push(Operation::RenameBody { part, body, name: name.clone() });
+    }
+    if let Some(sign) = p.sign {
+        // The part's own bodies: the operation takes them through a placed occurrence of the
+        // part, every occurrence changing with it.
+        if q.body(body).is_none() {
+            return Err(Error::Failed(format!("body {} is a composition's: its sign is not set here", p.occurrence)));
+        }
+        let Some(target) = doc.placed_parts().into_iter().find(|placed| placed.part == part).map(|placed| placed.path) else {
+            return Err(Error::Failed(format!("part {} is placed nowhere: its bodies' signs are set once it is", p.component)));
+        };
+        ops.push(Operation::SetSign { target, bodies: vec![body], sign: sign.into(), scope: skraft_model::Scope::All });
+    }
+    apply_all(e, "model.components.bodies.occurrences.edit", ops)?;
+    let b = e.document().part(part).ok().and_then(|q| q.any_body(body)).cloned();
+    Ok(Answer::Json(json!({
+        "revision": e.history().revision(),
+        "name": b.as_ref().map_or(String::new(), |b| b.name.clone()),
+        "sign": b.map(|b| b.sign),
+    })))
 }
 
 // ---- model.materials.list, materials.* -------------------------------------------------------------
@@ -450,11 +508,7 @@ fn material_edit(e: &mut Editor, p: &MaterialEditParams) -> Outcome {
         let url = p.url.clone().unwrap_or_else(|| m.url.clone());
         ops.push(Operation::SetMaterialNotes { material: id, description, url });
     }
-    match ops.len() {
-        0 => return Err(Error::BadParams("model.materials.edit: nothing to change".into())),
-        1 => apply(e, ops.pop().unwrap())?,
-        _ => apply(e, Operation::Batch(ops))?,
-    };
+    apply_all(e, "model.materials.edit", ops)?;
     Ok(material_state(e, Some(id)))
 }
 
@@ -1510,7 +1564,7 @@ mod tests {
     }
 
     #[test]
-    fn parts_bodies_and_occurrences_are_renamed() {
+    fn parts_bodies_and_their_occurrences_are_edited_from_anywhere() {
         let mut e = editor();
         draw_box(&mut e);
         let part = json_of(&mut e, "model.geometry", json!({ "volume": false }))["parts"][0].clone();
@@ -1518,35 +1572,55 @@ mod tests {
         let (body, def) = (part["bodies"][0]["id"].as_u64().unwrap(), part["bodies"][0]["def"].as_u64().unwrap());
         let failed =
             |e: &mut Editor, method: &str, params: Value| matches!(call(e, &Call::new(method, params)), Some(Err(Error::Failed(_))));
+        let bad =
+            |e: &mut Editor, method: &str, params: Value| matches!(call(e, &Call::new(method, params)), Some(Err(Error::BadParams(_))));
 
-        // The part: trimmed, never empty, one undo.
-        let named = json_of(&mut e, "model.components.rename", json!({ "component": component, "name": "  Pied " }));
-        assert_eq!(named["name"], "Pied");
-        assert_eq!(json_of(&mut e, "model.components.list", Value::Null)["components"][0]["named"], true);
-        assert!(failed(&mut e, "model.components.rename", json!({ "component": component, "name": " " })));
-        assert!(failed(&mut e, "model.components.rename", json!({ "component": 999, "name": "x" })));
-
-        // The occurrence, in the model: its own name, then cleared.
-        assert_eq!(json_of(&mut e, "model.context.rename", json!({ "id": occurrence, "name": " Gauche " }))["name"], "Gauche");
-        assert_eq!(json_of(&mut e, "model.geometry", json!({ "volume": false }))["parts"][0]["occurrence_name"], "Gauche");
-        assert_eq!(json_of(&mut e, "model.context.rename", json!({ "id": occurrence, "name": "" }))["name"], "");
-        assert!(failed(&mut e, "model.context.rename", json!({ "id": body, "name": "x" })), "a body is not of the model's level");
-
-        // The body definition, from anywhere; its body by itself, in the part open.
-        assert_eq!(
-            json_of(&mut e, "model.components.bodies.rename", json!({ "part": component, "def": def, "name": "Montant" }))["name"],
-            "Montant"
-        );
-        assert!(failed(&mut e, "model.components.bodies.rename", json!({ "part": component, "def": 999, "name": "x" })));
-        json_of(&mut e, "model.context.open", json!({ "ids": [occurrence] }));
-        assert_eq!(json_of(&mut e, "model.context.rename", json!({ "id": body, "name": "Haut" }))["name"], "Haut");
-        assert!(
-            failed(&mut e, "model.context.rename", json!({ "id": occurrence, "name": "x" })),
-            "an occurrence is not of the part's level"
-        );
+        // The part: its name trimmed, never empty; several properties in one undo, the others kept.
         let revision = e.history().revision();
+        let edited = json_of(
+            &mut e,
+            "model.components.edit",
+            json!({ "component": component, "name": "  Pied ", "description": "Chêne massif", "source": "bought", "symmetric": true }),
+        );
+        assert_eq!(
+            (edited["name"].clone(), edited["source"].clone(), edited["symmetric"].clone()),
+            (json!("Pied"), json!("bought"), json!(true))
+        );
+        assert_eq!(e.history().revision(), revision + 1, "one undo");
+        let listed = json_of(&mut e, "model.components.list", Value::Null)["components"][0].clone();
+        assert_eq!(
+            (listed["named"].clone(), listed["description"].clone(), listed["url"].clone()),
+            (json!(true), json!("Chêne massif"), json!(""))
+        );
+        let url = json_of(&mut e, "model.components.edit", json!({ "component": component, "url": "https://example.org" }));
+        assert_eq!((url["description"].clone(), url["url"].clone()), (json!("Chêne massif"), json!("https://example.org")));
+        assert!(failed(&mut e, "model.components.edit", json!({ "component": component, "name": " " })));
+        assert!(failed(&mut e, "model.components.edit", json!({ "component": 999, "name": "x" })));
+        assert!(bad(&mut e, "model.components.edit", json!({ "component": component })), "nothing to change");
+
+        // The occurrence by its path, nothing opened: its own name, then cleared.
+        let edit_occ =
+            |e: &mut Editor, name: &str| json_of(e, "model.components.occurrences.edit", json!({ "path": [occurrence], "name": name }));
+        assert_eq!(edit_occ(&mut e, " Gauche ")["name"], "Gauche");
+        assert_eq!(json_of(&mut e, "model.geometry", json!({ "volume": false }))["parts"][0]["occurrence_name"], "Gauche");
+        assert_eq!(edit_occ(&mut e, "")["name"], "");
+        assert!(failed(&mut e, "model.components.occurrences.edit", json!({ "path": [987654], "name": "x" })));
+        assert!(bad(&mut e, "model.components.occurrences.edit", json!({ "path": [], "name": "x" })));
+
+        // The body definition, and its occurrence in the part, nothing opened.
+        let named = json_of(&mut e, "model.components.bodies.edit", json!({ "component": component, "body": def, "name": "Montant" }));
+        assert_eq!(named["name"], "Montant");
+        assert!(failed(&mut e, "model.components.bodies.edit", json!({ "component": component, "body": 999, "name": "x" })));
+        let method = "model.components.bodies.occurrences.edit";
+        assert_eq!(json_of(&mut e, method, json!({ "component": component, "occurrence": body, "name": "Haut" }))["name"], "Haut");
+        // Its sign: the part is then a machining alone (empty, docs/model/bodies.md#empty-parts).
+        let revision = e.history().revision();
+        let signed = json_of(&mut e, method, json!({ "component": component, "occurrence": body, "name": "Trou", "sign": "negative" }));
+        assert_eq!((signed["name"].clone(), signed["sign"].clone()), (json!("Trou"), json!("negative")));
+        assert_eq!(e.history().revision(), revision + 1, "one undo");
+        assert!(failed(&mut e, method, json!({ "component": component, "occurrence": 999, "sign": "positive" })));
         e.undo();
-        assert_eq!(e.history().revision(), revision - 1, "one undo each");
+        assert_eq!(json_of(&mut e, "model.geometry", json!({ "volume": false }))["parts"][0]["bodies"][0]["sign"], json!("positive"));
     }
 
     /// A PNG of `w` × `h`, its left half black, its right half white: a mean of 188.

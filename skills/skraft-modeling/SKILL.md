@@ -75,11 +75,15 @@ world points you computed, and check every stage against those numbers with `mod
 
 ## Naming
 
-Name what you make once it stands, for the cut list and the navigator: `model_components_rename`
-(`component` from `model_components_list`) names a part or a module, every copy with it — never
-empty, unique in the document. `model_context_rename` names one occurrence of the module edited by
-itself (« Gauche »), or a body of the part open; `model_components_bodies_rename` a body definition of a part
-(`part` and body `def` from `model_geometry`). A material is named by `model_materials_edit`.
+Name what you make once it stands, for the cut list and the navigator; nothing needs opening:
+`model_components_edit` (`component` from `model_components_list`) names a part or a module, every
+copy with it — never empty, unique in the document — and sets its description, URL, source and
+symmetry. `model_components_occurrences_edit` names one occurrence by itself (« Gauche »), by its
+`path` (`model_geometry`'s `path`: its `occurrences`, then its `entity`).
+`model_components_bodies_edit` names a body definition of a part (`component` and `body`: the
+`part` and a body's `def` from `model_geometry`); `model_components_bodies_occurrences_edit` one
+body (its `id` as `occurrence`), its name or its sign. A material is named by
+`model_materials_edit`.
 
 ## Saving
 
