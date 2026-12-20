@@ -284,7 +284,14 @@ impl Solid {
             Quality::Preview | Quality::Tier(_) => self.loose_bounds().ok(),
             Quality::Final => self.bounds().ok(),
         };
-        let size = bounds.or_else(|| self.vertex_bounds()).map(|(lo, hi)| (hi - lo).length()).filter(|s| *s > 1e-6).unwrap_or(100.0);
+        // Finite too: the diagonal of a record's absurd vertices overflows, and given an infinite
+        // size SolidCore's mesher takes seconds over what it refuses at once at any other
+        // (docs/tests.md#fuzzing).
+        let size = bounds
+            .or_else(|| self.vertex_bounds())
+            .map(|(lo, hi)| (hi - lo).length())
+            .filter(|s| s.is_finite() && *s > 1e-6)
+            .unwrap_or(100.0);
         guarded("mesh", || {
             let tol = match quality {
                 Quality::Preview => solidcore_tess::preview::tolerance(size, 1),
@@ -1219,6 +1226,17 @@ mod tests {
 
     use super::*;
     use crate::{SnapCurve, decode, encode};
+
+    /// A record whose vertex and edge are pushed to 1e308, from the fuzzing of the file
+    /// (docs/tests.md#fuzzing): its vertices' diagonal overflows, and the mesher, given that
+    /// infinite size, takes seconds to mesh what it refuses at once at any finite one.
+    #[test]
+    fn absurd_vertices_do_not_size_the_mesh() {
+        let solid: Solid = serde_json::from_str(include_str!("../tests/fixtures/absurd-vertex.json")).unwrap();
+        let start = std::time::Instant::now();
+        assert!(solid.display().is_err());
+        assert!(start.elapsed().as_secs_f64() < 2.0, "{:?}", start.elapsed());
+    }
 
     /// A preview's box, made without the exact one, holds its mesh and stays close to the exact
     /// box; the final mesh brings the exact box.
