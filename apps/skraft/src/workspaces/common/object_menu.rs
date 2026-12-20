@@ -217,10 +217,10 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 };
                 if entry(ui, "move_out", label) {
                     let scope = scope_in(editor, path);
-                    actions.push(Action::Apply(Operation::MoveBodies { from: path.clone(), bodies: with, to, copy: false, scope }));
+                    actions.push(Action::Apply(Operation::MoveBodies { from: path.clone(), occurrences: with, to, copy: false, scope }));
                 }
             } else if path.composition.is_empty() && entry(ui, "unlink", t!("operation.unlink")) {
-                actions.push(Action::Apply(Operation::Unlink { part: facts.part, bodies: vec![*body] }));
+                actions.push(Action::Apply(Operation::Unlink { part: facts.part, occurrences: vec![*body] }));
             }
         }
     }
@@ -240,7 +240,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 Operation::Batch(targets.into_iter().map(|target| Operation::FlattenPart { target, scope }).collect())
             }
             MenuTarget::Body(path, _) => {
-                Operation::FlattenBodies { target: path.clone(), bodies: facts.bodies.clone(), scope: scope_in(editor, path) }
+                Operation::FlattenBodies { target: path.clone(), occurrences: facts.bodies.clone(), scope: scope_in(editor, path) }
             }
         };
         actions.push(Action::Apply(op));
@@ -301,11 +301,11 @@ impl Facts {
             }
             MenuTarget::Body(path, body) => {
                 let (part, p, _) = doc.resolve_container(path).ok()?;
-                let b = p.body(*body)?;
-                let def = p.def_of(b);
+                let b = p.child(*body)?;
+                let def = p.body_of(b);
                 let linked = def.source == skraft_model::BodySource::Linked;
                 let bodies = match editor.menu_in_selection(target) {
-                    true => editor.selection().iter().copied().filter(|id| p.body(*id).is_some()).collect(),
+                    true => editor.selection().iter().copied().filter(|id| p.child(*id).is_some()).collect(),
                     false => vec![*body],
                 };
                 let ungroup_refusal = doc.check_ungroup_bodies(path, &bodies).err().map(|e| e.to_string());

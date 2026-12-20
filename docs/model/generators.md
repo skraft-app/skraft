@@ -35,7 +35,7 @@ Occurrence { …, key: Option<OutputKey> }
   It is in no parts list, cutting diagram or export, has no occurrence to hide or purge: it lives
   and goes with its generator. `name` and `named` are the part's it consumed.
 - **Each output is an ordinary part** whose root holds a positive **generated body**
-  (`BodySource::Generated`, its definition `def`): its solid the cache of what the generator
+  (`BodySource::Generated`, the output's `body`): its solid the cache of what the generator
   computes for its `key`. Above it, the part keeps a tree of its own; the generated body is its
   past, the generator that body's.
 - **Keys are stable**: Slice's are the ranks of its slabs in its cuts, not their positions — a

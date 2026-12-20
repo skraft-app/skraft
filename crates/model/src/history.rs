@@ -269,12 +269,12 @@ pub(crate) fn exclusive_bytes(a: &Document, b: &Document, solid: &dyn Fn(&Arc<So
     (in_a, in_b)
 }
 
-/// The solids a component holds: a part's shape and its bodies' definitions.
+/// The solids a component holds: a part's shape and its bodies'.
 fn solids_of(c: &Component) -> impl Iterator<Item = &Arc<Solid>> {
     let part = c.as_part();
     // A node's children's result cached too (docs/model/bodies.md#body-nodes).
-    let raws = part.into_iter().flat_map(|p| p.defs.iter().filter_map(|d| d.composition.as_ref()?.raw.0.as_ref().map(|c| &c.solid)));
-    part.and_then(|p| p.shape.as_ref()).into_iter().chain(part.into_iter().flat_map(|p| p.defs.iter().map(|d| &d.solid))).chain(raws)
+    let raws = part.into_iter().flat_map(|p| p.bodies.iter().filter_map(|d| d.composition.as_ref()?.raw.0.as_ref().map(|c| &c.solid)));
+    part.and_then(|p| p.shape.as_ref()).into_iter().chain(part.into_iter().flat_map(|p| p.bodies.iter().map(|d| &d.solid))).chain(raws)
 }
 
 /// What `c` holds, but for the solids `other` (another version of it) holds too.
@@ -283,9 +283,9 @@ fn component_bytes(c: &Component, other: Option<&Component>, solid: &dyn Fn(&Arc
     let solids = solids_of(c).filter(|s| !shared.contains(&Arc::as_ptr(s))).map(solid).sum::<u64>();
     let own = match &c.kind {
         ComponentKind::Part(p) => {
-            let names = p.defs.iter().map(|d| d.name.len()).chain(p.bodies.iter().map(|b| b.name.len())).sum::<usize>();
-            std::mem::size_of_val(p.defs.as_slice())
-                + std::mem::size_of_val(p.bodies.as_slice())
+            let names = p.bodies.iter().map(|d| d.name.len()).chain(p.children.iter().map(|b| b.name.len())).sum::<usize>();
+            std::mem::size_of_val(p.bodies.as_slice())
+                + std::mem::size_of_val(p.children.as_slice())
                 + names
                 + (p.faces.len() + p.coverings.len() + p.failed.len()) * MAP_ENTRY as usize
         }

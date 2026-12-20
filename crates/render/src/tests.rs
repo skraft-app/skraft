@@ -1067,7 +1067,7 @@ fn fills_over_the_scene_and_their_backs() {
 
 #[test]
 fn hatch_directions_spread_over_the_keys() {
-    // Ids go by fours in a document (part, body definition, body, occurrence): every direction
+    // Ids go by fours in a document (part, body, body occurrence, occurrence): every direction
     // still comes, about as often.
     let mut count = [0usize; HATCH_DIRECTIONS as usize];
     for key in (4..4 * 600).step_by(4) {

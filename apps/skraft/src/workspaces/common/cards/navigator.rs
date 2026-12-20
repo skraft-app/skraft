@@ -12,7 +12,7 @@ fn occurrence_icon(doc: &Document, o: &Occurrence) -> egui::ImageSource<'static>
 
 /// The name of an occurrence — of a component, of a body — in its navigator row, its colour `color`,
 /// on `back`, as [`crate::workspaces::common::occurrence_name`] writes it (own name, then the definition's — `def`:
-/// its component's, its body definition's — between brackets; automatic, `auto`, attenuated
+/// its component's, its body's — between brackets; automatic, `auto`, attenuated
 /// unless the row is selected). Its response, and where its own name ends and the
 /// definition's starts (halfway across the space between them) where it has one.
 fn occurrence_label(
@@ -155,11 +155,11 @@ pub(super) struct NavigatorRow<'d> {
 /// A body in the navigator, under its part (docs/model/bodies.md#compositions).
 pub(super) struct BodyRow<'d> {
     pub(super) part: &'d skraft_model::Part,
-    pub(super) body: &'d skraft_model::Body,
+    pub(super) body: &'d skraft_model::BodyOccurrence,
     /// The compositions it lies in, the part's own body first: a click opens them.
     pub(super) group: Vec<Id>,
     /// Its siblings, itself included: the bodies of the part or composition it lies in.
-    siblings: &'d [skraft_model::Body],
+    siblings: &'d [skraft_model::BodyOccurrence],
     /// The line is the body's profile's, under it, not the body's own.
     pub(super) profile: bool,
 }
@@ -193,10 +193,10 @@ pub(crate) fn weak_share(v: &egui::Visuals) -> f32 {
     if span > 0.0 { (d(text, weak) / span).clamp(0.0, 1.0) } else { 0.0 }
 }
 
-/// What the interface calls the body `b` of `p`: its definition's name (docs/model/bodies.md#body-names),
+/// What the interface calls the occurrence `b` of `p`: its body's name (docs/model/bodies.md#body-names),
 /// automatic or not.
-pub(super) fn body_label(p: &skraft_model::Part, b: &skraft_model::Body) -> String {
-    p.def_of(b).name.clone()
+pub(super) fn body_label(p: &skraft_model::Part, b: &skraft_model::BodyOccurrence) -> String {
+    p.body_of(b).name.clone()
 }
 
 impl BodyRow<'_> {
@@ -207,10 +207,10 @@ impl BodyRow<'_> {
     /// Its nature's; a linked body's says where it comes from: « Empreindre »; a generated
     /// one's, its generator's tool (docs/decisions/0078).
     pub(super) fn icon(&self, doc: &Document) -> egui::ImageSource<'static> {
-        let def = self.part.def_of(self.body);
+        let def = self.part.body_of(self.body);
         match def.source {
             skraft_model::BodySource::Linked => icons::IMPRINT,
-            skraft_model::BodySource::Generated => doc.generator_of_def(def.id).map_or(icons::PART, |g| generator_icon(&g.kind)),
+            skraft_model::BodySource::Generated => doc.generator_of_body(def.id).map_or(icons::PART, |g| generator_icon(&g.kind)),
             skraft_model::BodySource::Local => nature_icon(def.nature()),
         }
     }
@@ -1007,10 +1007,14 @@ fn occurrences_ordered<'d>(doc: &Document, a: &'d skraft_model::Module, by_name:
 }
 
 /// The bodies `bodies` of `p` as the navigator lists them: the compositions (and the nodes) first, each
-/// kind by the name its row shows first (its own, else its definition's) when `by_name`.
-fn bodies_ordered<'d>(p: &skraft_model::Part, bodies: &'d [skraft_model::Body], by_name: bool) -> Vec<&'d skraft_model::Body> {
-    let name = |b: &skraft_model::Body| NameKey::new(if b.name.is_empty() { &p.def_of(b).name } else { &b.name });
-    ordered(bodies, by_name, |b| p.def_of(b).is_composition(), name)
+/// kind by the name its row shows first (its own, else its body's) when `by_name`.
+fn bodies_ordered<'d>(
+    p: &skraft_model::Part,
+    bodies: &'d [skraft_model::BodyOccurrence],
+    by_name: bool,
+) -> Vec<&'d skraft_model::BodyOccurrence> {
+    let name = |b: &skraft_model::BodyOccurrence| NameKey::new(if b.name.is_empty() { &p.body_of(b).name } else { &b.name });
+    ordered(bodies, by_name, |b| p.body_of(b).is_composition(), name)
 }
 
 /// The rows of the tree under `module`, those of folded modules left out (`hidden_above`:
@@ -1066,7 +1070,7 @@ fn flatten<'d>(
                 let at = (path.as_slice(), o.id);
                 // The profile edited, in the composition open: its body unfolded.
                 let open = Open { group: open_composition.unwrap_or(&[]), profile: open_composition.and(editor.profile_body()) };
-                body_rows(doc, (births, by_name), folds, at, p, &p.bodies, &mut Vec::new(), open, &mut |r: BodyLine<'d>| {
+                body_rows(doc, (births, by_name), folds, at, p, &p.children, &mut Vec::new(), open, &mut |r: BodyLine<'d>| {
                     out.push(row(r.0, r.1, r.2, r.3, r.4, r.5))
                 });
             }
@@ -1101,8 +1105,8 @@ fn flatten<'d>(
 }
 
 /// The navigator's rows under a search (docs/ui/components-library.md#search): the rows it lets
-/// through — an occurrence by its name or its component's, a body by its name or its
-/// definition's —, and the rows above them, attenuated when they do not pass themselves. No
+/// through — an occurrence by its name or its component's, a body occurrence by its name or its
+/// body's —, and the rows above them, attenuated when they do not pass themselves. No
 /// folds: what holds a match is shown open, the rest closed.
 pub(super) struct Filtered<'a, 'd> {
     pub(super) matcher: &'a skraft_tools::search::Matcher,
@@ -1121,13 +1125,13 @@ impl<'d> Filtered<'_, 'd> {
     }
 
     /// Does the body `b` of `p` pass?
-    pub(super) fn body(&self, p: &skraft_model::Part, b: &skraft_model::Body) -> bool {
-        self.matcher.name([b.name.as_str(), p.def_of(b).name.as_str()])
+    pub(super) fn body(&self, p: &skraft_model::Part, b: &skraft_model::BodyOccurrence) -> bool {
+        self.matcher.name([b.name.as_str(), p.body_of(b).name.as_str()])
     }
 
     /// Does one of `bodies`, or a body in their compositions, pass?
-    fn holds_body(&self, p: &skraft_model::Part, bodies: &[skraft_model::Body], depth: usize) -> bool {
-        depth <= skraft_model::MAX_DEPTH && bodies.iter().any(|b| self.body(p, b) || self.holds_body(p, p.def_of(b).children(), depth + 1))
+    fn holds_body(&self, p: &skraft_model::Part, bodies: &[skraft_model::BodyOccurrence], depth: usize) -> bool {
+        depth <= skraft_model::MAX_DEPTH && bodies.iter().any(|b| self.body(p, b) || self.holds_body(p, p.body_of(b).children(), depth + 1))
     }
 
     /// Does the definition `c` hold a row that passes?
@@ -1136,7 +1140,7 @@ impl<'d> Filtered<'_, 'd> {
             return *h;
         }
         let h = match self.doc.component(c).map(|c| &c.kind) {
-            Ok(ComponentKind::Part(p)) => self.holds_body(p, &p.bodies, 0),
+            Ok(ComponentKind::Part(p)) => self.holds_body(p, &p.children, 0),
             Ok(ComponentKind::Module(a)) if depth <= skraft_model::MAX_DEPTH => {
                 a.occurrences().iter().any(|o| self.occurrence(o) || self.holds(o.component, depth + 1))
             }
@@ -1164,7 +1168,7 @@ impl<'d> Filtered<'_, 'd> {
                 continue;
             }
             if let Ok(p) = doc.part(o.component) {
-                self.body_rows(p, &p.bodies, &mut Vec::new(), path, o, hidden_above, out);
+                self.body_rows(p, &p.children, &mut Vec::new(), path, o, hidden_above, out);
             } else {
                 path.push(o.id);
                 self.rows(o.component, path, out, hidden_above || o.hidden, depth + 1);
@@ -1179,7 +1183,7 @@ impl<'d> Filtered<'_, 'd> {
     fn body_rows(
         &self,
         p: &'d skraft_model::Part,
-        bodies: &'d [skraft_model::Body],
+        bodies: &'d [skraft_model::BodyOccurrence],
         group: &mut Vec<Id>,
         path: &[Id],
         o: &'d Occurrence,
@@ -1191,7 +1195,7 @@ impl<'d> Filtered<'_, 'd> {
         }
         for b in bodies_ordered(p, bodies, self.by_name) {
             let me = self.body(p, b);
-            let children = p.def_of(b).children();
+            let children = p.body_of(b).children();
             let below = self.holds_body(p, children, group.len() + 1);
             if !me && !below {
                 continue;
@@ -1226,7 +1230,7 @@ fn in_error(doc: &Document, id: Id, memo: &mut FastMap<Id, bool>, depth: usize) 
         return *e;
     }
     let e = match doc.part(id) {
-        Ok(p) => p.pieces() != 1 || holds_failure(p, &p.bodies, 0),
+        Ok(p) => p.pieces() != 1 || holds_failure(p, &p.children, 0),
         Err(_) => {
             depth <= skraft_model::MAX_DEPTH
                 && doc.module(id).is_ok_and(|a| a.occurrences().iter().any(|o| in_error(doc, o.component, memo, depth + 1)))
@@ -1238,15 +1242,16 @@ fn in_error(doc: &Document, id: Id, memo: &mut FastMap<Id, bool>, depth: usize) 
 
 /// Does one of `bodies` (of the part `p`, `depth` compositions down) fail, or a body of a composition among
 /// them, at any depth?
-fn holds_failure(p: &skraft_model::Part, bodies: &[skraft_model::Body], depth: usize) -> bool {
-    depth <= skraft_model::MAX_DEPTH && bodies.iter().any(|b| p.is_failed(b.id) || holds_failure(p, p.def_of(b).children(), depth + 1))
+fn holds_failure(p: &skraft_model::Part, bodies: &[skraft_model::BodyOccurrence], depth: usize) -> bool {
+    depth <= skraft_model::MAX_DEPTH && bodies.iter().any(|b| p.is_failed(b.id) || holds_failure(p, p.body_of(b).children(), depth + 1))
 }
 
 /// A body row's parts: its folding state (a composition's, a profiled body's), the compositions it lies in,
 /// the body, its siblings, whether the row is the body's profile's.
 /// A body's line: its fold, its compositions, itself, its siblings, its profile's line or not, the
-/// part (or generator's source) whose definitions it is of.
-pub(super) type BodyLine<'d> = (Option<Fold>, Vec<Id>, &'d skraft_model::Body, &'d [skraft_model::Body], bool, &'d skraft_model::Part);
+/// part (or generator's source) whose bodies it places.
+pub(super) type BodyLine<'d> =
+    (Option<Fold>, Vec<Id>, &'d skraft_model::BodyOccurrence, &'d [skraft_model::BodyOccurrence], bool, &'d skraft_model::Part);
 
 /// What is open in a part, its rows unfolded along it: the composition open (the bodies leading to
 /// it), the body of that composition whose profile is edited.
@@ -1267,7 +1272,7 @@ fn body_rows<'d>(
     folds: &mut FastSet<egui::Id>,
     at: (&[Id], Id),
     p: &'d skraft_model::Part,
-    bodies: &'d [skraft_model::Body],
+    bodies: &'d [skraft_model::BodyOccurrence],
     group: &mut Vec<Id>,
     open: Open,
     out: &mut dyn FnMut(BodyLine<'d>),
@@ -1285,11 +1290,11 @@ fn body_rows<'d>(
             continue;
         }
         // A generated body: its generator, unfolded to its source's tree (docs/decisions/0078).
-        let def = p.def_of(b);
+        let def = p.body_of(b);
         let source =
-            (def.source == skraft_model::BodySource::Generated).then(|| doc.generator_of_def(def.id).map(|g| &*g.source)).flatten();
+            (def.source == skraft_model::BodySource::Generated).then(|| doc.generator_of_body(def.id).map(|g| &*g.source)).flatten();
         let (children, inner) = match source {
-            Some(s) => (&s.bodies[..], s),
+            Some(s) => (&s.children[..], s),
             None => (def.children(), p),
         };
         let profiled = p.profile_of(b).is_some();
@@ -1384,7 +1389,7 @@ impl BodiesDrag {
     /// The move to `to`, with the scope of their part when it is open.
     pub(super) fn op(&self, editor: &Editor, to: BodiesTo, copy: bool) -> Operation {
         let scope = scope_in(editor, &self.from);
-        Operation::MoveBodies { from: self.from.clone(), bodies: self.bodies.clone(), to, copy, scope }
+        Operation::MoveBodies { from: self.from.clone(), occurrences: self.bodies.clone(), to, copy, scope }
     }
 }
 
@@ -1500,7 +1505,7 @@ fn dragged_over(response: &egui::Response) -> (Option<std::sync::Arc<BodiesDrag>
 /// How a body's row shows, and its name's edit.
 struct BodyLook<'d> {
     path: EntityPath,
-    def: &'d skraft_model::BodyDef,
+    def: &'d skraft_model::Body,
     /// Its bodies shown, there: it can be selected, lit, hovered.
     shown: bool,
     selected: bool,
@@ -1520,7 +1525,7 @@ struct BodyLook<'d> {
     source: Option<String>,
     rename: egui::Id,
     rename_own: egui::Id,
-    /// Its name edited: the body's own (true) or its definition's.
+    /// Its name edited: the occurrence's own (true) or its body's.
     renaming: Option<bool>,
 }
 
@@ -1547,7 +1552,7 @@ fn body_look<'d>(ui: &egui::Ui, editor: &Editor, row: &NavigatorRow<'d>, b: &Bod
     let failed = b.part.is_failed(b.body.id);
     // A composition failed (empty, or its boolean failing): ⚠ as a part in error, an error to correct
     // (docs/model/bodies.md#empty-parts); one holding a body failed, at any depth: ⚠ too, its name as it is.
-    let def = b.part.def_of(b.body);
+    let def = b.part.body_of(b.body);
     let inner = def.is_composition() && !failed && holds_failure(b.part, def.children(), 0);
     let link_lost = editor.link_status().broken.contains(&(row.occurrence.component, b.body.id));
     let warned = (failed && def.is_composition()) || inner || link_lost;
@@ -1555,8 +1560,8 @@ fn body_look<'d>(ui: &egui::Ui, editor: &Editor, row: &NavigatorRow<'d>, b: &Bod
     let source = editor.link_map().source_of(row.occurrence.component, b.body.id);
     let source = source.and_then(|s| editor.document().component(s).ok()).map(|c| c.name.clone());
     // A name edited in place (docs/model/bodies.md#body-names), from a double-click, or F2 while it is the
-    // one body selected: the body's own, shown first, where it has one and the double-click is
-    // on it (F2: where it has one), else its definition's (« Haut <Trou#1> »), as an
+    // one body selected: the occurrence's own, shown first, where it has one and the double-click is
+    // on it (F2: where it has one), else its body's (« Haut <Trou#1> »), as an
     // occurrence's row.
     let rename = ui.make_persistent_id(("navigator_rename", &row.path, row.occurrence.id, &b.group, b.body.id));
     let rename_own = rename.with("own");
@@ -1756,8 +1761,10 @@ fn body_row(
         .show(|ui| object_menu::entries(ui, editor, &target, Place::Navigator, actions));
     let part = row.occurrence.component;
     match (renaming, start_rename(ui, &response, renaming.is_some(), alone, key, renamed)) {
-        (Some(true), Some(Some(name))) => actions.push(Action::Apply(Operation::RenameBody { part, body: b.body.id, name })),
-        (_, Some(Some(name))) => actions.push(Action::Apply(Operation::RenameBodyDef { part, def: b.body.def, name })),
+        (Some(true), Some(Some(name))) => {
+            actions.push(Action::Apply(Operation::RenameBodyOccurrence { part, occurrence: b.body.id, name }))
+        }
+        (_, Some(Some(name))) => actions.push(Action::Apply(Operation::RenameBody { part, body: b.body.body, name })),
         _ => {}
     }
     if toggled {
@@ -1770,7 +1777,7 @@ fn body_row(
         };
         // Selected (in its part or composition, opened): the selected siblings with it.
         let scope = scope_in(editor, &look.path);
-        actions.push(Action::Apply(Operation::SetSign { target: look.path, bodies: with, sign, scope }));
+        actions.push(Action::Apply(Operation::SetSign { target: look.path, occurrences: with, sign, scope }));
     } else if list_select::clicked(ui.ctx(), &response) {
         *clicked = Some((Pickable::Body(look.path, b.body.id), list_select::gesture(ui.input(|i| i.modifiers))));
     }

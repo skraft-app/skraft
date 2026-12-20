@@ -960,8 +960,8 @@ fn rounded_and_chamfered(h: &mut History) -> (Id, Id) {
     h.apply(Operation::boolean(target.clone(), EntityPath::root(drill), Boolean::Difference, Scope::All)).unwrap();
     for (blend, size, pick) in [(Blend::Round, 3.0, DVec3::new(100.0, 0.0, 18.0)), (Blend::Chamfer, 4.0, DVec3::new(100.0, 50.0, 18.0))] {
         let (_, p, _) = h.document().resolve_part(&target).unwrap();
-        let bodies = p.bodies.iter().map(|b| b.id).collect();
-        let op = Operation::Blend { target: target.clone(), bodies, blend, size, picks: vec![pick], scope: Scope::All };
+        let bodies = p.children.iter().map(|b| b.id).collect();
+        let op = Operation::Blend { target: target.clone(), occurrences: bodies, blend, size, picks: vec![pick], scope: Scope::All };
         h.apply(op).unwrap();
     }
     h.apply(Operation::Transform { context: root, entities: vec![b], transform: DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2) })
@@ -1028,8 +1028,8 @@ fn a_dimension_anchor_follows_its_vertex_into_a_round_and_out() {
     // The top front edge rounded, then the top back one chamfered: a node in a node.
     let target = EntityPath::root(b);
     for (blend, pick) in [(Blend::Round, DVec3::new(50.0, 0.0, 20.0)), (Blend::Chamfer, DVec3::new(50.0, 50.0, 20.0))] {
-        let bodies = h.document().resolve_part(&target).unwrap().1.bodies.iter().map(|b| b.id).collect();
-        let op = Operation::Blend { target: target.clone(), bodies, blend, size: 3.0, picks: vec![pick], scope: Scope::All };
+        let bodies = h.document().resolve_part(&target).unwrap().1.children.iter().map(|b| b.id).collect();
+        let op = Operation::Blend { target: target.clone(), occurrences: bodies, blend, size: 3.0, picks: vec![pick], scope: Scope::All };
         h.apply(op).unwrap();
         assert_eq!(h.document().find(&Subject::Model, &anchor), Some(Found::Point(corner)), "{blend:?}");
     }

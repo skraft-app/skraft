@@ -97,8 +97,8 @@
     "volume": false
    },
    "expect": {
-    "/parts/0/bodies/1/sign": "negative",
-    "/parts/0/bodies/1/placement/translation": [
+    "/parts/0/children/1/sign": "negative",
+    "/parts/0/children/1/placement/translation": [
      55,
      45,
      0
@@ -1533,8 +1533,8 @@
     "volume": false
    },
    "expect": {
-    "/parts/0/bodies/0/nature": "chamfer",
-    "/parts/0/bodies/0/node/refused": null
+    "/parts/0/children/0/nature": "chamfer",
+    "/parts/0/children/0/node/refused": null
    }
   },
   {

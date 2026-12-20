@@ -73,7 +73,7 @@ pub struct Notice {
 /// A notice's button.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoticeAction {
-    /// Opens the naming dialog on this part, module or body definition, just made
+    /// Opens the naming dialog on this part, module or body, just made
     /// (docs/tools/quick-tools.md#naming-what-was-just-made, [`Editor::naming_of`]).
     Rename(NameTarget),
     /// Acts on what an operation left of linked bodies
@@ -622,8 +622,8 @@ impl Editor {
     pub(super) fn navigator_body_now(&self) -> Option<HoveredBody> {
         let (path, body, profiled) = self.navigator_body.as_ref()?;
         let (_, p, t) = self.document().resolve_container(path).ok()?;
-        let b = p.body(*body)?;
-        let linked = p.def_of(b).source.follows();
+        let b = p.child(*body)?;
+        let linked = p.body_of(b).source.follows();
         // Its look as its part open would give it (docs/model/opening-a-part.md).
         let look = match b.sign {
             Sign::Positive if linked => view::Look::LinkedBlank,
@@ -635,7 +635,7 @@ impl Editor {
         };
         let chain = path.occurrences.iter().copied().chain([path.entity]).collect();
         let profile = if *profiled { Some(p.profile_of(b)?.clone()) } else { None };
-        Some(HoveredBody { solid: p.def_of(b).solid.clone(), transform: t * b.placement, chain, look, profile })
+        Some(HoveredBody { solid: p.body_of(b).solid.clone(), transform: t * b.placement, chain, look, profile })
     }
 
     /// The occurrences of the parts list's row hovered, from the root (none: left): drawn
@@ -1093,7 +1093,7 @@ impl Editor {
         let (&node, above) = self.open_composition.split_last()?;
         let parent = self.open_part_path()?.in_composition(above.to_vec());
         let (_, p, _) = self.document().resolve_container(&parent).ok()?;
-        let def = p.body(node).map(|b| p.def_of(b))?;
+        let def = p.child(node).map(|b| p.body_of(b))?;
         Some((node, def.name.clone(), def.op()?.clone()))
     }
 
@@ -1911,7 +1911,7 @@ impl Editor {
         let mut in_place = std::collections::HashSet::new();
         let mut body_swaps = HashMap::new();
         let mut sources = Vec::new();
-        if let Some(s) = wanted.as_ref().filter(|s| s.bodies.is_some()) {
+        if let Some(s) = wanted.as_ref().filter(|s| s.children.is_some()) {
             // Bodies of the open part, each from its recipe mesh, in its own axes (docs/model/bodies.md).
             let path = EntityPath::new(s.context.clone(), s.occurrences[0]).in_composition(self.open_composition.clone());
             let stretch = skraft_model::kernel::Stretch::new(s.axis, s.cuts.clone(), s.moves.clone());
@@ -1919,9 +1919,9 @@ impl Editor {
             let recipe = self.scene.recipe().cloned();
             if let (Ok((_, part, _)), Ok(stretch), Some(r)) = (doc.resolve_container(&path), stretch, recipe) {
                 let stretch = stretch.in_frame(&s.frame.inverse());
-                // As the operation splits them: moved, or a definition changed — shown by the
-                // copies it reaches, and made in place, by those it does not (docs/model/bodies.md).
-                let plan = part.body_stretch(s.bodies.as_deref(), &stretch);
+                // As the operation splits them: moved, or a body changed — shown by the
+                // occurrences it reaches, and made in place, by those it does not (docs/model/bodies.md).
+                let plan = part.body_stretch(s.children.as_deref(), &stretch);
                 // Moved only: in wireframe too, the whole stretch one look
                 // (docs/decisions/0084-stretch-keeps-profile-arcs-circular.md).
                 let mut wired: HashMap<Id, Id> = HashMap::new();
@@ -1944,7 +1944,7 @@ impl Editor {
                     }
                 }
                 for c in &plan.changes {
-                    let Some(def) = part.def(c.def) else { continue };
+                    let Some(def) = part.body(c.body) else { continue };
                     let Some(rb) = c.bodies.first().and_then(|id| r.body(*id)) else { continue };
                     let local = &c.local;
                     let Some(dm) = self.scene.definition_mesh(rb.key) else { continue };
@@ -1970,7 +1970,7 @@ impl Editor {
                     let faces = dm.faces.clone();
                     meshes.push(crate::scene::DefinitionMesh { definition: key, revision: self.preview_revision, parts, faces });
                     for id in part.shown_by(c, &plan) {
-                        if let Some(b) = part.body(id) {
+                        if let Some(b) = part.child(id) {
                             body_swaps.insert(id, (key, c.placement_of(b)));
                         }
                     }

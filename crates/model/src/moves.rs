@@ -1,6 +1,6 @@
 //! Bodies moved in a part's tree (docs/model/bodies.md#moving-bodies, decision 0044): from a
 //! level of the part — its root, a composition or a body node — to another, or out of the part as a
-//! new one. The world place is kept. Inside the part a body keeps its id and its definition,
+//! new one. The world place is kept. Inside the part an occurrence keeps its id and its body,
 //! and the names of the body nodes above both levels follow it (`[g1, b]` becomes `[g2, b]`);
 //! a node it leaves loses the edges it took on it (in error, said). A composition shared by several
 //! copies, left or entered, is made unique first. A body keeps what it does: its sign is
@@ -12,29 +12,29 @@ use std::sync::Arc;
 
 use glam::DAffine3;
 
-use crate::document::{Body, BodyDef, Document, EntityPath, Id, Occurrence, Part, Sign};
+use crate::document::{Body, BodyOccurrence, Document, EntityPath, Id, Occurrence, Part, Sign};
 use crate::ops::{BodiesTo, Operation, Outcome, Scope, Solver, Warning, note_refused, relocate};
 use crate::{Error, Refusal, Result};
 
 /// The bodies of the level `path` of `p` (the bodies leading to a composition from the part's root;
 /// empty: its root).
-fn level<'a>(p: &'a Part, path: &[Id]) -> Result<&'a [Body]> {
+fn level<'a>(p: &'a Part, path: &[Id]) -> Result<&'a [BodyOccurrence]> {
     match path.last() {
-        None => Ok(&p.bodies),
+        None => Ok(&p.children),
         Some(_) => {
             let (def, _) = p.composition_at(path)?;
-            Ok(p.def(def).map_or(&[][..], |d| d.children()))
+            Ok(p.body(def).map_or(&[][..], |d| d.children()))
         }
     }
 }
 
 /// [`level`], to change; its failures with it.
-fn level_mut<'a>(p: &'a mut Part, path: &[Id]) -> Result<(&'a mut Vec<Body>, &'a mut BTreeSet<Id>)> {
+fn level_mut<'a>(p: &'a mut Part, path: &[Id]) -> Result<(&'a mut Vec<BodyOccurrence>, &'a mut BTreeSet<Id>)> {
     match path.last() {
-        None => Ok((&mut p.bodies, &mut p.failed)),
+        None => Ok((&mut p.children, &mut p.failed)),
         Some(_) => {
             let (def, _) = p.composition_at(path)?;
-            let g = p.defs.iter_mut().find(|d| d.id == def).and_then(|d| d.composition.as_mut()).ok_or(Error::NotFound(def))?;
+            let g = p.bodies.iter_mut().find(|d| d.id == def).and_then(|d| d.composition.as_mut()).ok_or(Error::NotFound(def))?;
             Ok((&mut g.children, &mut g.failed))
         }
     }
@@ -44,13 +44,13 @@ fn level_mut<'a>(p: &'a mut Part, path: &[Id]) -> Result<(&'a mut Vec<Body>, &'a
 /// of the compositions on its way multiplied.
 fn effective(p: &Part, path: &[Id]) -> Result<Sign> {
     let mut sign = Sign::Positive;
-    let mut bodies: &[Body] = &p.bodies;
+    let mut bodies: &[BodyOccurrence] = &p.children;
     for id in path {
         let b = bodies.iter().find(|b| b.id == *id).ok_or(Error::NotFound(*id))?;
         if b.sign == Sign::Negative {
             sign = flip(sign);
         }
-        bodies = p.def_of(b).children();
+        bodies = p.body_of(b).children();
     }
     Ok(sign)
 }
@@ -70,9 +70,9 @@ fn prefixes(path: &[Id]) -> impl Iterator<Item = Vec<Id>> + '_ {
     (1..=path.len()).map(|n| path[..n].to_vec())
 }
 
-/// The body nodes of `p` in error, by definition.
+/// The body nodes of `p` in error, by body.
 fn refused(p: &Part) -> BTreeSet<Id> {
-    p.defs.iter().filter(|d| d.composition.as_ref().is_some_and(|g| g.refused.is_some())).map(|d| d.id).collect()
+    p.bodies.iter().filter(|d| d.composition.as_ref().is_some_and(|g| g.refused.is_some())).map(|d| d.id).collect()
 }
 
 impl Document {
@@ -111,7 +111,7 @@ impl Document {
         // The nodes it left in error, said.
         let p = self.part(part)?;
         let in_error: Vec<String> =
-            p.defs.iter().filter(|d| !before.contains(&d.id) && refused(p).contains(&d.id)).map(|d| d.name.clone()).collect();
+            p.bodies.iter().filter(|d| !before.contains(&d.id) && refused(p).contains(&d.id)).map(|d| d.name.clone()).collect();
         if let Some(Warning::Moved { in_error: e, .. }) = &mut outcome.warning {
             *e = in_error;
         } else if !in_error.is_empty() {
@@ -123,24 +123,24 @@ impl Document {
         Ok(outcome)
     }
 
-    /// The composition the bodies `path` leads to, made its own when its definition is shared by
-    /// several bodies of `part`: its children's ids, old → new; none when it is not shared (or
+    /// The composition the bodies `path` leads to, made its own when its body is shared by
+    /// several occurrences of `part`: its children's ids, old → new; none when it is not shared (or
     /// `path` is the root).
     fn own_composition(&mut self, part: Id, path: &[Id]) -> Result<Option<Vec<(Id, Id)>>> {
         let Some(&g) = path.last() else { return Ok(None) };
         let p = self.part(part)?;
-        let def = p.any_body(g).ok_or(Error::NotFound(g))?.def;
+        let def = p.descendant(g).ok_or(Error::NotFound(g))?.body;
         if p.copies_of(def) < 2 {
             return Ok(None);
         }
-        let d = p.def(def).cloned().ok_or(Error::NotFound(def))?;
+        let d = p.body(def).cloned().ok_or(Error::NotFound(def))?;
         let fresh = self.fresh_id();
-        let (copy, renamed) = self.renamed_children_map(BodyDef { id: fresh, ..d });
+        let (copy, renamed) = self.renamed_children_map(Body { id: fresh, ..d });
         let p = self.part_mut(part)?;
-        if let Some(b) = p.any_body_mut(g) {
-            b.def = copy.id;
+        if let Some(b) = p.descendant_mut(g) {
+            b.body = copy.id;
         }
-        p.defs.push(copy);
+        p.bodies.push(copy);
         Ok(Some(renamed))
     }
 
@@ -199,12 +199,12 @@ impl Document {
         let ((_, src_t), (_, dst_t)) = (p.composition_chain(&src)?, p.composition_chain(&dst)?);
         let into: DAffine3 = dst_t.inverse() * src_t;
         let turn = effective(p, &src)? != effective(p, &dst)?;
-        let moving: Vec<Body> = level(p, &src)?.iter().filter(|b| bodies.contains(&b.id)).cloned().collect();
+        let moving: Vec<BodyOccurrence> = level(p, &src)?.iter().filter(|b| bodies.contains(&b.id)).cloned().collect();
         let mut placed = Vec::with_capacity(moving.len());
         for b in moving {
             let id = if copy { self.fresh_id() } else { b.id };
             let sign = if turn { flip(b.sign) } else { b.sign };
-            placed.push(Body { id, sign, placement: into * b.placement, ..b });
+            placed.push(BodyOccurrence { id, sign, placement: into * b.placement, ..b });
         }
         let p = self.part_mut(part)?;
         if !copy {
@@ -229,7 +229,7 @@ impl Document {
                 continue;
             }
             let (def, _) = p.composition_at(at)?;
-            if let Some(g) = p.defs.iter_mut().find(|d| d.id == def).and_then(|d| d.composition.as_mut()) {
+            if let Some(g) = p.bodies.iter_mut().find(|d| d.id == def).and_then(|d| d.composition.as_mut()) {
                 relocate(g, &[], &moves);
             }
         }
@@ -238,23 +238,23 @@ impl Document {
         for at in &levels {
             let p = self.part(part)?;
             let (def, _) = p.composition_at(at)?;
-            let Some(group) = p.def(def).and_then(|d| d.composition.clone()) else { continue };
-            let defs = p.defs.clone();
+            let Some(group) = p.body(def).and_then(|d| d.composition.clone()) else { continue };
+            let defs = p.bodies.clone();
             let (solid, group, inner) = Self::computed_composition(&defs, group, &[], solver)?;
             let p = self.part_mut(part)?;
-            note_refused(&mut p.defs, inner);
-            if let Some(d) = p.defs.iter_mut().find(|d| d.id == def) {
+            note_refused(&mut p.bodies, inner);
+            if let Some(d) = p.bodies.iter_mut().find(|d| d.id == def) {
                 d.solid = solid;
                 d.composition = Some(group);
             }
         }
         let p = self.part_mut(part)?;
-        p.drop_unused_defs();
+        p.drop_unused_bodies();
         self.recompute(part, None, solver)?;
         let p = self.part(part)?;
-        let made_unique: Vec<String> = made_unique.iter().filter_map(|g| p.any_body(*g)).map(|b| p.def_of(b).name.clone()).collect();
+        let made_unique: Vec<String> = made_unique.iter().filter_map(|g| p.descendant(*g)).map(|b| p.body_of(b).name.clone()).collect();
         Ok(Outcome {
-            bodies: placed.iter().map(|b| b.id).collect(),
+            body_occurrences: placed.iter().map(|b| b.id).collect(),
             warning: Some(Warning::Moved { made_unique, in_error: Vec::new() }),
             ..Outcome::default()
         })
@@ -276,13 +276,13 @@ impl Document {
         let turn = effective(p, &from.composition)? == Sign::Negative;
         let mut fragment = self.bodies_fragment(from, bodies)?;
         if turn {
-            fragment.bodies.iter_mut().for_each(|b| b.sign = flip(b.sign));
+            fragment.children.iter_mut().for_each(|b| b.sign = flip(b.sign));
         }
         let context = self.context_of(occurrences)?;
         let transform = self.transform_of(occurrences)?.inverse();
         let outcome = self.apply_in_place(&Operation::PasteAsPart { context, fragment: Arc::new(fragment), transform }, solver)?;
         if !copy {
-            self.apply_in_place(&Operation::DeleteBodies { target: from.clone(), bodies: bodies.to_vec(), scope }, solver)?;
+            self.apply_in_place(&Operation::DeleteBodies { target: from.clone(), occurrences: bodies.to_vec(), scope }, solver)?;
         }
         Ok(outcome)
     }
@@ -304,7 +304,7 @@ impl Document {
         let dst = effective(q, &to.composition)?;
         let mut fragment = self.bodies_fragment(from, bodies)?;
         if src != dst {
-            fragment.bodies.iter_mut().for_each(|b| b.sign = flip(b.sign));
+            fragment.children.iter_mut().for_each(|b| b.sign = flip(b.sign));
         }
         let (_, _, world) = self.resolve_container(to)?;
         let transform = world.inverse() * fragment.world;
@@ -313,7 +313,7 @@ impl Document {
             solver,
         )?;
         if !copy {
-            self.apply_in_place(&Operation::DeleteBodies { target: from.clone(), bodies: bodies.to_vec(), scope }, solver)?;
+            self.apply_in_place(&Operation::DeleteBodies { target: from.clone(), occurrences: bodies.to_vec(), scope }, solver)?;
         }
         Ok(outcome)
     }
@@ -348,8 +348,13 @@ impl Document {
             &Operation::PasteParts { target: to.clone(), fragment: Arc::new(fragment), transform: world.inverse(), scope: Scope::All },
             solver,
         )?;
-        if negative && !outcome.bodies.is_empty() {
-            let set = Operation::SetSign { target: to.clone(), bodies: outcome.bodies.clone(), sign: Sign::Negative, scope: Scope::All };
+        if negative && !outcome.body_occurrences.is_empty() {
+            let set = Operation::SetSign {
+                target: to.clone(),
+                occurrences: outcome.body_occurrences.clone(),
+                sign: Sign::Negative,
+                scope: Scope::All,
+            };
             self.apply_in_place(&set, solver)?;
         }
         if !copy {

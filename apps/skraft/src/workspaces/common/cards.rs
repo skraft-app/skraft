@@ -128,10 +128,10 @@ mod tests {
         let rows = filtered(&e, "etag");
         assert_eq!(rows, vec![(0, g, None, true), (1, a, None, false)]);
         assert!(rows.iter().all(|r| r.1 != b && r.1 != c));
-        // Bodies: under their part, by their definition's name.
+        // Body occurrences: under their part, by their body's name.
         let pc = e.document().resolve(&EntityPath::root(c)).unwrap().component;
         let part = e.document().part(pc).unwrap();
-        let body = part.def_of(&part.bodies[0]).name.clone();
+        let body = part.body_of(&part.children[0]).name.clone();
         let rows = filtered(&e, &body);
         assert!(rows.iter().any(|r| r.2.is_some() && !r.3), "{rows:?}");
         assert!(rows.iter().filter(|r| r.2.is_none()).all(|r| r.3), "the parts and module above, attenuated");

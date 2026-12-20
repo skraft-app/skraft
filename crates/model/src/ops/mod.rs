@@ -47,9 +47,9 @@ use solver::Replayer;
 pub struct Outcome {
     /// Occurrences created, in the operation's context (the target's, for a boolean).
     pub created: Vec<Id>,
-    /// Bodies (and guides, pasted with them) created, in the target's part (as it is after
-    /// the operation).
-    pub bodies: Vec<Id>,
+    /// Body occurrences (and guides, pasted with them) created, in the target's part (as it is
+    /// after the operation).
+    pub body_occurrences: Vec<Id>,
     /// The material created.
     pub material: Option<Id>,
     /// The guide created, in the operation's component.

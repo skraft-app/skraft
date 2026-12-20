@@ -75,14 +75,14 @@ pub struct OccurrenceEditParams {
     pub name: Option<String>,
 }
 
-/// `model.components.bodies.edit`: a body definition of a part (docs/model/bodies.md), every
+/// `model.components.bodies.edit`: a body of a part (docs/model/bodies.md), every
 /// occurrence of it showing what it is given.
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BodyEditParams {
     /// The part's id (`model.geometry`'s `part`).
     pub component: u64,
-    /// The body definition's id (`model.geometry`'s body `def`).
+    /// The body's id (`model.geometry`'s `children` item's `body`).
     pub body: u64,
     /// Its name, trimmed; empty, named automatically again by its nature (« Extrusion#2 »).
     /// Need not be unique.
@@ -90,17 +90,17 @@ pub struct BodyEditParams {
     pub name: Option<String>,
 }
 
-/// `model.components.bodies.occurrences.edit`: one body of a part, an occurrence of a body
-/// definition placed in it (docs/model/bodies.md).
+/// `model.components.bodies.occurrences.edit`: one occurrence of a body of a part, placed in
+/// it (docs/model/bodies.md).
 #[derive(Clone, Debug, Default, PartialEq, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BodyOccurrenceEditParams {
     /// The part's id (`model.geometry`'s `part`).
     pub component: u64,
-    /// The body's id (`model.geometry`'s body `id`): unique in its part, a composition's
-    /// children included.
+    /// The occurrence's id (`model.geometry`'s `children` item's `id`): unique in its part, a
+    /// composition's children included.
     pub occurrence: u64,
-    /// Its own name (« Haut »), trimmed; empty, cleared: shown by its definition's alone.
+    /// Its own name (« Haut »), trimmed; empty, cleared: shown by its body's alone.
     #[serde(default)]
     pub name: Option<String>,
     /// What it does to the part: `positive` adds material, `negative` is a machining,

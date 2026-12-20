@@ -18,7 +18,7 @@
       "call": "tool.input", "params": { "inputs": [{ "key": { "name": "enter" } }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "The tabletop, its two edges rounded: a round node over its blank.",
-      "call": "model.geometry", "expect": { "/parts/0/volume": 4790729.2007, "/parts/0/bodies/0/nature": "round" } },
+      "call": "model.geometry", "expect": { "/parts/0/volume": 4790729.2007, "/parts/0/children/0/nature": "round" } },
     { "call": "model.context.select", "params": { "ids": [] } },
     { "shot": "round-03-rounded" }
   ]

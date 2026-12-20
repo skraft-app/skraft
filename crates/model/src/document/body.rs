@@ -1,4 +1,4 @@
-//! A part's bodies and their definitions: a sign, a solid or a composition — a node when an
+//! A part's bodies and their occurrences: a sign, a solid or a composition — a node when an
 //! operator rounds it (docs/model/bodies.md, docs/decisions/0042-body-nodes-operators.md).
 
 use std::collections::BTreeSet;
@@ -24,11 +24,11 @@ pub enum Sign {
     Intersect,
 }
 
-/// The shape of bodies of a part (docs/model/bodies.md): `solid`, in its own axes — a body's. A leaf holds its
-/// shape (a free one, or built from its profile); a composition (docs/model/bodies.md#compositions) holds bodies,
-/// `solid` then only their result cached: `(∪ positive children) − (∪ negative children)`.
+/// A body of a part (docs/model/bodies.md), its occurrences placing it: `solid`, in its own axes. A leaf holds its
+/// shape (a free one, or built from its profile); a composition (docs/model/bodies.md#compositions) holds occurrences
+/// of other bodies, `solid` then only their result cached: `(∪ positive children) − (∪ negative children)`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct BodyDef {
+pub struct Body {
     pub id: Id,
     /// Its name (docs/model/bodies.md#body-names), every body of it showing it: given by the user
     /// (`named`), kept when its shape changes (a stretch, a boolean, a new profile) and by its
@@ -52,7 +52,7 @@ pub struct BodyDef {
     pub composition: Option<BodyComposition>,
     /// A free shape flattened from a composition (docs/model/bodies.md#flattening): the names its
     /// faces had, for a node above to find its edges again; held only for the solid whose
-    /// fingerprint is `kept_faces_of` ([`BodyDef::face_map`]).
+    /// fingerprint is `kept_faces_of` ([`Body::face_map`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub kept_faces: skraft_kernel::names::FaceMap,
     #[serde(default, skip_serializing_if = "is_zero_u64")]
@@ -66,10 +66,10 @@ pub struct BodyDef {
     pub props: Props,
 }
 
-impl BodyDef {
+impl Body {
     /// A free shape (no profile), local.
     pub fn new(id: Id, solid: Arc<Solid>) -> Self {
-        BodyDef {
+        Body {
             id,
             name: String::new(),
             named: false,
@@ -85,12 +85,12 @@ impl BodyDef {
     }
 
     /// A composition of `children`, `solid` their result, `failed` those whose boolean failed.
-    pub fn composition(id: Id, solid: Arc<Solid>, children: Vec<Body>, failed: BTreeSet<Id>) -> Self {
-        BodyDef { composition: Some(BodyComposition::plain(children, failed)), ..BodyDef::new(id, solid) }
+    pub fn composition(id: Id, solid: Arc<Solid>, children: Vec<BodyOccurrence>, failed: BTreeSet<Id>) -> Self {
+        Body { composition: Some(BodyComposition::plain(children, failed)), ..Body::new(id, solid) }
     }
 
     /// The bodies of a composition, none for a leaf.
-    pub fn children(&self) -> &[Body] {
+    pub fn children(&self) -> &[BodyOccurrence] {
         self.composition.as_ref().map_or(&[], |g| &g.children)
     }
 
@@ -141,7 +141,7 @@ impl BodyDef {
     }
 }
 
-/// What a body definition is (docs/model/bodies.md#body-names): a composition, a body of a profile extruded or
+/// What a body is (docs/model/bodies.md#body-names): a composition, a body of a profile extruded or
 /// turned, else a free solid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Nature {
@@ -191,12 +191,12 @@ pub(crate) fn numbered_name(base: &str, first: u32, taken: impl Fn(&str) -> bool
     (first..).map(|i| format!("{base}#{i}")).find(|n| !taken(n)).unwrap_or_default()
 }
 
-/// The content of a composition (docs/model/bodies.md#compositions): its bodies, each an occurrence of a
-/// definition of the same part, placed in the composition's axes. Its negatives cut its positives
+/// The content of a composition (docs/model/bodies.md#compositions): its children, each an occurrence of a
+/// body of the same part, placed in the composition's axes. Its negatives cut its positives
 /// only. Body ids are unique in the whole part, compositions included.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct BodyComposition {
-    pub children: Vec<Body>,
+    pub children: Vec<BodyOccurrence>,
     /// The children whose boolean failed when the composition was computed (skipped).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub failed: BTreeSet<Id>,
@@ -210,7 +210,7 @@ pub struct BodyComposition {
     pub refused: Option<skraft_kernel::names::NodeRefusal>,
     /// Its result's faces' names (relative to it), for a node above it not to compute it again
     /// from its leaves (docs/decisions/0042-body-nodes-operators.md); held only for the solid
-    /// whose fingerprint is `faces_of` ([`BodyDef::face_map`]).
+    /// whose fingerprint is `faces_of` ([`Body::face_map`]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub faces: skraft_kernel::names::FaceMap,
     #[serde(default, skip_serializing_if = "is_zero_u64")]
@@ -273,7 +273,7 @@ pub(super) fn is_zero_u64(v: &u64) -> bool {
 
 impl BodyComposition {
     /// A plain composition of `children`, `failed` those whose boolean failed.
-    pub fn plain(children: Vec<Body>, failed: BTreeSet<Id>) -> BodyComposition {
+    pub fn plain(children: Vec<BodyOccurrence>, failed: BTreeSet<Id>) -> BodyComposition {
         BodyComposition { children, failed, op: None, refused: None, faces: Vec::new(), faces_of: 0, raw: RawCell::default() }
     }
 
@@ -288,16 +288,17 @@ impl BodyComposition {
     }
 }
 
-/// A solid of a part: an occurrence of the definition `def`, placed by `placement` in the part's
+/// A solid of a part: an occurrence of the body `body`, placed by `placement` in the part's
 /// axes, adding material or taking it away (`sign`; a negative body is a machining, docs/model/data-model.md).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Body {
+pub struct BodyOccurrence {
     pub id: Id,
     /// Its own name, as an occurrence's (« Haut <Trou charnière#1> », docs/model/bodies.md#body-names):
     /// empty for none; kept by its copies.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub name: String,
-    pub def: Id,
+    /// The body it is an occurrence of.
+    pub body: Id,
     pub sign: Sign,
     pub placement: DAffine3,
     /// Its typed properties (docs/model/properties.md).
@@ -305,9 +306,9 @@ pub struct Body {
     pub props: Props,
 }
 
-impl Body {
-    pub fn new(id: Id, def: Id, sign: Sign, placement: DAffine3) -> Self {
-        Body { id, name: String::new(), def, sign, placement, props: Props::default() }
+impl BodyOccurrence {
+    pub fn new(id: Id, body: Id, sign: Sign, placement: DAffine3) -> Self {
+        BodyOccurrence { id, name: String::new(), body, sign, placement, props: Props::default() }
     }
 }
 

@@ -25,7 +25,7 @@
     { "call": "ui.key", "params": { "key": "Escape" }, "window": true },
     { "note": "Stretched to 520: the body keeps its profile.", "call": "tool.input", "params": { "inputs": [{ "click": { "at": [400, 90, 9] } }, { "vcb": "520" }] } },
     { "call": "app.wait", "params": { "idle": true } },
-    { "call": "model.geometry", "expect": { "/parts/0/dims": [520, 180, 18], "/parts/0/bodies/0/nature": "extrusion" } },
+    { "call": "model.geometry", "expect": { "/parts/0/dims": [520, 180, 18], "/parts/0/children/0/nature": "extrusion" } },
     { "note": "Pushed in far: held where the arc's chord would be shorter than twice its sagitta.", "call": "ui.move", "params": { "where": { "at": [520, 90, 9] } }, "window": true },
     { "call": "ui.click", "params": { "where": { "at": [520, 90, 9] } }, "window": true },
     { "call": "ui.move", "params": { "where": { "at": [-150, 90, 9] } }, "window": true },

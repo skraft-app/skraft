@@ -16,7 +16,7 @@
 use glam::{DAffine3, DVec3};
 use skraft_kernel::Stretch;
 
-use crate::document::{Body, BodyDef, Document, EntityPath, Id, Occurrence, Part, Sign};
+use crate::document::{Body, BodyOccurrence, Document, EntityPath, Id, Occurrence, Part, Sign};
 use crate::ops::Solver;
 use crate::{Boolean, Error, FastMap, Outcome, Refusal, Result, Scope};
 
@@ -256,7 +256,7 @@ impl Document {
     /// result is the part as it is, `shape` (no kernel); it takes the part's name, when the user
     /// gave it. A part without machining at its top level is left as it is.
     fn machined_into_composition(&mut self, part: Id, shape: std::sync::Arc<skraft_kernel::Solid>) -> Result<()> {
-        if !self.part(part)?.bodies.iter().any(|b| b.sign == Sign::Negative) {
+        if !self.part(part)?.children.iter().any(|b| b.sign == Sign::Negative) {
             return Ok(());
         }
         let named = self.component(part).ok().filter(|c| c.named).map(|c| c.name.clone());
@@ -264,15 +264,15 @@ impl Document {
         let p = self.part_mut(part)?;
         // The part's faces' names are its composition's: its children keep their ids.
         let faces = p.face_names();
-        let children = std::mem::take(&mut p.bodies);
+        let children = std::mem::take(&mut p.children);
         let failed = std::mem::take(&mut p.failed);
-        let mut def = BodyDef::composition(group, shape.clone(), children, failed);
+        let mut def = Body::composition(group, shape.clone(), children, failed);
         def.composition = def.composition.take().map(|g| g.with_faces(&shape, faces));
         if named.is_some() {
             def.set_name(named);
         }
-        p.defs.push(def);
-        p.bodies.push(Body::new(body, group, Sign::Positive, DAffine3::IDENTITY));
+        p.bodies.push(def);
+        p.children.push(BodyOccurrence::new(body, group, Sign::Positive, DAffine3::IDENTITY));
         // Its composition alone at the identity, the part is plain: its shape is the composition's.
         p.shape = None;
         Ok(())
@@ -299,7 +299,7 @@ impl Document {
                         body.sign = Sign::Negative;
                     }
                     ids.push(body.id);
-                    self.part_mut(part)?.bodies.push(body);
+                    self.part_mut(part)?.children.push(body);
                 }
                 self.recompute(part, Some(&ids), solver)?;
             }
@@ -309,46 +309,46 @@ impl Document {
             Boolean::Intersection => {
                 let mut bodies = self.tools_as_bodies(part, tools, &to_target)?;
                 let intersect = match bodies.len() {
-                    1 => Body { sign: Sign::Intersect, ..bodies.remove(0) },
+                    1 => BodyOccurrence { sign: Sign::Intersect, ..bodies.remove(0) },
                     _ => {
                         let p = self.part(part)?;
-                        let (solid, failed, faces) = Self::composition_result(&p.defs, &bodies, solver)?;
-                        let mut def = BodyDef::composition(self.fresh_id(), solid, bodies, failed);
+                        let (solid, failed, faces) = Self::composition_result(&p.bodies, &bodies, solver)?;
+                        let mut def = Body::composition(self.fresh_id(), solid, bodies, failed);
                         def.composition = def.composition.take().map(|g| g.with_faces(&def.solid, faces));
-                        let body = Body::new(self.fresh_id(), def.id, Sign::Intersect, DAffine3::IDENTITY);
-                        self.part_mut(part)?.defs.push(def);
+                        let body = BodyOccurrence::new(self.fresh_id(), def.id, Sign::Intersect, DAffine3::IDENTITY);
+                        self.part_mut(part)?.bodies.push(def);
                         body
                     }
                 };
                 let id = intersect.id;
-                self.part_mut(part)?.bodies.push(intersect);
+                self.part_mut(part)?.children.push(intersect);
                 self.recompute(part, Some(&[id]), solver)?;
             }
         }
         Ok(())
     }
 
-    /// Each tool as a body of `part` ([`Document::tool_as_body`]), placed by `to_target` (world
-    /// to the part's axes), named after its occurrence; the definitions they need added to the
-    /// part. Occurrences of one tool part share the definitions the first of them brought, as
-    /// copies of a body do (docs/model/bodies.md#body-definitions): tools of different parts,
+    /// Each tool as an occurrence of a body of `part` ([`Document::tool_as_body`]), placed by
+    /// `to_target` (world to the part's axes), named after its occurrence; the bodies they need
+    /// added to the part. Occurrences of one tool part share the bodies the first of them brought,
+    /// as copies of a body do (docs/model/bodies.md#bodies-shared-by-their-occurrences): tools of different parts,
     /// even of one shape, do not.
-    fn tools_as_bodies(&mut self, part: Id, tools: &[&ToolPart], to_target: &DAffine3) -> Result<Vec<Body>> {
+    fn tools_as_bodies(&mut self, part: Id, tools: &[&ToolPart], to_target: &DAffine3) -> Result<Vec<BodyOccurrence>> {
         // Per tool part, the body its first occurrence became and that body's placement in the
         // tool's axes.
-        let mut brought: FastMap<Id, (Body, DAffine3)> = FastMap::default();
+        let mut brought: FastMap<Id, (BodyOccurrence, DAffine3)> = FastMap::default();
         let mut bodies = Vec::with_capacity(tools.len());
         for t in tools {
             let relative = *to_target * t.world;
             let mut body = match brought.get(&t.part) {
-                Some((first, inner)) => Body { id: self.fresh_id(), placement: relative * *inner, ..first.clone() },
+                Some((first, inner)) => BodyOccurrence { id: self.fresh_id(), placement: relative * *inner, ..first.clone() },
                 None => {
                     let (defs, body) = self.tool_as_body(&t.q, &relative, t.named.clone());
                     // A plain tool's body keeps its own placement; a composition stands at the tool's
                     // origin.
-                    let inner = if t.q.is_one_body() { t.q.bodies[0].placement } else { DAffine3::IDENTITY };
+                    let inner = if t.q.is_one_body() { t.q.children[0].placement } else { DAffine3::IDENTITY };
                     brought.insert(t.part, (body.clone(), inner));
-                    self.part_mut(part)?.defs.extend(defs);
+                    self.part_mut(part)?.bodies.extend(defs);
                     body
                 }
             };

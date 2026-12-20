@@ -722,7 +722,7 @@ fn the_height_takes_the_last_one_the_next_face_or_both_sides() {
 fn profile_in_world(e: &Editor, id: Id) -> Vec<DVec3> {
     let doc = e.document();
     let part = doc.part(doc.resolve(&EntityPath::root(id)).unwrap().component).unwrap();
-    let body = &part.bodies[0];
+    let body = &part.children[0];
     let profile = part.profile_of(body).unwrap();
     let t = doc.transform_of(&[id]).unwrap() * body.placement;
     profile.profile.iter().map(|c| t.transform_point3(c.p.extend(profile.plane().unwrap()))).collect()
@@ -1196,7 +1196,7 @@ fn navigator_body_hover_draws_its_lines() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
     let part = e.document().resolve(&EntityPath::root(a)).unwrap().component;
-    let body = e.document().part(part).unwrap().bodies[0].id;
+    let body = e.document().part(part).unwrap().children[0].id;
     let over = |e: &Editor| {
         e.view().batches.into_iter().filter(|(k, _)| *k == crate::scene::HOVERED_BODY_KEY).map(|(_, p)| p.len()).sum::<usize>()
     };
@@ -2516,7 +2516,7 @@ fn an_open_part_shows_its_blank_as_a_ghost_and_its_tools() {
     let hole = p.machinings()[0].id;
     e.apply(Operation::DuplicateBodies {
         target: target.clone(),
-        bodies: vec![hole],
+        occurrences: vec![hole],
         transform: DAffine3::from_translation(DVec3::X * 100.0),
         scope: Scope::All,
     })
@@ -2630,7 +2630,7 @@ fn machinings_are_picked_moved_copied_arrayed_and_erased_in_the_open_part() {
     assert_eq!(e.selection().len(), 3);
     assert_eq!(machinings(&e, other).len(), 4);
 
-    // One of the four (one definition) moved: it alone drawn where it goes, not its copies.
+    // One of the four (one body) moved: it alone drawn where it goes, not its copies.
     e.select(vec![ms[0].id]);
     let x0 = ms[0].placement.translation.x;
     click(&mut e, DVec3::new(x0, 100.0, 25.0));
@@ -6450,7 +6450,7 @@ fn bodies_pasted_in_place_into_a_part_placed_elsewhere_keep_their_world_place() 
         glam::DAffine3::from_translation(DVec3::new(-500.0, 0.0, 300.0)) * glam::DAffine3::from_rotation_z(std::f64::consts::FRAC_PI_2);
     e.apply(Operation::Transform { context: root, entities: vec![b], transform: turn }).unwrap();
     e.enter(a);
-    let blank = e.document().resolve_part(&EntityPath::root(a)).unwrap().1.bodies[0].id;
+    let blank = e.document().resolve_part(&EntityPath::root(a)).unwrap().1.children[0].id;
     e.select(vec![blank]);
     let clip = e.copy().unwrap();
     e.exit();
@@ -6458,8 +6458,8 @@ fn bodies_pasted_in_place_into_a_part_placed_elsewhere_keep_their_world_place() 
     e.enter(b);
     e.paste_in_place(&clip, true);
     let (_, part, t) = e.document().resolve_part(&EntityPath::root(b)).unwrap();
-    let body = part.bodies.iter().find(|x| e.selection() == [x.id]).unwrap();
-    let def = part.def_of(body);
+    let body = part.children.iter().find(|x| e.selection() == [x.id]).unwrap();
+    let def = part.body_of(body);
     let (lo, hi) = def.solid.vertex_bounds().unwrap();
     let at = crate::scene::transform_bounds(&(t * body.placement), (lo, hi));
     assert!(close(at.0, world.0) && close(at.1, world.1), "{at:?} {world:?}");
@@ -6489,9 +6489,9 @@ fn a_part_pasted_into_an_open_part_becomes_a_composition_of_its_bodies() {
     e.paste_in_place(&clip, true);
     let (_, part, t) = e.document().resolve_part(&EntityPath::root(b)).unwrap();
     assert_eq!(part.positives().count(), 2);
-    let body = part.bodies.iter().find(|x| e.selection() == [x.id]).unwrap();
+    let body = part.children.iter().find(|x| e.selection() == [x.id]).unwrap();
     assert!(part.profile_of(body).is_none());
-    assert_eq!(part.def_of(body).children().len(), 2);
+    assert_eq!(part.body_of(body).children().len(), 2);
     assert!(close((t * body.placement).translation, DVec3::ZERO), "{:?}", t * body.placement);
     assert!(e.take_notices().is_empty());
     // Grouped and ungrouped by the commands, the composition selected.
@@ -6520,7 +6520,7 @@ fn bodies_pasted_out_of_an_open_part_make_a_new_part() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 50.0, 0.0), "18");
     e.enter(a);
-    let blank = e.document().resolve_part(&EntityPath::root(a)).unwrap().1.bodies[0].id;
+    let blank = e.document().resolve_part(&EntityPath::root(a)).unwrap().1.children[0].id;
     e.select(vec![blank]);
     let clip = e.copy().unwrap();
     e.exit();
@@ -6704,7 +6704,7 @@ pub(crate) trait PartExt {
     /// The first positive body's solid.
     fn blank(&self) -> std::sync::Arc<skraft_model::kernel::Solid>;
     /// The negative bodies.
-    fn machinings(&self) -> Vec<skraft_model::Body>;
+    fn machinings(&self) -> Vec<skraft_model::BodyOccurrence>;
 }
 
 impl PartExt for skraft_model::Part {
@@ -6712,7 +6712,7 @@ impl PartExt for skraft_model::Part {
         self.solid_of(self.positives().next().unwrap()).clone()
     }
 
-    fn machinings(&self) -> Vec<skraft_model::Body> {
+    fn machinings(&self) -> Vec<skraft_model::BodyOccurrence> {
         self.negatives().cloned().collect()
     }
 }
@@ -6724,7 +6724,7 @@ fn positive_bodies_are_drawn_picked_erased_and_their_profile_edited_in_the_open_
     let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(400.0, 200.0, 0.0), "18");
     let path = EntityPath::root(board);
     e.enter(board);
-    let blank = e.document().resolve_part(&path).unwrap().1.bodies[0].id;
+    let blank = e.document().resolve_part(&path).unwrap().1.children[0].id;
     // « Ajouter »: a block drawn on the board's top joins it (docs/model/bodies.md). « Solide »
     // is the drawing tool's first option in an open part, a machining until said otherwise.
     e.set_tool(ToolKind::Cuboid);
@@ -6785,11 +6785,11 @@ fn positive_bodies_are_drawn_picked_erased_and_their_profile_edited_in_the_open_
     e.set_tool(ToolKind::Select);
     e.select(vec![block]);
     e.input(ToolInput::Key { key: Key::Delete, mods: Modifiers::default() });
-    assert_eq!(e.document().resolve_part(&path).unwrap().1.bodies.len(), 1);
+    assert_eq!(e.document().resolve_part(&path).unwrap().1.children.len(), 1);
     e.select(vec![blank]);
     e.input(ToolInput::Key { key: Key::Delete, mods: Modifiers::default() });
     let p = e.document().resolve_part(&path).unwrap().1.clone();
-    assert!(p.bodies.is_empty() && p.shape().is_empty() && p.pieces() == 0);
+    assert!(p.children.is_empty() && p.shape().is_empty() && p.pieces() == 0);
 
     // A setting of the drawing tools: none outside a part (a shape drawn there is a new part),
     // kept from one opening to the next, shared by them all.
@@ -6860,7 +6860,7 @@ fn stretch_tool_stretches_the_bodies_selected_alone() {
         })
         .unwrap()
         .unwrap()
-        .bodies[0];
+        .body_occurrences[0];
     let board_body = e.document().resolve_part(&path).unwrap().1.positives().next().unwrap().clone();
     e.enter(board);
     e.select(vec![block]);
@@ -6872,7 +6872,7 @@ fn stretch_tool_stretches_the_bodies_selected_alone() {
     // Typed: 120 long overall.
     e.input(ToolInput::Vcb("120".into()));
     let p = e.document().resolve_part(&path).unwrap().1;
-    let b = p.body(block).unwrap();
+    let b = p.child(block).unwrap();
     assert_eq!(skraft_model::kernel::profile::bounds(&p.profile_of(b).unwrap().profile).unwrap().1, DVec2::new(120.0, 100.0));
     assert_eq!(p.positives().next().unwrap(), &board_body, "the board untouched");
     assert!((p.shape().bounds().unwrap().1.x - 420.0).abs() < 1e-6, "{}", e.status());
@@ -7580,7 +7580,7 @@ fn a_module_or_a_composition_made_is_offered_its_name_by_a_toast() {
     e.undo();
     assert!(e.naming_of(target).is_none(), "gone with its module");
 
-    // In an open part: its bodies grouped, the composition's definition offered its name.
+    // In an open part: its bodies grouped, the composition's body offered its name.
     let target = EntityPath::root(a);
     let drill = |x: f64| Operation::AddBody {
         target: target.clone(),
@@ -7589,26 +7589,26 @@ fn a_module_or_a_composition_made_is_offered_its_name_by_a_toast() {
         sign: Sign::Negative,
         scope: Scope::All,
     };
-    let holes = [e.apply(drill(20.0)).unwrap().unwrap().bodies[0], e.apply(drill(40.0)).unwrap().unwrap().bodies[0]];
+    let holes = [e.apply(drill(20.0)).unwrap().unwrap().body_occurrences[0], e.apply(drill(40.0)).unwrap().unwrap().body_occurrences[0]];
     e.enter(a);
     e.select(holes.to_vec());
     e.take_notices();
     e.group();
     let group = e.selection()[0];
     let part = part_of(&e, a);
-    let def = e.document().part(part).unwrap().body(group).unwrap().def;
+    let def = e.document().part(part).unwrap().child(group).unwrap().body;
     let notices = e.take_notices();
     assert_eq!(notices.len(), 1, "{notices:?}");
     assert_eq!(notices[0].title, "Nouvelle composition créée : Composition#1");
-    let target = NameTarget::BodyDef { part, def };
+    let target = NameTarget::Body { part, body: def };
     assert_eq!(notices[0].action, Some(NoticeAction::Rename(target)));
     let naming = e.naming_of(target).unwrap();
     assert_eq!(naming.title, "Nom de la composition");
-    // A body definition's name need not be unique: only an empty one refused.
+    // A body's name need not be unique: only an empty one refused.
     assert_eq!(e.name_refusal(&naming, "Pièce#1"), None);
     assert!(e.name_refusal(&naming, " ").is_some());
     e.give_name(&naming, "Perçages").unwrap();
-    assert_eq!(e.document().part(part).unwrap().def(def).unwrap().name, "Perçages");
+    assert_eq!(e.document().part(part).unwrap().body(def).unwrap().name, "Perçages");
 }
 
 /// Three boxes, the first two put in a module: (the editor, the module's occurrence, its
@@ -7729,27 +7729,27 @@ fn what_is_made_unique_is_offered_its_name_by_a_toast() {
     assert_eq!(notices.len(), 1, "{notices:?}");
     assert_eq!((notices[0].title.as_str(), notices[0].action), ("2 éléments rendus uniques", None));
 
-    // A body made unique in an open part: its new definition.
+    // A body made unique in an open part: its new body.
     let target = EntityPath::root(a);
     let part = part_of(&e, a);
-    let body = e.document().part(part).unwrap().bodies[0].id;
+    let body = e.document().part(part).unwrap().children[0].id;
     let op = Operation::DuplicateBodies {
         target,
-        bodies: vec![body],
+        occurrences: vec![body],
         transform: glam::DAffine3::from_translation(DVec3::Z * 50.0),
         scope: Scope::All,
     };
-    let twin = e.apply(op).unwrap().unwrap().bodies[0];
+    let twin = e.apply(op).unwrap().unwrap().body_occurrences[0];
     e.enter(a);
     e.select(vec![twin]);
     e.take_notices();
     e.make_unique();
-    let def = e.document().part(part).unwrap().body(twin).unwrap().def;
+    let def = e.document().part(part).unwrap().child(twin).unwrap().body;
     let notices = e.take_notices();
     assert_eq!(notices.len(), 1, "{notices:?}");
-    assert_eq!(notices[0].action, Some(NoticeAction::Rename(NameTarget::BodyDef { part, def })));
+    assert_eq!(notices[0].action, Some(NoticeAction::Rename(NameTarget::Body { part, body: def })));
     assert!(notices[0].title.starts_with("Corps rendu unique : "), "{}", notices[0].title);
-    assert_eq!(e.naming_of(NameTarget::BodyDef { part, def }).unwrap().title, "Nom du corps");
+    assert_eq!(e.naming_of(NameTarget::Body { part, body: def }).unwrap().title, "Nom du corps");
 }
 
 #[test]
@@ -7768,7 +7768,7 @@ fn a_composition_opens_like_a_part_and_closes_onto_its_parent() {
             sign: Sign::Negative,
             scope: Scope::All,
         };
-        holes.push(e.apply(op).unwrap().unwrap().bodies[0]);
+        holes.push(e.apply(op).unwrap().unwrap().body_occurrences[0]);
     }
     e.enter(board);
     e.select(holes.clone());
@@ -7781,14 +7781,14 @@ fn a_composition_opens_like_a_part_and_closes_onto_its_parent() {
     let path = e.open_part_path().unwrap();
     assert_eq!(path.composition, vec![group]);
     let (_, g, _) = e.document().resolve_container(&path).unwrap();
-    assert_eq!(g.bodies.iter().map(|b| b.id).collect::<Vec<_>>(), holes);
+    assert_eq!(g.children.iter().map(|b| b.id).collect::<Vec<_>>(), holes);
     assert_eq!(e.scene().recipe().unwrap().bodies().count(), 2);
     // One erased inside it: the composition keeps the other.
     e.select(vec![holes[0]]);
     e.delete_selection();
     let (_, g, _) = e.document().resolve_container(&path).unwrap();
-    assert_eq!(g.bodies.len(), 1);
-    assert_eq!(e.document().resolve_part(&target).unwrap().1.bodies.len(), 2);
+    assert_eq!(g.children.len(), 1);
+    assert_eq!(e.document().resolve_part(&target).unwrap().1.children.len(), 2);
     // Out of it: in the part, nothing selected; then out of the part.
     e.exit();
     assert!(e.open_composition().is_empty() && e.open_part() == Some(board));
@@ -7813,7 +7813,7 @@ fn machinings_inside_compositions_are_not_drawn_at_the_level_above() {
     let target = EntityPath::root(board);
     let add = |e: &mut Editor, primitive: Primitive, sign: Sign| {
         let op = Operation::AddBody { target: target.clone(), primitive, placement: glam::DAffine3::IDENTITY, sign, scope: Scope::All };
-        e.apply(op).unwrap().unwrap().bodies[0]
+        e.apply(op).unwrap().unwrap().body_occurrences[0]
     };
     let block = add(&mut e, Primitive::Box { origin: DVec3::new(50.0, 10.0, 18.0), size: DVec3::new(30.0, 30.0, 20.0) }, Sign::Positive);
     let drill = add(&mut e, Primitive::Cylinder { origin: DVec3::new(65.0, 25.0, 20.0), radius: 4.0, height: 30.0 }, Sign::Negative);
@@ -7901,7 +7901,7 @@ fn the_pivot_falls_back_on_what_is_open_or_aimed_at() {
         sign: Sign::Positive,
         scope: Scope::All,
     };
-    let block = e.apply(op).unwrap().unwrap().bodies[0];
+    let block = e.apply(op).unwrap().unwrap().body_occurrences[0];
     let pivot = |e: &mut Editor, at: DVec2, p: Pivot| {
         e.nav_begin_about(at, p);
         e.pivot()
@@ -7962,7 +7962,7 @@ fn zoom_selection_frames_the_selection_else_everything() {
         sign: Sign::Positive,
         scope: Scope::All,
     };
-    let block = e.apply(op).unwrap().unwrap().bodies[0];
+    let block = e.apply(op).unwrap().unwrap().body_occurrences[0];
     e.enter(small);
     e.select(vec![block]);
     e.zoom_selection();
@@ -9161,7 +9161,7 @@ fn round_tool_picks_edges_previews_and_applies() {
     let off = (1.0 - std::f64::consts::FRAC_PI_4) * 25.0 * 200.0;
     assert!((volume(&e) - (sharp - off)).abs() < 1e-2, "{} vs {}: {}", volume(&e), sharp - off, e.status());
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
-    assert_eq!(part.def_of(&part.bodies[0]).nature(), skraft_model::Nature::Round);
+    assert_eq!(part.body_of(&part.children[0]).nature(), skraft_model::Nature::Round);
     assert!(e.preview().blend.is_none(), "the picks gone once applied");
 }
 
@@ -9183,7 +9183,7 @@ fn round_tool_picks_a_node_s_edges_again_in_it() {
     // The part opened, its node's edges picked again there: one more (along x = 200).
     e.set_tool(ToolKind::Select);
     e.enter(a);
-    let node = e.document().resolve_part(&path).unwrap().1.bodies[0].id;
+    let node = e.document().resolve_part(&path).unwrap().1.children[0].id;
     e.edit_blend(node);
     assert_eq!(e.open_composition(), &[node]);
     assert_eq!(e.tool_kind(), ToolKind::Round);
@@ -9205,7 +9205,7 @@ fn round_tool_picks_a_node_s_edges_again_in_it() {
     let both = sharp - off * 300.0;
     assert!((volume(&e) - both).abs() < 30.0, "{} vs {both}: {}", volume(&e), e.status());
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
-    assert_eq!(part.def_of(&part.bodies[0]).op().unwrap().edges().len(), 2);
+    assert_eq!(part.body_of(&part.children[0]).op().unwrap().edges().len(), 2);
 }
 
 #[test]
@@ -9225,7 +9225,7 @@ fn letting_go_of_a_node_s_last_edge_undoes_it() {
     assert!(chamfered < sharp);
     e.set_tool(ToolKind::Select);
     e.enter(a);
-    let node = e.document().resolve_part(&path).unwrap().1.bodies[0].id;
+    let node = e.document().resolve_part(&path).unwrap().1.children[0].id;
     e.edit_blend(node);
     e.input(ToolInput::Hover { px: px(&e, DVec3::new(100.0, 50.0, 20.0)) });
     // Its only edge let go: ✓ is offered, and takes the node away.
@@ -9236,8 +9236,8 @@ fn letting_go_of_a_node_s_last_edge_undoes_it() {
     assert!(e.open_composition().is_empty());
     assert_eq!(e.tool_kind(), ToolKind::Select);
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
-    assert!(part.bodies.iter().all(|b| part.def_of(b).op().is_none()), "the node gone");
-    assert_eq!(e.selection(), &[part.bodies[0].id], "what it held selected");
+    assert!(part.children.iter().all(|b| part.body_of(b).op().is_none()), "the node gone");
+    assert_eq!(e.selection(), &[part.children[0].id], "what it held selected");
     assert!((volume(&e) - sharp).abs() < 1e-2, "{} vs {sharp}: {}", volume(&e), e.status());
     // One step to undo.
     e.undo();
@@ -9264,7 +9264,7 @@ fn a_node_opened_shows_its_children_raw_and_the_bodies_around_it_faded() {
     let path = EntityPath::root(a);
     let (part, p, _) = e.document().resolve_part(&path).unwrap();
     let (board, hole) = (p.positives().next().unwrap().id, p.negatives().next().unwrap());
-    let (hole, hole_def) = (hole.id, hole.def);
+    let (hole, hole_def) = (hole.id, hole.body);
     // The board alone rounded, in the part open: the drill stays beside the node.
     e.select(Vec::new());
     e.enter(a);
@@ -9274,7 +9274,7 @@ fn a_node_opened_shows_its_children_raw_and_the_bodies_around_it_faded() {
     e.poll();
     let (_, p, _) = e.document().resolve_part(&path).unwrap();
     let node = p.positives().next().unwrap().id;
-    assert!(p.def_of(p.body(node).unwrap()).op().is_some() && p.body(hole).is_some() && p.body(board).is_none());
+    assert!(p.body_of(p.child(node).unwrap()).op().is_some() && p.child(hole).is_some() && p.child(board).is_none());
     // The node opened: the part's shape (its result) not drawn; the drill, around it, faded.
     e.set_tool(ToolKind::Select);
     e.enter(node);
@@ -9295,7 +9295,7 @@ fn notched_round(e: &mut Editor) -> (Id, Id) {
     use skraft_model::{Scope, Sign};
     let a = draw_box(e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
     let path = EntityPath::root(a);
-    let board = e.document().resolve_part(&path).unwrap().1.bodies[0].id;
+    let board = e.document().resolve_part(&path).unwrap().1.children[0].id;
     let notch = Operation::AddBody {
         target: path.clone(),
         primitive: Primitive::Box { origin: DVec3::new(150.0, 50.0, -5.0), size: DVec3::new(60.0, 60.0, 30.0) },
@@ -9303,16 +9303,16 @@ fn notched_round(e: &mut Editor) -> (Id, Id) {
         sign: Sign::Negative,
         scope: Scope::All,
     };
-    let notch = e.apply(notch).unwrap().unwrap().bodies[0];
+    let notch = e.apply(notch).unwrap().unwrap().body_occurrences[0];
     let round = Operation::Blend {
         target: path,
-        bodies: vec![board, notch],
+        occurrences: vec![board, notch],
         blend: skraft_model::kernel::names::Blend::Round,
         size: 3.0,
         picks: vec![DVec3::new(150.0, 75.0, 20.0), DVec3::new(175.0, 50.0, 20.0)],
         scope: Scope::All,
     };
-    let node = e.apply(round).unwrap().unwrap().bodies[0];
+    let node = e.apply(round).unwrap().unwrap().body_occurrences[0];
     e.poll();
     (a, node)
 }
@@ -9369,7 +9369,7 @@ fn a_click_off_the_box_validates_a_node_s_tool_and_leaves_it() {
     let path = EntityPath::root(a);
     let edges = |e: &Editor| {
         let (_, p, _) = e.document().resolve_part(&path).unwrap();
-        p.def_of(p.body(node).unwrap()).op().unwrap().edges().len()
+        p.body_of(p.child(node).unwrap()).op().unwrap().edges().len()
     };
     let before = edges(&e);
     e.set_tool(ToolKind::Select);
@@ -9504,14 +9504,14 @@ fn the_round_tool_on_a_node_shows_and_keeps_the_node_s_size() {
     };
     let node_size = |e: &Editor, path: &EntityPath, node: Id| {
         let (_, p, _) = e.document().resolve_part(path).unwrap();
-        p.def_of(p.body(node).unwrap()).op().unwrap().blend().unwrap().size
+        p.body_of(p.child(node).unwrap()).op().unwrap().blend().unwrap().size
     };
     let mut e = top_editor(Document::new());
     let (a, node) = notched_round(&mut e);
     let path = EntityPath::root(a);
     let set = |size: f64| Operation::SetBlend {
         target: path.clone(),
-        body: node,
+        occurrence: node,
         blend: Blend::Round,
         size,
         picks: Vec::new(),
@@ -9550,7 +9550,7 @@ fn a_node_keeps_its_edges_on_a_composition_of_flush_cutters_when_a_child_is_stre
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
     let path = EntityPath::root(a);
-    let board = e.document().resolve_part(&path).unwrap().1.bodies[0].id;
+    let board = e.document().resolve_part(&path).unwrap().1.children[0].id;
     // Two notches through the board, along its end, at its two long sides.
     let cutter = |e: &mut Editor, y: f64| {
         let op = Operation::AddBody {
@@ -9560,7 +9560,7 @@ fn a_node_keeps_its_edges_on_a_composition_of_flush_cutters_when_a_child_is_stre
             sign: Sign::Negative,
             scope: Scope::All,
         };
-        e.apply(op).unwrap().unwrap().bodies[0]
+        e.apply(op).unwrap().unwrap().body_occurrences[0]
     };
     let (back, front) = (cutter(&mut e, 70.0), cutter(&mut e, 0.0));
     e.enter(a);
@@ -9570,17 +9570,17 @@ fn a_node_keeps_its_edges_on_a_composition_of_flush_cutters_when_a_child_is_stre
     e.poll();
     let round = Operation::Blend {
         target: path.clone(),
-        bodies: vec![board, group],
+        occurrences: vec![board, group],
         blend: Blend::Round,
         size: 3.0,
         picks: vec![DVec3::new(150.0, 70.0, 20.0), DVec3::new(150.0, 30.0, 20.0)],
         scope: Scope::All,
     };
-    let node = e.apply(round).unwrap().unwrap().bodies[0];
+    let node = e.apply(round).unwrap().unwrap().body_occurrences[0];
     e.poll();
     // Each edge named by the board's top and a wall of its own cutter.
     let (_, p, _) = e.document().resolve_part(&path).unwrap();
-    let edges = p.def_of(p.body(node).unwrap()).op().unwrap().edges().to_vec();
+    let edges = p.body_of(p.child(node).unwrap()).op().unwrap().edges().to_vec();
     assert_eq!(edges.len(), 2);
     for x in &edges {
         assert!(x.name.faces.iter().any(|t| t.path.first() == Some(&group.0)), "{:?}", x.name);
@@ -9588,7 +9588,7 @@ fn a_node_keeps_its_edges_on_a_composition_of_flush_cutters_when_a_child_is_stre
     // The board made longer: they are still there.
     let stretch = Operation::StretchBodies {
         target: path.clone().in_composition(vec![node]),
-        bodies: vec![board],
+        occurrences: vec![board],
         frame: glam::DAffine3::IDENTITY,
         axis: DVec3::X,
         cuts: vec![50.0],
@@ -9598,7 +9598,7 @@ fn a_node_keeps_its_edges_on_a_composition_of_flush_cutters_when_a_child_is_stre
     e.apply(stretch).unwrap();
     e.poll();
     let (_, p, _) = e.document().resolve_part(&path).unwrap();
-    assert_eq!(p.def_of(p.body(node).unwrap()).composition.as_ref().unwrap().refused, None);
+    assert_eq!(p.body_of(p.child(node).unwrap()).composition.as_ref().unwrap().refused, None);
 }
 
 #[test]
@@ -9619,7 +9619,7 @@ fn round_tool_keeps_a_node_s_edges_between_children_when_one_is_added() {
     key(&mut e, Key::Enter);
     e.poll();
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
-    assert_eq!(part.def_of(&part.bodies[0]).op().unwrap().edges().len(), 3, "{}", e.status());
+    assert_eq!(part.body_of(&part.children[0]).op().unwrap().edges().len(), 3, "{}", e.status());
 }
 
 #[test]
@@ -9628,7 +9628,7 @@ fn move_out_takes_a_body_one_level_up_and_out_of_the_part() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
     let path = EntityPath::root(a);
-    let board = e.document().resolve_part(&path).unwrap().1.bodies[0].id;
+    let board = e.document().resolve_part(&path).unwrap().1.children[0].id;
     let drill = e
         .apply(Operation::AddBody {
             target: path.clone(),
@@ -9639,16 +9639,16 @@ fn move_out_takes_a_body_one_level_up_and_out_of_the_part() {
         })
         .unwrap()
         .unwrap()
-        .bodies[0];
+        .body_occurrences[0];
     let round = Operation::Blend {
         target: path.clone(),
-        bodies: vec![board, drill],
+        occurrences: vec![board, drill],
         blend: skraft_model::kernel::names::Blend::Round,
         size: 3.0,
         picks: vec![DVec3::new(100.0, 0.0, 20.0)],
         scope: skraft_model::Scope::All,
     };
-    let node = e.apply(round).unwrap().unwrap().bodies[0];
+    let node = e.apply(round).unwrap().unwrap().body_occurrences[0];
     // The node open, its drill selected: « Sortir du groupe ».
     e.enter(a);
     e.enter(node);
@@ -9660,7 +9660,7 @@ fn move_out_takes_a_body_one_level_up_and_out_of_the_part() {
     assert!(e.open_composition().is_empty(), "the node left");
     assert_eq!(e.selection(), &[drill], "the drill selected where it went");
     let (_, p, _) = e.document().resolve_part(&path).unwrap();
-    assert!(p.bodies.iter().any(|b| b.id == drill));
+    assert!(p.children.iter().any(|b| b.id == drill));
     // Again, at the part's root: out of the part, a part beside it, selected.
     e.move_out();
     e.poll();
@@ -10041,7 +10041,7 @@ fn the_move_tool_carries_a_linked_body_in_one_step() {
     let body = e.document().root_module().links()[0].body;
     let mortise = |e: &Editor| {
         let (_, p, _) = e.document().resolve_part(&EntityPath::root(leg)).unwrap();
-        (p.body(body).unwrap().placement.translation, p.shape().volume().unwrap())
+        (p.child(body).unwrap().placement.translation, p.shape().volume().unwrap())
     };
     let (before, volume) = mortise(&e);
 
@@ -10267,7 +10267,7 @@ fn a_part_losing_its_source_tells_its_machining_lost_its_link() {
     assert_eq!(machinings(&e), 1);
     assert_eq!(*e.link_status(), skraft_model::LinkStatus::default());
     let p = e.document().part(leg_part).unwrap();
-    assert!(p.negatives().all(|b| p.def_of(b).source == skraft_model::BodySource::Local));
+    assert!(p.negatives().all(|b| p.body_of(b).source == skraft_model::BodySource::Local));
 }
 
 #[test]
@@ -10367,17 +10367,17 @@ fn a_copy_whose_link_is_broken_no_longer_shows_it_imprints() {
     e.imprint(&plan, 0.0, 0.0);
     let linked = |e: &Editor| {
         let p = e.document().part(board_part).unwrap();
-        p.bodies.iter().filter(|b| p.def_of(b).source == BodySource::Linked).map(|b| b.id).collect::<Vec<_>>()
+        p.children.iter().filter(|b| p.body_of(b).source == BodySource::Linked).map(|b| b.id).collect::<Vec<_>>()
     };
     let shapes = |e: &Editor, o| e.link_map().receivers_of(LinkSource { module: root, occurrence: o }).is_some();
     let bodies = linked(&e);
     assert_eq!((bodies.len(), shapes(&e, dowel), shapes(&e, dowel2)), (2, true, true));
     // One link broken: that copy shapes nothing more, the other still does.
     let first = e.link_map().source_of(board_part, bodies[0]).map(|_| bodies[0]).unwrap();
-    e.apply(Operation::Unlink { part: board_part, bodies: vec![first] }).unwrap().unwrap();
+    e.apply(Operation::Unlink { part: board_part, occurrences: vec![first] }).unwrap().unwrap();
     assert_eq!([shapes(&e, dowel), shapes(&e, dowel2)].iter().filter(|s| **s).count(), 1);
     // The other removed: neither does.
-    e.apply(Operation::RemoveLinked { bodies: vec![(board_part, bodies[1])] }).unwrap().unwrap();
+    e.apply(Operation::RemoveLinked { occurrences: vec![(board_part, bodies[1])] }).unwrap().unwrap();
     assert!(!shapes(&e, dowel) && !shapes(&e, dowel2));
 }
 
@@ -10649,12 +10649,12 @@ fn a_taper_too_steep_fails_at_once_its_steepest_angle_said_after() {
     let target = EntityPath::root(occ);
     let bodies: Vec<Id> = {
         let (_, p, _) = e.document().resolve_part(&target).unwrap();
-        p.bodies.iter().map(|b| b.id).collect()
+        p.children.iter().map(|b| b.id).collect()
     };
     let picks = [[50.0, 30.0, 40.0], [50.0, 0.0, 20.0], [100.0, 30.0, 20.0], [50.0, 60.0, 20.0], [0.0, 30.0, 20.0]];
     let picks = picks.iter().map(|p| DVec3::from_array(*p)).collect();
     e.take_notices();
-    let op = Operation::Taper { target, bodies, angle: 40.0, pull: DVec3::NEG_Z, picks, scope: Scope::All };
+    let op = Operation::Taper { target, occurrences: bodies, angle: 40.0, pull: DVec3::NEG_Z, picks, scope: Scope::All };
     let closes = skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: None });
     assert!(e.apply(op).is_err());
     let first = e.take_notices();
@@ -10766,7 +10766,7 @@ fn an_angle_typed_before_a_taper_node_s_result_comes_is_kept() {
     e.set_tool(ToolKind::Select);
     e.enter(a);
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
-    let node = part.bodies.iter().find(|b| part.def_of(b).op().is_some()).expect("a taper node").id;
+    let node = part.children.iter().find(|b| part.body_of(b).op().is_some()).expect("a taper node").id;
     // Opened, its children's result not come yet: an angle typed meanwhile, as a round's size,
     // is the user's, not put back by the node's when the result comes.
     e.edit_blend(node);
@@ -10799,7 +10799,7 @@ fn letting_go_of_a_taper_node_s_faces_undoes_it() {
     assert!(tapered < sharp, "{}", e.status());
     e.set_tool(ToolKind::Select);
     e.enter(a);
-    let node = e.document().resolve_part(&path).unwrap().1.bodies[0].id;
+    let node = e.document().resolve_part(&path).unwrap().1.children[0].id;
     e.edit_blend(node);
     while e.busy() || e.meshing() {
         e.poll();
@@ -10817,8 +10817,8 @@ fn letting_go_of_a_taper_node_s_faces_undoes_it() {
     assert!(e.open_composition().is_empty());
     assert_eq!(e.tool_kind(), ToolKind::Select);
     let (_, part, _) = e.document().resolve_part(&path).unwrap();
-    assert!(part.bodies.iter().all(|b| part.def_of(b).op().is_none()), "the node gone");
-    assert_eq!(e.selection(), &[part.bodies[0].id], "what it held selected");
+    assert!(part.children.iter().all(|b| part.body_of(b).op().is_none()), "the node gone");
+    assert_eq!(e.selection(), &[part.children[0].id], "what it held selected");
     assert!((volume(&e) - sharp).abs() < 1e-2, "{} vs {sharp}: {}", volume(&e), e.status());
     // One step to undo.
     e.undo();
@@ -11326,7 +11326,7 @@ fn a_generator_is_reached_from_an_object_s_menu() {
     assert_eq!(e.open_generator().map(|o| o.source.entity), Some(slabs[0]));
     // « Éditer la source » on the slab, the generator open: left, the source opened.
     let (_, p, _) = e.document().resolve_part(&slab).unwrap();
-    let body = p.bodies.iter().find(|b| p.def_of(b).is_generated()).unwrap().id;
+    let body = p.children.iter().find(|b| p.body_of(b).is_generated()).unwrap().id;
     let menu = e.node_menu_at(&slab, body).expect("its generated body's rows");
     assert!(menu.generated && menu.node == body);
     e.edit_node_at(&slab, body, false);
@@ -11383,9 +11383,9 @@ fn a_paneling_chained_in_place_is_edited_from_its_body() {
     assert_eq!(d.generator_of(part).map(|(g, _)| g.id), Some(g2.id), "in place: the part the second's");
     assert_eq!(g1.outputs[0].part, g2.id, "the first's panel in the second's source");
     // Its generated body in the second's source, as the navigator lists it.
-    let made = d.part(part).unwrap().bodies.iter().find(|b| b.def == g2.outputs[0].def).unwrap().id;
+    let made = d.part(part).unwrap().children.iter().find(|b| b.body == g2.outputs[0].body).unwrap().id;
     let inside = EntityPath::root(a).in_composition(vec![made]);
-    let body = g2.source.bodies.iter().find(|b| b.def == g1.outputs[0].def).unwrap().id;
+    let body = g2.source.children.iter().find(|b| b.body == g1.outputs[0].body).unwrap().id;
     let menu = e.node_menu_at(&inside, body).expect("its menu");
     assert_eq!(menu.generator, Some(g1.id));
     e.edit_node_at(&inside, body, true);
@@ -11421,7 +11421,7 @@ fn a_source_entered_through_a_panel_is_boxed_in_its_own_axes() {
     let d = e.document();
     let panel = d.resolve(&EntityPath::root(a)).unwrap();
     assert!(!panel.transform.matrix3.abs_diff_eq(glam::DMat3::IDENTITY, 1e-9), "the panel's axes turn");
-    let made = d.part(panel.component).unwrap().bodies[0].id;
+    let made = d.part(panel.component).unwrap().children[0].id;
     e.enter(a);
     e.enter(made);
     assert_eq!(e.open_composition(), [made]);
@@ -11480,7 +11480,7 @@ fn a_generator_whose_parts_were_all_consumed_is_still_reached() {
     assert_eq!(e.preview().hides.len(), 3, "{:?}", e.preview().hides);
     let (_, inside, _) = e.document().resolve_container(&open).expect("the source reached");
     let source = e.document().source_of(g1).unwrap().clone();
-    assert_eq!(inside.bodies.iter().map(|b| b.id).collect::<Vec<_>>(), source.bodies.iter().map(|b| b.id).collect::<Vec<_>>());
+    assert_eq!(inside.children.iter().map(|b| b.id).collect::<Vec<_>>(), source.children.iter().map(|b| b.id).collect::<Vec<_>>());
     // Where the first paneling's source lies: the box drawn, in the world.
     let (_, _, t) = e.document().resolve_container(&open).unwrap();
     let r = source.shape().record();
@@ -11494,7 +11494,7 @@ fn a_generator_whose_parts_were_all_consumed_is_still_reached() {
     // higher, in its axes.
     let stretch = Operation::StretchBodies {
         target: open.clone(),
-        bodies: vec![source.bodies[0].id],
+        occurrences: vec![source.children[0].id],
         frame: glam::DAffine3::IDENTITY,
         axis: DVec3::Z,
         cuts: vec![150.0],
@@ -11515,9 +11515,9 @@ fn a_generator_whose_parts_were_all_consumed_is_still_reached() {
     let inner = d.resolve(&EntityPath::new(vec![a], panels[0])).unwrap().component;
     let made = d.module(inner).unwrap().occurrences()[0].clone();
     let part = d.part(made.component).unwrap();
-    let through = part.bodies[0].id;
+    let through = part.children[0].id;
     let g2 = d.generator_of(made.component).unwrap().0.clone();
-    let body = g2.source.bodies[0].id;
+    let body = g2.source.children[0].id;
     let container = EntityPath::new(vec![a, panels[0]], made.id).in_composition(vec![through]);
     e.edit_node_at(&container, body, true);
     assert_eq!(e.open_generator().map(|o| o.generator), Some(g1));
@@ -11560,12 +11560,12 @@ fn the_source_open_keeps_its_bodies_selected_after_a_change() {
     e.pick_node_menu(false);
     let open = e.open_part_path().expect("the source open");
     let (_, source, _) = e.document().resolve_container(&open).unwrap();
-    let body = source.bodies[0].id;
+    let body = source.children[0].id;
     e.select(vec![body]);
     // Its body stretched, longer: still the one selected, the source still open.
     let op = Operation::StretchBodies {
         target: open.clone(),
-        bodies: vec![body],
+        occurrences: vec![body],
         frame: glam::DAffine3::IDENTITY,
         axis: DVec3::X,
         cuts: vec![900.0],
@@ -12463,7 +12463,7 @@ fn board_with_composition() -> (Editor, Id, Id, Vec<Id>) {
             sign: Sign::Negative,
             scope: Scope::All,
         };
-        holes.push(e.apply(op).unwrap().unwrap().bodies[0]);
+        holes.push(e.apply(op).unwrap().unwrap().body_occurrences[0]);
     }
     e.enter(board);
     e.select(holes[..2].to_vec());
@@ -12626,7 +12626,7 @@ fn a_marked_body_draws_its_profile_in_the_mark_s_ink() {
     use crate::draw::{BOLD, Color, ThemeColor};
     let (mut e, board, _, _) = board_with_composition();
     let part = e.document().resolve(&EntityPath::root(board)).unwrap().component;
-    let blank = e.document().part(part).unwrap().bodies.iter().find(|b| b.sign == skraft_model::Sign::Positive).unwrap().id;
+    let blank = e.document().part(part).unwrap().children.iter().find(|b| b.sign == skraft_model::Sign::Positive).unwrap().id;
     let lines = |e: &Editor, ink: ThemeColor, xray: bool| {
         e.view()
             .drawing

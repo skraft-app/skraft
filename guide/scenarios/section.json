@@ -9,7 +9,7 @@
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.context.close", "params": { "all": true } },
     { "call": "model.context.select", "params": { "ids": [] } },
-    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/0/bodies/1/sign": "negative" } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/0/children/1/sign": "negative" } },
     { "call": "ui.click", "params": { "where": { "handle": "ribbon_tab:inspect" } }, "window": true },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "section" }] } },
     { "shot": "section-01-tool", "around": ["ribbon_label:modelling/inspect/section", "ribbon:tool.section"], "mark": ["ribbon:tool.section"] },

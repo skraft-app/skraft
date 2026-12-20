@@ -23,7 +23,7 @@ use glam::{DAffine3, DVec2, DVec3};
 use skraft_kernel::Stretch;
 use skraft_kernel::profile::{self, Side};
 
-use crate::document::{Body, BodyDef, ComponentKind, Document, Id, Part};
+use crate::document::{Body, BodyOccurrence, ComponentKind, Document, Id, Part};
 use crate::ops::Solver;
 use crate::{BodyProfile, Result};
 
@@ -102,7 +102,7 @@ impl Document {
         let changed = |l: &Leaf| match before.iter().find(|o| o.path == l.path) {
             None => true,
             Some(o) => {
-                let (d, od) = (p.def(l.body.def), old.def(o.body.def));
+                let (d, od) = (p.body(l.body.body), old.body(o.body.body));
                 o.body.placement != l.body.placement
                     || d.zip(od).is_none_or(|(d, od)| !Arc::ptr_eq(&d.solid, &od.solid) || d.profile != od.profile)
             }
@@ -124,7 +124,7 @@ impl Document {
             if l.in_shared_composition {
                 continue;
             }
-            let Some(def) = p.def(l.body.def) else { continue };
+            let Some(def) = p.body(l.body.body) else { continue };
             // A linked body's place is its link's (docs/decisions/0055-linked-bodies-through-imprints.md).
             if def.source.follows() {
                 continue;
@@ -146,15 +146,15 @@ impl Document {
             if done.is_empty() {
                 continue;
             }
-            // Its own definition: one it shares keeps its shape for the others.
-            if p.copies_of(l.body.def) > 1 {
-                let copy = BodyDef { id: self.fresh_id(), solid, profile: Some(profile), ..def.clone() };
+            // Its own body: one it shares keeps its shape for the others.
+            if p.copies_of(l.body.body) > 1 {
+                let copy = Body { id: self.fresh_id(), solid, profile: Some(profile), ..def.clone() };
                 let new = copy.id;
-                next.defs.push(copy);
+                next.bodies.push(copy);
                 if let Some(b) = body_at_mut(&mut next, &l.path) {
-                    b.def = new;
+                    b.body = new;
                 }
-            } else if let Some(d) = next.defs.iter_mut().find(|d| d.id == l.body.def) {
+            } else if let Some(d) = next.bodies.iter_mut().find(|d| d.id == l.body.body) {
                 (d.solid, d.profile) = (solid, Some(profile));
             }
             if let Ok((chain, _)) = p.composition_chain(&l.path[..l.path.len() - 1]) {
@@ -171,15 +171,15 @@ impl Document {
         }
         compositions.sort_by_key(|(depth, _)| std::cmp::Reverse(*depth));
         for (_, g) in compositions {
-            let Some(group) = next.def(g).and_then(|d| d.composition.clone()) else { continue };
-            let (solid, group, inner) = Self::computed_composition(&next.defs, group, &[], solver)?;
-            crate::ops::note_refused(&mut next.defs, inner);
-            if let Some(d) = next.defs.iter_mut().find(|d| d.id == g) {
+            let Some(group) = next.body(g).and_then(|d| d.composition.clone()) else { continue };
+            let (solid, group, inner) = Self::computed_composition(&next.bodies, group, &[], solver)?;
+            crate::ops::note_refused(&mut next.bodies, inner);
+            if let Some(d) = next.bodies.iter_mut().find(|d| d.id == g) {
                 d.solid = solid;
                 d.composition = Some(group);
             }
         }
-        next.drop_unused_defs();
+        next.drop_unused_bodies();
         *self.part_mut(id)? = next;
         Ok(welds)
     }
@@ -190,43 +190,43 @@ struct Leaf {
     /// The bodies leading to it, its own last.
     path: Vec<Id>,
     /// The body, placed in the part's axes.
-    body: Body,
+    body: BodyOccurrence,
     /// Does a composition on its way show in several copies?
     in_shared_composition: bool,
 }
 
 /// The leaves of `p`, each composition's once per copy of it.
 fn leaves(p: &Part) -> Vec<Leaf> {
-    fn walk(p: &Part, bodies: &[Body], at: DAffine3, path: &mut Vec<Id>, shared: bool, out: &mut Vec<Leaf>) {
+    fn walk(p: &Part, bodies: &[BodyOccurrence], at: DAffine3, path: &mut Vec<Id>, shared: bool, out: &mut Vec<Leaf>) {
         if path.len() > crate::MAX_DEPTH {
             return;
         }
         for b in bodies {
             let placement = at * b.placement;
             path.push(b.id);
-            match p.def(b.def) {
+            match p.body(b.body) {
                 Some(d) if d.is_composition() => {
-                    let shared = shared || p.copies_of(b.def) > 1;
+                    let shared = shared || p.copies_of(b.body) > 1;
                     walk(p, d.children(), placement, path, shared, out);
                 }
-                _ => out.push(Leaf { path: path.clone(), body: Body { placement, ..b.clone() }, in_shared_composition: shared }),
+                _ => out.push(Leaf { path: path.clone(), body: BodyOccurrence { placement, ..b.clone() }, in_shared_composition: shared }),
             }
             path.pop();
         }
     }
     let mut out = Vec::new();
-    walk(p, &p.bodies, DAffine3::IDENTITY, &mut Vec::new(), false, &mut out);
+    walk(p, &p.children, DAffine3::IDENTITY, &mut Vec::new(), false, &mut out);
     out
 }
 
 /// The body `path` leads to in `p` (the part's own first, through its compositions).
-fn body_at_mut<'p>(p: &'p mut Part, path: &[Id]) -> Option<&'p mut Body> {
+fn body_at_mut<'p>(p: &'p mut Part, path: &[Id]) -> Option<&'p mut BodyOccurrence> {
     let (last, above) = path.split_last()?;
     if above.is_empty() {
-        return p.bodies.iter_mut().find(|b| b.id == *last);
+        return p.children.iter_mut().find(|b| b.id == *last);
     }
     let (g, _) = p.composition_at(above).ok()?;
-    p.defs.iter_mut().find(|d| d.id == g)?.composition.as_mut()?.children.iter_mut().find(|b| b.id == *last)
+    p.bodies.iter_mut().find(|d| d.id == g)?.composition.as_mut()?.children.iter_mut().find(|b| b.id == *last)
 }
 
 /// The planar faces of an extruded profile that can be welded: its caps, its straight sides.
@@ -263,9 +263,9 @@ fn face_plane(profile: &BodyProfile, face: Face, t: &DAffine3) -> Option<(PartPl
 
 /// The planes of the faces of `b`: from its profile when extruded (exact, cheap), else from its
 /// solid's record.
-fn planes_of(p: &Part, b: &Body) -> Vec<PartPlane> {
+fn planes_of(p: &Part, b: &BodyOccurrence) -> Vec<PartPlane> {
     let t = &b.placement;
-    if let Some(profile) = p.def(b.def).and_then(|d| d.profile.as_ref()).filter(|f| f.extrusion().is_some()) {
+    if let Some(profile) = p.body(b.body).and_then(|d| d.profile.as_ref()).filter(|f| f.extrusion().is_some()) {
         return faces(profile).into_iter().filter_map(|f| face_plane(profile, f, t).map(|(q, ..)| q)).collect();
     }
     p.solid_of(b)

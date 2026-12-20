@@ -193,13 +193,13 @@ impl BlendTool {
             let to_node = cx.axes().inverse();
             let picks: Vec<DVec3> = self.picks.iter().map(|p| to_node.transform_point3(p.middle)).collect();
             let size = self.node_size(&now);
-            let op = Operation::SetBlend { target: parent, body: node, blend: self.blend, size, picks, scope: cx.part_scope };
+            let op = Operation::SetBlend { target: parent, occurrence: node, blend: self.blend, size, picks, scope: cx.part_scope };
             return BlendPreview::in_node(cx, op);
         }
         let t = NodeTarget::of(cx, first.piece, &first.path, first.transform)?;
         let picks: Vec<DVec3> = self.picks.iter().map(|p| t.to_target.transform_point3(p.middle)).collect();
         let (target, bodies) = (t.target.clone(), t.bodies.clone());
-        let op = Operation::Blend { target, bodies, blend: self.blend, size: Self::size(cx), picks, scope: cx.part_scope };
+        let op = Operation::Blend { target, occurrences: bodies, blend: self.blend, size: Self::size(cx), picks, scope: cx.part_scope };
         Some(t.preview(op))
     }
 }
@@ -414,11 +414,11 @@ impl NodeTool for BlendTool {
         let Some((target, body, now)) = Self::node(cx) else { return Ok(None) };
         if !Self::load(cx, &now).is_empty() {
             cx.doc.check_dissolve_node(&target, body).map_err(|e| e.to_string())?;
-            return Ok(Some(Operation::DissolveNode { target, body, scope: cx.part_scope }));
+            return Ok(Some(Operation::DissolveNode { target, occurrence: body, scope: cx.part_scope }));
         }
         Ok(self.size_typed.then(|| Operation::SetBlend {
             target,
-            body,
+            occurrence: body,
             blend: self.blend,
             size: self.size,
             picks: Vec::new(),

@@ -141,7 +141,7 @@ impl Document {
     pub fn link_state(&self, module: Id, link: &Link) -> LinkState {
         let Ok((from, to, pose)) = self.link_pose(module, link) else { return LinkState::Broken };
         let (Ok(p), Ok(q)) = (self.part(from), self.part(to)) else { return LinkState::Broken };
-        let Some(b) = q.body(link.body).filter(|b| q.def_of(b).source == BodySource::Linked) else { return LinkState::Broken };
+        let Some(b) = q.child(link.body).filter(|b| q.body_of(b).source == BodySource::Linked) else { return LinkState::Broken };
         // On its seat, the body there: made at this pose, or shared from another showing the
         // source in the same place (a mirrored receiver).
         let there = b.placement.abs_diff_eq(pose, SEATED) || same_place(p.shape(), &pose, p.shape(), &b.placement);
@@ -187,7 +187,7 @@ impl Document {
                     continue;
                 }
                 sources.extend(self.link_source(*id, l));
-                let there = self.part(to).is_ok_and(|q| q.body(l.body).is_some());
+                let there = self.part(to).is_ok_and(|q| q.child(l.body).is_some());
                 if there && before.source_enters(*id, was, &pose) {
                     asks.entry((to, l.body)).or_default().push(pose * l.seat.inverse());
                 }
@@ -268,7 +268,7 @@ impl Document {
                 }
             }
         }
-        status.broken = lost.into_iter().filter(|k| !alive.contains(k) && self.part(k.0).is_ok_and(|q| q.body(k.1).is_some())).collect();
+        status.broken = lost.into_iter().filter(|k| !alive.contains(k) && self.part(k.0).is_ok_and(|q| q.child(k.1).is_some())).collect();
         status.holding = status.off.iter().map(|s| s.module).chain(status.broken.iter().map(|b| b.0)).collect();
         self.spread_holding(&mut status.holding);
         status
@@ -301,7 +301,7 @@ impl Document {
             let Ok(a) = self.module(holder) else { continue };
             for l in a.links() {
                 let Ok((from, to, _)) = self.link_pose(holder, l) else { continue };
-                if self.part(to).is_ok_and(|q| q.body(l.body).is_some_and(|b| q.def_of(b).source == BodySource::Linked)) {
+                if self.part(to).is_ok_and(|q| q.child(l.body).is_some_and(|b| q.body_of(b).source == BodySource::Linked)) {
                     map.sources.entry((to, l.body)).or_insert(from);
                     if let Some(source) = self.link_source(holder, l) {
                         map.receivers.entry(source).or_default().insert(to);
@@ -318,7 +318,7 @@ impl Document {
     /// faces; a linked one still not. Refused when it leaves none of them.
     pub(crate) fn editable(&self, part: Id, bodies: &[Id], by_nodes: bool) -> Result<Vec<Id>> {
         let p = self.part(part)?;
-        let source = |id: &Id| p.body(*id).map(|b| p.def_of(b).source);
+        let source = |id: &Id| p.child(*id).map(|b| p.body_of(b).source);
         let kept: Vec<Id> = bodies
             .iter()
             .copied()
@@ -339,15 +339,15 @@ impl Document {
             for l in a.links() {
                 let Ok((from, to, _)) = self.link_pose(holder, l) else { continue };
                 let (Ok(c), Ok(q)) = (self.component(from), self.part(to)) else { continue };
-                let Some(b) = q.body(l.body).filter(|b| q.def_of(b).source == BodySource::Linked) else { continue };
-                let d = q.def_of(b);
+                let Some(b) = q.child(l.body).filter(|b| q.body_of(b).source == BodySource::Linked) else { continue };
+                let d = q.body_of(b);
                 if !d.named || d.name != c.name {
                     names.entry((to, d.id)).or_insert_with(|| c.name.clone());
                 }
             }
         }
         for ((part, def), name) in names {
-            if let Some(d) = self.part_mut(part).ok().and_then(|q| q.defs.iter_mut().find(|d| d.id == def)) {
+            if let Some(d) = self.part_mut(part).ok().and_then(|q| q.bodies.iter_mut().find(|d| d.id == def)) {
                 d.set_name(Some(name));
             }
         }
@@ -358,7 +358,7 @@ impl Document {
     pub(crate) fn drop_dead_links(&mut self) {
         for id in self.link_holders() {
             let Ok(a) = self.module(id) else { continue };
-            let live = |l: &Link| self.through(id, &l.receiver).is_ok_and(|(to, _)| self.part(to).is_ok_and(|q| q.body(l.body).is_some()));
+            let live = |l: &Link| self.through(id, &l.receiver).is_ok_and(|(to, _)| self.part(to).is_ok_and(|q| q.child(l.body).is_some()));
             let kept: Vec<Link> = a.links().iter().filter(|l| live(l)).cloned().collect();
             if kept.len() != a.links().len()
                 && let Ok(a) = self.module_mut(id)
@@ -565,7 +565,7 @@ impl Document {
 
     /// The linked body `body` of `part` moved by `d`, in the part's axes, its links' seats with it.
     fn place_linked_body(&mut self, part: Id, body: Id, d: &DAffine3) -> Result<()> {
-        if let Some(b) = self.part_mut(part)?.bodies.iter_mut().find(|b| b.id == body) {
+        if let Some(b) = self.part_mut(part)?.children.iter_mut().find(|b| b.id == body) {
             b.placement = *d * b.placement;
         }
         self.map_seats(part, Some(body), d);
@@ -579,17 +579,17 @@ impl Document {
         for part in parts {
             let q = self.part(part)?;
             let gone: Vec<Id> = q
-                .bodies
+                .children
                 .iter()
-                .filter(|b| bodies.contains(&(part, b.id)) && q.def_of(b).source == BodySource::Linked)
+                .filter(|b| bodies.contains(&(part, b.id)) && q.body_of(b).source == BodySource::Linked)
                 .map(|b| b.id)
                 .collect();
             if gone.is_empty() {
                 continue;
             }
             let q = self.part_mut(part)?;
-            q.bodies.retain(|b| !gone.contains(&b.id));
-            q.drop_unused_defs();
+            q.children.retain(|b| !gone.contains(&b.id));
+            q.drop_unused_bodies();
             self.recompute(part, None, solver)?;
         }
         Ok(Outcome::default())
@@ -599,8 +599,8 @@ impl Document {
     /// shape and place as they are, their links gone.
     pub(crate) fn unlink_bodies(&mut self, part: Id, bodies: &[Id]) -> Result<Outcome> {
         let q = self.part_mut(part)?;
-        let defs: Vec<Id> = q.bodies.iter().filter(|b| bodies.contains(&b.id)).map(|b| b.def).collect();
-        for d in q.defs.iter_mut().filter(|d| defs.contains(&d.id)) {
+        let defs: Vec<Id> = q.children.iter().filter(|b| bodies.contains(&b.id)).map(|b| b.body).collect();
+        for d in q.bodies.iter_mut().filter(|d| defs.contains(&d.id)) {
             d.source = BodySource::Local;
         }
         for holder in self.link_holders() {
@@ -657,14 +657,14 @@ impl Document {
         let into = axes.inverse();
         for (to, body) in bodies {
             let q = self.part(to)?;
-            let Some(b) = q.body(body) else { continue };
-            let (def, solid) = (b.def, q.solid_of(b).clone());
+            let Some(b) = q.child(body) else { continue };
+            let (def, solid) = (b.body, q.solid_of(b).clone());
             let solid = solver.transform(&solid, &into)?;
             let q = self.part_mut(to)?;
-            if let Some(d) = q.defs.iter_mut().find(|d| d.id == def) {
+            if let Some(d) = q.bodies.iter_mut().find(|d| d.id == def) {
                 d.solid = solid;
             }
-            if let Some(b) = q.bodies.iter_mut().find(|b| b.id == body) {
+            if let Some(b) = q.children.iter_mut().find(|b| b.id == body) {
                 b.placement *= *axes;
             }
         }

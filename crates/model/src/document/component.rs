@@ -416,7 +416,7 @@ impl Document {
         numbered_name(numbered, if named && numbered == base { 2 } else { 1 }, taken)
     }
 
-    /// Settles the automatic names of the body definitions ([`Part::settle_names`]) of the
+    /// Settles the automatic names of the bodies ([`Part::settle_names`]) of the
     /// parts and generators' sources changed since `before` (all of them without it: a document
     /// read or imported), then those of the generated bodies, their generator's
     /// ([`Document::settle_generated_names`]).
@@ -455,11 +455,11 @@ impl Document {
             let name = g.kind.body_name();
             for out in &g.outputs {
                 let def = match self.components.get(&out.part).map(|c| &c.kind) {
-                    Some(ComponentKind::Part(p)) => p.def(out.def),
-                    _ => self.generator(out.part).and_then(|c| c.source.def(out.def)),
+                    Some(ComponentKind::Part(p)) => p.body(out.body),
+                    _ => self.generator(out.part).and_then(|c| c.source.body(out.body)),
                 };
                 if def.is_some_and(|d| !d.named && d.name != name) {
-                    renamed.push((out.part, out.def, name.clone()));
+                    renamed.push((out.part, out.body, name.clone()));
                 }
             }
         }
@@ -474,7 +474,7 @@ impl Document {
                     None => continue,
                 },
             };
-            if let Some(d) = part.defs.iter_mut().find(|d| d.id == def) {
+            if let Some(d) = part.bodies.iter_mut().find(|d| d.id == def) {
                 d.name = name;
             }
         }
@@ -584,27 +584,27 @@ impl Document {
                 ComponentKind::Module(a) => ComponentKind::Module(Module::new(occurrences(self, &a.occurrences)?)),
                 ComponentKind::Part(p) => {
                     let mut p = p.clone();
-                    // Its body definitions' ids drawn afresh too: the fragment's may be past
-                    // this document's counter, or taken by the ids drawn for its bodies.
-                    let defs: HashMap<Id, Id> = p.defs.iter().map(|d| (d.id, self.fresh_id())).collect();
-                    for d in &mut p.defs {
+                    // Its bodies' ids drawn afresh too: the fragment's may be past
+                    // this document's counter, or taken by the ids drawn for its occurrences.
+                    let defs: HashMap<Id, Id> = p.bodies.iter().map(|d| (d.id, self.fresh_id())).collect();
+                    for d in &mut p.bodies {
                         d.id = defs[&d.id];
                         if let Some(g) = &mut d.composition {
-                            g.children.iter_mut().for_each(|b| b.def = defs.get(&b.def).copied().unwrap_or(b.def));
+                            g.children.iter_mut().for_each(|b| b.body = defs.get(&b.body).copied().unwrap_or(b.body));
                         }
                     }
                     let mut bodies: HashMap<Id, Id> = HashMap::new();
-                    for b in &mut p.bodies {
+                    for b in &mut p.children {
                         let id = self.fresh_id();
                         bodies.insert(b.id, id);
                         b.id = id;
-                        b.def = defs.get(&b.def).copied().unwrap_or(b.def);
+                        b.body = defs.get(&b.body).copied().unwrap_or(b.body);
                     }
                     p.failed = p.failed.iter().filter_map(|id| bodies.get(id).copied()).collect();
                     // Its compositions' children too, and the names their nodes and face maps give
                     // with them ([`Document::renamed_children_map`]).
                     let mut children: Vec<(Id, Vec<(Id, Id)>)> = Vec::new();
-                    for d in &mut p.defs {
+                    for d in &mut p.bodies {
                         if d.composition.is_some() {
                             let (renamed, map) = self.renamed_children_map(d.clone());
                             *d = renamed;
@@ -613,8 +613,8 @@ impl Document {
                     }
                     // The face names kept with the shape, under the bodies' ids: theirs too.
                     let mut moves: Vec<(Vec<Id>, Vec<Id>)> = bodies.iter().map(|(old, new)| (vec![*old], vec![*new])).collect();
-                    for b in &p.bodies {
-                        if let Some((_, map)) = children.iter().find(|(def, _)| *def == b.def) {
+                    for b in &p.children {
+                        if let Some((_, map)) = children.iter().find(|(def, _)| *def == b.body) {
                             moves.extend(map.iter().map(|(old, new)| (vec![b.id, *old], vec![b.id, *new])));
                         }
                     }
@@ -666,8 +666,8 @@ impl Document {
                 if kept.contains(&part) {
                     return Some(id);
                 }
-                let k = fragment.part(part).ok()?.bodies.iter().position(|b| b.id == id)?;
-                Some(doc.part(components[&part]).ok()?.bodies.get(k)?.id)
+                let k = fragment.part(part).ok()?.children.iter().position(|b| b.id == id)?;
+                Some(doc.part(components[&part]).ok()?.children.get(k)?.id)
             };
             let mut links = Vec::with_capacity(a.links.len());
             for l in &a.links {

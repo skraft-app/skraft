@@ -161,7 +161,7 @@ fn machinings_paste_into_another_part() {
     let line = GuideShape::Line { origin: DVec3::new(0.0, 25.0, 18.0), dir: DVec3::X };
     let g = h.apply(Operation::AddGuide { component: part, shape: line }).unwrap().guide.unwrap();
     let fragment = Arc::new(h.document().bodies_fragment(&source, &[hole, g]).unwrap());
-    assert_eq!((fragment.bodies.len(), fragment.guides.len()), (1, 1));
+    assert_eq!((fragment.children.len(), fragment.guides.len()), (1, 1));
 
     // Its twin, elsewhere and turned: in place, the hole lands at the same spot in its axes.
     let twin = add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(200.0, 50.0, 18.0) });
@@ -216,8 +216,8 @@ fn parts_paste_into_a_part_as_compositions_unless_plain() {
     let target = EntityPath::root(target);
     let fragment = Arc::new(h.document().entities_fragment(&[], &[drilled.entity, dowel]).unwrap());
     let parts = fragment.parts_as_bodies().unwrap();
-    assert_eq!(parts.bodies.len(), 2);
-    assert!(parts.bodies.iter().all(|b| b.sign == Sign::Positive));
+    assert_eq!(parts.children.len(), 2);
+    assert!(parts.children.iter().all(|b| b.sign == Sign::Positive));
 
     let (part, _, t) = h.document().resolve_part(&target).unwrap();
     let op = Operation::PasteParts { target: target.clone(), fragment: fragment.clone(), transform: t.inverse(), scope: Scope::All };
@@ -227,16 +227,16 @@ fn parts_paste_into_a_part_as_compositions_unless_plain() {
     assert_eq!(p.positives().count(), 3);
     // The drilled board, a composition of its blank and its hole, its shape the final one, at its
     // world place.
-    let group = p.body(out.machinings()[0]).unwrap();
-    let def = p.def_of(group);
+    let group = p.child(out.machinings()[0]).unwrap();
+    let def = p.body_of(group);
     assert!(def.is_composition() && p.profile_of(group).is_none());
     assert_eq!(def.children().iter().map(|c| c.sign).collect::<Vec<_>>(), vec![Sign::Positive, Sign::Negative]);
     assert!(Arc::ptr_eq(p.solid_of(group), h.document().part(drilled_part).unwrap().shape()));
-    assert!(def.children().iter().all(|c| p.def(c.def).is_some()));
+    assert!(def.children().iter().all(|c| p.body(c.body).is_some()));
     let (_, _, t_drilled) = h.document().resolve_part(&drilled).unwrap();
     assert!(close((t * group.placement).translation, t_drilled.translation));
     // The dowel, its profile kept.
-    let kept = p.body(out.machinings()[1]).unwrap();
+    let kept = p.child(out.machinings()[1]).unwrap();
     assert!(p.profile_of(kept).is_some());
     let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
     assert_eq!(back.part(part).unwrap(), p);
@@ -248,7 +248,7 @@ fn parts_paste_into_a_part_as_compositions_unless_plain() {
     let asm = h.apply(Operation::Group { context: root, entities: vec![a, b, c], name: None }).unwrap().created[0];
     h.apply(Operation::SetHidden { context: asm_def(&h, asm), entities: vec![c], hidden: true }).unwrap();
     let fragment = Arc::new(h.document().entities_fragment(&[], &[asm]).unwrap());
-    assert_eq!(fragment.parts_as_bodies().unwrap().bodies.len(), 2);
+    assert_eq!(fragment.parts_as_bodies().unwrap().children.len(), 2);
 }
 
 #[test]

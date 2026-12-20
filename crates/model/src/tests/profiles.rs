@@ -46,7 +46,12 @@ fn a_turned_body_keeps_its_half_profile() {
 
     // Its profile set: thinner; across its axis, refused.
     let body = h.document().resolve_part(&path).unwrap().1.profiled().unwrap().id;
-    let set = |profile| Operation::SetProfile { target: path.clone(), body, profile: BodyProfile::turned(profile), scope: Scope::All };
+    let set = |profile| Operation::SetProfile {
+        target: path.clone(),
+        occurrence: body,
+        profile: BodyProfile::turned(profile),
+        scope: Scope::All,
+    };
     h.apply(set(polygon(&[v(0.0, 0.0), v(15.0, 0.0), v(15.0, 700.0), v(0.0, 700.0)]))).unwrap();
     let (lo, hi) = world(&h);
     assert!((lo.y - 85.0).abs() < 1e-6 && (hi.y - 115.0).abs() < 1e-6, "{lo} {hi}");
@@ -91,7 +96,7 @@ fn a_profile_is_kept_set_and_stretched() {
     let body = h.document().resolve_part(&path).unwrap().1.profiled().unwrap().id;
     let set = |profile: Vec<Corner>, height: f64, scope| Operation::SetProfile {
         target: path.clone(),
-        body,
+        occurrence: body,
         profile: BodyProfile::extruded(profile, 0.0, height),
         scope,
     };
@@ -124,7 +129,7 @@ fn a_profile_is_kept_set_and_stretched() {
     arched[2].bulge = skraft_kernel::profile::bulge_through(v(600.0, 100.0), v(300.0, 140.0), v(0.0, 100.0));
     let body = h.document().resolve_part(&copy_path).unwrap().1.profiled().unwrap().id;
     let profile = BodyProfile::extruded(arched, 0.0, 18.0);
-    h.apply(Operation::SetProfile { target: copy_path.clone(), body, profile, scope: Scope::All }).unwrap();
+    h.apply(Operation::SetProfile { target: copy_path.clone(), occurrence: body, profile, scope: Scope::All }).unwrap();
     let op = stretch(h.document(), &copy_path, DVec3::X, vec![200.0], vec![0.0, 100.0], Scope::All);
     assert_eq!(h.document().stretch_warnings(&op).profiles_lost, 0);
     h.apply(op).unwrap();
@@ -146,7 +151,7 @@ fn a_profile_is_kept_set_and_stretched() {
     round[2].bulge = 1.0;
     let profile = BodyProfile::extruded(round, 0.0, 18.0);
     let body = h.document().resolve_part(&copy_path).unwrap().1.profiled().unwrap().id;
-    h.apply(Operation::SetProfile { target: copy_path.clone(), body, profile, scope: Scope::All }).unwrap();
+    h.apply(Operation::SetProfile { target: copy_path.clone(), occurrence: body, profile, scope: Scope::All }).unwrap();
     let op = stretch(h.document(), &copy_path, DVec3::X, vec![100.0], vec![0.0, 50.0], Scope::All);
     assert_eq!(h.document().stretch_warnings(&op).profiles_lost, 1);
     h.apply(op).unwrap();
@@ -157,6 +162,6 @@ fn a_profile_is_kept_set_and_stretched() {
     let common = EntityPath::root(a);
     assert!(profile_of(h.document(), &common).is_none());
     let any = profile_of(h.document(), &path).unwrap();
-    let only = h.document().resolve_part(&common).unwrap().1.bodies[0].id;
-    assert!(h.apply(Operation::SetProfile { target: common, body: only, profile: any, scope: Scope::All }).is_err());
+    let only = h.document().resolve_part(&common).unwrap().1.children[0].id;
+    assert!(h.apply(Operation::SetProfile { target: common, occurrence: only, profile: any, scope: Scope::All }).is_err());
 }

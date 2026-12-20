@@ -28,9 +28,9 @@ guides. **Cut** = copy, then the existing erase (one undo step for the erase).
   copied occurrences with their **world** transformation (the source context's world
   transformation applied), its guides the copied guides, in world axes too.
 - **Bodies copied from an open part** go into a fragment of their own kind, a `BodyFragment {
-  defs, bodies, guides, world }`: the bodies and their placements **in the part's axes** (in an
-  open composition, the composition's, [Bodies](../model/bodies.md) « Compositions »), the definitions they
-  use, the part's guides in those axes, and `world`, the world transformation of the part copied
+  bodies, children, guides, world }`: the occurrences and their placements **in the part's axes** (in an
+  open composition, the composition's, [Bodies](../model/bodies.md) « Compositions »), the bodies they
+  place, the part's guides in those axes, and `world`, the world transformation of the part copied
   from.
 - Built by `crates/model/src/clipboard.rs`: `Document::entities_fragment(from, ids)`,
   `Document::paths_fragment(paths)`, `Document::bodies_fragment(target, ids)`. The fragment keeps

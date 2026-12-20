@@ -362,41 +362,41 @@ fn occurrence_edit(e: &mut Editor, p: &OccurrenceEditParams) -> Outcome {
 
 fn body_edit(e: &mut Editor, p: &BodyEditParams) -> Outcome {
     let (part, def) = (Id(p.component), Id(p.body));
-    if e.document().part(part).ok().and_then(|q| q.def(def)).is_none() {
+    if e.document().part(part).ok().and_then(|q| q.body(def)).is_none() {
         return Err(Error::Failed(format!("no body definition {} in part {} (model.geometry lists them)", p.body, p.component)));
     }
     let mut ops = Vec::new();
     if let Some(name) = &p.name {
-        ops.push(Operation::RenameBodyDef { part, def, name: name.clone() });
+        ops.push(Operation::RenameBody { part, body: def, name: name.clone() });
     }
     apply_all(e, "model.components.bodies.edit", ops)?;
-    let name = e.document().part(part).ok().and_then(|q| q.def(def)).map(|d| d.name.clone());
+    let name = e.document().part(part).ok().and_then(|q| q.body(def)).map(|d| d.name.clone());
     Ok(Answer::Json(json!({ "revision": e.history().revision(), "name": name.unwrap_or_default() })))
 }
 
 fn body_occurrence_edit(e: &mut Editor, p: &BodyOccurrenceEditParams) -> Outcome {
-    let (part, body) = (Id(p.component), Id(p.occurrence));
+    let (part, occurrence) = (Id(p.component), Id(p.occurrence));
     let doc = e.document();
-    let Some(q) = doc.part(part).ok().filter(|q| q.any_body(body).is_some()) else {
-        return Err(Error::Failed(format!("no body {} in part {} (model.geometry lists them)", p.occurrence, p.component)));
+    let Some(q) = doc.part(part).ok().filter(|q| q.descendant(occurrence).is_some()) else {
+        return Err(Error::Failed(format!("no occurrence {} in part {} (model.geometry lists them)", p.occurrence, p.component)));
     };
     let mut ops = Vec::new();
     if let Some(name) = &p.name {
-        ops.push(Operation::RenameBody { part, body, name: name.clone() });
+        ops.push(Operation::RenameBodyOccurrence { part, occurrence, name: name.clone() });
     }
     if let Some(sign) = p.sign {
         // The part's own bodies: the operation takes them through a placed occurrence of the
         // part, every occurrence changing with it.
-        if q.body(body).is_none() {
-            return Err(Error::Failed(format!("body {} is a composition's: its sign is not set here", p.occurrence)));
+        if q.child(occurrence).is_none() {
+            return Err(Error::Failed(format!("occurrence {} is a composition's: its sign is not set here", p.occurrence)));
         }
         let Some(target) = doc.placed_parts().into_iter().find(|placed| placed.part == part).map(|placed| placed.path) else {
             return Err(Error::Failed(format!("part {} is placed nowhere: its bodies' signs are set once it is", p.component)));
         };
-        ops.push(Operation::SetSign { target, bodies: vec![body], sign: sign.into(), scope: skraft_model::Scope::All });
+        ops.push(Operation::SetSign { target, occurrences: vec![occurrence], sign: sign.into(), scope: skraft_model::Scope::All });
     }
     apply_all(e, "model.components.bodies.occurrences.edit", ops)?;
-    let b = e.document().part(part).ok().and_then(|q| q.any_body(body)).cloned();
+    let b = e.document().part(part).ok().and_then(|q| q.descendant(occurrence)).cloned();
     Ok(Answer::Json(json!({
         "revision": e.history().revision(),
         "name": b.as_ref().map_or(String::new(), |b| b.name.clone()),
@@ -668,14 +668,14 @@ fn part(e: &Editor, pp: &PlacedPart, p: &GeometryParams) -> Value {
         out["volume"] = json!(volume(&pp.shape));
     }
     if let Some(part) = part {
-        out["bodies"] = Value::Array(
-            part.bodies
+        out["children"] = Value::Array(
+            part.children
                 .iter()
                 .map(|b| {
-                    let d = part.def_of(b);
+                    let d = part.body_of(b);
                     let mut v = json!({
                         "id": b.id.0,
-                        "def": b.def.0,
+                        "body": b.body.0,
                         "name": (!d.name.is_empty()).then_some(d.name.as_str()),
                         "nature": format!("{:?}", d.nature()).to_lowercase(),
                         "sign": b.sign,
@@ -1212,8 +1212,8 @@ mod tests {
         e.poll();
         let part = json_of(&mut e, "model.geometry", json!({}))["parts"][0].clone();
         let occ = part["path"]["entity"].as_u64().unwrap();
-        let body = part["bodies"][0]["id"].as_u64().unwrap();
-        assert_eq!(part["bodies"][0]["nature"], json!("extrusion"));
+        let body = part["children"][0]["id"].as_u64().unwrap();
+        assert_eq!(part["children"][0]["nature"], json!("extrusion"));
         // The part opened by its occurrence; an id that is not there refused.
         let s = json_of(&mut e, "model.context.open", json!({ "ids": [occ] }));
         assert_eq!((s["open_part"].clone(), s["open_composition"].clone()), (json!(occ), json!([])));
@@ -1253,7 +1253,7 @@ mod tests {
         e.poll();
         e.set_tool(ToolKind::Select);
         let part = json_of(&mut e, "model.geometry", json!({}))["parts"][0].clone();
-        let node = &part["bodies"][0];
+        let node = &part["children"][0];
         assert_eq!(node["nature"], json!("round"), "{node}");
         assert_eq!(node["name"], json!("Arrondi#1"));
         assert_eq!(node["node"], json!({ "blend": "round", "size": 5.0, "edges": 1, "refused": null }));
@@ -1281,7 +1281,7 @@ mod tests {
         assert!((volume - 600.0 * 400.0 * 18.0).abs() < 1.0, "{volume}");
         assert_eq!(part["pieces"], 1);
         assert_eq!(part["topology"]["faces"], 6);
-        assert_eq!(part["bodies"][0]["sign"], "positive");
+        assert_eq!(part["children"][0]["sign"], "positive");
         assert!(part.get("brep").is_none() && part.get("mesh").is_none());
         // Filtered: by an id that places nothing, nothing.
         assert_eq!(json_of(&mut e, "model.geometry", json!({ "ids": [999_999] }))["total"], 0);
@@ -1569,7 +1569,7 @@ mod tests {
         draw_box(&mut e);
         let part = json_of(&mut e, "model.geometry", json!({ "volume": false }))["parts"][0].clone();
         let (component, occurrence) = (part["part"].as_u64().unwrap(), part["path"]["entity"].as_u64().unwrap());
-        let (body, def) = (part["bodies"][0]["id"].as_u64().unwrap(), part["bodies"][0]["def"].as_u64().unwrap());
+        let (body, def) = (part["children"][0]["id"].as_u64().unwrap(), part["children"][0]["body"].as_u64().unwrap());
         let failed =
             |e: &mut Editor, method: &str, params: Value| matches!(call(e, &Call::new(method, params)), Some(Err(Error::Failed(_))));
         let bad =
@@ -1607,7 +1607,7 @@ mod tests {
         assert!(failed(&mut e, "model.components.occurrences.edit", json!({ "path": [987654], "name": "x" })));
         assert!(bad(&mut e, "model.components.occurrences.edit", json!({ "path": [], "name": "x" })));
 
-        // The body definition, and its occurrence in the part, nothing opened.
+        // The body, and its occurrence in the part, nothing opened.
         let named = json_of(&mut e, "model.components.bodies.edit", json!({ "component": component, "body": def, "name": "Montant" }));
         assert_eq!(named["name"], "Montant");
         assert!(failed(&mut e, "model.components.bodies.edit", json!({ "component": component, "body": 999, "name": "x" })));
@@ -1620,7 +1620,7 @@ mod tests {
         assert_eq!(e.history().revision(), revision + 1, "one undo");
         assert!(failed(&mut e, method, json!({ "component": component, "occurrence": 999, "sign": "positive" })));
         e.undo();
-        assert_eq!(json_of(&mut e, "model.geometry", json!({ "volume": false }))["parts"][0]["bodies"][0]["sign"], json!("positive"));
+        assert_eq!(json_of(&mut e, "model.geometry", json!({ "volume": false }))["parts"][0]["children"][0]["sign"], json!("positive"));
     }
 
     /// A PNG of `w` × `h`, its left half black, its right half white: a mean of 188.

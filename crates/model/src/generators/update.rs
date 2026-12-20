@@ -168,7 +168,7 @@ impl Document {
     /// covering?
     fn untouched(&self, o: &GeneratorOutput) -> bool {
         self.part(o.part).is_ok_and(|p| {
-            p.is_plain() && p.bodies[0].def == o.def && p.coverings.is_empty() && p.def(o.def).is_some_and(|d| !d.is_composition())
+            p.is_plain() && p.children[0].body == o.body && p.coverings.is_empty() && p.body(o.body).is_some_and(|d| !d.is_composition())
         })
     }
 
@@ -288,7 +288,7 @@ impl Document {
             // Equal to a key of its own part: laid on it. The part it would get if it were not
             // computed all the same: the first pass, not knowing, computed it (`member_part`).
             (_, Some((to, t))) if to.part == o.part => {
-                self.member_part(o.part, o.def, (made.solid, made.faces), solver)?;
+                self.member_part(o.part, o.body, (made.solid, made.faces), solver)?;
                 t * to.frame
             }
             (None, equal) => {
@@ -301,7 +301,7 @@ impl Document {
                     Some((to, t)) => {
                         self.join_part(o.part, to.part, &o.key);
                         for x in outputs.iter_mut().filter(|x| x.part == o.part) {
-                            (x.part, x.def) = (to.part, to.def);
+                            (x.part, x.body) = (to.part, to.body);
                         }
                         t * to.frame
                     }
@@ -310,14 +310,14 @@ impl Document {
             }
             (Some(_), equal) => {
                 // The part it would get: computed in both passes, the same tasks.
-                let own = self.member_part(o.part, o.def, (made.solid, made.faces), solver)?;
+                let own = self.member_part(o.part, o.body, (made.solid, made.faces), solver)?;
                 let id = self.split_part(o.part, own, &g.name, &o.key)?;
                 split = true;
                 match equal {
                     // Equal to another part: it goes into it.
                     Some((to, t)) => {
                         self.join_part(id, to.part, &o.key);
-                        (outputs[k].part, outputs[k].def) = (to.part, to.def);
+                        (outputs[k].part, outputs[k].body) = (to.part, to.body);
                         t * to.frame
                     }
                     None => {
@@ -343,14 +343,14 @@ impl Document {
     /// there as before. Its generated body stays where the part holds it, its new solid in the new
     /// frame; the part's shape is computed again after.
     fn turn_made(&mut self, o: &GeneratorOutput, from: &DAffine3, to: &DAffine3) -> Result<()> {
-        let Some(i) = self.part(o.part)?.bodies.iter().position(|b| b.def == o.def) else { return Ok(()) };
-        let kept = self.part(o.part)?.bodies[i].placement;
+        let Some(i) = self.part(o.part)?.children.iter().position(|b| b.body == o.body) else { return Ok(()) };
+        let kept = self.part(o.part)?.children[i].placement;
         let turn = from.matrix3.inverse() * (*to * kept.inverse()).matrix3;
         if turn.abs_diff_eq(glam::DMat3::IDENTITY, 1e-9) || turn.determinant() <= 0.0 {
             return Ok(());
         }
         self.turn_content(o.part, &DAffine3::from_mat3(turn))?;
-        self.part_mut(o.part)?.bodies[i].placement = kept;
+        self.part_mut(o.part)?.children[i].placement = kept;
         Ok(())
     }
 
@@ -540,7 +540,7 @@ impl Document {
     fn member_part(&mut self, part: Id, def: Id, made: (Arc<Solid>, Option<FaceMap>), solver: &mut dyn Solver) -> Result<Part> {
         let c = self.component(part)?.clone();
         let ComponentKind::Part(mut content) = c.kind.clone() else { return Err(Error::NotAPart(part)) };
-        renew(&mut content.defs, def, made.0, made.1, solver)?;
+        renew(&mut content.bodies, def, made.0, made.1, solver)?;
         let id = self.fresh_id();
         Ok(self.standing_part(id, c.name.clone(), content, |d, id| d.recompute(id, None, solver))?.0)
     }
@@ -557,12 +557,12 @@ impl Document {
         Ok(id)
     }
 
-    /// Is the definition of `o` there: in the part it names, or in the source of the generator
+    /// Is the body of `o` there: in the part it names, or in the source of the generator
     /// it names (chained)?
     fn makes(&self, o: &GeneratorOutput) -> bool {
         match self.part(o.part) {
-            Ok(p) => p.def(o.def).is_some(),
-            Err(_) => self.generator(o.part).is_some_and(|g| g.source.def(o.def).is_some()),
+            Ok(p) => p.body(o.body).is_some(),
+            Err(_) => self.generator(o.part).is_some_and(|g| g.source.body(o.body).is_some()),
         }
     }
 
@@ -570,7 +570,7 @@ impl Document {
     fn set_output(&mut self, o: &GeneratorOutput, (solid, faces): (Arc<Solid>, Option<FaceMap>), solver: &mut dyn Solver) -> Result<()> {
         if self.part(o.part).is_ok() {
             let mut p = self.part(o.part)?.clone();
-            renew(&mut p.defs, o.def, solid, faces, solver)?;
+            renew(&mut p.bodies, o.body, solid, faces, solver)?;
             *self.part_mut(o.part)? = p;
             return self.recompute(o.part, None, solver);
         }
@@ -578,7 +578,7 @@ impl Document {
             return Ok(());
         }
         self.on_source(o.part, |d, id| {
-            renew(&mut d.part_mut(id)?.defs, o.def, solid, faces, solver)?;
+            renew(&mut d.part_mut(id)?.bodies, o.body, solid, faces, solver)?;
             d.recompute(id, None, solver)
         })
     }
@@ -625,10 +625,10 @@ struct TriedSplit {
     generators: Vec<Id>,
 }
 
-/// The generated body's definition `def` of `defs` given `solid` and its names (held while that
+/// The generated body `def` of `defs` given `solid` and its names (held while that
 /// solid is its), then the compositions holding it computed again, the innermost first: a round
 /// over it found on its edges again (docs/decisions/0042-body-nodes-operators.md).
-fn renew(defs: &mut [BodyDef], def: Id, solid: Arc<Solid>, faces: Option<FaceMap>, solver: &mut dyn Solver) -> Result<()> {
+fn renew(defs: &mut [Body], def: Id, solid: Arc<Solid>, faces: Option<FaceMap>, solver: &mut dyn Solver) -> Result<()> {
     let Some(d) = defs.iter_mut().find(|d| d.id == def) else { return Ok(()) };
     d.kept_faces_of = if faces.is_some() { skraft_kernel::names::fingerprint(solid.record()) } else { 0 };
     d.kept_faces = faces.unwrap_or_default();
@@ -638,7 +638,7 @@ fn renew(defs: &mut [BodyDef], def: Id, solid: Arc<Solid>, faces: Option<FaceMap
         .iter()
         .filter(|g| g.is_composition())
         .filter_map(|g| {
-            let under = crate::document::used_defs(defs, g.children());
+            let under = crate::document::used_bodies(defs, g.children());
             under.contains(&def).then_some((under.len(), g.id))
         })
         .collect();

@@ -49,7 +49,7 @@
     { "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [700, 30, 20] } }, { "click": { "at": [730, 170, 20] } }, { "vcb": "-10" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "Both cut into the board, from its top face down.",
-      "call": "model.document", "expect": { "/file/document/components/12/kind/part/bodies/1/placement/11": 12.0, "/file/document/components/12/kind/part/bodies/2/placement/11": 10.0 } },
+      "call": "model.document", "expect": { "/file/document/components/12/kind/part/children/1/placement/11": 12.0, "/file/document/components/12/kind/part/children/2/placement/11": 10.0 } },
     { "note": "The rest of the model hidden, the board framed: its bodies, see-through.",
       "call": "app.run", "params": { "id": "view.hide_rest_of_model" }, "window": true },
     { "call": "view.camera", "params": { "view": "iso", "perspective": true, "fit": true } },

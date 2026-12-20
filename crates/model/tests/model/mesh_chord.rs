@@ -50,7 +50,7 @@ fn solids(path: &str) -> (Vec<Arc<Solid>>, Vec<Arc<Solid>>) {
     for c in doc.components() {
         let Some(p) = c.as_part() else { continue };
         shapes.push(p.shape().clone());
-        for b in p.all_bodies() {
+        for b in p.descendants() {
             let s = p.solid_of(b);
             if !Arc::ptr_eq(s, p.shape()) {
                 bodies.push(s.clone());

@@ -26,7 +26,7 @@ pub struct NodeMenu {
     pub tool: ToolKind,
     /// Its first row: its tool started on it.
     pub edit: String,
-    /// Its second row, the node opened: the node's own name (empty: none), its definition's,
+    /// Its second row, the node opened: the node's own name (empty: none), its body's,
     /// that one automatic (written as the navigator writes them).
     pub own: String,
     pub def: String,
@@ -54,11 +54,11 @@ impl Editor {
     /// node or a generated body (its `at` nowhere): its rows, as an object's menu lists them.
     pub fn node_menu_at(&self, path: &EntityPath, node: Id) -> Option<NodeMenu> {
         let (_, p, _) = self.document().resolve_container(path).ok()?;
-        let def = p.body(node).map(|b| p.def_of(b))?;
+        let def = p.child(node).map(|b| p.body_of(b))?;
         let at = DVec2::ZERO;
         // A generated body: its generator, or its source.
         if def.is_generated() {
-            let g = self.document().generator_of_def(def.id)?;
+            let g = self.document().generator_of_body(def.id)?;
             let (tool, edit) = (crate::tools::generator_tool(&g.kind), crate::tools::generator_edit_label(&g.kind));
             let (def, auto) = (g.name.clone(), !g.named);
             let generator = Some(g.id);
@@ -69,7 +69,7 @@ impl Editor {
             NodeOp::Blend(_) => (ToolKind::Chamfer, t!("node_menu.edit_chamfer")),
             NodeOp::Taper(_) => (ToolKind::Taper, t!("node_menu.edit_taper")),
         };
-        let own = p.body(node).map(|b| b.name.clone()).unwrap_or_default();
+        let own = p.child(node).map(|b| b.name.clone()).unwrap_or_default();
         Some(NodeMenu { node, at, tool, edit, own, def: def.name.clone(), auto: !def.named, generated: false, generator: None })
     }
 
@@ -137,13 +137,13 @@ impl Editor {
         let key = o.key.clone().unwrap_or(first.key.clone());
         let out = made.outputs.iter().find(|x| x.part == first.part && x.key == key).unwrap_or(&first);
         if let Ok(p) = doc.part(o.component) {
-            return Some((path.clone(), p.bodies.iter().find(|b| b.def == out.def)?.id));
+            return Some((path.clone(), p.children.iter().find(|b| b.body == out.body)?.id));
         }
         // A module standing for a part consumed by the generator `out.part`: its source holds
         // the body, reached through one of that generator's parts.
         let inner = doc.module(o.component).ok()?.occurrences().iter().find(|x| standing(x.component, out.part))?.id;
         let (container, through) = self.source_entry(&inside(inner), out.part)?;
-        let body = doc.generator(out.part)?.source.bodies.iter().find(|b| b.def == out.def)?.id;
+        let body = doc.generator(out.part)?.source.children.iter().find(|b| b.body == out.body)?.id;
         let mut composition = container.composition.clone();
         composition.push(through);
         Some((container.in_composition(composition), body))

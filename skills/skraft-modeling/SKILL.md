@@ -65,8 +65,8 @@ world points you computed, and check every stage against those numbers with `mod
 - `model_geometry {"volume": false}`: per part its `bounds.world` (`min`, `max`), its `dims`
   (the cut list's length, width, thickness, along the part's own axes, which the drawing tools
   set with the length the largest: a 30 mm thick seat Ø 350 is `[350, 350, 30]`, a leg Ø 30
-  420 high `[420, 30, 30]`), its bodies —
-  a round or a chamfer is a body whose `nature` is `round` or `chamfer`, its `node` giving its
+  420 high `[420, 30, 30]`), its `children`, the occurrences of its bodies —
+  a round or a chamfer is one whose `nature` is `round` or `chamfer`, its `node` giving its
   `size` and how many `edges`. Copies of one part share its name: tell them by `path`. Compare the bounds with the ones
   you wrote down; a part that is not where it should be is fixed now, not after the next one.
 - A part made where you did not expect it: undo it (`app_run` `edit.undo` in the window, or
@@ -80,9 +80,9 @@ Name what you make once it stands, for the cut list and the navigator; nothing n
 copy with it — never empty, unique in the document — and sets its description, URL, source and
 symmetry. `model_components_occurrences_edit` names one occurrence by itself (« Gauche »), by its
 `path` (`model_geometry`'s `path`: its `occurrences`, then its `entity`).
-`model_components_bodies_edit` names a body definition of a part (`component` and `body`: the
-`part` and a body's `def` from `model_geometry`); `model_components_bodies_occurrences_edit` one
-body (its `id` as `occurrence`), its name or its sign. A material is named by
+`model_components_bodies_edit` names a body of a part, every occurrence of it (`component` and
+`body`: the `part` and a child's `body` from `model_geometry`); `model_components_bodies_occurrences_edit`
+one occurrence (a child's `id` as `occurrence`), its name or its sign. A material is named by
 `model_materials_edit`.
 
 ## Saving

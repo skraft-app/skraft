@@ -106,18 +106,18 @@ fn a_part_s_guides_go_with_its_machinings() {
 
     // Guides alone: no kernel, no separate part even "only this one".
     let doc = h.document().clone();
-    let op = Operation::TransformBodies { target: target.clone(), bodies: vec![g], transform: shift, scope: Scope::This };
+    let op = Operation::TransformBodies { target: target.clone(), occurrences: vec![g], transform: shift, scope: Scope::This };
     assert!(matches!(doc.prepare(&op).unwrap(), Prepared::Done(_)));
     h.apply(op).unwrap();
     assert_eq!(occ(h.document(), &target).component, part);
     let GuideShape::Circle { center, .. } = h.document().component(part).unwrap().guide(g).unwrap().shape else { panic!() };
     assert!(close(center, DVec3::new(60.0, 50.0, 100.0)));
     // Copied with a machining: both copies created.
-    let out = h.apply(Operation::DuplicateBodies { target: target.clone(), bodies: vec![m, g], transform: shift, scope: Scope::All });
+    let out = h.apply(Operation::DuplicateBodies { target: target.clone(), occurrences: vec![m, g], transform: shift, scope: Scope::All });
     assert_eq!(out.unwrap().machinings().len(), 2);
     assert_eq!(h.document().component(part).unwrap().guides.len(), 2);
     // Erased alone.
-    h.apply(Operation::DeleteBodies { target, bodies: vec![g], scope: Scope::All }).unwrap();
+    h.apply(Operation::DeleteBodies { target, occurrences: vec![g], scope: Scope::All }).unwrap();
     assert_eq!(h.document().component(part).unwrap().guides.len(), 1);
     assert_eq!(h.document().part(part).unwrap().machinings().len(), 2);
 }

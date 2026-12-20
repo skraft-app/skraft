@@ -205,7 +205,7 @@ fn fixed_axes(turned: &[(DVec3, DVec3, DVec3)], lo: DVec3, hi: DVec3) -> [bool; 
 /// The turned bodies of `part` (those of `only`, if given), placed in the axes by `t`: their
 /// box and their axis.
 fn turned_bodies(cx: &Cx<'_>, part: &skraft_model::Part, t: DAffine3, only: Option<&[Id]>) -> Vec<(DVec3, DVec3, DVec3)> {
-    part.bodies
+    part.children
         .iter()
         .filter(|b| only.is_none_or(|o| o.contains(&b.id)) && part.profile_of(b).is_some_and(|f| f.is_turned()))
         .filter_map(|b| {
@@ -279,7 +279,7 @@ impl Target {
     /// the option « entity »), the model's (« active »), else the part's.
     fn of_bodies(cx: &Cx<'_>, path: &EntityPath, ids: Vec<Id>, axes: Axes) -> Option<Target> {
         let (_, part, to_world) = cx.doc.resolve_container(path).ok()?;
-        let bodies = ids.iter().map(|id| part.body(*id)).collect::<Option<Vec<_>>>()?;
+        let bodies = ids.iter().map(|id| part.child(*id)).collect::<Option<Vec<_>>>()?;
         let in_part = match (axes, &bodies[..]) {
             (_, []) => return None,
             (Axes::Entity, [b]) => b.placement,
@@ -822,7 +822,7 @@ impl StretchTool {
             let path = cx.open_part_path()?;
             cx.doc.source_through(&path)?;
             let (_, source, _) = cx.doc.resolve_container(&path).ok()?;
-            let all: Vec<Id> = source.bodies.iter().map(|b| b.id).collect();
+            let all: Vec<Id> = source.children.iter().map(|b| b.id).collect();
             return (!all.is_empty()).then_some(all);
         }
         Some(ids)
@@ -1117,7 +1117,7 @@ impl StretchTool {
         if let Some(bodies) = &target.bodies {
             return Operation::StretchBodies {
                 target: target.body_path(),
-                bodies: bodies.clone(),
+                occurrences: bodies.clone(),
                 frame: target.in_context,
                 axis: DVec3::AXES[k],
                 cuts,
@@ -1619,7 +1619,7 @@ impl Tool for StretchTool {
                 p.stretch = Some(StretchPreview {
                     context: target.context.clone(),
                     occurrences: target.occurrences.clone(),
-                    bodies: target.bodies.clone(),
+                    children: target.bodies.clone(),
                     frame: target.in_context,
                     all: scope(cx) == Scope::All,
                     axis: DVec3::AXES[k],

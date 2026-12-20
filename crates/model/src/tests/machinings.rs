@@ -30,7 +30,7 @@ fn machinings_are_copied_arrayed_moved_and_deleted() {
 
     // A copy is cut from the shape as it is: one tool in the recipe.
     let dx = |x: f64| DAffine3::from_translation(DVec3::X * x);
-    let op = Operation::DuplicateBodies { target: target.clone(), bodies: vec![hole], transform: dx(40.0), scope: Scope::All };
+    let op = Operation::DuplicateBodies { target: target.clone(), occurrences: vec![hole], transform: dx(40.0), scope: Scope::All };
     let Prepared::Kernel(job, _) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
     assert!(matches!(&job.tasks[..], [kernel::Task::Recipe { negatives: tools, .. }] if tools.len() == 1), "{:?}", job.tasks);
     let copy = h.apply(op).unwrap().machinings()[0];
@@ -42,7 +42,7 @@ fn machinings_are_copied_arrayed_moved_and_deleted() {
 
     // An array: three more, 40 apart.
     let created = h
-        .apply(Operation::ArrayBodies { target: target.clone(), bodies: vec![copy], step: dx(40.0), count: 3, scope: Scope::All })
+        .apply(Operation::ArrayBodies { target: target.clone(), occurrences: vec![copy], step: dx(40.0), count: 3, scope: Scope::All })
         .unwrap()
         .machinings();
     assert_eq!(created.len(), 3);
@@ -51,7 +51,7 @@ fn machinings_are_copied_arrayed_moved_and_deleted() {
     assert!(p.failed.is_empty());
 
     // A move computes the part again from the blank: every tool in the recipe.
-    let op = Operation::TransformBodies { target: target.clone(), bodies: vec![hole], transform: dx(-10.0), scope: Scope::All };
+    let op = Operation::TransformBodies { target: target.clone(), occurrences: vec![hole], transform: dx(-10.0), scope: Scope::All };
     let Prepared::Kernel(job, _) = h.document().prepare(&op).unwrap() else { panic!("needs the kernel") };
     assert!(matches!(&job.tasks[..], [kernel::Task::Recipe { negatives: tools, .. }] if tools.len() == 5));
     h.apply(op).unwrap();
@@ -59,7 +59,7 @@ fn machinings_are_copied_arrayed_moved_and_deleted() {
     assert!(
         h.apply(Operation::TransformBodies {
             target: target.clone(),
-            bodies: vec![hole],
+            occurrences: vec![hole],
             transform: DAffine3::from_scale(DVec3::splat(2.0)),
             scope: Scope::All
         })
@@ -68,17 +68,17 @@ fn machinings_are_copied_arrayed_moved_and_deleted() {
 
     // Deleting all but one, then the last: the blank is the shape again, without the kernel.
     let all: Vec<Id> = h.document().part(part).unwrap().machinings().iter().map(|m| m.id).collect();
-    h.apply(Operation::DeleteBodies { target: target.clone(), bodies: all[1..].to_vec(), scope: Scope::All }).unwrap();
+    h.apply(Operation::DeleteBodies { target: target.clone(), occurrences: all[1..].to_vec(), scope: Scope::All }).unwrap();
     assert_eq!(faces(h.document(), part), one);
-    let op = Operation::DeleteBodies { target: target.clone(), bodies: vec![hole], scope: Scope::All };
+    let op = Operation::DeleteBodies { target: target.clone(), occurrences: vec![hole], scope: Scope::All };
     assert!(matches!(h.document().prepare(&op).unwrap(), Prepared::Done(_)));
     h.apply(op).unwrap();
     let p = h.document().part(part).unwrap();
     assert!(p.machinings().is_empty() && p.shape.is_none());
 
     // Refused: no machining named, one the part does not have.
-    assert!(h.apply(Operation::DeleteBodies { target: target.clone(), bodies: vec![], scope: Scope::All }).is_err());
-    assert!(h.apply(Operation::DeleteBodies { target, bodies: vec![hole], scope: Scope::All }).is_err());
+    assert!(h.apply(Operation::DeleteBodies { target: target.clone(), occurrences: vec![], scope: Scope::All }).is_err());
+    assert!(h.apply(Operation::DeleteBodies { target, occurrences: vec![hole], scope: Scope::All }).is_err());
     // Undo brings them back.
     h.undo();
     assert_eq!(h.document().part(part).unwrap().machinings().len(), 1);
@@ -94,15 +94,15 @@ fn a_machining_swallowing_the_part_leaves_it_empty() {
     let tool = Arc::new(kernel::Solid::new_box(DVec3::splat(-100.0), DVec3::splat(1000.0)).unwrap());
     let def = doc.fresh_id();
     let p = doc.part_mut(part).unwrap();
-    p.defs.push(BodyDef::new(def, tool));
-    p.bodies.push(Body::new(huge, def, Sign::Negative, DAffine3::IDENTITY));
+    p.bodies.push(Body::new(def, tool));
+    p.children.push(BodyOccurrence::new(huge, def, Sign::Negative, DAffine3::IDENTITY));
     let mut h = History::new(doc);
 
     // Moving the hole computes the part from the blank: the huge tool leaves nothing, no
     // failure (docs/model/bodies.md#empty-parts).
     h.apply(Operation::TransformBodies {
         target: target.clone(),
-        bodies: vec![hole],
+        occurrences: vec![hole],
         transform: DAffine3::from_translation(DVec3::X * 50.0),
         scope: Scope::All,
     })
@@ -124,7 +124,7 @@ fn a_machining_swallowing_the_part_leaves_it_empty() {
     h.apply(add).unwrap();
     assert!(h.document().part(part).unwrap().shape().is_empty());
     // The tool gone: the board back, drilled.
-    h.apply(Operation::DeleteBodies { target, bodies: vec![huge], scope: Scope::All }).unwrap();
+    h.apply(Operation::DeleteBodies { target, occurrences: vec![huge], scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
     assert!(p.failed.is_empty() && p.pieces() == 1);
     assert!(faces(h.document(), part) > p.blank().topology_counts().0);
@@ -144,7 +144,7 @@ fn only_this_one_separates_a_machined_part_keeping_machining_ids() {
         .unwrap()
         .created[0];
 
-    h.apply(Operation::DeleteBodies { target: target.clone(), bodies: vec![hole], scope: Scope::This }).unwrap();
+    h.apply(Operation::DeleteBodies { target: target.clone(), occurrences: vec![hole], scope: Scope::This }).unwrap();
     let doc = h.document();
     let (own, p, _) = doc.resolve_part(&target).unwrap();
     assert_ne!(own, part);
@@ -162,7 +162,7 @@ fn only_this_one_separates_a_machined_part_keeping_machining_ids() {
         .unwrap();
     h.apply(Operation::TransformBodies {
         target: target.clone(),
-        bodies: vec![hole],
+        occurrences: vec![hole],
         transform: DAffine3::from_translation(DVec3::X * 30.0),
         scope: Scope::This,
     })

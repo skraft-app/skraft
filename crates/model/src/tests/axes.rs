@@ -234,8 +234,8 @@ fn a_reoriented_part_used_as_a_tool_stays_one_body_with_its_profile() {
     assert!(part_names(h.document().part(tool_part).unwrap()).is_some(), "its faces keep their names");
     h.apply(Operation::boolean(EntityPath::root(target), EntityPath::root(tool), Boolean::Difference, Scope::All)).unwrap();
     let (_, p, _) = h.document().resolve_part(&EntityPath::root(target)).unwrap();
-    let cut = p.bodies.iter().find(|b| b.sign == Sign::Negative).unwrap();
-    assert!(!p.def_of(cut).is_composition() && p.profile_of(cut).is_some(), "the tool's body, not a group");
+    let cut = p.children.iter().find(|b| b.sign == Sign::Negative).unwrap();
+    assert!(!p.body_of(cut).is_composition() && p.profile_of(cut).is_some(), "the tool's body, not a group");
     let volume = 100.0 * 50.0 * 20.0 - 20.0 * 10.0 * 20.0;
     assert!((p.shape().volume().unwrap() - volume).abs() < 1e-6);
 }
@@ -322,7 +322,7 @@ fn a_flat_prism_is_turned_in_its_plane_and_stays_plain() {
     };
     let part = drawn(&mut h, primitive);
     let p = h.document().part(part).unwrap();
-    assert!(p.is_plain() && p.profile_of(&p.bodies[0]).is_some(), "plain, its profile kept");
+    assert!(p.is_plain() && p.profile_of(&p.children[0]).is_some(), "plain, its profile kept");
     let s = exact_size(h.document(), part);
     assert!(s.x > s.y && s.y > s.z && (s.z - 18.0).abs() < 1e-6, "{s}");
     let (lo, hi) = world_box(h.document());
@@ -356,7 +356,7 @@ fn a_slanted_prism_takes_its_longest_edge_as_length_and_stays_plain() {
     let mut h = History::new(Document::new());
     let part = drawn(&mut h, primitive);
     let p = h.document().part(part).unwrap();
-    assert!(p.is_plain() && p.profile_of(&p.bodies[0]).is_some(), "plain, its profile kept");
+    assert!(p.is_plain() && p.profile_of(&p.children[0]).is_some(), "plain, its profile kept");
     same_points(&world(raw.document()), &world(h.document()));
     let points = p.shape().vertex_points();
     let long = 100000f64.sqrt();
@@ -373,7 +373,7 @@ fn a_tall_prism_gets_new_axes_and_keeps_its_profile() {
     let mut h = History::new(Document::new());
     let part = drawn(&mut h, Primitive::Prism { origin: DVec3::ZERO, profile, height: 500.0 });
     let p = h.document().part(part).unwrap();
-    assert!(p.is_one_body() && !p.is_plain() && p.profile_of(&p.bodies[0]).is_some());
+    assert!(p.is_one_body() && !p.is_plain() && p.profile_of(&p.children[0]).is_some());
     assert!(exact_size(h.document(), part).distance(DVec3::new(500.0, 40.0, 40.0)) < 1e-6);
     let (lo, hi) = world_box(h.document());
     assert!(lo.distance(DVec3::ZERO) < 1e-6 && hi.distance(DVec3::new(40.0, 40.0, 500.0)) < 1e-6, "{lo} {hi}");
@@ -386,7 +386,7 @@ fn a_tall_box_keeps_the_rectangle_drawn_as_its_profile() {
     let part = drawn(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(50.0, 20.0, 500.0) });
     let p = h.document().part(part).unwrap();
     assert!(p.is_one_body() && !p.is_plain());
-    let BodyProfile { profile, sweep } = p.profile_of(&p.bodies[0]).unwrap();
+    let BodyProfile { profile, sweep } = p.profile_of(&p.children[0]).unwrap();
     let (lo, hi) = kernel::profile::bounds(profile).unwrap();
     assert!((hi - lo).distance(DVec2::new(50.0, 20.0)) < 1e-6, "the rectangle drawn: {lo} {hi}");
     assert!(matches!(sweep, Sweep::Extrusion { height, .. } if (height - 500.0).abs() < 1e-6));

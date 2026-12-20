@@ -45,17 +45,51 @@ impl Part {
     }
 
     /// The negative bodies: the machinings.
-    pub(super) fn machinings(&self) -> Vec<&Body> {
+    pub(super) fn machinings(&self) -> Vec<&BodyOccurrence> {
         self.negatives().collect()
     }
 
-    pub(super) fn machining(&self, id: Id) -> Option<&Body> {
-        self.body(id).filter(|b| b.sign == Sign::Negative)
+    pub(super) fn machining(&self, id: Id) -> Option<&BodyOccurrence> {
+        self.child(id).filter(|b| b.sign == Sign::Negative)
     }
 }
 
 impl Outcome {
     pub(super) fn machinings(&self) -> Vec<Id> {
-        self.bodies.clone()
+        self.body_occurrences.clone()
+    }
+}
+
+/// A file's JSON (`Document::to_json`) written with the names of revisions before 9, where a
+/// part's bodies were its `defs`, its occurrences its `bodies` and an occurrence's body its `def`
+/// (docs/io/file-format.md#revisions): what an older file holds.
+pub(super) fn with_body_definitions(file: &mut serde_json::Value) {
+    use serde_json::Value;
+    fn to_def(occurrences: Option<&mut Value>) {
+        for o in occurrences.and_then(Value::as_array_mut).into_iter().flatten().filter_map(Value::as_object_mut) {
+            if let Some(body) = o.remove("body") {
+                o.insert("def".to_owned(), body);
+            }
+        }
+    }
+    fn part(part: &mut Value) {
+        let part = part.as_object_mut().unwrap();
+        let (mut bodies, mut children) = (part.remove("bodies").unwrap(), part.remove("children").unwrap());
+        for b in bodies.as_array_mut().unwrap() {
+            to_def(b.get_mut("composition").and_then(|g| g.get_mut("children")));
+        }
+        to_def(Some(&mut children));
+        part.insert("defs".to_owned(), bodies);
+        part.insert("bodies".to_owned(), children);
+    }
+    let document = &mut file["document"];
+    for c in document["components"].as_object_mut().unwrap().values_mut() {
+        if let Some(p) = c.get_mut("kind").and_then(|k| k.get_mut("part")) {
+            part(p);
+        }
+    }
+    for g in document.get_mut("generators").and_then(Value::as_array_mut).into_iter().flatten() {
+        part(&mut g["source"]);
+        to_def(g.get_mut("outputs"));
     }
 }

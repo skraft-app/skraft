@@ -21,7 +21,7 @@
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "One part: the board, cut 8 deep around the island left standing (100² − π × 15²) × 8.",
       "call": "model.geometry", "params": { "volume": true },
-      "expect": { "/total": 1, "/parts/0/volume": 1005654.8667764616, "/parts/0/bodies/1/id": 21, "/parts/0/bodies/1/sign": "negative" } },
+      "expect": { "/total": 1, "/parts/0/volume": 1005654.8667764616, "/parts/0/children/1/id": 21, "/parts/0/children/1/sign": "negative" } },
     { "note": "The ribbon on « Composer » first, laid out again by the time the pointer goes over its buttons.",
       "call": "ui.click", "params": { "where": { "handle": "ribbon_tab:compose" } }, "window": true },
     { "note": "Opened, the pocket's composition selected.",

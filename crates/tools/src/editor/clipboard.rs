@@ -77,8 +77,8 @@ impl Editor {
                 let f = doc.bodies_fragment(&path, &self.selection).ok()?;
                 let shapes: Vec<_> = f.guides.iter().map(|g| g.shape).collect();
                 let mut hull = guide_points(&shapes, &DAffine3::IDENTITY);
-                for m in &f.bodies {
-                    let Some(d) = f.defs.iter().find(|d| d.id == m.def) else { continue };
+                for m in &f.children {
+                    let Some(d) = f.bodies.iter().find(|d| d.id == m.body) else { continue };
                     let b = self.scene.bounds_of(&d.solid).or_else(|| d.solid.vertex_bounds());
                     hull.extend(
                         b.map(|(lo, hi)| {

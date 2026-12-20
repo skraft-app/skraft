@@ -36,7 +36,7 @@ impl Document {
             // Brought back to its body's own axes, it is that body again.
             if p.is_plain() {
                 p.shape = None;
-            } else if !p.bodies.is_empty() {
+            } else if !p.children.is_empty() {
                 p.shape = Some(solver.transform(&shape, &into)?);
                 // Its faces stay in the same order: their names hold.
                 p.set_face_names(faces);
@@ -85,7 +85,7 @@ impl Document {
         c.behavior = turned_behavior(&c.behavior, &axes.matrix3);
         match &mut c.kind {
             ComponentKind::Part(p) => {
-                for b in &mut p.bodies {
+                for b in &mut p.children {
                     b.placement = settled(into * b.placement);
                 }
             }

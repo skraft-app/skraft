@@ -53,10 +53,10 @@ fn a_difference_machines_the_part_for_all_its_occurrences() {
     h.apply(Operation::boolean(target, EntityPath::root(other), Boolean::Union, Scope::All)).unwrap();
     let p = h.document().part(part).unwrap();
     assert_eq!((p.positives().count(), p.negatives().count()), (2, 0));
-    let own = p.def_of(&p.bodies[0]).children();
+    let own = p.body_of(&p.children[0]).children();
     assert_eq!(own.iter().map(|c| c.sign).collect::<Vec<_>>(), [Sign::Positive, Sign::Negative]);
     assert!(Arc::ptr_eq(p.solid_of(&own[0]), &blank));
-    assert!(own.iter().chain(&p.bodies[1..]).all(|b| p.profile_of(b).is_some()), "the profiles kept");
+    assert!(own.iter().chain(&p.children[1..]).all(|b| p.profile_of(b).is_some()), "the profiles kept");
     let (_, hi) = p.shape().vertex_bounds().unwrap();
     assert!((hi.x - 610.0).abs() < 1e-9 && (hi.z - 100.0).abs() < 1e-9, "{hi}");
     assert_eq!(p.pieces(), 1);
@@ -109,15 +109,15 @@ fn occurrences_of_one_tool_part_share_one_definition_in_the_target() {
     // A drill of another part, drawn alike: a definition of its own.
     tools.push(add(&mut h, Primitive::Cylinder { origin: DVec3::new(180.0, 50.0, -5.0), radius: 4.0, height: 30.0 }));
     let one = volume(h.document(), drill_part);
-    let inner = h.document().part(drill_part).unwrap().bodies[0].placement;
+    let inner = h.document().part(drill_part).unwrap().children[0].placement;
     let wanted: Vec<f64> = tools[..4].iter().map(|t| (occ(h.document(), &EntityPath::root(*t)).transform * inner).translation.x).collect();
     h.apply(booleans(&[board], &tools, Boolean::Difference, Scope::All, (false, false, false))).unwrap();
     let doc = h.document();
     let part = occ(doc, &EntityPath::root(board)).component;
     let p = doc.part(part).unwrap();
-    let negatives: Vec<&Body> = p.bodies.iter().filter(|b| b.sign == Sign::Negative).collect();
+    let negatives: Vec<&BodyOccurrence> = p.children.iter().filter(|b| b.sign == Sign::Negative).collect();
     assert_eq!(negatives.len(), 5);
-    let defs: Vec<Id> = negatives.iter().map(|b| b.def).collect();
+    let defs: Vec<Id> = negatives.iter().map(|b| b.body).collect();
     assert!(defs[1..4].iter().all(|d| *d == defs[0]), "the four copies share: {defs:?}");
     assert_ne!(defs[4], defs[0], "another part does not");
     let xs: Vec<f64> = negatives[..4].iter().map(|b| b.placement.translation.x).collect();
@@ -138,10 +138,10 @@ fn occurrences_of_one_tool_part_share_one_definition_in_the_target() {
     h.apply(booleans(&[board], &[pin, other], Boolean::Intersection, Scope::All, (false, false, false))).unwrap();
     let doc = h.document();
     let p = doc.part(occ(doc, &EntityPath::root(board)).component).unwrap();
-    let group = p.bodies.iter().find(|b| b.sign == Sign::Intersect).unwrap();
-    let children = p.def_of(group).children();
+    let group = p.children.iter().find(|b| b.sign == Sign::Intersect).unwrap();
+    let children = p.body_of(group).children();
     assert_eq!(children.len(), 2);
-    assert_eq!(children[0].def, children[1].def);
+    assert_eq!(children[0].body, children[1].body);
 }
 
 #[test]

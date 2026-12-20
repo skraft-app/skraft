@@ -62,7 +62,7 @@ impl Editor {
     /// cannot be selected (bodies of an open part whose machinings are not shown).
     pub(super) fn offer_card(&mut self, outcome: &Outcome, made_in: Option<&[Id]>) {
         self.card = None;
-        let made = if self.open_part.is_some() { &outcome.bodies } else { &outcome.created };
+        let made = if self.open_part.is_some() { &outcome.body_occurrences } else { &outcome.created };
         if made.is_empty() || (self.open_part.is_some() && !self.showing_machinings()) {
             return;
         }
@@ -85,7 +85,7 @@ impl Editor {
         let (lo, hi, to_world) = match self.open_part_path() {
             Some(path) => {
                 let (_, part, t) = doc.resolve_container(&path).ok()?;
-                let bodies: Vec<_> = made.iter().filter_map(|id| part.body(*id)).collect();
+                let bodies: Vec<_> = made.iter().filter_map(|id| part.child(*id)).collect();
                 let (lo, hi) = handle::bodies_bounds(&cx, &part, &bodies, DAffine3::IDENTITY)?;
                 (lo, hi, t)
             }

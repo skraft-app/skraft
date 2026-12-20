@@ -537,9 +537,9 @@ pub enum PointShape {
 pub struct StretchPreview {
     pub context: Vec<Id>,
     pub occurrences: Vec<Id>,
-    /// Bodies of the part the one occurrence places, stretched alone (`frame` then in the
-    /// part's axes, docs/model/bodies.md).
-    pub bodies: Option<Vec<Id>>,
+    /// Body occurrences of the part the one occurrence places, its children, stretched alone
+    /// (`frame` then in the part's axes, docs/model/bodies.md).
+    pub children: Option<Vec<Id>>,
     pub frame: DAffine3,
     pub all: bool,
     pub axis: DVec3,
@@ -1021,8 +1021,8 @@ impl Cx<'_> {
             return None;
         }
         let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
-        let b = part.body(id)?;
-        let d = part.def_of(b);
+        let b = part.child(id)?;
+        let d = part.body_of(b);
         (d.source == skraft_model::BodySource::Linked).then(|| d.name.clone())
     }
 
@@ -1039,7 +1039,7 @@ impl Cx<'_> {
     pub fn profiled_body_at(&self, px: DVec2) -> Option<Id> {
         let id = self.pick_body(px)?;
         let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
-        part.body(id).filter(|b| part.profile_of(b).is_some()).map(|b| b.id)
+        part.child(id).filter(|b| part.profile_of(b).is_some()).map(|b| b.id)
     }
 
     /// The composition of the open part (or composition) under `px`, while they are shown: what a
@@ -1047,7 +1047,7 @@ impl Cx<'_> {
     pub fn composition_body_at(&self, px: DVec2) -> Option<Id> {
         let id = self.pick_body(px)?;
         let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
-        part.body(id).filter(|b| part.def_of(b).is_composition()).map(|b| b.id)
+        part.child(id).filter(|b| part.body_of(b).is_composition()).map(|b| b.id)
     }
 
     /// The generated body of the open part (or composition) under `px`, while they are shown:
@@ -1055,14 +1055,14 @@ impl Cx<'_> {
     pub fn generated_body_at(&self, px: DVec2) -> Option<Id> {
         let id = self.pick_body(px)?;
         let (_, part, _) = self.doc.resolve_container(&self.open_part_path()?).ok()?;
-        part.body(id).filter(|b| part.def_of(b).source == skraft_model::BodySource::Generated).map(|b| b.id)
+        part.child(id).filter(|b| part.body_of(b).source == skraft_model::BodySource::Generated).map(|b| b.id)
     }
 
     /// Is the body `id` of the open part (or composition) a node (a round, a chamfer, a taper)?
     pub fn is_node(&self, id: Id) -> bool {
         let Some(path) = self.open_part_path() else { return false };
         let Ok((_, part, _)) = self.doc.resolve_container(&path) else { return false };
-        part.body(id).is_some_and(|b| part.def_of(b).op().is_some())
+        part.child(id).is_some_and(|b| part.body_of(b).op().is_some())
     }
 
     /// The occurrences from the root to the component guides are drawn in now: the open
@@ -1158,7 +1158,7 @@ impl Cx<'_> {
     /// and guides; else the context's occurrences and guides.
     pub fn erase(&self, entities: Vec<Id>) -> Operation {
         match self.open_part_path() {
-            Some(target) => Operation::DeleteBodies { target, bodies: entities, scope: self.part_scope },
+            Some(target) => Operation::DeleteBodies { target, occurrences: entities, scope: self.part_scope },
             None => Operation::Delete { context: self.context_def, entities },
         }
     }
@@ -1988,13 +1988,13 @@ pub struct DeepGroup {
 fn on_bodies(op: Operation, target: EntityPath) -> Option<Operation> {
     let scope = Scope::All;
     Some(match op {
-        Operation::Transform { entities, transform, .. } => Operation::TransformBodies { target, bodies: entities, transform, scope },
-        Operation::Duplicate { entities, transform, .. } => Operation::DuplicateBodies { target, bodies: entities, transform, scope },
-        Operation::Array { entities, step, count, .. } => Operation::ArrayBodies { target, bodies: entities, step, count, scope },
+        Operation::Transform { entities, transform, .. } => Operation::TransformBodies { target, occurrences: entities, transform, scope },
+        Operation::Duplicate { entities, transform, .. } => Operation::DuplicateBodies { target, occurrences: entities, transform, scope },
+        Operation::Array { entities, step, count, .. } => Operation::ArrayBodies { target, occurrences: entities, step, count, scope },
         Operation::Copies { entities, moved, placements, .. } => {
-            Operation::CopyBodies { target, bodies: entities, moved, placements, scope }
+            Operation::CopyBodies { target, occurrences: entities, moved, placements, scope }
         }
-        Operation::Delete { entities, .. } => Operation::DeleteBodies { target, bodies: entities, scope },
+        Operation::Delete { entities, .. } => Operation::DeleteBodies { target, occurrences: entities, scope },
         _ => return None,
     })
 }
@@ -2049,7 +2049,7 @@ impl Moved {
         match self {
             Moved::Occurrences { context, .. } => Operation::Transform { context: *context, entities, transform },
             Moved::Machinings { target, scope, .. } => {
-                Operation::TransformBodies { target: target.clone(), bodies: entities, transform, scope: *scope }
+                Operation::TransformBodies { target: target.clone(), occurrences: entities, transform, scope: *scope }
             }
             Moved::Deep { .. } => unreachable!(),
         }
@@ -2085,7 +2085,7 @@ impl Moved {
         match self {
             Moved::Occurrences { context, .. } => Operation::Duplicate { context: *context, entities, transform },
             Moved::Machinings { target, scope, .. } => {
-                Operation::DuplicateBodies { target: target.clone(), bodies: entities, transform, scope: *scope }
+                Operation::DuplicateBodies { target: target.clone(), occurrences: entities, transform, scope: *scope }
             }
             Moved::Deep { groups, unique } => Self::at_each(groups, *unique, |f, entities| Operation::Duplicate {
                 context: Id(0),
@@ -2103,7 +2103,7 @@ impl Moved {
         match self {
             Moved::Occurrences { context, .. } => Operation::Copies { context: *context, entities, moved, placements },
             Moved::Machinings { target, scope, .. } => {
-                Operation::CopyBodies { target: target.clone(), bodies: entities, moved, placements, scope: *scope }
+                Operation::CopyBodies { target: target.clone(), occurrences: entities, moved, placements, scope: *scope }
             }
             Moved::Deep { groups, unique } => Self::at_each(groups, *unique, |f, entities| Operation::Copies {
                 context: Id(0),
@@ -2119,7 +2119,7 @@ impl Moved {
         match self {
             Moved::Occurrences { context, .. } => Operation::Array { context: *context, entities, step, count },
             Moved::Machinings { target, scope, .. } => {
-                Operation::ArrayBodies { target: target.clone(), bodies: entities, step, count, scope: *scope }
+                Operation::ArrayBodies { target: target.clone(), occurrences: entities, step, count, scope: *scope }
             }
             Moved::Deep { groups, unique } => Self::at_each(groups, *unique, |f, entities| Operation::Array {
                 context: Id(0),

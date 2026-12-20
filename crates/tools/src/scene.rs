@@ -225,7 +225,7 @@ impl Cached {
 /// document's counter).
 const RECIPE_KEY: u64 = 1 << 63;
 const TOOL_KEY: u64 = 1 << 62;
-/// The key of the mesh of a body definition of the part open (its recipe's,
+/// The key of the mesh of a body of the part open (its recipe's,
 /// [`DisplayScene::sync`]).
 pub fn recipe_key(def: Id) -> Id {
     Id(RECIPE_KEY | TOOL_KEY | def.0)
@@ -242,9 +242,9 @@ fn around_bodies(doc: &Document, path: &EntityPath) -> Vec<AroundBody> {
     for (level, &next) in path.composition.iter().enumerate() {
         let at = path.part_path().in_composition(path.composition[..level].to_vec());
         let (Ok((_, p, _)), Ok(within)) = (doc.resolve_container(&at), doc.container_in_part(&at)) else { return Vec::new() };
-        out.extend(p.bodies.iter().filter(|b| b.id != next).map(|b| AroundBody {
+        out.extend(p.children.iter().filter(|b| b.id != next).map(|b| AroundBody {
             body: b.id,
-            key: recipe_key(b.def),
+            key: recipe_key(b.body),
             placement: within * b.placement,
             sign: b.sign,
         }));
@@ -569,17 +569,17 @@ impl DisplayScene {
             let within = doc.container_in_part(path).unwrap_or(DAffine3::IDENTITY);
             let around = around_bodies(doc, path);
             // One mesh per definition (its copies share it), keyed by it.
-            for d in &p.defs {
+            for d in &p.bodies {
                 self.define(&d.solid, Id(RECIPE_KEY | TOOL_KEY | d.id.0), &BTreeMap::new(), &mut seen);
             }
             // Its result: most often a solid meshed already (the part's, the composition's
             // definition's).
-            if !p.bodies.is_empty() {
+            if !p.children.is_empty() {
                 self.define(p.shape(), RESULT_KEY, &BTreeMap::new(), &mut seen);
             }
-            let (mut blanks, mut tools) = (Vec::new(), Vec::with_capacity(p.bodies.len()));
-            for b in &p.bodies {
-                let key = Id(RECIPE_KEY | TOOL_KEY | b.def.0);
+            let (mut blanks, mut tools) = (Vec::new(), Vec::with_capacity(p.children.len()));
+            for b in &p.children {
+                let key = Id(RECIPE_KEY | TOOL_KEY | b.body.0);
                 let t = RecipeTool {
                     body: b.id,
                     key,
@@ -587,7 +587,7 @@ impl DisplayScene {
                     failed: p.is_failed(b.id),
                     intersect: b.sign == Sign::Intersect,
                     // It follows another part: a linked body, a generated one.
-                    linked: p.def_of(b).source.follows(),
+                    linked: p.body_of(b).source.follows(),
                 };
                 if b.sign == Sign::Positive { blanks.push(t) } else { tools.push(t) }
             }

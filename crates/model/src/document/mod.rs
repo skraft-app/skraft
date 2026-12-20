@@ -208,7 +208,7 @@ impl Document {
         id
     }
 
-    /// A part of the single positive body `solid`, unplaced, its definition and body named
+    /// A part of the single positive body `solid`, unplaced, its body and occurrence named
     /// with fresh ids.
     pub(crate) fn plain_part(&mut self, solid: Arc<Solid>) -> Part {
         let def = self.fresh_id();

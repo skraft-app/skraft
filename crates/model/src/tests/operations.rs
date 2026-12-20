@@ -137,11 +137,11 @@ fn samples() -> Vec<Sample> {
         },
         |h| {
             let (target, _, _, drill) = drilled(h);
-            Operation::DeleteBodies { target, bodies: vec![drill], scope: Scope::All }
+            Operation::DeleteBodies { target, occurrences: vec![drill], scope: Scope::All }
         },
         |h| {
             let (from, _, _, drill) = drilled(h);
-            Operation::MoveBodies { from, bodies: vec![drill], to: BodiesTo::NewPart(vec![]), copy: false, scope: Scope::All }
+            Operation::MoveBodies { from, occurrences: vec![drill], to: BodiesTo::NewPart(vec![]), copy: false, scope: Scope::All }
         },
         |h| {
             let (a, b) = board_and_pin(h);
@@ -158,30 +158,30 @@ fn samples() -> Vec<Sample> {
             let copy = h
                 .apply(Operation::DuplicateBodies {
                     target: target.clone(),
-                    bodies: vec![drill],
+                    occurrences: vec![drill],
                     transform: moved(40.0, 0.0, 0.0),
                     scope: Scope::All,
                 })
                 .unwrap()
-                .bodies[0];
-            Operation::MakeBodiesUnique { target, bodies: vec![copy], scope: Scope::All }
+                .body_occurrences[0];
+            Operation::MakeBodiesUnique { target, occurrences: vec![copy], scope: Scope::All }
         },
         |h| {
             let (target, _, blank, drill) = drilled(h);
-            Operation::GroupBodies { target, bodies: vec![blank, drill], scope: Scope::All }
+            Operation::GroupBodies { target, occurrences: vec![blank, drill], scope: Scope::All }
         },
         |h| {
             let (target, group) = grouped(h);
-            Operation::UngroupBodies { target, bodies: vec![group], scope: Scope::All }
+            Operation::UngroupBodies { target, occurrences: vec![group], scope: Scope::All }
         },
         |h| {
             let (target, _, blank, drill) = drilled(h);
-            let node = h.apply(round(target.clone(), vec![blank, drill], 3.0)).unwrap().bodies[0];
-            Operation::DissolveNode { target, body: node, scope: Scope::All }
+            let node = h.apply(round(target.clone(), vec![blank, drill], 3.0)).unwrap().body_occurrences[0];
+            Operation::DissolveNode { target, occurrence: node, scope: Scope::All }
         },
         |h| {
             let (target, group) = grouped(h);
-            Operation::FlattenBodies { target, bodies: vec![group], scope: Scope::All }
+            Operation::FlattenBodies { target, occurrences: vec![group], scope: Scope::All }
         },
         |h| {
             let (target, ..) = drilled(h);
@@ -189,33 +189,33 @@ fn samples() -> Vec<Sample> {
         },
         |h| {
             let (target, _, _, drill) = drilled(h);
-            Operation::SetSign { target, bodies: vec![drill], sign: Sign::Positive, scope: Scope::All }
+            Operation::SetSign { target, occurrences: vec![drill], sign: Sign::Positive, scope: Scope::All }
         },
         |h| {
             let (target, _, _, drill) = drilled(h);
-            Operation::TransformBodies { target, bodies: vec![drill], transform: moved(40.0, 0.0, 0.0), scope: Scope::All }
+            Operation::TransformBodies { target, occurrences: vec![drill], transform: moved(40.0, 0.0, 0.0), scope: Scope::All }
         },
         |h| {
             let (target, _, _, drill) = drilled(h);
-            Operation::DuplicateBodies { target, bodies: vec![drill], transform: moved(40.0, 0.0, 0.0), scope: Scope::All }
+            Operation::DuplicateBodies { target, occurrences: vec![drill], transform: moved(40.0, 0.0, 0.0), scope: Scope::All }
         },
         |h| {
             let (target, _, _, drill) = drilled(h);
-            Operation::ArrayBodies { target, bodies: vec![drill], step: moved(40.0, 0.0, 0.0), count: 3, scope: Scope::All }
+            Operation::ArrayBodies { target, occurrences: vec![drill], step: moved(40.0, 0.0, 0.0), count: 3, scope: Scope::All }
         },
         |h| {
             let (target, _, _, drill) = drilled(h);
             let placements = vec![moved(40.0, 0.0, 0.0), moved(80.0, 0.0, 0.0)];
-            Operation::CopyBodies { target, bodies: vec![drill], moved: DAffine3::IDENTITY, placements, scope: Scope::All }
+            Operation::CopyBodies { target, occurrences: vec![drill], moved: DAffine3::IDENTITY, placements, scope: Scope::All }
         },
         |h| {
             let (_, part, _, drill) = drilled(h);
-            let def = h.document().part(part).unwrap().body(drill).unwrap().def;
-            Operation::RenameBodyDef { part, def, name: "Trou de tourillon".into() }
+            let def = h.document().part(part).unwrap().child(drill).unwrap().body;
+            Operation::RenameBody { part, body: def, name: "Trou de tourillon".into() }
         },
         |h| {
             let (_, part, _, drill) = drilled(h);
-            Operation::RenameBody { part, body: drill, name: "Haut".into() }
+            Operation::RenameBodyOccurrence { part, occurrence: drill, name: "Haut".into() }
         },
         // Rounds and chamfers (docs/tools/rounds.md).
         |h| {
@@ -224,8 +224,15 @@ fn samples() -> Vec<Sample> {
         },
         |h| {
             let (target, _, blank, drill) = drilled(h);
-            let node = h.apply(round(target.clone(), vec![blank, drill], 3.0)).unwrap().bodies[0];
-            Operation::SetBlend { target, body: node, blend: kernel::names::Blend::Round, size: 5.0, picks: vec![], scope: Scope::All }
+            let node = h.apply(round(target.clone(), vec![blank, drill], 3.0)).unwrap().body_occurrences[0];
+            Operation::SetBlend {
+                target,
+                occurrence: node,
+                blend: kernel::names::Blend::Round,
+                size: 5.0,
+                picks: vec![],
+                scope: Scope::All,
+            }
         },
         // Tapers (docs/tools/taper.md).
         |h| {
@@ -234,8 +241,8 @@ fn samples() -> Vec<Sample> {
         },
         |h| {
             let (target, _, blank, drill) = drilled(h);
-            let node = h.apply(taper(target.clone(), vec![blank, drill], 3.0)).unwrap().bodies[0];
-            Operation::SetTaper { target, body: node, angle: 5.0, pull: None, picks: vec![], scope: Scope::All }
+            let node = h.apply(taper(target.clone(), vec![blank, drill], 3.0)).unwrap().body_occurrences[0];
+            Operation::SetTaper { target, occurrence: node, angle: 5.0, pull: None, picks: vec![], scope: Scope::All }
         },
         // A component's behaviour and source, the document's settings.
         |h| {
@@ -359,7 +366,7 @@ fn samples() -> Vec<Sample> {
         |h| {
             let (rail, leg) = super::links::rail_and_leg(h);
             let body = super::links::link(h, rail, leg);
-            Operation::SetClearance { part: part_of(h, leg), body, around: 0.2, deep: 1.0 }
+            Operation::SetClearance { part: part_of(h, leg), occurrence: body, around: 0.2, deep: 1.0 }
         },
         |h| {
             let mut table = super::links::turned_table();
@@ -386,14 +393,14 @@ fn samples() -> Vec<Sample> {
         |h| {
             let (rail, leg) = super::links::rail_and_leg(h);
             let body = super::links::link(h, rail, leg);
-            Operation::Unlink { part: part_of(h, leg), bodies: vec![body] }
+            Operation::Unlink { part: part_of(h, leg), occurrences: vec![body] }
         },
         |h| {
             let root = h.document().root();
             let (rail, leg) = super::links::rail_and_leg(h);
             let body = super::links::link(h, rail, leg);
             h.apply(Operation::Delete { context: root, entities: vec![rail] }).unwrap();
-            Operation::RemoveLinked { bodies: vec![(part_of(h, leg), body)] }
+            Operation::RemoveLinked { occurrences: vec![(part_of(h, leg), body)] }
         },
         // Generators (docs/decisions/0078-generators-parts-made-from-a-source.md): a board sliced
         // in halves, or one of its halves detached.
@@ -458,7 +465,7 @@ fn samples() -> Vec<Sample> {
             let (target, _, blank, _) = drilled(h);
             Operation::StretchBodies {
                 target,
-                bodies: vec![blank],
+                occurrences: vec![blank],
                 frame: DAffine3::IDENTITY,
                 axis: DVec3::X,
                 cuts: vec![100.0],
@@ -469,9 +476,9 @@ fn samples() -> Vec<Sample> {
         |h| {
             let (target, part, _, drill) = drilled(h);
             let p = h.document().part(part).unwrap();
-            let mut profile = p.profile_of(p.body(drill).unwrap()).cloned().unwrap();
+            let mut profile = p.profile_of(p.child(drill).unwrap()).cloned().unwrap();
             profile.profile = kernel::profile::with_radius(&profile.profile, 6.0).unwrap();
-            Operation::SetProfile { target, body: drill, profile, scope: Scope::All }
+            Operation::SetProfile { target, occurrence: drill, profile, scope: Scope::All }
         },
         // Guides (docs/tools/tape-measure.md).
         |h| Operation::AddGuide { component: h.document().root(), shape: GuideShape::Line { origin: DVec3::ZERO, dir: DVec3::X } },
@@ -627,13 +634,13 @@ fn template(h: &mut History) -> Arc<Document> {
 /// A round of `size` on the front top edge of [`drilled`]'s board.
 fn round(target: EntityPath, bodies: Vec<Id>, size: f64) -> Operation {
     let blend = kernel::names::Blend::Round;
-    Operation::Blend { target, bodies, blend, size, picks: vec![DVec3::new(100.0, 0.0, 18.0)], scope: Scope::All }
+    Operation::Blend { target, occurrences: bodies, blend, size, picks: vec![DVec3::new(100.0, 0.0, 18.0)], scope: Scope::All }
 }
 
 /// A taper of `angle` degrees of [`drilled`]'s board's front, its top fixed.
 fn taper(target: EntityPath, bodies: Vec<Id>, angle: f64) -> Operation {
     let picks = vec![DVec3::new(100.0, 25.0, 18.0), DVec3::new(100.0, 0.0, 9.0)];
-    Operation::Taper { target, bodies, angle, pull: DVec3::NEG_Z, picks, scope: Scope::All }
+    Operation::Taper { target, occurrences: bodies, angle, pull: DVec3::NEG_Z, picks, scope: Scope::All }
 }
 
 /// A new item of the catalog.
@@ -664,8 +671,8 @@ fn drilled(h: &mut History) -> (EntityPath, Id, Id, Id) {
 /// [`drilled`]'s blank and drill grouped: the part's path and the composition.
 fn grouped(h: &mut History) -> (EntityPath, Id) {
     let (target, _, blank, drill) = drilled(h);
-    let group = Operation::GroupBodies { target: target.clone(), bodies: vec![blank, drill], scope: Scope::All };
-    (target, h.apply(group).unwrap().bodies[0])
+    let group = Operation::GroupBodies { target: target.clone(), occurrences: vec![blank, drill], scope: Scope::All };
+    (target, h.apply(group).unwrap().body_occurrences[0])
 }
 
 /// An operation's variant, as its JSON names it.

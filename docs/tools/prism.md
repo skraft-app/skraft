@@ -163,7 +163,7 @@ height.
 
 ## The profile in the part
 
-- **The recipe keeps it**: `BodyDef::profile: Option<BodyProfile { profile, sweep }>`, in the
+- **The recipe keeps it**: `Body::profile: Option<BodyProfile { profile, sweep }>`, in the
   body's axes; for a prism `Sweep::Extrusion { z0, height, drawn }` — the outline in the body's
   XY plane, extruded from `z0` by `height` along its Z, lying on the plane it was drawn on,
   `drawn` above `z0` (`BodyProfile::plane`; saved only when not 0, the bottom cap) —
@@ -198,8 +198,8 @@ height.
   stretch, and stops its pull short of the others.
 - **The other bodies stay where they are** in the part's axes, and so does the origin when the
   outline grows or shrinks.
-- **`Operation::SetProfile { target, body, profile, scope }`**: the body's definition gets the
-  new profile and its solid built again from it (every copy of the body shows it), then the
+- **`Operation::SetProfile { target, occurrence, profile, scope }`**: the occurrence's body gets the
+  new profile and its solid built again from it (every occurrence of the body shows it), then the
   part ([Data model](../model/data-model.md)); the scope of the open part ([Opening a part](../model/opening-a-part.md)),
   "only this one" making it a separate part. Refused (`Refusal::BadProfile`) for a body without
   a profile, an outline that is not simple, or no height.

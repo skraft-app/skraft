@@ -16,7 +16,7 @@ fn board(h: &mut History) -> (EntityPath, Id, Id) {
         h.apply(Operation::AddPrimitive { context: root, primitive: b, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0];
     let target = EntityPath::root(occ);
     let (part, p, _) = h.document().resolve_part(&target).unwrap();
-    let board = p.bodies[0].id;
+    let board = p.children[0].id;
     (target, part, board)
 }
 
@@ -29,7 +29,7 @@ fn add(h: &mut History, target: &EntityPath, lo: DVec3, size: DVec3, sign: Sign)
         sign,
         scope: Scope::All,
     };
-    h.apply(op).unwrap().bodies[0]
+    h.apply(op).unwrap().body_occurrences[0]
 }
 
 #[test]
@@ -63,9 +63,9 @@ fn an_intersection_keeps_what_lies_inside_it_and_each_limits() {
     assert!((volume(h.document(), part) - 50.0 * 50.0 * 18.0).abs() < 1e-2, "{}", volume(h.document(), part));
     // Its sign written and read back.
     let back = Document::from_json(&h.document().to_json().unwrap()).unwrap();
-    assert_eq!(back.part(part).unwrap().body(left).unwrap().sign, Sign::Intersect);
+    assert_eq!(back.part(part).unwrap().child(left).unwrap().sign, Sign::Intersect);
     // The navigator's cycle: an intersection made a blank again, the board and it joined.
-    h.apply(Operation::SetSign { target: target.clone(), bodies: vec![left], sign: Sign::Positive, scope: Scope::All }).unwrap();
+    h.apply(Operation::SetSign { target: target.clone(), occurrences: vec![left], sign: Sign::Positive, scope: Scope::All }).unwrap();
     assert!(volume(h.document(), part) > 50.0 * 50.0 * 18.0);
 }
 
@@ -77,17 +77,18 @@ fn intersections_do_not_group_or_ungroup_together_but_one_does() {
     let b = add(&mut h, &target, DVec3::new(50.0, -10.0, -10.0), DVec3::new(200.0, 70.0, 40.0), Sign::Intersect);
     let v = volume(h.document(), part);
     // Two intersections grouped: their union would limit, not each.
-    let both = Operation::GroupBodies { target: target.clone(), bodies: vec![a, b], scope: Scope::All };
+    let both = Operation::GroupBodies { target: target.clone(), occurrences: vec![a, b], scope: Scope::All };
     assert!(matches!(h.apply(both), Err(Error::Invalid(Refusal::IntersectsRegrouped))));
     // One grouped: an intersection composition of a positive child, the same shape; ungrouped back.
-    let g = h.apply(Operation::GroupBodies { target: target.clone(), bodies: vec![a], scope: Scope::All }).unwrap().bodies[0];
+    let g =
+        h.apply(Operation::GroupBodies { target: target.clone(), occurrences: vec![a], scope: Scope::All }).unwrap().body_occurrences[0];
     let p = h.document().part(part).unwrap();
-    assert_eq!(p.body(g).unwrap().sign, Sign::Intersect);
-    assert_eq!(p.def_of(p.body(g).unwrap()).children()[0].sign, Sign::Positive);
+    assert_eq!(p.child(g).unwrap().sign, Sign::Intersect);
+    assert_eq!(p.body_of(p.child(g).unwrap()).children()[0].sign, Sign::Positive);
     assert!((volume(h.document(), part) - v).abs() < 1e-2);
-    h.apply(Operation::UngroupBodies { target: target.clone(), bodies: vec![g], scope: Scope::All }).unwrap();
+    h.apply(Operation::UngroupBodies { target: target.clone(), occurrences: vec![g], scope: Scope::All }).unwrap();
     let p = h.document().part(part).unwrap();
-    assert!(p.bodies.iter().any(|x| x.id == a && x.sign == Sign::Intersect), "an intersection again");
+    assert!(p.children.iter().any(|x| x.id == a && x.sign == Sign::Intersect), "an intersection again");
     assert!((volume(h.document(), part) - v).abs() < 1e-2);
 }
 
@@ -101,7 +102,7 @@ fn an_intersection_in_a_composition_limits_that_composition_only() {
     let other = add(&mut h, &target, DVec3::new(0.0, 100.0, 0.0), DVec3::new(200.0, 50.0, 18.0), Sign::Positive);
     // At the root, it limits both: the second board, outside it, gone.
     assert!((volume(h.document(), part) - 100.0 * 50.0 * 18.0).abs() < 1e-2, "{}", volume(h.document(), part));
-    h.apply(Operation::GroupBodies { target: target.clone(), bodies: vec![board, intersect], scope: Scope::All }).unwrap();
+    h.apply(Operation::GroupBodies { target: target.clone(), occurrences: vec![board, intersect], scope: Scope::All }).unwrap();
     let _ = other;
     assert!((volume(h.document(), part) - (100.0 + 200.0) * 50.0 * 18.0).abs() < 1e-2, "{}", volume(h.document(), part));
 }
@@ -121,7 +122,7 @@ fn the_intersect_tool_keeps_its_tools_as_an_intersection_of_the_target() {
     let tool = part_box(&mut h, DVec3::new(-10.0, -10.0, -10.0), DVec3::new(110.0, 70.0, 40.0));
     h.apply(Operation::boolean(target.clone(), EntityPath::root(tool), Boolean::Intersection, Scope::All)).unwrap();
     let p = h.document().part(part).unwrap();
-    assert!(p.body(blank).is_some(), "the board kept, editable");
+    assert!(p.child(blank).is_some(), "the board kept, editable");
     assert_eq!(p.intersects().count(), 1);
     assert!((volume(h.document(), part) - 100.0 * 50.0 * 18.0).abs() < 1e-2, "{}", volume(h.document(), part));
     // Two tools, at both ends: their union limits (an intersection composition), not each.
@@ -141,6 +142,6 @@ fn the_intersect_tool_keeps_its_tools_as_an_intersection_of_the_target() {
     h.apply(op).unwrap();
     let p = h.document().part(part).unwrap();
     let limit = p.intersects().next().expect("an intersection");
-    assert_eq!(p.def_of(limit).children().len(), 2);
+    assert_eq!(p.body_of(limit).children().len(), 2);
     assert!((volume(h.document(), part) - 2.0 * 50.0 * 50.0 * 18.0).abs() < 1e-2, "{}", volume(h.document(), part));
 }

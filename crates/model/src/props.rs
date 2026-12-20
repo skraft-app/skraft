@@ -162,8 +162,8 @@ pub enum EntityKind {
     Part,
     Module,
     Occurrence,
-    BodyDef,
     Body,
+    BodyOccurrence,
     Material,
     Guide,
 }
@@ -225,15 +225,15 @@ pub enum PropTarget {
         context: Id,
         occurrence: Id,
     },
-    /// A body definition of the part `part`: every body of it.
-    BodyDef {
-        part: Id,
-        def: Id,
-    },
-    /// A body of the part `part` (its own, or a composition's).
+    /// A body of the part `part`: every occurrence of it.
     Body {
         part: Id,
         body: Id,
+    },
+    /// A body of the part `part` (its own, or a composition's).
+    BodyOccurrence {
+        part: Id,
+        occurrence: Id,
     },
     Material(Id),
     /// A guide of `component`.
@@ -245,7 +245,7 @@ pub enum PropTarget {
 
 impl Component {
     /// Every properties it holds — its own, its guides', its occurrences' (a module), its
-    /// body definitions' and bodies' (a part) —, with the kind of their entity; `root`: the
+    /// bodies' and body occurrences' (a part) —, with the kind of their entity; `root`: the
     /// model's root, its own properties the model's.
     fn each_props(&self, root: bool) -> Vec<(EntityKind, &Props)> {
         let own = match (&self.kind, root) {
@@ -258,9 +258,9 @@ impl Component {
         match &self.kind {
             ComponentKind::Module(a) => out.extend(a.occurrences().iter().map(|o| (EntityKind::Occurrence, &o.props))),
             ComponentKind::Part(p) => {
-                out.extend(p.defs.iter().map(|d| (EntityKind::BodyDef, &d.props)));
-                let children = p.defs.iter().flat_map(|d| d.children());
-                out.extend(p.bodies.iter().chain(children).map(|b| (EntityKind::Body, &b.props)));
+                out.extend(p.bodies.iter().map(|d| (EntityKind::Body, &d.props)));
+                let children = p.bodies.iter().flat_map(|d| d.children());
+                out.extend(p.children.iter().chain(children).map(|b| (EntityKind::BodyOccurrence, &b.props)));
             }
         }
         out
@@ -274,13 +274,13 @@ impl Component {
         match &mut self.kind {
             ComponentKind::Module(a) => a.occurrences_mut().iter_mut().for_each(|o| r(&mut o.props)),
             ComponentKind::Part(p) => {
-                for d in &mut p.defs {
+                for d in &mut p.bodies {
                     r(&mut d.props);
                     if let Some(g) = &mut d.composition {
                         g.children.iter_mut().for_each(|b| r(&mut b.props));
                     }
                 }
-                p.bodies.iter_mut().for_each(|b| r(&mut b.props));
+                p.children.iter_mut().for_each(|b| r(&mut b.props));
             }
         }
     }
@@ -302,8 +302,8 @@ impl Document {
                 ComponentKind::Module(_) => EntityKind::Module,
             },
             PropTarget::Occurrence { .. } => EntityKind::Occurrence,
-            PropTarget::BodyDef { .. } => EntityKind::BodyDef,
             PropTarget::Body { .. } => EntityKind::Body,
+            PropTarget::BodyOccurrence { .. } => EntityKind::BodyOccurrence,
             PropTarget::Material(_) => EntityKind::Material,
             PropTarget::Guide { .. } => EntityKind::Guide,
         })
@@ -317,8 +317,10 @@ impl Document {
             PropTarget::Occurrence { context, occurrence } => {
                 &self.module(*context)?.occurrences().iter().find(|o| o.id == *occurrence).ok_or(missing(*occurrence))?.props
             }
-            PropTarget::BodyDef { part, def } => &self.part(*part)?.def(*def).ok_or(missing(*def))?.props,
-            PropTarget::Body { part, body } => &self.part(*part)?.any_body(*body).ok_or(missing(*body))?.props,
+            PropTarget::Body { part, body: def } => &self.part(*part)?.body(*def).ok_or(missing(*def))?.props,
+            PropTarget::BodyOccurrence { part, occurrence } => {
+                &self.part(*part)?.descendant(*occurrence).ok_or(missing(*occurrence))?.props
+            }
             PropTarget::Material(id) => &self.materials.get(id).ok_or(missing(*id))?.props,
             PropTarget::Guide { component, guide } => {
                 &self.component(*component)?.guides.iter().find(|g| g.id == *guide).ok_or(missing(*guide))?.props
@@ -333,10 +335,12 @@ impl Document {
             PropTarget::Occurrence { context, occurrence } => {
                 &mut self.module_mut(*context)?.occurrence_mut(*occurrence).ok_or(missing(*occurrence))?.props
             }
-            PropTarget::BodyDef { part, def } => {
-                &mut self.part_mut(*part)?.defs.iter_mut().find(|d| d.id == *def).ok_or(missing(*def))?.props
+            PropTarget::Body { part, body } => {
+                &mut self.part_mut(*part)?.bodies.iter_mut().find(|d| d.id == *body).ok_or(missing(*body))?.props
             }
-            PropTarget::Body { part, body } => &mut self.part_mut(*part)?.any_body_mut(*body).ok_or(missing(*body))?.props,
+            PropTarget::BodyOccurrence { part, occurrence } => {
+                &mut self.part_mut(*part)?.descendant_mut(*occurrence).ok_or(missing(*occurrence))?.props
+            }
             PropTarget::Material(id) => &mut self.materials.get_mut(id).ok_or(missing(*id))?.props,
             PropTarget::Guide { component, guide } => {
                 &mut self.component_mut(*component)?.guides.iter_mut().find(|g| g.id == *guide).ok_or(missing(*guide))?.props

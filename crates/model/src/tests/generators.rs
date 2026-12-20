@@ -74,10 +74,10 @@ fn into_source(h: &History, occurrence: Id) -> EntityPath {
         .unwrap();
     // Its generated body, under the nodes over it.
     let p = d.part(out.part).unwrap();
-    fn to(p: &Part, bodies: &[Body], def: Id, path: &mut Vec<Id>) -> bool {
+    fn to(p: &Part, bodies: &[BodyOccurrence], def: Id, path: &mut Vec<Id>) -> bool {
         bodies.iter().any(|b| {
             path.push(b.id);
-            let found = b.def == def || to(p, p.def_of(b).children(), def, path);
+            let found = b.body == def || to(p, p.body_of(b).children(), def, path);
             if !found {
                 path.pop();
             }
@@ -85,7 +85,7 @@ fn into_source(h: &History, occurrence: Id) -> EntityPath {
         })
     }
     let mut chain = Vec::new();
-    assert!(to(p, &p.bodies, out.def, &mut chain));
+    assert!(to(p, &p.children, out.body, &mut chain));
     EntityPath::new(vec![occurrence], made).in_composition(chain)
 }
 
@@ -133,6 +133,23 @@ fn a_part_sliced_becomes_a_module_of_its_source_and_its_slabs() {
     let names: Vec<String> = g2.outputs.iter().map(|o| d.component(o.part).unwrap().name.clone()).collect();
     assert_eq!(names, ["Plateau#1", "Plateau#2"]);
     assert_eq!(d.component(sliced(&h, o2).0).unwrap().name, "Tranchage#2");
+}
+
+/// A file of revision 8 holding a generator: its source a part with the names of then — its
+/// bodies `defs`, its occurrences `bodies` —, its outputs' body `def` (docs/io/file-format.md#revisions).
+#[test]
+fn an_older_file_s_generator_reads_its_source() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(300.0)], vec![]), Scope::This).unwrap();
+    let json = h.document().to_json().unwrap();
+    let mut file: serde_json::Value = serde_json::from_str(&json).unwrap();
+    super::support::with_body_definitions(&mut file);
+    assert!(file["document"]["generators"][0]["source"]["defs"].is_array());
+    assert!(file["document"]["generators"][0]["outputs"][0]["def"].is_u64());
+    file["revision"] = 8.into();
+    let back = Document::from_json(&file.to_string()).unwrap();
+    assert_eq!(back.to_json().unwrap(), json);
 }
 
 #[test]
@@ -274,13 +291,16 @@ fn a_generated_body_is_not_edited_but_what_is_added_to_its_part_stays() {
     let piece = g.outputs[0].clone();
     let occurrence = h.document().module(module).unwrap().occurrences()[0].id;
     let target = EntityPath::new(vec![o], occurrence);
-    let body = h.document().part(piece.part).unwrap().bodies[0].id;
+    let body = h.document().part(piece.part).unwrap().children[0].id;
     let moved = DAffine3::from_translation(DVec3::Z * 10.0);
     refused(
-        h.apply(Operation::TransformBodies { target: target.clone(), bodies: vec![body], transform: moved, scope: Scope::All }),
+        h.apply(Operation::TransformBodies { target: target.clone(), occurrences: vec![body], transform: moved, scope: Scope::All }),
         Refusal::GeneratedBody,
     );
-    refused(h.apply(Operation::DeleteBodies { target: target.clone(), bodies: vec![body], scope: Scope::All }), Refusal::GeneratedBody);
+    refused(
+        h.apply(Operation::DeleteBodies { target: target.clone(), occurrences: vec![body], scope: Scope::All }),
+        Refusal::GeneratedBody,
+    );
     // A hole drilled in the piece stays through a change of the source.
     let primitive = Primitive::Box { origin: DVec3::new(100.0, 50.0, 0.0), size: DVec3::new(10.0, 10.0, 20.0) };
     h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Negative, scope: Scope::All }).unwrap();
@@ -708,7 +728,7 @@ fn a_slab_given_other_axes_keeps_them_when_its_slicing_changes() {
         let at = d.resolve(&EntityPath::root(o)).unwrap().transform;
         let x = d.module(module).unwrap().occurrences().iter().find(|x| x.component == slab).unwrap().clone();
         let (g, out) = d.generator_of(slab).unwrap();
-        let body = d.part(slab).unwrap().bodies.iter().find(|b| b.def == out.def).unwrap().id;
+        let body = d.part(slab).unwrap().children.iter().find(|b| b.body == out.body).unwrap().id;
         let (_, _, placed) = d.source_through(&EntityPath::new(vec![o], x.id).in_composition(vec![body])).unwrap();
         g.source
             .shape()
@@ -777,12 +797,12 @@ fn a_round_on_a_part_made_follows_its_source() {
     let (module, g) = sliced(&h, o);
     let first = g.outputs[0].clone();
     let slab = h.document().module(module).unwrap().occurrences().iter().find(|x| x.component == first.part).unwrap().id;
-    let body = h.document().part(first.part).unwrap().bodies[0].id;
+    let body = h.document().part(first.part).unwrap().children[0].id;
     // The top front edge of the first slab (along X at y = 0, z = 20), rounded 3.
     let target = EntityPath::new(vec![o], slab);
     let op = Operation::Blend {
         target,
-        bodies: vec![body],
+        occurrences: vec![body],
         blend: kernel::names::Blend::Round,
         size: 3.0,
         picks: vec![DVec3::new(150.0, 0.0, 20.0)],
@@ -791,7 +811,7 @@ fn a_round_on_a_part_made_follows_its_source() {
     h.apply(op).unwrap();
     let rounded = |h: &History| {
         let p = h.document().part(first.part).unwrap();
-        let node = p.bodies[0].id;
+        let node = p.children[0].id;
         (p.refusal_of(node).cloned(), p.shape().volume().unwrap())
     };
     let (refused, v) = rounded(&h);
@@ -815,13 +835,13 @@ fn a_body_made_in_a_source_takes_an_automatic_name() {
     // A body added through « Éditer la pièce source »: named as in a part, numbered.
     lengthen(&mut h, o, 400.0);
     let unnamed = |d: &Document| -> Vec<String> {
-        d.generators().iter().flat_map(|g| g.source.defs.iter()).filter(|d| !d.name.contains('#')).map(|d| d.name.clone()).collect()
+        d.generators().iter().flat_map(|g| g.source.bodies.iter()).filter(|d| !d.name.contains('#')).map(|d| d.name.clone()).collect()
     };
     assert_eq!(unnamed(h.document()), Vec::<String>::new());
     // One left without (an older file): named when read.
     let mut doc = h.document().clone();
     let g = doc.generators.iter_mut().next().unwrap();
-    std::sync::Arc::make_mut(&mut g.source).defs.iter_mut().for_each(|d| d.name.clear());
+    std::sync::Arc::make_mut(&mut g.source).bodies.iter_mut().for_each(|d| d.name.clear());
     let read = Document::from_file(&doc.to_file().unwrap()).unwrap();
     assert_eq!(unnamed(&read), Vec::<String>::new());
 }
@@ -833,7 +853,7 @@ fn a_generated_body_is_named_after_what_its_generator_makes() {
         g.outputs
             .iter()
             .map(|out| {
-                let d = h.document().part(out.part).unwrap().def(out.def).unwrap();
+                let d = h.document().part(out.part).unwrap().body(out.body).unwrap();
                 (d.name.clone(), d.named)
             })
             .collect()
@@ -856,13 +876,13 @@ fn a_generated_body_is_named_after_what_its_generator_makes() {
     let mut doc = h.document().clone();
     let (_, g) = sliced(&h, o);
     let (first, second) = (&g.outputs[0], &g.outputs[1]);
-    fn def<'a>(doc: &'a mut Document, out: &crate::GeneratorOutput) -> &'a mut crate::BodyDef {
-        doc.part_mut(out.part).unwrap().defs.iter_mut().find(|d| d.id == out.def).unwrap()
+    fn def<'a>(doc: &'a mut Document, out: &crate::GeneratorOutput) -> &'a mut crate::Body {
+        doc.part_mut(out.part).unwrap().bodies.iter_mut().find(|d| d.id == out.body).unwrap()
     }
     def(&mut doc, first).name = "Source#1".into();
     def(&mut doc, second).set_name(Some("Lame".into()));
     doc.settle_names(None);
-    let named = |doc: &Document, out: &crate::GeneratorOutput| doc.part(out.part).unwrap().def(out.def).unwrap().name.clone();
+    let named = |doc: &Document, out: &crate::GeneratorOutput| doc.part(out.part).unwrap().body(out.body).unwrap().name.clone();
     assert_eq!(named(&doc, first), auto.0);
     assert_eq!(named(&doc, second), "Lame");
     // Trimmed (« Rogner », a side dropped): « Fragment ».
@@ -872,7 +892,7 @@ fn a_generated_body_is_named_after_what_its_generator_makes() {
     let d = h.document();
     let part = d.resolve(&EntityPath::root(o)).unwrap().component;
     let (g, _) = d.generator_of(part).unwrap();
-    let def = d.part(part).unwrap().def(g.outputs[0].def).unwrap();
+    let def = d.part(part).unwrap().body(g.outputs[0].body).unwrap();
     assert_eq!((def.name.clone(), def.named), (skraft_i18n::t!("generator.trim_body"), false));
 }
 
@@ -1082,7 +1102,7 @@ fn equal_slabs_share_a_part() {
     assert_eq!(parts(&l), 1, "{l:?}");
     assert!(near_all(&l, &[0.0, 250.0, 500.0, 750.0], &[250.0; 4]), "{l:?}");
     // One part, each key its placement; the occurrences of the later ones say theirs.
-    assert!(g.outputs.iter().all(|x| x.part == g.outputs[0].part && x.def == g.outputs[0].def));
+    assert!(g.outputs.iter().all(|x| x.part == g.outputs[0].part && x.body == g.outputs[0].body));
     let d = h.document();
     assert_eq!(d.module(module).unwrap().occurrences().iter().filter(|o| o.key.is_some()).count(), 3);
     assert_eq!(d.components().filter(|c| matches!(c.kind, ComponentKind::Part(_))).count(), 1);

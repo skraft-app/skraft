@@ -39,8 +39,8 @@ move of the sources:
   the first slot, as OCL sets the source instance's transformation), each copy of an occurrence
   placed at `placement · T` (rigid, mirror allowed, [Data model](../model/data-model.md); at most
   `MAX_ARRAY` = 1000 placements; `T` the source's before the move);
-- its twin for bodies, `Operation::CopyBodies { target, bodies, moved, placements, scope }`
-  (copies sharing their body definitions, [Bodies](../model/bodies.md)).
+- its twin for bodies, `Operation::CopyBodies { target, occurrences, moved, placements, scope }`
+  (copies sharing their bodies, [Bodies](../model/bodies.md)).
 
 One operation, one undo step (labelled « Répartir » when the sources move). `Array`,
 `ArrayBodies` and Move / Rotate stay as they are.

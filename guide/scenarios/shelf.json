@@ -59,7 +59,7 @@
     { "note": "The part closed: both uprights have the notch.",
       "call": "model.context.close" },
     { "call": "model.context.select", "params": { "ids": [] } },
-    { "call": "model.geometry", "expect": { "/parts/0/volume": 4233600, "/parts/1/volume": 4233600, "/parts/0/bodies/1/sign": "negative" } },
+    { "call": "model.geometry", "expect": { "/parts/0/volume": 4233600, "/parts/1/volume": 4233600, "/parts/0/children/1/sign": "negative" } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
     { "shot": "shelf-09-copies" }
   ]

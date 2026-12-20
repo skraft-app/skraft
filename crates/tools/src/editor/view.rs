@@ -374,7 +374,7 @@ impl Editor {
                     });
                 }
             }
-            // The other copies of the bodies selected (one definition, one mesh): a change to
+            // The other copies of the bodies selected (one body, one mesh): a change to
             // the shape shows there too.
             let keys: Vec<Id> = self.selection.iter().filter_map(|id| r.body(*id)).map(|b| b.key).collect();
             for b in r.bodies().filter(|b| keys.contains(&b.key) && !self.selection.contains(&b.body)) {
@@ -727,7 +727,7 @@ impl Editor {
         caps.extend(
             r.bodies()
                 .filter(|b| !result_drawn && !stretched(b.body) && !(hide_original && selected.contains(&b.body)) && !faded(b.body))
-                .filter(|b| part.body(b.body).and_then(|x| part.profile_of(x)).is_some())
+                .filter(|b| part.child(b.body).and_then(|x| part.profile_of(x)).is_some())
                 .map(|b| (b.body, b.key, t * b.placement)),
         );
         caps
@@ -1078,7 +1078,7 @@ impl Editor {
         {
             let d = &mut Drawer::new(&self.camera, self.size, &f.doc.settings().units, &mut v.drawing);
             for (body, key, at) in caps {
-                let Some(profile) = part.body(*body).and_then(|b| part.profile_of(b)) else {
+                let Some(profile) = part.child(*body).and_then(|b| part.profile_of(b)) else {
                     continue;
                 };
                 let selected = v
@@ -1127,7 +1127,7 @@ impl Editor {
                     d.pen(pen);
                     draw_edges(d, &mesh.snaps.edges, &h.transform);
                 }
-                if let Some(profile) = part.as_ref().and_then(|p| p.body(b.body).and_then(|x| p.profile_of(x))) {
+                if let Some(profile) = part.as_ref().and_then(|p| p.child(b.body).and_then(|x| p.profile_of(x))) {
                     draw_profile(d, profile, &h.transform, pen, pen.stipple(Stipple::LongDashes));
                 }
                 false
@@ -1472,7 +1472,7 @@ fn push_around_bodies(r: &crate::scene::RecipeMeshes, t: DAffine3, material: See
 }
 
 /// The selection where a move or a copy tool would put it, marked as its ghost: the selection
-/// alone moves, not the other copies of its bodies' definitions (`Related`).
+/// alone moves, not the other occurrences of its bodies (`Related`).
 fn mark_ghosts(f: &ViewFrame<'_>, v: &mut View) {
     for g in f.preview.ghost.iter().chain(&f.preview.copies) {
         let selection = f.drawing.marks.iter().filter(|h| h.mark == Mark::Selected);
@@ -1548,5 +1548,5 @@ fn draw_profile(d: &mut Drawer<'_>, profile: &skraft_model::BodyProfile, place: 
 fn open_sign(doc: &skraft_model::Document, open: &EntityPath) -> skraft_model::Sign {
     let Some((&last, above)) = open.composition.split_last() else { return skraft_model::Sign::Positive };
     let parent = open.part_path().in_composition(above.to_vec());
-    doc.resolve_container(&parent).ok().and_then(|(_, p, _)| p.body(last).map(|b| b.sign)).unwrap_or(skraft_model::Sign::Positive)
+    doc.resolve_container(&parent).ok().and_then(|(_, p, _)| p.child(last).map(|b| b.sign)).unwrap_or(skraft_model::Sign::Positive)
 }
