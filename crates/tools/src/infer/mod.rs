@@ -367,6 +367,32 @@ pub struct PilotPoint {
 }
 
 impl Inference {
+    /// Does it tell a place along `dir` (OCL's `_stretch_ip_stable_along?`): a point (of the
+    /// geometry, or where two curves cross: guides, axes, edges), an edge, a guide or a line
+    /// across it, a face facing it? Elsewhere a point dragged along `dir` slides with the
+    /// cursor. Stretch's grips and handles (docs/tools/stretch.md), Taper's slope grip
+    /// (docs/tools/taper.md#the-slope-grip).
+    pub fn tells_place_along(&self, dir: DVec3) -> bool {
+        let across = |v: DVec3| v.dot(dir).abs() < 1e-6;
+        match self.kind {
+            k if k.is_point() => true,
+            InferKind::OnEdgeAndLine(_)
+            | InferKind::OnTwoLines(..)
+            | InferKind::OnGuideAndLine(_)
+            | InferKind::OnGuideAndEdge
+            | InferKind::OnTwoGuides => true,
+            InferKind::OnLine(_) => self.line.is_some_and(|(_, l)| across(l)),
+            InferKind::OnEdge | InferKind::OnGuide => match self.edge {
+                Some(EdgeRef::Straight(e)) => across(e),
+                // An arc (or a guide circle) in a plane across the axis.
+                Some(EdgeRef::Arc { tangent, radial, .. }) => across(tangent) && across(radial),
+                None => false,
+            },
+            InferKind::OnFace => self.hit.as_ref().is_some_and(|h| h.normal.cross(dir).length() < 1e-6),
+            _ => false,
+        }
+    }
+
     /// What a pilot's point gives at its pixel, the pixel inferring `self` there: `self` at the
     /// point itself when `self` lands within `tol` of it (its kind, edge and lines kept); else,
     /// unless it snaps, the point itself, on the face hit when it lies on its plane, else on

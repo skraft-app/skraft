@@ -311,8 +311,9 @@ OCL's `STATE_STRETCH`:
   dashed with its ends and its length — from the opposite face for the overall dimension, from the grip for the
   offset.
 - The cursor within 15 px of the start snaps back to it; else an inferred point that tells a
-  place along the axis — a point, an edge across it, a face facing it, not the opposite face's
-  plane, not the part itself — projected on it; else the closest point of the axis to the
+  place along the axis (`Inference::tells_place_along`, Taper's slope grip's too) — a point, an
+  edge across it, a face facing it, not the opposite face's plane, not the part itself —
+  projected on it; else the closest point of the axis to the
   cursor's ray.
 - Shift holds the last measure (its value; the way the cursor's), a double-click takes it again
   — kept per kind of measure; the copy modifier tapped centres, the other one tapped switches

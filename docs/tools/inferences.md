@@ -153,6 +153,12 @@ Decision record: [Intersections of the scene inferred](../decisions/0061-interse
 **Why:** two 3D lines seldom meet exactly, hence the tolerance of a fraction of a pixel brought
 to depth, and the point kept on one line so it stays exactly on it.
 
+**A place along a way**: a point dragged along a line (Stretch's grips and handles, Taper's
+slope grip) takes an inference that tells a place along it (`Inference::tells_place_along`,
+OCL's `_stretch_ip_stable_along?`): a point (of the geometry, or where curves cross), an edge, a
+guide or a line across it, a face facing it — projected on the line; elsewhere it slides with
+the cursor.
+
 ## Point tracking
 
 A point of the geometry (endpoint, midpoint, third, centre, origin), or where fixed things
