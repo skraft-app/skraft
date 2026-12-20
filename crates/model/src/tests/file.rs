@@ -225,6 +225,26 @@ fn a_solid_past_the_kernel_s_bounds_is_refused() {
     assert!(matches!(&read, Err(Error::File(FileError::BadSolid { entry, .. })) if *entry == path), "{read:?}");
 }
 
+/// The same record inline in a document's JSON: refused there too.
+#[test]
+fn an_inline_solid_past_the_kernel_s_bounds_is_refused() {
+    let mut h = History::new(Document::new());
+    add(&mut h, Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(100.0, 50.0, 18.0) });
+    let json = h.document().to_json().unwrap();
+    assert!(Document::from_json(&json).is_ok());
+    let mut value: serde_json::Value = serde_json::from_str(&json).unwrap();
+    let vertex = value
+        .pointer_mut("/document/components")
+        .unwrap()
+        .as_object_mut()
+        .unwrap()
+        .values_mut()
+        .find_map(|c| c.pointer_mut("/kind/part/bodies/0/solid/vertices/0/point/1"));
+    *vertex.expect("a part's body inline") = serde_json::json!(1e308);
+    let read = Document::from_json(&value.to_string());
+    assert!(matches!(&read, Err(Error::File(FileError::Unreadable(e))) if e.contains("portable B-rep")), "{read:?}");
+}
+
 #[test]
 fn an_oversized_view_is_ignored() {
     let doc = Document::new();

@@ -396,7 +396,9 @@ impl Document {
             let Some(name) = name.map(str::to_owned) else { continue };
             let bytes = read(&path)?;
             let solid: Solid = serde_json::from_slice(&bytes).map_err(|e| file_err(format!("{path}: {e}")))?;
-            solid.check_read(bytes.len() as u64).map_err(|reason| Error::File(FileError::BadSolid { entry: path.clone(), reason }))?;
+            solid
+                .check_read(Some(bytes.len() as u64))
+                .map_err(|reason| Error::File(FileError::BadSolid { entry: path.clone(), reason }))?;
             let solid = Arc::new(solid);
             raw.push((path, name.clone(), solid.clone()));
             solids.insert(name, solid);
@@ -978,12 +980,19 @@ pub(crate) mod solids {
         }
 
         fn visit_map<A: MapAccess<'de>>(self, map: A) -> Result<Arc<Solid>, A::Error> {
-            Solid::deserialize(de::value::MapAccessDeserializer::new(map)).map(Arc::new)
+            inline(Solid::deserialize(de::value::MapAccessDeserializer::new(map))?)
         }
 
         fn visit_seq<A: SeqAccess<'de>>(self, seq: A) -> Result<Arc<Solid>, A::Error> {
-            Solid::deserialize(de::value::SeqAccessDeserializer::new(seq)).map(Arc::new)
+            inline(Solid::deserialize(de::value::SeqAccessDeserializer::new(seq))?)
         }
+    }
+
+    /// A record inline, checked as one from outside is (docs/io/file-format.md#untrusted-files):
+    /// a file's entries are checked as they are read, a JSON's records here.
+    fn inline<E: de::Error>(solid: Solid) -> Result<Arc<Solid>, E> {
+        solid.check_read(None).map_err(E::custom)?;
+        Ok(Arc::new(solid))
     }
 }
 

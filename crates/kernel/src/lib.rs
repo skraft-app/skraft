@@ -336,16 +336,20 @@ impl Solid {
         corners && sides
     }
 
-    /// Checks a record that came from outside, read from a file's entry of `bytes`: SolidCore's
-    /// own validation of a portable B-rep — its numbers finite and within 1e12, as many items as
-    /// the entry's size pays for, its tolerances, ranges and references
-    /// (docs/io/file-format.md#untrusted-files). An empty body, which SolidCore does not record,
-    /// passes. SolidCore's message when it is refused.
-    pub fn check_read(&self, bytes: u64) -> std::result::Result<(), String> {
+    /// Checks a record that came from outside: SolidCore's own validation of a portable B-rep —
+    /// its numbers finite and within 1e12, its items within a budget, its tolerances, ranges and
+    /// references (docs/io/file-format.md#untrusted-files). Read from a file's entry of `bytes`,
+    /// the budget is what that size pays for; else (`None`, a record inline in a JSON) SolidCore's
+    /// floor. An empty body, which SolidCore does not record, passes. SolidCore's message when it
+    /// is refused.
+    pub fn check_read(&self, bytes: Option<u64>) -> std::result::Result<(), String> {
         if self.is_empty() {
             return Ok(());
         }
-        self.record.validate_file(bytes)
+        match bytes {
+            Some(bytes) => self.record.validate_file(bytes),
+            None => self.record.validate().map_err(|e| e.to_string()),
+        }
     }
 
     /// Does it hold nothing (no face)?

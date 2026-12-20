@@ -109,8 +109,10 @@ and is then ignored, as an unreadable view is.
 
 Each B-rep entry passes SolidCore's validation of a record from outside (`Solid::check_read`,
 `Brep::validate_file`): numbers finite and within 1e12, as many items as the entry's size pays
-for, tolerances, ranges and references; one refused, the file is (`FileError::BadSolid`). The
-kernel validates a record only once it converts it, and the mesher not at all.
+for, tolerances, ranges and references; one refused, the file is (`FileError::BadSolid`). A
+record inline in a JSON (`Document::from_json`) passes the same validation within SolidCore's
+floor of items, and one refused makes the JSON unreadable. The kernel validates a record only
+once it converts it, and the mesher not at all.
 
 **Why:** a forged size of a few bytes aborted the app, an allocation failure being impossible to
 catch, and lost the other tabs; a few hundred kilobytes could fill the memory. Real files expand
