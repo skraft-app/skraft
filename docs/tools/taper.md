@@ -94,8 +94,11 @@ at first): the middle of that end on a flat face, on a curved face the point of 
 cursor (`TaperTool::grip_frame`). It moves square to the face (`inward`), its offset there the
 slope at that face's height. **Its measure is drawn always**: with the angle, the face's place
 (dashed) and the face through the grip from the fixed face's plane, an arc between them and the
-angle; with the inset, its length from the face's place. Its way runs dashed to the steepest,
-marked across.
+angle; with the inset, its value written on the grip's way, from the face's place to the grip,
+past the grip when that is too short on screen for it (`Drawer::label_past`: never over the
+grip, always written). Its way runs dashed to the steepest, marked across. **Why** on its way
+(2026-12-20): a dimension beside it, with its extension lines, said the same thing with three
+lines more.
 
 - **Taken** by a press (dragged) or a click (moved, let go by the next click), as the Prism's
   grips. Held, the far end of a flat face is drawn dashed where it goes, at once, the preview
