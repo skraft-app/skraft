@@ -1421,7 +1421,7 @@ fn a_tapered_source_changed_through_a_panel_keeps_its_panels() {
     let picks = [[300.0, 200.0, 300.0], [0.0, 200.0, 150.0], [600.0, 200.0, 150.0], [300.0, 0.0, 150.0], [300.0, 400.0, 150.0]];
     let picks = picks.map(DVec3::from_array).to_vec();
     let node = h
-        .apply(Operation::Taper { target, occurrences: bodies, angle: 10.0, pull: DVec3::NEG_Z, picks, scope: Scope::All })
+        .apply(Operation::Taper { target, occurrences: bodies, angle: 10.0, inset: None, pull: DVec3::NEG_Z, picks, scope: Scope::All })
         .unwrap()
         .body_occurrences[0];
     let all = faces(&h, part);
@@ -1441,6 +1441,7 @@ fn a_tapered_source_changed_through_a_panel_keeps_its_panels() {
         |h: &History| panels(h, o).iter().map(|(p, _)| h.document().part(*p).unwrap().shape().record().faces.len()).collect::<Vec<_>>();
     assert!(made(&h).iter().all(|&n| n > 0), "{:?}", made(&h));
     let target = into_source(&h, o);
-    h.apply(Operation::SetTaper { target, occurrence: node, angle: 5.0, pull: None, picks: Vec::new(), scope: Scope::All }).unwrap();
+    h.apply(Operation::SetTaper { target, occurrence: node, angle: 5.0, inset: None, pull: None, picks: Vec::new(), scope: Scope::All })
+        .unwrap();
     assert!(made(&h).iter().all(|&n| n > 0), "{:?}", made(&h));
 }

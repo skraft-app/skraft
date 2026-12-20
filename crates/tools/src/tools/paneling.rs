@@ -20,6 +20,7 @@ use skraft_kernel::names::{EdgeName, FaceTag};
 use skraft_kernel::paneling::{Joint, Panel, PanelMesh, SourceError, panels};
 use skraft_model::{EntityPath, GeneratorKind, Operation, Paneling, own_names, source_face_tags};
 
+use super::kit::face_dots;
 use super::kit::generator::picked;
 use super::kit::pick::Picker;
 use super::{
@@ -42,12 +43,7 @@ const MIRRORED: &str = "mirrored";
 
 /// OCL's default thickness (mm).
 const DEFAULT_THICKNESS: f64 = 18.0;
-/// A dot's radius (OCL's 25 px across), how far from its centre it is hovered (a little more
-/// than drawn: easier to hit), how near a drag passes to take a dot, how near an edge is
-/// hovered (pixels).
-const DOT: f32 = 12.5;
-const DOT_PICK: f64 = 18.0;
-const DRAG_PICK: f64 = 15.0;
+/// How near an edge is hovered (pixels); the dots' sizes are the kit's (`face_dots`).
 const EDGE_PX: f64 = 8.0;
 /// OCL's colours: a dot off, taken, under the cursor; the panels.
 const GREY: [f32; 4] = [0.45, 0.45, 0.45, 1.0];
@@ -62,12 +58,7 @@ const HOVER_FILL: [f32; 4] = [1.0, 0.0, 1.0, 0.25];
 const PANEL_FILL: [f32; 4] = [0.93, 0.82, 0.62, 0.6];
 const PANEL_EDGE: [f32; 4] = [0.2, 0.15, 0.1, 1.0];
 const SOURCE_EDGE: [f32; 4] = [0.1, 0.1, 0.1, 1.0];
-/// A dot's white ring and its inside, as shares of its radius (OCL's look).
-const RING_WHITE: f64 = 0.84;
-const RING_INNER: f64 = 0.66;
 const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
-/// A dot's chords.
-const DISC_SEGMENTS: usize = 32;
 /// The ring turning round a dot whose panel the kernel computes: its radius (a share of the
 /// dot's).
 const SPIN_RADIUS: f64 = 1.4;
@@ -394,21 +385,11 @@ impl PanelingTool {
     /// everything, where the cursor's ray crosses that plane.
     fn dot_at(&self, cx: &Cx<'_>, px: DVec2) -> Option<usize> {
         let s = self.source.as_ref()?;
-        let ray = cx.ray(px);
-        (0..s.dots.len())
-            .filter_map(|f| {
-                let c = s.to_world.transform_point3(s.dots[f]?);
-                let n = s.to_world.transform_vector3(s.normals[f]).normalize_or_zero();
-                let across = ray.dir.dot(n);
-                if across.abs() < 1e-6 {
-                    return None;
-                }
-                let hit = ray.origin + ray.dir * ((c - ray.origin).dot(n) / across);
-                let d = hit.distance(c) / (cx.camera.world_per_pixel(cx.size, c) * DOT_PICK);
-                (d <= 1.0).then_some((f, d))
-            })
-            .min_by(|a, b| a.1.total_cmp(&b.1))
-            .map(|(f, _)| f)
+        let at = |f: usize| {
+            let n = s.to_world.transform_vector3(s.normals[f]).normalize_or_zero();
+            Some((s.to_world.transform_point3(s.dots[f]?), n))
+        };
+        face_dots::dot_at(cx, s.dots.len(), at, px)
     }
 
     /// The edges of faces taken under `px` (with no dot there): each by its two faces.
@@ -469,9 +450,7 @@ impl PanelingTool {
     /// The dots crossed from `from` to `to` (a drag's move).
     fn crossed(&self, cx: &Cx<'_>, from: DVec2, to: DVec2) -> Vec<usize> {
         let Some(s) = &self.source else { return Vec::new() };
-        (0..s.dots.len())
-            .filter(|&f| s.dots[f].and_then(|d| self.screen(cx, d)).is_some_and(|p| crate::segment::nearest(p, from, to).1 <= DRAG_PICK))
-            .collect()
+        face_dots::crossed(cx, s.dots.len(), |f| Some(s.to_world.transform_point3(s.dots[f]?)), from, to)
     }
 
     /// The faces taken whose panels were detached, in the generator open: lined still for the
@@ -947,8 +926,9 @@ impl PanelingTool {
         } else if self.hover.is_some_and(|f| detached.contains(&f)) {
             p.tip = Some(t!("tool.paneling.say.detached"));
         }
-        for (f, dot) in s.dots.iter().enumerate() {
-            let Some(d) = dot else { continue };
+        // The farthest first: a nearer dot covers it.
+        for f in face_dots::back_to_front(cx, s.dots.len(), |f| Some(s.to_world.transform_point3(s.dots[f]?))) {
+            let Some(d) = &s.dots[f] else { continue };
             let taken = self.faces.contains(&f);
             let fill = match (failed.contains(&f) || !s.has_name(f), taken, hovered.contains(&f)) {
                 (true, _, true) => RED_DARK,
@@ -959,18 +939,15 @@ impl PanelingTool {
             };
             // OCL's: a ring of its colour, a white one, its colour within — white within, hollow
             // and crossed, its panel detached.
-            let radius = draw.px(*d, DOT as f64);
             let hollow = detached.contains(&f) && !failed.contains(&f);
             let inner = if hollow { WHITE } else { fill };
-            for (k, color) in [(1.0, fill), (RING_WHITE, WHITE), (RING_INNER, inner)] {
-                draw.brush(Brush::new(color).over()).fill_disc(*d, s.normals[f], radius * k, DISC_SEGMENTS);
-            }
+            let radius = face_dots::draw_dot(draw, *d, s.normals[f], fill, inner);
             // Hollow, a cross within: detached.
             if hollow {
                 let n = s.normals[f];
                 let u = n.any_orthonormal_vector();
                 let v = n.cross(u);
-                let r = radius * RING_INNER * 0.6;
+                let r = radius * face_dots::RING_INNER * 0.6;
                 draw.pen(Pen::new(fill).width(2.0).over());
                 draw.segments([(*d - (u + v) * r, *d + (u + v) * r), (*d - (u - v) * r, *d + (u - v) * r)]);
             }

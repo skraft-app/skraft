@@ -430,22 +430,29 @@ pub enum Operation {
     /// Tapers faces of the bodies `occurrences` of the part `target` places (docs/tools/taper.md): a
     /// body node takes their place, as [`Operation::Blend`]'s does; `picks` (points in the
     /// part's axes, on its children's result) the first on the fixed face, the others on the
-    /// faces to lean by `angle` degrees along `pull`, off the fixed face into the body.
+    /// faces to lean by `angle` degrees along `pull`, off the fixed face into the body — or,
+    /// with an `inset` (mm), by the angle giving that inset at their far end, kept as the body
+    /// changes.
     Taper {
         target: EntityPath,
         occurrences: Vec<Id>,
         angle: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        inset: Option<f64>,
         pull: DVec3,
         picks: Vec<DVec3>,
         #[serde(default)]
         scope: Scope,
     },
-    /// Changes the taper node `occurrence` of the part `target` places: its angle, and with `picks`
-    /// (not empty) its fixed face and faces, taken again there (`pull` given with them).
+    /// Changes the taper node `occurrence` of the part `target` places: its angle, or its inset
+    /// (none: the angle kept), and with `picks` (not empty) its fixed face and faces, taken
+    /// again there (`pull` given with them).
     SetTaper {
         target: EntityPath,
         occurrence: Id,
         angle: f64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        inset: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         pull: Option<DVec3>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]

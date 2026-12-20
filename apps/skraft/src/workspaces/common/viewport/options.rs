@@ -6,7 +6,7 @@ use skraft_tools::{Editor, Key, OptionValue, ToolKind, ToolOption};
 
 use crate::commands::Action;
 use crate::kit::style::Tip;
-use crate::kit::widgets::{ChoiceList, Field, OPTION_HEIGHT, Segment, framed_field, option_button, segmented};
+use crate::kit::widgets::{ChoiceList, Field, OPTION_HEIGHT, Segment, TextButton, framed_field, option_button, segmented};
 
 /// Whether the context card has anything to show (docs/ui/interface.md#context-card): the
 /// selection's scope of a tool that picks parts, or the open part's scope.
@@ -207,6 +207,22 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action
             option_group(ui, &mut first, &o.label, &o.tip);
             if let Some(text) = length_option(ui, o.key, refused.unwrap_or(&o.tip), &shown, &exact, &reset, v != 0.0, refused.is_some()) {
                 actions.push(Action::ToolLength(o.key, text));
+            }
+            // The steepest value that builds, once known (a taper's: docs/tools/taper.md), taken
+            // in one click.
+            if let Some(limit) = editor.tool_option_limit(o.key) {
+                let value = match limit {
+                    // A bound: as exact as it was found, never rounded up.
+                    OptionValue::Length(v) => units.exact(v),
+                    OptionValue::Angle(v) => skraft_tools::vcb::exact_angle(v.to_radians()),
+                    _ => continue,
+                };
+                let label = t!("option_bar.limit", value = value);
+                let response = TextButton::new(label).small().show(ui).tip(t!("option_bar.limit_tip"));
+                crate::kit::handles::publish(|| format!("option:{}:limit", o.key), response.rect);
+                if response.clicked() {
+                    actions.push(Action::ToolOption(o.key, limit));
+                }
             }
         }
         let toggles: Vec<_> =

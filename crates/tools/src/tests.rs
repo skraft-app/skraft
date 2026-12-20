@@ -10654,8 +10654,8 @@ fn a_taper_too_steep_fails_at_once_its_steepest_angle_said_after() {
     let picks = [[50.0, 30.0, 40.0], [50.0, 0.0, 20.0], [100.0, 30.0, 20.0], [50.0, 60.0, 20.0], [0.0, 30.0, 20.0]];
     let picks = picks.iter().map(|p| DVec3::from_array(*p)).collect();
     e.take_notices();
-    let op = Operation::Taper { target, occurrences: bodies, angle: 40.0, pull: DVec3::NEG_Z, picks, scope: Scope::All };
-    let closes = skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: None });
+    let op = Operation::Taper { target, occurrences: bodies, angle: 40.0, inset: None, pull: DVec3::NEG_Z, picks, scope: Scope::All };
+    let closes = skraft_model::blend_refusal(&NodeRefusal::TooSteep { angle: None, inset: None, height: None });
     assert!(e.apply(op).is_err());
     let first = e.take_notices();
     assert_eq!(first.last().and_then(|n| n.detail.clone()), Some(closes.clone()), "{first:?}");
@@ -10695,6 +10695,176 @@ fn a_taper_refused_in_preview_is_not_validated_its_faces_kept() {
     assert_eq!(e.document().to_json().unwrap(), before, "not applied");
     assert_eq!(taper_picks(&e).len(), picks, "its faces kept");
     assert!(e.tool_awaits_validation());
+}
+
+/// A box 100 × 60 × 40 seen askew, the taper tool on it with the measure `measure` kept, its
+/// top fixed and all round it taken (docs/tools/taper.md).
+fn tapering_all_round(measure: &str) -> Editor {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 60.0, 0.0), "40");
+    e.select(vec![]);
+    let area = crate::camera::ViewArea::full(e.viewport_size());
+    e.camera.set_standard_view(StandardView::Iso, glam::DMat3::IDENTITY, Some((DVec3::splat(-200.0), DVec3::splat(200.0))), area);
+    e.set_tool(ToolKind::Taper);
+    e.set_tool_option("slope", OptionValue::Choice(measure.into()));
+    let top = px(&e, DVec3::new(50.0, 30.0, 40.0));
+    e.input(ToolInput::Hover { px: top });
+    e.input(ToolInput::Click { px: top, mods: Modifiers::default() });
+    e.input(ToolInput::DoubleClick { px: top, mods: Modifiers::default() });
+    e
+}
+
+/// Every job of the editor done: the preview, the steepest taper — those a frame asks too.
+fn settled(e: &mut Editor) {
+    e.poll();
+    while e.busy() || e.meshing() || e.previewing() {
+        e.poll();
+    }
+}
+
+/// The value of the tool's option `key`, as a number (degrees, mm).
+fn option_value(e: &Editor, key: &str) -> f64 {
+    match e.tool_options().into_iter().find(|o| o.key == key).map(|o| o.value) {
+        Some(OptionValue::Angle(v) | OptionValue::Length(v)) => v,
+        o => panic!("{key}: {o:?}"),
+    }
+}
+
+/// The steepest taper of the faces picked is sought as soon as they are, whatever the slope
+/// typed: the option bar offers it before it is reached, the angle and the inset each the
+/// largest tenth that builds (docs/tools/taper.md#the-steepest).
+#[test]
+fn the_steepest_taper_is_known_before_it_is_reached() {
+    let mut e = tapering_all_round("angle");
+    e.input(ToolInput::Vcb("5".into()));
+    settled(&mut e);
+    assert!(e.preview_refused().is_none(), "{}", e.status());
+    // atan(30 / 40) = 36.87°: the long sides meet past it.
+    assert_eq!(e.tool_option_limit("angle"), Some(OptionValue::Angle(36.8)));
+    // The inset its own: the sides meeting in a ridge at half the width build.
+    e.set_tool_option("slope", OptionValue::Choice("inset".into()));
+    settled(&mut e);
+    assert_eq!(e.tool_option_limit("inset"), Some(OptionValue::Length(30.0)));
+}
+
+/// Switching the measure gives the same slope in the other one, at the faces' height: the
+/// shape unchanged, its preview kept, no job asked (docs/tools/taper.md#the-measure).
+#[test]
+fn switching_the_measure_keeps_the_slope_and_its_preview() {
+    let mut e = tapering_all_round("angle");
+    e.input(ToolInput::Vcb("15".into()));
+    settled(&mut e);
+    e.set_tool_option("slope", OptionValue::Choice("inset".into()));
+    assert!(e.blend_job.is_none(), "no preview asked again");
+    let inset = option_value(&e, "inset");
+    assert!((inset - 40.0 * 15f64.to_radians().tan()).abs() < 1e-9, "{inset}");
+    e.input(ToolInput::Vcb("20".into()));
+    settled(&mut e);
+    e.set_tool_option("slope", OptionValue::Choice("angle".into()));
+    assert!(e.blend_job.is_none(), "no preview asked again");
+    let angle = option_value(&e, "angle");
+    assert!((angle - (20f64 / 40.0).atan().to_degrees()).abs() < 1e-9, "{angle}");
+}
+
+/// A taper keeping its inset: the node keeps it, its angle the one it gives at the faces'
+/// height (docs/tools/taper.md#what-it-makes).
+#[test]
+fn a_taper_by_its_inset_keeps_it_in_its_node() {
+    let mut e = tapering_all_round("inset");
+    e.input(ToolInput::Vcb("10".into()));
+    settled(&mut e);
+    key(&mut e, Key::Enter);
+    settled(&mut e);
+    let root = e.document().root();
+    let occ = e.document().module(root).unwrap().children()[0].id;
+    let (_, part, _) = e.document().resolve_part(&EntityPath::root(occ)).unwrap();
+    let node = part.children.iter().find_map(|b| part.body_of(b).op().and_then(|o| o.taper())).expect("a taper node");
+    assert_eq!(node.inset, Some(10.0));
+    assert!((node.angle - (10f64 / 40.0).atan().to_degrees()).abs() < 1e-9, "{node:?}");
+}
+
+/// The slope grip (docs/tools/taper.md#the-slope-grip): dragged past the steepest that builds,
+/// it stops there; a value typed meanwhile takes its place and lets it go; Esc, once taken
+/// again, puts back the slope before.
+#[test]
+fn the_slope_grip_stops_at_the_steepest_and_gives_way_to_a_value_typed() {
+    let mut e = tapering_all_round("angle");
+    e.input(ToolInput::Vcb("10".into()));
+    settled(&mut e);
+    // The front face's dot hovered: the grip on its far end, 40 · tan 10° in.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(50.0, 0.0, 20.0)) });
+    let grip = px(&e, DVec3::new(50.0, 40.0 * 10f64.to_radians().tan(), 0.0));
+    e.input(ToolInput::Hover { px: grip });
+    e.input(ToolInput::DragStart { px: grip, mods: Modifiers::default() });
+    e.input(ToolInput::Drag { px: px(&e, DVec3::new(50.0, 45.0, 0.0)) });
+    assert_eq!(option_value(&e, "angle"), 36.8, "stopped at the steepest");
+    e.input(ToolInput::Value(crate::vcb::VcbValue::Angle(20f64.to_radians())));
+    e.input(ToolInput::Drag { px: px(&e, DVec3::new(50.0, 5.0, 0.0)) });
+    assert!((option_value(&e, "angle") - 20.0).abs() < 1e-9, "the value typed kept");
+    e.input(ToolInput::DragEnd { px: px(&e, DVec3::new(50.0, 5.0, 0.0)), mods: Modifiers::default() });
+    // Taken by a click, moved, Esc: the slope before.
+    let grip = px(&e, DVec3::new(50.0, 40.0 * 20f64.to_radians().tan(), 0.0));
+    e.input(ToolInput::Hover { px: grip });
+    e.input(ToolInput::Click { px: grip, mods: Modifiers::default() });
+    // Near the red axis, along the face's foot: a place at nought, passed by.
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(50.0, 3.0, 0.0)) });
+    assert!((option_value(&e, "angle") - 20.0).abs() > 1.0, "it follows the cursor");
+    key(&mut e, Key::Escape);
+    assert!((option_value(&e, "angle") - 20.0).abs() < 1e-9, "the slope before");
+}
+
+/// The faces taken by their dots once the fixed face is (docs/tools/taper.md#picking-the-faces):
+/// a click takes one, a drag over them takes them, a click on the fixed face's lets it go.
+#[test]
+fn the_faces_are_taken_by_their_dots() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 60.0, 0.0), "40");
+    e.select(vec![]);
+    let area = crate::camera::ViewArea::full(e.viewport_size());
+    e.camera.set_standard_view(StandardView::Iso, glam::DMat3::IDENTITY, Some((DVec3::splat(-200.0), DVec3::splat(200.0))), area);
+    e.set_tool(ToolKind::Taper);
+    click(&mut e, DVec3::new(50.0, 30.0, 40.0));
+    assert!(e.preview().blend.is_none(), "the fixed face alone");
+    click(&mut e, DVec3::new(50.0, 0.0, 20.0));
+    assert_eq!(taper_picks(&e).len(), 1);
+    // A drag from the right face's dot over the front one's: taking, the front taken already.
+    let (right, front) = (px(&e, DVec3::new(100.0, 30.0, 20.0)), px(&e, DVec3::new(50.0, 0.0, 20.0)));
+    e.input(ToolInput::DragStart { px: right, mods: Modifiers::default() });
+    e.input(ToolInput::Drag { px: front });
+    e.input(ToolInput::DragEnd { px: front, mods: Modifiers::default() });
+    assert_eq!(taper_picks(&e).len(), 2);
+    // The fixed face's dot clicked: let go, its faces with it.
+    click(&mut e, DVec3::new(50.0, 30.0, 40.0));
+    assert!(e.preview().blend.is_none());
+}
+
+/// A taper node by its angle made too steep by a stretch: refused, the entity info offers the
+/// steepest that builds, found for it once selected (docs/tools/taper.md#editing-a-node).
+#[test]
+fn a_taper_node_refused_after_a_stretch_has_its_steepest_sought() {
+    let mut e = tapering_all_round("angle");
+    e.input(ToolInput::Vcb("30".into()));
+    settled(&mut e);
+    key(&mut e, Key::Enter);
+    settled(&mut e);
+    let root = e.document().root();
+    let occ = e.document().module(root).unwrap().children()[0].id;
+    // Stretched to 80 high by its top grip.
+    e.set_tool(ToolKind::Stretch);
+    click(&mut e, DVec3::new(50.0, 30.0, 40.0));
+    click(&mut e, DVec3::new(50.0, 30.0, 40.0));
+    e.input(ToolInput::Vcb("80".into()));
+    settled(&mut e);
+    e.set_tool(ToolKind::Select);
+    e.enter(occ);
+    let (_, part, _) = e.document().resolve_part(&EntityPath::root(occ)).unwrap();
+    let node = part.children.iter().find(|b| part.body_of(b).op().is_some()).expect("a taper node").id;
+    assert!(part.refusal_of(node).is_some(), "refused at 80 high");
+    e.select(vec![node]);
+    settled(&mut e);
+    let l = e.node_limit(node).expect("its steepest found");
+    // atan(30 / 80) = 20.56°.
+    assert_eq!(l.angle, 20.5, "{l:?}");
 }
 
 /// An angle too steep typed and ✓ clicked at once (the field applies it as it loses the
@@ -10755,6 +10925,8 @@ fn an_angle_typed_before_a_taper_node_s_result_comes_is_kept() {
     let path = EntityPath::root(a);
     e.select(Vec::new());
     e.set_tool(ToolKind::Taper);
+    // The angle kept (the inset is at first).
+    e.set_tool_option("slope", crate::tools::OptionValue::Choice("angle".into()));
     let top = px(&e, DVec3::new(50.0, 50.0, 100.0));
     e.input(ToolInput::Hover { px: top });
     e.input(ToolInput::Click { px: top, mods: Modifiers::default() });

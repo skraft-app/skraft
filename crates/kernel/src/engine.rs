@@ -520,11 +520,7 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                 let steepest = matches!(task, Task::Steepest { .. });
                 let r = crate::node::node(&inputs, &children, op, picks, steepest)?;
                 if steepest {
-                    use crate::names::NodeRefusal;
-                    Output::Steepest(match r.refusal {
-                        Some(NodeRefusal::TooSteep { angle }) => angle,
-                        _ => None,
-                    })
+                    Output::Steepest(r.refusal.as_ref().and_then(crate::names::TaperLimit::of))
                 } else {
                     let display = r.solid.display().map_err(|e| e.to_string());
                     Output::Node {

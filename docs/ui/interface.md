@@ -959,6 +959,9 @@ test changes an option like a click does.
 - **Two kinds of options**: **settings** (the scope…), remembered per tool in the user
   preferences (`tool_options`), read by the tool from its `Cx`; and the **gesture's state**
   (copy, for Move and Rotate), which the tool holds itself and which is not remembered.
+- **A value's limit**: after a length or angle field, the largest value that builds once
+  the kernel has found it (`Editor::tool_option_limit`: a taper's, [Tapers](../tools/taper.md#the-steepest)),
+  a small button « 36,8° max » taking it.
 - The options are each tool's (its page lists them): the booleans' scope (all occurrences /
   this one) and what they keep ([Solid tools](../tools/solid-tools.md)), copy (Move, Rotate), the axes (Stretch, the copy tools), the shapes' offset and
   fillet, among others.
@@ -969,7 +972,7 @@ A choice's value or a toggle may name an icon (`icon`, a name the app maps to
 `apps/skraft/assets/icons/options/<name>.svg`, `icons::option`; `union` and `subtract` are the
 booleans' icons, shared with the drawing tools' « Solide »); the bar then draws the icon, its label
 going into the tip. Drawn after OCL's motifs (`get_action_option_btn_child` of Smart Reshape and
-Smart Draw): Stretch, Cuboid, Cylinder; the radius, "from a corner" and the regular prism's « Point » have none in OCL, drawn in the same style. The option's name stays as text before a choice. The card's items are centered
+Smart Draw): Stretch, Cuboid, Cylinder; the radius, "from a corner" and the regular prism's « Point » have none in OCL, drawn in the same style. Taper's « Mesure » (no OCL tool): an angle's two sides and its arc, a distance between two ticks — the measure alone, no part: drawn with one, the part and the measure did not read apart at 18 px (2026-12-20). The option's name stays as text before a choice. The card's items are centered
 in it.
 
 ### Look

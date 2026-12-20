@@ -33,22 +33,23 @@ impl Document {
         self.make_node(target, bodies, NodeOp::blend_of(blend, size, Vec::new()), picks, scope, solver)
     }
 
-    /// Wraps `bodies` of the part `target` places in a new taper node ([`Operation::Taper`]).
+    /// Wraps `bodies` of the part `target` places in a new taper node ([`Operation::Taper`]):
+    /// `slope` its angle, or its inset kept.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn taper(
         &mut self,
         target: &EntityPath,
         bodies: &[Id],
-        angle: f64,
+        slope: (f64, Option<f64>),
         pull: DVec3,
         picks: &[DVec3],
         scope: Scope,
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
-        if !taper_angle(angle) || !pull.is_finite() || pull == DVec3::ZERO {
+        if !taper_slope(slope) || !pull.is_finite() || pull == DVec3::ZERO {
             return Err(Error::Invalid(Refusal::NoBodies));
         }
-        self.make_node(target, bodies, NodeOp::taper_of(angle, pull.to_array()), picks, scope, solver)
+        self.make_node(target, bodies, taper_op(slope, pull.to_array()), picks, scope, solver)
     }
 
     /// Wraps `bodies` of the part `target` places in a new body node doing `op`, what it takes
@@ -125,24 +126,25 @@ impl Document {
         self.set_node(target, body, &change, picks, scope, solver)
     }
 
-    /// Changes the taper node `body` ([`Operation::SetTaper`]).
+    /// Changes the taper node `body` ([`Operation::SetTaper`]): `slope` its angle, or its inset
+    /// kept.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn set_taper(
         &mut self,
         target: &EntityPath,
         body: Id,
-        angle: f64,
+        slope: (f64, Option<f64>),
         pull: Option<DVec3>,
         picks: &[DVec3],
         scope: Scope,
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
-        if !taper_angle(angle) || pull.is_some_and(|p| !p.is_finite() || p == DVec3::ZERO) {
+        if !taper_slope(slope) || pull.is_some_and(|p| !p.is_finite() || p == DVec3::ZERO) {
             return Err(Error::Invalid(Refusal::NotANode));
         }
         let change = |op: &mut NodeOp| match op.taper_mut() {
             Some(op) => {
-                op.angle = angle;
+                (op.angle, op.inset) = slope;
                 if let Some(pull) = pull {
                     op.pull = pull.to_array();
                 }
@@ -218,17 +220,17 @@ impl Document {
                 composition_sign(&mut children);
                 (children, NodeOp::blend_of(*blend, *size, Vec::new()), picks, None)
             }
-            Operation::Taper { occurrences: bodies, angle, pull, picks, .. } => {
+            Operation::Taper { occurrences: bodies, angle, inset, pull, picks, .. } => {
                 let mut children: Vec<BodyOccurrence> = p.children.iter().filter(|b| bodies.contains(&b.id)).cloned().collect();
                 composition_sign(&mut children);
-                (children, NodeOp::taper_of(*angle, pull.to_array()), picks, None)
+                (children, taper_op((*angle, *inset), pull.to_array()), picks, None)
             }
             // A taper changed: its faces kept unless picked again.
-            Operation::SetTaper { occurrence: body, angle, pull, picks, .. } => {
+            Operation::SetTaper { occurrence: body, angle, inset, pull, picks, .. } => {
                 let b = p.child(*body).ok_or(Error::NotFound(*body))?;
                 let g = p.body(b.body).and_then(|d| d.composition.as_ref()).ok_or(Error::Invalid(Refusal::NotANode))?;
                 let mut op = g.op.as_ref().and_then(|o| o.taper()).ok_or(Error::Invalid(Refusal::NotANode))?.clone();
-                op.angle = *angle;
+                (op.angle, op.inset) = (*angle, *inset);
                 if let Some(pull) = pull {
                     op.pull = pull.to_array();
                 }
@@ -391,7 +393,20 @@ pub(crate) fn note_refused(defs: &mut [Body], inner: InnerRefusals) {
     }
 }
 
-/// Is `angle` (degrees) a taper's: not nought, below a right angle either way.
-fn taper_angle(angle: f64) -> bool {
-    angle.is_finite() && angle != 0.0 && angle.abs() < 89.0
+/// Is `slope` a taper's: an angle (degrees) not nought, below a right angle either way; or an
+/// inset (mm) not nought.
+fn taper_slope((angle, inset): (f64, Option<f64>)) -> bool {
+    match inset {
+        Some(inset) => inset.is_finite() && inset != 0.0,
+        None => angle.is_finite() && angle != 0.0 && angle.abs() < skraft_kernel::STEEPEST,
+    }
+}
+
+/// A taper of `slope` (its angle, or its inset kept) along `pull`, its faces to pick.
+fn taper_op(slope: (f64, Option<f64>), pull: [f64; 3]) -> NodeOp {
+    let mut op = NodeOp::taper_of(slope.0, pull);
+    if let Some(t) = op.taper_mut() {
+        t.inset = slope.1;
+    }
+    op
 }

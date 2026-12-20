@@ -276,6 +276,8 @@ pub fn option(name: &str) -> Option<ImageSource<'static>> {
     options!(
         "measure_overall",
         "measure_offset",
+        "slope_angle",
+        "slope_inset",
         "axes_active",
         "axes_context",
         "axes_entity",

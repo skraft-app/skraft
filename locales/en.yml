@@ -755,6 +755,9 @@ selection_scope:
   parts: "Parts"
   parts_tip: "A click takes the part under the cursor, at any depth, without entering its modules"
 option_bar:
+  # The steepest value that builds, after its field, taken in a click (a taper's: docs/tools/taper.md).
+  limit: "%{value} max"
+  limit_tip: "The steepest value that still builds: click to take it"
   # The keyboard in the tool's card under a finger (docs/ui/touch.md#modifiers).
   touch:
     keys: "Keys"
@@ -1179,6 +1182,9 @@ panel:
     # A round's or a chamfer's edges, picked again (docs/tools/rounds.md).
     blend_edges_tip: "Open the node and pick its edges again on its children"
     taper_faces_tip: "Open the node and pick its fixed face and faces again on its children"
+    # A taper too steep: the steepest that builds, taken in a click (docs/tools/taper.md).
+    taper_limit: "Take %{value}"
+    taper_limit_tip: "The steepest slope that still builds"
     title: "Entity Info"
     no_selection: "No selection"
     editing: "Editing “%{name}”"
@@ -1991,13 +1997,26 @@ tool:
     vcb: "Angle"
     option:
       angle_tip: "The taper's angle, positive to narrow, negative to flare, kept for the next ones"
+      slope: "Measure"
+      slope_tip: "How the slope is measured, and what the taper keeps when the part changes size"
+      by_angle: "Angle"
+      by_angle_tip: "Keep the angle: the part made longer, the inset grows (and may become too large)"
+      by_inset: "Inset"
+      by_inset_tip: "Keep the inset at the faces' end: the part made longer, the angle lessens"
+      inset: "Inset"
+      inset_tip: "How far the faces come in at their end farthest from the fixed face, positive to narrow, negative to flare, kept for the next ones"
     step:
       fixed: "Pick the fixed face"
       faces: "Pick the faces to slope (double-click: all round)"
     hint:
-      fixed: "Click the fixed face, flat: its outline keeps its size, the slope starts from it · double-click: with all round it · type the angle"
-      faces: "Click the faces to slope, square to the fixed face · double-click: the faces bordering it · type the angle · click the fixed face: change it"
-      validate: "Click more faces, or a picked one to drop it · type the angle · click the fixed face: change it · Enter: validate · Esc: drop the faces"
+      fixed: "Click the fixed face, flat: its outline keeps its size, the slope starts from it · double-click: with all round it · %{value}"
+      faces: "Click the dots of the faces to slope, or drag from one to the next · double-click: the faces bordering the fixed face · %{value} · click the magenta dot: change the fixed face"
+      validate: "Pull the blue dot for the slope, or %{value} · click more dots, or a taken one to drop it · click the magenta dot: change the fixed face · Enter: validate · Esc: drop the faces"
+      # The slope grip hovered or held (docs/tools/taper.md#the-slope-grip).
+      grip: "Pull the blue dot for the slope, it stops at the steepest that builds · or %{value} · Esc: the slope before"
+      # The value typed, in the hints above.
+      angle: "type the angle"
+      inset: "type the inset"
     not_flat: "The fixed face must be flat"
     not_square: "This face is not square to the fixed face"
     # Over a linked body's face (docs/model/bodies.md#links).
@@ -2650,8 +2669,8 @@ error:
     taper_no_face: "no face to slope"
     taper_not_flat: "the fixed face is not flat"
     taper_inclined: "a face is not square to the fixed face"
-    # The steepest angle that builds, in degrees.
-    taper_too_steep: "angle too steep: %{angle}° at most"
+    # The steepest angle that builds, in degrees, and the inset it gives at the far end, in mm.
+    taper_too_steep: "too steep: %{angle}° max, an inset of %{inset} mm"
     taper_closes: "angle too steep: the faces would meet"
   file:
     unreadable: "unreadable file: %{error}"

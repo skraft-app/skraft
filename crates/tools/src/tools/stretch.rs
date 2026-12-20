@@ -62,7 +62,7 @@ use super::{
 };
 use crate::camera::Ray;
 use crate::draw::{Brush, Drawer, Pen};
-use crate::infer::{EdgeRef, InferKind, Inference};
+use crate::infer::Inference;
 use crate::vcb::{self, Vcb, VcbKind, VcbValue};
 
 /// Both ends move, as far each (saved).
@@ -499,30 +499,6 @@ fn inside(p: DVec2, poly: &[DVec2]) -> bool {
 /// The scope a stretch takes now: the open part's, else the tool's.
 fn scope(cx: &Cx<'_>) -> Scope {
     if cx.open_part.is_some() { cx.part_scope } else { super::kit::scope::scope(cx, Scope::All) }
-}
-
-/// Does the inferred point tell a place along `dir` (OCL's `_stretch_ip_stable_along?`): a
-/// point (of the geometry, or where two curves cross: guides, axes, edges), an edge, a guide or
-/// a line across it, a face facing it? Elsewhere it slides along the axis.
-fn stable_along(i: &Inference, dir: DVec3) -> bool {
-    let across = |v: DVec3| v.dot(dir).abs() < 1e-6;
-    match i.kind {
-        k if k.is_point() => true,
-        InferKind::OnEdgeAndLine(_)
-        | InferKind::OnTwoLines(..)
-        | InferKind::OnGuideAndLine(_)
-        | InferKind::OnGuideAndEdge
-        | InferKind::OnTwoGuides => true,
-        InferKind::OnLine(_) => i.line.is_some_and(|(_, l)| across(l)),
-        InferKind::OnEdge | InferKind::OnGuide => match i.edge {
-            Some(EdgeRef::Straight(e)) => across(e),
-            // An arc (or a guide circle) in a plane across the axis.
-            Some(EdgeRef::Arc { tangent, radial, .. }) => across(tangent) && across(radial),
-            None => false,
-        },
-        InferKind::OnFace => i.hit.as_ref().is_some_and(|h| h.normal.cross(dir).length() < 1e-6),
-        _ => false,
-    }
 }
 
 /// What the cursor is over, the grips shown.
@@ -974,7 +950,7 @@ impl StretchTool {
             p
         };
         let inv = target.frame.inverse();
-        let inferred = cx.infer(px, |_| true, None).filter(|i| stable_along(i, target.dir(k)));
+        let inferred = cx.infer(px, |_| true, None).filter(|i| i.tells_place_along(target.dir(k)));
         Some(match inferred {
             Some(i) => Handle { index, at: clamp(inv.transform_point3(i.point)), magnetized: true, from: None },
             None => Handle { index, at: clamp(target.ray(cx, px).closest_on_line(a, DVec3::AXES[k])), magnetized: false, from: None },
@@ -991,7 +967,7 @@ impl StretchTool {
             q[k] = p[k];
             q
         };
-        self.snap = cx.infer(px, |_| true, None).filter(|i| stable_along(i, target.dir(k)));
+        self.snap = cx.infer(px, |_| true, None).filter(|i| i.tells_place_along(target.dir(k)));
         match &self.snap {
             Some(i) => {
                 let p = inv.transform_point3(i.point);
@@ -1248,7 +1224,7 @@ impl StretchTool {
         let inf = cx.infer(px, keep, None);
         // A feature or a face snapped to, even by the grip (the face around it, a hair off):
         // there; else nothing by the grip, and elsewhere the cursor along the axis.
-        let mut moved = match inf.filter(|i| stable_along(i, dir) && opposite.is_none_or(|op| (i.point - op).dot(dir).abs() > MIN)) {
+        let mut moved = match inf.filter(|i| i.tells_place_along(dir) && opposite.is_none_or(|op| (i.point - op).dot(dir).abs() > MIN)) {
             Some(i) => {
                 let m = (i.point - o).dot(dir) * side;
                 self.snap = Some(i);
@@ -1818,7 +1794,7 @@ impl Tool for StretchTool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::infer::LineKind;
+    use crate::infer::{EdgeRef, InferKind, LineKind};
 
     #[test]
     fn guides_tell_a_place_along_the_axis() {
@@ -1835,16 +1811,16 @@ mod tests {
         };
         let x = DVec3::X;
         // Where guides cross: a point.
-        assert!(stable_along(&at(InferKind::OnTwoLines(LineKind::Guide, LineKind::Guide), Some(DVec3::Y), None), x));
-        assert!(stable_along(&at(InferKind::OnEdgeAndLine(LineKind::Guide), Some(x), None), x));
-        assert!(stable_along(&at(InferKind::OnGuideAndEdge, None, None), x));
+        assert!(at(InferKind::OnTwoLines(LineKind::Guide, LineKind::Guide), Some(DVec3::Y), None).tells_place_along(x));
+        assert!(at(InferKind::OnEdgeAndLine(LineKind::Guide), Some(x), None).tells_place_along(x));
+        assert!(at(InferKind::OnGuideAndEdge, None, None).tells_place_along(x));
         // A guide line across the axis, not along it.
-        assert!(stable_along(&at(InferKind::OnLine(LineKind::Guide), Some(DVec3::Y), Some(EdgeRef::Straight(DVec3::Y))), x));
-        assert!(!stable_along(&at(InferKind::OnLine(LineKind::Guide), Some(x), Some(EdgeRef::Straight(x))), x));
+        assert!(at(InferKind::OnLine(LineKind::Guide), Some(DVec3::Y), Some(EdgeRef::Straight(DVec3::Y))).tells_place_along(x));
+        assert!(!at(InferKind::OnLine(LineKind::Guide), Some(x), Some(EdgeRef::Straight(x))).tells_place_along(x));
         // A guide circle in a plane across the axis, not tilted.
         let circle = |tangent, radial| Some(EdgeRef::Arc { tangent, radial, center: DVec3::ZERO, radius: 1.0 });
-        assert!(stable_along(&at(InferKind::OnGuide, None, circle(DVec3::Y, DVec3::Z)), x));
-        assert!(!stable_along(&at(InferKind::OnGuide, None, circle(DVec3::Y, x)), x));
+        assert!(at(InferKind::OnGuide, None, circle(DVec3::Y, DVec3::Z)).tells_place_along(x));
+        assert!(!at(InferKind::OnGuide, None, circle(DVec3::Y, x)).tells_place_along(x));
     }
 
     #[test]

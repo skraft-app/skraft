@@ -24,7 +24,7 @@ mod select;
 mod shapes;
 mod slice;
 mod stretch;
-mod taper;
+pub(crate) mod taper;
 mod trim;
 
 pub use blend::{BlendTool, SIZE_OPTION, option_default as blend_option_default};
@@ -51,7 +51,9 @@ pub use select::SelectTool;
 pub use shapes::{CuboidTool, CylinderTool, PART_TOOLS, PrismTool, RegularPrismTool, sign_of, synced_with};
 pub use slice::SliceTool;
 pub use stretch::StretchTool;
-pub use taper::{ANGLE_OPTION as TAPER_ANGLE_OPTION, TaperTool, option_default as taper_option_default};
+pub use taper::{
+    ANGLE_OPTION as TAPER_ANGLE_OPTION, INSET_OPTION as TAPER_INSET_OPTION, TaperTool, option_default as taper_option_default,
+};
 pub use trim::TrimTool;
 
 use std::collections::BTreeMap;
@@ -954,6 +956,9 @@ pub struct Cx<'a> {
     /// The panels of that preview the kernel failed to make: their dots red, the paneling
     /// refused while they are.
     pub panels_failed: &'a [skraft_kernel::paneling::PanelTask],
+    /// The steepest taper of the faces the tool previews, once found (docs/tools/taper.md):
+    /// where the slope grip stops.
+    pub taper_limit: Option<skraft_kernel::names::TaperLimit>,
 }
 
 /// How near on screen, in pixels, a point inferred at a pilot's pixel must be to the world

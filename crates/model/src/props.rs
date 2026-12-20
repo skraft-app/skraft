@@ -496,8 +496,9 @@ use crate::{Units, measure};
 /// The currency a money typed without one takes, when nothing else gives it.
 pub const DEFAULT_CURRENCY: &str = "EUR";
 
-/// `x` without needless decimals (at most `decimals`), as the locale writes it.
-fn plain(x: f64, decimals: usize) -> String {
+/// `x` without needless decimals (at most `decimals`), as the locale writes it: the values a
+/// property shows, the sizes a node's refusal says.
+pub(crate) fn plain(x: f64, decimals: usize) -> String {
     let text = format!("{x:.decimals$}");
     let text = if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_owned() } else { text };
     skraft_i18n::number(if text == "-0" { "0" } else { &text })

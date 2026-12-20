@@ -104,8 +104,12 @@ pub struct BlendOp {
 /// face, which keeps its outline — inwards for a positive angle, outwards for a negative one.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct TaperOp {
-    /// Degrees.
+    /// Degrees. With an `inset`, the angle it gave when last computed.
     pub angle: f64,
+    /// The inset kept at the faces' far end (mm, of the angle's sign), the angle following the
+    /// faces' height; none: the angle kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inset: Option<f64>,
     /// The fixed face, its plane the neutral plane; none before it is picked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fixed: Option<FaceTag>,
@@ -119,7 +123,7 @@ pub struct TaperOp {
 impl NodeOp {
     /// A taper of `angle` degrees along `pull`, its faces to pick.
     pub fn taper_of(angle: f64, pull: [f64; 3]) -> NodeOp {
-        NodeOp::Taper(TaperOp { angle, fixed: None, pull, faces: Vec::new() })
+        NodeOp::Taper(TaperOp { angle, inset: None, fixed: None, pull, faces: Vec::new() })
     }
 
     /// Its taper, when it is one.
@@ -309,8 +313,46 @@ pub enum NodeRefusal {
     /// square to the fixed face.
     Inclined,
     /// A taper's angle is too steep: `angle` (degrees) the steepest that builds, when the
-    /// kernel says.
-    TooSteep { angle: Option<f64> },
+    /// kernel says, the inset (mm) it gives at the faces' far end, and that end's height from
+    /// the fixed face's plane ([`TaperLimit`]).
+    TooSteep {
+        angle: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        inset: Option<f64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        height: Option<f64>,
+    },
+}
+
+/// The steepest angle a taper takes, either way (degrees): a right angle is the kernel's limit.
+pub const STEEPEST: f64 = 89.0;
+
+/// The steepest taper that builds (docs/tools/taper.md): its angle (degrees, of the taper's
+/// sign, a tenth down), the inset (mm) it gives at the faces' far end, and that end's height
+/// from the fixed face's plane — the kernel's, which the tool's measures take
+/// (`crates/tools/src/tools/taper.rs`).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct TaperLimit {
+    pub angle: f64,
+    pub inset: f64,
+    pub height: f64,
+}
+
+impl TaperLimit {
+    /// The refusal of a taper past it, saying it.
+    pub fn refusal(&self) -> NodeRefusal {
+        NodeRefusal::TooSteep { angle: Some(self.angle), inset: Some(self.inset), height: Some(self.height) }
+    }
+
+    /// What `refusal` says of the steepest that builds, when it does.
+    pub fn of(refusal: &NodeRefusal) -> Option<TaperLimit> {
+        match *refusal {
+            NodeRefusal::TooSteep { angle: Some(angle), inset, height } => {
+                Some(TaperLimit { angle, inset: inset.unwrap_or(0.0), height: height.unwrap_or(0.0) })
+            }
+            _ => None,
+        }
+    }
 }
 
 /// Each leaf's `solid` index of `bodies`, at any depth, replaced by `f` of it.

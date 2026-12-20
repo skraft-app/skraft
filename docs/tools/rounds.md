@@ -73,7 +73,11 @@ the error colour (`Field::bad`), why in its tip. **Enter while the preview is co
 value typed, then ✓ clicked: the field applies it in the same frame) waits for it
 (`Editor::enter_waits`), taken or refused as it comes; another tool chosen meanwhile gives it
 at once, the operation applied or failing as before. Applied, the preview is held until the
-kernel gives the part its new shape (`Editor::held`, as a stretch's).
+kernel gives the part its new shape (`Editor::held`, as a stretch's). **A value changed** on
+the same part or body keeps the last preview drawn until the next comes
+(`Editor::drop_blend_shown` only when what is previewed changes, or the next is refused):
+**why** (decided 2026-12-20), the source drawn between two previews flashed at each step of a
+grip dragged.
 
 ## Editing a node
 

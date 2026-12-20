@@ -617,7 +617,8 @@ fn a_taper_node_is_written_as_such_and_an_older_draft_read_as_one() {
     let mut h = History::new(Document::new());
     let (target, part, board, drill) = drilled_board(&mut h);
     let picks = vec![DVec3::new(100.0, 25.0, 18.0), DVec3::new(100.0, 0.0, 9.0)];
-    let op = Operation::Taper { target, occurrences: vec![board, drill], angle: 3.0, pull: DVec3::NEG_Z, picks, scope: Scope::All };
+    let op =
+        Operation::Taper { target, occurrences: vec![board, drill], angle: 3.0, inset: None, pull: DVec3::NEG_Z, picks, scope: Scope::All };
     let node = h.apply(op).unwrap().body_occurrences[0];
     let json = h.document().to_json().unwrap();
     assert!(json.contains(r#""op":{"taper":{"angle":3.0"#), "{json}");
