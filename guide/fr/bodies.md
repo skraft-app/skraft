@@ -8,7 +8,12 @@ sous la pièce. Ici, une traverse percée de deux trous : un brut et deux usinag
 Des corps peuvent être réunis en une **composition** : ils se déplacent ensemble, se copient
 ensemble, et un usinage dans une composition n'enlève de matière qu'aux bruts de sa composition.
 
-1. Dans la pièce ouverte, sélectionner les corps à grouper : ici les deux trous.
+1. Dans la pièce ouverte, sélectionner les corps à grouper : ici les deux trous, d'un
+   rectangle tiré vers la droite autour d'eux. Il ne prend que ce qu'il contient entièrement :
+   les trous, pas le brut ([Sélectionner](select.md)).
+
+   ![Les deux trous pris par un rectangle, le brut laissé](../images/fr/bodies-07-window.png)
+
 2. Dans l'onglet « Composer », groupe « Composants », choisir « Grouper » (raccourci G).
 
    ![« Grouper » dans le groupe « Composants » du ruban](../images/fr/bodies-02-tool.png)
