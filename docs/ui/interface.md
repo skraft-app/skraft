@@ -405,6 +405,10 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
 - **`style::caps_title`**, a small title in capitals in the weak ink: a list's section
   (`command_header`), the start page's « FICHIERS RÉCENTS » and « ACTUALITÉS », the support
   box's parts.
+- **`link`**, a link opening a page in the browser, ` ↗` after it: the links' colour, or the
+  weak text's for an action offered beside the main ones; the pointing hand and an underline
+  (`underline`) when hovered: the start page's « Toutes les actualités », the support box's
+  links ([Community](community.md)).
 - **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
   confirmation).
 - **`overlay::leader`**, a figure's leader to its text — a dot, a slant, a short shelf —, in
