@@ -75,10 +75,11 @@ often half the width: the faces then meet in a ridge.
 <!-- src: 31d6538eb079 -->
 ### The slope's dot
 
-<!-- src: 1ece0aad7eba -->
+<!-- src: 78d487597a2c -->
 The blue dot at the foot of a face (the one under the pointer) shows the slope: with the angle,
-the arc between the face's original place and the leaning face; with the inset, its dimension.
-Pull it to change the slope:
+the arc between the face's original place and the leaning face; with the inset, its value on
+the line from the face's foot to the dot (just past the dot when the line is too short). Pull
+it to change the slope:
 
 <!-- src: 304f1bc283d6 -->
 - it moves by steps of 0.5° or 1 mm, or snaps to a vertex, a point or a crossing, an edge or a
@@ -103,10 +104,11 @@ and its entity info offers the steepest slope that builds, “Take 20.5°”.
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
 
-<!-- src: e4311c821bc7 -->
+<!-- src: 4bff4a3a9118 -->
 - **The inset** (“Inset”): `3`, or **the angle** (“Angle”): `3` in degrees, as the measure
   chosen, at any time while choosing the faces ([Typing values](values.md)). Positive, the faces
-  draw closer as they go away from the fixed face; negative, they spread out.
+  draw closer as they go away from the fixed face; negative, they spread out. The value is shown
+  with its sign (`-40` for faces spreading out): typing it again as it is gives the same slope.
 
 <!-- src: a6b0c2d92780 -->
 ## The options
