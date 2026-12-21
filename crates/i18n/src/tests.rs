@@ -290,6 +290,9 @@ fn texts_numbers_and_the_locale() {
     assert_eq!(translate("no.such.key", &[]), "no.such.key");
     assert_eq!(locale_name("fr"), "Français");
     assert_eq!(number("-12.5"), "-12,5");
+    assert_eq!(integer(999), "999");
+    assert_eq!(integer(2_542), "2\u{202F}542");
+    assert_eq!(integer(1_234_567), "1\u{202F}234\u{202F}567");
     assert_eq!((decimal_separator(), list_separator()), (',', ';'));
     assert_eq!(ellipsis("Ouvrir"), "Ouvrir…");
     assert!(available_locales().contains(&DEFAULT_LOCALE.to_owned()));
