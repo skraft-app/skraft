@@ -100,6 +100,8 @@ pub struct SkraftApp {
     /// The check for a new version (docs/ui/updates.md).
     #[cfg(not(target_arch = "wasm32"))]
     updates: crate::dialogs::update::Updates,
+    /// The community's data being read, the news' pictures (docs/ui/community.md).
+    pub(crate) community: crate::system::community::Community,
     /// The journal window, while open (`app.journal`).
     journal_window: Option<crate::dialogs::journal_window::JournalWindow>,
     /// The kit's gallery, while open (`debug.kit_gallery`).
@@ -377,6 +379,7 @@ impl SkraftApp {
             about_open: false,
             #[cfg(not(target_arch = "wasm32"))]
             updates: crate::dialogs::update::Updates::new(&cc.egui_ctx),
+            community: crate::system::community::Community::new(&cc.egui_ctx),
             journal_window: None,
             kit_gallery: None,
             capturing: None,
@@ -421,6 +424,7 @@ impl SkraftApp {
         app.reopen_documents();
         #[cfg(not(target_arch = "wasm32"))]
         app.updates.start(&app.prefs.updates);
+        app.community.start(&app.prefs.community);
         #[cfg(not(target_arch = "wasm32"))]
         crate::system::opened::set_context(&cc.egui_ctx);
         #[cfg(target_arch = "wasm32")]
@@ -585,6 +589,7 @@ impl eframe::App for SkraftApp {
         if let Some(note) = self.updates.poll(&mut self.prefs.updates) {
             self.toasts.push(note);
         }
+        self.community.poll(&mut self.prefs.community);
         // A window too small for the app shows only that, the documents open behind
         // (docs/ui/interface.md#too-small).
         let room = ctx.content_rect().size();

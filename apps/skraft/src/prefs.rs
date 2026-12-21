@@ -112,6 +112,8 @@ pub struct Preferences {
     /// The check for a new version and what it found (docs/ui/updates.md; desktop).
     #[cfg(not(target_arch = "wasm32"))]
     pub updates: crate::dialogs::update::Prefs,
+    /// The community's data last read (docs/ui/community.md).
+    pub community: crate::system::community::Prefs,
 }
 
 impl Default for Preferences {
@@ -151,6 +153,7 @@ impl Default for Preferences {
             history_memory: DEFAULT_HISTORY_MEMORY,
             #[cfg(not(target_arch = "wasm32"))]
             updates: crate::dialogs::update::Prefs::default(),
+            community: crate::system::community::Prefs::default(),
         }
     }
 }
