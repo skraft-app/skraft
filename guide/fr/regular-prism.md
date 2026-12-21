@@ -39,6 +39,9 @@ plats, ses arêtes arrondies d'un « Congé » de 4 : `8s`, `4r`, puis le centre
 
 ![Le pied hexagonal et, à côté, un poteau octogonal de 80 sur plats, ses arêtes arrondies](../images/fr/regular-prism-05-flats.png)
 
+Dans la mise en plan, le centre d'un prisme régulier se cote comme un sommet : du centre à un
+coin, la « Cote » donne son rayon ([Coter et annoter une feuille](annotate.md#les-cotes)).
+
 ## Taper les cotes
 
 Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entrée les applique

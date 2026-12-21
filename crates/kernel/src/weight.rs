@@ -119,6 +119,11 @@ impl Snaps {
             SnapCurve::Polyline { points, .. } => items(points),
             SnapCurve::Segment { .. } | SnapCurve::Arc { .. } => 0,
         });
-        size_of::<Snaps>() as u64 + items(&self.vertices) + items(&self.edges) + sampled.sum::<u64>() + items(&self.planes)
+        size_of::<Snaps>() as u64
+            + items(&self.vertices)
+            + items(&self.edges)
+            + sampled.sum::<u64>()
+            + items(&self.planes)
+            + items(&self.centres)
     }
 }

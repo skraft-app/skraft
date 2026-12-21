@@ -820,6 +820,53 @@ fn a_dimension_anchor_follows_its_vertex_by_name_through_a_stretch() {
     assert_eq!(h.document().find(&Subject::Model, &anchor), None);
 }
 
+#[test]
+fn a_dimension_anchor_follows_a_regular_polygons_centre_through_a_stretch() {
+    let mut h = History::new(Document::new());
+    let root = h.document().root();
+    // A heptagonal prism of radius 500 about (100, 50), 20 high (issue #60).
+    let profile: Vec<skraft_kernel::profile::Corner> = (0..7)
+        .map(|i| {
+            let a = std::f64::consts::TAU * i as f64 / 7.0;
+            skraft_kernel::profile::Corner::new(DVec2::new(100.0, 50.0) + DVec2::new(a.cos(), a.sin()) * 500.0)
+        })
+        .collect();
+    let b = h
+        .apply(Operation::AddPrimitive {
+            context: root,
+            primitive: Primitive::Prism { origin: DVec3::ZERO, profile, height: 20.0 },
+            placement: DAffine3::IDENTITY,
+            material: None,
+        })
+        .unwrap()
+        .created[0];
+    let doc = h.document();
+    let placed = doc.subject_parts(&Subject::Model).into_iter().find(|p| p.path.entity == b).unwrap();
+    let top = DVec3::new(100.0, 50.0, 20.0);
+    let shape = doc.part(placed.part).unwrap().shape().clone();
+    // In the part's axes.
+    let local = placed.transform.inverse().transform_point3(top);
+    let k = shape.centres().iter().position(|c| (c.point - local).length() < 1e-6).unwrap() as u32;
+    let anchor = doc.anchor(&placed, Entity::Centre, k, local).unwrap();
+    assert_eq!(anchor.names.len(), 8, "its cap and its sides named");
+    let found = doc.find(&Subject::Model, &anchor).unwrap().point();
+    assert!((found - top).length() < 1e-6, "{found}");
+    // Stretched 30 up past its middle: the top's centre by its faces' names, 30 higher.
+    h.apply(Operation::Stretch {
+        context: vec![],
+        occurrences: vec![b],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::Z,
+        cuts: vec![10.0],
+        moves: vec![0.0, 30.0],
+        scope: Scope::All,
+        cutters: None,
+    })
+    .unwrap();
+    let found = h.document().find(&Subject::Model, &anchor).unwrap().point();
+    assert!((found - (top + DVec3::Z * 30.0)).length() < 1e-6, "{found}");
+}
+
 /// A part made of several bodies (issue #15: a rail and its tenon, joined): its shape's faces
 /// named by the kernel, as it is joined, cut and stretched, so that a dimension follows its
 /// corner as on a single body.

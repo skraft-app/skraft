@@ -276,6 +276,9 @@ pub(super) fn features<'a>(
         };
         offer(p, InferKind::Endpoint, None, crossed);
     }
+    for c in &s.centres {
+        offer(t.transform_point3(*c), InferKind::Center, None, Vec::new());
+    }
     for e in &s.edges {
         let edge_at = |p: DVec3| Some((curve_ref(&e.curve, t, p)?, drawn(&e.curve, t)));
         if let Some(m) = e.curve.midpoint() {

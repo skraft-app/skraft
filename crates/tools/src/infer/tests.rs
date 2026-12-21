@@ -150,6 +150,28 @@ fn centre_of_a_cylinder() {
 }
 
 #[test]
+fn centre_of_a_regular_polygon() {
+    let mut e = top_editor(DVec3::ZERO);
+    // A heptagonal prism of radius 600 (issue #60); a square one's centre is not offered.
+    let c = DVec3::new(200.0, 200.0, 50.0);
+    let polygon = |n: usize, c: DVec3| -> Vec<skraft_kernel::profile::Corner> {
+        (0..n)
+            .map(|i| {
+                let a = std::f64::consts::TAU * i as f64 / n as f64;
+                skraft_kernel::profile::Corner::new(c.truncate() + glam::DVec2::new(a.cos(), a.sin()) * 600.0)
+            })
+            .collect()
+    };
+    add(&mut e, Primitive::Prism { origin: DVec3::ZERO, profile: polygon(7, c), height: 50.0 });
+    let i = at(&e, c + DVec3::new(4.0, -3.0, 0.0));
+    assert_eq!(i.kind, InferKind::Center);
+    assert!((i.point - c).length() < 1e-9, "{}", i.point);
+    let square = c + DVec3::X * 2000.0;
+    add(&mut e, Primitive::Prism { origin: DVec3::ZERO, profile: polygon(4, square), height: 50.0 });
+    assert_eq!(at(&e, square + DVec3::new(4.0, -3.0, 0.0)).kind, InferKind::OnFace);
+}
+
+#[test]
 fn hidden_features_are_not_inferred() {
     let mut e = top_editor(DVec3::ZERO);
     // A small box under a slab: its top corner is right under the cursor, but hidden.

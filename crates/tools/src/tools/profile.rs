@@ -357,7 +357,7 @@ fn staying(cx: &Cx<'_>, b: &BodyProfile, moving: &[usize], z: f64) -> Snaps {
             SnapEdge { id: i as u32, curve }
         })
         .collect();
-    Snaps { vertices, edges, planes: Vec::new() }
+    Snaps { vertices, edges, planes: Vec::new(), centres: Vec::new() }
 }
 
 /// The profile without its corner `i`, the side before it running on straight to the next one.

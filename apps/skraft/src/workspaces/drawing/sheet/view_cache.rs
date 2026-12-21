@@ -39,8 +39,12 @@ pub(super) type SnapEdge = (usize, u32, skraft_model::kernel::topo::EdgeShape, V
 /// part's axes and on the sheet, the face's radius's slope along its axis (0: a cylinder).
 pub(super) type SnapSilhouette = (usize, u32, (DVec3, DVec3), [DVec2; 2], f64);
 
-/// What a dimension's tool picks in a view: its parts' vertices, edges and silhouettes on the
-/// sheet.
+/// A centre a dimension's tool may pick: its placed part, its index (`Solid::centres`), its
+/// point in the part's axes and on the sheet, its circle's or polygon's edges.
+pub(super) type SnapCentre = (usize, u32, DVec3, DVec2, Vec<u32>);
+
+/// What a dimension's tool picks in a view: its parts' vertices, edges, silhouettes and
+/// centres on the sheet.
 #[derive(Default)]
 pub(super) struct Snaps {
     /// (placed part, vertex, its point in the part's axes, on the sheet).
@@ -50,6 +54,8 @@ pub(super) struct Snaps {
     pub(super) edges: Vec<SnapEdge>,
     /// Its turned faces' silhouettes, in a parallel view.
     pub(super) silhouettes: Vec<SnapSilhouette>,
+    /// Its circles' and regular polygons' centres.
+    pub(super) centres: Vec<SnapCentre>,
 }
 
 impl ViewData {
@@ -70,7 +76,7 @@ impl ViewData {
         Some(v)
     }
 
-    /// Its vertices, edges and silhouettes on the sheet.
+    /// Its vertices, edges, silhouettes and centres on the sheet.
     pub(super) fn snaps(&self, e: &Editor, r: &Resolved<'_>) -> &Snaps {
         self.snaps.get_or_init(|| {
             let Some(centre) = self.centre() else { return Snaps::default() };
@@ -113,6 +119,12 @@ impl ViewData {
                     }
                     let sheet: Vec<DVec2> = pts.iter().map(|q| on_sheet(p.transform.transform_point3(*q))).collect();
                     s.edges.push((k, i, es, pts, sheet));
+                }
+                for (i, c) in shape.centres().into_iter().enumerate() {
+                    let w = p.transform.transform_point3(c.point);
+                    if sight.seen(w) {
+                        s.centres.push((k, i as u32, c.point, on_sheet(w), c.edges));
+                    }
                 }
                 // Its turned faces' silhouettes, seen along the view in the part's axes (a
                 // perspective's left out).

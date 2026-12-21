@@ -42,8 +42,8 @@ fn near_polyline(line: &[DVec2], p: DVec2) -> (f64, usize, f64) {
     best
 }
 
-/// What a dimension's tool picks at `p` (sheet millimetres) within `reach`: a vertex or, none
-/// near, a straight edge or a turned face's silhouette (linear; after an edge, one parallel to
+/// What a dimension's tool picks at `p` (sheet millimetres) within `reach`: a vertex or a
+/// centre (a circle's, a regular polygon's) or, none near, a straight edge or a turned face's silhouette (linear; after an edge, one parallel to
 /// it, as the view shows them — as the model has them in an oblique view) or an edge (a
 /// circle's seen face on, or a straight one along a cylinder: radius, diameter; a straight
 /// one: angle; one of a chamfer: chamfer), a cylinder's silhouette (diameter)
@@ -96,10 +96,10 @@ pub(super) fn pick_at(
         // The first pick's straight edge, in the subject's axes: what a second edge runs along.
         let along = first.filter(|_| tool == SheetTool::Linear).and_then(|(_, a)| e.document().find(r.subject, a)?.line(r.frame.forward));
         let pick = ViewPick { e, id, r: &r, data: &data, snaps, sight: dims::Sight::of(&r, centre), seen, along, tool, p, reach };
-        // A vertex first (linear), else an edge, else a turned face's silhouette; a linear
+        // A vertex or a centre first (linear), else an edge, else a turned face's silhouette; a linear
         // dimension's silhouette also beats another silhouette's face of this view.
         if tool == SheetTool::Linear {
-            pick.vertices(&mut best);
+            pick.points(&mut best);
         }
         if tool != SheetTool::Linear || best.0.is_none() {
             pick.edges(&mut best);
@@ -158,15 +158,23 @@ impl ViewPick<'_> {
         })
     }
 
-    /// Its vertices.
-    fn vertices(&self, best: &mut Best) {
-        for (k, v, q, at) in &self.snaps.vertices {
+    /// Its vertices, and its circles' and regular polygons' centres (a centre seen while one
+    /// of its edges is drawn).
+    fn points(&self, best: &mut Best) {
+        // Each with the edges of its centre (none: a vertex).
+        let vertices = self.snaps.vertices.iter().map(|&(k, v, q, at)| (k, v, q, at, None));
+        let centres = self.snaps.centres.iter().map(|(k, c, q, at, edges)| (*k, *c, *q, *at, Some(edges.as_slice())));
+        for (k, index, q, at, edges) in vertices.chain(centres) {
             let dist = at.distance(self.p);
-            let depth = self.sight.depth(self.data.placed[*k].transform.transform_point3(*q));
-            if dist <= self.reach && best.better(dist, depth) && self.seen.as_ref().is_none_or(|s| s.shows_vertex(self.snaps, *k, *q, *at))
-            {
-                let Some(anchor) = self.e.document().anchor(&self.data.placed[*k], Entity::Vertex, *v, *q) else { continue };
-                best.0 = Some((dist, depth, self.id, anchor, vec![*at]));
+            let depth = self.sight.depth(self.data.placed[k].transform.transform_point3(q));
+            let shown = |s: &Arc<Visible>| match edges {
+                None => s.shows_vertex(self.snaps, k, q, at),
+                Some(edges) => s.shows_any(k, edges),
+            };
+            if dist <= self.reach && best.better(dist, depth) && self.seen.as_ref().is_none_or(shown) {
+                let entity = if edges.is_some() { Entity::Centre } else { Entity::Vertex };
+                let Some(anchor) = self.e.document().anchor(&self.data.placed[k], entity, index, q) else { continue };
+                best.0 = Some((dist, depth, self.id, anchor, vec![at]));
             }
         }
     }

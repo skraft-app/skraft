@@ -6,7 +6,7 @@
 use std::f64::consts::TAU;
 
 use glam::{DAffine3, DVec3};
-use solidcore_record::brep::{Curve, Loop, Surface};
+use solidcore_record::brep::{Brep as Record, Curve, Loop, Surface};
 
 use crate::Solid;
 use crate::snaps::plane_of;
@@ -353,6 +353,86 @@ impl Solid {
     }
 }
 
+/// A centre a dimension or a tool may take (docs/ui/drawing.md#dimensions,
+/// docs/tools/inferences.md): a circle's or an arc's, or a regular polygon's — a loop of a
+/// planar face whose straight sides are all alike.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Centre {
+    pub point: DVec3,
+    /// The normal of its circle's or polygon's plane (unit).
+    pub normal: DVec3,
+    /// Its edges: the circle's (its arcs), the polygon's sides.
+    pub edges: Vec<u32>,
+}
+
+/// How far two lengths of a regular polygon may differ, relative to them.
+const REGULAR: f64 = 1e-6;
+
+/// The regular polygons `r`'s planar faces' loops make: 3 sides, or 5 and more (a square is
+/// left out: every box's face would offer its centre).
+pub(crate) fn regular_polygons(r: &Record) -> Vec<Centre> {
+    let point = |v: u32| r.vertices.get(v as usize).map(|v| v3(v.point));
+    let mut out = Vec::new();
+    for face in &r.faces {
+        let Some(plane) = plane_of(&face.surface) else { continue };
+        for l in &face.loops {
+            let Loop::Edges { edges } = l else { continue };
+            if edges.len() < 3 || edges.len() == 4 {
+                continue;
+            }
+            // Its corners in order, each side straight.
+            let corners: Option<Vec<DVec3>> = edges
+                .iter()
+                .map(|oe| {
+                    let e = r.edges.get(oe.edge as usize)?;
+                    matches!(e.curve, Curve::Line { .. }).then_some(())?;
+                    point(e.vertices[if oe.forward { 0 } else { 1 }])
+                })
+                .collect();
+            let Some(corners) = corners else { continue };
+            let n = corners.len();
+            let centre = corners.iter().sum::<DVec3>() / n as f64;
+            let side = corners[0].distance(corners[1]);
+            let radius = corners[0].distance(centre);
+            let alike = |x: f64, y: f64| (x - y).abs() <= REGULAR * y;
+            if side > 0.0
+                && corners.iter().all(|c| alike(c.distance(centre), radius))
+                && (0..n).all(|i| alike(corners[i].distance(corners[(i + 1) % n]), side))
+            {
+                out.push(Centre { point: centre, normal: plane.normal, edges: edges.iter().map(|oe| oe.edge).collect() });
+            }
+        }
+    }
+    out
+}
+
+impl Solid {
+    /// Its centres: each circle's (its arcs gathered), then each regular polygon's.
+    pub fn centres(&self) -> Vec<Centre> {
+        let mut out: Vec<(Centre, f64)> = Vec::new();
+        for e in 0..self.edge_count() as u32 {
+            let Some(EdgeShape::Circle { centre, normal, radius, .. }) = self.edge_shape(e) else { continue };
+            let tol = 1e-9 * (1.0 + radius);
+            let same = |c: &(Centre, f64)| {
+                c.0.point.distance(centre) <= tol && c.0.normal.cross(normal).length() < PARALLEL && (c.1 - radius).abs() <= tol
+            };
+            match out.iter_mut().find(|c| same(c)) {
+                Some(c) => c.0.edges.push(e),
+                None => out.push((Centre { point: centre, normal, edges: vec![e] }, radius)),
+            }
+        }
+        out.into_iter().map(|(c, _)| c).chain(regular_polygons(&self.record)).collect()
+    }
+
+    /// The faces around centre `c` (its edges'), each once.
+    pub fn centre_faces(&self, c: &Centre) -> Vec<u32> {
+        let mut out: Vec<u32> = c.edges.iter().flat_map(|&e| self.edge_faces(e)).collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+}
+
 #[cfg(all(test, feature = "engine"))]
 mod tests {
     use super::*;
@@ -371,6 +451,50 @@ mod tests {
 
     fn near(a: DVec3, b: DVec3) -> bool {
         a.distance(b) < 1e-6
+    }
+
+    /// A regular prism of `n` sides, radius `r`, centred on `c`, 10 high.
+    fn regular_prism(n: usize, c: DVec3, r: f64) -> Solid {
+        let profile: Vec<crate::profile::Corner> = (0..n)
+            .map(|i| {
+                let a = TAU * i as f64 / n as f64;
+                crate::profile::Corner::new(c.truncate() + glam::DVec2::new(a.cos(), a.sin()) * r)
+            })
+            .collect();
+        Solid::new_prism(DVec3::new(0.0, 0.0, c.z), &profile, 10.0).unwrap()
+    }
+
+    #[test]
+    fn a_regular_prism_has_its_ends_centres() {
+        let c = DVec3::new(100.0, 50.0, 0.0);
+        let s = regular_prism(7, c, 500.0);
+        let centres = s.centres();
+        assert_eq!(centres.len(), 2, "{centres:?}");
+        for z in [0.0, 10.0] {
+            let k = centres.iter().find(|k| near(k.point, c + DVec3::Z * z)).expect("a centre at each end");
+            assert_eq!(k.edges.len(), 7);
+            assert!(k.normal.cross(DVec3::Z).length() < 1e-9);
+            // Its cap and its 7 sides.
+            assert_eq!(s.centre_faces(k).len(), 8);
+        }
+        // A triangle too; a square, a box's faces, not.
+        assert_eq!(regular_prism(3, c, 20.0).centres().len(), 2);
+        assert!(regular_prism(4, c, 20.0).centres().is_empty());
+        assert!(Solid::new_box(DVec3::ZERO, DVec3::splat(20.0)).unwrap().centres().is_empty());
+    }
+
+    #[test]
+    fn a_hole_has_its_circles_centres_and_a_mortise_its_polygons() {
+        let a = Solid::new_box(DVec3::ZERO, DVec3::new(100.0, 100.0, 20.0)).unwrap();
+        let hole = Solid::new_cylinder(DVec3::new(30.0, 30.0, -5.0), 4.0, 30.0).unwrap();
+        let mortise = regular_prism(6, DVec3::new(70.0, 70.0, 10.0), 8.0);
+        let d = a.boolean(&hole, BooleanOp::Difference).unwrap().boolean(&mortise, BooleanOp::Difference).unwrap();
+        let mut got: Vec<DVec3> = d.centres().into_iter().map(|k| k.point).collect();
+        got.sort_by(|p, q| p.x.total_cmp(&q.x).then(p.z.total_cmp(&q.z)));
+        // The hole's two circles; the mortise's bottom and its opening (a loop inside the top).
+        let want = [DVec3::new(30.0, 30.0, 0.0), DVec3::new(30.0, 30.0, 20.0), DVec3::new(70.0, 70.0, 10.0), DVec3::new(70.0, 70.0, 20.0)];
+        assert_eq!(got.len(), 4, "{got:?}");
+        assert!(got.iter().zip(want).all(|(p, q)| near(*p, q)), "{got:?}");
     }
 
     #[test]
