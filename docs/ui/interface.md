@@ -309,8 +309,10 @@ In `apps/skraft/src/kit/widgets.rs`:
   icon, a veil of that colour when hovered; without an action, the warning alone.
 - **`veiled_area`**, a frameless area of a bar laid out by hand (the title bar's mark and
   name, its search): a veil when hovered or pressed, under what is drawn in it.
-- **`bar_menu`**, a bar's menu button (the title bar's « Fichier », its remote control mark):
-  frameless, lit while its menu is open (`menu_open`), its menu in the app's style.
+- **`bar_menu`**, a bar's menu button (the title bar's « Fichier », its remote control mark, the
+  option bar's « » »): frameless, lit while its menu is open (`menu_open`), its menu in the app's
+  style. An image's is a square drawn by hand, as high as the bar: egui's image button kept
+  margins changing with its state, 2 pt narrower hovered, and the menu hung from it moved.
 - **`pin_menu`**, the menus choosing what a bar shows (the ribbon's groups, the ▾ of the view
   bar and of the quick tools; `pin_list` in a submenu): each command's row and its pin, all
   rows one width so the pins line up (the widest row's as drawn the frame before, at least

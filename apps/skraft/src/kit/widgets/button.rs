@@ -373,22 +373,31 @@ pub(crate) enum MenuFace {
 /// (an image's a square): frameless, lit while its menu is open, its menu in the app's style
 /// filled by `content`. Its response.
 pub(crate) fn bar_menu(ui: &mut egui::Ui, face: MenuFace, height: f32, content: impl FnOnce(&mut egui::Ui)) -> egui::Response {
-    let (button, padding) = match face {
-        MenuFace::Text { label, padding } => (egui::Button::new(label).min_size(egui::vec2(0.0, height)), Some(padding)),
-        MenuFace::Image(image) => (egui::Button::image(image).min_size(egui::Vec2::splat(height)), None),
-    };
-    ui.scope(|ui| {
-        if let Some(p) = padding {
-            ui.spacing_mut().button_padding.x = p;
+    let style = crate::kit::style::menu;
+    match face {
+        MenuFace::Text { label, padding } => {
+            let button = egui::Button::new(label).min_size(egui::vec2(0.0, height));
+            ui.scope(|ui| {
+                ui.spacing_mut().button_padding.x = padding;
+                backed(ui, menu_open, |ui| {
+                    egui::containers::menu::MenuButton::from_button(unframed(button))
+                        .config(egui::containers::menu::MenuConfig::new().style(style))
+                        .ui(ui, content)
+                        .0
+                })
+            })
+            .inner
         }
-        backed(ui, menu_open, |ui| {
-            egui::containers::menu::MenuButton::from_button(unframed(button))
-                .config(egui::containers::menu::MenuConfig::new().style(crate::kit::style::menu))
-                .ui(ui, content)
-                .0
-        })
-    })
-    .inner
+        // A square drawn by hand: egui's button keeps margins that change with its state (2 pt
+        // narrower hovered), and the menu hung from it moved.
+        MenuFace::Image(image) => backed(ui, menu_open, |ui| {
+            let (rect, r) = ui.allocate_exact_size(egui::Vec2::splat(height), egui::Sense::click());
+            let size = image.size().unwrap_or(egui::Vec2::splat(height));
+            image.paint_at(ui, egui::Rect::from_center_size(rect.center(), size));
+            egui::Popup::menu(&r).style(style).show(content);
+            r
+        }),
+    }
 }
 
 /// Is the menu of the button `r` open?
