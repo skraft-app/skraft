@@ -625,8 +625,16 @@ impl eframe::App for SkraftApp {
             self.document_ui(ui, &ctx, frame, &views, &mut actions);
             self.take_capture(&ctx, frame);
         } else {
-            egui::CentralPanel::default()
-                .show(ui, |ui| crate::window::start::show(ui, &self.theme, &self.prefs.recent_files, &self.start, &mut actions));
+            egui::CentralPanel::default().show(ui, |ui| {
+                crate::window::start::show(
+                    ui,
+                    &self.theme,
+                    &self.prefs.recent_files,
+                    &self.start,
+                    (self.prefs.community.data.as_ref(), &mut self.community),
+                    &mut actions,
+                )
+            });
         }
         // The toasts above a card risen from the bottom.
         if let Some(top) = self.compact.top.take() {

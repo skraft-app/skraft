@@ -697,6 +697,9 @@ start:
   missing: "Fichier introuvable"
   # The × of a missing file's card.
   forget_tip: "Retirer de la liste"
+  # The community's news, under the recent files (docs/ui/community.md).
+  news: "Actualités"
+  all_news: "Toutes les actualités"
 
 # The command palette (Cmd/Ctrl+K).
 palette:

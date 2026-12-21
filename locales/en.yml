@@ -641,6 +641,8 @@ start:
   yesterday: "Yesterday"
   missing: "File not found"
   forget_tip: "Remove from the list"
+  news: "News"
+  all_news: "All the news"
 
 palette:
   title: "$t(common.command_palette)"
