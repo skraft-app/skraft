@@ -83,7 +83,7 @@ pub(in crate::tools) fn marquee_hits(cx: &Cx<'_>, a: DVec2, b: DVec2, crossing: 
 fn marquee_bodies(cx: &Cx<'_>, proj: &Projector, rect: (DVec2, DVec2), crossing: bool) -> Vec<Id> {
     let mut order = Vec::new();
     let mut state: FastMap<Id, bool> = Default::default();
-    for (id, placement, part) in cx.scene.open_bodies() {
+    for (id, _, placement, part) in cx.scene.open_bodies() {
         let m = &part.mesh;
         let meets = || part.bounds.is_some_and(|b| box_meets(proj, &crate::scene::transform_bounds(&placement.transform, b), rect));
         let s = state.entry(id).or_insert_with(|| {

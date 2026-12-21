@@ -1020,7 +1020,7 @@ impl Cx<'_> {
         if !self.machinings_shown() {
             return None;
         }
-        self.scene.pick_body(&self.ray(px), self.axes()).map(|(id, _)| id)
+        self.scene.pick_body(&self.ray(px)).map(|(id, _)| id)
     }
 
     /// The source's name, if `id` is a linked body of the open part (docs/model/bodies.md#links):
