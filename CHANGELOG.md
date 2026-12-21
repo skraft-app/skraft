@@ -7,6 +7,34 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/changelog` in Claude Code, from
 `scripts/changelog.sh`); the release workflow publishes it as the GitHub Release's text.
 
+## [0.0.19] - 2026-12-21
+
+### Added
+- **Regular prism**: drawn from one of its sides (**Base** › **Side**: two clicks for the side's ends, then the side of it the prism lies on), or measured by its side's length (**Measure** › **Side**).
+- **Profile**: Shift held over a side offsets the whole outline, its fillets keeping their centres; the outline lights as soon as Shift is held.
+- **Taper**: the slope is measured by its inset (the default) or by its angle; an inset kept follows a stretch. The steepest taper that builds is shown beside the field (« 36.8° max »), and the slope can be dragged by a grip on the face's far end, which stops there.
+- Drawings: **Dimension** takes a cylinder's silhouettes, and **Diameter** a cylinder seen from its side (« Ø »); dimensions also snap to the centres of circles and regular polygons, for the distance between two holes' axes for instance.
+- In 3D, a regular prism's centre is offered as an inference.
+- In an open part, a selection rectangle takes its bodies: left to right those enclosed, right to left those touched.
+- Web user guide: a search field finds the guide's sections, and the page opened highlights the words searched.
+- Remote control: **Open the Control Console** opens a page in the browser to try each method by hand; an AI assistant connected to Skraft can read the user guide and learn how to model from the app itself, and rename parts, bodies and occurrences.
+
+### Changed
+- **Delete Guides** also deletes the guides of the modules and parts under the open context, and those guides are drawn in full, as SketchUp does.
+- Drawings: hidden lines are dashed from their width (ISO 128) instead of long dashes growing with the zoom, on screen and in PDFs.
+- Drawings: a view shows its frame only when hovered (dashed) or picked (solid, with its scale), so the frame no longer hides the drawing; an empty view keeps a pale frame.
+- **Taper**: the inset is written along the grip's path and its values are signed: positive narrows, negative flares.
+- Each drawing tool has a pencil cursor with its own icon.
+- In an open part, the shape at the cursor before the first click is drawn in the hue of what it will make (add or remove).
+- **Stretch** snaps back to the start within 15 px, rather than 40.
+- A tool option that does not apply in the current mode stays in place, greyed, and Tab skips it.
+- Files saved by this version no longer open in older test versions; older files still open.
+
+### Fixed
+- A part made by **Panel** keeps its holes square to its panel when the source's taper tilts that panel, and its content is placed right at once, not only after the next change.
+- A click in an open part no longer takes a body hidden while a profile is edited.
+- A damaged file with absurd numbers is refused at once, instead of hanging the app for seconds.
+
 ## [0.0.18] - 2026-12-19
 
 ### Added
