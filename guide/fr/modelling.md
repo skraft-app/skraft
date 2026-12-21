@@ -131,8 +131,9 @@ travailler sur ses pièces ; « Dégrouper » le défait.
 
 Quand un outil attend un point, le pointeur s'accroche à ce qu'il survole, et une bulle dit à
 quoi : « Extrémité » sur un sommet, « Milieu » ou « Tiers » sur une arête, « Centre » d'un
-cercle ou d'un polygone régulier (pas d'un carré), « Sur l'arête », « Sur la face ». Un point passe avant une arête, une arête avant une
-face.
+cercle ou d'un polygone régulier (pas d'un carré), « Sur l'arête », « Sur la face », et « Sur la grille » quand rien n'est survolé et que la
+[grille](view.md#ce-que-la-vue-montre) est montrée. Un point passe avant une arête, une arête
+avant une face.
 
 Depuis le point de départ d'un outil, le pointeur suit aussi les axes rouge, vert et bleu : un
 pointillé de la couleur de l'axe le montre, avec « Sur l'axe rouge ».
