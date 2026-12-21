@@ -15,6 +15,13 @@ Le groupe « Coter » a cinq outils. Chacun se termine par Espace, Échap revien
 
   ![Une cote entre deux coins de la vue de face](../images/fr/annotate-01-linear.png)
 
+  Elle prend aussi un centre, marqué d'un disque rose : celui d'un cercle ou d'un arc, et celui
+  d'un polygone régulier (un triangle, un pentagone, un hexagone… pas un carré). Entre deux
+  centres, elle donne un entre-axe ; du centre d'un prisme régulier à l'un de ses coins, son
+  rayon.
+
+  ![Un entre-axe du trou au poteau, et le rayon du poteau](../images/fr/annotate-13-centres.png)
+
 - « Rayon » et « Diamètre » : cliquer une arête circulaire, puis où poser la cote. Vue de face,
   la cote part de son centre ; vue de biais, en ellipse, elle se pose au bout d'une ligne de
   repère vers le cercle. Ils prennent aussi un arrondi vu de côté, dans n'importe quelle vue : cliquer l'une de ses
@@ -34,7 +41,8 @@ Le groupe « Coter » a cinq outils. Chacun se termine par Espace, Échap revien
 
 Les outils ne prennent que ce que la vue montre : dans une vue « Traits », les arêtes cachées,
 dessinées en pointillé, se cotent aussi ; dans une vue « Rendu » ou « Hybride », seulement les
-sommets, les arêtes et les contours visibles. Une arête en partie cachée se prend par sa partie
+sommets, les arêtes et les contours visibles, et les centres d'un cercle ou d'un polygone dont
+une arête se voit. Une arête en partie cachée se prend par sa partie
 visible.
 
 Une cote donne la vraie mesure, quelle que soit l'échelle de la vue, et suit le modèle quand il
