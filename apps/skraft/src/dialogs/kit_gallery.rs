@@ -20,9 +20,9 @@ use crate::kit::widgets::{
     TextButton, Tick, TintedButton, TreeLine, badge, badge_button, band_block, bar_menu, card_slide, card_slides, card_title, choice_bar,
     choice_field, choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label, drop_up, fold_chevron, form,
     form_columns, framed_field, info_mark, info_separator, key_toggle, keycaps, keypad, linked_badge, linked_mark, live_area, live_field,
-    live_link, option_button, picture_badge, pill, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list,
-    sort_list, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, veiled_area, warning, warning_box,
-    warning_flag, warning_mark,
+    live_link, option_button, picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input,
+    size_list, sort_list, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, veiled_area, warning,
+    warning_box, warning_flag, warning_mark,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -1205,7 +1205,7 @@ fn marks(ui: &mut egui::Ui, doc: Option<&Document>) {
             });
         });
     });
-    entry(ui, "pill", |ui| {
+    entry(ui, "pill · pill_at", |ui| {
         row(ui, |ui| {
             specimen(ui, 1, "pill(…, [fill, hovered], ink, click)", |ui| {
                 let accent = ui.visuals().selection.bg_fill;
@@ -1219,6 +1219,32 @@ fn marks(ui: &mut egui::Ui, doc: Option<&Document>) {
                     egui::Color32::from_gray(24),
                     egui::Sense::hover(),
                 )
+            });
+        });
+        row(ui, |ui| {
+            specimen(ui, 1, "pill_at(…, Some(fill)) · pill_at(…, None)", |ui| {
+                let (rect, _) = ui.allocate_exact_size(egui::vec2(180.0, 24.0), egui::Sense::hover());
+                let accent = ui.visuals().selection.bg_fill;
+                let font = style::semibold(10.0);
+                let text = t!("gallery.sample.item");
+                let filled = pill_at(
+                    ui.painter(),
+                    rect.left_center(),
+                    egui::Align2::LEFT_CENTER,
+                    text.clone(),
+                    font.clone(),
+                    Some(accent),
+                    egui::Color32::WHITE,
+                );
+                pill_at(
+                    ui.painter(),
+                    egui::pos2(filled.right() + 8.0, rect.center().y),
+                    egui::Align2::LEFT_CENTER,
+                    text,
+                    font,
+                    None,
+                    accent,
+                );
             });
         });
     });

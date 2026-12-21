@@ -49,7 +49,7 @@ pub(crate) use segmented::{Segment, choice_bar, segmented, segmented_sized};
 pub(crate) use size::{Offered, SizeEvent, SizeRow, SizeTexts, move_row, size_input, size_list};
 pub(crate) use sort::{SortEvent, SortRow, SortTexts, sort_list};
 pub(crate) use tabs::{Corners, TAB_ROW_HEIGHT, TabStrip, TabsAlign, TabsGround, open_tab};
-pub(crate) use tile::{count_badge, pill, tile_outline};
+pub(crate) use tile::{count_badge, pill, pill_at, tile_outline};
 pub(crate) use tree::{
     Fold, RENAMING, Tick, TreeLine, band_color, drop_mark, fold_chevron, fold_room, hidden_color, paint_drag_ghost, path_rail,
     set_drag_ghost, start_rename, tick, tree_line, tree_row,
