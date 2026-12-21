@@ -11,20 +11,29 @@ paper. All are selected, moved and erased as the views are.
 <!-- src: 158d99149f77 -->
 The “Dimension” group has five tools. Each ends with Space, Esc goes back a step.
 
-<!-- src: 40e044d4fce4 -->
+<!-- src: 104d58ca9ed5 -->
 - “Dimension”: click two vertices of a view — a dotted line joins the first to the pointer —,
   then where to put the dimension: horizontal, vertical or aligned, as the pointer says. Away
   from any vertex, it takes a straight edge: from a vertex to an edge, or between two parallel
-  edges, it measures the perpendicular distance, the edge extended by a line when needed.
+  edges, it measures the perpendicular distance, the edge extended by a line when needed. The
+  outline of a cylinder or a cone seen from the side is taken like a straight edge.
 
 <!-- src: 4e2894af2ee0 -->
   ![A dimension between two corners of the front view](../images/en/annotate-01-linear.png)
 
-<!-- src: 8b30883004a2 -->
+<!-- src: e4f34fa1d625 -->
 - “Radius” and “Diameter”: click a circular edge, then where to put the dimension. Seen face on,
   the dimension starts from its centre; seen at a slant, as an ellipse, it is put at the end of a
   leader to the circle. They also take a round seen from the side, in any view: click one of its
   straight edges, then where to put the dimension, at the end of a leader.
+
+<!-- src: 6dd18492630d -->
+  “Diameter” also dimensions a cylinder seen from the side, a rod or a handle, without an end
+  view: click one of its two outlines, then where to put the dimension. It goes from one outline
+  to the other and reads “Ø 24”.
+
+<!-- src: 3c23651c8914 -->
+  ![A rod seen from the side: its diameter, and its distance to the block](../images/en/annotate-12-outline.png)
 - “Angle”: click two straight edges, then where to put the arc.
 - “Chamfer”: click an edge of a chamfer, in any view, then where to put the dimension, at the
   end of a leader. It gives its distance and its angle, “10 × 45°”; a chamfer with two distances
@@ -33,10 +42,10 @@ The “Dimension” group has five tools. Each ends with Space, Esc goes back a 
 <!-- src: 2cdff3c2f2a3 -->
   ![A round and a chamfer dimensioned, in the front and top views](../images/en/annotate-08-blends.png)
 
-<!-- src: 58d859dc267e -->
+<!-- src: 0b99788c703e -->
 The tools take only what the view shows: in a “Lines” view, the hidden edges, drawn dotted, can
-be dimensioned too; in a “Rendered” or “Hybrid” view, only the visible vertices and edges. An
-edge partly hidden is taken by its visible part.
+be dimensioned too; in a “Rendered” or “Hybrid” view, only the visible vertices, edges and
+outlines. An edge partly hidden is taken by its visible part.
 
 <!-- src: 6ded5f6ce88b -->
 A dimension gives the true measure, whatever the view's scale, and follows the model when it
@@ -48,10 +57,10 @@ dimension the true angle: 90° at a cube's corner.
 <!-- src: ba01812c5a47 -->
 ![Dimensions along the axes, on an isometric view](../images/en/annotate-07-iso.png)
 
-<!-- src: faaf5754f138 -->
+<!-- src: 2ce0d9c0acad -->
 A perspective view is dimensioned the same way, along the model's axes: its dimensions recede
 with it, their lines towards the same points as the edges, their texts and arrows keeping their
-size on the paper. A view switched from parallel to perspective keeps its dimensions, and the
+size on the paper. The outlines of cylinders and cones are not taken there. A view switched from parallel to perspective keeps its dimensions, and the
 other way round. A dimension with a point passing behind the view's eye is no longer drawn: its
 info says “out of sight”.
 
