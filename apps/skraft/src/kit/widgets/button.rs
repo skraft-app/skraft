@@ -363,14 +363,15 @@ impl TintedButton {
     }
 }
 
-/// What a bar's menu button shows: its label, with side margins of its own, or an image.
+/// What a bar's menu button shows: its label, with side margins of its own, or an icon `glyph`
+/// wide in `ink`.
 pub(crate) enum MenuFace {
     Text { label: String, padding: f32 },
-    Image(egui::Image<'static>),
+    Icon { icon: egui::ImageSource<'static>, glyph: f32, ink: egui::Color32 },
 }
 
 /// A bar's menu button (the title bar's « Fichier », its remote control mark), `height` high
-/// (an image's a square): frameless, lit while its menu is open, its menu in the app's style
+/// (an icon's a square): frameless, lit while its menu is open, its menu in the app's style
 /// filled by `content`. Its response.
 pub(crate) fn bar_menu(ui: &mut egui::Ui, face: MenuFace, height: f32, content: impl FnOnce(&mut egui::Ui)) -> egui::Response {
     let style = crate::kit::style::menu;
@@ -388,15 +389,15 @@ pub(crate) fn bar_menu(ui: &mut egui::Ui, face: MenuFace, height: f32, content: 
             })
             .inner
         }
-        // A square drawn by hand: egui's button keeps margins that change with its state (2 pt
-        // narrower hovered), and the menu hung from it moved.
-        MenuFace::Image(image) => backed(ui, menu_open, |ui| {
-            let (rect, r) = ui.allocate_exact_size(egui::Vec2::splat(height), egui::Sense::click());
-            let size = image.size().unwrap_or(egui::Vec2::splat(height));
-            image.paint_at(ui, egui::Rect::from_center_size(rect.center(), size));
+        // The icon button of the kit, not egui's image button: its margins change with its state
+        // (2 pt narrower hovered), and the menu hung from it moved. Lit while its menu is open:
+        // the popup's id is known from the id the button takes.
+        MenuFace::Icon { icon, glyph, ink } => {
+            let open = egui::Popup::is_id_open(ui.ctx(), ui.next_auto_id().with("popup"));
+            let r = IconButton::new(icon, height, glyph).look(Look::Veil).ink(ink).lit(open).show(ui);
             egui::Popup::menu(&r).style(style).show(content);
             r
-        }),
+        }
     }
 }
 

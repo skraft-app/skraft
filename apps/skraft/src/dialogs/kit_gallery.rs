@@ -420,9 +420,9 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 1, "MenuFace::Text", |ui| {
                 bar_menu(ui, MenuFace::Text { label: t!("gallery.sample.menu"), padding: 8.0 }, BAR_BUTTON, items)
             });
-            specimen(ui, 1, "MenuFace::Image", |ui| {
-                let image = egui::Image::new(icons::REMOTE).fit_to_exact_size(egui::Vec2::splat(16.0)).tint(ui.visuals().text_color());
-                bar_menu(ui, MenuFace::Image(image), BAR_BUTTON, items)
+            specimen(ui, 1, "MenuFace::Icon", |ui| {
+                let ink = ui.visuals().text_color();
+                bar_menu(ui, MenuFace::Icon { icon: icons::REMOTE, glyph: 16.0, ink }, BAR_BUTTON, items)
             });
         });
     });

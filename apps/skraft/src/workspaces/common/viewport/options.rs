@@ -251,10 +251,9 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, room: f32, actions: &mut
         }
         if shown < groups.len() {
             ui.separator();
-            // As small as the ribbon's « » »: at the options' size, its strokes read heavier than theirs.
-            let image = egui::Image::new(icons::MORE).fit_to_exact_size(egui::Vec2::splat(MORE_ICON));
-            // Grey as the groups' names: what holds options, not one of them.
-            let face = MenuFace::Image(image.tint(ui.visuals().weak_text_color()));
+            // As small as the ribbon's « » » (at the options' size, its strokes read heavier than
+            // theirs), grey as the groups' names: what holds options, not one of them.
+            let face = MenuFace::Icon { icon: icons::MORE, glyph: MORE_ICON, ink: ui.visuals().weak_text_color() };
             let response = bar_menu(ui, face, OPTION_HEIGHT, |ui| {
                 for (i, g) in groups.iter().enumerate().skip(shown) {
                     if i > shown && separated(&groups[i - 1], g) {
