@@ -482,7 +482,6 @@ fn remote_mark(ui: &mut egui::Ui, mark: &RemoteMark, actions: &mut Vec<Action>) 
     } else {
         ACTIVE
     };
-    let img = egui::Image::new(icons::REMOTE).fit_to_exact_size(egui::vec2(18.0, 18.0)).tint(ink);
     let address = format!("127.0.0.1:{}", mark.port);
     let tip = match &mark.error {
         _ if !mark.on => t!("titlebar.remote.off"),
@@ -491,7 +490,7 @@ fn remote_mark(ui: &mut egui::Ui, mark: &RemoteMark, actions: &mut Vec<Action>) 
     };
     // The flash: its green behind the mark, fading.
     let behind = ui.painter().add(egui::Shape::Noop);
-    let r = bar_menu(ui, MenuFace::Image(img), 26.0, |ui| {
+    let r = bar_menu(ui, MenuFace::Icon { icon: icons::REMOTE, glyph: 18.0, ink }, 26.0, |ui| {
         if !mark.on {
             remote_off_menu(ui, actions);
             return;

@@ -691,6 +691,9 @@ impl SkraftApp {
             let options_left = (view.center().x - row_width / 2.0).min(free_right - row_width).max(free_left);
             // Wider than the view (a phone's): scrolled sideways (docs/ui/touch.md).
             let room_width = free_right - free_left;
+            // The tool card's room inside its frame, beside the context card.
+            let frame = option_card(&ctx.global_style()).total_margin().sum().x;
+            let tool_room = room_width - context_width - gap - frame;
             let options = egui::Area::new(options_id)
                 .fixed_pos(egui::pos2(options_left, below_ribbon))
                 .constrain_to(view)
@@ -719,6 +722,7 @@ impl SkraftApp {
                                     |ui| {
                                         // The keys first: what a finger reaches for during an operation.
                                         ui.horizontal(|ui| {
+                                            let left = ui.cursor().min.x;
                                             if keys {
                                                 let mut first = true;
                                                 options::touch_keys(ui, &doc.editor, &latched, &mut first, actions);
@@ -727,7 +731,9 @@ impl SkraftApp {
                                                 }
                                             }
                                             if has_options {
-                                                options::tool_options(ui, &doc.editor, actions);
+                                                // What is left of the room for the options: past it, a « » » menu.
+                                                let room = tool_room - (ui.cursor().min.x - left);
+                                                options::tool_options(ui, &doc.editor, room, actions);
                                             }
                                         })
                                     },

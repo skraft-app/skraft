@@ -17,12 +17,12 @@ use crate::kit::widgets::{
     ActionBox, AttrEvent, AttrRow, AttrTexts, BlockLook, BoxAnswer, ChoiceList, CommandRow, Corners, Face, Field, FieldLook, Fold,
     FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts,
     PresetMenu, RENAMING, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts, StdKey, TabStrip, TabsAlign, TabsGround,
-    TextButton, Tick, TintedButton, TreeLine, badge, badge_button, band_block, bar_menu, card_slide, card_slides, card_title, choice_bar,
-    choice_field, choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label, drop_up, fold_chevron, form,
-    form_columns, framed_field, icon_pill, info_mark, info_separator, key_toggle, keycaps, keypad, link, linked_badge, linked_mark,
-    live_area, live_field, live_link, option_button, picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented,
-    segmented_sized, size_input, size_list, sort_list, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu,
-    veiled_area, warning, warning_box, warning_flag, warning_mark,
+    TextButton, Tick, TintedButton, TreeLine, badge, badge_button, band_block, bar_menu, bar_menu_kept_open, card_slide, card_slides,
+    card_title, choice_bar, choice_field, choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label, drop_up,
+    fold_chevron, form, form_columns, framed_field, icon_pill, info_mark, info_separator, key_toggle, keycaps, keypad, link, linked_badge,
+    linked_mark, live_area, live_field, live_link, option_button, picture_badge, pill, pill_at, pin_list, pin_menu, rename_field,
+    segmented, segmented_sized, size_input, size_list, sort_list, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row,
+    unpin_menu, veiled_area, warning, warning_box, warning_flag, warning_mark,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -420,9 +420,23 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 1, "MenuFace::Text", |ui| {
                 bar_menu(ui, MenuFace::Text { label: t!("gallery.sample.menu"), padding: 8.0 }, BAR_BUTTON, items)
             });
-            specimen(ui, 1, "MenuFace::Image", |ui| {
-                let image = egui::Image::new(icons::REMOTE).fit_to_exact_size(egui::Vec2::splat(16.0)).tint(ui.visuals().text_color());
-                bar_menu(ui, MenuFace::Image(image), BAR_BUTTON, items)
+            specimen(ui, 1, "MenuFace::Icon", |ui| {
+                let ink = ui.visuals().text_color();
+                bar_menu(ui, MenuFace::Icon { icon: icons::REMOTE, glyph: 16.0, ink }, BAR_BUTTON, items)
+            });
+        });
+    });
+    entry(ui, "bar_menu_kept_open", |ui| {
+        row(ui, |ui| {
+            // A field typed in: a click in the menu leaves it open, its row closes it.
+            specimen(ui, 1, "MenuFace::Icon, a field", |ui| {
+                let ink = ui.visuals().weak_text_color();
+                bar_menu_kept_open(ui, MenuFace::Icon { icon: icons::MORE, glyph: 16.0, ink }, BAR_BUTTON, |ui| {
+                    framed_field(ui, window_id().with("kept_open"), "12", "12", Field::number(width(1), "0"));
+                    if MenuEntry::new(t!("gallery.sample.item")).show(ui) {
+                        ui.close();
+                    }
+                })
             });
         });
     });

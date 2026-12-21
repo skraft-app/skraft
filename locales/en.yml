@@ -818,8 +818,7 @@ option_bar:
     y_tip: "Lock on the green axis (left arrow)"
     z: "Z"
     z_tip: "Lock on the blue axis (up arrow)"
-  options: "Options"
-  options_tip: "The options to turn on or off"
+  more_tip: "The options the bar has no room for"
   part_scope_tip: "What the changes to the open part affect (back to all instances each time a part opens)"
 
 prefs:

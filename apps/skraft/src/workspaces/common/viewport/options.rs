@@ -5,8 +5,11 @@ use skraft_model::Scope;
 use skraft_tools::{Editor, Key, OptionValue, ToolKind, ToolOption};
 
 use crate::commands::Action;
+use crate::kit::icons;
 use crate::kit::style::Tip;
-use crate::kit::widgets::{ChoiceList, Field, OPTION_HEIGHT, Segment, TextButton, framed_field, option_button, segmented};
+use crate::kit::widgets::{
+    ChoiceList, Field, MenuEntry, MenuFace, OPTION_HEIGHT, Segment, TextButton, bar_menu_kept_open, framed_field, option_button, segmented,
+};
 
 /// Whether the context card has anything to show (docs/ui/interface.md#context-card): the
 /// selection's scope of a tool that picks parts, or the open part's scope.
@@ -58,6 +61,11 @@ fn option_group(ui: &mut egui::Ui, first: &mut bool, label: &str, tip: &str) {
     if !std::mem::take(first) {
         ui.separator();
     }
+    group_label(ui, label, tip);
+}
+
+/// A name before its buttons or its field: grey, a caption, centred on the buttons' height.
+fn group_label(ui: &mut egui::Ui, label: &str, tip: &str) {
     let text = egui::RichText::new(label).color(ui.visuals().weak_text_color());
     let font = egui::TextStyle::Body.resolve(ui.style());
     let width = ui.painter().layout_no_wrap(label.to_owned(), font, egui::Color32::PLACEHOLDER).size().x;
@@ -74,7 +82,10 @@ pub fn context_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Act
         ui.set_min_height(OPTION_HEIGHT);
         let mut first = true;
         for o in options.iter().filter(|o| is_context_option(o)) {
-            choice_option(ui, &mut first, o, false, true, actions);
+            if !std::mem::take(&mut first) {
+                ui.separator();
+            }
+            choice_option(ui, o, false, true, actions);
         }
         if shows_part_scope(editor) {
             option_group(ui, &mut first, &t!("tool.boolean.option.scope"), &t!("option_bar.part_scope_tip"));
@@ -172,82 +183,236 @@ pub fn touch_keys(ui: &mut egui::Ui, editor: &Editor, latched: &super::Latched, 
     }
 }
 
-/// The active tool's card (docs/ui/interface.md): its fields and choices in its order, each
-/// after its name (a choice a segmented control), then its lone toggles together in an
-/// "Options" group, all drawn like the ribbon's buttons.
-pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action>) {
+/// A group of the tool's card (docs/ui/interface.md#tool-option-bar): a field (a length, an
+/// angle, a count), with no separator between it and a field before it; a choice; the lone
+/// toggles, together at the end. What overflows the card goes to its « » » menu, group by group.
+enum Group<'a> {
+    Field(&'a ToolOption),
+    Choice(&'a ToolOption),
+    Toggles(Vec<&'a ToolOption>),
+}
+
+/// The tool's options as its card's groups: the fields and the choices in the tool's order (a
+/// choice that decides which fields follow comes first: « Arrondir »'s profile), the toggles
+/// after them all.
+fn groups(options: &[ToolOption]) -> Vec<Group<'_>> {
+    let mut groups = Vec::new();
+    for o in options {
+        match o.value {
+            OptionValue::Choice(_) => groups.push(Group::Choice(o)),
+            OptionValue::Toggle(_) => {}
+            _ => groups.push(Group::Field(o)),
+        }
+    }
+    let toggles: Vec<_> = options.iter().filter(|o| matches!(o.value, OptionValue::Toggle(_))).collect();
+    if !toggles.is_empty() {
+        groups.push(Group::Toggles(toggles));
+    }
+    groups
+}
+
+/// How many of the groups `widths` wide (as last drawn, 0 not drawn yet) the card shows in
+/// `room`, the rest going to its « » » menu (`more` wide): all when they fit, else as many as fit
+/// beside the menu, at least one (docs/ui/interface.md#overflow).
+fn shown_groups(widths: &[f32], room: f32, more: f32) -> usize {
+    if widths.iter().sum::<f32>() <= room {
+        return widths.len();
+    }
+    let mut used = more;
+    let fit = widths.iter().take_while(|w| {
+        used += **w;
+        used <= room
+    });
+    fit.count().max(1)
+}
+
+/// The active tool's card (docs/ui/interface.md): its groups in a row, a separator between
+/// two, drawn like the ribbon's buttons; those past `room` points in its « » » menu.
+pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, room: f32, actions: &mut Vec<Action>) {
     let options: Vec<_> = editor.tool_options().into_iter().filter(|o| !is_context_option(o)).collect();
+    let groups = groups(&options);
+    // Each group's width as last drawn, under the tool's options' keys: another tool, other
+    // groups.
+    let keys: Vec<_> = options.iter().map(|o| o.key).collect();
+    let widths_id = egui::Id::unique(("option_bar_groups", &keys));
+    let mut widths: Vec<f32> = ui.data(|d| d.get_temp(widths_id)).unwrap_or_default();
+    widths.resize(groups.len(), 0.0);
+    // The « » » and its separator, as last drawn; before, a guess (a separator 6 pt wide).
+    let more_id = egui::Id::unique("option_bar_more");
+    let guess = OPTION_HEIGHT + 6.0 + 2.0 * ui.spacing().item_spacing.x;
+    let more = ui.data(|d| d.get_temp(more_id)).unwrap_or(guess);
+    let shown = shown_groups(&widths, room, more);
     ui.horizontal(|ui| {
         ui.set_min_height(OPTION_HEIGHT);
-        let mut first = true;
-        // The fields and the choices in the tool's order (a choice that decides which fields
-        // follow comes first: « Arrondir »'s profile), its toggles together after them.
-        let listed = editor.tool_lists_choices();
-        let units = &editor.document().settings().units;
-        // The value refused (a taper too steep, a round too large): its field red, why its tip.
-        let refused = editor.tool_value_refused();
-        for o in &options {
-            // The « × » puts back what the option starts with (else 0).
-            let d = editor.tool_option_default(o.key);
-            let (shown, exact, reset, v) = match o.value {
-                OptionValue::Length(v) => (units.format(v), units.exact(v), units.exact(d), v),
-                // Degrees, to a tenth.
-                OptionValue::Angle(v) => {
-                    let degrees = |a: f64| skraft_tools::vcb::exact_angle(a.to_radians());
-                    (degrees(v), degrees(v), degrees(d), v)
-                }
-                // Lit when not its default (a length's is 0, a count's the tool's).
-                OptionValue::Count(n) => (n.to_string(), n.to_string(), format!("{d}"), n as f64 - d),
-                OptionValue::Choice(_) => {
-                    choice_option(ui, &mut first, o, listed, editor.tool_option_enabled(o.key), actions);
-                    continue;
-                }
-                OptionValue::Toggle(_) => continue,
-            };
-            option_group(ui, &mut first, &o.label, &o.tip);
-            if let Some(text) = length_option(ui, o.key, refused.unwrap_or(&o.tip), &shown, &exact, &reset, v != 0.0, refused.is_some()) {
-                actions.push(Action::ToolLength(o.key, text));
+        for (i, g) in groups.iter().enumerate().take(shown) {
+            let left = ui.cursor().min.x;
+            if i > 0 && separated(&groups[i - 1], g) {
+                ui.separator();
             }
-            // The steepest value that builds, once known (a taper's: docs/tools/taper.md), taken
-            // in one click.
-            if let Some(limit) = editor.tool_option_limit(o.key) {
-                let value = match limit {
-                    // A bound: as exact as it was found, never rounded up.
-                    OptionValue::Length(v) => units.exact(v),
-                    OptionValue::Angle(v) => skraft_tools::vcb::exact_angle(v.to_radians()),
-                    _ => continue,
-                };
-                let label = t!("option_bar.limit", value = value);
-                let response = TextButton::new(label).small().show(ui).tip(t!("option_bar.limit_tip"));
-                crate::kit::handles::publish(|| format!("option:{}:limit", o.key), response.rect);
-                if response.clicked() {
-                    actions.push(Action::ToolOption(o.key, limit));
-                }
-            }
+            group_bar(ui, editor, g, actions);
+            widths[i] = ui.cursor().min.x - left;
         }
-        let toggles: Vec<_> =
-            options.iter().filter_map(|o| if let OptionValue::Toggle(on) = o.value { Some((o, on)) } else { None }).collect();
-        if !toggles.is_empty() {
-            option_group(ui, &mut first, &t!("option_bar.options"), &t!("option_bar.options_tip"));
-            // Side by side like the ribbon's buttons.
+        if shown < groups.len() {
+            let left = ui.cursor().min.x;
+            ui.separator();
+            // As small as the ribbon's « » » (at the options' size, its strokes read heavier than
+            // theirs), grey as the groups' names: what holds options, not one of them.
+            let face = MenuFace::Icon { icon: icons::MORE, glyph: MORE_ICON, ink: ui.visuals().weak_text_color() };
+            // Kept open by a click in it: a field of it is typed in; its rows close it.
+            let response = bar_menu_kept_open(ui, face, OPTION_HEIGHT, |ui| {
+                for (i, g) in groups.iter().enumerate().skip(shown) {
+                    if i > shown && separated(&groups[i - 1], g) {
+                        ui.separator();
+                    }
+                    group_menu(ui, editor, g, actions);
+                }
+            });
+            crate::kit::handles::publish(|| "option:more".into(), response.rect);
+            response.tip(t!("option_bar.more_tip"));
+            let width = ui.cursor().min.x - left;
+            ui.data_mut(|d| d.insert_temp(more_id, width));
+        }
+    });
+    ui.data_mut(|d| d.insert_temp(widths_id, widths));
+}
+
+/// Is there a separator between the groups `a` and `b`? Not between two fields: each has its
+/// name before it.
+fn separated(a: &Group, b: &Group) -> bool {
+    !matches!((a, b), (Group::Field(_), Group::Field(_)))
+}
+
+/// A group in the card's row: each field after its name, a choice after its name, the toggles
+/// side by side like the ribbon's buttons.
+fn group_bar(ui: &mut egui::Ui, editor: &Editor, g: &Group, actions: &mut Vec<Action>) {
+    match g {
+        Group::Field(o) => {
+            group_label(ui, &o.label, &o.tip);
+            field_option(ui, editor, o, actions);
+        }
+        Group::Choice(o) => choice_option(ui, o, editor.tool_lists_choices(), editor.tool_option_enabled(o.key), actions),
+        Group::Toggles(toggles) => {
             ui.scope(|ui| {
                 ui.spacing_mut().item_spacing.x = crate::window::ribbon::BUTTON_GAP;
-                for (o, on) in toggles {
+                for o in toggles {
+                    let OptionValue::Toggle(on) = o.value else { continue };
                     if option_button(ui, &format!("option:{}", o.key), on, &o.label, &o.tip, o.icon, o.swatch) {
                         actions.push(Action::ToolOption(o.key, OptionValue::Toggle(!on)));
                     }
                 }
             });
         }
-    });
+    }
 }
+
+/// A group in the card's « » » menu, as a small upright bar: each field on a row after its
+/// name; a choice's name as a caption, then a row for each value, its icon and its label, the
+/// one chosen lit; a toggle a row, lit while on. The same handles as in the row.
+fn group_menu(ui: &mut egui::Ui, editor: &Editor, g: &Group, actions: &mut Vec<Action>) {
+    let icon = |name: Option<&str>| name.and_then(icons::option);
+    match g {
+        Group::Field(o) => {
+            ui.horizontal(|ui| {
+                group_label(ui, &o.label, &o.tip);
+                field_option(ui, editor, o, actions);
+            });
+        }
+        Group::Choice(o) => {
+            let OptionValue::Choice(current) = &o.value else { return };
+            ui.label(crate::kit::style::caption(&o.label)).tip(&o.tip);
+            let enabled = editor.tool_option_enabled(o.key);
+            for c in &o.choices {
+                let mut entry = MenuEntry::new(&c.label)
+                    .selected(current == c.value)
+                    .enabled(enabled)
+                    .tip(&c.tip)
+                    .handle(format!("option:{}:{}", o.key, c.value));
+                if let Some(image) = icon(c.icon) {
+                    entry = entry.icon(image);
+                }
+                if entry.show(ui) {
+                    ui.close();
+                    if current != c.value {
+                        actions.push(Action::ToolOption(o.key, OptionValue::Choice(c.value.to_owned())));
+                    }
+                }
+            }
+        }
+        Group::Toggles(toggles) => {
+            for o in toggles {
+                let OptionValue::Toggle(on) = o.value else { continue };
+                let mut entry = MenuEntry::new(&o.label).selected(on).tip(&o.tip).handle(format!("option:{}", o.key));
+                if let Some(image) = icon(o.icon) {
+                    entry = entry.icon(image);
+                }
+                if entry.show(ui) {
+                    ui.close();
+                    actions.push(Action::ToolOption(o.key, OptionValue::Toggle(!on)));
+                }
+            }
+        }
+    }
+}
+
+/// A field option's value after its name (a length, an angle, a count), then the steepest value
+/// that builds once known (a taper's: docs/tools/taper.md), taken in one click.
+fn field_option(ui: &mut egui::Ui, editor: &Editor, o: &ToolOption, actions: &mut Vec<Action>) {
+    let units = &editor.document().settings().units;
+    // The value refused (a taper too steep, a round too large): its field red, why its tip.
+    let refused = editor.tool_value_refused();
+    // The « × » puts back what the option starts with (else 0).
+    let d = editor.tool_option_default(o.key);
+    let (shown, exact, reset, v, width) = match o.value {
+        OptionValue::Length(v) => (units.format(v), units.exact(v), units.exact(d), v, LENGTH_FIELD),
+        // Degrees, to a tenth.
+        OptionValue::Angle(v) => {
+            let degrees = |a: f64| skraft_tools::vcb::exact_angle(a.to_radians());
+            (degrees(v), degrees(v), degrees(d), v, LENGTH_FIELD)
+        }
+        // Lit when not its default (a length's is 0, a count's the tool's).
+        OptionValue::Count(n) => (n.to_string(), n.to_string(), format!("{d}"), n as f64 - d, COUNT_FIELD),
+        OptionValue::Choice(_) | OptionValue::Toggle(_) => return,
+    };
+    let tip = refused.unwrap_or(&o.tip);
+    let field = Field {
+        tip: Some(tip),
+        lit: v != 0.0,
+        bad: refused.is_some(),
+        handle: Some(format!("option:{}", o.key)),
+        ..Field::number(width, &reset)
+    };
+    if let Some(text) = framed_field(ui, egui::Id::unique(("length_option", o.key)), &shown, &exact, field) {
+        actions.push(Action::ToolLength(o.key, text));
+    }
+    if let Some(limit) = editor.tool_option_limit(o.key) {
+        let value = match limit {
+            // A bound: as exact as it was found, never rounded up.
+            OptionValue::Length(v) => units.exact(v),
+            OptionValue::Angle(v) => skraft_tools::vcb::exact_angle(v.to_radians()),
+            _ => return,
+        };
+        let label = t!("option_bar.limit", value = value);
+        let response = TextButton::new(label).small().show(ui).tip(t!("option_bar.limit_tip"));
+        crate::kit::handles::publish(|| format!("option:{}:limit", o.key), response.rect);
+        if response.clicked() {
+            actions.push(Action::ToolOption(o.key, limit));
+        }
+    }
+}
+
+/// The « » » menu's icon's side (points).
+const MORE_ICON: f32 = 16.0;
+
+/// A field's width, its « × » in it: a length's or an angle's; a count's, a few digits.
+const LENGTH_FIELD: f32 = 64.0;
+const COUNT_FIELD: f32 = 48.0;
 
 /// A choice option: its name, then its values as a segmented control — a drop-down list when
 /// the tool lists its choices (`listed`) — (nothing for another kind); greyed, its value kept,
 /// when it does not apply now (not `enabled`).
-fn choice_option(ui: &mut egui::Ui, first: &mut bool, o: &ToolOption, listed: bool, enabled: bool, actions: &mut Vec<Action>) {
+fn choice_option(ui: &mut egui::Ui, o: &ToolOption, listed: bool, enabled: bool, actions: &mut Vec<Action>) {
     let OptionValue::Choice(current) = &o.value else { return };
-    option_group(ui, first, &o.label, &o.tip);
+    group_label(ui, &o.label, &o.tip);
     if listed {
         let shown = o.choices.iter().find(|c| c.value == current).map_or(String::new(), |c| c.label.clone());
         let mut picked = None;
@@ -271,14 +436,4 @@ fn choice_option(ui: &mut egui::Ui, first: &mut bool, o: &ToolOption, listed: bo
     {
         actions.push(Action::ToolOption(o.key, OptionValue::Choice(o.choices[c].value.to_owned())));
     }
-}
-
-/// A length or angle option's value (`shown`, `exact` when typed into), after its group's name:
-/// a [`framed_field`], lit when the value is not zero. Enter or a click away applies it, as the
-/// entity info's; Esc puts the value back; its « × » applies `reset`, its default. The text
-/// typed, when applied. `bad`: in the error's colour (the kernel refuses the value).
-#[allow(clippy::too_many_arguments)]
-fn length_option(ui: &mut egui::Ui, key: &str, tip: &str, shown: &str, exact: &str, reset: &str, lit: bool, bad: bool) -> Option<String> {
-    let field = Field { tip: Some(tip), lit, bad, handle: Some(format!("option:{key}")), ..Field::number(80.0, reset) };
-    framed_field(ui, egui::Id::unique(("length_option", key)), shown, exact, field)
 }

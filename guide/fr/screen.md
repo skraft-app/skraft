@@ -12,7 +12,9 @@ Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici
    Quand il n'est pas en vue, ce qui le contient s'allume à sa place : le nom de son groupe
    s'il n'est que dans le menu du groupe, le nom de son onglet si un autre onglet est affiché.
 2. **Les options de l'outil.** Ce que l'outil en cours permet de régler : pour le « Cuboïde », son
-   « Décalage », son « Congé » et ses autres options. Elles changent avec l'outil.
+   « Décalage », son « Congé » et ses autres options. Elles changent avec l'outil. Quand la
+   fenêtre est trop étroite pour toutes les montrer, celles qui ne tiennent pas passent dans le
+   menu « » » au bout de la barre.
 3. **« Infos sur l'entité ».** Ce qui est sélectionné : son nom, ses dimensions, sa matière, et
    de quoi les modifier.
 4. **« Matières ».** Les « Matériaux », les « Revêtements » et les « Finitions » à appliquer aux

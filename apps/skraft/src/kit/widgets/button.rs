@@ -363,32 +363,58 @@ impl TintedButton {
     }
 }
 
-/// What a bar's menu button shows: its label, with side margins of its own, or an image.
+/// What a bar's menu button shows: its label, with side margins of its own, or an icon `glyph`
+/// wide in `ink`.
 pub(crate) enum MenuFace {
     Text { label: String, padding: f32 },
-    Image(egui::Image<'static>),
+    Icon { icon: egui::ImageSource<'static>, glyph: f32, ink: egui::Color32 },
 }
 
 /// A bar's menu button (the title bar's « Fichier », its remote control mark), `height` high
-/// (an image's a square): frameless, lit while its menu is open, its menu in the app's style
-/// filled by `content`. Its response.
+/// (an icon's a square): frameless, lit while its menu is open, its menu in the app's style
+/// filled by `content`, closed by a click in it or out of it. Its response.
 pub(crate) fn bar_menu(ui: &mut egui::Ui, face: MenuFace, height: f32, content: impl FnOnce(&mut egui::Ui)) -> egui::Response {
-    let (button, padding) = match face {
-        MenuFace::Text { label, padding } => (egui::Button::new(label).min_size(egui::vec2(0.0, height)), Some(padding)),
-        MenuFace::Image(image) => (egui::Button::image(image).min_size(egui::Vec2::splat(height)), None),
-    };
-    ui.scope(|ui| {
-        if let Some(p) = padding {
-            ui.spacing_mut().button_padding.x = p;
+    bar_menu_closed_by(ui, face, height, egui::PopupCloseBehavior::CloseOnClick, content)
+}
+
+/// A [`bar_menu`] that a click in it leaves open, a field of it typed in (the option bar's « » »):
+/// closed by a click out of it, Esc, or its rows themselves (`ui.close()`).
+pub(crate) fn bar_menu_kept_open(ui: &mut egui::Ui, face: MenuFace, height: f32, content: impl FnOnce(&mut egui::Ui)) -> egui::Response {
+    bar_menu_closed_by(ui, face, height, egui::PopupCloseBehavior::CloseOnClickOutside, content)
+}
+
+fn bar_menu_closed_by(
+    ui: &mut egui::Ui,
+    face: MenuFace,
+    height: f32,
+    close: egui::PopupCloseBehavior,
+    content: impl FnOnce(&mut egui::Ui),
+) -> egui::Response {
+    let style = crate::kit::style::menu;
+    match face {
+        MenuFace::Text { label, padding } => {
+            let button = egui::Button::new(label).min_size(egui::vec2(0.0, height));
+            ui.scope(|ui| {
+                ui.spacing_mut().button_padding.x = padding;
+                backed(ui, menu_open, |ui| {
+                    egui::containers::menu::MenuButton::from_button(unframed(button))
+                        .config(egui::containers::menu::MenuConfig::new().style(style).close_behavior(close))
+                        .ui(ui, content)
+                        .0
+                })
+            })
+            .inner
         }
-        backed(ui, menu_open, |ui| {
-            egui::containers::menu::MenuButton::from_button(unframed(button))
-                .config(egui::containers::menu::MenuConfig::new().style(crate::kit::style::menu))
-                .ui(ui, content)
-                .0
-        })
-    })
-    .inner
+        // The icon button of the kit, not egui's image button: its margins change with its state
+        // (2 pt narrower hovered), and the menu hung from it moved. Lit while its menu is open:
+        // the popup's id is known from the id the button takes.
+        MenuFace::Icon { icon, glyph, ink } => {
+            let open = egui::Popup::is_id_open(ui.ctx(), ui.next_auto_id().with("popup"));
+            let r = IconButton::new(icon, height, glyph).look(Look::Veil).ink(ink).lit(open).show(ui);
+            egui::Popup::menu(&r).style(style).close_behavior(close).show(content);
+            r
+        }
+    }
 }
 
 /// Is the menu of the button `r` open?
