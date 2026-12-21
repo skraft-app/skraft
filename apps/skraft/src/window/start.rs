@@ -214,8 +214,7 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
     let v = ui.visuals().clone();
     let weak = v.weak_text_color();
     let painter = ui.painter();
-    let title = painter.layout_no_wrap(t!("start.recent").to_uppercase(), crate::kit::style::semibold(12.0), weak);
-    painter.galley(area.min, title, weak);
+    section_title(painter, area.min, &t!("start.recent"), weak);
     if recent.is_empty() {
         let none = painter.layout_no_wrap(t!("start.no_recent"), egui::FontId::proportional(13.0), weak);
         painter.galley(area.min + egui::vec2(0.0, heading), none, weak);
@@ -302,6 +301,11 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
             }
         }
     }
+}
+
+/// A section's title over its cards.
+fn section_title(painter: &egui::Painter, at: egui::Pos2, text: &str, ink: egui::Color32) -> egui::Rect {
+    crate::kit::style::caps_title(painter, at, text, crate::kit::style::semibold(12.0), ink)
 }
 
 /// New, Open and Import, the first standing out: on one line, or stacked when the line does

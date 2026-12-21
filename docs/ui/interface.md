@@ -400,6 +400,9 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   [Start page](file-tabs.md#start-page)). **`pill`**, a small text on a
   rounded fill of its own, in a row, another fill when hovered if it is clicked: the title
   bar's badges (a newer version, a dev build's worktree).
+- **`style::caps_title`**, a small title in capitals in the weak ink: a list's section
+  (`command_header`), the start page's « FICHIERS RÉCENTS » and « ACTUALITÉS », the support
+  box's parts.
 - **`warning_box`**, a warning in a box tinted with the error colour (« Empreindre »'s
   confirmation).
 - **`overlay::leader`**, a figure's leader to its text — a dot, a slant, a short shelf —, in

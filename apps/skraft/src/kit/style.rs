@@ -416,6 +416,16 @@ pub fn section_title(ui: &mut egui::Ui, title: impl Into<String>) -> egui::Respo
     ui.label(egui::RichText::new(title.into()).font(semibold(size)).color(ui.visuals().strong_text_color()))
 }
 
+/// A small title in capitals, in `ink` (the weak text's mostly), its top left at `at`: a
+/// list's section (the command palette's menus), the start page's « FICHIERS RÉCENTS », the
+/// support box's parts. Its place.
+pub fn caps_title(painter: &egui::Painter, at: egui::Pos2, text: &str, font: egui::FontId, ink: egui::Color32) -> egui::Rect {
+    let galley = painter.layout_no_wrap(text.to_uppercase(), font, ink);
+    let rect = egui::Rect::from_min_size(at, galley.size());
+    painter.galley(at, galley, ink);
+    rect
+}
+
 /// Installs the fonts (once, at start-up).
 pub fn install_fonts(ctx: &egui::Context) {
     ctx.set_fonts(fonts());
