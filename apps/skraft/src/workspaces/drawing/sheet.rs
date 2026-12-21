@@ -1107,7 +1107,7 @@ mod tests {
             let d = e.document().drawing();
             let placed = d.placed(sheet);
             let (mut lines, mut views, mut wanted) = (Default::default(), ViewsCache::default(), Vec::new());
-            let level = Level { open: &[], place: DAffine2::IDENTITY, printed: false, accent: egui::Color32::BLUE };
+            let level = Level { open: &[], place: DAffine2::IDENTITY, printed: false, accent: egui::Color32::BLUE, hovered: None };
             out = draw_elements(
                 &painter,
                 &pv,
@@ -1218,7 +1218,7 @@ mod tests {
             let pv = Paperview::new(egui::Pos2::ZERO, DVec2::ZERO, 1.0);
             let placed = d.placed(sheet);
             let (mut lines, mut views, mut wanted) = (Default::default(), ViewsCache::default(), Vec::new());
-            let level = Level { open: &[i], place, printed: false, accent: egui::Color32::BLUE };
+            let level = Level { open: &[i], place, printed: false, accent: egui::Color32::BLUE, hovered: None };
             drawn = draw_elements(
                 &painter,
                 &pv,

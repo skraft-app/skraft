@@ -340,7 +340,12 @@ fn active_sheet(ui: &mut egui::Ui, e: &mut Editor, st: &mut SheetState, stage: S
     }
     let placed = drawing.placed(id);
     let fields = fields_of(e, drawing, id, title, &placed);
-    let level = Level { open: &st.open, place, printed: false, accent: aids.paper };
+    // What the pointer is over, as a press would land on it (last frame's boxes): the select
+    // tool on, nothing being dragged.
+    let idle = st.tool == SheetTool::Select && st.moving.is_none() && st.marquee.is_none() && st.grip.is_none();
+    let hovered =
+        response.hover_pos().filter(|_| idle).and_then(|p| st.frames.iter().rev().find(|(_, r)| r.contains(p)).map(|(id, _)| *id));
+    let level = Level { open: &st.open, place, printed: false, accent: aids.paper, hovered };
     let mut asked = HashSet::new();
     let drawn = draw_elements(
         painter,
