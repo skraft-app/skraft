@@ -1,6 +1,6 @@
 //! What the tools can infer on a solid (docs/tools/inferences.md): its visible vertices,
 //! its visible edges as exact curves where the record names them (segments, circular arcs),
-//! and its planar faces' exact planes. Everything in the solid's coordinates, `f64`.
+//! its regular polygons' centres and its planar faces' exact planes. Everything in the solid's coordinates, `f64`.
 //!
 //! Built from the record, with the mesher's edge polylines for what has no simple exact form
 //! (splines, intersection curves) and to tell which way an arc runs.
@@ -21,6 +21,10 @@ pub struct Snaps {
     pub edges: Vec<SnapEdge>,
     /// Per B-rep face: its plane, when the face is planar.
     pub planes: Vec<Option<Plane>>,
+    /// The centres of its regular polygons whose sides are all visible (`topo::Centre`; a
+    /// circle's is its arcs').
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub centres: Vec<DVec3>,
 }
 
 /// A plane: a point on it and its unit normal (sign as the surface has it).
@@ -175,7 +179,12 @@ impl Snaps {
         }
         let vertices = record.vertices.iter().zip(&vertex_used).filter(|(_, used)| **used).map(|(v, _)| v3(v.point)).collect();
         let planes = record.faces.iter().map(|f| plane_of(&f.surface)).collect();
-        Snaps { vertices, edges, planes }
+        let centres = crate::topo::regular_polygons(record)
+            .into_iter()
+            .filter(|c| c.edges.iter().all(|&e| visible.get(e as usize).copied().unwrap_or(false)))
+            .map(|c| c.point)
+            .collect();
+        Snaps { vertices, edges, planes, centres }
     }
 }
 
