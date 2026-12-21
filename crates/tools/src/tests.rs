@@ -275,6 +275,49 @@ fn regular_prism_tool() {
 }
 
 #[test]
+fn regular_prism_from_a_side() {
+    // « Base » : « Côté »: the two clicks a side's ends, the polygon on the side the cursor
+    // picks, every side as long (issue #60).
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::RegularPrism);
+    e.input(ToolInput::Vcb("7s".into()));
+    e.set_tool_option("base", OptionValue::Choice("side".into()));
+    let sides_of = |e: &Editor| {
+        let p: Vec<_> = blank_profile(e, drawn(e)).profile.iter().map(|c| c.p).collect();
+        (0..p.len()).map(|i| p[i].distance(p[(i + 1) % p.len()])).collect::<Vec<_>>()
+    };
+    // Clicked ends, the side under the cursor (below the segment), the height typed.
+    click(&mut e, DVec3::ZERO);
+    click(&mut e, DVec3::new(300.0, 0.0, 0.0));
+    hover(&mut e, DVec3::new(150.0, -100.0, 0.0));
+    e.input(ToolInput::Vcb("20".into()));
+    let s = sides_of(&e);
+    assert!(s.len() == 7 && s.iter().all(|l| (l - 300.0).abs() < 1e-6), "{s:?}");
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(drawn(&e)));
+    assert!(hi.y.abs() < 1e-6 && lo.y < -300.0 && (hi.z - 20.0).abs() < 1e-6, "below the side: {lo} {hi}");
+
+    // From the first end, the axes followed as the prism's first side: near the red axis, on it.
+    click(&mut e, DVec3::new(0.0, 3000.0, 0.0));
+    hover(&mut e, DVec3::new(300.0, 3004.0, 0.0));
+    assert!(matches!(e.inference().map(|i| i.1), Some(crate::infer::InferKind::OnLine(_))), "{:?}", e.inference());
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+
+    // Typed at once on a board's front edge, drawn the wrong way (right to left): over the board,
+    // not off it.
+    let board = draw_box(&mut e, DVec3::new(0.0, 1000.0, 0.0), DVec3::new(1000.0, 2000.0, 0.0), "18");
+    e.set_tool(ToolKind::RegularPrism);
+    click(&mut e, DVec3::new(700.0, 1000.0, 18.0));
+    hover(&mut e, DVec3::new(300.0, 1000.0, 18.0));
+    e.input(ToolInput::Vcb("200;10".into()));
+    assert_ne!(drawn(&e), board);
+    let s = sides_of(&e);
+    assert!(s.iter().all(|l| (l - 200.0).abs() < 1e-6), "{s:?}");
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(drawn(&e)));
+    assert!((lo.y - 1000.0).abs() < 1e-6 && hi.y > 1200.0 && (lo.z - 18.0).abs() < 1e-6, "on the board: {lo} {hi}");
+    assert!(((lo.x + hi.x) / 2.0 - 600.0).abs() < 1e-6, "about the side's middle, its first end kept: {lo} {hi}");
+}
+
+#[test]
 fn regular_prism_by_its_side() {
     // Issue #60: seven sides of 500, the length typed a side's; the point a corner or a side's
     // middle only turns it.

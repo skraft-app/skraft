@@ -1747,6 +1747,10 @@ tool:
       center: "Click the centre of the base · arrows: red, green, blue plane · ↓: the face's plane · %{copy_key} held: the face's centre, + Shift: whole disc · %{alt_key}: from a corner · type 6s: six sides"
       corner: "Click a corner, or type %{length} (%{list}height) · type 6s: six sides"
       side: "Click the middle of a side, or type %{length} (%{list}height) · type 6s: six sides"
+      # Drawn from a side (« Base »: « Side »): its first end, its second, then the side of it.
+      side_start: "Click a side's first end · arrows: red, green, blue plane · ↓: the face's plane · %{alt_key}: from a corner · type 6s: six sides"
+      side_end: "Click the side's second end, or type its length (%{list}height) · type 6s: six sides"
+      side_which: "Click which side of the segment to build the polygon on, or type the height"
       # After a regular prism: typed values go to it (docs/tools/interaction.md#the-previous-tool).
       again: "Type another height, or %{length}%{list}height, to make the prism again"
     # What the length typed measures, as a hint says it.
@@ -1771,6 +1775,12 @@ tool:
       side_length: "Side"
       side_length_tip: "A side's length; the point clicked turns the polygon"
       point: "Point"
+      base: "Base"
+      base_tip: "What the first click sets"
+      base_centre: "Centre"
+      base_centre_tip: "The first click is the centre, then a corner or a side's middle"
+      base_side: "Side"
+      base_side_tip: "The two clicks are a side's ends, then which side to build on"
       point_tip: "What the point clicked on the rim is"
       corner: "Corner"
       corner_tip: "The point clicked is a corner"

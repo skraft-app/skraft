@@ -513,7 +513,26 @@ fn second_plane(cx: &Cx<'_>, px: DVec2, f: &Frame, dir: Option<DVec3>, inf: Infe
     (g, g.flatten(q), snap)
 }
 
-/// The point `inf` gives as a segment's second end from `a` and its plane's
+/// The second end of a segment from `a` under `px` — the prism's first side, the regular
+/// prism's side drawn from its first end (docs/tools/prism.md): the point inferred from `a` (its
+/// axes followed, `lock`, an arrow's, held), on the plane `locked` when the first click locked one,
+/// else the one the box's second corner sets through `a` (`n` the first click's, `dir` its
+/// direction); with that plane's normal and the inference.
+fn segment_end(
+    cx: &Cx<'_>,
+    px: DVec2,
+    a: DVec3,
+    n: DVec3,
+    dir: Option<DVec3>,
+    locked: Option<DVec3>,
+    lock: Option<super::Lock>,
+) -> Option<(DVec3, DVec3, Option<Inference>)> {
+    let plane = (cx.to_world(a), dir_to_world(cx, locked.unwrap_or(n)));
+    let inf = cx.infer_from(px, |_| true, Some(plane), cx.to_world(a), lock)?;
+    Some(segment_plane(cx, px, a, n, dir, locked, inf))
+}
+
+/// The point `inf` gives as a segment's second end from `a` ([`segment_end`]) and its plane's
 /// normal: on the plane `locked`; else, on the normal `n` through `a` (up the blue axis from the
 /// ground), in the plane through it the eye faces — no plane through both from the box's rule,
 /// which would bring it back onto `a` —; else on the box's second corner's plane.

@@ -1911,6 +1911,10 @@ tool:
       center: "Cliquer le centre de la base · flèches : plan rouge, vert, bleu · ↓ : plan de la face · %{copy_key} maintenu : centre de la face, + Maj : disque entier · %{alt_key} : depuis un coin · taper 6s : six côtés"
       corner: "Cliquer un sommet, ou taper %{length} (%{list}hauteur) · taper 6s : six côtés"
       side: "Cliquer le milieu d'un côté, ou taper %{length} (%{list}hauteur) · taper 6s : six côtés"
+      # Drawn from a side (« Base » : « Côté »): its first end, its second, then the side of it.
+      side_start: "Cliquer le premier bout d'un côté · flèches : plan rouge, vert, bleu · ↓ : plan de la face · %{alt_key} : depuis un coin · taper 6s : six côtés"
+      side_end: "Cliquer le second bout du côté, ou taper sa longueur (%{list}hauteur) · taper 6s : six côtés"
+      side_which: "Cliquer de quel côté du segment construire le polygone, ou taper la hauteur"
       # After a regular prism: typed values go to it (docs/tools/interaction.md#the-previous-tool).
       again: "Taper une autre hauteur, ou %{length}%{list}hauteur, pour refaire le prisme"
     # What the length typed measures, as a hint says it.
@@ -1936,6 +1940,12 @@ tool:
       side_length_tip: "La longueur d'un côté ; le point cliqué tourne le polygone"
       point: "Point"
       point_tip: "Ce que le point cliqué sur le bord désigne"
+      base: "Base"
+      base_tip: "Ce que le premier clic pose"
+      base_centre: "Centre"
+      base_centre_tip: "Le premier clic est le centre, puis un sommet ou le milieu d'un côté"
+      base_side: "Côté"
+      base_side_tip: "Les deux clics sont les bouts d'un côté, puis de quel côté construire"
       corner: "Sommet"
       corner_tip: "Le point cliqué est un sommet"
       side: "Milieu"
