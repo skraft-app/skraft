@@ -231,10 +231,7 @@ pub fn linear_ends(s: &Sight, a: Option<Found>, b: Option<Found>, a_at: DVec3, b
     // Where lengths are measured: the sheet's plane, the model's in an oblique view.
     let f = &s.frame;
     let flat = |v: DVec3| if s.oblique() { v } else { v - f.forward * v.dot(f.forward) };
-    let line = |x: Option<Found>| match x {
-        Some(Found::Edge(EdgeShape::Line { a, b })) => Some((a, b)),
-        _ => None,
-    };
+    let line = |x: Option<Found>| x?.line(f.forward);
     // A point's place along an edge (0 at its start, 1 at its end), the edge's point there.
     let param = |p: DVec3, (e0, e1): (DVec3, DVec3)| {
         let d = flat(e1 - e0);
@@ -448,21 +445,6 @@ pub fn edge_on(f: &Frame, circle: &EdgeShape) -> bool {
     matches!(circle, EdgeShape::Circle { normal, .. } if normal.normalize_or_zero().dot(f.forward).abs() < 0.05)
 }
 
-/// A circle or an arc sampled, from its start to its end about its normal (a whole turn when
-/// closed).
-pub fn circle_points(circle: &EdgeShape) -> Vec<DVec3> {
-    let &EdgeShape::Circle { centre, normal, radius, a, b } = circle else { return Vec::new() };
-    let x = (a - centre).normalize_or_zero();
-    let y = normal.normalize_or_zero().cross(x);
-    let end = (b - centre).normalize_or_zero();
-    let mut sweep = end.dot(y).atan2(end.dot(x));
-    if sweep <= 1e-9 {
-        sweep += std::f64::consts::TAU;
-    }
-    let n = 48;
-    (0..=n).map(|j| centre + (x * (sweep * j as f64 / n as f64).cos() + y * (sweep * j as f64 / n as f64).sin()) * radius).collect()
-}
-
 /// A linear dimension's line through `p` (on the sheet; its points `d3` apart, its direction
 /// `along` there), homogeneous: towards where the lines along its direction meet.
 fn linear_line_through(s: &Sight, orient: Orient, d3: DVec3, along: DVec2, p: DVec2) -> DVec3 {
@@ -608,7 +590,7 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
     let k = text_mm / crate::DIM_TEXT_MM;
     let mut s = DimShape { text_mm, ..DimShape::default() };
     match &dim.kind {
-        DimKind::Linear { a, b, orient, offset, across } => {
+        DimKind::Linear { a, b, orient, offset, across, diameter } => {
             let ends = linear_ends(&sight, find(a), find(b), a.at, b.at);
             let (pa3, pb3) = (ends.a, ends.b);
             let (sa, sb) = (see(pa3), see(pb3));
@@ -632,7 +614,7 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             }
             s.grip = (fa + fb) / 2.0;
             s.value = Some(value);
-            s.text = units.format(value);
+            s.text = if *diameter { format!("Ø {}", units.format(value)) } else { units.format(value) };
             linear_drawn(&mut s, fa, fb, along, dim, k);
         }
         DimKind::Radius { edge, diameter, at } if matches!(doc.find(r.subject, edge), Some(Found::Edge(EdgeShape::Line { .. }))) => {
@@ -675,7 +657,7 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             // Not seen face on (an ellipse on the sheet): a leader from the text to the point of
             // the circle seen the nearest its way from the centre.
             let slanted = found.filter(|f| !face_on(&sight.frame, f)).map(|f| {
-                let pts = circle_points(&f);
+                let pts = f.points(48);
                 let rim = pts
                     .iter()
                     .map(|q| see(*q))
@@ -989,7 +971,7 @@ mod tests {
     /// A vertical dimension `len` mm long from the origin up, its text `text`, laid out.
     fn vertical(len: f64, text: &str, place: DimPlace, arrows: DimArrows) -> DimShape {
         let anchor = Anchor { path: Vec::new(), part: crate::Id(1), entity: crate::Entity::Vertex, names: Vec::new(), at: DVec3::ZERO };
-        let kind = DimKind::Linear { a: anchor.clone(), b: anchor, orient: Orient::Vertical, offset: 0.0, across: None };
+        let kind = DimKind::Linear { a: anchor.clone(), b: anchor, orient: Orient::Vertical, offset: 0.0, across: None, diameter: false };
         let dim = Dimension { place, arrows, ..Dimension::new(crate::Id(2), kind) };
         let mut s = DimShape { text: text.into(), text_mm: crate::DIM_TEXT_MM, ..DimShape::default() };
         // Picked top first: the reading order goes up all the same.

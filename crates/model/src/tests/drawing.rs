@@ -924,7 +924,7 @@ fn dimensions_take_the_drawings_text_height_unless_they_have_their_own() {
     let view = add(&mut h, s, front()).unwrap();
     let at = DVec3::ZERO;
     let anchor = Anchor { path: Vec::new(), part: Id(999), entity: Entity::Vertex, names: Vec::new(), at };
-    let kind = DimKind::Linear { a: anchor.clone(), b: anchor, orient: Orient::Horizontal, offset: 5.0, across: None };
+    let kind = DimKind::Linear { a: anchor.clone(), b: anchor, orient: Orient::Horizontal, offset: 5.0, across: None, diameter: false };
     let dim = Dimension::new(view, kind);
     assert_eq!(h.document().drawing().dim_text_of(&dim), DIM_TEXT_MM);
     h.apply(Operation::SetDimText { size: 5.0 }).unwrap();
@@ -1061,4 +1061,40 @@ fn a_perspective_reads_its_paper() {
     assert!((p.tangent(glam::DVec2::new(0.0, 50.0)).y - 1.0).abs() < 1e-9);
     assert!((Perspective::near(100.0, 20.0) - 90.0).abs() < 1e-9);
     assert!(Perspective::near(-5.0, 20.0) > 0.0, "the eye among the subject");
+}
+
+/// Issue #59: a cylinder seen from its side, dimensioned on its silhouettes: its diameter, a
+/// linear dimension across to the other silhouette, « Ø 24 ».
+#[test]
+fn a_cylinder_seen_from_its_side_is_dimensioned_on_its_silhouettes() {
+    let mut h = History::new(Document::new());
+    let root = h.document().root();
+    let primitive = Primitive::Cylinder { origin: DVec3::new(10.0, 20.0, 0.0), radius: 12.0, height: 200.0 };
+    let c =
+        h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0];
+    let s = sheet(&mut h);
+    let view = add(&mut h, s, front()).unwrap();
+    let doc = h.document();
+    let r = doc.drawing().resolve(view).unwrap();
+    let placed = doc.subject_parts(&Subject::Model).into_iter().find(|p| p.path.entity == c).unwrap();
+    let shape = doc.part(placed.part).unwrap().shape().clone();
+    let f = (0..shape.face_count() as u32).find(|&f| shape.face_turned(f).is_some()).unwrap();
+    let lines = shape.face_turned(f).unwrap().silhouettes(r.frame.forward);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    let at = (lines[0].0 + lines[0].1) / 2.0;
+    let a = doc.anchor(&placed, Entity::Face, f, at).unwrap();
+    assert_eq!(a.names.len(), 1, "the face's own name");
+    let b = doc.silhouette_across(&Subject::Model, &a, r.frame.forward).unwrap();
+    assert!((b.at - at).length() > 23.9, "the other side: {at} {}", b.at);
+    let found = doc.find(&Subject::Model, &a).unwrap();
+    // Found in the subject's axes: the point picked, placed.
+    let (p, q) = found.line(r.frame.forward).unwrap();
+    assert!(((p + q) / 2.0).distance(placed.transform.transform_point3(at)) < 1e-6, "{p} {q} {at}");
+    assert_eq!(found.line(DVec3::Z), None, "seen end on");
+    let kind = DimKind::Linear { a, b, orient: Orient::Aligned, offset: 10.0, across: None, diameter: true };
+    let dim = Dimension::new(view, kind);
+    let shape = drawing::dims::shape(doc, &r, DVec2::ZERO, &dim);
+    assert!(!shape.orphan);
+    assert!(shape.value.is_some_and(|v| (v - 24.0).abs() < 1e-6), "{:?}", shape.value);
+    assert!(shape.text.starts_with("Ø 24"), "{}", shape.text);
 }

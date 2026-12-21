@@ -75,6 +75,22 @@ pub fn drawing_info(
     info_grid(ui).show(ui, |ui| sheet_rows(ui, cx, sheet, actions));
 }
 
+/// What kind of dimension it is, in words (its entity info's type, its navigator row).
+pub(crate) fn dim_kind_name(kind: &skraft_model::DimKind) -> String {
+    use skraft_model::{DimKind, Orient};
+    match kind {
+        DimKind::Linear { diameter: true, .. } => t!("drawing.dim.diameter"),
+        DimKind::Linear { orient: Orient::Horizontal, .. } => t!("drawing.dim.horizontal"),
+        DimKind::Linear { orient: Orient::Vertical, .. } => t!("drawing.dim.vertical"),
+        DimKind::Linear { orient: Orient::X | Orient::Y | Orient::Z, .. } => t!("drawing.dim.along_axis"),
+        DimKind::Linear { .. } => t!("drawing.dim.aligned"),
+        DimKind::Radius { diameter: false, .. } => t!("drawing.dim.radius"),
+        DimKind::Radius { .. } => t!("drawing.dim.diameter"),
+        DimKind::Angle { .. } => t!("drawing.dim.angle"),
+        DimKind::Chamfer { .. } => t!("drawing.dim.chamfer"),
+    }
+}
+
 /// What a free element is, in words.
 fn element_type(kind: &ElementKind) -> String {
     match kind {
@@ -82,18 +98,7 @@ fn element_type(kind: &ElementKind) -> String {
         ElementKind::Line { .. } => t!("panel.entity_info.type_line"),
         ElementKind::Rect { .. } => t!("panel.entity_info.type_rect"),
         ElementKind::Circle { .. } => t!("panel.entity_info.type_circle"),
-        ElementKind::Dimension(dim) => match dim.kind {
-            skraft_model::DimKind::Linear { orient: skraft_model::Orient::Horizontal, .. } => t!("drawing.dim.horizontal"),
-            skraft_model::DimKind::Linear { orient: skraft_model::Orient::Vertical, .. } => t!("drawing.dim.vertical"),
-            skraft_model::DimKind::Linear {
-                orient: skraft_model::Orient::X | skraft_model::Orient::Y | skraft_model::Orient::Z, ..
-            } => t!("drawing.dim.along_axis"),
-            skraft_model::DimKind::Linear { .. } => t!("drawing.dim.aligned"),
-            skraft_model::DimKind::Radius { diameter: false, .. } => t!("drawing.dim.radius"),
-            skraft_model::DimKind::Radius { .. } => t!("drawing.dim.diameter"),
-            skraft_model::DimKind::Angle { .. } => t!("drawing.dim.angle"),
-            skraft_model::DimKind::Chamfer { .. } => t!("drawing.dim.chamfer"),
-        },
+        ElementKind::Dimension(dim) => dim_kind_name(&dim.kind),
         ElementKind::Occurrence(_) => t!("panel.entity_info.type_occurrence"),
         _ => t!("panel.entity_info.type_image"),
     }

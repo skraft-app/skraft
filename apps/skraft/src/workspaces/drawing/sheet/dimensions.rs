@@ -43,9 +43,10 @@ fn near_polyline(line: &[DVec2], p: DVec2) -> (f64, usize, f64) {
 }
 
 /// What a dimension's tool picks at `p` (sheet millimetres) within `reach`: a vertex or, none
-/// near, a straight edge (linear; after an edge, one parallel to it, as the view shows them —
-/// as the model has them in an oblique view) or an edge (a circle's seen face on, or a straight
-/// one along a cylinder: radius, diameter; a straight one: angle; one of a chamfer: chamfer)
+/// near, a straight edge or a turned face's silhouette (linear; after an edge, one parallel to
+/// it, as the view shows them — as the model has them in an oblique view) or an edge (a
+/// circle's seen face on, or a straight one along a cylinder: radius, diameter; a straight
+/// one: angle; one of a chamfer: chamfer), a cylinder's silhouette (diameter)
 /// of a view right in `list`, what is edited (after a `first` pick: its
 /// view's; a dimension stays beside its view, so one in an occurrence is dimensioned once in
 /// its composition), `p` in its axes; its view, its anchor, and where it is. In a view whose
@@ -100,10 +101,7 @@ pub(super) fn pick_at(
             }
         };
         // The first pick's straight edge, in the subject's axes: what a second edge runs along.
-        let along = first.filter(|_| tool == SheetTool::Linear).and_then(|(_, a)| match e.document().find(r.subject, a) {
-            Some(Found::Edge(EdgeShape::Line { a, b })) => Some((a, b)),
-            _ => None,
-        });
+        let along = first.filter(|_| tool == SheetTool::Linear).and_then(|(_, a)| e.document().find(r.subject, a)?.line(r.frame.forward));
         // Parallel to it, not on its line, as the view shows them (the model, oblique).
         let flat = |v: DVec3| if sight.oblique() { v } else { v - r.frame.forward * v.dot(r.frame.forward) };
         let beside = |(p0, p1): (DVec3, DVec3)| {
@@ -178,6 +176,34 @@ pub(super) fn pick_at(
                 }
             }
         }
+        // A turned face's silhouette: a straight line (linear), a cylinder's (diameter).
+        let takes = match tool {
+            SheetTool::Linear => best.is_none() || best.as_ref().is_some_and(|b| b.2 == id && b.3.entity == Entity::Face),
+            SheetTool::Diameter => true,
+            _ => false,
+        };
+        if takes {
+            for (k, f, (a, b), ends, slope) in &snaps.silhouettes {
+                if tool == SheetTool::Diameter && slope.abs() > 1e-12 {
+                    continue;
+                }
+                let place = data.placed[*k].transform;
+                let (t, dist) = skraft_tools::segment::nearest(p, ends[0], ends[1]);
+                let at = a.lerp(*b, t);
+                let depth = sight.depth(place.transform_point3(at));
+                if dist > reach || !better(&best, dist, depth) {
+                    continue;
+                }
+                if tool == SheetTool::Linear && !beside((place.transform_point3(*a), place.transform_point3(*b))) {
+                    continue;
+                }
+                if seen.as_ref().is_some_and(|s| !s.shows_silhouette(ends[0].lerp(ends[1], t))) {
+                    continue;
+                }
+                let Some(anchor) = e.document().anchor(&data.placed[*k], Entity::Face, *f, at) else { continue };
+                best = Some((dist, depth, id, anchor, ends.to_vec()));
+            }
+        }
     }
     best.map(|(_, _, id, a, m)| (id, a, m))
 }
@@ -186,7 +212,7 @@ pub(super) fn pick_at(
 const SAME_MM: f64 = 1e-3;
 
 /// Where a pick made is on the sheet, as the model is now: a vertex's point, a straight edge's
-/// ends.
+/// or a silhouette's ends.
 pub(super) fn pick_mark(
     e: &Editor,
     d: &Drawing,
@@ -195,9 +221,10 @@ pub(super) fn pick_mark(
     (view, anchor): &(Id, skraft_model::Anchor),
 ) -> Option<Vec<DVec2>> {
     let (r, centre) = view_map(e, d, views, *view, projection)?;
-    Some(match e.document().find(r.subject, anchor)? {
-        Found::Edge(skraft_model::kernel::topo::EdgeShape::Line { a, b }) => vec![on_sheet(&r, centre, a), on_sheet(&r, centre, b)],
-        found => vec![on_sheet(&r, centre, found.point())],
+    let found = e.document().find(r.subject, anchor)?;
+    Some(match found.line(r.frame.forward) {
+        Some((a, b)) => vec![on_sheet(&r, centre, a), on_sheet(&r, centre, b)],
+        None => vec![on_sheet(&r, centre, found.point())],
     })
 }
 
@@ -224,7 +251,15 @@ pub(super) fn dimension_of(
             } else {
                 dims::linear_place(&sight, ends.a, ends.b, p)
             };
-            DimKind::Linear { a: a.clone(), b: b.clone(), orient, offset, across }
+            DimKind::Linear { a: a.clone(), b: b.clone(), orient, offset, across, diameter: false }
+        }
+        // A cylinder's silhouette: its diameter, a linear dimension across to the other one.
+        (SheetTool::Diameter, [(_, a)]) if a.entity == Entity::Face => {
+            let b = e.document().silhouette_across(r.subject, a, r.frame.forward)?;
+            let sight = dims::Sight::of(&r, centre);
+            let ends = dims::linear_ends(&sight, Some(found(a)?), Some(found(&b)?), a.at, b.at);
+            let (orient, offset, across) = dims::linear_offset(&sight, Orient::Aligned, ends.a, ends.b, p);
+            DimKind::Linear { a: a.clone(), b, orient, offset, across, diameter: true }
         }
         (SheetTool::Radius | SheetTool::Diameter, [(_, edge)]) => {
             // A circle's centre, or a cylinder's edge where it was picked.

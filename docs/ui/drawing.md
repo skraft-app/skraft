@@ -633,7 +633,8 @@ A dimension (`skraft_model::Dimension`, an element) measures the model **through
 (`view`): it goes with it (deleted with it, `Drawing::projections_of`) and is drawn where the
 view shows what it measures. Its kinds (`DimKind`):
 
-- **Linear** between two vertices, a vertex and a straight edge, or two parallel edges: to an
+- **Linear** between two vertices, a vertex and a straight edge, or two parallel edges — a
+  turned face's **silhouette** taken as a straight edge (below) —: to an
   edge, from the point to its foot on the edge's line (`dims::linear_ends`; two edges: from the
   middle of where the first runs beside the second), the edge extended to the foot when it
   falls past its end, always aligned. In a view looking along an axis of its subject (face,
@@ -654,6 +655,8 @@ view shows what it measures. Its kinds (`DimKind`):
   character (`dims::text_width`, the PDF placing it alike). A dimension may say where
   (`Dimension::place`: before, middle, after; `Dimension::arrows`: inside, outside; « Texte »
   and « Flèches » in its entity info), automatic when it does not (not written in the file).
+  A **diameter** one (`diameter`) runs between a cylinder's two silhouettes, aligned across
+  them, its text « Ø 24 »: the diameter of a rod seen from its side, without an end view.
 - **In a perspective view**, as in an oblique one (`dims::Sight::oblique`): along the subject's
   axes or aligned in true length, angles as the model has them. A view maps its subject onto the
   sheet in homogeneous points (`dims::Sight`: parallel along its frame at its scale, or from its
@@ -674,7 +677,8 @@ view shows what it measures. Its kinds (`DimKind`):
   **straight edge along a cylinder** — a round seen across its axis, in any view (`topo`'s
   `edge_cylinder`: a cylinder face beside it, its axis along it, or a cone of no angle, as the
   kernel gives a round blended again; not a seam) —: that cylinder's, the text at `at` from the
-  edge's point picked, a leader to it, its arrow there.
+  edge's point picked, a leader to it, its arrow there. A whole cylinder seen from its side has
+  no such edge: « Diamètre » takes its silhouette, and makes a linear diameter dimension.
 - **Chamfer**: the size of the chamfer an edge bounds, in any view, « 10 × 45° », a leader from
   the text at `at` to the edge's point picked. Read from the record (`edge_chamfer`): of the
   edge's faces, a plane strip between two planes along two parallel straight edges, slanting to
@@ -695,15 +699,26 @@ ISO 3098's 1.8, 2.5, 3.5, 5, 7, 10 mm, or « Mise en plan »), else the drawing'
 3.5 mm (`DIM_TEXT_MM`); 0.5 to 50 mm. The arrows follow it (2.5 × 1.2 mm for 3.5 mm), the
 extension lines' gap and overrun stay.
 
-**Anchors** (`Anchor`): a vertex or an edge of a part placed in the view's subject — its chain
+**Silhouettes**: a cylinder or a cone (`topo::Turned`, `Solid::face_turned`: its axis, its
+radius and slope, its extent along the axis — the same `face_span` as a stretch's —, the angles
+its loops cover) seen in a parallel view shows two straight lines along its axis where its
+surface turns away from the eye (`Turned::silhouettes`: its normal square to the view), each
+kept where the face covers its angle (a round's or a notch's half cylinder, one or none), none
+seen end on. Exact, from the record, along the view's direction: a parallel view's only — in
+perspective they depend on the eye, and are not offered —; a perspective view of a dimension
+made before draws them as the parallel one would. A dimension anchored on a silhouette
+(`Entity::Face`, `Found::Silhouette`) reads it as the view sees it now (`Found::line`): the one
+nearest the point picked.
+
+**Anchors** (`Anchor`): a vertex, an edge or a turned face of a part placed in the view's subject — its chain
 of occurrences from the subject, its part —, with **the names of the faces around it** when the
 part's shape has names (`Part::face_names`: a single positive body, a leaf named by its
 recipe — a profile's sides and caps — or a composition or node by its map; a part of several
 bodies, the map the kernel gave with its shape,
 [Names beside the caches](../model/bodies.md#body-nodes); decision 0042) and the point
 picked, in the part's axes. Found again (`Document::find`) as the model is now: among the
-vertices or edges carrying those names (each face's tags met by one of the candidate's
-faces), the one nearest the point — so a dimension follows its corner through a stretch —; a
+vertices, edges or turned faces carrying those names (each face's tags met by one of the
+candidate's faces), the one nearest the point — so a dimension follows its corner through a stretch —; a
 tag matching another of the same face whose path of bodies ends with its own, or the other way
 round (`same_face`): a round or a chamfer made since wraps the body in a node, putting the
 node's id before its faces' names, and a dimension made before still finds its corner, as
@@ -712,21 +727,25 @@ without names, the nearest of its kind within a hundredth of the part's size plu
 Not found (the part gone, a name lost, nothing near): an **orphan**, drawn in red where its
 point was, its value « ? », the entity info saying so; it is deleted and drawn again (no
 reattaching yet). The topology is read from the record (`skraft_kernel::topo`: vertices,
-the faces around a vertex or an edge, an edge's line or circle), no kernel.
+the faces around a vertex or an edge, an edge's line or circle, a turned face's silhouettes),
+no kernel.
 
 **Tools** (the ribbon's « Coter » group, `SheetTool::Linear` / `Radius` / `Diameter` /
 `Angle` / `Chamfer`): the pointer snaps, within 8 points, on the vertices (linear; none near, its straight
-edges — after an edge, one parallel to it as the view shows them, as the model has them in an
+edges and silhouettes — after an edge, one parallel to it as the view shows them, as the model has them in an
 oblique view, not on its line) or edges (radius, diameter: a circle not seen edge on, its normal placed
-in the subject's axes, or a straight edge along a cylinder not seen end on; angle: a straight
+in the subject's axes, or a straight edge along a cylinder not seen end on; diameter: a
+cylinder's silhouette too, the other one found across it, `Document::silhouette_across`;
+angle: a straight
 edge; chamfer: an edge of a chamfer — the record read for the edges within reach only) of a view right in
 the level open — of those seen at one place (an iso view's corner in front of the one behind
 it, a face view's front and back edges), the nearest the eye; in a view whose style draws no
 hidden lines (*Rendered*, *Hybrid*), only what its visible lines show, told by the edge each
 one draws (`ViewLines::sources`), not by where it lies: an edge where its own visible line passes,
-a vertex where one of its edges' does, within 0.2 mm of paper — an edge behind a face running
+a vertex where one of its edges' does, a silhouette where a visible line drawing none passes
+(it names no face: told by where it lies), within 0.2 mm of paper — an edge behind a face running
 along a visible line, a corner behind it lying on one, are not picked (`sheet::Visible`, made once per lines; the
-lines asked for then, a *Rendered* view's too, nothing picked in it until they come) —, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices and edges on the sheet made
+lines asked for then, a *Rendered* view's too, nothing picked in it until they come) —, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices, edges and silhouettes on the sheet made
 once, `ViewData::snaps`); a click picks it — the second pick in the first's view, the first
 kept marked (`pick_mark`) and a linear one's vertex joined to the pointer, or to the vertex
 under it or its foot on the edge under it, by a dashed line —; then the dimension follows the pointer, a linear one's line

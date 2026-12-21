@@ -10,8 +10,8 @@ use skraft_tools::hidden_lines::ViewLines;
 pub(super) const SEEN_MM: f64 = 0.2;
 
 /// The B-rep edge a visible line draws: its placed part (an index into the view's) and the
-/// edge's index in the part's record.
-type Source = (u32, u32);
+/// edge's index in the part's record; none for a silhouette.
+type Source = Option<(u32, u32)>;
 
 /// A view's visible lines on the sheet, each segment with the edge it draws, by cell of a grid:
 /// the segments that come within `SEEN_MM` of each. What is seen is told by the edge a line
@@ -29,11 +29,11 @@ pub(super) struct Visible {
 const MAX_CELLS: usize = 256;
 
 impl Visible {
-    /// `lines`' visible ones drawing edges (not silhouettes) as `sight` puts them on the sheet.
+    /// `lines`' visible ones (edges and silhouettes) as `sight` puts them on the sheet.
     pub(super) fn of(lines: &ViewLines, sight: &Sight) -> Visible {
         let mut segments = Vec::new();
         for (line, source) in lines.visible.iter().zip(&lines.sources) {
-            let Some(source) = *source else { continue };
+            let source = *source;
             for w in line.windows(2) {
                 segments.push((sight.line_point(w[0]), sight.line_point(w[1]), source));
             }
@@ -84,7 +84,13 @@ impl Visible {
 
     /// Is edge `edge` of placed part `part` seen at `p` on the sheet (its point there)?
     pub(super) fn shows_edge(&self, part: usize, edge: u32, p: DVec2) -> bool {
-        self.drawn_near(p, |s| s == (part as u32, edge))
+        self.drawn_near(p, |s| s == Some((part as u32, edge)))
+    }
+
+    /// Is a silhouette seen at `p` on the sheet (a point of it): a visible one drawn there?
+    /// Told by where it lies: a silhouette's line names no face.
+    pub(super) fn shows_silhouette(&self, p: DVec2) -> bool {
+        self.drawn_near(p, |s| s.is_none())
     }
 
     /// Is vertex `q` (in the axes of `snaps`' placed part `k`), at `at` on the sheet, seen: one
@@ -96,7 +102,7 @@ impl Visible {
             .filter(|e| e.0 == k && (e.3.first().is_some_and(|p| p.distance(q) < 1e-6) || e.3.last().is_some_and(|p| p.distance(q) < 1e-6)))
             .map(|e| e.1)
             .collect();
-        self.drawn_near(at, |(part, edge)| part as usize == k && edges.contains(&edge))
+        self.drawn_near(at, |s| s.is_some_and(|(part, edge)| part as usize == k && edges.contains(&edge)))
     }
 }
 
@@ -123,5 +129,7 @@ mod tests {
         assert!(!v.shows_edge(1, 3, DVec2::new(50.0, 0.0)), "another part's");
         assert!(!v.shows_edge(0, 3, DVec2::new(50.0, 1.0)) && !v.shows_edge(0, 3, DVec2::new(-500.0, 0.0)));
         assert!(!v.shows_edge(0, 6, DVec2::new(50.0, 20.0)), "a silhouette draws no edge");
+        assert!(v.shows_silhouette(DVec2::new(50.0, 20.1)), "a silhouette, where its line is");
+        assert!(!v.shows_silhouette(DVec2::new(50.0, 0.0)) && !v.shows_silhouette(DVec2::new(50.0, 50.0)), "an edge's line, a hidden one");
     }
 }

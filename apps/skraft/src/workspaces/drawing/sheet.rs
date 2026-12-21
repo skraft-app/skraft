@@ -684,6 +684,7 @@ impl SheetState {
                 _ => format!("{} · {}", t!("drawing.hint.linear_place"), back()),
             },
             SheetTool::Radius | SheetTool::Diameter => match self.picks.len() {
+                0 if self.tool == SheetTool::Diameter => t!("drawing.hint.diameter_pick"),
                 0 => t!("drawing.hint.circle_pick"),
                 _ => format!("{} · {}", t!("drawing.hint.dim_place"), back()),
             },
@@ -1874,7 +1875,7 @@ mod tests {
         let anchor = || skraft_model::Anchor { path: Vec::new(), part: Id(3), entity: Entity::Vertex, names: Vec::new(), at: DVec3::ZERO };
         let kind = ElementKind::Dimension(Dimension::new(
             Id(1),
-            DimKind::Linear { a: anchor(), b: anchor(), orient: Orient::Aligned, offset: 3.0, across: None },
+            DimKind::Linear { a: anchor(), b: anchor(), orient: Orient::Aligned, offset: 3.0, across: None, diameter: false },
         ));
         let g = Grip {
             element: Id(2),

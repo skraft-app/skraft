@@ -1,12 +1,16 @@
-//! A solid's topology read from its record, for what points at its vertices and edges (a
-//! drawing's dimensions, docs/ui/drawing.md#dimensions): their places, the faces around them,
-//! an edge's curve. No kernel: the record alone.
+//! A solid's topology read from its record, for what points at its vertices, edges and turned
+//! faces (a drawing's dimensions, docs/ui/drawing.md#dimensions): their places, the faces
+//! around them, an edge's curve, a cylinder's or a cone's silhouettes. No kernel: the record
+//! alone.
 
-use glam::DVec3;
-use solidcore_record::brep::{Curve, Surface};
+use std::f64::consts::TAU;
+
+use glam::{DAffine3, DVec3};
+use solidcore_record::brep::{Curve, Loop, Surface};
 
 use crate::Solid;
 use crate::snaps::plane_of;
+use crate::stretch::{Span, edge_span, face_span};
 
 /// An edge's shape, in the solid's axes.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -25,6 +29,23 @@ impl EdgeShape {
         match *self {
             EdgeShape::Line { a, b } | EdgeShape::Circle { a, b, .. } | EdgeShape::Other { a, b } => (a, b),
         }
+    }
+
+    /// Its points: a circle or an arc in `n` steps from its start to its end about its normal (a
+    /// whole turn when closed), any other shape its ends.
+    pub fn points(&self, n: usize) -> Vec<DVec3> {
+        let &EdgeShape::Circle { centre, normal, radius, a, b } = self else {
+            let (a, b) = self.ends();
+            return vec![a, b];
+        };
+        let x = (a - centre).normalize_or_zero();
+        let y = normal.normalize_or_zero().cross(x);
+        let end = (b - centre).normalize_or_zero();
+        let mut sweep = end.dot(y).atan2(end.dot(x));
+        if sweep <= 1e-9 {
+            sweep += TAU;
+        }
+        (0..=n).map(|j| centre + (x * (sweep * j as f64 / n as f64).cos() + y * (sweep * j as f64 / n as f64).sin()) * radius).collect()
     }
 }
 
@@ -49,6 +70,78 @@ impl ChamferSize {
         // The triangle (corner, the leg ends): the angle at the longer leg's end.
         let c = (a * a + b * b - 2.0 * a * b * self.corner.cos()).sqrt();
         if c < 1e-12 { 0.0 } else { (a * self.corner.sin() / c).clamp(-1.0, 1.0).asin() }
+    }
+}
+
+/// A face turned about an axis, a cylinder or a cone, as far as its silhouettes need it
+/// (docs/ui/drawing.md#dimensions): `origin + v axis + (radius + v slope)(cos u x + sin u y)`,
+/// `v` within `span`, `u` within `arc`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Turned {
+    pub origin: DVec3,
+    /// Unit; `x`, `y` and it a right-handed frame (left-handed once mirrored).
+    pub axis: DVec3,
+    pub x: DVec3,
+    pub y: DVec3,
+    /// At the origin.
+    pub radius: f64,
+    /// How the radius grows along the axis: a cone's half angle's tangent, 0 for a cylinder.
+    pub slope: f64,
+    /// The face's extent along the axis, from the origin.
+    pub span: [f64; 2],
+    /// The angles it covers, from its start counter-clockwise about the axis (radians); none:
+    /// the whole turn.
+    pub arc: Option<[f64; 2]>,
+}
+
+impl Turned {
+    /// Its point at angle `u`, `v` along the axis.
+    pub fn point(&self, u: f64, v: f64) -> DVec3 {
+        self.origin + self.axis * v + (self.x * u.cos() + self.y * u.sin()) * (self.radius + v * self.slope)
+    }
+
+    /// Placed by `t` (rigid, or a mirror).
+    pub fn placed(&self, t: &DAffine3) -> Turned {
+        let d = |v: DVec3| t.transform_vector3(v);
+        Turned { origin: t.transform_point3(self.origin), axis: d(self.axis), x: d(self.x), y: d(self.y), ..*self }
+    }
+
+    /// Does it cover angle `u`?
+    fn covers(&self, u: f64) -> bool {
+        self.arc.is_none_or(|[from, to]| (u - from).rem_euclid(TAU) <= to - from + 1e-9)
+    }
+
+    /// Its silhouettes seen along `forward` in a parallel view: the straight lines along it
+    /// where its surface turns away from the eye, each within its extent; none seen end on
+    /// (a cone's from within its angle).
+    pub fn silhouettes(&self, forward: DVec3) -> Vec<(DVec3, DVec3)> {
+        let d = forward.normalize_or_zero();
+        let (dx, dy, dz) = (d.dot(self.x), d.dot(self.y), d.dot(self.axis));
+        let across = dx.hypot(dy);
+        if across < 1e-9 {
+            return Vec::new();
+        }
+        // The normal, along (cos u x + sin u y) − slope axis, square to the view.
+        let c = self.slope * dz / across;
+        if c.abs() >= 1.0 {
+            return Vec::new();
+        }
+        let phi = dy.atan2(dx);
+        let half = c.acos();
+        let [mut lo, mut hi] = self.span;
+        // A cone's part on the side of its apex where its radius is not negative.
+        if self.slope.abs() > 1e-12 {
+            let apex = -self.radius / self.slope;
+            if self.slope > 0.0 {
+                lo = lo.max(apex);
+            } else {
+                hi = hi.min(apex);
+            }
+        }
+        if lo >= hi {
+            return Vec::new();
+        }
+        [phi - half, phi + half].into_iter().filter(|&u| self.covers(u)).map(|u| (self.point(u, lo), self.point(u, hi))).collect()
     }
 }
 
@@ -163,6 +256,87 @@ impl Solid {
         best
     }
 
+    /// How many faces it has.
+    pub fn face_count(&self) -> usize {
+        self.record.faces.len()
+    }
+
+    /// Face `f` turned about an axis: a cylinder (or a cone of no angle, as the kernel gives a
+    /// round blended again) or a cone, with its extent along the axis and the angles it covers.
+    pub fn face_turned(&self, f: u32) -> Option<Turned> {
+        let face = self.record.faces.get(f as usize)?;
+        let (frame, radius, slope) = match &face.surface {
+            Surface::Cylinder { frame, radius } => (frame, *radius, 0.0),
+            Surface::Cone { frame, radius_at_origin, half_angle } => (frame, *radius_at_origin, half_angle.tan()),
+            _ => return None,
+        };
+        let (origin, x, y) = (v3(frame.origin), v3(frame.x_axis).normalize_or_zero(), v3(frame.y_axis).normalize_or_zero());
+        let axis = x.cross(y).normalize_or_zero();
+        let r = &self.record;
+        let span = face_span(axis, r, f as usize, |e| r.edges.get(e).map_or(Span::EMPTY, |e| edge_span(axis, r, e)));
+        let o = axis.dot(origin);
+        if span.lo > span.hi {
+            return None;
+        }
+        let mut t = Turned { origin, axis, x, y, radius, slope, span: [span.lo - o, span.hi - o], arc: None };
+        t.arc = self.face_arc(f, &t);
+        Some(t)
+    }
+
+    /// The angles face `f` (turned as `t`) covers about its axis, walking its loops' edges:
+    /// none when a loop goes the whole turn (a whole cylinder's, by its seam or its circles).
+    fn face_arc(&self, f: u32, t: &Turned) -> Option<[f64; 2]> {
+        let angle = |p: DVec3| {
+            let q = p - t.origin;
+            q.dot(t.y).atan2(q.dot(t.x))
+        };
+        let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
+        for l in &self.record.faces.get(f as usize)?.loops {
+            let Loop::Edges { edges } = l else { continue };
+            // Its points in order, each angle unwrapped from the one before.
+            let mut last: Option<f64> = None;
+            for oe in edges {
+                let mut pts = self.edge_points(oe.edge);
+                if !oe.forward {
+                    pts.reverse();
+                }
+                for p in pts {
+                    let a = angle(p);
+                    let u = match last {
+                        Some(l) => l + (a - l + std::f64::consts::PI).rem_euclid(TAU) - std::f64::consts::PI,
+                        None => a,
+                    };
+                    lo = lo.min(u);
+                    hi = hi.max(u);
+                    last = Some(u);
+                }
+            }
+        }
+        (lo <= hi && hi - lo < TAU - 1e-6).then_some([lo, hi])
+    }
+
+    /// Edge `e`'s points from its start to its end: a circle's or an ellipse's arc sampled
+    /// about its normal (a whole turn when closed), its ends for another curve.
+    fn edge_points(&self, e: u32) -> Vec<DVec3> {
+        if let Some(Curve::Ellipse { frame, radii }) = self.record.edges.get(e as usize).map(|x| &x.curve) {
+            let (o, x, y) = (v3(frame.origin), v3(frame.x_axis), v3(frame.y_axis));
+            let Some(EdgeShape::Other { a, b }) = self.edge_shape(e) else { return Vec::new() };
+            let at = |p: DVec3| ((p - o).dot(y) / radii[1]).atan2((p - o).dot(x) / radii[0]);
+            let start = at(a);
+            let mut sweep = (at(b) - start).rem_euclid(TAU);
+            if sweep <= 1e-9 {
+                sweep += TAU;
+            }
+            return (0..=32)
+                .map(|j| {
+                    let t = start + sweep * j as f64 / 32.0;
+                    o + x * (radii[0] * t.cos()) + y * (radii[1] * t.sin())
+                })
+                .collect();
+        }
+        self.edge_shape(e).map_or_else(Vec::new, |s| s.points(32))
+    }
+
     /// Edge `e`'s shape.
     pub fn edge_shape(&self, e: u32) -> Option<EdgeShape> {
         let edge = self.record.edges.get(e as usize)?;
@@ -176,5 +350,60 @@ impl Solid {
             }
             _ => EdgeShape::Other { a, b },
         })
+    }
+}
+
+#[cfg(all(test, feature = "engine"))]
+mod tests {
+    use super::*;
+    use crate::BooleanOp;
+
+    /// The silhouettes of `s`'s turned faces seen along `forward`, each line's ends sorted.
+    fn silhouettes(s: &Solid, forward: DVec3) -> Vec<(DVec3, DVec3)> {
+        let mut out: Vec<(DVec3, DVec3)> = (0..s.face_count() as u32)
+            .filter_map(|f| s.face_turned(f))
+            .flat_map(|t| t.silhouettes(forward))
+            .map(|(a, b)| if a.z <= b.z { (a, b) } else { (b, a) })
+            .collect();
+        out.sort_by(|p, q| p.0.x.total_cmp(&q.0.x).then(p.0.y.total_cmp(&q.0.y)));
+        out
+    }
+
+    fn near(a: DVec3, b: DVec3) -> bool {
+        a.distance(b) < 1e-6
+    }
+
+    #[test]
+    fn a_cylinder_seen_from_its_side_has_two_silhouettes() {
+        let c = Solid::new_cylinder(DVec3::new(1.0, 2.0, 3.0), 5.0, 10.0).unwrap();
+        let s = silhouettes(&c, DVec3::Y);
+        assert_eq!(s.len(), 2, "{s:?}");
+        assert!(near(s[0].0, DVec3::new(-4.0, 2.0, 3.0)) && near(s[0].1, DVec3::new(-4.0, 2.0, 13.0)), "{s:?}");
+        assert!(near(s[1].0, DVec3::new(6.0, 2.0, 3.0)) && near(s[1].1, DVec3::new(6.0, 2.0, 13.0)), "{s:?}");
+        // Seen end on: none.
+        assert!(silhouettes(&c, DVec3::Z).is_empty());
+    }
+
+    #[test]
+    fn a_cones_silhouettes_run_along_its_slant() {
+        let c = Solid::new_cone(DVec3::ZERO, 10.0, 4.0, 30.0).unwrap();
+        let s = silhouettes(&c, -DVec3::Y);
+        assert_eq!(s.len(), 2, "{s:?}");
+        assert!(near(s[0].0, DVec3::new(-10.0, 0.0, 0.0)) && near(s[0].1, DVec3::new(-4.0, 0.0, 30.0)), "{s:?}");
+        assert!(near(s[1].0, DVec3::new(10.0, 0.0, 0.0)) && near(s[1].1, DVec3::new(4.0, 0.0, 30.0)), "{s:?}");
+    }
+
+    #[test]
+    fn a_half_cylinder_has_the_silhouettes_its_angles_cover() {
+        // A box notched by a cylinder through its side: a half cylinder, y ≥ 0.
+        let a = Solid::new_box(DVec3::ZERO, DVec3::splat(20.0)).unwrap();
+        let c = Solid::new_cylinder(DVec3::new(10.0, 0.0, -5.0), 4.0, 30.0).unwrap();
+        let d = a.boolean(&c, BooleanOp::Difference).unwrap();
+        // Seen along x: only the side at y = 4.
+        let s = silhouettes(&d, DVec3::X);
+        assert_eq!(s.len(), 1, "{s:?}");
+        assert!(near(s[0].0, DVec3::new(10.0, 4.0, 0.0)) && near(s[0].1, DVec3::new(10.0, 4.0, 20.0)), "{s:?}");
+        // Along y: both ends of the half, x = 6 and 14.
+        assert_eq!(silhouettes(&d, DVec3::Y).len(), 2);
     }
 }
