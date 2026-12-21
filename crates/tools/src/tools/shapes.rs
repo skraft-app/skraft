@@ -513,6 +513,51 @@ fn second_plane(cx: &Cx<'_>, px: DVec2, f: &Frame, dir: Option<DVec3>, inf: Infe
     (g, g.flatten(q), snap)
 }
 
+/// The point `inf` gives as a segment's second end from `a` and its plane's
+/// normal: on the plane `locked`; else, on the normal `n` through `a` (up the blue axis from the
+/// ground), in the plane through it the eye faces — no plane through both from the box's rule,
+/// which would bring it back onto `a` —; else on the box's second corner's plane.
+fn segment_plane(
+    cx: &Cx<'_>,
+    px: DVec2,
+    a: DVec3,
+    n: DVec3,
+    dir: Option<DVec3>,
+    locked: Option<DVec3>,
+    inf: Inference,
+) -> (DVec3, DVec3, Option<Inference>) {
+    if let Some(n) = locked {
+        let (p, snap) = cx.onto_plane(px, inf, a, n);
+        return (p, n, snap);
+    }
+    let ray = cx.axes_ray(px).dir;
+    let q = cx.to_axes(inf.point);
+    if (q - a).length() >= MIN && (q - a - n * (q - a).dot(n)).length() < ON {
+        return (q, edge_plane(n, ray), Some(inf));
+    }
+    let (g, p, snap) = second_plane(cx, px, &Frame::new(a, n, dir), dir, inf);
+    (p, g.n, snap)
+}
+
+/// How opaque (a share of the ink's) the guide from a segment's start towards the cursor is
+/// along no axis: fainter than the side it leads.
+const GUIDE_ALPHA: f32 = 0.35;
+
+/// A segment from `a` to `p` as the prism draws the side it places (OCL's): an endless guide
+/// from `a` towards `p` in the colour of the axis it runs along (faint ink otherwise); the side
+/// and its length in the plane's colour `color` (dashed when `dash`), bold in the colour of the
+/// line `lock` holds it on (an axis's, else magenta).
+fn segment_preview(cx: &Cx<'_>, d: &mut Drawer<'_>, a: DVec3, p: DVec3, color: [f32; 4], dash: bool, lock: Option<super::Lock>) {
+    let along = axis_color(p - a);
+    let held = lock.map(|l| axis_color(dir_to_axes(cx, l.dir)).unwrap_or(MAGENTA));
+    let (o, q) = (cx.to_world(a), cx.to_world(p));
+    if let Some(dir) = (q - o).try_normalize().filter(|_| o.distance(q) >= MIN) {
+        d.pen(Pen::guide(along.unwrap_or([INK[0], INK[1], INK[2], INK[3] * GUIDE_ALPHA])))
+            .guide(&skraft_model::GuideShape::Line { origin: o, dir });
+    }
+    d.pen(pen(held.unwrap_or(color), dash).bold_if(held.is_some())).line(a, p).length(a, p, color, Some(0));
+}
+
 /// The height the cursor gives above the plane at `p` (the axes' coordinates): that of a feature
 /// inferred, or of a planar face parallel to the plane (not in it) the cursor is on; else that
 /// of the closest point of the normal through `p` to the cursor's ray.
