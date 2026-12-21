@@ -123,9 +123,10 @@ the piece they make; the user wanted the piece seen while its bodies are being w
   selected, a body too ([Bodies](bodies.md)).
 - **A rectangle takes bodies** as it takes parts outside ([Selection](../tools/selection.md)):
   left to right those of the level open lying entirely inside it, right to left those it
-  touches, whatever their sign; Shift toggles them. Only the level open's (`DisplayScene::open_bodies`),
-  not the bodies around a composition open; `marquee_hits` gives them, so Select and every
-  tool's picking phase take them.
+  touches, whatever their sign; Shift toggles them. Only the level open's bodies shown, not
+  those around a composition open nor those hidden with the rest of the part:
+  `DisplayScene::open_bodies` is the one walk of them, the click's (`pick_body`) and the
+  rectangle's (`marquee_hits`, so Select and every tool's picking phase take them).
 
 ## Tools taking whole parts
 
