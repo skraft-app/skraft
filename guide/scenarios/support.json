@@ -1,0 +1,20 @@
+{
+  "summary": "The title bar's « Soutenir », the box to support Skraft, the news on the start page (guide/fr/support.md).",
+  "steps": [
+    { "note": "The start page, the community's fixed data of the guide read (scripts/guide-shots.sh).",
+      "call": "app.run", "params": { "id": "view.home" }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "support-01-button", "around": ["titlebar:app.support", "titlebar:app.preferences"], "mark": ["titlebar:app.support"] },
+    { "note": "The news are at the page's bottom: scrolled into view.",
+      "call": "ui.scroll", "params": { "where": { "handle": "start:news:0" }, "delta": [0, -400] }, "window": true },
+    { "note": "The pointer off the cards: none hovered.",
+      "call": "ui.move", "params": { "where": { "pos": [8, 400] } }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "support-02-news", "around": ["start:news:all", "start:news:0", "start:news:1"] },
+    { "note": "« Soutenir »: its box.",
+      "call": "app.run", "params": { "id": "app.support" }, "window": true },
+    { "call": "app.wait", "params": { "idle": true }, "window": true },
+    { "shot": "support-03-box", "around": "modal" },
+    { "call": "ui.key", "params": { "key": "Escape" }, "window": true }
+  ]
+}
