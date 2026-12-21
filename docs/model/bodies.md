@@ -340,7 +340,9 @@ Decision record: [A part may be empty](../decisions/0025-empty-parts.md).
 - **The body drawn shows as it will** (Cuboid, Cylinder, Prism, Turn): from its base on, the
   shape made (offset and fillets applied) fills as the ghost of its sign — a machining's red,
   a blank's in the part's material, an intersection's hue —, flat while the base is drawn, the
-  volume once pulled; Turn's profile stays flat. Its faces only: its edges would be confused
+  volume once pulled; Turn's profile stays flat. The gauge at the cursor before the first click
+  too, flat (`shapes::gauge`, the one every drawing tool's goes through): the sign reads before
+  the shape is begun. Its faces only: its edges would be confused
   with the lines the tool draws over them. A new part (no part open) keeps the tool's lines
   alone. The tool gives the outline made (`Preview::body`, `Cx::body_ghost`, a
   `BodyGhost`); the editor meshes it at each change, with no kernel (the outline triangulated,
