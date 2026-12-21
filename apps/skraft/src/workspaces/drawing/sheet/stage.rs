@@ -340,7 +340,11 @@ fn active_sheet(ui: &mut egui::Ui, e: &mut Editor, st: &mut SheetState, stage: S
     }
     let placed = drawing.placed(id);
     let fields = fields_of(e, drawing, id, title, &placed);
-    let level = Level { open: &st.open, place, printed: false, accent: aids.paper };
+    // What the pointer is over, as a press would land on it (last frame's boxes): the select
+    // tool on, nothing being dragged.
+    let idle = st.tool == SheetTool::Select && st.moving.is_none() && st.marquee.is_none() && st.grip.is_none();
+    let hovered = response.hover_pos().filter(|_| idle).and_then(|p| st.frame_at(p));
+    let level = Level { open: &st.open, place, printed: false, accent: aids.paper, hovered };
     let mut asked = HashSet::new();
     let drawn = draw_elements(
         painter,
@@ -410,13 +414,13 @@ fn start_drag(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
                 let line = dim_line(e, st, id, &g);
                 st.grip = Some(Grip { line, ..g });
             }
-            SheetTool::Select => match st.frames.iter().rev().find(|(_, r)| r.contains(p)) {
-                Some((v, _)) => {
-                    if !st.selected.contains(v) {
+            SheetTool::Select => match st.frame_at(p) {
+                Some(v) => {
+                    if !st.selected.contains(&v) {
                         if !shift {
                             st.selected.clear();
                         }
-                        st.selected.push(*v);
+                        st.selected.push(v);
                     }
                     st.moving = Some(start_moving(e, st, id, to, place, lv.to_sheet(p)));
                 }
@@ -784,7 +788,7 @@ fn select_tool(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, preview: &O
     let Stage { response, clicked, double, .. } = stage;
     let drawing = shown_drawing(preview, e);
     let at = response.interact_pointer_pos();
-    let hit = at.and_then(|p| st.frames.iter().rev().find(|(_, r)| r.contains(p)).map(|(v, _)| *v));
+    let hit = at.and_then(|p| st.frame_at(p));
     // A double click enters an occurrence; on the sheet's void it frames the sheet, off
     // its paper the whole board.
     if double {

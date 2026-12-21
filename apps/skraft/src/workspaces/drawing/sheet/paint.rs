@@ -135,7 +135,7 @@ pub(super) fn draw_other_sheets(
             let on_paper = painter.with_clip_rect(clip.intersect(page));
             let placed = d.placed(s.id);
             let fields = fields_of(e, d, s.id, title, &placed);
-            let level = Level { open: &[], place: DAffine2::IDENTITY, printed: true, accent: aids.paper };
+            let level = Level { open: &[], place: DAffine2::IDENTITY, printed: true, accent: aids.paper, hovered: None };
             draw_elements(&on_paper, &pv, e, d, s.id, &placed, level, &[], ready, lines, views, wanted, &mut asked, fields.as_ref());
         }
     }
@@ -242,6 +242,8 @@ pub(super) struct Level<'a> {
     pub(super) printed: bool,
     /// Its views' frames and what is picked ([`Aids::paper`]).
     pub(super) accent: egui::Color32,
+    /// What the pointer is over, right in the level: a view shows its frame dashed and its name.
+    pub(super) hovered: Option<Id>,
 }
 
 /// What [`draw_elements`] leaves for the pointer.
@@ -319,7 +321,7 @@ pub(super) fn draw_elements(
         let alone = !level.printed && under.is_some() && shown.path.len() == level.open.len();
         let picked = alone && selected.contains(&el.id);
         let pv = pv.placed(shown.transform);
-        let mark = (alone, picked);
+        let mark = Mark { alone, picked, hovered: alone && level.hovered == Some(el.id) };
         let drawn = match &el.kind {
             ElementKind::View(v) => draw_view(&ink, &mut pictures, &pv, shown, v, mark),
             ElementKind::Dimension(dim) => draw_dimension(&ink, pictures.views, &pv, shown, dim, mark),
@@ -406,16 +408,28 @@ struct Pictures<'a> {
     asked: &'a mut HashSet<ViewSlot>,
 }
 
-/// A view: its picture as last drawn (asking for a new one when it is on screen), its frame
-/// and name. `(alone, picked)`: it can be picked, it is. Its rect on screen and its box,
-/// none when it cannot be resolved.
+/// How an element is marked on the active sheet.
+#[derive(Clone, Copy)]
+struct Mark {
+    /// Right in the level open: it can be picked.
+    alone: bool,
+    /// It is.
+    picked: bool,
+    /// The pointer is over it, the select tool on.
+    hovered: bool,
+}
+
+/// A view: its picture as last drawn (asking for a new one when it is on screen), and on the
+/// active sheet (docs/ui/drawing.md#views): picked, its frame solid, named with its scale;
+/// hovered, its frame dashed, named; empty, its frame dashed and pale; else bare. Its rect on
+/// screen and its box, none when it cannot be resolved.
 fn draw_view(
     k: &Ink<'_>,
     p: &mut Pictures<'_>,
     pv: &Paperview,
     shown: &skraft_model::Placed<'_>,
     v: &skraft_model::View,
-    (alone, picked): (bool, bool),
+    Mark { alone, picked, hovered }: Mark,
 ) -> Option<(egui::Rect, (DVec2, DVec2))> {
     let Ink { painter, e, d, level, ready, frame_ink, ppp, .. } = *k;
     let Pictures { lines, views, wanted, asked } = p;
@@ -457,16 +471,26 @@ fn draw_view(
         draw_lines(painter, pv, &sight, (lo, hi), l, v.style == ViewStyle::Lines);
     }
     if !level.printed {
+        let empty = data.bx3.is_none();
         if picked {
             stroke_box(painter, pv, quad, egui::Stroke::new(2.0, frame_ink));
-        } else {
+        } else if hovered {
             overlay::dashed_quad(painter, quad, egui::Stroke::new(1.0, frame_ink), overlay::FRAME);
+        } else if empty {
+            // Nothing to show: a trace to find it by.
+            overlay::dashed_quad(painter, quad, egui::Stroke::new(1.0, frame_ink.gamma_multiply(0.35)), overlay::FRAME);
         }
-        let angle = pv.angle();
-        let label = quad[0] + egui::emath::Rot2::from_angle(angle) * egui::vec2(0.0, -2.0);
-        let shown_scale = if r.perspective.is_some() { t!("drawing.no_scale") } else { scale_label(r.scale) };
-        let name = format!("{} · {}", v.name, shown_scale);
-        overlay::turned_text(painter, label, angle, name, egui::FontId::proportional(11.0), frame_ink);
+        if picked || hovered {
+            let angle = pv.angle();
+            let label = quad[0] + egui::emath::Rot2::from_angle(angle) * egui::vec2(0.0, -2.0);
+            let name = if picked {
+                let shown_scale = if r.perspective.is_some() { t!("drawing.no_scale") } else { scale_label(r.scale) };
+                format!("{} · {}", v.name, shown_scale)
+            } else {
+                v.name.clone()
+            };
+            overlay::turned_text(painter, label, angle, name, egui::FontId::proportional(11.0), frame_ink);
+        }
     }
     if alone {
         crate::kit::handles::publish(|| format!("sheet_view:{}", el.id.0), rect);
@@ -566,7 +590,7 @@ fn draw_dimension(
     pv: &Paperview,
     shown: &skraft_model::Placed<'_>,
     dim: &skraft_model::Dimension,
-    (alone, picked): (bool, bool),
+    Mark { alone, picked, .. }: Mark,
 ) -> Option<(egui::Rect, (DVec2, DVec2))> {
     let Ink { painter, e, d, accent, .. } = *k;
     let el = shown.element;
@@ -593,7 +617,7 @@ fn draw_figure(
     pv: &Paperview,
     shown: &skraft_model::Placed<'_>,
     kind: &ElementKind,
-    (alone, picked): (bool, bool),
+    Mark { alone, picked, .. }: Mark,
 ) -> (egui::Rect, (DVec2, DVec2)) {
     let Ink { painter, fields, paper_ink, thin, accent, .. } = *k;
     let (r, b) = match kind {

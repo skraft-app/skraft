@@ -71,9 +71,12 @@ A view (`View`) has a name, a style and a kind:
   with that of the presentation it is placed in.
 
 What a view shows: `Document::subject_parts` (the parts placed under it, in its axes, the
-hidden ones left out). Every view shows its **frame**: its subject's exact box seen in its
-frame, at its scale, dashed (solid when picked), named with its scale (« Vue 1 · 1:10 »). Its
-**style** says what fills it:
+hidden ones left out). Every view has its **frame**: its subject's exact box seen in its
+frame, at its scale. On the active sheet it shows only as needed, for the drawing to stay
+readable up to its edge: the view picked, solid, named with its scale (« Vue 1 · 1:10 »); the
+pointer over it with the select tool, nothing being dragged, dashed and named; an empty view
+(nothing to show), dashed and pale, to be found by; otherwise none. A view inside a composition
+is marked through its composition only. Its **style** says what fills it:
 
 - **Lines** « Traits »: its lines ([Lines](#lines)), the visible ones bold, the hidden ones
   thin and dashed.

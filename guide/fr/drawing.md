@@ -64,6 +64,10 @@ l'on est entré. Un double clic, ou F2, renomme une présentation, une feuille o
 3. Cliquer pour la poser. C'est une vue de face ; sa direction, son échelle et son nom se
    changent dans les infos sur l'entité.
 
+Sur la feuille, une vue ne montre que son dessin. Le pointeur au-dessus, l'outil « Sélectionner »
+actif, son cadre apparaît en pointillés avec son nom ; sélectionnée, son cadre est plein, avec son
+nom et son échelle. Une vue vide garde un cadre en pointillés pâles, pour qu'on la retrouve.
+
 ## Les vues projetées
 
 « Vue projetée », la vue de base sélectionnée, en projection parallèle : le pointeur d'un côté de la vue montre, en

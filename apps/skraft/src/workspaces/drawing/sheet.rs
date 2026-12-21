@@ -503,6 +503,12 @@ pub const SCALES: &[f64] = &[
 use skraft_tools::vcb::{Vcb, VcbKind, VcbValue};
 
 impl SheetState {
+    /// What a press at `p` (on screen) lands on: the topmost element right in the level open,
+    /// by its frame drawn last frame.
+    pub(super) fn frame_at(&self, p: egui::Pos2) -> Option<Id> {
+        self.frames.iter().rev().find(|(_, r)| r.contains(p)).map(|(id, _)| *id)
+    }
+
     /// Element `id`'s box in the axes of the level open, as drawn last frame.
     pub fn box_of(&self, id: Id) -> Option<(DVec2, DVec2)> {
         self.boxes.get(&id).copied()
@@ -1107,7 +1113,7 @@ mod tests {
             let d = e.document().drawing();
             let placed = d.placed(sheet);
             let (mut lines, mut views, mut wanted) = (Default::default(), ViewsCache::default(), Vec::new());
-            let level = Level { open: &[], place: DAffine2::IDENTITY, printed: false, accent: egui::Color32::BLUE };
+            let level = Level { open: &[], place: DAffine2::IDENTITY, printed: false, accent: egui::Color32::BLUE, hovered: None };
             out = draw_elements(
                 &painter,
                 &pv,
@@ -1218,7 +1224,7 @@ mod tests {
             let pv = Paperview::new(egui::Pos2::ZERO, DVec2::ZERO, 1.0);
             let placed = d.placed(sheet);
             let (mut lines, mut views, mut wanted) = (Default::default(), ViewsCache::default(), Vec::new());
-            let level = Level { open: &[i], place, printed: false, accent: egui::Color32::BLUE };
+            let level = Level { open: &[i], place, printed: false, accent: egui::Color32::BLUE, hovered: None };
             drawn = draw_elements(
                 &painter,
                 &pv,
