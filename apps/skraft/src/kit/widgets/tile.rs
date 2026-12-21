@@ -63,6 +63,31 @@ fn paint_pill(
     painter.galley(rect.min + PILL_PAD, galley, ink);
 }
 
+/// A [`pill`] as a button of a bar, `height` high: `icon` and `text` in `ink`, semibold, on a
+/// rounded fill, `fill[1]` while hovered (the title bar's « Soutenir »). Published as `handle`.
+pub(crate) fn icon_pill(
+    ui: &mut egui::Ui,
+    icon: egui::ImageSource<'static>,
+    text: String,
+    fill: [egui::Color32; 2],
+    ink: egui::Color32,
+    height: f32,
+    handle: &str,
+) -> egui::Response {
+    const ICON: f32 = 15.0;
+    const PAD: f32 = 10.0;
+    const GAP: f32 = 6.0;
+    let galley = ui.painter().layout_no_wrap(text, crate::kit::style::semibold(13.0), ink);
+    let size = egui::vec2(PAD + ICON + GAP + galley.size().x + PAD + 2.0, height);
+    let (rect, r) = ui.allocate_exact_size(size, egui::Sense::click());
+    crate::kit::handles::publish(|| handle.to_owned(), rect);
+    ui.painter().rect_filled(rect, height / 2.0, fill[usize::from(r.hovered())]);
+    let at = egui::Rect::from_center_size(egui::pos2(rect.left() + PAD + ICON / 2.0, rect.center().y), egui::Vec2::splat(ICON));
+    egui::Image::new(icon).tint(ink).paint_at(ui, at);
+    ui.painter().galley(egui::pos2(at.right() + GAP, rect.center().y - galley.size().y / 2.0), galley, ink);
+    r.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
 /// « ×n » over a tile's top right corner, on a pill of the card's colour, in `ink`.
 pub(crate) fn count_badge(ui: &egui::Ui, rect: egui::Rect, n: u64, ink: egui::Color32) {
     let font = egui::TextStyle::Small.resolve(ui.style());

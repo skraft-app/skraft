@@ -401,7 +401,9 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   rounded fill of its own, in a row, another fill when hovered if it is clicked: the title
   bar's badges (a newer version, a dev build's worktree). **`pill_at`**, a pill painted at a
   point rather than laid out, fully round, filled or only ringed in its ink: the support box's
-  « Suggéré » on a tile's edge, « Mécène » after a name.
+  « Suggéré » on a tile's edge, « Mécène » after a name. **`icon_pill`**, a pill as a bar's
+  button, an icon before its text, semibold, the bar's height: the title bar's « ♥ Soutenir ».
+  The support's pink is the kit's (`style::SUPPORT_PINK`).
 - **`style::caps_title`**, a small title in capitals in the weak ink: a list's section
   (`command_header`), the start page's « FICHIERS RÉCENTS » and « ACTUALITÉS », the support
   box's parts.

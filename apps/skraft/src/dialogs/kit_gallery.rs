@@ -19,10 +19,10 @@ use crate::kit::widgets::{
     PresetMenu, RENAMING, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts, StdKey, TabStrip, TabsAlign, TabsGround,
     TextButton, Tick, TintedButton, TreeLine, badge, badge_button, band_block, bar_menu, card_slide, card_slides, card_title, choice_bar,
     choice_field, choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label, drop_up, fold_chevron, form,
-    form_columns, framed_field, info_mark, info_separator, key_toggle, keycaps, keypad, link, linked_badge, linked_mark, live_area,
-    live_field, live_link, option_button, picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented, segmented_sized,
-    size_input, size_list, sort_list, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, veiled_area,
-    warning, warning_box, warning_flag, warning_mark,
+    form_columns, framed_field, icon_pill, info_mark, info_separator, key_toggle, keycaps, keypad, link, linked_badge, linked_mark,
+    live_area, live_field, live_link, option_button, picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented,
+    segmented_sized, size_input, size_list, sort_list, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu,
+    veiled_area, warning, warning_box, warning_flag, warning_mark,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -1245,6 +1245,14 @@ fn marks(ui: &mut egui::Ui, doc: Option<&Document>) {
                     None,
                     accent,
                 );
+            });
+        });
+    });
+    entry(ui, "icon_pill", |ui| {
+        row(ui, |ui| {
+            specimen(ui, 1, "icon_pill(…, HEART, [fill, hovered], ink, 24)", |ui| {
+                let fill = [style::SUPPORT_PINK, style::SUPPORT_PINK_HOVERED];
+                icon_pill(ui, icons::HEART, t!("gallery.sample.item"), fill, egui::Color32::WHITE, 24.0, "gallery:icon_pill");
             });
         });
     });

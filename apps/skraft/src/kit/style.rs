@@ -426,6 +426,11 @@ pub fn caps_title(painter: &egui::Painter, at: egui::Pos2, text: &str, font: egu
     rect
 }
 
+/// The pink of supporting Skraft (docs/ui/community.md): the title bar's « Soutenir », the
+/// support box's amounts, marks and hovered tiles; lighter, hovered.
+pub const SUPPORT_PINK: egui::Color32 = egui::Color32::from_rgb(0xec, 0x3b, 0x7c);
+pub const SUPPORT_PINK_HOVERED: egui::Color32 = egui::Color32::from_rgb(0xf5, 0x5a, 0x93);
+
 /// Installs the fonts (once, at start-up).
 pub fn install_fonts(ctx: &egui::Context) {
     ctx.set_fonts(fonts());
