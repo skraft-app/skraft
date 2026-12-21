@@ -69,7 +69,10 @@ height.
   As OCL, an endless guide, dashed, runs from the last corner through the cursor: it takes
   the axis colour when it runs along one (a faint ink otherwise, translucent), while the side drawn keeps the
   plane's colour — bold in the colour of the line it is held on when locked (an axis's,
-  magenta for another line Shift keeps).
+  magenta for another line Shift keeps). The side from the last corner, its point and its plane
+  with one corner, are any segment's from its start (`shapes::segment_end`, `segment_plane`,
+  `segment_preview`): the regular prism's side drawn from its first end goes through them
+  ([Regular prism](regular-prism.md#from-a-side)).
   The plane, as OCL: with one corner, the cuboid's second-corner rules (an axis plane through
   the first corner the point lies in, an edge or a guide and the first corner, a face the
   first corner lies on, else the upright plane through both); with two, the plane through

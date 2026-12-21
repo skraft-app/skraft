@@ -986,7 +986,7 @@ impl Editor {
     /// What Tab does now, for the status bar: it switches the tool's first choice to its next
     /// value ([`Editor::next_choice`]) — said only while there is one, its name and that value.
     fn tab_hint(&self) -> Option<String> {
-        let option = self.tool_options().into_iter().find(|o| !o.choices.is_empty())?;
+        let option = self.first_choice()?;
         let OptionValue::Choice(current) = &option.value else { return None };
         let at = option.choices.iter().position(|c| c.value == current).map_or(0, |i| (i + 1) % option.choices.len());
         Some(t!("status.tab", option = option.label, next = option.choices[at].label))
@@ -1333,10 +1333,21 @@ impl Editor {
         Some((option.key, len))
     }
 
+    /// The active tool's first choice that applies now (one greyed, [`Tool::option_enabled`],
+    /// is passed over): what Tab turns.
+    fn first_choice(&self) -> Option<ToolOption> {
+        self.tool_options().into_iter().find(|o| !o.choices.is_empty() && self.tool.option_enabled(o.key))
+    }
+
+    /// Does the active tool's option `key` apply now? Not: greyed in the bar.
+    pub fn tool_option_enabled(&self, key: &str) -> bool {
+        self.tool.option_enabled(key)
+    }
+
     /// Turns the active tool's first choice over to its next value (Tab; [`Editor::tab_hint`]
     /// says it).
     fn next_choice(&mut self) {
-        let Some(option) = self.tool_options().into_iter().find(|o| !o.choices.is_empty()) else { return };
+        let Some(option) = self.first_choice() else { return };
         let OptionValue::Choice(current) = &option.value else { return };
         let at = option.choices.iter().position(|c| c.value == current).map_or(0, |i| (i + 1) % option.choices.len());
         self.set_tool_option(option.key, OptionValue::Choice(option.choices[at].value.to_owned()));

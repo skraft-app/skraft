@@ -62,9 +62,6 @@ const REVERSED: &str = "reversed";
 /// Turning: how opaque (a share of the ink's) the circle the profile's first point turns along
 /// is drawn.
 const RADIUS_CIRCLE_ALPHA: f32 = 0.35;
-/// How opaque (a share of the ink's) the guide towards the cursor is along no axis: fainter
-/// than the sides it leads.
-const GUIDE_ALPHA: f32 = 0.35;
 /// How near a placed corner (pixels) the cursor snaps to it.
 const CORNER_PX: f64 = 10.0;
 /// How near the foot of a placed corner (pixels) the cursor snaps to it (OCL's 30 px aperture,
@@ -688,26 +685,14 @@ impl PrismTool {
         let q = cx.to_axes(inf.point);
         let (mut p, n, snap) = match (k, c.locked) {
             // A plane locked: the point brought onto it ([`Cx::onto_plane`]).
-            (_, Some(n)) => {
-                let (p, snap) = cx.onto_plane(px, inf, a, n);
-                (p, n, snap)
-            }
+            (_, Some(_)) => segment_plane(cx, px, a, c.n, c.dir, c.locked, inf),
             // Set (an arc drawn already): brought onto it.
             _ if c.plane_set() => {
                 let (p, snap) = cx.onto_plane(px, inf, a, c.n);
                 (p, c.n, snap)
             }
-            // One corner: the box's second corner's plane through it.
-            // One corner, the cursor's point on the plane's normal through it (up the blue axis
-            // from the ground): no plane through both from the box's rule, which would bring it
-            // back onto the first corner — kept, the side square to the plane, in the plane
-            // through it the eye faces (an upright edge's).
-            (1, None) if (q - a).length() >= MIN && (q - a - c.n * (q - a).dot(c.n)).length() < ON => (q, edge_plane(c.n, ray), Some(inf)),
-            (1, None) => {
-                let f = Frame::new(c.along[0], c.n, c.dir);
-                let (g, p, snap) = second_plane(cx, px, &f, c.dir, inf);
-                (p, g.n, snap)
-            }
+            // One corner: the first side's plane, as every segment's from its start.
+            (1, None) => segment_plane(cx, px, c.along[0], c.n, c.dir, None, inf),
             // Two: the plane through both and the cursor's point.
             _ => {
                 let n = (c.along[1] - c.along[0]).cross(q - c.along[0]).try_normalize().map_or(c.n, |n| facing(n, ray));
@@ -1236,7 +1221,8 @@ impl PrismTool {
     }
 
     /// The first point: the plane it would take, and its inference.
-    fn preview_start(&self, cx: &Cx<'_>, d: &mut Drawer<'_>) {
+    fn preview_start(&self, cx: &Cx<'_>, d: &mut Drawer<'_>) -> Option<BodyGhost> {
+        let mut body = None;
         if let Some(s) = &self.first.at {
             // A small L at the cursor, as the tool's icon, in the plane it would take: its
             // outer corner on the cursor, ¾ of 40 px along the plane's red and green sides,
@@ -1249,9 +1235,11 @@ impl PrismTool {
             let (w, h) = (0.75 * g, 0.375 * g);
             let l = [(0.0, 0.0), (w, 0.0), (w, h), (h, h), (h, w), (0.0, w)].map(|(x, y)| DVec2::new(x, y));
             let fillet = if cx.length(FILLET) > 0.0 { GAUGE_FILLET * g } else { 0.0 };
-            gauge(d, &f, &l, gauge_offset(cx, g), fillet, plane_color(cx, &f));
+            let (drawn, made) = gauge_polygon(&l, gauge_offset(cx, g), fillet);
+            body = gauge(cx, d, &f, &drawn, &made, plane_color(cx, &f));
         }
         self.first.preview(d);
+        body
     }
 
     /// The corners placed: their sides, the outline as it would close, the grips, the cursor's
@@ -1353,20 +1341,8 @@ impl PrismTool {
         let k = c.along.len();
         let a = c.anchor(self.reversed);
         let to = c.other_end(self.reversed);
-        // OCL's: the endless guide from the last corner towards the cursor takes
-        // the axis colour when it runs along one (faint ink otherwise); the side keeps the plane's,
-        // bold in the colour of the line it is held on (an axis's, else magenta).
-        let along = axis_color(cur.p - a);
-        let held = side_lock(cx, c).map(|l| axis_color(dir_to_axes(cx, l.dir)).unwrap_or(MAGENTA));
-        let guide = |d: &mut Drawer<'_>| {
-            let (o, q) = (cx.to_world(a), cx.to_world(cur.p));
-            if let Some(dir) = (q - o).try_normalize().filter(|_| o.distance(q) >= MIN) {
-                d.pen(Pen::guide(along.unwrap_or([INK[0], INK[1], INK[2], INK[3] * GUIDE_ALPHA])))
-                    .guide(&GuideShape::Line { origin: o, dir });
-            }
-        };
-        guide(d);
-        d.pen(pen(held.unwrap_or(color), dash).bold_if(held.is_some())).line(a, cur.p).length(a, cur.p, color, Some(0));
+        // The side from the last corner to the cursor, as every segment's from its start.
+        segment_preview(cx, d, a, cur.p, color, dash, side_lock(cx, c));
         // Where the outline would close: from the cursor, or, on a placed corner (a
         // click there closes it; right after a click, the corner just placed), the
         // closing side itself.
@@ -1532,7 +1508,7 @@ impl Tool for PrismTool {
             State::First if self.turning => self.preview_aim(cx, d),
             State::First => {
                 inference = self.first.inference();
-                self.preview_start(cx, d);
+                body = self.preview_start(cx, d);
             }
             State::Corners(c) => body = self.preview_corners(cx, d, c),
             State::Height { f, profile, end, h, .. } => body = self.preview_height(cx, d, f, profile, *end, *h),

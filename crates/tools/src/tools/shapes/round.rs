@@ -38,6 +38,26 @@ pub trait Round: Default {
     fn side(&self, _rim: DVec2) -> Option<(DVec2, DVec2)> {
         None
     }
+    /// Is it drawn from one of its sides, the first click the side's first end ([`BASE`])?
+    fn by_side(&self) -> bool {
+        false
+    }
+    /// Its centre and rim (local) drawn from the side running from the origin to `b`, on its
+    /// left about the normal when `left`; none for a shape without sides.
+    fn on_side(&self, _b: DVec2, _left: bool) -> Option<(DVec2, DVec2)> {
+        None
+    }
+    /// Does its option `key` apply now (greyed otherwise, [`Tool::option_enabled`])?
+    fn option_enabled(&self, _key: &str) -> bool {
+        true
+    }
+    /// The hints of the steps from a side: its second end, the side of it the shape lies on.
+    fn hint_side_end(&self) -> String {
+        String::new()
+    }
+    fn hint_side_which(&self) -> String {
+        String::new()
+    }
     /// The outline drawn (`made` false: the rim's, as clicked) or made (`made`: moved by the
     /// offset `off`, rounded), about the centre, the rim at `rim` (local): `None` when nothing is
     /// left of it.
@@ -81,7 +101,16 @@ pub struct RoundTool<S: Round> {
     shape: S,
     /// The shape made: this tool is then the previous one, taking the values typed after it.
     made: Option<Made<RoundState>>,
+    /// The side the last shape was drawn from (its plane and first end, its second end, its
+    /// side): a base typed after it keeps the first end and the direction.
+    side: Option<(Frame, DVec3, bool)>,
 }
+
+/// How the base is drawn (saved): from its centre, or from one of its sides (the regular
+/// prism's).
+const BASE: &str = "base";
+const BASE_CENTRE: &str = "centre";
+const BASE_SIDE: &str = "side";
 
 /// The measure option: what the base's length is (saved for each tool).
 const MEASURE: &str = "measure";
@@ -127,6 +156,33 @@ pub(in crate::tools) enum RoundState {
         rim: DVec3,
         h: f64,
     },
+    /// From a side: its first end (`f.o`) is set; its second end follows the cursor, at `b`
+    /// (the axes), as the prism's first side: `dir` the direction the first click gave,
+    /// `locked` the plane it locked.
+    SideEnd {
+        f: Frame,
+        dir: Option<DVec3>,
+        locked: Option<DVec3>,
+        b: DVec3,
+    },
+    /// The side is set, from `f.o` to `b`; the shape lies on its left (about the normal) when
+    /// `left`, the side the cursor is on.
+    SideWhich {
+        f: Frame,
+        b: DVec3,
+        left: bool,
+    },
+}
+
+/// A side measured, drawn bold over the outline (a dashed line there unseen), it and its length
+/// in the plane's colour `color`, as the prism's sides.
+fn side_line(d: &mut Drawer<'_>, o: DVec3, p: DVec3, color: [f32; 4]) {
+    d.pen(Pen::new(color).bold().x_ray()).line(o, p).length(o, p, color, Some(0));
+}
+
+/// Is `p` on the left of the side from `f.o` to `b`, about the normal?
+fn on_left(f: &Frame, b: DVec3, p: DVec3) -> bool {
+    f.n.cross(b - f.o).dot(p - f.o) >= 0.0
 }
 
 /// The frame of a round base's centre: the plane the first step gives, its sides the usual ones
@@ -178,6 +234,81 @@ fn radius_diameter(radius_tip: String, diameter_tip: String) -> [OptionChoice; 2
 }
 
 impl<S: Round> RoundTool<S> {
+    /// The shape drawn from the side `f.o`–`b`, `left` of it: its centre's frame and its rim.
+    fn based(&self, f: &Frame, b: DVec3, left: bool) -> Option<(Frame, DVec3)> {
+        let (c, rim) = self.shape.on_side(f.local(b).truncate(), left)?;
+        Some((Frame { o: f.at(c.extend(0.0)), ..*f }, rim.extend(0.0)))
+    }
+
+    /// The height step of the shape drawn from the side `f.o`–`b`, `left` of it (kept for a
+    /// base typed after it).
+    fn side_height(&mut self, f: Frame, b: DVec3, left: bool) {
+        if let Some((g, rim)) = self.based(&f, b, left) {
+            self.state = RoundState::Height { f: g, rim, h: 0.0 };
+            self.side = Some((f, b, left));
+        }
+    }
+
+    /// The side of `f.o`–`b` a shape typed at once lies on: the one where it is over the face the
+    /// side is on (a part's top: inside it), else its left.
+    fn first_side(&self, cx: &Cx<'_>, f: &Frame, b: DVec3) -> bool {
+        let over_face = |left: bool| {
+            let Some((g, _)) = self.based(f, b, left) else { return false };
+            let Some(px) = cx.camera.project(cx.to_world(g.o), cx.size) else { return false };
+            cx.infer(px, |_| true, None)
+                .and_then(|i| hit_face(cx, &i))
+                .is_some_and(|(n, q)| n.cross(f.n).length() < SQUARE.sqrt() && (f.o - q).dot(n).abs() < ON)
+        };
+        over_face(true) || !over_face(false)
+    }
+
+    /// [`Tool::input`] at the steps from a side: its second end, the side of it the shape lies
+    /// on ([`RoundState::SideEnd`], [`RoundState::SideWhich`]).
+    fn input_side(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
+        match (input, self.state) {
+            (ToolInput::Hover { px }, RoundState::SideEnd { f, dir, locked, .. }) => {
+                // As the prism's first side ([`segment_end`]), its plane the one it sets.
+                if let Some((p, n, snap)) = segment_end(cx, *px, f.o, f.n, dir, locked, cx.lock()) {
+                    let f = if n == f.n { f } else { Frame::new(f.o, n, dir) };
+                    self.state = RoundState::SideEnd { f, dir, locked, b: p };
+                    self.snap = snap.filter(|i| i.kind != InferKind::OnPlane);
+                }
+            }
+            (ToolInput::Click { .. }, RoundState::SideEnd { f, b, .. }) if b.distance(f.o) >= MIN => {
+                self.state = RoundState::SideWhich { f, b, left: self.first_side(cx, &f, b) };
+            }
+            (ToolInput::Hover { px }, RoundState::SideWhich { f, b, left }) => {
+                if let Some((p, _)) = on_plane(cx, *px, &f) {
+                    // On the side's line: the side it was on.
+                    let across = f.n.cross((b - f.o).normalize_or_zero()).dot(p - f.o);
+                    let left = if across.abs() < ON { left } else { on_left(&f, b, p) };
+                    self.state = RoundState::SideWhich { f, b, left };
+                }
+                self.snap = None;
+            }
+            (ToolInput::Click { .. }, RoundState::SideWhich { f, b, left }) => self.side_height(f, b, left),
+            (ToolInput::Value(VcbValue::Lengths(v)), RoundState::SideEnd { f, b, .. }) => {
+                if v[0] < MIN {
+                    return vec![super::super::refuse(self.shape.say_zero())];
+                }
+                // The length typed, the way the cursor gave.
+                let b = f.o + (b - f.o).try_normalize().unwrap_or(f.u) * v[0];
+                let left = self.first_side(cx, &f, b);
+                self.state = RoundState::SideWhich { f, b, left };
+                if let Some(&h) = v.get(1) {
+                    self.side_height(f, b, left);
+                    return self.pulled(cx, pull_of(h, self.pull_centered));
+                }
+            }
+            (ToolInput::Value(VcbValue::Lengths(v)), RoundState::SideWhich { f, b, left }) => {
+                self.side_height(f, b, left);
+                return self.pulled(cx, pull_of(v[0], self.pull_centered));
+            }
+            _ => {}
+        }
+        vec![]
+    }
+
     fn finish(&mut self, cx: &Cx<'_>, f: Frame, rim: DVec3, h: f64) -> Vec<Command> {
         // The step it is made from, kept for a value typed after it.
         let step = match self.state {
@@ -234,6 +365,13 @@ impl<S: Round> Replays for RoundTool<S> {
         let whole_h = whole(h, self.pull_centered);
         let value = match v.as_slice() {
             [t] => vec![sign(whole_h) * t],
+            // From a side: its first end and direction kept, its length typed.
+            [r, t, ..] if self.shape.by_side() && self.side.is_some() => {
+                let (g, b, left) = self.side.unwrap_or((f, f.o, true));
+                let u = (b - g.o).try_normalize().unwrap_or(g.u);
+                self.state = RoundState::SideWhich { f: g, b: g.o + u * r.abs(), left };
+                vec![sign(whole_h) * t]
+            }
             [r, t, ..] => {
                 self.state = RoundState::Rim { f, rim };
                 vec![r.abs(), sign(whole_h) * t]
@@ -260,6 +398,9 @@ impl<S: Round> Tool for RoundTool<S> {
         self.shape.read(cx);
         if let Some(out) = typed_again(self, input, cx) {
             return out;
+        }
+        if matches!(self.state, RoundState::SideEnd { .. } | RoundState::SideWhich { .. }) {
+            return self.input_side(input, cx);
         }
         match (input, self.state) {
             (ToolInput::Key { key: Key::Copy, .. }, RoundState::Height { .. }) => {
@@ -292,8 +433,15 @@ impl<S: Round> Tool for RoundTool<S> {
             }
             (ToolInput::Click { px, .. }, RoundState::Center) => {
                 if let Some(s) = start_at(cx, *px) {
-                    self.state = RoundState::Rim { f: center_frame(s.f), rim: DVec3::ZERO };
                     self.first.from_corner = false;
+                    self.side = None;
+                    if self.shape.by_side() {
+                        // As the prism's first corner: the plane an arrow locked kept, the arrows
+                        // then free for the side's direction.
+                        self.state = RoundState::SideEnd { f: s.f, dir: s.dir, locked: locked_normal(cx), b: s.f.o };
+                        return vec![Command::ClearLocks];
+                    }
+                    self.state = RoundState::Rim { f: center_frame(s.f), rim: DVec3::ZERO };
                 }
             }
             (ToolInput::Click { .. }, RoundState::Rim { f, rim }) if rim.length() >= MIN => {
@@ -306,9 +454,14 @@ impl<S: Round> Tool for RoundTool<S> {
                 }
             }
             (ToolInput::Value(VcbValue::Lengths(v)), RoundState::Center) => {
-                if let Some((f, _)) = self.first.typed(v) {
-                    self.state = RoundState::Rim { f: center_frame(f), rim: DVec3::ZERO };
+                if let Some((f, dir)) = self.first.typed(v) {
                     self.first.from_corner = false;
+                    self.side = None;
+                    if self.shape.by_side() {
+                        self.state = RoundState::SideEnd { f, dir, locked: locked_normal(cx), b: f.o };
+                        return vec![Command::ClearLocks];
+                    }
+                    self.state = RoundState::Rim { f: center_frame(f), rim: DVec3::ZERO };
                 }
             }
             (ToolInput::Value(VcbValue::Lengths(v)), RoundState::Rim { f, rim }) => {
@@ -357,7 +510,7 @@ impl<S: Round> Tool for RoundTool<S> {
                     let f = s.f;
                     let w = d.px(f.o, GAUGE_PX);
                     let (drawn, made) = self.shape.gauge(w, gauge_offset(cx, w));
-                    outlines(d, &f, Some(&drawn), Some(&made), 0.0, plane_color(cx, &f));
+                    body = gauge(cx, d, &f, &drawn, &made, plane_color(cx, &f));
                 }
                 self.first.preview(d);
             }
@@ -368,11 +521,23 @@ impl<S: Round> Tool for RoundTool<S> {
                 // Along what is measured: from the centre, through it, or along a side.
                 let (a, b) = self.shape.measured(rim.truncate());
                 let (o, p) = (f.at(a.extend(0.0)), f.at(b.extend(0.0)));
-                let color = axis_color(p - o).unwrap_or(INK);
-                // A side is on the outline: drawn bold over it (a dashed line there unseen), in its
-                // length's colour, its axis's when along one.
-                let pen = if self.shape.measure() == Measure::Side { Pen::new(color).bold().x_ray() } else { Pen::dimension(color) };
-                d.pen(pen).line(o, p).length(o, p, color, Some(0));
+                if self.shape.measure() == Measure::Side {
+                    side_line(d, o, p, plane_color(cx, &f));
+                } else {
+                    let color = axis_color(p - o).unwrap_or(INK);
+                    d.pen(Pen::dimension(color)).line(o, p).length(o, p, color, Some(0));
+                }
+            }
+            RoundState::SideEnd { f, b, .. } => {
+                d.mark(f.o);
+                segment_preview(cx, d, f.o, b, plane_color(cx, &f), false, cx.lock());
+            }
+            RoundState::SideWhich { f, b, left } => {
+                if let Some((g, rim)) = self.based(&f, b, left) {
+                    let made = rims(d, &g, rim, &[0.0]);
+                    body = made.and_then(|p| body_ghost(cx, &g, &p, None));
+                }
+                side_line(d, f.o, b, plane_color(cx, &f));
             }
             RoundState::Height { f, rim, h } => {
                 let (z0, z1) = span(h, self.pull_centered);
@@ -396,6 +561,8 @@ impl<S: Round> Tool for RoundTool<S> {
             RoundState::Center => self.shape.hint_center(),
             RoundState::Rim { .. } => self.shape.hint_rim(),
             RoundState::Height { .. } => t!("tool.shape.hint.height", copy_key = copy_key()),
+            RoundState::SideEnd { .. } => self.shape.hint_side_end(),
+            RoundState::SideWhich { .. } => self.shape.hint_side_which(),
         }
     }
 
@@ -411,6 +578,10 @@ impl<S: Round> Tool for RoundTool<S> {
                 Some(Vcb::new(self.shape.vcb_rim(), VcbKind::Lengths(vec![self.shape.across(rim.length()), 0.0])).optional(1))
             }
             RoundState::Height { h, .. } => Some(Vcb::new(self.shape.vcb_height(), VcbKind::Lengths(vec![whole(h, self.pull_centered)]))),
+            RoundState::SideEnd { f, b, .. } => {
+                Some(Vcb::new(self.shape.vcb_rim(), VcbKind::Lengths(vec![b.distance(f.o), 0.0])).optional(1))
+            }
+            RoundState::SideWhich { .. } => Some(Vcb::new(self.shape.vcb_height(), VcbKind::Lengths(vec![0.0]))),
         }
     }
 
@@ -439,6 +610,10 @@ impl<S: Round> Tool for RoundTool<S> {
         self.shape.option_default(key)
     }
 
+    fn option_enabled(&self, key: &str) -> bool {
+        self.shape.option_enabled(key)
+    }
+
     fn down_locks_face(&self) -> bool {
         matches!(self.state, RoundState::Center)
     }
@@ -454,7 +629,12 @@ impl<S: Round> Tool for RoundTool<S> {
 
     fn back(&mut self) {
         self.state = match self.state {
+            // Drawn from a side: back to the side's step.
+            RoundState::Height { .. } if self.shape.by_side() && self.side.is_some() => {
+                self.side.map_or(RoundState::Center, |(f, b, left)| RoundState::SideWhich { f, b, left })
+            }
             RoundState::Height { f, rim, .. } => RoundState::Rim { f, rim },
+            RoundState::SideWhich { f, b, .. } => RoundState::SideEnd { f, dir: None, locked: None, b },
             _ => RoundState::Center,
         };
         self.snap = None;
@@ -597,6 +777,8 @@ const SIDE: &str = "side";
 pub struct Polygon {
     sides: u32,
     measure: Measure,
+    /// Drawn from a side ([`BASE`]): its length the side's, a corner at each end.
+    by_side: bool,
     /// The rim point is a side's middle, not a corner.
     side: bool,
     fillet: f64,
@@ -604,7 +786,7 @@ pub struct Polygon {
 
 impl Default for Polygon {
     fn default() -> Self {
-        Polygon { sides: DEFAULT_SIDES, measure: Measure::Radius, side: false, fillet: 0.0 }
+        Polygon { sides: DEFAULT_SIDES, measure: Measure::Radius, by_side: false, side: false, fillet: 0.0 }
     }
 }
 
@@ -619,6 +801,15 @@ impl Polygon {
     /// The apothem (centre to a side's middle) of the polygon whose rim point is at `r`.
     fn apothem(&self, r: f64) -> f64 {
         if self.side { r } else { r * self.half().cos() }
+    }
+
+    /// Drawn from a side or not: from a side, what the box says is a side, its rim a corner.
+    fn set_by_side(&mut self, on: bool) {
+        self.by_side = on;
+        if on {
+            self.measure = Measure::Side;
+            self.side = false;
+        }
     }
 
     /// The radius (centre to a corner) of the polygon whose rim point is at `r`.
@@ -676,14 +867,41 @@ impl Round for Polygon {
         self.sides = sides_of(cx.count(SIDES));
         self.side = cx.choice(POINT) == Some(SIDE);
         self.fillet = cx.length(FILLET);
+        self.set_by_side(cx.choice(BASE) == Some(BASE_SIDE));
+    }
+
+    fn by_side(&self) -> bool {
+        self.by_side
+    }
+
+    /// The side's middle, its centre `R cos(π/n)` across it: the rim the corner at the origin.
+    fn on_side(&self, b: DVec2, left: bool) -> Option<(DVec2, DVec2)> {
+        let u = b.try_normalize()?;
+        let across = if left { u.perp() } else { -u.perp() };
+        let c = b / 2.0 + across * (b.length() / 2.0 / self.half().tan());
+        Some((c, -c))
+    }
+
+    /// From a side, the length is the side's and its ends the corners: no measure nor point.
+    fn option_enabled(&self, key: &str) -> bool {
+        !(self.by_side && (key == MEASURE || key == POINT))
+    }
+
+    fn hint_side_end(&self) -> String {
+        t!("tool.regular_prism.hint.side_end", list = super::super::list_separator())
+    }
+
+    fn hint_side_which(&self) -> String {
+        t!("tool.regular_prism.hint.side_which")
     }
 
     fn measure(&self) -> Measure {
         self.measure
     }
 
+    /// From a side, a side's length whatever « Mesure » says.
     fn set_measure(&mut self, m: Measure) {
-        self.measure = m;
+        self.measure = if self.by_side { Measure::Side } else { m };
     }
 
     /// From the corner at the rim to the next one, or across the side whose middle the rim is:
@@ -711,9 +929,16 @@ impl Round for Polygon {
         profile::rounded(p).iter().map(|c| c.p).collect()
     }
 
+    /// `w` across its corners; from a side, a corner on the cursor, its first side along the
+    /// frame's first axis, the polygon on its left (as one drawn there).
     fn gauge(&self, w: f64, off: f64) -> (Vec<Corner>, Vec<Corner>) {
         let fillet = if self.fillet > 0.0 { GAUGE_FILLET * w } else { 0.0 };
-        let drawn = profile::polygon(&Polygon { side: false, ..*self }.corners(DVec2::X, w / 2.0 * self.half().cos()));
+        let corner = Polygon { side: false, ..*self };
+        let r = w / 2.0;
+        let (c, rim) = if self.by_side { self.on_side(DVec2::X * 2.0 * r * self.half().sin(), true) } else { None }
+            .unwrap_or((DVec2::ZERO, DVec2::X * r));
+        let corners: Vec<DVec2> = corner.corners(rim, r * self.half().cos()).into_iter().map(|p| p + c).collect();
+        let drawn = profile::polygon(&corners);
         (drawn.clone(), gauge_made(drawn, off, fillet))
     }
 
@@ -772,13 +997,41 @@ impl Round for Polygon {
             swatch: None,
         };
         // The shape first, then how the rim is read (docs/tools/regular-prism.md#options).
-        vec![sides, offset_option(cx), fillet_option(cx), measure_option(cx, measure.into()), point]
+        let by_side = cx.choice(BASE) == Some(BASE_SIDE);
+        let base = ToolOption {
+            key: BASE,
+            label: t!("tool.regular_prism.option.base"),
+            tip: t!("tool.regular_prism.option.base_tip"),
+            value: OptionValue::Choice(if by_side { BASE_SIDE } else { BASE_CENTRE }.into()),
+            choices: vec![
+                OptionChoice {
+                    value: BASE_CENTRE,
+                    label: t!("tool.regular_prism.option.base_centre"),
+                    tip: t!("tool.regular_prism.option.base_centre_tip"),
+                    icon: Some("base_centre"),
+                },
+                OptionChoice {
+                    value: BASE_SIDE,
+                    label: t!("tool.regular_prism.option.base_side"),
+                    tip: t!("tool.regular_prism.option.base_side_tip"),
+                    icon: Some("base_side"),
+                },
+            ],
+            saved: true,
+            icon: None,
+            swatch: None,
+        };
+        // From a side, the length is the side's and its ends the corners: no measure nor point.
+        // From a side, « Mesure » and « Point » greyed ([`Round::option_enabled`]), Tab then
+        // turning « Base ».
+        vec![sides, offset_option(cx), fillet_option(cx), measure_option(cx, measure.into()), point, base]
     }
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {
         match (key, value) {
             (SIDES, OptionValue::Count(n)) => self.sides = sides_of(Some(*n)),
-            (POINT, OptionValue::Choice(v)) => self.side = v == SIDE,
+            (POINT, OptionValue::Choice(v)) => self.side = v == SIDE && !self.by_side,
+            (BASE, OptionValue::Choice(v)) => self.set_by_side(v == BASE_SIDE),
             (FILLET, OptionValue::Length(r)) => self.fillet = *r,
             _ => {}
         }
@@ -800,7 +1053,11 @@ impl Round for Polygon {
     }
 
     fn hint_center(&self) -> String {
-        t!("tool.regular_prism.hint.center", copy_key = copy_key(), alt_key = alt_key())
+        if self.by_side {
+            t!("tool.regular_prism.hint.side_start", alt_key = alt_key())
+        } else {
+            t!("tool.regular_prism.hint.center", copy_key = copy_key(), alt_key = alt_key())
+        }
     }
 
     fn hint_rim(&self) -> String {

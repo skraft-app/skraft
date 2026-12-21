@@ -513,6 +513,70 @@ fn second_plane(cx: &Cx<'_>, px: DVec2, f: &Frame, dir: Option<DVec3>, inf: Infe
     (g, g.flatten(q), snap)
 }
 
+/// The second end of a segment from `a` under `px` — the prism's first side, the regular
+/// prism's side drawn from its first end (docs/tools/prism.md): the point inferred from `a` (its
+/// axes followed, `lock`, an arrow's, held), on the plane `locked` when the first click locked one,
+/// else the one the box's second corner sets through `a` (`n` the first click's, `dir` its
+/// direction); with that plane's normal and the inference.
+fn segment_end(
+    cx: &Cx<'_>,
+    px: DVec2,
+    a: DVec3,
+    n: DVec3,
+    dir: Option<DVec3>,
+    locked: Option<DVec3>,
+    lock: Option<super::Lock>,
+) -> Option<(DVec3, DVec3, Option<Inference>)> {
+    let plane = (cx.to_world(a), dir_to_world(cx, locked.unwrap_or(n)));
+    let inf = cx.infer_from(px, |_| true, Some(plane), cx.to_world(a), lock)?;
+    Some(segment_plane(cx, px, a, n, dir, locked, inf))
+}
+
+/// The point `inf` gives as a segment's second end from `a` ([`segment_end`]) and its plane's
+/// normal: on the plane `locked`; else, on the normal `n` through `a` (up the blue axis from the
+/// ground), in the plane through it the eye faces — no plane through both from the box's rule,
+/// which would bring it back onto `a` —; else on the box's second corner's plane.
+fn segment_plane(
+    cx: &Cx<'_>,
+    px: DVec2,
+    a: DVec3,
+    n: DVec3,
+    dir: Option<DVec3>,
+    locked: Option<DVec3>,
+    inf: Inference,
+) -> (DVec3, DVec3, Option<Inference>) {
+    if let Some(n) = locked {
+        let (p, snap) = cx.onto_plane(px, inf, a, n);
+        return (p, n, snap);
+    }
+    let ray = cx.axes_ray(px).dir;
+    let q = cx.to_axes(inf.point);
+    if (q - a).length() >= MIN && (q - a - n * (q - a).dot(n)).length() < ON {
+        return (q, edge_plane(n, ray), Some(inf));
+    }
+    let (g, p, snap) = second_plane(cx, px, &Frame::new(a, n, dir), dir, inf);
+    (p, g.n, snap)
+}
+
+/// How opaque (a share of the ink's) the guide from a segment's start towards the cursor is
+/// along no axis: fainter than the side it leads.
+const GUIDE_ALPHA: f32 = 0.35;
+
+/// A segment from `a` to `p` as the prism draws the side it places (OCL's): an endless guide
+/// from `a` towards `p` in the colour of the axis it runs along (faint ink otherwise); the side
+/// and its length in the plane's colour `color` (dashed when `dash`), bold in the colour of the
+/// line `lock` holds it on (an axis's, else magenta).
+fn segment_preview(cx: &Cx<'_>, d: &mut Drawer<'_>, a: DVec3, p: DVec3, color: [f32; 4], dash: bool, lock: Option<super::Lock>) {
+    let along = axis_color(p - a);
+    let held = lock.map(|l| axis_color(dir_to_axes(cx, l.dir)).unwrap_or(MAGENTA));
+    let (o, q) = (cx.to_world(a), cx.to_world(p));
+    if let Some(dir) = (q - o).try_normalize().filter(|_| o.distance(q) >= MIN) {
+        d.pen(Pen::guide(along.unwrap_or([INK[0], INK[1], INK[2], INK[3] * GUIDE_ALPHA])))
+            .guide(&skraft_model::GuideShape::Line { origin: o, dir });
+    }
+    d.pen(pen(held.unwrap_or(color), dash).bold_if(held.is_some())).line(a, p).length(a, p, color, Some(0));
+}
+
 /// The height the cursor gives above the plane at `p` (the axes' coordinates): that of a feature
 /// inferred, or of a planar face parallel to the plane (not in it) the cursor is on; else that
 /// of the closest point of the normal through `p` to the cursor's ray.
@@ -674,13 +738,21 @@ fn gauge_offset(cx: &Cx<'_>, w: f64) -> f64 {
     }
 }
 
-/// The polygonal gauge before the first click, in the plane of `f`: the outline `drawn` (local,
-/// counter-clockwise), and the one made when the tool changes it (offset `off`, rounded by
-/// `fillet`: the gauge's own lengths), as [`outlines`] draws them.
-fn gauge(d: &mut Drawer<'_>, f: &Frame, drawn: &[DVec2], off: f64, fillet: f64, color: [f32; 4]) {
-    let drawn = profile::polygon(drawn);
+/// The gauge at the cursor before the first click, in the plane of `f`, every drawing tool's:
+/// the outline `drawn` (local) and the one `made` (an offset and a fillet shown by their signs),
+/// as [`outlines`] draws them; in an open part, the one made as the body's flat ghost, in its
+/// sign's hue as the shape drawn later ([`body_ghost`], docs/model/bodies.md).
+fn gauge(cx: &Cx<'_>, d: &mut Drawer<'_>, f: &Frame, drawn: &[Corner], made: &[Corner], color: [f32; 4]) -> Option<super::BodyGhost> {
+    outlines(d, f, Some(drawn), Some(made), 0.0, color);
+    body_ghost(cx, f, made, None)
+}
+
+/// A polygon gauge's outlines: the one drawn through `corners`, and the one made, moved by the
+/// offset `off` and rounded by `fillet` (their signs, not their sizes).
+fn gauge_polygon(corners: &[DVec2], off: f64, fillet: f64) -> (Vec<Corner>, Vec<Corner>) {
+    let drawn = profile::polygon(corners);
     let made = if off != 0.0 || fillet > 0.0 { gauge_made(drawn.clone(), off, fillet) } else { drawn.clone() };
-    outlines(d, f, Some(&drawn), Some(&made), 0.0, color);
+    (drawn, made)
 }
 
 /// A shape's outline as drawn and as made, in the plane of `f` at the height `z`: the one drawn
@@ -1183,7 +1255,8 @@ impl Tool for CuboidTool {
                     let o = if self.centered { DVec2::new(-w / 2.0, -w / 4.0) } else { DVec2::ZERO };
                     let quad = [(0.0, 0.0), (w, 0.0), (w, w / 2.0), (0.0, w / 2.0)].map(|(x, y)| o + DVec2::new(x, y));
                     let fillet = if r > 0.0 { GAUGE_FILLET * w } else { 0.0 };
-                    gauge(d, &f, &quad, gauge_offset(cx, w), fillet, plane_color(cx, &f));
+                    let (drawn, made) = gauge_polygon(&quad, gauge_offset(cx, w), fillet);
+                    body = gauge(cx, d, &f, &drawn, &made, plane_color(cx, &f));
                 }
                 self.first.preview(d);
             }
