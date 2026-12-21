@@ -845,7 +845,8 @@ the pointer goes from widget to widget. The tips egui shows by itself (a label c
 in its tip) keep egui's place; the view's tip by the pointer keeps off the cursor
 ([Cursors](cursors.md)). egui shows none on a disabled widget: `.tip_off(text)` does, saying why
 it is, beside it (a menu's row, not over the next ones) — a command the model refuses
-([Command registry](commands.md#registry)). The tip shown is the handle `tip`.
+([Command registry](commands.md#registry)). An empty text shows no tip (an empty frame else: a
+choice without a tip in the option bar's « » » menu). The tip shown is the handle `tip`.
 
 ## Shortcuts
 

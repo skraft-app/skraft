@@ -692,6 +692,10 @@ pub trait Tip {
 impl Tip for egui::Response {
     fn tip(self, text: impl Into<egui::WidgetText>) -> Self {
         let text = text.into();
+        // Nothing to say, no tip: an empty one would still show its frame.
+        if text.is_empty() {
+            return self;
+        }
         describe_for_accessibility(&self, text.text());
         self.tip_ui(|ui| {
             // An explicit width: an auto-sized tip shrinks when its text changes.
