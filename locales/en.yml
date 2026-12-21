@@ -2365,6 +2365,7 @@ infer:
   origin: "Origin"
   on_edge: "On edge"
   on_face: "On face"
+  on_grid: "On grid"
   on_guide: "On guide"
   guide_point: "Guide point"
   axis:

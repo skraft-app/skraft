@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/infer/mod.rs, crates/tools/src/infer/points.rs, crates/tools/src/infer/lines.rs, crates/tools/src/infer/crossings.rs, crates/tools/src/infer/curves.rs, crates/kernel/src/snaps.rs, crates/kernel/src/topo.rs, crates/tools/src/tools/mod.rs, crates/tools/src/editor/mod.rs, crates/tools/src/tools/shapes.rs]
+code: [crates/tools/src/infer/mod.rs, crates/tools/src/infer/points.rs, crates/tools/src/infer/lines.rs, crates/tools/src/infer/crossings.rs, crates/tools/src/infer/curves.rs, crates/kernel/src/snaps.rs, crates/kernel/src/topo.rs, crates/tools/src/tools/mod.rs, crates/tools/src/editor/mod.rs, crates/tools/src/tools/shapes.rs, crates/tools/src/grid.rs]
 ---
 
 # Inferences
@@ -28,7 +28,8 @@ every tool. A tool calls `cx.infer(px, keep, plane)`, `cx.infer_from(…)` or
   [Turned bodies](turned-bodies.md)), `box_corners`, `tool_points` (the points the tool
   placed itself, not geometry yet — the Prism's corners: endpoints, their axes tracked from
   the start), `tool_snaps` (the geometry the tool draws itself — a profile edited: inferred on
-  as a solid's, on no solid).
+  as a solid's, on no solid), `grid` (the grid's frame when shown: a point of its plane snaps to
+  its nodes).
 - `Inference`: `point` (world), `kind` (`InferKind`), `path` (the solid it belongs to, if
   any), `hit` (what the ray hits, whatever was inferred: tools orient themselves on its
   face), `line` / `line2` (the line(s) the point is on: origin and unit direction; the app
@@ -77,7 +78,9 @@ square is left out: every box's face would offer its centre.
 6. on a line a point gives (`OnLine`: axes from `from` or from a tracked point, parallel /
    perpendicular to an edge, tangent / radial to an arc);
 7. on face (`OnFace`; projected exactly if the face is planar);
-8. fallback plane (`OnPlane`).
+8. a node of the grid shown, when the point falls on its plane (`OnGrid`, the nearest node of
+   the finest level drawn, [Grid](../render/look.md#grid));
+9. fallback plane (`OnPlane`).
 
 A lock comes before everything: the point stays on its line. Points of ranks 1–2, thirds and
 the crossings of fixed things can be tracked (`InferKind::is_trackable`), but for the middle of

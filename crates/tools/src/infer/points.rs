@@ -199,7 +199,19 @@ pub(super) fn infer_points(scene: &DisplayScene, camera: &Camera, size: DVec2, p
         return Some(Inference::at(point, InferKind::OnFace, path, Some(h), None));
     }
     let point = ray.hit_plane(q.plane.0, q.plane.1)?;
+    if let Some(frame) = &q.grid
+        && on_plane(frame, q.plane)
+        && let Some(node) = crate::grid::node(camera, size, frame, point, px)
+    {
+        return Some(Inference::at(node, InferKind::OnGrid, None, None, None));
+    }
     Some(Inference::at(point, InferKind::OnPlane, None, None, None))
+}
+
+/// Is `plane` (a point, a normal) the XY plane of `frame`?
+fn on_plane(frame: &DAffine3, plane: (DVec3, DVec3)) -> bool {
+    let z = frame.matrix3.z_axis.normalize();
+    plane.1.normalize().dot(z).abs() > 1.0 - 1e-9 && (plane.0 - frame.translation).dot(z).abs() < 1e-6
 }
 
 /// An edge passing near the cursor, placed in the world by `t`.

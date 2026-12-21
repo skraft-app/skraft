@@ -2577,6 +2577,7 @@ infer:
   origin: "Origine"
   on_edge: "Sur l'arête"
   on_face: "Sur la face"
+  on_grid: "Sur la grille"
   on_guide: "Sur le guide"
   guide_point: "Point guide"
   axis:

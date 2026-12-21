@@ -1,6 +1,6 @@
 //! Off-screen rendering: needs a GPU adapter (Metal on macOS); skipped when there is none.
 
-use glam::{DMat4, DVec3, Mat4};
+use glam::{DMat4, DVec2, DVec3, Mat4};
 use skraft_kernel::Solid;
 
 use super::*;
@@ -63,7 +63,7 @@ fn scene(r: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue, offset: D
         proj,
         batches: &batches,
         highlights: if highlight { &hl } else { &[] },
-        grid: decor.then_some(Grid { spacing: 10.0, count: 10 }),
+        grid: decor.then_some(Grid { centre: DVec2::ZERO, radius: 100.0, spacing: 1.0, fade: 4.0 }),
         axes: decor,
         ..flat_frame(&[], &[], &[], &[])
     };

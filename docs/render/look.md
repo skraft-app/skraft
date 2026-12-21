@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/tools/src/scene.rs, apps/skraft/src/workspaces/common/cards/navigator.rs, crates/model/src/io/assets.rs, crates/theme/src/lib.rs, apps/skraft/src/kit/style.rs, apps/skraft/src/workspaces/common/viewport.rs, crates/tools/src/section_cut.rs, crates/tools/src/tools/paint.rs, crates/tools/src/texture.rs, crates/tools/src/tools/sample.rs, crates/tools/src/editor/view.rs, crates/tools/src/tools/section.rs, crates/model/src/settings.rs]
+code: [crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/tools/src/scene.rs, apps/skraft/src/workspaces/common/cards/navigator.rs, crates/model/src/io/assets.rs, crates/theme/src/lib.rs, apps/skraft/src/kit/style.rs, apps/skraft/src/workspaces/common/viewport.rs, crates/tools/src/section_cut.rs, crates/tools/src/tools/paint.rs, crates/tools/src/texture.rs, crates/tools/src/tools/sample.rs, crates/tools/src/editor/view.rs, crates/tools/src/tools/section.rs, crates/model/src/settings.rs, crates/tools/src/grid.rs]
 ---
 
 # Rendering and look
@@ -64,7 +64,7 @@ mode. The tools name them by the light mode's constants (`GUIDE_INK`, `AXIS_X`�
 crate's `INK`, `RED`…); the app turns each into the mode's where it resolves a drawing's
 colours (`Theme::ink`: a colour of one of those hues, of any opacity, becomes the mode's, its
 opacity kept; the viewport's lines, grips and crosses). The guides, the context box, the grid
-(`Theme::grid`, to `render::Style::grid`, mixed over the view a little, its tens more) and the
+(`Theme::grid`, to `render::Style::grid`, [Grid](#grid)) and the
 selection's and hover's edges have a dark mode's value of their own. The lengths keep their
 light inks: they are written on a white label. The model keeps its colours in both modes — its
 faces, and its edges black, read against the faces (on the dark view the faces show the shape,
@@ -392,6 +392,44 @@ app makes them lines. No setting: hatches and cut lines show with every section.
 `tool.section`: click a face → the plane lies on it, normal outwards; move the cursor to sink it
 along the normal, a second click (or a typed depth) places it. *View › Afficher la coupe*
 (`view.section`) toggles it, *View › Supprimer la coupe* (`view.section_clear`) removes it.
+
+## Grid
+
+A display toggle (command `view.grid`, the document's setting `display.grid`, off by default):
+a grid on the XY plane of the context being edited (`Editor::axes_transform`), a disc fading
+out to its rim, its lines in levels ten times apart (1, 10, 100 mm…) that fade in as they grow
+on screen. Points snap to its nodes.
+
+- **Where** (`skraft_tools::grid::placement`): the disc is centred where the line of sight
+  through the middle of the view meets the plane — the ground seen there, a model in front of
+  it or not; a line of sight grazing the plane, or missing it, stops `REACH` (20) heights of
+  the eye over the plane away. Its radius is 1.5 half diagonals of the view at that point, so
+  it follows the zoom; seen edge on in a parallel view, the plane under the focus.
+  **Why** not around the focus: a model's middle stands over the ground; zoomed in, a disc
+  about the point under it shrank to the ground the model hides, the grid leaving the view.
+- **Levels**: a level's opacity is a function of its cells' size on screen alone — none up to
+  `grid::FADE` (6 points), the minor lines' (`GRID_MINOR`, 0.12) at ten times that, the major
+  lines' (`GRID_MAJOR`, 0.30) at a hundred times — so no level appears or leaves at once as
+  the zoom goes; the lines along the axes are left to the axes. A cell's size is taken per
+  pixel, by its narrower side on screen: in perspective the far ground's finer levels fade
+  first, and a slanted grid fades before its lines crowd (no moiré).
+  **Why** not a spacing per zoom: the former grid's powers of ten by the focus distance
+  changed at once, the whole grid jumping tenfold.
+- **Drawing** (`render::Grid`, the `grid` pipeline, `vs_grid` / `fs_grid`): one quad around
+  the disc, depth tested, blended, no depth written, drawn after the opaque faces and under
+  what is seen through; the fragment shader computes the lines of `GRID_LEVELS` (5) levels from
+  the finest the caller gives, antialiased by their distance in pixels (`dpdx`, `dpdy`), and the
+  fade to the rim. In f32 the coordinates stay small: from the disc's centre, plus the centre's
+  modulo the coarsest level's spacing, on whose multiples every level's lines fall. The renderer
+  holds no rule: `grid::placement` gives the centre, the radius and the finest level.
+- **Snapping** (`InferKind::OnGrid`, « Sur la grille », [Inferences](../tools/inferences.md)):
+  a point falling on the grid's plane with nothing under the cursor goes to the nearest node of
+  the finest level drawn there (`grid::node`: its cells past `FADE` by the narrower side, as
+  drawn), whatever its distance — as a grid does —, except past three quarters of the disc
+  where the lines fade out. The marker is a cross in the grid's colour.
+  **Why** the finest level drawn, with no aperture: snapping to a coarser level, or only near a
+  node, left lines seen that the cursor did not take. To place a point freely on the ground,
+  the grid is hidden.
 
 ## X-ray
 

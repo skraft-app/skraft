@@ -146,6 +146,17 @@ Dans le ▾ de la barre de vue ou la [« Palette de commandes »](palette.md) :
 - « Guides » montre ou masque les guides ;
 - « Silhouettes » trace le contour apparent des faces courbes, comme le flanc d'un cylindre.
 
+**La grille** est posée sur le sol de ce qu'on modifie, autour de l'endroit regardé, et
+s'efface vers ses bords. Ses divisions vont de dix en dix (1, 10, 100 mm…) : en zoomant, une
+division plus fine apparaît en fondu quand ses carreaux deviennent assez grands, et la plus
+grosse s'estompe en reculant.
+
+Quand un outil attend un point et que le pointeur ne survole rien, le point s'accroche au
+croisement le plus proche de la plus fine division dessinée : « Sur la grille ». Pour poser un
+point librement au sol, masquer la grille.
+
+![La grille, le pointeur accroché à un de ses croisements](../images/fr/view-13-grid.png)
+
 ## Masquer une pièce
 
 « Effacer », avec Maj maintenu, masque la pièce cliquée au lieu de l'effacer. Dans le

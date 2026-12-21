@@ -16,6 +16,12 @@ struct Globals {
     hatch_u: vec4<f32>,    // the plane's basis for the caps' hatches: dot(xyz, p) + w measures a point p of the plane (mm)
     hatch_v: vec4<f32>,
     hatch: vec4<f32>,      // x: spacing (px); y: half width (px); z: opacity
+    grid_centre: vec4<f32>, // the grid's disc: its centre (camera coordinates), w its radius
+    grid_u: vec4<f32>,      // the grid plane's X and Y (camera coordinates), w the centre's
+    grid_v: vec4<f32>,      // coordinate along it, modulo the coarsest level's spacing
+    grid: vec4<f32>,        // x: finest spacing; y: half line width (px); z: cells (px) where a level has faded out; w: 1 leaves out the lines along the axes
+    grid_origin: vec4<f32>, // xy: the frame's origin from the centre, in the plane
+    grid_color: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -1029,6 +1035,91 @@ fn fs_overlay(in: LineOut) -> @location(0) vec4<f32> {
         discard;
     }
     return vec4<f32>(in.color.rgb, in.color.a * k);
+}
+
+// ---- the grid (docs/render/look.md#grid) ------------------------------------------------------
+
+// How many levels are drawn from the finest, each ten times the one before (lib.rs's
+// `GRID_LEVELS`).
+const GRID_LEVELS: i32 = 5;
+// A level's opacity once its cells are 10 times as large as where it faded out, then 100 times.
+const GRID_MINOR: f32 = 0.12;
+const GRID_MAJOR: f32 = 0.30;
+
+struct GridOut {
+    @builtin(position) clip: vec4<f32>,
+    // From the disc's centre, in the plane (model units).
+    @location(0) local: vec2<f32>,
+    @location(1) world: vec3<f32>, // camera coordinates
+};
+
+// The square around the disc, as two triangles.
+@vertex
+fn vs_grid(@builtin(vertex_index) vi: u32) -> GridOut {
+    var corners = array<vec2<f32>, 6>(
+        vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0),
+        vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, 1.0),
+    );
+    let local = corners[vi] * g.grid_centre.w;
+    let p = g.grid_centre.xyz + g.grid_u.xyz * local.x + g.grid_v.xyz * local.y;
+    var out: GridOut;
+    out.clip = g.proj * vec4<f32>(p, 1.0);
+    out.local = local;
+    out.world = p;
+    return out;
+}
+
+// A level's opacity from the size of its cells on screen (px): none up to `g.grid.z`, the
+// minor lines' at 10 times as much, the major lines' at 100 times: no level appears or leaves
+// at once as the zoom goes.
+fn grid_level(cell: f32) -> f32 {
+    let x = log2(max(cell / g.grid.z, 1e-6)) / log2(10.0);
+    return GRID_MINOR * smoothstep(0.0, 1.0, x) + (GRID_MAJOR - GRID_MINOR) * smoothstep(1.0, 2.0, x);
+}
+
+// How much of a pixel a line covers, `e` px from it (antialiased).
+fn grid_cover(e: f32) -> f32 {
+    return 1.0 - smoothstep(g.grid.y - 0.5, g.grid.y + 0.5, e);
+}
+
+@fragment
+fn fs_grid(in: GridOut) -> @location(0) vec4<f32> {
+    // Model units a pixel spans across each family of lines (before any branch).
+    let du = max(length(vec2<f32>(dpdx(in.local.x), dpdy(in.local.x))), 1e-30);
+    let dv = max(length(vec2<f32>(dpdx(in.local.y), dpdy(in.local.y))), 1e-30);
+    if (cut(in.world)) {
+        discard;
+    }
+    let p = in.local + vec2<f32>(g.grid_u.w, g.grid_v.w);
+    // A cell's size by its narrower side on screen: a slanted grid fades before its lines
+    // crowd (no moiré).
+    let d = max(du, dv);
+    let axes = g.grid.w > 0.5;
+    let o = in.local - g.grid_origin.xy;
+    var a = 0.0;
+    var s = g.grid.x;
+    for (var k = 0; k < GRID_LEVELS; k++) {
+        let level = grid_level(s / d);
+        if (level > 0.0) {
+            var cx = grid_cover(abs(fract(p.x / s + 0.5) - 0.5) * s / du);
+            var cy = grid_cover(abs(fract(p.y / s + 0.5) - 0.5) * s / dv);
+            // The lines along the axes are the axes' to draw.
+            if (axes && abs(o.x) < 0.5 * s) {
+                cx = 0.0;
+            }
+            if (axes && abs(o.y) < 0.5 * s) {
+                cy = 0.0;
+            }
+            a = max(a, level * max(cx, cy));
+        }
+        s *= 10.0;
+    }
+    // Faded out to the disc's rim.
+    a *= 1.0 - smoothstep(0.5, 1.0, length(in.local) / g.grid_centre.w);
+    if (a <= 0.0) {
+        discard;
+    }
+    return vec4<f32>(g.grid_color.rgb, a);
 }
 
 // ---- translucent fills (a tool's planes: in the scene, depth tested, or over it; blended) -----
