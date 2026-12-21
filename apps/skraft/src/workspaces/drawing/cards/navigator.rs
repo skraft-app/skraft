@@ -5,7 +5,7 @@
 
 use egui::ImageSource;
 use skraft_i18n::t;
-use skraft_model::{DimKind, Drawing, Element, ElementKind, FastSet, Id, Operation, Orient, Presentation, Sheet, View, ViewKind};
+use skraft_model::{DimKind, Drawing, Element, ElementKind, FastSet, Id, Operation, Presentation, Sheet, View, ViewKind};
 use skraft_tools::Editor;
 
 use crate::commands::Action;
@@ -224,6 +224,7 @@ fn icon_of(el: &Element) -> ImageSource<'static> {
         ElementKind::Circle { .. } => icons::SHEET_CIRCLE,
         ElementKind::Image { .. } => icons::TEXTURE,
         ElementKind::Dimension(dim) => match dim.kind {
+            DimKind::Linear { diameter: true, .. } => icons::DIM_DIAMETER,
             DimKind::Linear { .. } => icons::DIM_LINEAR,
             DimKind::Radius { diameter: false, .. } => icons::DIM_RADIUS,
             DimKind::Radius { .. } => icons::DIM_DIAMETER,
@@ -244,16 +245,7 @@ fn name_of(d: &Drawing, el: &Element) -> String {
         ElementKind::Rect { .. } => t!("panel.entity_info.type_rect"),
         ElementKind::Circle { .. } => t!("panel.entity_info.type_circle"),
         ElementKind::Image { .. } => t!("panel.entity_info.type_image"),
-        ElementKind::Dimension(dim) => match dim.kind {
-            DimKind::Linear { orient: Orient::Horizontal, .. } => t!("drawing.dim.horizontal"),
-            DimKind::Linear { orient: Orient::Vertical, .. } => t!("drawing.dim.vertical"),
-            DimKind::Linear { orient: Orient::X | Orient::Y | Orient::Z, .. } => t!("drawing.dim.along_axis"),
-            DimKind::Linear { .. } => t!("drawing.dim.aligned"),
-            DimKind::Radius { diameter: false, .. } => t!("drawing.dim.radius"),
-            DimKind::Radius { .. } => t!("drawing.dim.diameter"),
-            DimKind::Angle { .. } => t!("drawing.dim.angle"),
-            DimKind::Chamfer { .. } => t!("drawing.dim.chamfer"),
-        },
+        ElementKind::Dimension(dim) => super::info::dim_kind_name(&dim.kind),
         ElementKind::Occurrence(i) => d.composition(i.composition).map_or_else(String::new, |b| b.name.clone()),
     }
 }
