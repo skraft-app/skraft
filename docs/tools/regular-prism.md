@@ -23,7 +23,8 @@ a tool of its own, named by what it makes, as the drawing tools are.
 **The round base** (`shapes/round.rs`, `RoundTool<S: Round>`) is what Cylinder and Regular prism
 share, as Slice and Trim share the cut plane ([Slice](slice.md)): the centre (`First`, as every
 drawing tool's), the rim point snapped to the red, green or blue axis through the centre
-([Inferences](inferences.md#drawing-plane)), « Mesure » (Radius or Diameter, Tab), the
+([Inferences](inferences.md#drawing-plane)), « Mesure » (`Measure`: Radius, Diameter, and Side
+for the polygon's only, Tab going to the next), the
 height (`pull_at`, « Hauteur centrée »), a value typed after the shape made
 ([The previous tool](interaction.md#the-previous-tool)), the preview — the outline drawn, dashed
 when the one made differs, the one made solid, the body's ghost in an open part. Each shape
@@ -43,13 +44,18 @@ interaction.
 2. **The rim**: the point clicked is a corner or a side's middle (« Point »); the polygon turns
    with it. Its length is shown and typed as « Mesure » and « Point » say together:
 
-   | « Point » \ « Mesure » | « Rayon » | « Diamètre » |
-   |---|---|---|
-   | « Sommet » | centre to a corner (« Rayon ») | corner to corner (« Diamètre ») |
-   | « Milieu » | centre to a flat (« Au plat ») | across flats (« Sur plats ») |
+   | « Point » \ « Mesure » | « Rayon » | « Diamètre » | « Côté » |
+   |---|---|---|---|
+   | « Sommet » | centre to a corner (« Rayon ») | corner to corner (« Diamètre ») | a side (« Côté ») |
+   | « Milieu » | centre to a flat (« Au plat ») | across flats (« Sur plats ») | a side (« Côté ») |
 
-   The diameter is drawn across, through the centre. Typed: `r` or `r;h`, the length the box
-   names, the way the cursor gave.
+   What is measured is drawn with its length (`Round::measured`): the radius dashed from the
+   centre, the diameter dashed through it; a side, lying on the outline where a dashed line would
+   not be seen, bold over it (lifted, `Pen::x_ray`) — the corner's side going on
+   counter-clockwise, or the side whose middle the point is —, in its length's colour, its
+   axis's when along one. A side's length is 2R sin(π/n), R the centre's distance to a corner
+   (issue #60: a polygon of sides of 500). Typed: `r` or `r;h`, the length the box names, the way
+   the cursor gave.
 3. **The height**: as every drawing tool's.
 
 ## What it makes
@@ -75,9 +81,11 @@ each `Round` gives its whole list, the offset where it reads best (the cylinder'
   rounded by this radius, after the offset; one reaching the apothem would leave no side (a
   circle: the cylinder's), refused (« Congé trop grand : moins que la distance du centre au
   plat »), the step kept.
-- **« Mesure »** (« Rayon » / « Diamètre », saved, Tab), **« Point »** (« Sommet » / « Milieu »,
-  saved): the table above. Two choices and not one of four: the radius of the cylinder's measure
-  stays the same option, and the distance from the centre to a flat is had with no fifth word.
+- **« Mesure »** (« Rayon » / « Diamètre » / « Côté », saved, Tab), **« Point »** (« Sommet » /
+  « Milieu », saved): the table above. Two choices and not one of six: the radius of the
+  cylinder's measure stays the same option, and the distance from the centre to a flat is had
+  with no other word. With « Côté », « Point » only turns the polygon. The cylinder offers no
+  « Côté »; a side asked of it reads as its radius (`Circle::set_measure`).
 - **« Hauteur centrée »**, **« Depuis un coin »**, then the part options ([Draw options](draw-options.md)).
 
 ## Refused
