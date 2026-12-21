@@ -1,0 +1,90 @@
+{
+ "version": 1,
+ "generated": "2026-12-21T12:00:00Z",
+ "collective": "https://opencollective.com/skraft",
+ "donate": "https://opencollective.com/skraft/donate",
+ "news": [
+  {
+   "title": "Skraft 0.0.18 : prisme régulier et valeurs tapées après un outil",
+   "date": "2026-12-19",
+   "summary": "Un prisme à côtés réguliers, hexagonal ou octogonal, et une valeur tapée juste après un outil qui change ce qu'il vient de faire.",
+   "url": "https://opencollective.com/skraft/updates",
+   "image": "news/skraft-0-0-18.jpg"
+  },
+  {
+   "title": "Le guide montre les gestes en vidéo",
+   "date": "2026-12-19",
+   "summary": "Les gestes principaux de chaque outil, animés, avec les touches tapées à côté du pointeur.",
+   "url": "https://opencollective.com/skraft/updates",
+   "image": "news/guide-clips.jpg"
+  }
+ ],
+ "tiers": [
+  {
+   "slug": "a-sandwich",
+   "key": "sandwich",
+   "type": "DONATION",
+   "name": "A sandwich",
+   "amount": 500,
+   "currency": "EUR",
+   "interval": "month",
+   "url": "https://opencollective.com/skraft/contribute/a-sandwich-108874/checkout",
+   "donors": 0,
+   "faces": []
+  },
+  {
+   "slug": "a-lunch",
+   "key": "dejeuner",
+   "type": "DONATION",
+   "name": "A lunch",
+   "amount": 1500,
+   "currency": "EUR",
+   "interval": "month",
+   "url": "https://opencollective.com/skraft/contribute/a-lunch-108875/checkout",
+   "donors": 0,
+   "faces": []
+  },
+  {
+   "slug": "free-donation",
+   "key": "",
+   "type": "DONATION",
+   "name": "Free donation",
+   "amount": 2000,
+   "currency": "EUR",
+   "interval": "flexible",
+   "url": "https://opencollective.com/skraft/contribute/free-donation-108878/checkout",
+   "donors": 0,
+   "faces": []
+  },
+  {
+   "slug": "a-book",
+   "key": "livre",
+   "type": "DONATION",
+   "name": "A book",
+   "amount": 2500,
+   "currency": "EUR",
+   "interval": "month",
+   "url": "https://opencollective.com/skraft/contribute/a-book-108876/checkout",
+   "donors": 0,
+   "faces": []
+  },
+  {
+   "slug": "a-good-tool",
+   "key": "outil",
+   "type": "MEMBERSHIP",
+   "name": "A good tool",
+   "amount": 10000,
+   "currency": "EUR",
+   "interval": "month",
+   "url": "https://opencollective.com/skraft/contribute/a-good-tool-108877/checkout",
+   "donors": 0,
+   "faces": []
+  }
+ ],
+ "donors": [],
+ "donor_count": 0,
+ "year_received": {
+  "amount": 0,
+  "currency": "EUR"
+ }
+}

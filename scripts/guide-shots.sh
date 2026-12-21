@@ -38,8 +38,10 @@ cat > "$work/preferences.json" <<JSON
 JSON
 token="guide-$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
 
+# The community's news and tiers: fixed data of the guide's, never the day's (docs/ui/community.md).
 SKRAFT_PREFERENCES="$work/preferences.json" SKRAFT_GUIDE_SHOTS=1 SKRAFT_CONTROL=1 SKRAFT_CONTROL_PORT="$port" \
   SKRAFT_CONTROL_TOKEN="$token" SKRAFT_LAUNCHER="guide-shots.sh" \
+  SKRAFT_COMMUNITY_URL="file://$root/apps/guide/community/community.json" \
   target/debug/skraft > "$work/app.log" 2>&1 &
 app_pid=$!
 

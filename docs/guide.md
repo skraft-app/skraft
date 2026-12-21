@@ -57,7 +57,9 @@ port of its own (`SKRAFT_GUIDE_PORT`, 7871) and a token of its own, plays the sc
 against it (`skraft-guide shots`), then quits it by its pid. The app runs on **preferences of
 its own** (`SKRAFT_PREFERENCES`, [Application interface](ui/interface.md)): French, the light
 theme, nothing reopened, no update check, the window at its first size — the same images
-whatever the user's preferences, which stay untouched.
+whatever the user's preferences, which stay untouched. The community's news and tiers are
+fixed data of the guide's (`apps/guide/community/`, read as `file://` through
+`SKRAFT_COMMUNITY_URL`, [Community](ui/community.md)), never the day's.
 
 The images are committed with the pages: whoever reads `guide/` on GitHub sees them. A change
 makes again, in French, the images of the scenarios it touches or whose look it changes
