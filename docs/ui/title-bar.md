@@ -24,7 +24,9 @@ Decision record: [A title bar instead of a menu strip](../decisions/0006-title-b
   the palette, shows its shortcut; only its icon when the window is narrow), between two
   separators, and the preferences;
   the control channel's mark (desktop), left of the preferences
-  ([Command registry and external driving](commands.md)). Every button is a registry command,
+  ([Command registry and external driving](commands.md)), and before it « ♥ Soutenir », the
+  bar's only coloured button, filled pink, always there (`app.support`,
+  [Community: news and support](community.md)). Every button is a registry command,
   its state and tip from it. The standard views and the view's toggles are in the view bar
   ([View bar](view-bar.md)), the tools in the ribbon ([Workspaces and ribbon](ribbon.md)).
 - The bar is **dark in both modes**, its text light: each

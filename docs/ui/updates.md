@@ -7,7 +7,7 @@ The web version is always the latest and has none of this.
 ## The check
 
 Five seconds after the launch, off the interface's thread (`system/http.rs`, the app's one way to
-the network), at most once in 24 hours, the app reads
+the network, the [community's data](community.md) reads through it too), at most once in 24 hours, the app reads
 `releases/latest/download/latest.json`. A failure is only logged, and the next launch tries again.
 What it found is kept in the preferences, so a launch that does not check still shows it. Debug
 builds do not check by themselves, unless `SKRAFT_UPDATE_URL` names a manifest to try.
