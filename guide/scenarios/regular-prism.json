@@ -4,7 +4,7 @@
     { "call": "tool.input", "params": { "inputs": [{ "tool": "regular_prism" }] } },
     { "shot": "regular-prism-01-tool", "around": ["ribbon_label:modelling/build/draw", "ribbon:tool.regular_prism"], "mark": ["ribbon:tool.regular_prism"] },
     { "shot": "regular-prism-02-options", "around": "tool_card",
-      "number": ["option:sides", "option:offset", "option:fillet", "option:measure:radius", "option:measure:diameter", "option:measure:side_length", "option:point:corner", "option:point:side", "option:pull_centered", "option:from_corner", "option:draw_in", "option:pick_material", "option:ask_name"] },
+      "number": ["option:sides", "option:offset", "option:fillet", "option:measure:radius", "option:measure:diameter", "option:measure:side_length", "option:point:corner", "option:point:side", "option:base:centre", "option:base:side", "option:pull_centered", "option:from_corner", "option:draw_in", "option:pick_material", "option:ask_name"] },
     { "note": "The gesture filmed: the centre clicked on the ground, the hexagon turning with the mouse, then the radius typed with the height.",
       "clip": "regular-prism-03-gesture", "around": "view", "fit": [[-80, -80, 0], [80, 80, 470]],
       "camera": { "perspective": true, "eye": [700, -950, 900], "target": [0, 0, 220] }, "steps": [
@@ -57,6 +57,29 @@
     { "call": "tool.input", "params": { "inputs": [{ "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "note": "Its two widths, 2R sin(3π/7) and R(1 + cos(π/7)) for R = 200 / (2 sin(π/7)): sides of 200.",
-      "call": "model.geometry", "expect": { "/total": 4, "/parts/3/dims": [449.3959207434934, 438.12862675348225, 18] } }
+      "call": "model.geometry", "expect": { "/total": 4, "/parts/3/dims": [449.3959207434934, 438.12862675348225, 18] } },
+    { "note": "A board, then « Base » : « Côté »: a heptagon of sides of 200 on its front edge, its two ends clicked, built over the board.",
+      "call": "tool.input", "params": { "inputs": [
+        { "tool": "cuboid" }, { "click": { "at": [0, 2000, 0] } }, { "vcb": "600;400" }, { "vcb": "18" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "tool.input", "params": { "inputs": [
+        { "tool": "regular_prism" }, { "vcb": "7s" },
+        { "option": { "key": "base", "value": { "choice": "side" } } }] } },
+    { "note": "The gesture filmed: the first end, the second along the edge (the red axis from the first), the side of it over the board, the height typed.",
+      "clip": "regular-prism-07-from-side", "around": "view", "fit": [[0, 2000, 0], [600, 2420, 40]],
+      "camera": { "perspective": true, "eye": [300, 1250, 750], "target": [300, 2200, 0] }, "steps": [
+        { "call": "tool.input", "params": { "inputs": [{ "hover": { "at": [200, 2000, 18] } }] }, "hold": 0.4 },
+        { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [200, 2000, 18] } }] }, "hold": 0.3 },
+        { "glide": { "from": [260, 2030, 18], "to": [400, 2000, 18], "frames": 8 }, "hold": 0.4 },
+        { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [400, 2000, 18] } }] }, "hold": 0.3 },
+        { "glide": { "from": [300, 1950, 18], "to": [300, 2150, 18], "frames": 8 }, "hold": 0.6 },
+        { "call": "tool.input", "params": { "inputs": [{ "click": { "at": [300, 2150, 18] } }] }, "hold": 0.3 },
+        { "call": "tool.input", "params": { "inputs": [{ "vcb": "18" }] }, "hold": 0.8 },
+        { "call": "tool.input", "params": { "inputs": [{ "key": { "name": "escape" } }] } }
+      ] },
+    { "call": "tool.input", "params": { "inputs": [{ "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "On the board: sides of 200, the side on the edge from x 200 to 400, over the board.",
+      "call": "model.geometry", "expect": { "/total": 6, "/parts/5/dims": [449.3959207434934, 438.12862675348225, 18] } }
   ]
 }

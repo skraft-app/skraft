@@ -48,6 +48,19 @@ plateau à sept côtés de 200 et 18 d'épaisseur : `7s`, puis le centre et `200
 
 ![Le plateau à sept côtés pendant le geste : le côté mesuré en gras, sa longueur affichée](../images/fr/regular-prism-06-side.png)
 
+### Dessiner depuis un côté
+
+Avec « Base » sur « Côté », les deux premiers clics sont les bouts d'un côté, puis un troisième
+dit de quel côté du segment construire le polygone : sur l'arête d'une pièce, cliquer ses deux
+sommets y pose le polygone. Après le premier bout, le pointeur suit les axes rouge, vert et bleu
+qui en partent, comme pour le premier côté d'un « Prisme » ; les flèches bloquent la direction.
+On peut aussi taper la longueur du côté, `200`, ou la longueur et la hauteur d'un coup,
+`200;18` : le polygone se pose alors du côté où il recouvre la face, sinon à gauche du segment.
+« Mesure » et « Point » ne servent pas ici : elles restent grisées dans la barre. Ici, un
+plateau à sept côtés sur le bord avant d'une planche.
+
+![Le geste : les deux bouts du côté sur le bord de la planche, le polygone qui suit la souris, puis la hauteur](../images/fr/regular-prism-07-from-side.png)
+
 Dans la mise en plan, le centre d'un prisme régulier se cote comme un sommet : du centre à un
 coin, la « Cote » donne son rayon ([Coter et annoter une feuille](annotate.md#les-cotes)).
 
@@ -86,13 +99,16 @@ gardent d'une fois sur l'autre.
 6. **« Mesure » : « Côté »** : la longueur d'un côté.
 7. **« Point » : « Sommet »** : le point cliqué est un sommet.
 8. **« Point » : « Milieu »** : le point cliqué est le milieu d'un côté.
-9. **« Hauteur centrée »** : le prisme s'étend autant de part et d'autre de la base ; la hauteur
+9. **« Base » : « Centre »** : le premier clic est le centre de la base.
+10. **« Base » : « Côté »** : les deux premiers clics sont les bouts d'un côté, puis on choisit
+    de quel côté construire ; « Mesure » et « Point » sont alors grisées.
+11. **« Hauteur centrée »** : le prisme s'étend autant de part et d'autre de la base ; la hauteur
    tapée est la hauteur entière.
-10. **« Depuis un coin »** : le centre se mesure depuis le coin le plus proche du pointeur : on
-    tape ses distances à ce coin.
-11. **« Dessiner dans »** : le prisme va dans le module de la pièce visée au premier clic.
-12. **« Pipette »** : le prisme prend la matière de la pièce visée au premier clic.
-13. **« Nommage des pièces »** : demande le nom du prisme dès qu'il est fait.
+12. **« Depuis un coin »** : le centre (ou le premier bout du côté) se mesure depuis le coin le
+    plus proche du pointeur : on tape ses distances à ce coin.
+13. **« Dessiner dans »** : le prisme va dans le module de la pièce visée au premier clic.
+14. **« Pipette »** : le prisme prend la matière de la pièce visée au premier clic.
+15. **« Nommage des pièces »** : demande le nom du prisme dès qu'il est fait.
 
 « Décalage », « Hauteur centrée », « Dessiner dans », « Pipette » et « Nommage des pièces » sont
 partagés avec les autres formes qui les ont ([Cylindre](cylinder.md)). Dans une pièce ouverte,
@@ -109,11 +125,12 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 | Centre | Option maintenue | Le centre au centre de la face visée |
 | Centre | Option maintenue, puis Maj | Le disque de la face visée donne la base : son bord passe par les sommets, ou par le milieu des côtés |
 | Centre | Cmd | Basculer « Depuis un coin » |
+| Second bout du côté | → ← ↑ | Bloquer la direction du côté sur l'axe rouge, vert ou bleu (↓ : la libérer) |
 | Bord | double-clic | Reprendre la dernière hauteur : le prisme est fait |
 | Hauteur | Maj maintenue | Reprendre la dernière hauteur |
 | Hauteur | Option maintenue | Monter jusqu'à la première face rencontrée |
 | Hauteur | Option, appui bref | Basculer « Hauteur centrée » |
-| Toutes | Tab | Passer à la « Mesure » suivante : « Rayon », « Diamètre », « Côté » |
+| Toutes | Tab | Passer à la « Mesure » suivante : « Rayon », « Diamètre », « Côté » ; avec « Base » sur « Côté », revenir à « Centre » |
 | Toutes | Échap | Revenir d'une étape |
 | Toutes | Entrée | Appliquer la valeur tapée |
 

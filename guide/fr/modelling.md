@@ -89,7 +89,9 @@ solides de trois sortes :
 Dans une pièce ouverte, le choix « Solide », dans les options de l'outil, dit ce que fera la
 forme dessinée : « Enlever » (le choix de départ), « Ajouter » ou « Intersecter ». Le choix
 vaut pour tous les outils de dessin et reste le même d'une ouverture de pièce à l'autre. La forme en cours de tracé en prend la couleur : rouge pour « Enlever », celle
-de la pièce pour « Ajouter », le bleu-vert des intersections pour « Intersecter ».
+de la pièce pour « Ajouter », le bleu-vert des intersections pour « Intersecter ». La petite
+forme qui suit le pointeur avant le premier clic aussi : on voit ce que fera l'outil avant de
+commencer.
 
 ![« Solide » dans les options du « Cuboïde » : « Enlever » est choisi](../images/fr/shelf-06-solid.png)
 
