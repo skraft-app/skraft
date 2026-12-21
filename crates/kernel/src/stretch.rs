@@ -195,8 +195,8 @@ impl Stretch {
     /// nothing.
     pub fn extent(&self, solid: &Solid) -> Option<(f64, f64)> {
         let r = solid.record();
-        let edges: Vec<Span> = r.edges.iter().map(|e| self.edge_span(r, e)).collect();
-        let span = (0..r.faces.len()).map(|i| self.face_span(r, i, &edges)).fold(Span::EMPTY, Span::union);
+        let edges: Vec<Span> = r.edges.iter().map(|e| edge_span(self.axis, r, e)).collect();
+        let span = (0..r.faces.len()).map(|i| face_span(self.axis, r, i, |e| edges[e])).fold(Span::EMPTY, Span::union);
         let span = r.vertices.iter().fold(span, |s, v| s.add(self.axis.dot(v3(v.point))));
         (span.lo <= span.hi).then_some((span.lo, span.hi))
     }
@@ -220,7 +220,7 @@ impl Stretch {
             if plan.is_some_and(|p| p.edge_group[i].is_some()) {
                 continue;
             }
-            let s = self.edge_span(r, e);
+            let s = edge_span(self.axis, r, e);
             let (a, b) = (self.section(s.lo), self.section(s.hi));
             if a == b {
                 spans[a] = spans[a].union(s);
@@ -249,7 +249,7 @@ impl Stretch {
         r.edges
             .iter()
             .filter(|e| e.vertices[0] == e.vertices[1])
-            .map(|e| self.edge_span(r, e))
+            .map(|e| edge_span(self.axis, r, e))
             .filter(|s| s.lo < s.hi)
             .map(|s| (s.lo, s.hi))
             .collect()
@@ -261,8 +261,8 @@ impl Stretch {
     /// exactly the cutters fall — does not change the result.
     pub fn piece_moves(&self, solid: &Solid) -> Vec<f64> {
         let r = solid.record();
-        let edges: Vec<Span> = r.edges.iter().map(|e| self.edge_span(r, e)).collect();
-        let faces = (0..r.faces.len()).map(|i| self.face_span(r, i, &edges));
+        let edges: Vec<Span> = r.edges.iter().map(|e| edge_span(self.axis, r, e)).collect();
+        let faces = (0..r.faces.len()).map(|i| face_span(self.axis, r, i, |e| edges[e]));
         let ends = edges.iter().copied().chain(faces).filter(|s| s.lo <= s.hi).flat_map(|s| [self.move_at(s.lo), self.move_at(s.hi)]);
         r.vertices.iter().map(|v| self.move_at(self.axis.dot(v3(v.point)))).chain(ends).collect()
     }
@@ -272,8 +272,8 @@ impl Stretch {
     /// groups (docs/decisions/0058-stretch-scales-curves-across-a-cutter.md); each vertex's move.
     fn plan(&self, r: &Record) -> Result<Plan, StretchError> {
         let a = self.axis;
-        let edge_spans: Vec<Span> = r.edges.iter().map(|e| self.edge_span(r, e)).collect();
-        let face_spans: Vec<Span> = (0..r.faces.len()).map(|i| self.face_span(r, i, &edge_spans)).collect();
+        let edge_spans: Vec<Span> = r.edges.iter().map(|e| edge_span(self.axis, r, e)).collect();
+        let face_spans: Vec<Span> = (0..r.faces.len()).map(|i| face_span(self.axis, r, i, |e| edge_spans[e])).collect();
         let faces: Vec<FaceRole> = r
             .faces
             .iter()
@@ -490,106 +490,6 @@ impl Stretch {
             }
         }
         Ok(())
-    }
-
-    /// An edge's extent along the axis: its vertices and its curve, a circle's or an ellipse's
-    /// only along the arc the edge runs on.
-    fn edge_span(&self, r: &Record, e: &Edge) -> Span {
-        let ends = e.vertices.map(|v| v3(r.vertices[v as usize].point));
-        let span = ends.iter().fold(Span::EMPTY, |s, p| s.add(self.axis.dot(*p)));
-        let curve = match &e.curve {
-            Curve::Circle { frame, radius } => self.arc_span(e, frame, [*radius, *radius], ends),
-            Curve::Ellipse { frame, radii } => self.arc_span(e, frame, *radii, ends),
-            c => self.curve_span(c),
-        };
-        span.union(curve)
-    }
-
-    /// The extent along the axis of the arc of a circle or an ellipse an edge runs on, `t` its
-    /// angle (`origin + r₀ cos t · x + r₁ sin t · y`, SolidCore's `Curve`), from start to end
-    /// as `t` grows. The arc is the edge's interval when the edge is parameterised on the conic;
-    /// with a NURBS form, it runs between the ends on the side of that form's first inner control
-    /// point (a conic's control points lie within its arc's angles). The whole conic for a closed
-    /// edge or in doubt.
-    fn arc_span(&self, e: &Edge, frame: &Frame, radii: [f64; 2], ends: [DVec3; 2]) -> Span {
-        let a = self.axis;
-        let whole = conic_span(a, frame, radii);
-        let (o, x, y) = (v3(frame.origin), v3(frame.x_axis), v3(frame.y_axis));
-        let angle = |p: DVec3| {
-            let (u, v) = ((p - o).dot(x) / radii[0], (p - o).dot(y) / radii[1]);
-            (u.hypot(v) > 1e-9).then(|| v.atan2(u))
-        };
-        // Counter-clockwise from one angle to another, in [0, 2π).
-        let turn = |from: f64, to: f64| (to - from).rem_euclid(TAU);
-        let arc = match &e.nurbs {
-            None => Some((e.interval[0], e.interval[1] - e.interval[0])),
-            Some(_) if e.vertices[0] == e.vertices[1] => None,
-            Some(n) => {
-                let inner = match n {
-                    Curve::Spline { points, .. } if points.len() >= 3 => Some(v3(points[1])),
-                    Curve::RationalSpline { homogeneous, .. } if homogeneous.len() >= 3 => Some(dehomogenise(&homogeneous[1])),
-                    _ => None,
-                };
-                match (angle(ends[0]), angle(ends[1]), inner.and_then(angle)) {
-                    (Some(t0), Some(t1), Some(tm)) if turn(t0, tm) < turn(t0, t1) => Some((t0, turn(t0, t1))),
-                    (Some(t0), Some(t1), Some(_)) => Some((t1, turn(t1, t0))),
-                    _ => None,
-                }
-            }
-        };
-        let Some((start, length)) = arc.filter(|&(_, l)| l < TAU) else { return whole };
-        // a · p = c + R cos(t − φ): its extremes at φ and φ + π, where the arc reaches them.
-        let (ax, ay) = (radii[0] * a.dot(x), radii[1] * a.dot(y));
-        let phi = ay.atan2(ax);
-        let at = |t: f64| a.dot(o) + ax * t.cos() + ay * t.sin();
-        let mut span = Span::EMPTY.add(at(start)).add(at(start + length));
-        if turn(start, phi) <= length {
-            span = span.add(whole.hi);
-        }
-        if turn(start, phi + PI) <= length {
-            span = span.add(whole.lo);
-        }
-        span
-    }
-
-    /// A curve's extent along the axis, beyond its vertices: whole circles and ellipses, control
-    /// hulls of splines. Nothing for a straight curve: its vertices bound it (a mirrored line's
-    /// spline has its control points at ±1234567).
-    fn curve_span(&self, c: &Curve) -> Span {
-        let a = self.axis;
-        if straight(c).is_some() {
-            return Span::EMPTY;
-        }
-        match c {
-            Curve::Line { .. } => Span::EMPTY,
-            Curve::Circle { frame, radius } => conic_span(a, frame, [*radius, *radius]),
-            Curve::Ellipse { frame, radii } => conic_span(a, frame, *radii),
-            Curve::Polyline { points } | Curve::Spline { points, .. } => points.iter().fold(Span::EMPTY, |s, p| s.add(a.dot(v3(*p)))),
-            Curve::RationalSpline { homogeneous, .. } => homogeneous.iter().fold(Span::EMPTY, |s, h| s.add(a.dot(dehomogenise(h)))),
-            Curve::SurfaceIntersection { leader, tolerance, .. } => self.curve_span(leader).grow(*tolerance),
-        }
-    }
-
-    /// A face's extent along the axis: its boundary, plus its surface where the boundary does not
-    /// hold its extremes. On a plane, a cylinder, a cone or any ruled net ([`ruled`]: a cylinder
-    /// once scaled, a prism's arc side), a · p is monotonic along each straight line of the
-    /// surface, so its extremes lie on the boundary.
-    fn face_span(&self, r: &Record, fi: usize, edges: &[Span]) -> Span {
-        let f = &r.faces[fi];
-        let a = self.axis;
-        let mut span = Span::EMPTY;
-        for lp in &f.loops {
-            match lp {
-                Loop::Edges { edges: es } => span = es.iter().fold(span, |s, oe| s.union(edges[oe.edge as usize])),
-                Loop::Vertex { vertex } => span = span.add(a.dot(v3(r.vertices[*vertex as usize].point))),
-            }
-        }
-        let surface = match &f.surface {
-            Surface::Plane { .. } | Surface::PlaneThrough { .. } | Surface::Cylinder { .. } | Surface::Cone { .. } => Span::EMPTY,
-            _ if ruled(f.parameters()) => Span::EMPTY,
-            _ => surface_span(a, f.parameters()),
-        };
-        span.union(surface)
     }
 }
 
@@ -1026,15 +926,112 @@ fn check(r: &Record) -> Result<(), StretchError> {
     Err(StretchError::Unreadable(edge.or_else(face).unwrap_or_else(|| e.to_string())))
 }
 
+/// An edge's extent along axis `a`: its vertices and its curve, a circle's or an ellipse's
+/// only along the arc the edge runs on.
+pub(crate) fn edge_span(a: DVec3, r: &Record, e: &Edge) -> Span {
+    let ends = e.vertices.map(|v| v3(r.vertices[v as usize].point));
+    let span = ends.iter().fold(Span::EMPTY, |s, p| s.add(a.dot(*p)));
+    let curve = match &e.curve {
+        Curve::Circle { frame, radius } => arc_span(a, e, frame, [*radius, *radius], ends),
+        Curve::Ellipse { frame, radii } => arc_span(a, e, frame, *radii, ends),
+        c => curve_span(a, c),
+    };
+    span.union(curve)
+}
+
+/// The extent along `a` of the arc of a circle or an ellipse an edge runs on, `t` its
+/// angle (`origin + r₀ cos t · x + r₁ sin t · y`, SolidCore's `Curve`), from start to end
+/// as `t` grows. The arc is the edge's interval when the edge is parameterised on the conic;
+/// with a NURBS form, it runs between the ends on the side of that form's first inner control
+/// point (a conic's control points lie within its arc's angles). The whole conic for a closed
+/// edge or in doubt.
+fn arc_span(a: DVec3, e: &Edge, frame: &Frame, radii: [f64; 2], ends: [DVec3; 2]) -> Span {
+    let whole = conic_span(a, frame, radii);
+    let (o, x, y) = (v3(frame.origin), v3(frame.x_axis), v3(frame.y_axis));
+    let angle = |p: DVec3| {
+        let (u, v) = ((p - o).dot(x) / radii[0], (p - o).dot(y) / radii[1]);
+        (u.hypot(v) > 1e-9).then(|| v.atan2(u))
+    };
+    // Counter-clockwise from one angle to another, in [0, 2π).
+    let turn = |from: f64, to: f64| (to - from).rem_euclid(TAU);
+    let arc = match &e.nurbs {
+        None => Some((e.interval[0], e.interval[1] - e.interval[0])),
+        Some(_) if e.vertices[0] == e.vertices[1] => None,
+        Some(n) => {
+            let inner = match n {
+                Curve::Spline { points, .. } if points.len() >= 3 => Some(v3(points[1])),
+                Curve::RationalSpline { homogeneous, .. } if homogeneous.len() >= 3 => Some(dehomogenise(&homogeneous[1])),
+                _ => None,
+            };
+            match (angle(ends[0]), angle(ends[1]), inner.and_then(angle)) {
+                (Some(t0), Some(t1), Some(tm)) if turn(t0, tm) < turn(t0, t1) => Some((t0, turn(t0, t1))),
+                (Some(t0), Some(t1), Some(_)) => Some((t1, turn(t1, t0))),
+                _ => None,
+            }
+        }
+    };
+    let Some((start, length)) = arc.filter(|&(_, l)| l < TAU) else { return whole };
+    // a · p = c + R cos(t − φ): its extremes at φ and φ + π, where the arc reaches them.
+    let (ax, ay) = (radii[0] * a.dot(x), radii[1] * a.dot(y));
+    let phi = ay.atan2(ax);
+    let at = |t: f64| a.dot(o) + ax * t.cos() + ay * t.sin();
+    let mut span = Span::EMPTY.add(at(start)).add(at(start + length));
+    if turn(start, phi) <= length {
+        span = span.add(whole.hi);
+    }
+    if turn(start, phi + PI) <= length {
+        span = span.add(whole.lo);
+    }
+    span
+}
+
+/// A curve's extent along `a`, beyond its vertices: whole circles and ellipses, control
+/// hulls of splines. Nothing for a straight curve: its vertices bound it (a mirrored line's
+/// spline has its control points at ±1234567).
+fn curve_span(a: DVec3, c: &Curve) -> Span {
+    if straight(c).is_some() {
+        return Span::EMPTY;
+    }
+    match c {
+        Curve::Line { .. } => Span::EMPTY,
+        Curve::Circle { frame, radius } => conic_span(a, frame, [*radius, *radius]),
+        Curve::Ellipse { frame, radii } => conic_span(a, frame, *radii),
+        Curve::Polyline { points } | Curve::Spline { points, .. } => points.iter().fold(Span::EMPTY, |s, p| s.add(a.dot(v3(*p)))),
+        Curve::RationalSpline { homogeneous, .. } => homogeneous.iter().fold(Span::EMPTY, |s, h| s.add(a.dot(dehomogenise(h)))),
+        Curve::SurfaceIntersection { leader, tolerance, .. } => curve_span(a, leader).grow(*tolerance),
+    }
+}
+
+/// A face's extent along `a`: its boundary, plus its surface where the boundary does not
+/// hold its extremes. On a plane, a cylinder, a cone or any ruled net ([`ruled`]: a cylinder
+/// once scaled, a prism's arc side), a · p is monotonic along each straight line of the
+/// surface, so its extremes lie on the boundary.
+pub(crate) fn face_span(a: DVec3, r: &Record, fi: usize, edge: impl Fn(usize) -> Span) -> Span {
+    let f = &r.faces[fi];
+    let mut span = Span::EMPTY;
+    for lp in &f.loops {
+        match lp {
+            Loop::Edges { edges: es } => span = es.iter().fold(span, |s, oe| s.union(edge(oe.edge as usize))),
+            Loop::Vertex { vertex } => span = span.add(a.dot(v3(r.vertices[*vertex as usize].point))),
+        }
+    }
+    let surface = match &f.surface {
+        Surface::Plane { .. } | Surface::PlaneThrough { .. } | Surface::Cylinder { .. } | Surface::Cone { .. } => Span::EMPTY,
+        _ if ruled(f.parameters()) => Span::EMPTY,
+        _ => surface_span(a, f.parameters()),
+    };
+    span.union(surface)
+}
+
 /// A closed interval along the axis; empty when `lo > hi`.
 #[derive(Clone, Copy, Debug)]
-struct Span {
-    lo: f64,
-    hi: f64,
+pub(crate) struct Span {
+    pub(crate) lo: f64,
+    pub(crate) hi: f64,
 }
 
 impl Span {
-    const EMPTY: Span = Span { lo: f64::INFINITY, hi: f64::NEG_INFINITY };
+    pub(crate) const EMPTY: Span = Span { lo: f64::INFINITY, hi: f64::NEG_INFINITY };
     const ALL: Span = Span { lo: f64::NEG_INFINITY, hi: f64::INFINITY };
 
     fn add(self, x: f64) -> Span {
