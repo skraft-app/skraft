@@ -66,7 +66,6 @@ pub(super) fn pick_at(
     reach: f64,
     first: Option<&(Id, skraft_model::Anchor)>,
 ) -> Option<(Id, skraft_model::Anchor, Vec<DVec2>)> {
-    use skraft_model::kernel::topo::EdgeShape;
     let only = first.map(|f| f.0);
     let ids: Vec<(Id, &View)> = list
         .iter()
@@ -76,18 +75,12 @@ pub(super) fn pick_at(
             _ => None,
         })
         .collect();
-    // The nearest on the sheet; of those seen at one place (an iso view's corner in front of
-    // the one behind it, a face view's front and back edges), the nearest the eye.
-    let mut best: Option<(f64, f64, Id, skraft_model::Anchor, Vec<DVec2>)> = None;
-    let better = |best: &Option<(f64, f64, Id, skraft_model::Anchor, Vec<DVec2>)>, dist: f64, depth: f64| {
-        best.as_ref().is_none_or(|b| dist < b.0 - SAME_MM || (dist <= b.0 + SAME_MM && depth < b.1))
-    };
+    let mut best = Best::default();
     for (id, v) in ids {
         let Some(r) = d.resolve_as(id, projection) else { continue };
         let data = views.get(e, id, &r);
         let snaps = data.snaps(e, &r);
         let Some(centre) = data.centre() else { continue };
-        let sight = dims::Sight::of(&r, centre);
         // What it shows: all of its vertices and edges, its hidden ones drawn too; else those
         // its visible lines draw, nothing until they are computed.
         let seen = if v.style == ViewStyle::Lines {
@@ -102,110 +95,164 @@ pub(super) fn pick_at(
         };
         // The first pick's straight edge, in the subject's axes: what a second edge runs along.
         let along = first.filter(|_| tool == SheetTool::Linear).and_then(|(_, a)| e.document().find(r.subject, a)?.line(r.frame.forward));
-        // Parallel to it, not on its line, as the view shows them (the model, oblique).
-        let flat = |v: DVec3| if sight.oblique() { v } else { v - r.frame.forward * v.dot(r.frame.forward) };
-        let beside = |(p0, p1): (DVec3, DVec3)| {
-            along.is_none_or(|(a, b)| {
-                let (u, v) = (flat(b - a).normalize_or_zero(), flat(p1 - p0).normalize_or_zero());
-                u != DVec3::ZERO && u.cross(v).length() < 1e-6 && flat(p0 - a).cross(u).length() > 1e-6
-            })
-        };
+        let pick = ViewPick { e, id, r: &r, data: &data, snaps, sight: dims::Sight::of(&r, centre), seen, along, tool, p, reach };
+        // A vertex first (linear), else an edge, else a turned face's silhouette; a linear
+        // dimension's silhouette also beats another silhouette's face of this view.
         if tool == SheetTool::Linear {
-            for (k, v, q, at) in &snaps.vertices {
-                let dist = at.distance(p);
-                let depth = sight.depth(data.placed[*k].transform.transform_point3(*q));
-                if dist <= reach && better(&best, dist, depth) && seen.as_ref().is_none_or(|s| s.shows_vertex(snaps, *k, *q, *at)) {
-                    let Some(anchor) = e.document().anchor(&data.placed[*k], Entity::Vertex, *v, *q) else { continue };
-                    best = Some((dist, depth, id, anchor, vec![*at]));
-                }
-            }
+            pick.vertices(&mut best);
         }
-        if tool != SheetTool::Linear || best.is_none() {
-            for (k, i, shape, local, line) in &snaps.edges {
-                let place = data.placed[*k].transform;
-                let (dist, seg, t) = near_polyline(line, p);
-                let at = local[seg].lerp(local[(seg + 1).min(local.len() - 1)], t);
-                let depth = sight.depth(place.transform_point3(at));
-                if dist > reach || !better(&best, dist, depth) {
-                    continue;
-                }
-                // Seen there: its own visible line (an arc's point taken on it, not on its
-                // samples' chord).
-                if let Some(s) = &seen {
-                    let on = match shape {
-                        EdgeShape::Circle { centre, normal, radius, .. } => {
-                            let v = at - *centre;
-                            *centre + (v - *normal * v.dot(*normal)).normalize_or_zero() * *radius
-                        }
-                        _ => at,
-                    };
-                    if !s.shows_edge(*k, *i, sight.on_sheet(place.transform_point3(on))) {
-                        continue;
-                    }
-                }
-                // The part's shape, read only for the edges near (its cylinders, its chamfers).
-                let part = || e.document().part(data.placed[*k].part).ok().map(|p| p.shape());
-                let fits = match shape {
-                    // Its normal in the subject's axes: not seen edge on.
-                    EdgeShape::Circle { centre, normal, radius, a, b } => {
-                        let placed = EdgeShape::Circle {
-                            centre: place.transform_point3(*centre),
-                            normal: place.transform_vector3(*normal),
-                            radius: *radius,
-                            a: place.transform_point3(*a),
-                            b: place.transform_point3(*b),
-                        };
-                        matches!(tool, SheetTool::Radius | SheetTool::Diameter) && !dims::edge_on(&r.frame, &placed)
-                    }
-                    EdgeShape::Line { a, b } => match tool {
-                        SheetTool::Angle => true,
-                        SheetTool::Linear => beside((place.transform_point3(*a), place.transform_point3(*b))),
-                        // Not end on.
-                        SheetTool::Radius | SheetTool::Diameter => {
-                            line.first().zip(line.last()).is_some_and(|(s, t)| s.distance(*t) > SAME_MM)
-                                && part().is_some_and(|s| s.edge_cylinder(*i).is_some())
-                        }
-                        SheetTool::Chamfer => part().is_some_and(|s| s.edge_chamfer(*i).is_some()),
-                        _ => false,
-                    },
-                    EdgeShape::Other { .. } => false,
-                };
-                if fits {
-                    let Some(anchor) = e.document().anchor(&data.placed[*k], Entity::Edge, *i, at) else { continue };
-                    best = Some((dist, depth, id, anchor, line.clone()));
-                }
-            }
+        if tool != SheetTool::Linear || best.0.is_none() {
+            pick.edges(&mut best);
         }
-        // A turned face's silhouette: a straight line (linear), a cylinder's (diameter).
-        let takes = match tool {
-            SheetTool::Linear => best.is_none() || best.as_ref().is_some_and(|b| b.2 == id && b.3.entity == Entity::Face),
+        let silhouettes = match tool {
+            SheetTool::Linear => best.0.as_ref().is_none_or(|b| b.2 == id && b.3.entity == Entity::Face),
             SheetTool::Diameter => true,
             _ => false,
         };
-        if takes {
-            for (k, f, (a, b), ends, slope) in &snaps.silhouettes {
-                if tool == SheetTool::Diameter && slope.abs() > 1e-12 {
-                    continue;
-                }
-                let place = data.placed[*k].transform;
-                let (t, dist) = skraft_tools::segment::nearest(p, ends[0], ends[1]);
-                let at = a.lerp(*b, t);
-                let depth = sight.depth(place.transform_point3(at));
-                if dist > reach || !better(&best, dist, depth) {
-                    continue;
-                }
-                if tool == SheetTool::Linear && !beside((place.transform_point3(*a), place.transform_point3(*b))) {
-                    continue;
-                }
-                if seen.as_ref().is_some_and(|s| !s.shows_silhouette(ends[0].lerp(ends[1], t))) {
-                    continue;
-                }
-                let Some(anchor) = e.document().anchor(&data.placed[*k], Entity::Face, *f, at) else { continue };
-                best = Some((dist, depth, id, anchor, ends.to_vec()));
+        if silhouettes {
+            pick.silhouettes(&mut best);
+        }
+    }
+    best.0.map(|(_, _, id, a, m)| (id, a, m))
+}
+
+/// The best pick so far: its distance on the sheet, its depth, its view, its anchor, its mark.
+#[derive(Default)]
+struct Best(Option<(f64, f64, Id, skraft_model::Anchor, Vec<DVec2>)>);
+
+impl Best {
+    /// Would a pick `dist` away on the sheet, `depth` deep, be better? The nearest on the
+    /// sheet; of those seen at one place (an iso view's corner in front of the one behind it, a
+    /// face view's front and back edges), the nearest the eye.
+    fn better(&self, dist: f64, depth: f64) -> bool {
+        self.0.as_ref().is_none_or(|b| dist < b.0 - SAME_MM || (dist <= b.0 + SAME_MM && depth < b.1))
+    }
+}
+
+/// One view's share of a dimension's pick at `p`: what it offers (`snaps`), how it is seen
+/// (`sight`; `seen`, its visible lines when it hides some) and, after a straight edge, what a
+/// second one runs along (`along`, in the subject's axes).
+struct ViewPick<'a> {
+    e: &'a Editor,
+    id: Id,
+    r: &'a Resolved<'a>,
+    data: &'a ViewData,
+    snaps: &'a Snaps,
+    sight: dims::Sight,
+    seen: Option<Arc<Visible>>,
+    along: Option<(DVec3, DVec3)>,
+    tool: SheetTool,
+    p: DVec2,
+    reach: f64,
+}
+
+impl ViewPick<'_> {
+    /// The line `(p0, p1)` (subject's axes) parallel to `along` and not on its line, as the view
+    /// shows them (the model, oblique); any without `along`.
+    fn beside(&self, (p0, p1): (DVec3, DVec3)) -> bool {
+        let forward = self.r.frame.forward;
+        let flat = |v: DVec3| if self.sight.oblique() { v } else { v - forward * v.dot(forward) };
+        self.along.is_none_or(|(a, b)| {
+            let (u, v) = (flat(b - a).normalize_or_zero(), flat(p1 - p0).normalize_or_zero());
+            u != DVec3::ZERO && u.cross(v).length() < 1e-6 && flat(p0 - a).cross(u).length() > 1e-6
+        })
+    }
+
+    /// Its vertices.
+    fn vertices(&self, best: &mut Best) {
+        for (k, v, q, at) in &self.snaps.vertices {
+            let dist = at.distance(self.p);
+            let depth = self.sight.depth(self.data.placed[*k].transform.transform_point3(*q));
+            if dist <= self.reach && best.better(dist, depth) && self.seen.as_ref().is_none_or(|s| s.shows_vertex(self.snaps, *k, *q, *at))
+            {
+                let Some(anchor) = self.e.document().anchor(&self.data.placed[*k], Entity::Vertex, *v, *q) else { continue };
+                best.0 = Some((dist, depth, self.id, anchor, vec![*at]));
             }
         }
     }
-    best.map(|(_, _, id, a, m)| (id, a, m))
+
+    /// Its edges the tool takes.
+    fn edges(&self, best: &mut Best) {
+        use skraft_model::kernel::topo::EdgeShape;
+        for (k, i, shape, local, line) in &self.snaps.edges {
+            let place = self.data.placed[*k].transform;
+            let (dist, seg, t) = near_polyline(line, self.p);
+            let at = local[seg].lerp(local[(seg + 1).min(local.len() - 1)], t);
+            let depth = self.sight.depth(place.transform_point3(at));
+            if dist > self.reach || !best.better(dist, depth) {
+                continue;
+            }
+            // Seen there: its own visible line (an arc's point taken on it, not on its
+            // samples' chord).
+            if let Some(s) = &self.seen {
+                let on = match shape {
+                    EdgeShape::Circle { centre, normal, radius, .. } => {
+                        let v = at - *centre;
+                        *centre + (v - *normal * v.dot(*normal)).normalize_or_zero() * *radius
+                    }
+                    _ => at,
+                };
+                if !s.shows_edge(*k, *i, self.sight.on_sheet(place.transform_point3(on))) {
+                    continue;
+                }
+            }
+            // The part's shape, read only for the edges near (its cylinders, its chamfers).
+            let part = || self.e.document().part(self.data.placed[*k].part).ok().map(|p| p.shape());
+            let fits = match shape {
+                // Its normal in the subject's axes: not seen edge on.
+                EdgeShape::Circle { centre, normal, radius, a, b } => {
+                    let placed = EdgeShape::Circle {
+                        centre: place.transform_point3(*centre),
+                        normal: place.transform_vector3(*normal),
+                        radius: *radius,
+                        a: place.transform_point3(*a),
+                        b: place.transform_point3(*b),
+                    };
+                    matches!(self.tool, SheetTool::Radius | SheetTool::Diameter) && !dims::edge_on(&self.r.frame, &placed)
+                }
+                EdgeShape::Line { a, b } => match self.tool {
+                    SheetTool::Angle => true,
+                    SheetTool::Linear => self.beside((place.transform_point3(*a), place.transform_point3(*b))),
+                    // Not end on.
+                    SheetTool::Radius | SheetTool::Diameter => {
+                        line.first().zip(line.last()).is_some_and(|(s, t)| s.distance(*t) > SAME_MM)
+                            && part().is_some_and(|s| s.edge_cylinder(*i).is_some())
+                    }
+                    SheetTool::Chamfer => part().is_some_and(|s| s.edge_chamfer(*i).is_some()),
+                    _ => false,
+                },
+                EdgeShape::Other { .. } => false,
+            };
+            if fits {
+                let Some(anchor) = self.e.document().anchor(&self.data.placed[*k], Entity::Edge, *i, at) else { continue };
+                best.0 = Some((dist, depth, self.id, anchor, line.clone()));
+            }
+        }
+    }
+
+    /// Its turned faces' silhouettes: straight lines (linear), a cylinder's (diameter).
+    fn silhouettes(&self, best: &mut Best) {
+        for (k, f, (a, b), ends, slope) in &self.snaps.silhouettes {
+            if self.tool == SheetTool::Diameter && slope.abs() > 1e-12 {
+                continue;
+            }
+            let place = self.data.placed[*k].transform;
+            let (t, dist) = skraft_tools::segment::nearest(self.p, ends[0], ends[1]);
+            let at = a.lerp(*b, t);
+            let depth = self.sight.depth(place.transform_point3(at));
+            if dist > self.reach || !best.better(dist, depth) {
+                continue;
+            }
+            if self.tool == SheetTool::Linear && !self.beside((place.transform_point3(*a), place.transform_point3(*b))) {
+                continue;
+            }
+            if self.seen.as_ref().is_some_and(|s| !s.shows_silhouette(ends[0].lerp(ends[1], t))) {
+                continue;
+            }
+            let Some(anchor) = self.e.document().anchor(&self.data.placed[*k], Entity::Face, *f, at) else { continue };
+            best.0 = Some((dist, depth, self.id, anchor, ends.to_vec()));
+        }
+    }
 }
 
 /// How near on the sheet two snaps are seen at one place (millimetres of paper).
