@@ -1211,7 +1211,11 @@ impl Viewport {
             overlay: &overlay,
             hidden_lines: &hidden_lines,
             fills: &fills,
-            grid: grid.then(|| grid_for(cam.focus)),
+            grid: grid.then(|| {
+                let points = DVec2::new(size[0] as f64, size[1] as f64) / pixels_per_point as f64;
+                let p = skraft_tools::grid::placement(cam, points, &editor.axes_transform());
+                render::Grid { centre: p.centre, radius: p.radius, spacing: p.spacing, fade: skraft_tools::grid::FADE as f32 }
+            }),
             axes,
             axes_frame: DMat4::from(editor.axes_transform()),
             pixels_per_point,
@@ -1428,12 +1432,6 @@ pub(crate) fn bytes(n: u64) -> String {
         n if n >= 1 << 10 => t!("render_stats.kibibytes", n = format!("{:.1}", n as f64 / (1u64 << 10) as f64)),
         n => t!("render_stats.bytes", n = n),
     }
-}
-
-/// A grid whose spacing follows the zoom (powers of ten, 100 lines).
-fn grid_for(focus: f64) -> render::Grid {
-    let spacing = 10f64.powf((focus / 20.0).max(1.0).log10().floor());
-    render::Grid { spacing, count: 100 }
 }
 
 impl Viewport {

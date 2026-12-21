@@ -8,6 +8,7 @@ pub mod camera;
 pub mod display_lod;
 pub mod draw;
 mod editor;
+pub mod grid;
 pub mod guides;
 pub mod hidden_lines;
 pub mod infer;

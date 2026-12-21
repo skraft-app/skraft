@@ -315,11 +315,12 @@ The GPU only has `f32`; neither WebGPU, WebGL2 nor Metal offer `f64`.
 ## Wide lines
 
 Hardware lines are one pixel wide (half a point on a high-density screen), and WebGPU has no
-line width (Metal has none at all). Edges, axes, grid and tool previews are therefore quads (two
+line width (Metal has none at all). Edges, axes and tool previews are therefore quads (two
 triangles per segment) widened on screen by the vertex shader, after clipping the segment in
 front of the eye. Widths are in points (`EDGE_WIDTH` 1.5; `LINE_WIDTH` 1.5; `BOLD_WIDTH` 3;
-`GRID_WIDTH` 1) and multiplied by the screen's pixel density (`Frame::pixels_per_point`): the
-same apparent thickness everywhere.
+`GRID_WIDTH` 1, the grid's lines, computed by its fragment shader: [Grid](look.md#grid)) and
+multiplied by the screen's pixel density (`Frame::pixels_per_point`): the same apparent
+thickness everywhere.
 
 ### Dashes
 

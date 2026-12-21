@@ -33,7 +33,7 @@ use std::hash::{Hash, Hasher};
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
-use glam::{DMat3, DMat4, DVec3, Mat4, Vec3};
+use glam::{DMat3, DMat4, DVec2, DVec3, Mat4, Vec3};
 use skraft_kernel::Mesh;
 use wgpu::util::DeviceExt;
 
@@ -442,13 +442,23 @@ pub fn missing(limits: &wgpu::Limits, downlevel: wgpu::DownlevelFlags) -> Option
     (!lacks.is_empty()).then(|| lacks.join(", "))
 }
 
-/// A square grid on the XY plane centred on the origin.
-#[derive(Clone, Copy, Debug)]
+/// The grid on the XY plane of the context's frame ([`Frame::axes_frame`]): a disc fading out
+/// to its rim, its levels — each ten times the one before — fading in as their cells grow on
+/// screen (docs/render/look.md#grid). Which levels and where is the caller's (`skraft_tools::grid`).
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grid {
+    /// The disc's centre, in the frame's XY plane.
+    pub centre: DVec2,
+    pub radius: f64,
+    /// The finest level's spacing; [`GRID_LEVELS`] levels are drawn from it.
     pub spacing: f64,
-    /// Lines on each side of the axes.
-    pub count: u32,
+    /// The size of a level's cells on screen (points) where its lines have faded out.
+    pub fade: f32,
 }
+
+/// How many levels of the grid are drawn, each ten times the one before (the shader's
+/// `GRID_LEVELS`).
+pub const GRID_LEVELS: i32 = 5;
 
 /// The section plane, in world coordinates: what is on the side `normal` points to is cut
 /// away (docs/render/look.md).
@@ -795,6 +805,18 @@ struct Globals {
     hatch_v: [f32; 4],
     /// The hatches' spacing and half width (pixels), their opacity.
     hatch: [f32; 4],
+    /// The grid's disc: its centre in camera coordinates, its radius (0: no grid).
+    grid_centre: [f32; 4],
+    /// The grid plane's X and Y in camera coordinates, and the centre's coordinate along each,
+    /// modulo the coarsest level's spacing.
+    grid_u: [f32; 4],
+    grid_v: [f32; 4],
+    /// The finest level's spacing, half the lines' width (pixels), the cells' size (pixels)
+    /// where a level has faded out, 1 when its lines along the axes are left out.
+    grid: [f32; 4],
+    /// The frame's origin from the centre, in the plane; then the grid's colour.
+    grid_origin: [f32; 4],
+    grid_color: [f32; 4],
 }
 
 /// How many directions the section caps' hatches take (the shader's `hatch_direction`).
@@ -821,6 +843,29 @@ fn hatch_frame(section: &Section, eye: DVec3) -> (DVec3, DVec3, DVec3) {
     let snap = |x: f64| (x / HATCH_ANCHOR_STEP).floor() * HATCH_ANCHOR_STEP;
     let anchor = section.origin + u * snap(to_eye.dot(u)) + v * snap(to_eye.dot(v));
     (u, v, anchor)
+}
+
+/// The grid's globals (`Globals::grid_centre` to `grid_color`): all 0 without a grid.
+fn grid_globals(frame: &Frame<'_>) -> [[f32; 4]; 6] {
+    let Some(g) = frame.grid.filter(|g| g.radius > 0.0 && g.spacing > 0.0) else { return [[0.0; 4]; 6] };
+    let to_camera = frame.view * frame.axes_frame;
+    let centre = to_camera.transform_point3(g.centre.extend(0.0));
+    let axis = |d: DVec3| to_camera.transform_vector3(d).normalize_or_zero();
+    let (u, v) = (axis(DVec3::X), axis(DVec3::Y));
+    // The coarsest level's spacing: every level's lines fall on its multiples, so the
+    // centre's coordinates taken modulo it place them all (small numbers, exact in f32).
+    let period = g.spacing * 10f64.powi(GRID_LEVELS);
+    let phase = g.centre.map(|x| x.rem_euclid(period));
+    let ppp = frame.pixels_per_point;
+    let [r, gr, b] = frame.style.grid;
+    [
+        [centre.x as f32, centre.y as f32, centre.z as f32, g.radius as f32],
+        [u.x as f32, u.y as f32, u.z as f32, phase.x as f32],
+        [v.x as f32, v.y as f32, v.z as f32, phase.y as f32],
+        [g.spacing as f32, GRID_WIDTH * ppp / 2.0, g.fade * ppp, if frame.axes { 1.0 } else { 0.0 }],
+        [-g.centre.x as f32, -g.centre.y as f32, 0.0, 0.0],
+        [r, gr, b, 1.0],
+    ]
 }
 
 struct PartRange {
@@ -1328,6 +1373,8 @@ pub struct Renderer {
     /// The same for [`Batch::dashed_edges`], seen through as a ghost's.
     edges_dashed: wgpu::RenderPipeline,
     silhouettes_dashed: wgpu::RenderPipeline,
+    /// The grid: one quad on its plane, depth tested, blended, no depth written.
+    grid: wgpu::RenderPipeline,
     lines: wgpu::RenderPipeline,
     boxes: wgpu::RenderPipeline,
     /// The boxes' edges drawn over the scene ([`BoxOutline::shell_on_top`], `over`).
@@ -1535,6 +1582,8 @@ impl Renderer {
                 pipeline(PipelineDesc::new(label, vs, fs, buffers, depth).blend(blend).unclipped_depth(unclipped))
             };
         let lines = line_pipeline("lines", "vs_line", "fs_line", &[Some(line_layout.clone())], depth(true, nearer), None);
+        // No vertex buffer: its quad comes from the globals.
+        let grid = line_pipeline("grid", "vs_grid", "fs_grid", &[], depth(false, nearer), alpha);
         let boxes = line_pipeline("boxes", "vs_box", "fs_line", &[Some(box_layout.clone())], depth(true, nearer), None);
         // Over the scene: no depth test, none written.
         let boxes_front = line_pipeline(
@@ -1589,6 +1638,7 @@ impl Renderer {
             silhouettes_faint,
             edges_dashed,
             silhouettes_dashed,
+            grid,
             lines,
             boxes,
             boxes_front,
@@ -1868,6 +1918,11 @@ impl Renderer {
             }
             self.draw_edges(&mut pass, frame, &up);
         }
+        // Over the opaque faces and under what is seen through.
+        if frame.grid.is_some_and(|g| g.radius > 0.0 && g.spacing > 0.0) {
+            pass.set_pipeline(&self.grid);
+            pass.draw(0..6, 0..1);
+        }
         self.draw_ghost_faces(&mut pass, frame, &up);
         self.draw_over_faces(&mut pass, frame, &up);
         self.draw_faint_edges(&mut pass, frame, &up);
@@ -1913,6 +1968,7 @@ impl Renderer {
         };
         let ppp = frame.pixels_per_point;
         let edge_half = EDGE_WIDTH * ppp / 2.0;
+        let grid = grid_globals(frame);
         queue.write_buffer(
             &self.globals,
             0,
@@ -1930,6 +1986,12 @@ impl Renderer {
                 hatch_u,
                 hatch_v,
                 hatch: [HATCH_SPACING * ppp, HATCH_WIDTH * ppp / 2.0, style.hatch_opacity, 0.0],
+                grid_centre: grid[0],
+                grid_u: grid[1],
+                grid_v: grid[2],
+                grid: grid[3],
+                grid_origin: grid[4],
+                grid_color: grid[5],
             }),
         );
         section_on > 0.0
@@ -2065,12 +2127,14 @@ impl Renderer {
         (Instances { batches, runs, count: raw.len() as u32, culled }, std::mem::size_of_val(raw.as_slice()) as u64)
     }
 
-    /// Writes the lines: the grid, depth-tested lines, the axes, the faint lines, the hidden
+    /// Writes the lines: the depth-tested lines, the axes, the faint lines, the hidden
     /// lines, then the overlay; and the bytes written.
     fn write_lines(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame<'_>) -> (LineRanges, u64) {
         let ppp = frame.pixels_per_point;
         let mut lv = Vec::new();
-        push_scene_lines(&mut lv, frame);
+        for l in frame.lines {
+            push_line(&mut lv, &frame.view, l, ppp, frame.model_per_point);
+        }
         let tested = lv.len() as u32;
         for l in frame.axis_lines {
             push_axis(&mut lv, frame, l);
@@ -2816,9 +2880,13 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
         (triangles, over, cull_back).hash(&mut h.0);
     }
     match grid {
-        Some(Grid { spacing, count }) => {
-            (1u8, count).hash(&mut h.0);
+        Some(Grid { centre, radius, spacing, fade }) => {
+            1u8.hash(&mut h.0);
+            h.f(centre.x);
+            h.f(centre.y);
+            h.f(*radius);
             h.f(*spacing);
+            h.fs(&[*fade]);
         }
         None => 0u8.hash(&mut h.0),
     }
@@ -2981,42 +3049,6 @@ fn push_axis(out: &mut Vec<LineVertex>, frame: &Frame<'_>, l: &Line) {
     for t in cuts.windows(2) {
         let piece = Line { a: l.a.lerp(l.b, t[0]), b: l.a.lerp(l.b, t[1]), ..*l };
         push_line(out, &frame.view, &piece, frame.pixels_per_point, frame.model_per_point);
-    }
-}
-
-fn push_scene_lines(out: &mut Vec<LineVertex>, frame: &Frame<'_>) {
-    // The grid in the context's frame (composed in f64, so far frames stay exact).
-    let v = &(frame.view * frame.axes_frame);
-    let ppp = frame.pixels_per_point;
-    if let Some(g) = frame.grid {
-        let n = g.count as i32;
-        let ext = g.spacing * g.count as f64;
-        for i in -n..=n {
-            if i == 0 && frame.axes {
-                continue;
-            }
-            let t = i as f64 * g.spacing;
-            let alpha = if i % 10 == 0 { 0.30 } else { 0.12 };
-            let [r, g, b] = frame.style.grid;
-            let c = [r, g, b, alpha];
-            push_line(
-                out,
-                v,
-                &Line { a: DVec3::new(-ext, t, 0.0), b: DVec3::new(ext, t, 0.0), color: c, dash: None, width: GRID_WIDTH },
-                ppp,
-                frame.model_per_point,
-            );
-            push_line(
-                out,
-                v,
-                &Line { a: DVec3::new(t, -ext, 0.0), b: DVec3::new(t, ext, 0.0), color: c, dash: None, width: GRID_WIDTH },
-                ppp,
-                frame.model_per_point,
-            );
-        }
-    }
-    for l in frame.lines {
-        push_line(out, &frame.view, l, ppp, frame.model_per_point);
     }
 }
 
