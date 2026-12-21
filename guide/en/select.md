@@ -78,8 +78,10 @@ It holds for every tool that takes parts.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 924b2e13a077 -->
+<!-- src: c7b8f0425508 -->
 - A guide near the pointer is taken before the part under it.
+- In an open part, the click and the rectangle take its bodies, blanks and machinings alike, in
+  the same way ([Grouping and ungrouping](bodies.md)).
 - “Select All” (⌘A) takes everything at the level open ([Editing](editing.md)).
 - Changing the “Selection” option empties the selection.
 

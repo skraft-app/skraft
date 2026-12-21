@@ -21,6 +21,14 @@ The “Dimension” group has five tools. Each ends with Space, Esc goes back a 
 <!-- src: 4e2894af2ee0 -->
   ![A dimension between two corners of the front view](../images/en/annotate-01-linear.png)
 
+<!-- src: 0222415ecc9f -->
+  It also takes a centre, marked by a pink disc: that of a circle or an arc, and that of a
+  regular polygon (a triangle, a pentagon, a hexagon… not a square). Between two centres, it
+  gives a centre distance; from the centre of a regular prism to one of its corners, its radius.
+
+<!-- src: fa4ec6e6d0fa -->
+  ![A centre distance from the hole to the post, and the post's radius](../images/en/annotate-13-centres.png)
+
 <!-- src: e4f34fa1d625 -->
 - “Radius” and “Diameter”: click a circular edge, then where to put the dimension. Seen face on,
   the dimension starts from its centre; seen at a slant, as an ellipse, it is put at the end of a
@@ -42,10 +50,11 @@ The “Dimension” group has five tools. Each ends with Space, Esc goes back a 
 <!-- src: 2cdff3c2f2a3 -->
   ![A round and a chamfer dimensioned, in the front and top views](../images/en/annotate-08-blends.png)
 
-<!-- src: 0b99788c703e -->
+<!-- src: 0c403abde603 -->
 The tools take only what the view shows: in a “Lines” view, the hidden edges, drawn dotted, can
 be dimensioned too; in a “Rendered” or “Hybrid” view, only the visible vertices, edges and
-outlines. An edge partly hidden is taken by its visible part.
+outlines, and the centres of a circle or a polygon one of whose edges shows. An edge partly
+hidden is taken by its visible part.
 
 <!-- src: 6ded5f6ce88b -->
 A dimension gives the true measure, whatever the view's scale, and follows the model when it

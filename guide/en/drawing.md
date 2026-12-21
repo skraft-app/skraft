@@ -81,6 +81,11 @@ presentation, a sheet or a view.
 3. Click to put it down. It is a front view; its direction, scale and name change in the entity
    info.
 
+<!-- src: 7e3b1d68599a -->
+On the sheet, a view shows only its drawing. With the pointer over it and the “Select” tool
+active, its frame appears dashed with its name; selected, its frame is solid, with its name and
+its scale. An empty view keeps a pale dashed frame, so that it can be found.
+
 <!-- src: c2b9923053a4 -->
 ## Projected views
 

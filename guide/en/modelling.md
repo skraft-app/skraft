@@ -112,11 +112,13 @@ solids:
 - a “Machining” takes some away: a notch, a hole, a groove;
 - an “Intersection” keeps only what is inside it.
 
-<!-- src: 60250f05b36a -->
+<!-- src: 69004a4d6be0 -->
 In an open part, the “Solid” choice, in the tool's options, says what the shape drawn will do:
 “Remove” (the default at first), “Add” or “Intersect”. The choice holds for all the drawing
 tools and stays the same from one opening of a part to the next. The shape being drawn takes its
 colour: red for “Remove”, the part's for “Add”, the blue-green of intersections for “Intersect”.
+So does the small shape following the pointer before the first click: you see what the tool will
+do before starting.
 
 <!-- src: a5440a15e4fd -->
 ![“Solid” in the “Cuboid” options: “Remove” is chosen](../images/en/shelf-06-solid.png)
@@ -164,10 +166,11 @@ enters it, to work on its parts; “Ungroup” takes it apart.
 <!-- src: 39e1e4623754 -->
 ## Points and alignments
 
-<!-- src: 540cdce20268 -->
+<!-- src: b2b3df38431f -->
 When a tool waits for a point, the pointer catches what it hovers, and a tooltip says what:
-“Endpoint” on a vertex, “Midpoint” or “Third” on an edge, “Center” of a circle, “On edge”, “On
-face”. A point comes before an edge, an edge before a face.
+“Endpoint” on a vertex, “Midpoint” or “Third” on an edge, “Center” of a circle or a regular
+polygon (not of a square), “On edge”, “On face”. A point comes before an edge, an edge before a
+face.
 
 <!-- src: 908d4b9b2f92 -->
 From a tool's start point, the pointer also follows the red, green and blue axes: a dotted line
