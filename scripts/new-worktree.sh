@@ -21,6 +21,10 @@
 #   - The cache is as fresh as main's last build: Cargo.lock or Cargo.toml changed since (a
 #     branch updating the dependencies merged without building main), the dependencies are
 #     compiled again, SolidCore included. The script warns; build main first to avoid it.
+#   - The cache must be `cargo build --workspace`'s: Cargo unifies a dependency's features
+#     among the packages it builds only, so `cargo run --bin skraft` alone (after a
+#     `cargo clean`) compiles other variants of the deep ones (once_cell, under egui and wgpu)
+#     and the worktree compiles most dependencies again (not SolidCore). The script warns too.
 # Then build and test with `--workspace`: `-p <crate>` unifies the dependencies' features
 # differently, and they (SolidCore included) are compiled again from scratch.
 set -euo pipefail
@@ -66,14 +70,22 @@ while compiling; do
   sleep 5
 done
 
-# 1b. Main's cache built before its dependencies last changed: no help for them (the app, built
-#     by every `cargo build --workspace`, dates that build).
+# 1b. Main's cache not a `cargo build --workspace` one, or built before its dependencies last
+#     changed: no help for them. The guide's program dates that build: `cargo run --bin skraft`
+#     does not make it, and its features (imagequant's) are the ones an app-only build lacks.
 if [ -d "$main/target" ]; then
-  built="$main/target/debug/skraft"
-  if [ ! -e "$built" ] || [ "$main/Cargo.lock" -nt "$built" ] || [ "$main/Cargo.toml" -nt "$built" ]; then
-    echo "warning: main's build cache predates its Cargo.lock / Cargo.toml: the dependencies will be" >&2
-    echo "  compiled again in the new worktree, SolidCore included. To avoid it, give up (Ctrl-C) and" >&2
-    echo "  run \`cargo build --workspace\` in $main first. Going on in 10 s…" >&2
+  built="$main/target/debug/skraft-guide"
+  why=""
+  if [ ! -e "$built" ]; then
+    why="was not made by \`cargo build --workspace\` (no target/debug/skraft-guide): the dependencies'
+  features differ from a workspace build's, and most of them (egui, wgpu…)"
+  elif [ "$main/Cargo.lock" -nt "$built" ] || [ "$main/Cargo.toml" -nt "$built" ]; then
+    why="predates its Cargo.lock / Cargo.toml: the dependencies, SolidCore included,"
+  fi
+  if [ -n "$why" ]; then
+    echo "warning: main's build cache $why will be compiled again in the new worktree." >&2
+    echo "  To avoid it, give up (Ctrl-C) and run \`cargo build --workspace\` in $main first." >&2
+    echo "  Going on in 10 s…" >&2
     sleep 10
   fi
 fi
