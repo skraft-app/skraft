@@ -1919,9 +1919,11 @@ tool:
       diameter: "le diamètre"
       to_flat: "la distance du centre au plat"
       across_flats: "la distance sur plats"
+      side_length: "la longueur d'un côté"
     vcb:
       to_flat: "Au plat"
       across_flats: "Sur plats"
+      side_length: "Côté"
     say:
       empty: "Prisme vide : une dimension est nulle"
       fillet_too_big: "Congé trop grand : moins que la distance du centre au plat"
@@ -1930,6 +1932,8 @@ tool:
       sides_tip: "Le nombre de côtés du polygone, de 3 à 999 · cliquer pour le taper, ou taper nombre suivi de s (6s)"
       radius_tip: "Du centre au point cliqué : un sommet, ou le plat"
       diameter_tip: "Le double, par le centre : d'un sommet à l'autre, ou sur plats"
+      side_length: "Côté"
+      side_length_tip: "La longueur d'un côté ; le point cliqué tourne le polygone"
       point: "Point"
       point_tip: "Ce que le point cliqué sur le bord désigne"
       corner: "Sommet"

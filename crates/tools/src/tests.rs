@@ -275,6 +275,38 @@ fn regular_prism_tool() {
 }
 
 #[test]
+fn regular_prism_by_its_side() {
+    // Issue #60: seven sides of 500, the length typed a side's; the point a corner or a side's
+    // middle only turns it.
+    let mut e = top_editor(Document::new());
+    e.set_tool(ToolKind::RegularPrism);
+    e.input(ToolInput::Vcb("7s".into()));
+    e.set_tool_option("measure", OptionValue::Choice("side_length".into()));
+    let n = 7.0;
+    let half = std::f64::consts::PI / n;
+    let r = 500.0 / (2.0 * half.sin());
+    for (point, at) in [("corner", DVec3::ZERO), ("side", DVec3::new(3000.0, 0.0, 0.0))] {
+        e.set_tool_option("point", OptionValue::Choice(point.into()));
+        click(&mut e, at);
+        hover(&mut e, at + DVec3::X * 100.0);
+        // The box says a side.
+        assert_eq!(e.vcb().map(|v| v.0).as_deref(), Some("Côté"));
+        e.input(ToolInput::Vcb("500;20".into()));
+        let b = blank_profile(&e, drawn(&e));
+        let p: Vec<_> = b.profile.iter().map(|c| c.p).collect();
+        assert_eq!(p.len(), 7);
+        for i in 0..7 {
+            let side = p[i].distance(p[(i + 1) % 7]);
+            assert!((side - 500.0).abs() < 1e-6, "{point}: {side}");
+        }
+        // A corner on the cursor's line, or a side's middle.
+        let (lo, hi) = bounds_of(&e, &EntityPath::root(drawn(&e)));
+        let right = if point == "side" { r * half.cos() } else { r };
+        assert!((hi.x - (at.x + right)).abs() < 1e-6, "{point}: {lo} {hi}");
+    }
+}
+
+#[test]
 fn shape_gauge_shows_offset_and_fillet() {
     let mut e = top_editor(Document::new());
     // Before the first click, the gauge at the cursor starts on it; an offset out grows it past
