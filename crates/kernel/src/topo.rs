@@ -30,6 +30,23 @@ impl EdgeShape {
             EdgeShape::Line { a, b } | EdgeShape::Circle { a, b, .. } | EdgeShape::Other { a, b } => (a, b),
         }
     }
+
+    /// Its points: a circle or an arc in `n` steps from its start to its end about its normal (a
+    /// whole turn when closed), any other shape its ends.
+    pub fn points(&self, n: usize) -> Vec<DVec3> {
+        let &EdgeShape::Circle { centre, normal, radius, a, b } = self else {
+            let (a, b) = self.ends();
+            return vec![a, b];
+        };
+        let x = (a - centre).normalize_or_zero();
+        let y = normal.normalize_or_zero().cross(x);
+        let end = (b - centre).normalize_or_zero();
+        let mut sweep = end.dot(y).atan2(end.dot(x));
+        if sweep <= 1e-9 {
+            sweep += TAU;
+        }
+        (0..=n).map(|j| centre + (x * (sweep * j as f64 / n as f64).cos() + y * (sweep * j as f64 / n as f64).sin()) * radius).collect()
+    }
 }
 
 fn v3(p: [f64; 3]) -> DVec3 {
@@ -317,23 +334,7 @@ impl Solid {
                 })
                 .collect();
         }
-        match self.edge_shape(e) {
-            Some(EdgeShape::Circle { centre, normal, radius, a, b }) => {
-                let x = (a - centre).normalize_or_zero();
-                let y = normal.cross(x);
-                let end = (b - centre).normalize_or_zero();
-                let mut sweep = end.dot(y).atan2(end.dot(x));
-                if sweep <= 1e-9 {
-                    sweep += TAU;
-                }
-                (0..=32).map(|j| centre + (x * (sweep * j as f64 / 32.0).cos() + y * (sweep * j as f64 / 32.0).sin()) * radius).collect()
-            }
-            Some(s) => {
-                let (a, b) = s.ends();
-                vec![a, b]
-            }
-            None => Vec::new(),
-        }
+        self.edge_shape(e).map_or_else(Vec::new, |s| s.points(32))
     }
 
     /// Edge `e`'s shape.
