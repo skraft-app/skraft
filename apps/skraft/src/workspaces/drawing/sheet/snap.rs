@@ -478,6 +478,11 @@ pub(super) fn snap_marker(kind: SnapKind, theme: &Theme) -> Marker {
     }
 }
 
+/// How a dimension's tool marks a point it picks: a centre as a centre, a vertex as an end.
+pub(super) fn point_kind(a: &skraft_model::Anchor) -> SnapKind {
+    if a.entity == skraft_model::Entity::Centre { SnapKind::Center } else { SnapKind::End }
+}
+
 /// An aim's marks: the point snapped on marked as the 3D view's inferences mark theirs, the
 /// alignments dotted — along the sheet's x red, along its y green, as the 3D view's axes, along
 /// neither magenta (light inks: the paper is white whatever the theme).

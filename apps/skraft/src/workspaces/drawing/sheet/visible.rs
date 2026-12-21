@@ -87,6 +87,12 @@ impl Visible {
         self.drawn_near(p, |s| s == Some((part as u32, edge)))
     }
 
+    /// Is an edge of `edges` of placed part `part` seen anywhere: a centre's circle or polygon
+    /// shown?
+    pub(super) fn shows_any(&self, part: usize, edges: &[u32]) -> bool {
+        self.segments.iter().any(|(_, _, s)| s.is_some_and(|(p, e)| p as usize == part && edges.contains(&e)))
+    }
+
     /// Is a silhouette seen at `p` on the sheet (a point of it): a visible one drawn there?
     /// Told by where it lies: a silhouette's line names no face.
     pub(super) fn shows_silhouette(&self, p: DVec2) -> bool {

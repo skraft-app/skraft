@@ -1657,6 +1657,60 @@ mod tests {
     }
 
     #[test]
+    fn a_linear_dimension_takes_circles_and_regular_polygons_centres() {
+        // A heptagonal prism of radius 50 about the origin, a cylinder of radius 10 at x = 150,
+        // seen from the top (issue #60).
+        let mut h = skraft_model::History::new(Document::new());
+        let root = h.document().root();
+        let profile: Vec<skraft_kernel::profile::Corner> = (0..7)
+            .map(|i| {
+                let a = std::f64::consts::TAU * i as f64 / 7.0;
+                skraft_kernel::profile::Corner::new(DVec2::new(a.cos(), a.sin()) * 50.0)
+            })
+            .collect();
+        for primitive in [
+            skraft_model::Primitive::Prism { origin: DVec3::ZERO, profile, height: 20.0 },
+            skraft_model::Primitive::Cylinder { origin: DVec3::new(150.0, 0.0, 0.0), radius: 10.0, height: 20.0 },
+        ] {
+            h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap();
+        }
+        let hold = skraft_kernel::Held::default();
+        let mut e = Editor::new(h.document().clone(), Box::new(hold.clone()));
+        hold.settle(|| e.poll());
+        let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
+        let look = skraft_model::Look::Camera { forward: -DVec3::Z, up: DVec3::Y, perspective: None };
+        let kind = ViewKind::Base { subject: skraft_model::Subject::Model, look, scale: 1.0, at: DVec2::new(200.0, 150.0) };
+        let element = ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Lines, crop: None, transparent: false });
+        let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
+
+        let d = e.document().drawing();
+        let r = d.resolve(id).unwrap();
+        let mut views = ViewsCache::default();
+        let centre = views.get(&e, id, &r).centre().unwrap();
+        let at = |w: DVec3| skraft_model::drawing::dims::Sight::of(&r, centre).on_sheet(w);
+        let list = d.sheets().next().unwrap().elements.clone();
+        let mut lines = lines::LinesCache::default();
+        let mut pick = |p: DVec2| {
+            let (view, anchor, mark) =
+                pick_at(&e, d, &mut views, &mut lines, &mut false, &list, Projection::default(), SheetTool::Linear, p, 1.0, None).unwrap();
+            assert_eq!(mark.len(), 1, "a point");
+            (view, anchor)
+        };
+        let (prism, cylinder, corner) =
+            (pick(at(DVec3::Z * 20.0)), pick(at(DVec3::new(150.0, 0.0, 20.0))), pick(at(DVec3::new(50.0, 0.0, 20.0))));
+        assert_eq!((prism.1.entity, cylinder.1.entity, corner.1.entity), (Entity::Centre, Entity::Centre, Entity::Vertex));
+        // Placed above them: horizontal, the centres' distance, then the polygon's radius.
+        let made = |picks: &[(Id, skraft_model::Anchor)], above: DVec2| {
+            let dim = dimension_of(&e, d, &mut ViewsCache::default(), SheetTool::Linear, picks, above, Projection::default()).unwrap();
+            dim_shape(&e, &dim, Projection::default()).unwrap()
+        };
+        for (picks, value) in [([prism.clone(), cylinder], 150.0), ([prism, corner], 50.0)] {
+            let s = made(&picks, at(DVec3::new(value / 2.0, 80.0, 20.0)));
+            assert!(s.value.is_some_and(|v| (v - value).abs() < 1e-9) && !s.orphan && s.text == format!("{value}"), "{s:?}");
+        }
+    }
+
+    #[test]
     fn a_rounds_radius_and_a_chamfers_size_are_dimensioned_on_a_turned_part() {
         use skraft_model::kernel::topo::EdgeShape;
         // Looking along the board's length (world y, the board turned): its round's arcs face on.

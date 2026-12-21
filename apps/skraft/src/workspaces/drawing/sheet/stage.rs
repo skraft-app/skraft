@@ -905,17 +905,17 @@ fn dimension_tool(
                         };
                         let ghost = egui::Stroke::new(1.0, GHOST_INK);
                         overlay::dashed(painter, &[lv.to_screen(*q), lv.to_screen(to)], ghost, overlay::GHOST);
-                        overlay::marker(painter, lv.to_screen(*q), snap_marker(SnapKind::End, theme), theme);
+                        overlay::marker(painter, lv.to_screen(*q), snap_marker(point_kind(&st.picks[0].1), theme), theme);
                     }
                     line => {
                         painter.add(egui::Shape::line(line.iter().map(|q| lv.to_screen(*q)).collect(), mark));
                     }
                 }
             }
-            if let Some((_, _, marker)) = &hit {
+            if let Some((_, anchor, marker)) = &hit {
                 match marker.as_slice() {
-                    // A vertex: an end, as the other snaps mark it.
-                    [q] => overlay::marker(painter, lv.to_screen(*q), snap_marker(SnapKind::End, theme), theme),
+                    // A vertex an end, a centre a centre, as the other snaps mark them.
+                    [q] => overlay::marker(painter, lv.to_screen(*q), snap_marker(point_kind(anchor), theme), theme),
                     line => {
                         painter.add(egui::Shape::line(line.iter().map(|q| lv.to_screen(*q)).collect(), mark));
                     }
