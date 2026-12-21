@@ -47,7 +47,7 @@ pub(in crate::tools) fn marquee_hits(cx: &Cx<'_>, a: DVec2, b: DVec2, crossing: 
     for (_, placement, part) in cx.scene.parts_where(meets) {
         let Some(id) = cx.selectable(&placement.entity_path()) else { continue };
         let m = &part.mesh;
-        let world = |p: &[f32; 3]| placement.transform.transform_point3(m.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
+        let world = |p: &[f32; 3]| placement.transform.transform_point3(m.point(p));
         let s = state.entry(id).or_insert_with(|| {
             met.push(id);
             (true, false, 0)
@@ -86,7 +86,7 @@ fn marquee_bodies(cx: &Cx<'_>, proj: &Projector, rect: (DVec2, DVec2), crossing:
     let mut state: FastMap<Id, bool> = Default::default();
     for (id, placement, part) in cx.scene.open_bodies() {
         let m = &part.mesh;
-        let world = |p: &[f32; 3]| placement.transform.transform_point3(m.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
+        let world = |p: &[f32; 3]| placement.transform.transform_point3(m.point(p));
         let meets = || part.bounds.is_some_and(|b| box_meets(proj, &crate::scene::transform_bounds(&placement.transform, b), rect));
         let s = state.entry(id).or_insert_with(|| {
             order.push(id);
@@ -137,7 +137,7 @@ pub(in crate::tools) fn marquee_parts(cx: &Cx<'_>, a: DVec2, b: DVec2, crossing:
             continue;
         }
         let m = &part.mesh;
-        let world = |p: &[f32; 3]| placement.transform.transform_point3(m.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
+        let world = |p: &[f32; 3]| placement.transform.transform_point3(m.point(p));
         if mesh_taken(&proj, m, &world, rect, crossing) {
             out.push(placement.entity_path());
         }
@@ -231,7 +231,7 @@ mod tests {
         for (placement, part) in cx.scene.parts() {
             let Some(id) = cx.selectable(&placement.entity_path()) else { continue };
             let m = &part.mesh;
-            let world = |p: &[f32; 3]| placement.transform.transform_point3(m.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
+            let world = |p: &[f32; 3]| placement.transform.transform_point3(m.point(p));
             let s = state.entry(id).or_insert_with(|| {
                 order.push(id);
                 (true, false)

@@ -1624,7 +1624,7 @@ fn revision(at: usize, state: State, faces: &BTreeMap<u32, Seen>, tier: u8) -> u
 }
 
 fn mesh_bounds(m: &Mesh) -> Option<(DVec3, DVec3)> {
-    let mut it = m.positions.iter().map(|p| m.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
+    let mut it = m.positions.iter().map(|p| m.point(p));
     let first = it.next()?;
     Some(it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p))))
 }
@@ -1646,7 +1646,7 @@ pub(crate) fn placed_bounds(t: &DAffine3, m: &PartMesh) -> Option<(DVec3, DVec3)
         return Some(transform_bounds(t, b));
     }
     let mesh = &m.mesh;
-    let mut it = mesh.positions.iter().map(|p| t.transform_point3(mesh.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64)));
+    let mut it = mesh.positions.iter().map(|p| t.transform_point3(mesh.point(p)));
     let first = it.next()?;
     Some(it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p))))
 }

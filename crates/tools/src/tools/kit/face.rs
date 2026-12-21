@@ -161,8 +161,7 @@ pub(in crate::tools) fn segment_at(scene: &DisplayScene, inf: &Inference) -> Opt
 
 /// Mesh vertex `i` of `m`, placed by `t`.
 pub(in crate::tools) fn mesh_point(m: &skraft_model::kernel::Mesh, t: &DAffine3, i: u32) -> DVec3 {
-    let [x, y, z] = m.positions[i as usize];
-    t.transform_point3(m.origin + DVec3::new(x as f64, y as f64, z as f64))
+    t.transform_point3(m.point(&m.positions[i as usize]))
 }
 
 /// The triangles of B-rep face `face` of `m`, placed by `t`.

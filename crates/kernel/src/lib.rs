@@ -402,6 +402,11 @@ impl Mesh {
         let edge_ids = vec![u32::MAX; edges.len()];
         Mesh { origin, positions, normals: vec![[0.0, 0.0, 1.0]; 8], indices: Vec::new(), tri_face: Vec::new(), edges, edge_ids }
     }
+
+    /// A point of the mesh — a vertex of `positions` or of `edges` —, in the solid's axes.
+    pub fn point(&self, p: &[f32; 3]) -> DVec3 {
+        self.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64)
+    }
 }
 
 #[cfg(test)]

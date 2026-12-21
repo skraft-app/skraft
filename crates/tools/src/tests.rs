@@ -5193,7 +5193,7 @@ fn mesh_bounds_of(e: &Editor, path: &EntityPath) -> (DVec3, DVec3) {
     for part in &e.scene().definition_mesh(def).unwrap().parts {
         let m = &part.mesh;
         for p in &m.positions {
-            let w = t.transform_point3(m.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
+            let w = t.transform_point3(m.point(p));
             lo = lo.min(w);
             hi = hi.max(w);
         }
@@ -12310,11 +12310,7 @@ fn the_panels_of_a_panel_stretched_stay_hidden_behind_their_source_while_compute
     for (def, ps) in e.view().batches.iter().filter(|(def, _)| made.contains(def)) {
         let dm = e.scene().definition_mesh(*def).unwrap();
         for p in ps {
-            for q in dm
-                .parts
-                .iter()
-                .flat_map(|m| m.mesh.positions.iter().map(|q| m.mesh.origin + DVec3::new(q[0] as f64, q[1] as f64, q[2] as f64)))
-            {
+            for q in dm.parts.iter().flat_map(|m| m.mesh.positions.iter().map(|q| m.mesh.point(q))) {
                 hi = hi.max(p.transform.transform_point3(q).x);
             }
         }
