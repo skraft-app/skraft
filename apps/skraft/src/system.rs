@@ -15,6 +15,7 @@ pub mod crash;
 pub(crate) mod dates;
 pub(crate) mod driving;
 pub(crate) mod file;
+pub(crate) mod http;
 pub(crate) mod identity;
 pub(crate) mod images;
 pub(crate) mod language;
