@@ -1017,7 +1017,8 @@ The tool's card never runs past the room the view leaves it (between the dock's 
 the context card): its **groups** — a field, a choice, the toggles together — are laid out in
 the tool's order, and those past the room go, from the last on, into a **« » » menu** at the
 card's end (`viewport::options::tool_options`, the room given by `App::option_cards`). Each
-group's width is the one drawn at the frame before (kept under the tool's options' keys); the
+group's width is the one drawn at the frame before (kept under the tool's options' keys), and
+so is the « » »'s with its separator; the
 row's widths changing, the pass is discarded, so the card never shows between two layouts. At
 least one group stays in the row; a phone's row too narrow even for it scrolls sideways
 ([Touch](touch.md)).

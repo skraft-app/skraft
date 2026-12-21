@@ -237,7 +237,10 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, room: f32, actions: &mut
     let widths_id = egui::Id::unique(("option_bar_groups", &keys));
     let mut widths: Vec<f32> = ui.data(|d| d.get_temp(widths_id)).unwrap_or_default();
     widths.resize(groups.len(), 0.0);
-    let more = OPTION_HEIGHT + separated_width(ui);
+    // The « » » and its separator, as last drawn; before, a guess (a separator 6 pt wide).
+    let more_id = egui::Id::unique("option_bar_more");
+    let guess = OPTION_HEIGHT + 6.0 + 2.0 * ui.spacing().item_spacing.x;
+    let more = ui.data(|d| d.get_temp(more_id)).unwrap_or(guess);
     let shown = shown_groups(&widths, room, more);
     ui.horizontal(|ui| {
         ui.set_min_height(OPTION_HEIGHT);
@@ -250,6 +253,7 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, room: f32, actions: &mut
             widths[i] = ui.cursor().min.x - left;
         }
         if shown < groups.len() {
+            let left = ui.cursor().min.x;
             ui.separator();
             // As small as the ribbon's « » » (at the options' size, its strokes read heavier than
             // theirs), grey as the groups' names: what holds options, not one of them.
@@ -265,6 +269,8 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, room: f32, actions: &mut
             });
             crate::kit::handles::publish(|| "option:more".into(), response.rect);
             response.tip(t!("option_bar.more_tip"));
+            let width = ui.cursor().min.x - left;
+            ui.data_mut(|d| d.insert_temp(more_id, width));
         }
     });
     ui.data_mut(|d| d.insert_temp(widths_id, widths));
@@ -274,11 +280,6 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, room: f32, actions: &mut
 /// name before it.
 fn separated(a: &Group, b: &Group) -> bool {
     !matches!((a, b), (Group::Field(_), Group::Field(_)))
-}
-
-/// What a separator takes in a row, its spacing on both sides.
-fn separated_width(ui: &egui::Ui) -> f32 {
-    ui.spacing().item_spacing.x * 2.0 + 1.0
 }
 
 /// A group in the card's row: each field after its name, a choice after its name, the toggles
