@@ -145,9 +145,11 @@ pub enum Entity {
     /// A turned face (a cylinder, a cone): its silhouette nearest the point picked, as the
     /// view sees it.
     Face,
+    /// A circle's or a regular polygon's centre (`Solid::centres`).
+    Centre,
 }
 
-/// A vertex, an edge or a turned face of a part placed in a view's subject.
+/// A vertex, an edge, a turned face or a centre of a part placed in a view's subject.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Anchor {
     /// The part placed: its occurrences from the subject down (`PlacedPart::path`'s chain).
@@ -158,8 +160,8 @@ pub struct Anchor {
     /// The names of the faces around it (each face's tags), when the part's shape has them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub names: Vec<Vec<FaceTag>>,
-    /// The point picked (the vertex, a point of the edge or of the silhouette), in the part's
-    /// axes.
+    /// The point picked (the vertex, a point of the edge or of the silhouette, the centre), in
+    /// the part's axes.
     pub at: DVec3,
 }
 
@@ -231,7 +233,8 @@ fn same_face(a: &FaceTag, b: &FaceTag) -> bool {
 }
 
 impl Document {
-    /// An anchor on vertex, edge or face `index` (`entity` saying which) of `placed`'s part,
+    /// An anchor on vertex, edge, face or centre `index` (`entity` saying which; a centre's of
+    /// `Solid::centres`) of `placed`'s part,
     /// `at` (in the part's axes) the point picked.
     pub fn anchor(&self, placed: &PlacedPart, entity: Entity, index: u32, at: DVec3) -> Option<Anchor> {
         let part = self.part(placed.part).ok()?;
@@ -240,6 +243,7 @@ impl Document {
             Entity::Vertex => shape.vertex_faces(index),
             Entity::Edge => shape.edge_faces(index),
             Entity::Face => vec![index],
+            Entity::Centre => shape.centre_faces(shape.centres().get(index as usize)?),
         };
         let names = part_names(part).map_or_else(Vec::new, |map| faces.iter().filter_map(|f| map.get(*f as usize).cloned()).collect());
         Some(Anchor { path: chain(placed), part: placed.part, entity, names, at })
@@ -255,6 +259,7 @@ impl Document {
             Entity::Vertex => Found::Point(t.transform_point3(*shape.vertex_points().get(index as usize)?)),
             Entity::Edge => Found::Edge(placed_shape(shape.edge_shape(index)?, &t)),
             Entity::Face => Found::Silhouette { face: shape.face_turned(index)?.placed(&t), near: t.transform_point3(a.at) },
+            Entity::Centre => Found::Point(t.transform_point3(shape.centres().get(index as usize)?.point)),
         })
     }
 
@@ -289,7 +294,8 @@ impl Document {
         Some((size, t.transform_point3(foot(&shape.edge_shape(index)?, a.at))))
     }
 
-    /// Where anchor `a` is in `subject`: its part's placement, its part, its vertex or edge.
+    /// Where anchor `a` is in `subject`: its part's placement, its part, its vertex, edge, face
+    /// or centre.
     fn locate(&self, subject: &Subject, a: &Anchor) -> Option<(glam::DAffine3, &Part, u32)> {
         let placed = self.subject_parts(subject).into_iter().find(|p| p.part == a.part && chain(p) == a.path)?;
         let part = self.part(a.part).ok()?;
@@ -346,6 +352,19 @@ impl Document {
                         None => true,
                     })
                     .filter_map(|f| shape.face_turned(f).map(|t| (near(&t), f)))
+                    .min_by(|x, y| x.0.total_cmp(&y.0))?;
+                (map.is_some() || best.0 <= tolerance).then_some((t, part, best.1))
+            }
+            Entity::Centre => {
+                let best = shape
+                    .centres()
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, c)| match names_of(&shape.centre_faces(c)) {
+                        Some(cand) => carries(&a.names, &cand),
+                        None => true,
+                    })
+                    .map(|(i, c)| (c.point.distance(a.at), i as u32))
                     .min_by(|x, y| x.0.total_cmp(&y.0))?;
                 (map.is_some() || best.0 <= tolerance).then_some((t, part, best.1))
             }
