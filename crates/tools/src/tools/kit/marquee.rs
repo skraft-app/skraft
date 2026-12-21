@@ -1,6 +1,7 @@
 //! What a rectangle dragged takes (SketchUp's): left to right what it encloses entirely, right
-//! to left what it touches — the entities of the active context, its guides, or at any depth
-//! (« Parts ») its parts and guides; and a selection toggled by a Shift click or rectangle.
+//! to left what it touches — the entities of the active context (in an open part, the bodies of
+//! its level), its guides, or at any depth (« Parts ») its parts and guides; and a selection
+//! toggled by a Shift click or rectangle.
 //! Select's, the [`Picker`](super::pick::Picker)'s and Paint's (docs/tools/selection.md).
 
 use glam::{DVec2, DVec3};
@@ -26,10 +27,18 @@ pub(in crate::tools) fn toggled(selection: &[Id], ids: &[Id]) -> Vec<Id> {
 
 /// The entities of the active context the rectangle `a`–`b` (pixels) takes: those whose every
 /// part lies entirely inside it, or with `crossing`, those any part of which it touches. In
-/// the order of the scene, then its guides.
+/// the order of the scene, then its guides. In an open part, its level's bodies, whatever
+/// their sign (docs/model/opening-a-part.md#editing-the-bodies).
 pub(in crate::tools) fn marquee_hits(cx: &Cx<'_>, a: DVec2, b: DVec2, crossing: bool) -> Vec<Id> {
     let rect = (a.min(b), a.max(b));
     let proj = cx.camera.projector(cx.size);
+    let path = cx.guide_path();
+    let guides = guides_in(cx, a, b, crossing, |p| p == path.as_slice()).map(|g| g.id);
+    if cx.machinings_shown() {
+        let mut out = marquee_bodies(cx, &proj, rect, crossing);
+        out.extend(guides);
+        return out;
+    }
     // Only a part whose box, seen, meets the rectangle can touch it or lie in it.
     let meets = |b: &(DVec3, DVec3)| box_meets(&proj, b, rect);
     // Per entity: are all its parts met inside, does any touch, how many are met?
@@ -66,9 +75,29 @@ pub(in crate::tools) fn marquee_hits(cx: &Cx<'_>, a: DVec2, b: DVec2, crossing: 
         .collect();
     taken.sort_by_key(|(rank, _)| *rank);
     let mut out: Vec<Id> = taken.into_iter().map(|(_, id)| id).collect();
-    let path = cx.guide_path();
-    out.extend(guides_in(cx, a, b, crossing, |p| p == path.as_slice()).map(|g| g.id));
+    out.extend(guides);
     out
+}
+
+/// The bodies of the open part's level the rectangle `rect` takes, positive or negative: those
+/// lying entirely inside it, or with `crossing`, those it touches, as an occurrence's parts.
+fn marquee_bodies(cx: &Cx<'_>, proj: &Projector, rect: (DVec2, DVec2), crossing: bool) -> Vec<Id> {
+    let mut order = Vec::new();
+    let mut state: FastMap<Id, bool> = Default::default();
+    for (id, placement, part) in cx.scene.open_bodies() {
+        let m = &part.mesh;
+        let world = |p: &[f32; 3]| placement.transform.transform_point3(m.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
+        let meets = || part.bounds.is_some_and(|b| box_meets(proj, &crate::scene::transform_bounds(&placement.transform, b), rect));
+        let s = state.entry(id).or_insert_with(|| {
+            order.push(id);
+            !crossing
+        });
+        // One piece touched takes it crossing; one not inside leaves it in a window.
+        if *s != crossing {
+            *s = meets() && mesh_taken(proj, m, &world, rect, crossing);
+        }
+    }
+    order.into_iter().filter(|id| state[id]).collect()
 }
 
 /// The guides at any depth under the active context the rectangle `a`–`b` (pixels) takes

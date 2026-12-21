@@ -731,6 +731,15 @@ impl DisplayScene {
             .filter_map(|(p, key, piece)| self.definitions.get(key).and_then(|d| d.parts.first()).map(|m| (p, m, *piece)))
     }
 
+    /// The open level's bodies shown, positive and negative (not those around it), with their
+    /// meshes placed: what a rectangle takes in an open part (docs/model/opening-a-part.md).
+    pub fn open_bodies(&self) -> impl Iterator<Item = (Id, &Placement, &PartMesh)> {
+        self.recipe_pieces().filter_map(|(p, m, piece)| match piece {
+            Piece::Blank(id) | Piece::Tool(id) => Some((id, p, m)),
+            _ => None,
+        })
+    }
+
     /// The geometry inferences see ([`DisplayScene::inferable`]) whose world box `accept`s, in
     /// the same order: `accept` must hold of a box whenever it holds of one inside it.
     pub fn inferable_where(&self, accept: impl Fn(&(DVec3, DVec3)) -> bool) -> Vec<(&Placement, &PartMesh, Piece)> {
