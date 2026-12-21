@@ -39,6 +39,15 @@ plats, ses arêtes arrondies d'un « Congé » de 4 : `8s`, `4r`, puis le centre
 
 ![Le pied hexagonal et, à côté, un poteau octogonal de 80 sur plats, ses arêtes arrondies](../images/fr/regular-prism-05-flats.png)
 
+### Mesurer par le côté
+
+Avec « Mesure » sur « Côté », la longueur tapée est celle d'un côté : le polygone se construit
+autour. Pendant le geste, le côté mesuré s'affiche en gras, avec sa longueur. « Point » ne fait
+alors que tourner le polygone : un sommet, ou le milieu d'un côté, sous la souris. Ici, un
+plateau à sept côtés de 200 et 18 d'épaisseur : `7s`, puis le centre et `200;18`.
+
+![Le plateau à sept côtés pendant le geste : le côté mesuré en gras, sa longueur affichée](../images/fr/regular-prism-06-side.png)
+
 Dans la mise en plan, le centre d'un prisme régulier se cote comme un sommet : du centre à un
 coin, la « Cote » donne son rayon ([Coter et annoter une feuille](annotate.md#les-cotes)).
 
@@ -48,7 +57,7 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 ([Taper des valeurs](values.md)).
 
 - **La base** : `30`. Ce qu'elle mesure dépend de la « Mesure » et du « Point », que la case
-  des « Mesures » rappelle : « Rayon », « Diamètre », « Au plat » ou « Sur plats ».
+  des « Mesures » rappelle : « Rayon », « Diamètre », « Au plat », « Sur plats » ou « Côté ».
 - **La base et la hauteur d'un coup** : `30;450`. Le prisme est fait aussitôt.
 - **La hauteur** (« Hauteur ») : `450`.
 - **Le nombre de côtés**, à tout moment : `8s`, de 3 à 999.
@@ -74,15 +83,16 @@ gardent d'une fois sur l'autre.
 4. **« Mesure » : « Rayon »** : la longueur de la base se mesure du centre au point cliqué.
 5. **« Mesure » : « Diamètre »** : le double, en passant par le centre : d'un sommet à l'autre,
    ou d'un côté à l'autre.
-6. **« Point » : « Sommet »** : le point cliqué est un sommet.
-7. **« Point » : « Milieu »** : le point cliqué est le milieu d'un côté.
-8. **« Hauteur centrée »** : le prisme s'étend autant de part et d'autre de la base ; la hauteur
+6. **« Mesure » : « Côté »** : la longueur d'un côté.
+7. **« Point » : « Sommet »** : le point cliqué est un sommet.
+8. **« Point » : « Milieu »** : le point cliqué est le milieu d'un côté.
+9. **« Hauteur centrée »** : le prisme s'étend autant de part et d'autre de la base ; la hauteur
    tapée est la hauteur entière.
-9. **« Depuis un coin »** : le centre se mesure depuis le coin le plus proche du pointeur : on
-   tape ses distances à ce coin.
-10. **« Dessiner dans »** : le prisme va dans le module de la pièce visée au premier clic.
-11. **« Pipette »** : le prisme prend la matière de la pièce visée au premier clic.
-12. **« Nommage des pièces »** : demande le nom du prisme dès qu'il est fait.
+10. **« Depuis un coin »** : le centre se mesure depuis le coin le plus proche du pointeur : on
+    tape ses distances à ce coin.
+11. **« Dessiner dans »** : le prisme va dans le module de la pièce visée au premier clic.
+12. **« Pipette »** : le prisme prend la matière de la pièce visée au premier clic.
+13. **« Nommage des pièces »** : demande le nom du prisme dès qu'il est fait.
 
 « Décalage », « Hauteur centrée », « Dessiner dans », « Pipette » et « Nommage des pièces » sont
 partagés avec les autres formes qui les ont ([Cylindre](cylinder.md)). Dans une pièce ouverte,
@@ -103,7 +113,7 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
 | Hauteur | Maj maintenue | Reprendre la dernière hauteur |
 | Hauteur | Option maintenue | Monter jusqu'à la première face rencontrée |
 | Hauteur | Option, appui bref | Basculer « Hauteur centrée » |
-| Toutes | Tab | Passer du « Rayon » au « Diamètre », et retour |
+| Toutes | Tab | Passer à la « Mesure » suivante : « Rayon », « Diamètre », « Côté » |
 | Toutes | Échap | Revenir d'une étape |
 | Toutes | Entrée | Appliquer la valeur tapée |
 

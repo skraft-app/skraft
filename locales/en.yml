@@ -1755,9 +1755,11 @@ tool:
       diameter: "the diameter"
       to_flat: "the distance from the centre to a flat"
       across_flats: "the distance across flats"
+      side_length: "a side's length"
     vcb:
       to_flat: "To flat"
       across_flats: "Across flats"
+      side_length: "Side"
     say:
       empty: "Empty prism: a dimension is zero"
       fillet_too_big: "Fillet too big: less than the distance from the centre to a flat"
@@ -1766,6 +1768,8 @@ tool:
       sides_tip: "The polygon's number of sides, 3 to 999 · click to type it, or type a number followed by s (6s)"
       radius_tip: "From the centre to the point clicked: a corner, or the flat"
       diameter_tip: "Twice that, through the centre: corner to corner, or across flats"
+      side_length: "Side"
+      side_length_tip: "A side's length; the point clicked turns the polygon"
       point: "Point"
       point_tip: "What the point clicked on the rim is"
       corner: "Corner"

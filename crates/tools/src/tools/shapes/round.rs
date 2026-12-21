@@ -13,13 +13,30 @@ pub trait Round: Default {
     fn pencil(&self) -> crate::tools::Cursor;
     /// Its options past the measure read again from the editor's (each input).
     fn read(&mut self, _cx: &Cx<'_>) {}
-    /// Is the base's length measured through the centre (a diameter), not from it ([`MEASURE`],
-    /// read by the round base)?
-    fn diameter(&self) -> bool;
-    fn set_diameter(&mut self, on: bool);
+    /// What the base's length measures ([`MEASURE`], read by the round base).
+    fn measure(&self) -> Measure;
+    fn set_measure(&mut self, m: Measure);
     /// The base's length shown and typed for a rim at `r` from the centre.
     fn across(&self, r: f64) -> f64 {
-        if self.diameter() { 2.0 * r } else { r }
+        match self.measure() {
+            Measure::Radius => r,
+            Measure::Diameter => 2.0 * r,
+            Measure::Side => self.side(DVec2::X * r).map_or(r, |(a, b)| a.distance(b)),
+        }
+    }
+    /// The segment the base's length is measured along, the rim at `rim` (local): from the
+    /// centre, through it, or a side.
+    fn measured(&self, rim: DVec2) -> (DVec2, DVec2) {
+        match self.measure() {
+            Measure::Diameter => (-rim, rim),
+            Measure::Side => self.side(rim).unwrap_or((DVec2::ZERO, rim)),
+            Measure::Radius => (DVec2::ZERO, rim),
+        }
+    }
+    /// The side [`Measure::Side`] measures, the rim at `rim` (local); none for a shape without
+    /// sides (its radius measured instead).
+    fn side(&self, _rim: DVec2) -> Option<(DVec2, DVec2)> {
+        None
     }
     /// The outline drawn (`made` false: the rim's, as clicked) or made (`made`: moved by the
     /// offset `off`, rounded), about the centre, the rim at `rim` (local): `None` when nothing is
@@ -70,6 +87,31 @@ pub struct RoundTool<S: Round> {
 const MEASURE: &str = "measure";
 const RADIUS: &str = "radius";
 const DIAMETER: &str = "diameter";
+/// A side's length (the regular prism's).
+const SIDE_LENGTH: &str = "side_length";
+
+/// What a round base's length measures ([`MEASURE`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Measure {
+    /// From the centre to the rim.
+    #[default]
+    Radius,
+    /// Through the centre, rim to rim.
+    Diameter,
+    /// A side of a regular polygon.
+    Side,
+}
+
+impl Measure {
+    /// The measure a choice of [`MEASURE`] names (the radius when none).
+    fn of(choice: Option<&str>) -> Measure {
+        match choice {
+            Some(DIAMETER) => Measure::Diameter,
+            Some(SIDE_LENGTH) => Measure::Side,
+            _ => Measure::Radius,
+        }
+    }
+}
 
 #[derive(Default, Clone, Copy)]
 pub(in crate::tools) enum RoundState {
@@ -214,7 +256,7 @@ impl<S: Round> Tool for RoundTool<S> {
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.pull_centered = cx.toggle(PULL_CENTERED);
-        self.shape.set_diameter(cx.choice(MEASURE) == Some(DIAMETER));
+        self.shape.set_measure(Measure::of(cx.choice(MEASURE)));
         self.shape.read(cx);
         if let Some(out) = typed_again(self, input, cx) {
             return out;
@@ -323,10 +365,14 @@ impl<S: Round> Tool for RoundTool<S> {
                 let made = rims(d, &f, rim, &[0.0]);
                 body = made.and_then(|p| body_ghost(cx, &f, &p, None));
                 d.mark(f.o);
-                // Measured across: the whole length, through the centre.
-                let (o, p) = (if self.shape.diameter() { f.at(-rim) } else { f.o }, f.at(rim));
+                // Along what is measured: from the centre, through it, or along a side.
+                let (a, b) = self.shape.measured(rim.truncate());
+                let (o, p) = (f.at(a.extend(0.0)), f.at(b.extend(0.0)));
                 let color = axis_color(p - o).unwrap_or(INK);
-                d.pen(Pen::dimension(color)).line(o, p).length(o, p, color, Some(0));
+                // A side is on the outline: drawn bold over it (a dashed line there unseen), in its
+                // length's colour, its axis's when along one.
+                let pen = if self.shape.measure() == Measure::Side { Pen::new(color).bold().x_ray() } else { Pen::dimension(color) };
+                d.pen(pen).line(o, p).length(o, p, color, Some(0));
             }
             RoundState::Height { f, rim, h } => {
                 let (z0, z1) = span(h, self.pull_centered);
@@ -380,7 +426,7 @@ impl<S: Round> Tool for RoundTool<S> {
         match (key, value) {
             (PULL_CENTERED, OptionValue::Toggle(on)) => self.pull_centered = *on,
             (FROM_CORNER, OptionValue::Toggle(on)) => self.first.from_corner = *on,
-            (MEASURE, OptionValue::Choice(v)) => self.shape.set_diameter(v == DIAMETER),
+            (MEASURE, OptionValue::Choice(v)) => self.shape.set_measure(Measure::of(Some(v))),
             _ => self.shape.set_option(key, value),
         }
     }
@@ -425,8 +471,8 @@ impl<S: Round> Tool for RoundTool<S> {
 /// The cylinder: a disc, measured by its radius or its diameter.
 #[derive(Default)]
 pub struct Circle {
-    /// Measured across, not from the centre ([`MEASURE`], as the round base last read it).
-    diameter: bool,
+    /// Its radius or its diameter ([`MEASURE`], as the round base last read it).
+    measure: Measure,
 }
 
 pub type CylinderTool = RoundTool<Circle>;
@@ -446,12 +492,13 @@ impl Round for Circle {
         crate::tools::Cursor::PencilCylinder
     }
 
-    fn diameter(&self) -> bool {
-        self.diameter
+    fn measure(&self) -> Measure {
+        self.measure
     }
 
-    fn set_diameter(&mut self, on: bool) {
-        self.diameter = on;
+    /// A side, which a circle has none of, is its radius.
+    fn set_measure(&mut self, m: Measure) {
+        self.measure = if m == Measure::Side { Measure::Radius } else { m };
     }
 
     fn outline(&self, rim: DVec2, off: f64, made: bool) -> Option<Vec<Corner>> {
@@ -492,16 +539,24 @@ impl Round for Circle {
 
     fn hint_rim(&self) -> String {
         let list = super::super::list_separator();
-        if self.diameter { t!("tool.cylinder.hint.diameter", list = list) } else { t!("tool.cylinder.hint.radius", list = list) }
+        if self.measure == Measure::Diameter {
+            t!("tool.cylinder.hint.diameter", list = list)
+        } else {
+            t!("tool.cylinder.hint.radius", list = list)
+        }
     }
 
     fn hint_again(&self) -> String {
         let list = super::super::list_separator();
-        if self.diameter { t!("tool.cylinder.hint.again_diameter", list = list) } else { t!("tool.cylinder.hint.again", list = list) }
+        if self.measure == Measure::Diameter {
+            t!("tool.cylinder.hint.again_diameter", list = list)
+        } else {
+            t!("tool.cylinder.hint.again", list = list)
+        }
     }
 
     fn vcb_rim(&self) -> String {
-        if self.diameter { t!("tool.cylinder.vcb.diameter") } else { t!("tool.cylinder.vcb.radius") }
+        if self.measure == Measure::Diameter { t!("tool.cylinder.vcb.diameter") } else { t!("tool.cylinder.vcb.radius") }
     }
 
     fn vcb_height(&self) -> String {
@@ -541,7 +596,7 @@ const SIDE: &str = "side";
 #[derive(Clone, Copy)]
 pub struct Polygon {
     sides: u32,
-    diameter: bool,
+    measure: Measure,
     /// The rim point is a side's middle, not a corner.
     side: bool,
     fillet: f64,
@@ -549,7 +604,7 @@ pub struct Polygon {
 
 impl Default for Polygon {
     fn default() -> Self {
-        Polygon { sides: DEFAULT_SIDES, diameter: false, side: false, fillet: 0.0 }
+        Polygon { sides: DEFAULT_SIDES, measure: Measure::Radius, side: false, fillet: 0.0 }
     }
 }
 
@@ -564,6 +619,11 @@ impl Polygon {
     /// The apothem (centre to a side's middle) of the polygon whose rim point is at `r`.
     fn apothem(&self, r: f64) -> f64 {
         if self.side { r } else { r * self.half().cos() }
+    }
+
+    /// The radius (centre to a corner) of the polygon whose rim point is at `r`.
+    fn corner_radius(&self, r: f64) -> f64 {
+        if self.side { r / self.half().cos() } else { r }
     }
 
     /// The corners of the polygon of apothem `a`, the rim at `rim`'s angle (a corner there, or a
@@ -593,11 +653,12 @@ impl Polygon {
 
     /// What the length typed measures, as a box's label and as said in a hint.
     fn length_names(&self) -> (String, String) {
-        match (self.side, self.diameter) {
-            (false, false) => (t!("tool.cylinder.vcb.radius"), t!("tool.regular_prism.length.radius")),
-            (false, true) => (t!("tool.cylinder.vcb.diameter"), t!("tool.regular_prism.length.diameter")),
-            (true, false) => (t!("tool.regular_prism.vcb.to_flat"), t!("tool.regular_prism.length.to_flat")),
-            (true, true) => (t!("tool.regular_prism.vcb.across_flats"), t!("tool.regular_prism.length.across_flats")),
+        match (self.measure, self.side) {
+            (Measure::Side, _) => (t!("tool.regular_prism.vcb.side_length"), t!("tool.regular_prism.length.side_length")),
+            (Measure::Radius, false) => (t!("tool.cylinder.vcb.radius"), t!("tool.regular_prism.length.radius")),
+            (Measure::Diameter, false) => (t!("tool.cylinder.vcb.diameter"), t!("tool.regular_prism.length.diameter")),
+            (Measure::Radius, true) => (t!("tool.regular_prism.vcb.to_flat"), t!("tool.regular_prism.length.to_flat")),
+            (Measure::Diameter, true) => (t!("tool.regular_prism.vcb.across_flats"), t!("tool.regular_prism.length.across_flats")),
         }
     }
 }
@@ -617,12 +678,23 @@ impl Round for Polygon {
         self.fillet = cx.length(FILLET);
     }
 
-    fn diameter(&self) -> bool {
-        self.diameter
+    fn measure(&self) -> Measure {
+        self.measure
     }
 
-    fn set_diameter(&mut self, on: bool) {
-        self.diameter = on;
+    fn set_measure(&mut self, m: Measure) {
+        self.measure = m;
+    }
+
+    /// From the corner at the rim to the next one, or across the side whose middle the rim is:
+    /// 2R sin(π/n) long.
+    fn side(&self, rim: DVec2) -> Option<(DVec2, DVec2)> {
+        let (r, at, h) = (self.corner_radius(rim.length()), rim.to_angle(), self.half());
+        Some(if self.side {
+            (DVec2::from_angle(at - h) * r, DVec2::from_angle(at + h) * r)
+        } else {
+            (rim, DVec2::from_angle(at + 2.0 * h) * r)
+        })
     }
 
     fn outline(&self, rim: DVec2, off: f64, made: bool) -> Option<Vec<Corner>> {
@@ -668,7 +740,14 @@ impl Round for Polygon {
             icon: None,
             swatch: None,
         };
-        let measure = radius_diameter(t!("tool.regular_prism.option.radius_tip"), t!("tool.regular_prism.option.diameter_tip"));
+        let [radius, diameter] = radius_diameter(t!("tool.regular_prism.option.radius_tip"), t!("tool.regular_prism.option.diameter_tip"));
+        let side = OptionChoice {
+            value: SIDE_LENGTH,
+            label: t!("tool.regular_prism.option.side_length"),
+            tip: t!("tool.regular_prism.option.side_length_tip"),
+            icon: Some("measure_side"),
+        };
+        let measure = [radius, diameter, side];
         let point = ToolOption {
             key: POINT,
             label: t!("tool.regular_prism.option.point"),

@@ -289,6 +289,7 @@ pub fn option(name: &str) -> Option<ImageSource<'static>> {
         "rectangle_centered",
         "measure_radius",
         "measure_diameter",
+        "measure_side",
         "point_corner",
         "point_side",
         "from_corner",
