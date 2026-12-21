@@ -35,7 +35,12 @@ pub(super) struct ViewData {
 /// axes, as a polyline in the part's axes and on the sheet.
 pub(super) type SnapEdge = (usize, u32, skraft_model::kernel::topo::EdgeShape, Vec<DVec3>, Vec<DVec2>);
 
-/// What a dimension's tool picks in a view: its parts' vertices and edges on the sheet.
+/// A silhouette a dimension's tool may pick: its placed part, its turned face, its line in the
+/// part's axes and on the sheet, the face's radius's slope along its axis (0: a cylinder).
+pub(super) type SnapSilhouette = (usize, u32, (DVec3, DVec3), [DVec2; 2], f64);
+
+/// What a dimension's tool picks in a view: its parts' vertices, edges and silhouettes on the
+/// sheet.
 #[derive(Default)]
 pub(super) struct Snaps {
     /// (placed part, vertex, its point in the part's axes, on the sheet).
@@ -43,6 +48,8 @@ pub(super) struct Snaps {
     /// (placed part, edge, its shape in the part's axes, as a polyline in the part's axes and
     /// on the sheet).
     pub(super) edges: Vec<SnapEdge>,
+    /// Its turned faces' silhouettes, in a parallel view.
+    pub(super) silhouettes: Vec<SnapSilhouette>,
 }
 
 impl ViewData {
@@ -63,7 +70,7 @@ impl ViewData {
         Some(v)
     }
 
-    /// Its vertices and edges on the sheet.
+    /// Its vertices, edges and silhouettes on the sheet.
     pub(super) fn snaps(&self, e: &Editor, r: &Resolved<'_>) -> &Snaps {
         self.snaps.get_or_init(|| {
             let Some(centre) = self.centre() else { return Snaps::default() };
@@ -106,6 +113,18 @@ impl ViewData {
                     }
                     let sheet: Vec<DVec2> = pts.iter().map(|q| on_sheet(p.transform.transform_point3(*q))).collect();
                     s.edges.push((k, i, es, pts, sheet));
+                }
+                // Its turned faces' silhouettes, seen along the view in the part's axes (a
+                // perspective's left out).
+                if r.perspective.is_none() {
+                    let forward = p.transform.inverse().transform_vector3(r.frame.forward);
+                    for f in 0..shape.face_count() as u32 {
+                        let Some(turned) = shape.face_turned(f) else { continue };
+                        for (a, b) in turned.silhouettes(forward) {
+                            let ends = [on_sheet(p.transform.transform_point3(a)), on_sheet(p.transform.transform_point3(b))];
+                            s.silhouettes.push((k, f, (a, b), ends, turned.slope));
+                        }
+                    }
                 }
             }
             s

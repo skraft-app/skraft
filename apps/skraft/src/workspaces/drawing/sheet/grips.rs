@@ -178,11 +178,11 @@ pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
             ElementKind::Text { at: *at, text: text.clone(), size }
         }
         // A linear dimension's line across itself, as far as the pointer went that way.
-        (ElementKind::Dimension(dim @ Dimension { kind: DimKind::Linear { a, b, orient, across, .. }, .. }), Handle::Dim)
+        (ElementKind::Dimension(dim @ Dimension { kind: DimKind::Linear { a, b, orient, across, diameter, .. }, .. }), Handle::Dim)
             if let Some(l) = &g.line =>
         {
             let offset = l.offset + (p - g.start).dot(l.normal);
-            let kind = DimKind::Linear { a: a.clone(), b: b.clone(), orient: *orient, offset, across: *across };
+            let kind = DimKind::Linear { a: a.clone(), b: b.clone(), orient: *orient, offset, across: *across, diameter: *diameter };
             ElementKind::Dimension(Dimension { kind, ..dim.clone() })
         }
         (kind @ ElementKind::Dimension(_), Handle::Dim) => kind.dragged(p - g.start),
@@ -381,8 +381,8 @@ pub(super) fn typed_kind(g: &Grip, text: &str, units: &skraft_model::Units) -> R
         (ElementKind::Dimension(dim), Handle::Dim, Some(vcb)) => {
             let d = lengths(vcb)?[0];
             let kind = match &dim.kind {
-                DimKind::Linear { a, b, orient, across, .. } => {
-                    DimKind::Linear { a: a.clone(), b: b.clone(), orient: *orient, offset: d, across: *across }
+                DimKind::Linear { a, b, orient, across, diameter, .. } => {
+                    DimKind::Linear { a: a.clone(), b: b.clone(), orient: *orient, offset: d, across: *across, diameter: *diameter }
                 }
                 DimKind::Radius { edge, diameter, at } => {
                     DimKind::Radius { edge: edge.clone(), diameter: *diameter, at: at.normalize_or(DVec2::X) * d.abs() }

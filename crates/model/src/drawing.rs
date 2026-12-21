@@ -746,12 +746,19 @@ impl ElementKind {
             // A dimension's line moved across itself, its text or arc with the pointer.
             ElementKind::Dimension(dim) => {
                 let kind = match &dim.kind {
-                    DimKind::Linear { a, b, orient, offset: o, across } => {
+                    DimKind::Linear { a, b, orient, offset: o, across, diameter } => {
                         let by = match orient {
                             Orient::Vertical => offset.x,
                             _ => offset.y,
                         };
-                        DimKind::Linear { a: a.clone(), b: b.clone(), orient: *orient, offset: o + by, across: *across }
+                        DimKind::Linear {
+                            a: a.clone(),
+                            b: b.clone(),
+                            orient: *orient,
+                            offset: o + by,
+                            across: *across,
+                            diameter: *diameter,
+                        }
                     }
                     DimKind::Radius { edge, diameter, at } => DimKind::Radius { edge: edge.clone(), diameter: *diameter, at: *at + offset },
                     DimKind::Angle { a, b, at } => DimKind::Angle { a: a.clone(), b: b.clone(), at: *at + offset },

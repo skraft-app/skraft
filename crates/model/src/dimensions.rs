@@ -1,5 +1,6 @@
 //! A drawing's dimensions (docs/ui/drawing.md#dimensions, decision 0048): measured on the
-//! model through a view, hooked on a part's vertices and edges — by the names of the faces
+//! model through a view, hooked on a part's vertices, edges and turned faces (their
+//! silhouettes) — by the names of the faces
 //! around them when the part's shape has names (a single body: its recipe's, a node's map;
 //! several: the map the kernel gave with the shape), else by the point picked, in the part's
 //! axes; one gone is an orphan.
@@ -7,7 +8,7 @@
 use glam::{DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 use skraft_kernel::names::{FaceMap, FaceTag};
-use skraft_kernel::topo::{ChamferSize, EdgeShape};
+use skraft_kernel::topo::{ChamferSize, EdgeShape, Turned};
 
 use crate::{Document, Id, Part, PlacedPart, Subject};
 
@@ -86,7 +87,8 @@ pub enum DimKind {
     /// millimetres of paper off the points (on the side of its line's normal turned left) —
     /// in an oblique view along `across`, when it has one: the direction its extension lines
     /// take in the subject's axes, square to what it measures (one of the subject's axes, or
-    /// its part square to it), as a drawing in axonometry has them.
+    /// its part square to it), as a drawing in axonometry has them. A `diameter` one, between
+    /// a cylinder's two silhouettes, reads « Ø 24 ».
     Linear {
         a: Anchor,
         b: Anchor,
@@ -94,6 +96,8 @@ pub enum DimKind {
         offset: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         across: Option<DVec3>,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        diameter: bool,
     },
     /// A circular edge's radius (or diameter), its text at `at` millimetres of paper from the
     /// circle's centre on the sheet; or, on a straight edge along a cylinder (a round seen
@@ -138,9 +142,12 @@ impl Orient {
 pub enum Entity {
     Vertex,
     Edge,
+    /// A turned face (a cylinder, a cone): its silhouette nearest the point picked, as the
+    /// view sees it.
+    Face,
 }
 
-/// A vertex or an edge of a part placed in a view's subject.
+/// A vertex, an edge or a turned face of a part placed in a view's subject.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Anchor {
     /// The part placed: its occurrences from the subject down (`PlacedPart::path`'s chain).
@@ -151,7 +158,8 @@ pub struct Anchor {
     /// The names of the faces around it (each face's tags), when the part's shape has them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub names: Vec<Vec<FaceTag>>,
-    /// The point picked (the vertex, a point of the edge), in the part's axes.
+    /// The point picked (the vertex, a point of the edge or of the silhouette), in the part's
+    /// axes.
     pub at: DVec3,
 }
 
@@ -160,13 +168,20 @@ pub struct Anchor {
 pub enum Found {
     Point(DVec3),
     Edge(EdgeShape),
+    /// A turned face, and the point picked on its silhouette.
+    Silhouette {
+        face: Turned,
+        near: DVec3,
+    },
 }
 
 impl Found {
-    /// A point of it: the vertex, an edge's middle (a circle's centre).
+    /// A point of it: the vertex, an edge's middle (a circle's centre), the point picked on a
+    /// silhouette.
     pub fn point(&self) -> DVec3 {
         match *self {
             Found::Point(p) => p,
+            Found::Silhouette { near, .. } => near,
             Found::Edge(EdgeShape::Circle { centre, .. }) => centre,
             Found::Edge(e) => {
                 let (a, b) = e.ends();
@@ -174,6 +189,24 @@ impl Found {
             }
         }
     }
+}
+
+impl Found {
+    /// The straight line it is seen as along `forward`: a straight edge, the silhouette
+    /// nearest the point picked (none seen end on).
+    pub fn line(&self, forward: DVec3) -> Option<(DVec3, DVec3)> {
+        match *self {
+            Found::Edge(EdgeShape::Line { a, b }) => Some((a, b)),
+            Found::Silhouette { face, near } => nearest_line(face.silhouettes(forward), near),
+            _ => None,
+        }
+    }
+}
+
+/// Of `lines`, the one whose line passes nearest `p`.
+fn nearest_line(lines: Vec<(DVec3, DVec3)>, p: DVec3) -> Option<(DVec3, DVec3)> {
+    let off = |(a, b): &(DVec3, DVec3)| (p - *a).cross((*b - *a).normalize_or_zero()).length();
+    lines.into_iter().min_by(|x, y| off(x).total_cmp(&off(y)))
 }
 
 /// A placed part's chain of occurrences.
@@ -198,14 +231,15 @@ fn same_face(a: &FaceTag, b: &FaceTag) -> bool {
 }
 
 impl Document {
-    /// An anchor on vertex `v` (or edge `e`, `entity` saying which) of `placed`'s part, `at`
-    /// (in the part's axes) the point picked.
+    /// An anchor on vertex, edge or face `index` (`entity` saying which) of `placed`'s part,
+    /// `at` (in the part's axes) the point picked.
     pub fn anchor(&self, placed: &PlacedPart, entity: Entity, index: u32, at: DVec3) -> Option<Anchor> {
         let part = self.part(placed.part).ok()?;
         let shape = part.shape();
         let faces = match entity {
             Entity::Vertex => shape.vertex_faces(index),
             Entity::Edge => shape.edge_faces(index),
+            Entity::Face => vec![index],
         };
         let names = part_names(part).map_or_else(Vec::new, |map| faces.iter().filter_map(|f| map.get(*f as usize).cloned()).collect());
         Some(Anchor { path: chain(placed), part: placed.part, entity, names, at })
@@ -220,7 +254,21 @@ impl Document {
         Some(match a.entity {
             Entity::Vertex => Found::Point(t.transform_point3(*shape.vertex_points().get(index as usize)?)),
             Entity::Edge => Found::Edge(placed_shape(shape.edge_shape(index)?, &t)),
+            Entity::Face => Found::Silhouette { face: shape.face_turned(index)?.placed(&t), near: t.transform_point3(a.at) },
         })
+    }
+
+    /// Face anchor `a`'s other silhouette seen along `forward` (the subject's axes): the anchor
+    /// of a diameter's other side.
+    pub fn silhouette_across(&self, subject: &Subject, a: &Anchor, forward: DVec3) -> Option<Anchor> {
+        let (t, part, index) = self.locate(subject, a).filter(|_| a.entity == Entity::Face)?;
+        let local = t.inverse().transform_vector3(forward);
+        let lines = part.shape().face_turned(index)?.silhouettes(local);
+        let mine = nearest_line(lines.clone(), a.at)?;
+        let (p, q) = lines.into_iter().find(|l| *l != mine)?;
+        // Level with the point picked along the axis.
+        let d = (q - p).normalize_or_zero();
+        Some(Anchor { at: p + d * (a.at - p).dot(d), ..a.clone() })
     }
 
     /// The radius of the cylinder beside edge anchor `a`'s straight edge, its axis along it (a
@@ -282,6 +330,22 @@ impl Document {
                         None => true,
                     })
                     .filter_map(|e| shape.edge_shape(e).map(|s| (near(&s), e)))
+                    .min_by(|x, y| x.0.total_cmp(&y.0))?;
+                (map.is_some() || best.0 <= tolerance).then_some((t, part, best.1))
+            }
+            Entity::Face => {
+                // How far the point is off the face's surface.
+                let near = |f: &Turned| {
+                    let d = a.at - f.origin;
+                    let v = d.dot(f.axis);
+                    ((d - f.axis * v).length() - (f.radius + v * f.slope)).abs()
+                };
+                let best = (0..shape.face_count() as u32)
+                    .filter(|&f| match names_of(&[f]) {
+                        Some(cand) => carries(&a.names, &cand),
+                        None => true,
+                    })
+                    .filter_map(|f| shape.face_turned(f).map(|t| (near(&t), f)))
                     .min_by(|x, y| x.0.total_cmp(&y.0))?;
                 (map.is_some() || best.0 <= tolerance).then_some((t, part, best.1))
             }
