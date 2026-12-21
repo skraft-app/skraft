@@ -1221,7 +1221,8 @@ impl PrismTool {
     }
 
     /// The first point: the plane it would take, and its inference.
-    fn preview_start(&self, cx: &Cx<'_>, d: &mut Drawer<'_>) {
+    fn preview_start(&self, cx: &Cx<'_>, d: &mut Drawer<'_>) -> Option<BodyGhost> {
+        let mut body = None;
         if let Some(s) = &self.first.at {
             // A small L at the cursor, as the tool's icon, in the plane it would take: its
             // outer corner on the cursor, ¾ of 40 px along the plane's red and green sides,
@@ -1234,9 +1235,11 @@ impl PrismTool {
             let (w, h) = (0.75 * g, 0.375 * g);
             let l = [(0.0, 0.0), (w, 0.0), (w, h), (h, h), (h, w), (0.0, w)].map(|(x, y)| DVec2::new(x, y));
             let fillet = if cx.length(FILLET) > 0.0 { GAUGE_FILLET * g } else { 0.0 };
-            gauge(d, &f, &l, gauge_offset(cx, g), fillet, plane_color(cx, &f));
+            let (drawn, made) = gauge_polygon(&l, gauge_offset(cx, g), fillet);
+            body = gauge(cx, d, &f, &drawn, &made, plane_color(cx, &f));
         }
         self.first.preview(d);
+        body
     }
 
     /// The corners placed: their sides, the outline as it would close, the grips, the cursor's
@@ -1505,7 +1508,7 @@ impl Tool for PrismTool {
             State::First if self.turning => self.preview_aim(cx, d),
             State::First => {
                 inference = self.first.inference();
-                self.preview_start(cx, d);
+                body = self.preview_start(cx, d);
             }
             State::Corners(c) => body = self.preview_corners(cx, d, c),
             State::Height { f, profile, end, h, .. } => body = self.preview_height(cx, d, f, profile, *end, *h),

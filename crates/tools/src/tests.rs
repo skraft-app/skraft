@@ -6860,10 +6860,12 @@ fn a_body_drawn_shows_as_the_ghost_of_its_sign() {
     click(&mut e, DVec3::new(300.0, 50.0, 18.0));
     hover(&mut e, DVec3::new(380.0, 150.0, 18.0));
     assert_eq!(ghost(&e), Some(((Look::Tool, true), 2)));
-    // Made: the ghost goes.
+    // Made: the shape's ghost goes; the gauge at the cursor, before the next first click, is a
+    // small flat ghost of the same sign.
     click(&mut e, DVec3::new(380.0, 150.0, 18.0));
     e.input(ToolInput::Vcb("-10".into()));
-    assert_eq!(ghost(&e), None);
+    hover(&mut e, DVec3::new(200.0, 100.0, 18.0));
+    assert_eq!(ghost(&e), Some(((Look::Tool, true), 2)), "the gauge's");
     // « Ajouter »: a blank's ghost.
     e.set_tool_option(crate::tools::BODY_SIGN, OptionValue::Choice("positive".into()));
     click(&mut e, DVec3::new(20.0, 20.0, 18.0));

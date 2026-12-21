@@ -719,13 +719,21 @@ fn gauge_offset(cx: &Cx<'_>, w: f64) -> f64 {
     }
 }
 
-/// The polygonal gauge before the first click, in the plane of `f`: the outline `drawn` (local,
-/// counter-clockwise), and the one made when the tool changes it (offset `off`, rounded by
-/// `fillet`: the gauge's own lengths), as [`outlines`] draws them.
-fn gauge(d: &mut Drawer<'_>, f: &Frame, drawn: &[DVec2], off: f64, fillet: f64, color: [f32; 4]) {
-    let drawn = profile::polygon(drawn);
+/// The gauge at the cursor before the first click, in the plane of `f`, every drawing tool's:
+/// the outline `drawn` (local) and the one `made` (an offset and a fillet shown by their signs),
+/// as [`outlines`] draws them; in an open part, the one made as the body's flat ghost, in its
+/// sign's hue as the shape drawn later ([`body_ghost`], docs/model/bodies.md).
+fn gauge(cx: &Cx<'_>, d: &mut Drawer<'_>, f: &Frame, drawn: &[Corner], made: &[Corner], color: [f32; 4]) -> Option<super::BodyGhost> {
+    outlines(d, f, Some(drawn), Some(made), 0.0, color);
+    body_ghost(cx, f, made, None)
+}
+
+/// A polygon gauge's outlines: the one drawn through `corners`, and the one made, moved by the
+/// offset `off` and rounded by `fillet` (their signs, not their sizes).
+fn gauge_polygon(corners: &[DVec2], off: f64, fillet: f64) -> (Vec<Corner>, Vec<Corner>) {
+    let drawn = profile::polygon(corners);
     let made = if off != 0.0 || fillet > 0.0 { gauge_made(drawn.clone(), off, fillet) } else { drawn.clone() };
-    outlines(d, f, Some(&drawn), Some(&made), 0.0, color);
+    (drawn, made)
 }
 
 /// A shape's outline as drawn and as made, in the plane of `f` at the height `z`: the one drawn
@@ -1228,7 +1236,8 @@ impl Tool for CuboidTool {
                     let o = if self.centered { DVec2::new(-w / 2.0, -w / 4.0) } else { DVec2::ZERO };
                     let quad = [(0.0, 0.0), (w, 0.0), (w, w / 2.0), (0.0, w / 2.0)].map(|(x, y)| o + DVec2::new(x, y));
                     let fillet = if r > 0.0 { GAUGE_FILLET * w } else { 0.0 };
-                    gauge(d, &f, &quad, gauge_offset(cx, w), fillet, plane_color(cx, &f));
+                    let (drawn, made) = gauge_polygon(&quad, gauge_offset(cx, w), fillet);
+                    body = gauge(cx, d, &f, &drawn, &made, plane_color(cx, &f));
                 }
                 self.first.preview(d);
             }

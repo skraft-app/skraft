@@ -357,7 +357,7 @@ impl<S: Round> Tool for RoundTool<S> {
                     let f = s.f;
                     let w = d.px(f.o, GAUGE_PX);
                     let (drawn, made) = self.shape.gauge(w, gauge_offset(cx, w));
-                    outlines(d, &f, Some(&drawn), Some(&made), 0.0, plane_color(cx, &f));
+                    body = gauge(cx, d, &f, &drawn, &made, plane_color(cx, &f));
                 }
                 self.first.preview(d);
             }
