@@ -12,8 +12,15 @@ the part. Here, a rail drilled with two holes: a blank and two machinings.
 Bodies can be gathered into a **composition**: they move together, copy together, and a
 machining in a composition takes material away only from the blanks of its composition.
 
-<!-- src: bbf20ec1b2b1 -->
-1. In the open part, select the bodies to group: here the two holes.
+<!-- src: 50c92dc781cd -->
+1. In the open part, select the bodies to group: here the two holes, with a rectangle dragged to
+   the right around them. It takes only what it holds whole: the holes, not the blank
+   ([Selecting](select.md)).
+
+<!-- src: a465d0ce02e6 -->
+   ![The two holes taken by a rectangle, the blank left out](../images/en/bodies-07-window.png)
+
+<!-- src: fa29bb0e01b0 -->
 2. In the “Compose” tab, “Components” group, choose “Group” (shortcut G).
 
 <!-- src: 82523e7b378d -->
