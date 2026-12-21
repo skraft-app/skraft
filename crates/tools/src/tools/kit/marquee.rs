@@ -31,7 +31,7 @@ pub(in crate::tools) fn marquee_hits(cx: &Cx<'_>, a: DVec2, b: DVec2, crossing: 
     let rect = (a.min(b), a.max(b));
     let proj = cx.camera.projector(cx.size);
     // Only a part whose box, seen, meets the rectangle can touch it or lie in it.
-    let meets = |b: &(DVec3, DVec3)| screen_box(&proj, b).is_none_or(|(lo, hi)| lo.cmple(rect.1).all() && hi.cmpge(rect.0).all());
+    let meets = |b: &(DVec3, DVec3)| box_meets(&proj, b, rect);
     // Per entity: are all its parts met inside, does any touch, how many are met?
     let mut met = Vec::new();
     let mut state: FastMap<Id, (bool, bool, usize)> = Default::default();
@@ -45,11 +45,11 @@ pub(in crate::tools) fn marquee_hits(cx: &Cx<'_>, a: DVec2, b: DVec2, crossing: 
         });
         s.2 += 1;
         if crossing {
-            if !s.1 && part_touches(&proj, m, &world, rect) {
+            if !s.1 && mesh_taken(&proj, m, &world, rect, true) {
                 s.1 = true;
             }
         } else if s.0 {
-            s.0 = !m.positions.is_empty() && m.positions.iter().all(|p| proj.project(world(p)).is_some_and(|q| inside(q, rect)));
+            s.0 = mesh_taken(&proj, m, &world, rect, false);
         }
     }
     // Inside the rectangle: every part of the entity, those not met included. In the scene's
@@ -101,7 +101,7 @@ fn guides_in<'a>(
 pub(in crate::tools) fn marquee_parts(cx: &Cx<'_>, a: DVec2, b: DVec2, crossing: bool) -> Vec<EntityPath> {
     let rect = (a.min(b), a.max(b));
     let proj = cx.camera.projector(cx.size);
-    let meets = |b: &(DVec3, DVec3)| screen_box(&proj, b).is_none_or(|(lo, hi)| lo.cmple(rect.1).all() && hi.cmpge(rect.0).all());
+    let meets = |b: &(DVec3, DVec3)| box_meets(&proj, b, rect);
     let mut out = Vec::new();
     for (_, placement, part) in cx.scene.parts_where(meets) {
         if placement.path.len() <= cx.context.len() || !placement.path.starts_with(cx.context) {
@@ -109,12 +109,7 @@ pub(in crate::tools) fn marquee_parts(cx: &Cx<'_>, a: DVec2, b: DVec2, crossing:
         }
         let m = &part.mesh;
         let world = |p: &[f32; 3]| placement.transform.transform_point3(m.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
-        let taken = if crossing {
-            part_touches(&proj, m, &world, rect)
-        } else {
-            !m.positions.is_empty() && m.positions.iter().all(|p| proj.project(world(p)).is_some_and(|q| inside(q, rect)))
-        };
-        if taken {
+        if mesh_taken(&proj, m, &world, rect, crossing) {
             out.push(placement.entity_path());
         }
     }
@@ -143,6 +138,22 @@ fn screen_box(proj: &Projector, (lo, hi): &(DVec3, DVec3)) -> Option<(DVec2, DVe
         out = Some(out.map_or((s, s), |(a, b)| (a.min(s), b.max(s))));
     }
     out
+}
+
+/// Can the rectangle `rect` meet what lies in the box `b` (world): does the box, seen, meet it?
+/// A box partly behind the eye may.
+fn box_meets(proj: &Projector, b: &(DVec3, DVec3), rect: (DVec2, DVec2)) -> bool {
+    screen_box(proj, b).is_none_or(|(lo, hi)| lo.cmple(rect.1).all() && hi.cmpge(rect.0).all())
+}
+
+/// Does the rectangle take the mesh: does it lie entirely inside, or with `crossing`, does the
+/// rectangle touch it?
+fn mesh_taken(proj: &Projector, m: &skraft_kernel::Mesh, world: &dyn Fn(&[f32; 3]) -> DVec3, rect: (DVec2, DVec2), crossing: bool) -> bool {
+    if crossing {
+        part_touches(proj, m, world, rect)
+    } else {
+        !m.positions.is_empty() && m.positions.iter().all(|p| proj.project(world(p)).is_some_and(|q| inside(q, rect)))
+    }
 }
 
 fn part_touches(proj: &Projector, m: &skraft_kernel::Mesh, world: &dyn Fn(&[f32; 3]) -> DVec3, rect: (DVec2, DVec2)) -> bool {
@@ -197,11 +208,11 @@ mod tests {
                 (true, false)
             });
             if crossing {
-                if !s.1 && part_touches(&proj, m, &world, rect) {
+                if !s.1 && mesh_taken(&proj, m, &world, rect, true) {
                     s.1 = true;
                 }
             } else if s.0 {
-                s.0 = !m.positions.is_empty() && m.positions.iter().all(|p| proj.project(world(p)).is_some_and(|q| inside(q, rect)));
+                s.0 = mesh_taken(&proj, m, &world, rect, false);
             }
         }
         order.into_iter().filter(|id| state.get(id).is_some_and(|&(all, any)| if crossing { any } else { all })).collect()
