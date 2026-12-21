@@ -20,7 +20,7 @@
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "app.state", "expect": { "/selection": [6, 8] } },
     { "note": "Seen from above, the two holes taken, the blank not.",
-      "call": "view.camera", "params": { "view": "top", "fit": true } },
+      "call": "view.camera", "params": { "view": "top", "perspective": false, "fit": true } },
     { "shot": "bodies-07-window" },
     { "call": "ui.click", "params": { "where": { "handle": "ribbon_tab:compose" } }, "window": true },
     { "shot": "bodies-02-tool", "around": ["ribbon_label:modelling/compose/components", "ribbon:edit.group"], "mark": ["ribbon:edit.group"] },
