@@ -90,7 +90,8 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
   whatever the scope, as the context's own ([Tape measure and guides](tape-measure.md#display));
   under « Context » a click leaves them. **Why:** « Parts » reaches the parts at any depth;
   leaving their guides out forced opening each part to pick one.
-- Inside an open part, the selection stays the bodies' (no scope).
+- Inside an open part, the selection stays the bodies' (no scope): a click or a rectangle
+  takes the bodies of the level open ([Opening a part](../model/opening-a-part.md#editing-the-bodies)).
 - The navigator's click selects in its context, entering it, whatever the scope.
 
 ### The selection as paths
