@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/infer/mod.rs, crates/tools/src/infer/points.rs, crates/tools/src/infer/lines.rs, crates/tools/src/infer/crossings.rs, crates/tools/src/infer/curves.rs, crates/kernel/src/snaps.rs, crates/tools/src/tools/mod.rs, crates/tools/src/editor/mod.rs, crates/tools/src/tools/shapes.rs]
+code: [crates/tools/src/infer/mod.rs, crates/tools/src/infer/points.rs, crates/tools/src/infer/lines.rs, crates/tools/src/infer/crossings.rs, crates/tools/src/infer/curves.rs, crates/kernel/src/snaps.rs, crates/kernel/src/topo.rs, crates/tools/src/tools/mod.rs, crates/tools/src/editor/mod.rs, crates/tools/src/tools/shapes.rs]
 ---
 
 # Inferences
@@ -43,7 +43,7 @@ Decision record: [One inference engine on the exact B-rep](../decisions/0002-cen
 Candidates come from the **B-rep record** (`f64` vertices, typed curves: exact midpoint of a
 line, exact centre of a circle), not from the mesh. A `kernel::Snaps` per solid (its vertices,
 its visible edges with their `SnapCurve` — segment, arc, or polyline —, each planar face's
-plane) is built with the mesh by `Solid::display()` and cached per `Arc<Solid>` in the scene
+plane, the centres of its regular polygons whose sides are all visible) is built with the mesh by `Solid::display()` and cached per `Arc<Solid>` in the scene
 like the meshes; it is transformed by each placement. A polyline or a spline whose points
 (control points, a NURBS's once divided by their weights) all lie on the line through its ends
 is a segment: a chamfer's edges are degree-1 splines, and as polylines they gave no direction
@@ -51,6 +51,12 @@ to infer along nor to offset a guide from (issue #10). Fallback on the mesher's 
 the other splines and intersection curves (`Mesh::edges` keeps the record's edge index). **Seams** (an
 edge between a face and itself, or between two faces of one surface) are recognised on the
 record and left out (the mesher does not fill `seams`).
+
+A **regular polygon**'s centre is inferred as a circle's (`Center`): a loop of a planar face, of
+3 sides or 5 and more, all straight and alike, its corners alike from their middle
+(`topo::regular_polygons`, the owner of the drawing's centres too,
+[Dimensions](../ui/drawing.md#dimensions)) — a regular prism's ends, a hexagonal mortise. A
+square is left out: every box's face would offer its centre.
 
 ## Priorities
 

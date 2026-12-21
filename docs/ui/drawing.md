@@ -636,7 +636,8 @@ A dimension (`skraft_model::Dimension`, an element) measures the model **through
 (`view`): it goes with it (deleted with it, `Drawing::projections_of`) and is drawn where the
 view shows what it measures. Its kinds (`DimKind`):
 
-- **Linear** between two vertices, a vertex and a straight edge, or two parallel edges — a
+- **Linear** between two points — vertices or **centres** (below) —, a point and a straight
+  edge, or two parallel edges — a
   turned face's **silhouette** taken as a straight edge (below) —: to an
   edge, from the point to its foot on the edge's line (`dims::linear_ends`; two edges: from the
   middle of where the first runs beside the second), the edge extended to the foot when it
@@ -713,7 +714,17 @@ made before draws them as the parallel one would. A dimension anchored on a silh
 (`Entity::Face`, `Found::Silhouette`) reads it as the view sees it now (`Found::line`): the one
 nearest the point picked.
 
-**Anchors** (`Anchor`): a vertex, an edge or a turned face of a part placed in the view's subject — its chain
+**Centres** (`topo::Centre`, `Solid::centres`, `Entity::Centre`): a circle's or an arc's (its
+arcs gathered: a circle the kernel cuts in two is one centre), and a **regular polygon**'s — a
+loop of a planar face of 3 sides or 5 and more, all straight and alike, its corners alike from
+their middle (`topo::regular_polygons`, the 3D inferences' owner too,
+[Inferences](../tools/inferences.md#exact-geometry)): a regular prism's ends, a hexagonal
+mortise. A linear dimension takes one as a vertex: two holes' distance between their axes, a
+regular prism's radius from its centre to a corner (issue #60). Offered in any view, seen edge
+on too (its point in the middle of a line). A square is left out: every box's face would offer
+its centre.
+
+**Anchors** (`Anchor`): a vertex, an edge, a turned face or a centre of a part placed in the view's subject — its chain
 of occurrences from the subject, its part —, with **the names of the faces around it** when the
 part's shape has names (`Part::face_names`: a single positive body, a leaf named by its
 recipe — a profile's sides and caps — or a composition or node by its map; a part of several
@@ -721,7 +732,7 @@ bodies, the map the kernel gave with its shape,
 [Names beside the caches](../model/bodies.md#body-nodes); decision 0042) and the point
 picked, in the part's axes. Found again (`Document::find`) as the model is now: among the
 vertices, edges or turned faces carrying those names (each face's tags met by one of the
-candidate's faces), the one nearest the point — so a dimension follows its corner through a stretch —; a
+candidate's faces; a centre's, the faces of its circle's or polygon's edges), the one nearest the point — so a dimension follows its corner through a stretch —; a
 tag matching another of the same face whose path of bodies ends with its own, or the other way
 round (`same_face`): a round or a chamfer made since wraps the body in a node, putting the
 node's id before its faces' names, and a dimension made before still finds its corner, as
@@ -730,11 +741,11 @@ without names, the nearest of its kind within a hundredth of the part's size plu
 Not found (the part gone, a name lost, nothing near): an **orphan**, drawn in red where its
 point was, its value « ? », the entity info saying so; it is deleted and drawn again (no
 reattaching yet). The topology is read from the record (`skraft_kernel::topo`: vertices,
-the faces around a vertex or an edge, an edge's line or circle, a turned face's silhouettes),
-no kernel.
+the faces around a vertex or an edge, an edge's line or circle, a turned face's silhouettes,
+the centres), no kernel.
 
 **Tools** (the ribbon's « Coter » group, `SheetTool::Linear` / `Radius` / `Diameter` /
-`Angle` / `Chamfer`): the pointer snaps, within 8 points, on the vertices (linear; none near, its straight
+`Angle` / `Chamfer`): the pointer snaps, within 8 points, on the vertices and centres (linear; none near, its straight
 edges and silhouettes — after an edge, one parallel to it as the view shows them, as the model has them in an
 oblique view, not on its line) or edges (radius, diameter: a circle not seen edge on, its normal placed
 in the subject's axes, or a straight edge along a cylinder not seen end on; diameter: a
@@ -745,10 +756,10 @@ the level open — of those seen at one place (an iso view's corner in front of 
 it, a face view's front and back edges), the nearest the eye; in a view whose style draws no
 hidden lines (*Rendered*, *Hybrid*), only what its visible lines show, told by the edge each
 one draws (`ViewLines::sources`), not by where it lies: an edge where its own visible line passes,
-a vertex where one of its edges' does, a silhouette where a visible line drawing none passes
+a vertex where one of its edges' does, a centre while one of its edges' is drawn, a silhouette where a visible line drawing none passes
 (it names no face: told by where it lies), within 0.2 mm of paper — an edge behind a face running
 along a visible line, a corner behind it lying on one, are not picked (`sheet::Visible`, made once per lines; the
-lines asked for then, a *Rendered* view's too, nothing picked in it until they come) —, a vertex marked as an end ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices, edges and silhouettes on the sheet made
+lines asked for then, a *Rendered* view's too, nothing picked in it until they come) —, a vertex marked as an end, a centre as a centre ([Snapping](#snapping)), an edge drawn over in orange (each view's vertices, edges and silhouettes on the sheet made
 once, `ViewData::snaps`); a click picks it — the second pick in the first's view, the first
 kept marked (`pick_mark`) and a linear one's vertex joined to the pointer, or to the vertex
 under it or its foot on the edge under it, by a dashed line —; then the dimension follows the pointer, a linear one's line
