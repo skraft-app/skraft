@@ -18,6 +18,7 @@ use crate::docs::file_name;
 use crate::kit::icons;
 use crate::kit::style::Tip;
 use crate::kit::widgets::{IconButton, LabelButton};
+use crate::system::community::{Community, Data};
 use crate::system::dates::{self, days};
 #[cfg(not(target_arch = "wasm32"))]
 use crate::system::images::{Decoder, Size};
@@ -44,6 +45,9 @@ const CARD_GAP: f32 = 16.0;
 const CARD_PICTURE: f32 = 124.0 / 220.0;
 const CARD_TEXT: f32 = 52.0;
 const CARD_RADIUS: u8 = 8;
+/// The news' cards: this high, their picture this much wider than high.
+const NEWS_HEIGHT: f32 = 104.0;
+const NEWS_PICTURE: f32 = 1.6;
 /// The pictures are decoded this large (the files' are 480 × 270).
 #[cfg(not(target_arch = "wasm32"))]
 const PICTURE_SIDE: u32 = 480;
@@ -170,8 +174,16 @@ fn look(known: Vec<(String, Option<Option<SystemTime>>)>) -> Vec<Looked> {
 }
 
 /// The page in `ui`, `recent` the recent files (the web keeps none), as last looked at in
-/// `looked` ([`Recent::watch`]).
-pub(crate) fn show(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, actions: &mut Vec<Action>) {
+/// `looked` ([`Recent::watch`]); then the community's news, when any was read
+/// (docs/ui/community.md).
+pub(crate) fn show(
+    ui: &mut egui::Ui,
+    theme: &Theme,
+    recent: &[String],
+    looked: &Recent,
+    community: (Option<&Data>, &mut Community),
+    actions: &mut Vec<Action>,
+) {
     grid(ui, ui.max_rect());
     let recent = &recent[..recent.len().min(commands::RECENT_FILES)];
     egui::ScrollArea::vertical().auto_shrink(false).scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| {
@@ -185,11 +197,18 @@ pub(crate) fn show(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: 
             ui.label(egui::RichText::new(t!("start.tagline")).size(TAGLINE_SIZE).weak());
             ui.add_space(28.0);
             buttons(ui, actions);
-            if cfg!(target_arch = "wasm32") {
-                return;
+            // Each section only when it has something: the recent files (desktop), the news.
+            let files = !cfg!(target_arch = "wasm32") && !recent.is_empty();
+            if files {
+                ui.add_space(48.0);
+                cards(ui, theme, recent, looked, actions);
             }
-            ui.add_space(48.0);
-            cards(ui, theme, recent, looked, actions);
+            if let (Some(data), pictures) = community
+                && !data.news.is_empty()
+            {
+                ui.add_space(if files { 40.0 } else { 48.0 });
+                news(ui, theme, data, pictures);
+            }
             ui.add_space(24.0);
         })
     });
@@ -199,28 +218,17 @@ pub(crate) fn show(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: 
 /// mark, faint, for a file without one), its name and when it last changed; a click opens it.
 /// A missing file's card is dimmed and opens nothing; its × takes it off the list.
 fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, actions: &mut Vec<Action>) {
-    let width = (ui.available_width() - 2.0 * STACK_MARGIN).min(CARDS_WIDTH);
-    let mut columns = 4;
-    if (width - CARD_GAP * 3.0) / 4.0 < CARD_MIN {
-        columns = 2;
-    }
-    let card_w = (width - CARD_GAP * (columns - 1) as f32) / columns as f32;
+    let (width, columns, card_w) = card_grid(ui);
     let picture_h = (card_w * CARD_PICTURE).round();
     let card_h = picture_h + CARD_TEXT;
-    let rows = recent.len().div_ceil(columns).max(1);
+    let rows = recent.len().div_ceil(columns);
     let heading = 26.0;
     let height = heading + rows as f32 * card_h + (rows - 1) as f32 * CARD_GAP;
     let (area, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
     let v = ui.visuals().clone();
     let weak = v.weak_text_color();
     let painter = ui.painter();
-    let title = painter.layout_no_wrap(t!("start.recent").to_uppercase(), crate::kit::style::semibold(12.0), weak);
-    painter.galley(area.min, title, weak);
-    if recent.is_empty() {
-        let none = painter.layout_no_wrap(t!("start.no_recent"), egui::FontId::proportional(13.0), weak);
-        painter.galley(area.min + egui::vec2(0.0, heading), none, weak);
-        return;
-    }
+    section_title(painter, area.min, &t!("start.recent"), weak);
     let view = crate::kit::style::color(theme.ui.view);
     let today = days(SystemTime::now());
     for (k, path) in recent.iter().enumerate() {
@@ -241,10 +249,7 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
         r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, !missing, name));
         let lit = !missing && (r.hovered() || r.has_focus() || r.is_pointer_button_down_on());
         let painter = card.painter();
-        if lit {
-            painter.rect_stroke(rect.expand(1.0), CARD_RADIUS + 1, egui::Stroke::new(2.0, v.selection.bg_fill), egui::StrokeKind::Outside);
-        }
-        painter.rect_filled(rect, CARD_RADIUS, v.extreme_bg_color);
+        card_ground(painter, rect, lit, &v);
         let picture = egui::Rect::from_min_size(rect.min, egui::vec2(card_w, picture_h));
         let top = egui::CornerRadius { nw: CARD_RADIUS, ne: CARD_RADIUS, sw: 0, se: 0 };
         painter.rect_filled(picture, top, view);
@@ -259,14 +264,10 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
                 let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
                 painter.image(texture.id(), shown, uv, egui::Color32::WHITE);
             }
-            None => {
-                let mark = egui::Rect::from_center_size(picture.center(), egui::Vec2::splat(36.0 / MARK_TILE));
-                egui::Image::new(icons::APP).tint(egui::Color32::from_white_alpha(70)).paint_at(&card, mark);
-            }
+            None => faint_mark(&card, picture),
         }
-        let stroke = if lit { egui::Stroke::new(1.0, v.selection.stroke.color) } else { border };
+        card_outline(card.painter(), rect, lit, &v);
         let painter = card.painter();
-        painter.rect_stroke(rect, CARD_RADIUS, stroke, egui::StrokeKind::Inside);
         let text_w = card_w - 24.0;
         let mut job = egui::text::LayoutJob::single_section(
             name.to_owned(),
@@ -279,11 +280,7 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
         let when = match seen.map(|s| s.modified) {
             None => String::new(),
             Some(None) => t!("start.missing"),
-            Some(Some(t)) => match today - days(t) {
-                0 => t!("start.today"),
-                1 => t!("start.yesterday"),
-                _ => dates::format(days(t)),
-            },
+            Some(Some(t)) => day_label(days(t), today),
         };
         let when = painter.layout_no_wrap(when, egui::FontId::proportional(12.0), weak);
         painter.galley(egui::pos2(rect.left() + 12.0, text_top + 20.0), when, weak);
@@ -301,6 +298,144 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
                 actions.push(Action::ForgetRecent(k));
             }
         }
+    }
+}
+
+/// The cards' room: as wide as the page lets them (`CARDS_WIDTH` at most), their columns and
+/// one's width: four on a line, two when that would make them narrower than `CARD_MIN`. The
+/// news' cards are two of these wide.
+fn card_grid(ui: &egui::Ui) -> (f32, usize, f32) {
+    let width = (ui.available_width() - 2.0 * STACK_MARGIN).min(CARDS_WIDTH);
+    let columns = if (width - CARD_GAP * 3.0) / 4.0 < CARD_MIN { 2 } else { 4 };
+    (width, columns, (width - CARD_GAP * (columns - 1) as f32) / columns as f32)
+}
+
+/// A section's title over its cards.
+fn section_title(painter: &egui::Painter, at: egui::Pos2, text: &str, ink: egui::Color32) -> egui::Rect {
+    crate::kit::style::caps_title(painter, at, text, crate::kit::style::semibold(12.0), ink)
+}
+
+/// A card's ground: ringed in the accent outside when `lit` (hovered, focused, pressed).
+fn card_ground(painter: &egui::Painter, rect: egui::Rect, lit: bool, v: &egui::Visuals) {
+    if lit {
+        painter.rect_stroke(rect.expand(1.0), CARD_RADIUS + 1, egui::Stroke::new(2.0, v.selection.bg_fill), egui::StrokeKind::Outside);
+    }
+    painter.rect_filled(rect, CARD_RADIUS, v.extreme_bg_color);
+}
+
+/// A card's outline, over its picture: the accent's when `lit`.
+fn card_outline(painter: &egui::Painter, rect: egui::Rect, lit: bool, v: &egui::Visuals) {
+    let stroke = if lit { egui::Stroke::new(1.0, v.selection.stroke.color) } else { v.widgets.noninteractive.bg_stroke };
+    painter.rect_stroke(rect, CARD_RADIUS, stroke, egui::StrokeKind::Inside);
+}
+
+/// The app's mark, faint, in a card's picture without one.
+fn faint_mark(ui: &egui::Ui, picture: egui::Rect) {
+    let mark = egui::Rect::from_center_size(picture.center(), egui::Vec2::splat(36.0 / MARK_TILE));
+    egui::Image::new(icons::APP).tint(egui::Color32::from_white_alpha(70)).paint_at(ui, mark);
+}
+
+/// A day (counted from 1970-01-01) under a card's title: « Aujourd'hui », « Hier », else its
+/// date.
+fn day_label(day: i64, today: i64) -> String {
+    match today - day {
+        0 => t!("start.today"),
+        1 => t!("start.yesterday"),
+        _ => dates::format(day),
+    }
+}
+
+/// The news' cards: as many as a line of recent files has pairs, each two of them wide, its
+/// picture on the left (cut to its place, the view's ground until it is read), its title, the
+/// day it was published under it as the recent files', a line or two of its summary; a click
+/// opens it. « Toutes les actualités » at the title's right end.
+fn news(ui: &mut egui::Ui, theme: &Theme, data: &Data, community: &mut Community) {
+    let (width, columns, card_w) = card_grid(ui);
+    let columns = columns / 2;
+    let card_w = 2.0 * card_w + CARD_GAP;
+    let picture_w = (NEWS_HEIGHT * NEWS_PICTURE).round();
+    let heading = 26.0;
+    let (area, _) = ui.allocate_exact_size(egui::vec2(width, heading + NEWS_HEIGHT), egui::Sense::hover());
+    let v = ui.visuals().clone();
+    let weak = v.weak_text_color();
+    let title = section_title(ui.painter(), area.min, &t!("start.news"), weak);
+    let row = egui::Rect::from_x_y_ranges(area.x_range(), title.y_range());
+    ui.scope_builder(egui::UiBuilder::new().max_rect(row).layout(egui::Layout::right_to_left(egui::Align::Center)), |ui| {
+        let r = crate::kit::widgets::link(ui, &t!("start.all_news"), &data.all_news(), 12.0, false);
+        crate::kit::handles::publish(|| "start:news:all".to_owned(), r.rect);
+    });
+    let view = crate::kit::style::color(theme.ui.view);
+    let today = days(SystemTime::now());
+    for (k, n) in data.news.iter().take(columns).enumerate() {
+        let min = area.min + egui::vec2(k as f32 * (card_w + CARD_GAP), heading);
+        let rect = egui::Rect::from_min_size(min, egui::vec2(card_w, NEWS_HEIGHT));
+        let handle = format!("start:news:{k}");
+        let r = ui.interact(rect, ui.scope_id().with(&handle), egui::Sense::click());
+        crate::kit::handles::publish(|| handle.clone(), rect);
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &n.title));
+        let lit = r.hovered() || r.has_focus() || r.is_pointer_button_down_on();
+        card_ground(ui.painter(), rect, lit, &v);
+        let picture = egui::Rect::from_min_size(rect.min, egui::vec2(picture_w, NEWS_HEIGHT));
+        let left = egui::CornerRadius { nw: CARD_RADIUS, sw: CARD_RADIUS, ne: 0, se: 0 };
+        match n.image.as_deref().and_then(|i| community.picture(i)) {
+            Some(texture) => {
+                let uv = cover(picture.size(), texture.resolution_vec2());
+                egui::Image::new((texture.id(), picture.size())).uv(uv).corner_radius(left).paint_at(ui, picture);
+            }
+            None => {
+                ui.painter().rect_filled(picture, left, view);
+                faint_mark(ui, picture);
+            }
+        }
+        let painter = ui.painter();
+        painter.vline(picture.right(), picture.y_range(), v.widgets.noninteractive.bg_stroke);
+        card_outline(painter, rect, lit, &v);
+        let x = picture.right() + 14.0;
+        let text_w = rect.right() - 14.0 - x;
+        let mut y = rect.top() + 12.0;
+        let title = lines(painter, &n.title, crate::kit::style::semibold(13.0), v.text_color(), text_w, 2);
+        y += title.size().y + 2.0;
+        painter.galley(egui::pos2(x, rect.top() + 12.0), title, v.text_color());
+        if let Some(day) = dates::parse_iso(&n.date) {
+            let published = painter.layout_no_wrap(day_label(day, today), egui::FontId::proportional(12.0), weak);
+            painter.galley(egui::pos2(x, y), published, weak);
+        }
+        y += 22.0;
+        let room = ((rect.bottom() - 10.0 - y) / 16.0).floor() as usize;
+        if !n.summary.is_empty() && room > 0 {
+            let summary = lines(painter, &n.summary, egui::FontId::proportional(12.0), weak, text_w, room.min(2));
+            painter.galley(egui::pos2(x, y), summary, weak);
+        }
+        if r.tip(&n.title).clicked() {
+            crate::system::open::url(ui.ctx(), n.url.clone());
+        }
+    }
+}
+
+/// `text` laid out on `rows` lines of `width` at most, an ellipsis ending what does not fit.
+fn lines(
+    painter: &egui::Painter,
+    text: &str,
+    font: egui::FontId,
+    ink: egui::Color32,
+    width: f32,
+    rows: usize,
+) -> std::sync::Arc<egui::Galley> {
+    let mut job = egui::text::LayoutJob::single_section(text.to_owned(), egui::TextFormat::simple(font, ink));
+    job.wrap = egui::text::TextWrapping { max_width: width, max_rows: rows, break_anywhere: false, overflow_character: Some('…') };
+    painter.layout_job(job)
+}
+
+/// The part of a picture `size` that covers a place `place` (cut to its proportions, centred),
+/// as texture coordinates.
+fn cover(place: egui::Vec2, size: egui::Vec2) -> egui::Rect {
+    let (sx, sy) = (place.x / size.x, place.y / size.y);
+    if sx > sy {
+        let h = sy / sx;
+        egui::Rect::from_min_max(egui::pos2(0.0, 0.5 - h / 2.0), egui::pos2(1.0, 0.5 + h / 2.0))
+    } else {
+        let w = sx / sy;
+        egui::Rect::from_min_max(egui::pos2(0.5 - w / 2.0, 0.0), egui::pos2(0.5 + w / 2.0, 1.0))
     }
 }
 

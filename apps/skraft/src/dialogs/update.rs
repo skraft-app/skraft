@@ -3,13 +3,14 @@
 //! platform's installer in the browser. It never installs anything itself.
 
 use std::collections::BTreeMap;
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 
 use crate::kit::widgets::{ModalBox, ModalParts};
+use crate::system::http::Got;
 use crate::window::toasts::{Act, Note};
 
 mod notes;
@@ -22,7 +23,6 @@ const MANIFEST: &str = "https://github.com/skraft-app/skraft/releases/latest/dow
 const PERIOD: u64 = 24 * 60 * 60;
 /// An automatic check waits this long after the launch, which it must not slow down.
 const LAUNCH_DELAY: Duration = Duration::from_secs(5);
-const TIMEOUT: Duration = Duration::from_secs(15);
 /// The most a manifest may weigh, in bytes.
 const MAX_MANIFEST: u64 = 256 * 1024;
 
@@ -116,27 +116,12 @@ fn manifest_override() -> Option<String> {
     if cfg!(debug_assertions) { std::env::var("SKRAFT_UPDATE_URL").ok() } else { None }
 }
 
-fn fetch(url: &str) -> Result<Release, String> {
-    use ureq::tls::{Certificate, RootCerts, TlsConfig};
-    // The system's certificates: those a proxy of the user's network may add are among them.
-    let roots: Vec<_> =
-        rustls_native_certs::load_native_certs().certs.iter().map(|c| Certificate::from_der(c.as_ref()).to_owned()).collect();
-    // ring, deprecated by rustls 0.23.48 for lacking post-quantum key exchange: kept, since
-    // this only fetches a public manifest, and aws-lc-rs would bring a C toolchain to the build.
-    #[allow(deprecated)]
-    let tls = TlsConfig::builder()
-        .root_certs(RootCerts::new_with_certs(&roots))
-        .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
-        .build();
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(TIMEOUT))
-        .user_agent(concat!("Skraft/", env!("CARGO_PKG_VERSION")))
-        .tls_config(tls)
-        .build()
-        .into();
-    let mut response = agent.get(url).call().map_err(|e| e.to_string())?;
-    let text = response.body_mut().with_config().limit(MAX_MANIFEST).read_to_string().map_err(|e| e.to_string())?;
-    read_manifest(&text)
+/// A manifest read: the release it names.
+fn read(got: Result<Got, String>) -> Result<Release, String> {
+    match got? {
+        Got::Body(bytes, _) => read_manifest(&String::from_utf8(bytes).map_err(|e| e.to_string())?),
+        Got::NotModified => Err("not modified".to_owned()),
+    }
 }
 
 fn now() -> u64 {
@@ -162,7 +147,7 @@ const WIDTH: f32 = 420.0;
 /// The checks of this run, and their box.
 pub struct Updates {
     ctx: egui::Context,
-    pending: Option<Receiver<Result<Release, String>>>,
+    pending: Option<Receiver<Result<Got, String>>>,
     /// The user asked: the box tells how it went.
     status: Status,
     window: bool,
@@ -197,23 +182,13 @@ impl Updates {
     }
 
     fn spawn(&mut self, url: String, delay: Duration) {
-        let (tx, rx) = channel();
-        let ctx = self.ctx.clone();
-        let thread = std::thread::Builder::new().name("update-check".to_owned()).spawn(move || {
-            std::thread::sleep(delay);
-            let _ = tx.send(fetch(&url));
-            ctx.request_repaint();
-        });
-        match thread {
-            Ok(_) => self.pending = Some(rx),
-            Err(e) => log::warn!("the update check: {e}"),
-        }
+        self.pending = Some(crate::system::http::get(&self.ctx, url, None, MAX_MANIFEST, delay));
     }
 
     /// Takes a check's answer; a toast for a version not announced yet.
     pub fn poll(&mut self, prefs: &mut Prefs) -> Option<Note> {
         let answer = match self.pending.as_ref()?.try_recv() {
-            Ok(answer) => answer,
+            Ok(answer) => read(answer),
             Err(TryRecvError::Empty) => return None,
             Err(TryRecvError::Disconnected) => Err("the check stopped".to_owned()),
         };

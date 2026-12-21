@@ -37,6 +37,29 @@ fn veil_of(ink: egui::Color32, resp: &egui::Response) -> Option<egui::Color32> {
     Some(ink.gamma_multiply(alpha))
 }
 
+/// A text's underline in `ink`, under `rect`: a link hovered ([`link`], a donor's name in the
+/// support box).
+pub(crate) fn underline(painter: &egui::Painter, rect: egui::Rect, ink: egui::Color32) {
+    painter.hline(rect.x_range(), rect.bottom() - 1.0, egui::Stroke::new(1.0, ink));
+}
+
+/// A link opening `url` in the browser, `size` points high: in the links' colour, or the weak
+/// text's when `weak` (an action offered beside the main ones); the pointing hand and an
+/// underline in its colour when hovered. ` ↗` ends it: it leaves the app.
+pub(crate) fn link(ui: &mut egui::Ui, text: &str, url: &str, size: f32, weak: bool) -> egui::Response {
+    let color = if weak { ui.visuals().weak_text_color() } else { ui.visuals().hyperlink_color };
+    let label =
+        egui::Label::new(egui::RichText::new(format!("{text}  ↗")).size(size).color(color)).sense(egui::Sense::click()).selectable(false);
+    let r = ui.add(label).on_hover_cursor(egui::CursorIcon::PointingHand);
+    if r.hovered() || r.has_focus() {
+        underline(ui.painter(), r.rect, color);
+    }
+    if r.clicked() {
+        crate::system::open::url(ui.ctx(), url.to_owned());
+    }
+    r
+}
+
 /// Which of a modal box's [`confirm_buttons`] was clicked.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Confirm {

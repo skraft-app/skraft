@@ -27,7 +27,7 @@ pub(crate) use attributes::{AttrEvent, AttrRow, AttrTexts, StdKey, std_attribute
 pub(crate) use block::{BlockLook, band_block, row_band};
 pub(crate) use button::{
     Confirm, IconButton, LabelButton, Look, MenuFace, OPTION_HEIGHT, TextButton, TintedButton, VEIL_RADIUS, bar_frame, bar_menu,
-    confirm_buttons, menu_open, option_button, veil, veiled_area, warning_flag,
+    confirm_buttons, link, menu_open, option_button, underline, veil, veiled_area, warning_flag,
 };
 pub(crate) use card::{Face, HEAD_PAD, card_chevron, card_slide, card_slides, card_title};
 pub(crate) use choice::{ChoiceList, Choices, choice_field, choice_item};
@@ -49,7 +49,7 @@ pub(crate) use segmented::{Segment, choice_bar, segmented, segmented_sized};
 pub(crate) use size::{Offered, SizeEvent, SizeRow, SizeTexts, move_row, size_input, size_list};
 pub(crate) use sort::{SortEvent, SortRow, SortTexts, sort_list};
 pub(crate) use tabs::{Corners, TAB_ROW_HEIGHT, TabStrip, TabsAlign, TabsGround, open_tab};
-pub(crate) use tile::{count_badge, pill, tile_outline};
+pub(crate) use tile::{count_badge, icon_pill, pill, pill_at, tile_outline};
 pub(crate) use tree::{
     Fold, RENAMING, Tick, TreeLine, band_color, drop_mark, fold_chevron, fold_room, hidden_color, paint_drag_ghost, path_rail,
     set_drag_ghost, start_rename, tick, tree_line, tree_row,

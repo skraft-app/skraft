@@ -21,7 +21,9 @@ use crate::commands::Menu;
 use crate::commands::{Action, CommandView};
 use crate::kit::icons;
 use crate::kit::style::{BAR_BUTTON, BAR_ICON, Tip};
-use crate::kit::widgets::{IconButton, Look, MenuFace, VEIL_RADIUS, bar_menu, command_item, is_toggle, menu_open, pill, veiled_area};
+use crate::kit::widgets::{
+    IconButton, Look, MenuFace, VEIL_RADIUS, bar_menu, command_item, icon_pill, is_toggle, menu_open, pill, veiled_area,
+};
 use crate::window::tabs::{self, Tab};
 
 /// The bar's height, in points.
@@ -175,6 +177,11 @@ fn contents(ui: &mut egui::Ui, bar: &Bar, ground: Option<tabs::Ground>, views: &
             if let Some(mark) = &bar.remote {
                 remote_mark(ui, mark, actions);
             }
+            if let Some(v) = find("app.support") {
+                ui.add_space(4.0);
+                support_button(ui, v, actions);
+                ui.add_space(4.0);
+            }
             if let Some(v) = find("app.command_palette") {
                 ui.separator();
                 let room = ui.available_width() - TABS_MIN;
@@ -272,6 +279,23 @@ fn update_badge(ui: &mut egui::Ui, version: &str, actions: &mut Vec<Action>) {
     crate::kit::handles::publish(|| "titlebar:app.updates".to_owned(), r.rect);
     if r.tip(t!("update.toast", version = version)).clicked() {
         actions.push(Action::Command("app.updates"));
+    }
+}
+
+/// The invitation to support Skraft (docs/ui/community.md): « ♥ Soutenir » on a pink fill, the
+/// bar's one coloured button, always there.
+fn support_button(ui: &mut egui::Ui, v: &CommandView, actions: &mut Vec<Action>) {
+    let r = icon_pill(
+        ui,
+        icons::HEART,
+        t!("support.button"),
+        [crate::kit::style::SUPPORT_PINK, crate::kit::style::SUPPORT_PINK_HOVERED],
+        egui::Color32::WHITE,
+        24.0,
+        "titlebar:app.support",
+    );
+    if r.tip(t!("support.button_tip")).clicked() {
+        actions.push(Action::Command(v.id));
     }
 }
 

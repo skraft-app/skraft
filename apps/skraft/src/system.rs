@@ -8,6 +8,7 @@ pub(crate) mod autosave;
 #[cfg(target_os = "macos")]
 pub(crate) mod awake;
 pub(crate) mod clipboard;
+pub(crate) mod community;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod control;
 #[cfg(not(target_arch = "wasm32"))]
@@ -15,6 +16,7 @@ pub mod crash;
 pub(crate) mod dates;
 pub(crate) mod driving;
 pub(crate) mod file;
+pub(crate) mod http;
 pub(crate) mod identity;
 pub(crate) mod images;
 pub(crate) mod language;

@@ -129,10 +129,24 @@ fn reference_spans(text: &str) -> impl Iterator<Item = (Range<usize>, &str)> {
     })
 }
 
+/// A whole number, its thousands apart by a narrow no-break space (« 2 542 »): read alike in
+/// every language, whatever the system's separators (a count of [`tp!`], an amount).
+pub fn integer(n: u64) -> String {
+    let digits = n.to_string();
+    let mut grouped = String::with_capacity(digits.len() + digits.len() / 3 * 3);
+    for (k, c) in digits.chars().enumerate() {
+        if k > 0 && (digits.len() - k).is_multiple_of(3) {
+            grouped.push('\u{202F}');
+        }
+        grouped.push(c);
+    }
+    grouped
+}
+
 /// Behind [`tp!`].
 #[doc(hidden)]
 pub fn translate_count(one: &str, many: &str, count: usize, args: &[(&str, String)]) -> String {
-    let n = count.to_string();
+    let n = integer(count as u64);
     with_locale(|locale| translate_in(locale, if is_plural(locale, count) { many } else { one }, Some(("count", &n)), args))
 }
 

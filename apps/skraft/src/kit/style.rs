@@ -416,6 +416,21 @@ pub fn section_title(ui: &mut egui::Ui, title: impl Into<String>) -> egui::Respo
     ui.label(egui::RichText::new(title.into()).font(semibold(size)).color(ui.visuals().strong_text_color()))
 }
 
+/// A small title in capitals, in `ink` (the weak text's mostly), its top left at `at`: a
+/// list's section (the command palette's menus), the start page's « FICHIERS RÉCENTS », the
+/// support box's parts. Its place.
+pub fn caps_title(painter: &egui::Painter, at: egui::Pos2, text: &str, font: egui::FontId, ink: egui::Color32) -> egui::Rect {
+    let galley = painter.layout_no_wrap(text.to_uppercase(), font, ink);
+    let rect = egui::Rect::from_min_size(at, galley.size());
+    painter.galley(at, galley, ink);
+    rect
+}
+
+/// The pink of supporting Skraft (docs/ui/community.md): the title bar's « Soutenir », the
+/// support box's amounts, marks and hovered tiles; lighter, hovered.
+pub const SUPPORT_PINK: egui::Color32 = egui::Color32::from_rgb(0xec, 0x3b, 0x7c);
+pub const SUPPORT_PINK_HOVERED: egui::Color32 = egui::Color32::from_rgb(0xf5, 0x5a, 0x93);
+
 /// Installs the fonts (once, at start-up).
 pub fn install_fonts(ctx: &egui::Context) {
     ctx.set_fonts(fonts());

@@ -130,6 +130,7 @@ page is in a part and every heading's French is its keys'.
 - [Taper des valeurs](fr/values.md) · [Typing values](en/values.md)
 - [Le principe de modélisation](fr/modelling.md) · [How Skraft models](en/modelling.md)
 - [Fichiers et documents](fr/files.md) · [Files and documents](en/files.md)
+- [Soutenir Skraft](fr/support.md) · [Supporting Skraft](en/support.md)
 
 ### Modélisation · `ribbon.workspace.modelling`
 

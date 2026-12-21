@@ -118,7 +118,7 @@ or `view.home` (« Page d'accueil »), the tabs staying open. The app's mark, it
 is (« Modeleur 3D sur de vrais solides »), then New, Open and Import as `LabelButton`s, New the
 main one (filled with the selection's colours, as a modal box's ok); on one line, stacked full
 width (320 at most) when the line does not fit (a narrow window, a phone). Under them the
-recent files (desktop) as cards, four on a line (two when narrower than 150 each): the picture
+recent files (desktop; none, no section) as cards, four on a line (two when narrower than 150 each): the picture
 of each one's model its file carries ([File format](../io/file-format.md)) on the view's
 ground, or the app's mark, faint, for a file without one; its name, and when it last changed
 (« Aujourd'hui », « Hier », else its date). Hovered, outlined in the accent; a click opens it,
@@ -128,7 +128,11 @@ the list; a volume unplugged for a while gives it back as it was. Its entry in t
 greyed. The files are looked at off the interface's thread every 2 s at most, and at once when
 the list has one not seen yet (`start::Recent`, watched every frame, the start page shown or
 not), so a volume that does not answer (a network share) stalls nothing; the pictures are read
-from the files alone and decoded off the thread too, read again when a file changes. Behind, a drafting grid in the accent's colour, a line every 24 points
+from the files alone and decoded off the thread too, read again when a file changes. Under them,
+the community's latest news as cards two recent files wide, when any was read and « Afficher les
+actualités » is on ([Community: news and support](community.md)); the recent files and the news
+share their cards' grounds, outlines and days (`card_grid`, `card_ground`, `card_outline`,
+`day_label`). Behind, a drafting grid in the accent's colour, a line every 24 points
 and a stronger one every fifth, fading out from a little above the middle towards the edges.
 Every colour is the theme's (palette and mode); the update badge stays in the title bar,
 which the page keeps (`apps/skraft/src/window/start.rs`). No tab is selected; the ribbon, the dock, the option bar and the

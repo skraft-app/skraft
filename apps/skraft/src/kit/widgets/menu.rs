@@ -418,9 +418,9 @@ pub(crate) fn command_header(ui: &mut egui::Ui, title: &str) -> egui::Rect {
     let mut font = egui::TextStyle::Small.resolve(ui.style());
     font.size = font.size.max(11.0);
     let weak = ui.visuals().weak_text_color();
-    let g = ui.painter().layout_no_wrap(title.to_uppercase(), font, weak);
-    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), g.size().y + 8.0), egui::Sense::hover());
-    ui.painter().galley(egui::pos2(rect.left() + COMMAND_PAD, rect.bottom() - g.size().y - 2.0), g, weak);
+    let height = ui.fonts_mut(|f| f.row_height(&font));
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height + 8.0), egui::Sense::hover());
+    crate::kit::style::caps_title(ui.painter(), egui::pos2(rect.left() + COMMAND_PAD, rect.bottom() - height - 2.0), title, font, weak);
     rect
 }
 

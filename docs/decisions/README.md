@@ -99,3 +99,4 @@ state and link the records behind it.
 | 0090 | [A tool done is kept as the previous tool, which takes what is typed after it](0090-the-previous-tool-takes-what-is-typed-after.md) | accepted (2026-12-18; built for Move, Rotate, the drawing tools and Stretch) |
 | 0091 | [Agents learn Skraft from its MCP server: a skill and the guide's pages built in](0091-agents-learn-skraft-from-the-server.md) | accepted (2026-12-19) |
 | 0092 | [An operation's second pass checks it makes the first's calls; what it cannot, the next one does](0092-an-operation-s-second-pass-checks-its-calls.md) | accepted (2026-12-20; built) |
+| 0093 | [The app reads the community's data from a file skraft.app publishes](0093-community-data-published-by-the-site.md) | accepted (2026-12-21; built) |

@@ -29,10 +29,11 @@ Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici
    touches l'aident. À droite, les « Mesures » : la valeur qu'on tape au clavier s'y écrit,
    sans avoir à cliquer dedans.
 8. **La [« Palette de commandes »](palette.md).** Retrouve n'importe quelle commande par son nom.
-9. **La marque du pilotage distant.** Pâle tant qu'il est arrêté ; un clic ouvre son menu, qui
+9. **[« Soutenir »](support.md).** Pour soutenir le développement de Skraft par un don.
+10. **La marque du pilotage distant.** Pâle tant qu'il est arrêté ; un clic ouvre son menu, qui
    le met en route pour un script ou un [assistant d'IA](ai-assistant.md) ([Le pilotage
    distant](advanced.md#le-pilotage-distant)).
-10. **Les « Préférences ».** Les réglages de l'application, rangés en onglets : « Général »,
+11. **Les « Préférences ».** Les réglages de l'application, rangés en onglets : « Général »,
     « Modèle », « Navigation », « Interface », « Rendu » et « Raccourcis ».
 
 Au centre, la **vue** montre le modèle en 3D, avec ses trois axes : rouge, vert et bleu (la

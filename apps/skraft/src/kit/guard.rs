@@ -73,6 +73,8 @@ fn no_layer_is_named_outside_the_kit() {
 /// What `kit/widgets.rs` gives that is no widget of its own, so not in the gallery: a widget's
 /// parts and settings, what it answers, its constants, the helpers that paint for it.
 const NOT_IN_GALLERY: &[&str] = &[
+    // A link's underline, shown with `link`.
+    "underline",
     "Confirm",
     "BoxAnswer",
     "BoxPart",

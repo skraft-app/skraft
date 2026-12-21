@@ -16,6 +16,28 @@ pub fn civil_from_days(days: i64) -> (i64, u32, u32) {
     (yoe + era * 400 + i64::from(m <= 2), m, d)
 }
 
+/// The day counted from 1970-01-01 of a date (year, month, day): [`civil_from_days`]'s
+/// inverse (Howard Hinnant's `days_from_civil`).
+pub fn days_from_civil(y: i64, m: u32, d: u32) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let mp = i64::from(if m > 2 { m - 3 } else { m + 9 });
+    let doy = (153 * mp + 2) / 5 + i64::from(d) - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// The day counted from 1970-01-01 of an ISO date, `2026-12-18` (what follows the day, a time,
+/// is let be).
+pub fn parse_iso(date: &str) -> Option<i64> {
+    let mut parts = date.get(..10)?.split('-');
+    let y = parts.next()?.parse().ok()?;
+    let m = parts.next()?.parse().ok().filter(|m| (1..=12).contains(m))?;
+    let d = parts.next()?.parse().ok().filter(|d| (1..=31).contains(d))?;
+    Some(days_from_civil(y, m, d))
+}
+
 /// The days from 1970-01-01 to `t` (UTC).
 pub fn days(t: SystemTime) -> i64 {
     t.duration_since(UNIX_EPOCH).map_or(0, |d| (d.as_secs() / 86_400) as i64)
@@ -73,5 +95,17 @@ mod tests {
         assert_eq!(civil_from_days(20_774), (2026, 11, 17));
         assert_eq!(format(20_774), "17/11/2026");
         assert_eq!(days(UNIX_EPOCH + std::time::Duration::from_secs(20_774 * 86_400 + 3_600)), 20_774);
+    }
+
+    #[test]
+    fn iso_dates_read_back() {
+        for day in [0, 11_016, 20_774, -1, 50_000] {
+            let (y, m, d) = civil_from_days(day);
+            assert_eq!(days_from_civil(y, m, d), day);
+        }
+        assert_eq!(parse_iso("2026-11-17"), Some(20_774));
+        assert_eq!(parse_iso("2026-11-17T10:00:00Z"), Some(20_774));
+        assert_eq!(parse_iso("2026-13-01"), None);
+        assert_eq!(parse_iso("hier"), None);
     }
 }

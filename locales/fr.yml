@@ -83,6 +83,8 @@ menu:
     # Opens the user guide on the web, in the interface's language (docs/guide.md#on-the-web).
     guide: "Guide d'utilisation"
     updates: "Rechercher des mises à jour"
+    # Opens the box to support Skraft (docs/ui/community.md).
+    support: "Soutenir Skraft"
     services: "Services"
     hide: "Masquer %{app}"
     hide_others: "Masquer les autres"
@@ -691,14 +693,72 @@ start:
   open: "Ouvrir un fichier"
   import: "Importer un fichier STEP ou SKP"
   recent: "Fichiers récents"
-  # Desktop: the browser keeps no paths.
-  no_recent: "Aucun fichier récent"
   # When a recent file last changed, under its name.
   today: "Aujourd'hui"
   yesterday: "Hier"
   missing: "Fichier introuvable"
   # The × of a missing file's card.
   forget_tip: "Retirer de la liste"
+  # The community's news, under the recent files (docs/ui/community.md).
+  news: "Actualités"
+  all_news: "Toutes les actualités"
+
+# Supporting Skraft on Open Collective: the title bar's button and its box
+# (docs/ui/community.md).
+support:
+  button: "Soutenir"
+  button_tip: "Skraft est open source et ouvert à tous : soutenez son développement"
+  title: "Soutenir Skraft"
+  # After the pitch: the guide's page on how Skraft is funded.
+  learn_more: "En savoir plus sur le financement de Skraft"
+  pitch: "Skraft est open source, ouvert à tous et développé en toute indépendance : il n'évolue que grâce à vos dons. Chaque contribution, même petite, paie du temps de développement, les prochaines fonctions et les versions pour chaque système."
+  # Above the tiers, all of them monthly; or not.
+  monthly: "Offrir chaque mois"
+  choose: "Choisir un soutien"
+  # An amount (`value`, `symbol`: « 3 », « € »).
+  money: "%{value} %{symbol}"
+  # After a tier's amount: how often.
+  month: "/ mois"
+  year: "/ an"
+  # Over the middle of the personal tiers.
+  suggested: "Suggéré"
+  # A membership's givers, after its name and under theirs in the list: they get a status
+  # the gifts do not.
+  patron: "Mécène"
+  tier_tip: "« %{tier} » sur Open Collective"
+  # Under a tier: how many give at it.
+  people: "%{count} personne"
+  people_plural: "%{count} personnes"
+  free_gift: "Ou faire un don libre, une seule fois"
+  # No tier read yet (offline at the first launch).
+  open: "Contribuer sur Open Collective"
+  transparency: "Dons reçus et publiés sur Open Collective : chaque dépense y est visible."
+  backers: "Ils soutiennent Skraft"
+  donors: "%{count} donateur"
+  donors_plural: "%{count} donateurs"
+  this_year: "%{amount} cette année"
+  # After the donors shown: a link to them all on Open Collective.
+  others: "et %{count} autre"
+  others_plural: "et %{count} autres"
+  # A donor who gives without their name.
+  anonymous: "Anonyme"
+  none: "Soyez le premier à soutenir Skraft !"
+  close: "Fermer"
+  # The tiers, by their slug on Open Collective: each gives the same thanks; the sentence
+  # weighs the sum against what Skraft saves.
+  tier:
+    sandwich:
+      name: "Un sandwich"
+      gain: "Une seule erreur de cote évitée et c'est remboursé"
+    dejeuner:
+      name: "Un déjeuner"
+      gain: "Moins cher qu'une pièce gâchée"
+    livre:
+      name: "Un livre"
+      gain: "Une heure de dessin gagnée par mois, et c'est rentabilisé"
+    outil:
+      name: "Un bon outil"
+      gain: "Moins cher qu'une journée de travail perdue"
 
 # The command palette (Cmd/Ctrl+K).
 palette:
@@ -876,6 +936,8 @@ prefs:
   general:
     check_updates: "Vérifier les mises à jour"
     check_updates_tip: "Au lancement, au plus une fois par jour, Skraft demande à GitHub le numéro de la dernière version. Aucune donnée personnelle ni document n'est envoyé."
+    news: "Afficher les actualités"
+    news_tip: "Les actualités de Skraft sur la page d'accueil. Au lancement, au plus une fois par jour, Skraft les lit sur skraft.app. Aucune donnée personnelle ni document n'est envoyé."
     language: "Langue"
     # The language menu's first entry: the system's language, then its catalog's name
     # (src/language.rs).
