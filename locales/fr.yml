@@ -910,9 +910,8 @@ option_bar:
     y_tip: "Verrouiller sur l'axe vert (flèche gauche)"
     z: "Z"
     z_tip: "Verrouiller sur l'axe bleu (flèche haut)"
-  # The group of the lone options (toggles), at the end of the bar.
-  options: "Options"
-  options_tip: "Les options à activer ou désactiver"
+  # The « » » menu holding the groups the card has no room for (docs/ui/interface.md#overflow).
+  more_tip: "Les options qui ne tiennent pas dans la barre"
   # The open part's scope, before its choices (those of the booleans' scope).
   part_scope_tip: "Ce que les modifications de la pièce ouverte changent (revient à tous les exemplaires à chaque ouverture)"
 

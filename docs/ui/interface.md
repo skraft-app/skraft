@@ -998,14 +998,40 @@ The bar's buttons are drawn like the ribbon's (no frame until hovered, the selec
 outline when on), an icon's button square. A choice is a **segmented control**: its values side
 by side, drawn like the ribbon's buttons (no track, no outline around the group), the chosen
 one's mark — a selected ribbon button's fill and outline — sliding to the value chosen, easing
-out in 0.18 s (`widgets::segmented`). Each choice comes after its name (no colon, grey like a
-caption), the groups apart by separators; the lone toggles come last, together in an
-**"Options"** group, without separators between them. The fills and outlines — the marks, a
+out in 0.18 s (`widgets::segmented`). Each choice and each field comes after its name (no colon,
+grey like a caption), the groups apart by separators but for two fields side by side, their
+names enough to part them; the lone toggles come last, together, after a separator and with no
+name (an "Options" before icons said nothing: dropped 2026-12-21). The fills and outlines — the marks, a
 button hovered, the length fields' ground and outline — fade with their card while it is
 translucent (`style::fill_alpha`), their ink not; a toggle's swatch (« Pipette »'s material)
 keeps its colour. A rail around each choice and each toggle (the values of a choice in one
 hollow track, a toggle a rail of one cell) was tried (2026-11-18) and dropped for the ribbon's
 look.
+
+### Overflow
+
+The tool's card never runs past the room the view leaves it (between the dock's columns, beside
+the context card): its **groups** — a field, a choice, the toggles together — are laid out in
+the tool's order, and those past the room go, from the last on, into a **« » » menu** at the
+card's end (`viewport::options::tool_options`, the room given by `App::option_cards`). Each
+group's width is the one drawn at the frame before (kept under the tool's options' keys); the
+row's widths changing, the pass is discarded, so the card never shows between two layouts. At
+least one group stays in the row; a phone's row too narrow even for it scrolls sideways
+([Touch](touch.md)).
+
+The menu is a small upright bar: a field on a row after its name, a choice's name as a caption
+then a row for each value (its icon and label, the one chosen lit), a toggle a row lit while on
+(`MenuEntry`), separators as in the row; the handles are the row's (`option:<key>`,
+`option:<key>:<value>`), the button's `option:more`. Its « » » is grey as the groups' names
+(what holds options, not one of them), 16 pt as the ribbon's « » », in a `bar_menu` square.
+
+**Why** « » »: the ribbon's groups and the tab strip's tabs left out already go to one, opening
+downwards, as a macOS toolbar's overflow; « ▾ » chooses what a bar shows (`pin_menu`), « ⋯ »
+reads as more actions. **Why** the tail first: the toggles come last, the least used while
+drawing. **Why** not narrower labels (icons in the fields, names only in tips): the names read
+at once, the fields' « × » kept as OpenCutList's; the bar was made shorter by fields as wide as
+their values (a count 48 pt, a length or an angle 64 pt, its « × » in it), no separator between
+two fields and no "Options" name — the regular prism's card from 1033 to 888 pt (2026-12-21).
 
 ### Length options
 
