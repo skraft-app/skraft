@@ -8,7 +8,7 @@ Every page of the guide refers to the regions of this window. They are shown her
 <!-- src: 334881b2ac47 -->
 ![The Skraft window and its numbered regions](../images/en/screen-01-window.png)
 
-<!-- src: bacd276f4a38 -->
+<!-- src: 6d89c3763d61 -->
 1. **The ribbon.** On the left, the workspace: “Modeling” to draw, “Parts list” to count the
    parts, “Drawing” for sheets to print. On the right, the “Build”, “Compose” and “Inspect”
    tabs, each with its tools in groups: “Draw”, “Manipulate”, “Reshape”… A lit tool is the
@@ -29,9 +29,10 @@ Every page of the guide refers to the regions of this window. They are shown her
    help. On the right, the “Measurements”: a value typed on the keyboard goes there, without
    clicking in it first.
 8. **The [“Command Palette”](palette.md).** Finds any command by its name.
-9. **The remote control mark.** Pale while it is off; a click opens its menu, which turns it on
+9. **[“Support”](support.md).** To support Skraft's development with a donation.
+10. **The remote control mark.** Pale while it is off; a click opens its menu, which turns it on
    for a script or an [AI assistant](ai-assistant.md) ([Remote control](advanced.md#remote-control)).
-10. **The “Preferences”.** The app's settings, in tabs: “General”, “Model”, “Navigation”,
+11. **The “Preferences”.** The app's settings, in tabs: “General”, “Model”, “Navigation”,
     “Interface”, “Rendering” and “Shortcuts”.
 
 <!-- src: 9023fd36bcdc -->
