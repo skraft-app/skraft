@@ -118,7 +118,7 @@ or `view.home` (« Page d'accueil »), the tabs staying open. The app's mark, it
 is (« Modeleur 3D sur de vrais solides »), then New, Open and Import as `LabelButton`s, New the
 main one (filled with the selection's colours, as a modal box's ok); on one line, stacked full
 width (320 at most) when the line does not fit (a narrow window, a phone). Under them the
-recent files (desktop) as cards, four on a line (two when narrower than 150 each): the picture
+recent files (desktop; none, no section) as cards, four on a line (two when narrower than 150 each): the picture
 of each one's model its file carries ([File format](../io/file-format.md)) on the view's
 ground, or the app's mark, faint, for a file without one; its name, and when it last changed
 (« Aujourd'hui », « Hier », else its date). Hovered, outlined in the accent; a click opens it,

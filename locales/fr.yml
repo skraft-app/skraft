@@ -691,8 +691,6 @@ start:
   open: "Ouvrir un fichier"
   import: "Importer un fichier STEP ou SKP"
   recent: "Fichiers récents"
-  # Desktop: the browser keeps no paths.
-  no_recent: "Aucun fichier récent"
   # When a recent file last changed, under its name.
   today: "Aujourd'hui"
   yesterday: "Hier"

@@ -185,11 +185,11 @@ pub(crate) fn show(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: 
             ui.label(egui::RichText::new(t!("start.tagline")).size(TAGLINE_SIZE).weak());
             ui.add_space(28.0);
             buttons(ui, actions);
-            if cfg!(target_arch = "wasm32") {
-                return;
+            // The recent files only when there are some (desktop).
+            if !cfg!(target_arch = "wasm32") && !recent.is_empty() {
+                ui.add_space(48.0);
+                cards(ui, theme, recent, looked, actions);
             }
-            ui.add_space(48.0);
-            cards(ui, theme, recent, looked, actions);
             ui.add_space(24.0);
         })
     });
@@ -207,7 +207,7 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
     let card_w = (width - CARD_GAP * (columns - 1) as f32) / columns as f32;
     let picture_h = (card_w * CARD_PICTURE).round();
     let card_h = picture_h + CARD_TEXT;
-    let rows = recent.len().div_ceil(columns).max(1);
+    let rows = recent.len().div_ceil(columns);
     let heading = 26.0;
     let height = heading + rows as f32 * card_h + (rows - 1) as f32 * CARD_GAP;
     let (area, _) = ui.allocate_exact_size(egui::vec2(width, height), egui::Sense::hover());
@@ -215,11 +215,6 @@ fn cards(ui: &mut egui::Ui, theme: &Theme, recent: &[String], looked: &Recent, a
     let weak = v.weak_text_color();
     let painter = ui.painter();
     section_title(painter, area.min, &t!("start.recent"), weak);
-    if recent.is_empty() {
-        let none = painter.layout_no_wrap(t!("start.no_recent"), egui::FontId::proportional(13.0), weak);
-        painter.galley(area.min + egui::vec2(0.0, heading), none, weak);
-        return;
-    }
     let view = crate::kit::style::color(theme.ui.view);
     let today = days(SystemTime::now());
     for (k, path) in recent.iter().enumerate() {

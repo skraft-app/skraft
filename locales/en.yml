@@ -637,7 +637,6 @@ start:
   open: "Open a File"
   import: "Import a STEP or SKP File"
   recent: "Recent Files"
-  no_recent: "No recent files"
   today: "Today"
   yesterday: "Yesterday"
   missing: "File not found"
