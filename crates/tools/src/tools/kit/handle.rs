@@ -81,7 +81,7 @@ impl Bounds {
     fn add_mesh(&mut self, m: &crate::scene::DefinitionMesh, t: DAffine3) {
         for pm in &m.parts {
             for v in &pm.mesh.positions {
-                self.add(t.transform_point3(pm.mesh.origin + DVec3::new(v[0] as f64, v[1] as f64, v[2] as f64)));
+                self.add(t.transform_point3(pm.mesh.point(v)));
             }
         }
     }

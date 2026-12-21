@@ -457,7 +457,7 @@ impl TaperTool {
             Some(f) => {
                 let dots = f.flat.map_or(Vec::new(), |n| Self::squares(cx, f, n));
                 let wire = Self::mesh_of(cx, f).map_or(Vec::new(), |m| {
-                    let at = |p: &[f32; 3]| f.transform.transform_point3(m.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
+                    let at = |p: &[f32; 3]| f.transform.transform_point3(m.point(p));
                     m.edges.iter().flat_map(|l| l.windows(2).map(|w| (at(&w[0]), at(&w[1]))).collect::<Vec<_>>()).collect()
                 });
                 (dots, wire)

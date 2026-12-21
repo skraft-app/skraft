@@ -858,7 +858,7 @@ impl PanelingTool {
             let Some(t) = task(panel) else { continue };
             if let Some(k) = cx.panels.iter().find(|k| Arc::ptr_eq(&k.shape, &s.shape) && k.task == t) {
                 let m = &k.mesh;
-                let at = |p: &[f32; 3]| k.frame.transform_point3(m.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
+                let at = |p: &[f32; 3]| k.frame.transform_point3(m.point(p));
                 let tris = m.indices.iter().map(|&i| at(&m.positions[i as usize])).collect();
                 let lines = m.edges.iter().flat_map(|l| l.windows(2).map(|w| (at(&w[0]), at(&w[1]))).collect::<Vec<_>>()).collect();
                 made.push((tris, lines));

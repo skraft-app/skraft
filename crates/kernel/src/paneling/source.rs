@@ -191,7 +191,7 @@ impl PanelMesh {
     pub fn from_faceted(r: &Record, display: &Mesh) -> Result<(PanelMesh, Vec<u32>), SourceError> {
         let mut welder = Welder { points: Vec::new(), grid: HashMap::new() };
         let vertex_ids: Vec<usize> = r.vertices.iter().map(|v| welder.weld(DVec3::from_array(v.point))).collect();
-        let at = |p: &[f32; 3]| display.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64);
+        let at = |p: &[f32; 3]| display.point(p);
         let mut polylines: HashMap<u32, Vec<DVec3>> = HashMap::new();
         for (k, line) in display.edges.iter().enumerate() {
             if let Some(&id) = display.edge_ids.get(k) {

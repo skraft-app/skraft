@@ -5193,7 +5193,7 @@ fn mesh_bounds_of(e: &Editor, path: &EntityPath) -> (DVec3, DVec3) {
     for part in &e.scene().definition_mesh(def).unwrap().parts {
         let m = &part.mesh;
         for p in &m.positions {
-            let w = t.transform_point3(m.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
+            let w = t.transform_point3(m.point(p));
             lo = lo.min(w);
             hi = hi.max(w);
         }
@@ -7609,6 +7609,47 @@ fn a_module_or_a_composition_made_is_offered_its_name_by_a_toast() {
     assert!(e.name_refusal(&naming, " ").is_some());
     e.give_name(&naming, "Perçages").unwrap();
     assert_eq!(e.document().part(part).unwrap().body(def).unwrap().name, "Perçages");
+}
+
+#[test]
+fn rectangle_selection_takes_an_open_parts_bodies() {
+    // A box drilled twice, opened: the rectangle takes its bodies as it takes parts, whatever
+    // their sign (docs/model/opening-a-part.md#editing-the-bodies).
+    use skraft_model::{Scope, Sign};
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
+    let target = EntityPath::root(a);
+    let drill = |x: f64| Operation::AddBody {
+        target: target.clone(),
+        primitive: Primitive::Cylinder { origin: DVec3::new(x, 50.0, -5.0), radius: 4.0, height: 60.0 },
+        placement: glam::DAffine3::IDENTITY,
+        sign: Sign::Negative,
+        scope: Scope::All,
+    };
+    let holes = [e.apply(drill(20.0)).unwrap().unwrap().body_occurrences[0], e.apply(drill(80.0)).unwrap().unwrap().body_occurrences[0]];
+    e.enter(a);
+    e.set_tool(ToolKind::Select);
+    let none = Modifiers::default();
+    // Left to right around the first hole only: that hole (the blank not enclosed).
+    drag(&mut e, DVec3::new(10.0, 60.0, 0.0), DVec3::new(30.0, 40.0, 0.0), none);
+    assert_eq!(e.selection(), &[holes[0]]);
+    // The same rectangle right to left: the blank too, touched.
+    drag(&mut e, DVec3::new(30.0, 40.0, 0.0), DVec3::new(10.0, 60.0, 0.0), none);
+    assert_eq!(e.selection().len(), 2);
+    assert!(e.selection().contains(&holes[0]));
+    // Left to right around it all: the blank and both holes.
+    drag(&mut e, DVec3::new(-50.0, 150.0, 0.0), DVec3::new(150.0, -50.0, 0.0), none);
+    assert_eq!(e.selection().len(), 3);
+    // Shift toggles: the second hole taken out.
+    drag(&mut e, DVec3::new(70.0, 60.0, 0.0), DVec3::new(90.0, 40.0, 0.0), Modifiers { toggle: true, copy: false });
+    assert_eq!(e.selection().len(), 2);
+    assert!(!e.selection().contains(&holes[1]));
+    // While dragging, what it would take is shown selected.
+    e.input(ToolInput::DragStart { px: px(&e, DVec3::new(10.0, 60.0, 0.0)), mods: none });
+    e.input(ToolInput::Drag { px: px(&e, DVec3::new(90.0, 40.0, 0.0)) });
+    assert!(e.view().marquee.as_ref().is_some_and(|m| m.hits == holes));
+    e.input(ToolInput::DragEnd { px: px(&e, DVec3::new(90.0, 40.0, 0.0)), mods: none });
+    assert_eq!(e.selection(), &holes);
 }
 
 /// Three boxes, the first two put in a module: (the editor, the module's occurrence, its
@@ -12269,11 +12310,7 @@ fn the_panels_of_a_panel_stretched_stay_hidden_behind_their_source_while_compute
     for (def, ps) in e.view().batches.iter().filter(|(def, _)| made.contains(def)) {
         let dm = e.scene().definition_mesh(*def).unwrap();
         for p in ps {
-            for q in dm
-                .parts
-                .iter()
-                .flat_map(|m| m.mesh.positions.iter().map(|q| m.mesh.origin + DVec3::new(q[0] as f64, q[1] as f64, q[2] as f64)))
-            {
+            for q in dm.parts.iter().flat_map(|m| m.mesh.positions.iter().map(|q| m.mesh.point(q))) {
                 hi = hi.max(p.transform.transform_point3(q).x);
             }
         }

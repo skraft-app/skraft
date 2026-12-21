@@ -1250,9 +1250,8 @@ mod tests {
             let (lo, hi) = preview.bounds.unwrap();
             assert!((lo - exact.0).abs().max_element() < 0.03 * diagonal, "{lo} against {}", exact.0);
             assert!((hi - exact.1).abs().max_element() < 0.03 * diagonal, "{hi} against {}", exact.1);
-            let origin = preview.mesh.origin;
             for v in &preview.mesh.positions {
-                let p = origin + DVec3::new(v[0] as f64, v[1] as f64, v[2] as f64);
+                let p = preview.mesh.point(v);
                 assert!(p.cmpge(lo - DVec3::splat(1e-3)).all() && p.cmple(hi + DVec3::splat(1e-3)).all(), "{p} out of its box");
             }
             assert_eq!(solid.display_at(Quality::Final).unwrap().bounds, Some(exact));

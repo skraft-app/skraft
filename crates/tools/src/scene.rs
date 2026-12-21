@@ -731,6 +731,17 @@ impl DisplayScene {
             .filter_map(|(p, key, piece)| self.definitions.get(key).and_then(|d| d.parts.first()).map(|m| (p, m, *piece)))
     }
 
+    /// The open level's bodies shown — blanks, and tools (negative: `true`) —, not those around
+    /// it, with their meshes placed: what a click or a rectangle takes in an open part
+    /// (docs/model/opening-a-part.md).
+    pub fn open_bodies(&self) -> impl Iterator<Item = (Id, bool, &Placement, &PartMesh)> {
+        self.recipe_pieces().filter_map(|(p, m, piece)| match piece {
+            Piece::Blank(id) => Some((id, false, p, m)),
+            Piece::Tool(id) => Some((id, true, p, m)),
+            _ => None,
+        })
+    }
+
     /// The geometry inferences see ([`DisplayScene::inferable`]) whose world box `accept`s, in
     /// the same order: `accept` must hold of a box whenever it holds of one inside it.
     pub fn inferable_where(&self, accept: impl Fn(&(DVec3, DVec3)) -> bool) -> Vec<(&Placement, &PartMesh, Piece)> {
@@ -1480,22 +1491,15 @@ impl DisplayScene {
 }
 
 impl DisplayScene {
-    /// The body of the recipe shown that `ray` meets first, the part drawn by
-    /// `part_to_world`, with the distance along the ray: a negative one (a machining) first,
-    /// whatever the depth — they lie inside the positive ones, drawn as ghosts —, else a
-    /// positive one.
-    pub fn pick_body(&self, ray: &Ray, part_to_world: DAffine3) -> Option<(Id, f64)> {
-        let recipe = self.recipe.as_ref()?;
-        self.pick_in(&recipe.tools, ray, part_to_world).or_else(|| self.pick_in(&recipe.blanks, ray, part_to_world))
-    }
-
-    /// The body of `bodies` that `ray` meets first, and where.
-    fn pick_in(&self, bodies: &[RecipeTool], ray: &Ray, part_to_world: DAffine3) -> Option<(Id, f64)> {
-        let mut best: Option<(Id, f64)> = None;
-        for tool in bodies {
-            let Some(part) = self.definitions.get(&tool.key).and_then(|d| d.parts.first()) else { continue };
+    /// The body of the open level shown ([`DisplayScene::open_bodies`]) that `ray` meets
+    /// first, with the distance along the ray: a negative one (a machining) first, whatever the
+    /// depth — they lie inside the positive ones, drawn as ghosts —, else a positive one.
+    pub fn pick_body(&self, ray: &Ray) -> Option<(Id, f64)> {
+        // Per sign, negative first: the nearest met.
+        let mut best: [Option<(Id, f64)>; 2] = [None, None];
+        for (id, negative, place, part) in self.open_bodies() {
             let Some(b) = part.bounds else { continue };
-            let t = part_to_world * tool.placement;
+            let t = place.transform;
             let inv = t.inverse();
             let (o, d) = (inv.transform_point3(ray.origin), inv.transform_vector3(ray.dir));
             if !ray_box(o, d, b, ray.t_min) {
@@ -1504,11 +1508,12 @@ impl DisplayScene {
             let clip = self.section.map(|s| (inv.transform_point3(s.origin), inv.transform_vector3(s.normal)));
             let Some((k, _, _)) = ray_mesh(o, d, &part.mesh, ray.t_min, clip) else { continue };
             let world_t = (t.transform_point3(o + d * k) - ray.origin).dot(ray.dir);
+            let best = &mut best[usize::from(!negative)];
             if best.is_none_or(|(_, b)| world_t < b) {
-                best = Some((tool.body, world_t));
+                *best = Some((id, world_t));
             }
         }
-        best
+        best[0].or(best[1])
     }
 }
 
@@ -1615,7 +1620,7 @@ fn revision(at: usize, state: State, faces: &BTreeMap<u32, Seen>, tier: u8) -> u
 }
 
 fn mesh_bounds(m: &Mesh) -> Option<(DVec3, DVec3)> {
-    let mut it = m.positions.iter().map(|p| m.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
+    let mut it = m.positions.iter().map(|p| m.point(p));
     let first = it.next()?;
     Some(it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p))))
 }
@@ -1637,7 +1642,7 @@ pub(crate) fn placed_bounds(t: &DAffine3, m: &PartMesh) -> Option<(DVec3, DVec3)
         return Some(transform_bounds(t, b));
     }
     let mesh = &m.mesh;
-    let mut it = mesh.positions.iter().map(|p| t.transform_point3(mesh.origin + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64)));
+    let mut it = mesh.positions.iter().map(|p| t.transform_point3(mesh.point(p)));
     let first = it.next()?;
     Some(it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p))))
 }

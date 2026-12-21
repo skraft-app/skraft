@@ -58,6 +58,8 @@ Elle vaut pour tous les outils qui prennent des pièces.
 ## Bon à savoir
 
 - Un guide proche du pointeur se prend avant la pièce qui est dessous.
+- Dans une pièce ouverte, le clic et le rectangle prennent ses corps, bruts comme usinages,
+  de la même façon ([Grouper et dégrouper](bodies.md)).
 - « Tout sélectionner » (⌘A) prend tout ce qui est au niveau ouvert ([Éditer](editing.md)).
 - Changer l'option « Sélection » vide la sélection.
 

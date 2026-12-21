@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/editor/mod.rs, crates/tools/src/editor/view.rs, crates/tools/src/scene.rs, crates/tools/src/tools/mod.rs, crates/render/src/lib.rs, apps/skraft/src/workspaces/common/viewport.rs]
+code: [crates/tools/src/editor/mod.rs, crates/tools/src/editor/view.rs, crates/tools/src/scene.rs, crates/tools/src/tools/mod.rs, crates/tools/src/tools/kit/marquee.rs, crates/render/src/lib.rs, apps/skraft/src/workspaces/common/viewport.rs]
 ---
 
 # Opening a part: its axes and its machinings
@@ -121,7 +121,12 @@ the piece they make; the user wanted the piece seen while its bodies are being w
   opens the part and selects the body (Cmd, Ctrl elsewhere, adds or removes; Shift takes a range:
   [Selecting in a list](../ui/interface.md#selecting-in-a-list)). The entity info shows what is
   selected, a body too ([Bodies](bodies.md)).
-- Not yet: marquee selection of bodies (the marquee takes occurrences).
+- **A rectangle takes bodies** as it takes parts outside ([Selection](../tools/selection.md)):
+  left to right those of the level open lying entirely inside it, right to left those it
+  touches, whatever their sign; Shift toggles them. Only the level open's bodies shown, not
+  those around a composition open nor those hidden with the rest of the part:
+  `DisplayScene::open_bodies` is the one walk of them, the click's (`pick_body`) and the
+  rectangle's (`marquee_hits`, so Select and every tool's picking phase take them).
 
 ## Tools taking whole parts
 
