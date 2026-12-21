@@ -8,7 +8,7 @@ use crate::commands::Action;
 use crate::kit::icons;
 use crate::kit::style::Tip;
 use crate::kit::widgets::{
-    ChoiceList, Field, MenuEntry, MenuFace, OPTION_HEIGHT, Segment, TextButton, bar_menu, framed_field, option_button, segmented,
+    ChoiceList, Field, MenuEntry, MenuFace, OPTION_HEIGHT, Segment, TextButton, bar_menu_kept_open, framed_field, option_button, segmented,
 };
 
 /// Whether the context card has anything to show (docs/ui/interface.md#context-card): the
@@ -254,7 +254,8 @@ pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, room: f32, actions: &mut
             // As small as the ribbon's « » » (at the options' size, its strokes read heavier than
             // theirs), grey as the groups' names: what holds options, not one of them.
             let face = MenuFace::Icon { icon: icons::MORE, glyph: MORE_ICON, ink: ui.visuals().weak_text_color() };
-            let response = bar_menu(ui, face, OPTION_HEIGHT, |ui| {
+            // Kept open by a click in it: a field of it is typed in; its rows close it.
+            let response = bar_menu_kept_open(ui, face, OPTION_HEIGHT, |ui| {
                 for (i, g) in groups.iter().enumerate().skip(shown) {
                     if i > shown && separated(&groups[i - 1], g) {
                         ui.separator();
@@ -328,8 +329,11 @@ fn group_menu(ui: &mut egui::Ui, editor: &Editor, g: &Group, actions: &mut Vec<A
                 if let Some(image) = icon(c.icon) {
                     entry = entry.icon(image);
                 }
-                if entry.show(ui) && current != c.value {
-                    actions.push(Action::ToolOption(o.key, OptionValue::Choice(c.value.to_owned())));
+                if entry.show(ui) {
+                    ui.close();
+                    if current != c.value {
+                        actions.push(Action::ToolOption(o.key, OptionValue::Choice(c.value.to_owned())));
+                    }
                 }
             }
         }
@@ -341,6 +345,7 @@ fn group_menu(ui: &mut egui::Ui, editor: &Editor, g: &Group, actions: &mut Vec<A
                     entry = entry.icon(image);
                 }
                 if entry.show(ui) {
+                    ui.close();
                     actions.push(Action::ToolOption(o.key, OptionValue::Toggle(!on)));
                 }
             }

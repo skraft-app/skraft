@@ -311,7 +311,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   name, its search): a veil when hovered or pressed, under what is drawn in it.
 - **`bar_menu`**, a bar's menu button (the title bar's « Fichier », its remote control mark, the
   option bar's « » »): frameless, lit while its menu is open (`menu_open`), its menu in the app's
-  style. An icon's
+  style, closed by a click in it or out of it; **`bar_menu_kept_open`** closed only by a click out
+  of it, Esc or its rows (`ui.close()`), a field of it typed in (the option bar's « » »). An icon's
   face (`MenuFace::Icon`) is an `IconButton` (`Look::Veil`), lit while its menu is open: egui's
   image button kept margins changing with its state, 2 pt narrower hovered, and the menu hung
   from it moved.
@@ -1023,8 +1024,9 @@ least one group stays in the row; a phone's row too narrow even for it scrolls s
 
 The menu is a small upright bar: a field on a row after its name, a choice's name as a caption
 then a row for each value (its icon and label, the one chosen lit), a toggle a row lit while on
-(`MenuEntry`), separators as in the row; the handles are the row's (`option:<key>`,
-`option:<key>:<value>`), the button's `option:more`. Its « » » is grey as the groups' names
+(`MenuEntry`), separators as in the row; a click in it leaves it open, so that a field is typed
+in (`bar_menu_kept_open`), a choice's or a toggle's row closing it; the handles are the row's
+(`option:<key>`, `option:<key>:<value>`), the button's `option:more`. Its « » » is grey as the groups' names
 (what holds options, not one of them), 16 pt as the ribbon's « » », in a `bar_menu` square.
 
 **Why** « » »: the ribbon's groups and the tab strip's tabs left out already go to one, opening

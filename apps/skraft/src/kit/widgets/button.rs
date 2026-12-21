@@ -372,8 +372,24 @@ pub(crate) enum MenuFace {
 
 /// A bar's menu button (the title bar's « Fichier », its remote control mark), `height` high
 /// (an icon's a square): frameless, lit while its menu is open, its menu in the app's style
-/// filled by `content`. Its response.
+/// filled by `content`, closed by a click in it or out of it. Its response.
 pub(crate) fn bar_menu(ui: &mut egui::Ui, face: MenuFace, height: f32, content: impl FnOnce(&mut egui::Ui)) -> egui::Response {
+    bar_menu_closed_by(ui, face, height, egui::PopupCloseBehavior::CloseOnClick, content)
+}
+
+/// A [`bar_menu`] that a click in it leaves open, a field of it typed in (the option bar's « » »):
+/// closed by a click out of it, Esc, or its rows themselves (`ui.close()`).
+pub(crate) fn bar_menu_kept_open(ui: &mut egui::Ui, face: MenuFace, height: f32, content: impl FnOnce(&mut egui::Ui)) -> egui::Response {
+    bar_menu_closed_by(ui, face, height, egui::PopupCloseBehavior::CloseOnClickOutside, content)
+}
+
+fn bar_menu_closed_by(
+    ui: &mut egui::Ui,
+    face: MenuFace,
+    height: f32,
+    close: egui::PopupCloseBehavior,
+    content: impl FnOnce(&mut egui::Ui),
+) -> egui::Response {
     let style = crate::kit::style::menu;
     match face {
         MenuFace::Text { label, padding } => {
@@ -382,7 +398,7 @@ pub(crate) fn bar_menu(ui: &mut egui::Ui, face: MenuFace, height: f32, content: 
                 ui.spacing_mut().button_padding.x = padding;
                 backed(ui, menu_open, |ui| {
                     egui::containers::menu::MenuButton::from_button(unframed(button))
-                        .config(egui::containers::menu::MenuConfig::new().style(style))
+                        .config(egui::containers::menu::MenuConfig::new().style(style).close_behavior(close))
                         .ui(ui, content)
                         .0
                 })
@@ -395,7 +411,7 @@ pub(crate) fn bar_menu(ui: &mut egui::Ui, face: MenuFace, height: f32, content: 
         MenuFace::Icon { icon, glyph, ink } => {
             let open = egui::Popup::is_id_open(ui.ctx(), ui.next_auto_id().with("popup"));
             let r = IconButton::new(icon, height, glyph).look(Look::Veil).ink(ink).lit(open).show(ui);
-            egui::Popup::menu(&r).style(style).show(content);
+            egui::Popup::menu(&r).style(style).close_behavior(close).show(content);
             r
         }
     }
