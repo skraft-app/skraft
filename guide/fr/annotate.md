@@ -11,7 +11,7 @@ Le groupe « Coter » a cinq outils. Chacun se termine par Espace, Échap revien
   puis où poser la cote : horizontale, verticale ou alignée, selon le pointeur. Loin de tout
   sommet, elle prend une arête droite : d'un sommet à une arête, ou entre deux arêtes
   parallèles, elle mesure la distance perpendiculaire, l'arête prolongée d'un trait quand il le
-  faut.
+  faut. Le contour d'un cylindre ou d'un cône vu de côté se prend comme une arête droite.
 
   ![Une cote entre deux coins de la vue de face](../images/fr/annotate-01-linear.png)
 
@@ -19,6 +19,12 @@ Le groupe « Coter » a cinq outils. Chacun se termine par Espace, Échap revien
   la cote part de son centre ; vue de biais, en ellipse, elle se pose au bout d'une ligne de
   repère vers le cercle. Ils prennent aussi un arrondi vu de côté, dans n'importe quelle vue : cliquer l'une de ses
   arêtes droites, puis où poser la cote, au bout d'une ligne de repère.
+
+  « Diamètre » cote aussi un cylindre vu de côté, une tige ou un manche, sans vue de bout :
+  cliquer l'un de ses deux contours, puis où poser la cote. Elle va d'un contour à l'autre et se
+  lit « Ø 24 ».
+
+  ![Une tige vue de côté : son diamètre, et sa distance au bloc](../images/fr/annotate-12-outline.png)
 - « Angle » : cliquer deux arêtes droites, puis où poser l'arc.
 - « Chanfrein » : cliquer une arête d'un chanfrein, dans n'importe quelle vue, puis où poser la
   cote, au bout d'une ligne de repère. Elle donne sa distance et son angle, « 10 × 45° » ; un
@@ -28,7 +34,8 @@ Le groupe « Coter » a cinq outils. Chacun se termine par Espace, Échap revien
 
 Les outils ne prennent que ce que la vue montre : dans une vue « Traits », les arêtes cachées,
 dessinées en pointillé, se cotent aussi ; dans une vue « Rendu » ou « Hybride », seulement les
-sommets et les arêtes visibles. Une arête en partie cachée se prend par sa partie visible.
+sommets, les arêtes et les contours visibles. Une arête en partie cachée se prend par sa partie
+visible.
 
 Une cote donne la vraie mesure, quelle que soit l'échelle de la vue, et suit le modèle quand il
 change. Dans une vue isométrique (ou d'une autre direction en biais), où le papier raccourcit
@@ -40,9 +47,9 @@ une cote d'angle l'angle vrai : 90° au coin d'un cube.
 
 Une vue en perspective se cote de la même façon, le long des axes du modèle : ses cotes fuient
 avec lui, leurs lignes vers les mêmes points que les arêtes, leurs textes et leurs flèches
-gardant leur taille sur le papier. Une vue passée de parallèle à perspective garde ses cotes, et
-l'inverse. Une cote dont un point passe derrière l'œil de la vue n'est plus dessinée : ses infos
-disent « hors champ ».
+gardant leur taille sur le papier. Les contours des cylindres et des cônes ne s'y prennent pas.
+Une vue passée de parallèle à perspective garde ses cotes, et l'inverse. Une cote dont un point
+passe derrière l'œil de la vue n'est plus dessinée : ses infos disent « hors champ ».
 
 ![La même vue en perspective, ses cotes et le diamètre du trou](../images/fr/annotate-09-perspective.png)
 
