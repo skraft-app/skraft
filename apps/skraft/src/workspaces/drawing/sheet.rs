@@ -503,6 +503,12 @@ pub const SCALES: &[f64] = &[
 use skraft_tools::vcb::{Vcb, VcbKind, VcbValue};
 
 impl SheetState {
+    /// What a press at `p` (on screen) lands on: the topmost element right in the level open,
+    /// by its frame drawn last frame.
+    pub(super) fn frame_at(&self, p: egui::Pos2) -> Option<Id> {
+        self.frames.iter().rev().find(|(_, r)| r.contains(p)).map(|(id, _)| *id)
+    }
+
     /// Element `id`'s box in the axes of the level open, as drawn last frame.
     pub fn box_of(&self, id: Id) -> Option<(DVec2, DVec2)> {
         self.boxes.get(&id).copied()
