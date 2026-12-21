@@ -398,7 +398,7 @@ along the normal, a second click (or a typed depth) places it. *View › Affiche
 A display toggle (command `view.grid`, the document's setting `display.grid`, off by default):
 a grid on the XY plane of the context being edited (`Editor::axes_transform`), a disc fading
 out to its rim, its lines in levels ten times apart (1, 10, 100 mm…) that fade in as they grow
-on screen.
+on screen. Points snap to its nodes.
 
 - **Where** (`skraft_tools::grid::placement`): the disc is centred where the line of sight
   through the middle of the view meets the plane — the ground seen there, a model in front of
@@ -422,6 +422,14 @@ on screen.
   fade to the rim. In f32 the coordinates stay small: from the disc's centre, plus the centre's
   modulo the coarsest level's spacing, on whose multiples every level's lines fall. The renderer
   holds no rule: `grid::placement` gives the centre, the radius and the finest level.
+- **Snapping** (`InferKind::OnGrid`, « Sur la grille », [Inferences](../tools/inferences.md)):
+  a point falling on the grid's plane with nothing under the cursor goes to the nearest node of
+  the finest level drawn there (`grid::node`: its cells past `FADE` by the narrower side, as
+  drawn), whatever its distance — as a grid does —, except past three quarters of the disc
+  where the lines fade out. The marker is a cross in the grid's colour.
+  **Why** the finest level drawn, with no aperture: snapping to a coarser level, or only near a
+  node, left lines seen that the cursor did not take. To place a point freely on the ground,
+  the grid is hidden.
 
 ## X-ray
 

@@ -1,12 +1,15 @@
 //! The grid (docs/render/look.md#grid): where it is drawn and its levels as the zoom goes —
-//! the renderer draws what this places.
+//! the renderer draws what this places —, and the node a point of its plane snaps to.
 
-use glam::{DAffine3, DVec2};
+use glam::{DAffine3, DVec2, DVec3};
 
 use crate::camera::Camera;
 
-/// A level's cells on screen (points) where its lines have faded out.
+/// A level's cells on screen (points) where its lines have faded out: the finest level drawn
+/// is the one snapped to, its nodes never closer than this.
 pub const FADE: f64 = 6.0;
+/// How far out in the disc its nodes are snapped to, in radii: its lines half faded there.
+const SNAP_REACH: f64 = 0.75;
 /// The disc's radius, in half diagonals of the view at its centre.
 const RADIUS: f64 = 1.5;
 /// How far the disc's centre may be from the eye, in heights of the eye over the plane: a
@@ -44,14 +47,41 @@ pub fn placement(camera: &Camera, size: DVec2, frame: &DAffine3) -> Placement {
         if t <= reach { (o + d * t).truncate() } else { o.truncate() + d.truncate().normalize_or_zero() * reach }
     };
     let per_point = camera.world_per_pixel(size, frame.transform_point3(centre.extend(0.0)));
-    Placement { centre, radius: RADIUS * size.length() / 2.0 * per_point, spacing: 10f64.powf((FADE * per_point).log10().ceil() - 1.0) }
+    Placement { centre, radius: RADIUS * size.length() / 2.0 * per_point, spacing: finest_drawn(per_point) / 10.0 }
+}
+
+/// The finest level drawn where a point spans `per_point` (mm): its cells past [`FADE`]
+/// points.
+fn finest_drawn(per_point: f64) -> f64 {
+    10f64.powf((FADE * per_point).log10().ceil())
+}
+
+/// The node of the grid on the XY plane of `frame` that `p`, a point of that plane under the
+/// cursor at `px`, snaps to — whatever its distance, as a grid does: the nearest of the finest
+/// level drawn there (its cells past [`FADE`] points); none where the grid fades out.
+pub fn node(camera: &Camera, size: DVec2, frame: &DAffine3, p: DVec3, px: DVec2) -> Option<DVec3> {
+    let disc = placement(camera, size, frame);
+    let local = frame.inverse().transform_point3(p).truncate();
+    if local.distance(disc.centre) > SNAP_REACH * disc.radius {
+        return None;
+    }
+    let spacing = snap_spacing(camera, size, frame, p, px);
+    Some(frame.transform_point3(((local / spacing).round() * spacing).extend(0.0)))
+}
+
+/// The spacing snapped to at `p`, a point of the plane seen at `px`: the finest level drawn
+/// there.
+fn snap_spacing(camera: &Camera, size: DVec2, frame: &DAffine3, p: DVec3, px: DVec2) -> f64 {
+    // Seen at a slant, the cells are narrower across the line of sight: sized by that side,
+    // as they are drawn (docs/render/look.md#grid).
+    let slant = camera.ray(px, size).dir.dot(frame.matrix3.z_axis.normalize()).abs().max(1e-3);
+    finest_drawn(camera.world_per_pixel(size, p) / slant)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::camera::Projection;
-    use glam::DVec3;
 
     fn camera(eye: DVec3, target: DVec3) -> Camera {
         let mut c = Camera { projection: Projection::Perspective { fov_y: 0.8 }, ..Default::default() };

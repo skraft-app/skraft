@@ -262,6 +262,7 @@ pub(super) fn paint_inference(
         InferKind::OnEdge => Some(Marker::OnCurve(edge)),
         InferKind::OnFace => Some(Marker::OnFace(face)),
         InferKind::OnLine(_) | InferKind::OnGuide => Some(Marker::OnCurve(line_color(kind))),
+        InferKind::OnGrid => Some(Marker::Cross(color(theme.grid))),
         InferKind::OnPlane => None,
     };
     if let Some(m) = marker {

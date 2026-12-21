@@ -56,6 +56,7 @@ fn at_px_from(e: &Editor, px: DVec2, from: DVec3, reference: Option<EdgeRef>, lo
         box_corners: &[],
         tool_points: &[],
         tool_snaps: None,
+        grid: None,
     };
     infer(e.scene(), &e.camera, e.viewport_size(), px, &q).unwrap()
 }
@@ -81,6 +82,11 @@ fn at(e: &Editor, p: DVec3) -> Inference {
 
 /// What is inferred with the cursor at `px`, no start point.
 fn at_px(e: &Editor, px: DVec2) -> Inference {
+    at_px_on_grid(e, px, None)
+}
+
+/// The same, with the grid `grid` (its frame) shown.
+fn at_px_on_grid(e: &Editor, px: DVec2, grid: Option<DAffine3>) -> Inference {
     let keep = |_: &Owner<'_>| true;
     let q = Query {
         keep: &keep,
@@ -97,6 +103,7 @@ fn at_px(e: &Editor, px: DVec2) -> Inference {
         box_corners: &[],
         tool_points: &[],
         tool_snaps: None,
+        grid,
     };
     infer(e.scene(), &e.camera, e.viewport_size(), px, &q).unwrap()
 }
@@ -599,6 +606,7 @@ fn tracking(e: &Editor, p: DVec3, from: Option<DVec3>, tracked: &[DVec3]) -> Inf
         box_corners: &[],
         tool_points: &[],
         tool_snaps: None,
+        grid: None,
     };
     infer(e.scene(), &e.camera, e.viewport_size(), px(e, p), &q).unwrap()
 }
@@ -802,6 +810,7 @@ fn infer_timing() {
                 box_corners: &[],
                 tool_points: &[],
                 tool_snaps: None,
+                grid: None,
             };
             // Only the hovers over the geometry: elsewhere there is next to nothing to do.
             let mut times = Vec::new();
@@ -915,6 +924,7 @@ fn the_axes_as_drawn_are_lines() {
         box_corners: &[],
         tool_points: &[],
         tool_snaps: None,
+        grid: None,
     };
     let px = px(&e, DVec3::new(-300.0, 6.0, 0.0));
     let i = infer(e.scene(), &e.camera, e.viewport_size(), px, &q(true)).unwrap();
@@ -950,6 +960,7 @@ fn a_guide_drawn_from_an_axis_crosses_it_where_it_starts() {
             box_corners: &[],
             tool_points: &[],
             tool_snaps: None,
+            grid: None,
         };
         for d in [DVec3::new(3.0, 4.0, 0.0), DVec3::new(-6.0, 5.0, 0.0), DVec3::new(10.0, -8.0, 0.0)] {
             let px = px(&e, DVec3::new(0.0, 400.0, 0.0) + d);
@@ -1077,6 +1088,7 @@ fn at_tracked(e: &Editor, p: DVec3, tracked: &[DVec3]) -> Inference {
         box_corners: &[],
         tool_points: &[],
         tool_snaps: None,
+        grid: None,
     };
     infer(e.scene(), &e.camera, e.viewport_size(), px(e, p), &q).unwrap()
 }
@@ -1112,4 +1124,25 @@ fn the_middle_of_two_tracked_points_is_inferred_even_inside_a_solid() {
     assert!(!i.kind.is_trackable());
     // One tracked point has no middle.
     assert_eq!(at_tracked(&e, DVec3::new(203.0, 197.0, 200.0), &tracked[..1]).kind, InferKind::OnFace);
+}
+
+#[test]
+fn nothing_under_the_cursor_snaps_to_a_node_of_the_grid_shown() {
+    let e = top_editor(DVec3::ZERO);
+    let size = e.viewport_size();
+    let per_point = e.camera.world_per_pixel(size, DVec3::ZERO);
+    let s = 10f64.powf((crate::grid::FADE * per_point).log10().ceil());
+    let query = |grid: Option<DAffine3>, p: DVec3| at_px_on_grid(&e, px(&e, p), grid);
+    let node = DVec3::new(s, 2.0 * s, 0.0);
+    // Off a node, even far into its cell: the node, exactly.
+    for off in [DVec3::new(2.0, -3.0, 0.0) * per_point, DVec3::new(0.45, 0.4, 0.0) * s] {
+        let i = query(Some(DAffine3::IDENTITY), node + off);
+        assert_eq!(i.kind, InferKind::OnGrid);
+        assert!(near(i.point, node), "{:?}", i.point);
+    }
+    // The grid hidden: the plane.
+    assert_eq!(query(None, node + DVec3::X).kind, InferKind::OnPlane);
+    // A grid on another plane: none.
+    let raised = DAffine3::from_translation(DVec3::Z * 50.0);
+    assert_eq!(query(Some(raised), node + DVec3::X).kind, InferKind::OnPlane);
 }

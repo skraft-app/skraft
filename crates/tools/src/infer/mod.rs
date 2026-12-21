@@ -199,6 +199,9 @@ pub enum InferKind {
     OnEdge,
     /// A point on the face under the cursor.
     OnFace,
+    /// Nothing under the cursor: the nearest node of the grid, on its plane
+    /// (docs/render/look.md#grid).
+    OnGrid,
     /// Nothing under the cursor: a point of the tool's fallback plane.
     OnPlane,
 }
@@ -228,7 +231,8 @@ impl InferKind {
             // edge hovered: an edge through that point is followed, not its axis.
             InferKind::OnLine(_) => 5,
             InferKind::OnFace => 6,
-            InferKind::OnPlane => 7,
+            InferKind::OnGrid => 7,
+            InferKind::OnPlane => 8,
         }
     }
 
@@ -298,6 +302,7 @@ impl InferKind {
             InferKind::OnGuide => t!("infer.on_guide"),
             InferKind::OnEdge => t!("infer.on_edge"),
             InferKind::OnFace => t!("infer.on_face"),
+            InferKind::OnGrid => t!("infer.on_grid"),
             InferKind::OnPlane => String::new(),
         }
     }
@@ -478,6 +483,9 @@ pub struct Query<'a> {
     /// The geometry the tool draws itself (world): inferred on as a solid's features (its
     /// points tracked only when hovered a while), on no solid.
     pub tool_snaps: Option<&'a Snaps>,
+    /// The grid's frame (its plane the XY), when shown: a point falling on that plane snaps
+    /// to its nodes.
+    pub grid: Option<DAffine3>,
 }
 
 /// Where an axis of a tracked point (or of a point the tool placed) crosses the locked line
