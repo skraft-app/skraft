@@ -1879,6 +1879,11 @@ pub trait Tool {
     fn option_default(&self, _key: &str) -> Option<f64> {
         None
     }
+    /// Does its option `key` apply now? Not: shown greyed in the bar, kept in its place (the bar
+    /// keeps its size), and passed over by Tab.
+    fn option_enabled(&self, _key: &str) -> bool {
+        true
+    }
     /// Does the bar show its choices as drop-down lists rather than segmented (« Capturer »'s:
     /// its values are many and long, docs/ui/capture.md)?
     fn lists_choices(&self) -> bool {
