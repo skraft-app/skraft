@@ -225,6 +225,11 @@ impl Community {
         self.read(prefs, LAUNCH_DELAY);
     }
 
+    /// The box to support Skraft opens: reads the data if it is time, the news on or off.
+    pub fn opened(&mut self, prefs: &Prefs) {
+        self.read(prefs, Duration::ZERO);
+    }
+
     fn read(&mut self, prefs: &Prefs, delay: Duration) {
         let Some(url) = self.source.clone() else { return };
         let told = std::env::var("SKRAFT_COMMUNITY_URL").is_ok();

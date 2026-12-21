@@ -97,6 +97,8 @@ pub struct SkraftApp {
     /// The Preferences' tab shown last: they open again on it (this session only).
     prefs_last_tab: Option<PrefsTab>,
     about_open: bool,
+    /// The box to support Skraft is open (docs/ui/community.md).
+    pub(crate) support_open: bool,
     /// The check for a new version (docs/ui/updates.md).
     #[cfg(not(target_arch = "wasm32"))]
     updates: crate::dialogs::update::Updates,
@@ -377,6 +379,7 @@ impl SkraftApp {
             prefs_window: None,
             prefs_last_tab: None,
             about_open: false,
+            support_open: false,
             #[cfg(not(target_arch = "wasm32"))]
             updates: crate::dialogs::update::Updates::new(&cc.egui_ctx),
             community: crate::system::community::Community::new(&cc.egui_ctx),

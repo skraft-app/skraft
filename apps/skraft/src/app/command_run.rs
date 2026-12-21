@@ -59,6 +59,7 @@ impl SkraftApp {
                 | "app.preferences"
                 | "app.about"
                 | "app.guide"
+                | "app.support"
                 | "view.render_stats"
                 | "app.journal" => true,
                 "debug.kit_gallery" | "debug.crash_app" => self.debug_menu,
@@ -100,7 +101,7 @@ impl SkraftApp {
             "components.purge" => e.can_purge_unused(),
             "debug.crash_kernel" | "debug.crash_app" | "debug.kit_gallery" => self.debug_menu,
             "view.next_tab" | "view.previous_tab" => self.docs.len() > 1,
-            "view.home" => true,
+            "view.home" | "app.support" => true,
             // A tool taking whole parts: none in a part open, whose bodies tools take there
             // (docs/model/opening-a-part.md#tools-taking-whole-parts).
             id if crate::app::tool_of(id).is_some_and(|k| k.whole_parts()) => e.open_part().is_none(),
@@ -297,6 +298,11 @@ impl SkraftApp {
             }
             "app.guide" => {
                 crate::system::open::url(&self.ctx, guide_url(&skraft_i18n::locale()));
+                true
+            }
+            "app.support" => {
+                self.community.opened(&self.prefs.community);
+                self.support_open = true;
                 true
             }
             #[cfg(not(target_arch = "wasm32"))]

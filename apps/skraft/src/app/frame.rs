@@ -289,6 +289,7 @@ impl SkraftApp {
         let doc = self.docs.active().map(|d| d.editor.document());
         crate::dialogs::kit_gallery::show(ctx, &mut self.kit_gallery, views, &self.theme, doc);
         self.palette_window(ctx, views, actions);
+        crate::dialogs::support::show(ctx, &mut self.support_open, self.prefs.community.data.as_ref(), &mut self.community);
         self.save_prompt(ctx);
         self.recovery_prompt(ctx);
         self.delete_coat_prompt(ctx);

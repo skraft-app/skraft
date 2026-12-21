@@ -2,3 +2,4 @@
 # One id per line, its label as a comment. This list only goes down: a command quoted
 # between « » in a page of guide/fr leaves it (a test says so); a new command gets its page,
 # or is added here, visibly, in its diff.
+app.support  # Soutenir Skraft

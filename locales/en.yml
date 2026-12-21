@@ -69,6 +69,7 @@ menu:
     about: "About %{app}"
     guide: "User Guide"
     updates: "Check for updates"
+    support: "Support Skraft"
     services: "Services"
     hide: "Hide %{app}"
     hide_others: "Hide Others"
@@ -643,6 +644,48 @@ start:
   forget_tip: "Remove from the list"
   news: "News"
   all_news: "All the news"
+
+support:
+  button: "Support"
+  button_tip: "Skraft is open source and open to all: support its development"
+  title: "Support Skraft"
+  learn_more: "Learn more about how Skraft is funded"
+  pitch: "Skraft is open source, open to all and developed independently: it only moves forward thanks to your donations. Every contribution, however small, pays for development time, the next features and the builds for every system."
+  monthly: "Give every month"
+  choose: "Choose a support"
+  money: "%{symbol}%{value}"
+  month: "/ month"
+  year: "/ year"
+  suggested: "Suggested"
+  patron: "Patron"
+  tier_tip: "“%{tier}” on Open Collective"
+  people: "%{count} person"
+  people_plural: "%{count} people"
+  free_gift: "Or give any amount, just once"
+  open: "Contribute on Open Collective"
+  transparency: "Donations received and published on Open Collective: every expense is visible there."
+  backers: "They support Skraft"
+  donors: "%{count} donor"
+  donors_plural: "%{count} donors"
+  this_year: "%{amount} this year"
+  others: "and %{count} other"
+  others_plural: "and %{count} others"
+  anonymous: "Anonymous"
+  none: "Be the first to support Skraft!"
+  close: "Close"
+  tier:
+    sandwich:
+      name: "A sandwich"
+      gain: "One dimension mistake avoided and it has paid for itself"
+    dejeuner:
+      name: "A lunch"
+      gain: "Cheaper than one wasted part"
+    livre:
+      name: "A book"
+      gain: "One hour of drawing saved a month, and it pays off"
+    outil:
+      name: "A good tool"
+      gain: "Cheaper than one lost working day"
 
 palette:
   title: "$t(common.command_palette)"

@@ -145,6 +145,9 @@ pub const COMMANDS: &[Command] = &[
     // The check for a new version (docs/ui/updates.md; desktop): in no menu, the palette, the
     // title bar's badge and « À propos » run it.
     c("app.updates", || ellipsis(t!("menu.app.updates")), M::Edit, None),
+    // The box to support Skraft on Open Collective (docs/ui/community.md): in no menu, the
+    // title bar's button and the palette run it.
+    c("app.support", || ellipsis(t!("menu.app.support")), M::Edit, None),
     // The control channel, on or off (desktop).
     c("app.remote_control", || t!("menu.edit.remote_control"), M::Edit, None),
     // The journal window: what the shown document's editor went through (docs/control-protocol.md).
