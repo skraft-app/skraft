@@ -432,6 +432,9 @@ fn general_rows(ui: &mut egui::Ui, prefs: &mut Preferences) {
         ui.checkbox(&mut prefs.updates.check, "");
         ui.end_row();
     }
+    ui.label(t!("prefs.general.news")).tip(t!("prefs.general.news_tip"));
+    ui.checkbox(&mut prefs.community.news, "");
+    ui.end_row();
     ui.label(t!("prefs.general.history_memory")).tip(t!("prefs.general.history_memory_tip"));
     let unit = format!(" {}", t!("prefs.general.history_memory_unit"));
     ui.add(egui::DragValue::new(&mut prefs.history_memory).range(64..=65536).speed(16.0).suffix(unit));

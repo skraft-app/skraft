@@ -634,7 +634,7 @@ impl eframe::App for SkraftApp {
                     &self.theme,
                     &self.prefs.recent_files,
                     &self.start,
-                    (self.prefs.community.data.as_ref(), &mut self.community),
+                    (self.prefs.community.data.as_ref().filter(|_| self.prefs.community.news), &mut self.community),
                     &mut actions,
                 )
             });

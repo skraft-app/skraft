@@ -110,6 +110,9 @@ pub struct Money {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Prefs {
+    /// The news on the start page, read by themselves at launch (« Afficher les actualités »).
+    /// Off, the data is read only when the box to support Skraft opens.
+    pub news: bool,
     /// The last read that answered, in seconds since the epoch.
     pub last_check: u64,
     /// The data's `ETag` then: the next read gets it only if it changed.
@@ -128,7 +131,7 @@ fn forgiving<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<Data>, D::
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { last_check: 0, etag: None, data: None }
+        Prefs { news: true, last_check: 0, etag: None, data: None }
     }
 }
 
@@ -220,9 +223,12 @@ impl Community {
         Community { ctx: ctx.clone(), source, pending: None, pictures: HashMap::new() }
     }
 
-    /// At launch: reads the data if it is time (or when a debug build is told where).
+    /// At launch: reads the data if it is time (or when a debug build is told where), unless
+    /// the news are off.
     pub fn start(&mut self, prefs: &Prefs) {
-        self.read(prefs, LAUNCH_DELAY);
+        if prefs.news {
+            self.read(prefs, LAUNCH_DELAY);
+        }
     }
 
     /// The box to support Skraft opens: reads the data if it is time, the news on or off.
@@ -377,6 +383,13 @@ mod tests {
     fn data_kept_in_an_older_format_is_forgotten() {
         let prefs: Prefs = serde_json::from_str(r#"{"etag": "x", "data": {"tiers": [{"faces": ["A B"]}]}}"#).unwrap();
         assert_eq!((prefs.etag.as_deref(), prefs.data), (Some("x"), None));
+    }
+
+    #[test]
+    fn the_news_are_on_unless_turned_off() {
+        let older: Prefs = serde_json::from_str(r#"{"last_check": 5}"#).unwrap();
+        assert!(older.news);
+        assert!(Prefs::default().news);
     }
 
     #[test]
