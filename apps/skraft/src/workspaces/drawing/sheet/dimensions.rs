@@ -83,7 +83,7 @@ pub(super) fn pick_at(
         let Some(centre) = data.centre() else { continue };
         // What it shows: all of its vertices and edges, its hidden ones drawn too; else those
         // its visible lines draw, nothing until they are computed.
-        let seen = if v.style == ViewStyle::Lines {
+        let seen = if v.style.hidden_lines() {
             None
         } else {
             let (got, busy) = lines.get(slot_of(id, v, projection), data.lines.as_ref(), true);

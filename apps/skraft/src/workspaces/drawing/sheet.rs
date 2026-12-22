@@ -894,10 +894,11 @@ fn projection_at(e: &Editor, d: &Drawing, base: Id, p: DVec2, projection: Projec
     })
 }
 
-/// The style command `id` (`drawing.style_lines`, `_rendered`, `_hybrid`) stands for.
+/// The style command `id` (`drawing.style_lines`, `_visible_lines`, `_rendered`, `_hybrid`) stands for.
 pub fn style_of(id: &str) -> Option<ViewStyle> {
     match id {
         "drawing.style_lines" => Some(ViewStyle::Lines),
+        "drawing.style_visible_lines" => Some(ViewStyle::VisibleLines),
         "drawing.style_rendered" => Some(ViewStyle::Rendered),
         "drawing.style_hybrid" => Some(ViewStyle::Hybrid),
         _ => None,
@@ -1041,6 +1042,17 @@ mod tests {
         let (seen, hidden) = width(2000.0);
         assert!(near(seen, 1.5) && near(hidden, 0.75), "{seen} {hidden}");
 
+        // In visible lines: its lines alone, as in lines, but not its hidden ones.
+        let ask = |style| {
+            let lines = Some(Arc::new(skraft_tools::hidden_lines::ViewLines::default()));
+            wanted_picture((id, None), style, false, &r, &data, lines, false, egui::vec2(400.0, 300.0), 2.0).unwrap()
+        };
+        let (visible, all) = (ask(ViewStyle::VisibleLines), ask(ViewStyle::Lines));
+        assert!(visible.parts.is_empty() && all.parts.is_empty());
+        assert!(!visible.lines.unwrap().hidden && all.lines.unwrap().hidden);
+        assert_ne!(visible.stamp, all.stamp);
+        let visible_lines = picture_stamp(&e, id, ViewStyle::VisibleLines);
+
         // A material it does not use: nothing to draw again.
         e.apply(Operation::EditMaterial { material: other, name: "O".into(), color: [20, 20, 20] }).unwrap();
         hold.settle(|| e.poll());
@@ -1052,6 +1064,7 @@ mod tests {
         let recoloured = picture_stamp(&e, id, ViewStyle::Rendered);
         assert_ne!(recoloured, rendered);
         assert_eq!(picture_stamp(&e, id, ViewStyle::Lines), lines);
+        assert_eq!(picture_stamp(&e, id, ViewStyle::VisibleLines), visible_lines);
 
         // Its shape, the part keeping its id and place.
         e.apply(Operation::Stretch {

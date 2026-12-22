@@ -139,7 +139,8 @@ menu:
     save_template: "Save as Template"
     export_pdf: "Export as PDF"
     print: "Print"
-    style_lines: "Lines"
+    style_lines: "Visible and hidden edges"
+    style_visible_lines: "Visible edges"
     style_rendered: "Rendered"
     style_hybrid: "Hybrid"
   view:
@@ -319,7 +320,8 @@ command_about:
     dim_diameter: "Dimension the diameter of a circle of a view."
     dim_angle: "Dimension the angle between two edges of a view."
     dim_chamfer: "Dimension a chamfer of a view."
-    style_lines: "The selected view in lines: the edges alone, hidden ones dashed."
+    style_lines: "The selected view in visible and hidden edges: the edges alone, hidden ones dashed."
+    style_visible_lines: "The selected view in visible edges: the edges in sight, hidden ones not drawn."
     style_rendered: "The selected view rendered: a picture of the parts, as in the 3D view."
     style_hybrid: "The selected view as hybrid: the picture, its edges over it."
 # What the 3D view notes over itself.

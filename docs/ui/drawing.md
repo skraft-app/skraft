@@ -78,10 +78,15 @@ pointer over it with the select tool, nothing being dragged, dashed and named; a
 (nothing to show), dashed and pale, to be found by; otherwise none. A view inside a composition
 is marked through its composition only. Its **style** says what fills it:
 
-- **Lines** « Traits »: its lines ([Lines](#lines)), the visible ones bold, the hidden ones
-  thin and dashed.
+- **Lines** « Arêtes visibles et cachées »: its lines ([Lines](#lines)), the visible ones bold,
+  the hidden ones thin and dashed.
+- **Visible lines** « Arêtes visibles »: its visible lines alone, the parts hiding what lies
+  behind them; dimensions take only what is seen, as on a picture.
 - **Rendered** « Rendu »: a picture of the 3D renderer ([Rendered views](#rendered-views)).
 - **Hybrid** « Hybride »: the picture, its visible lines over it.
+
+`ViewStyle` says what each style draws (`picture`, `lines`, `hidden_lines`): the board, the PDF,
+the pictures and the dimensions ask it, never a style by name.
 
 Its **ground** (`View::transparent`, « Fond transparent » in its entity info, off at first): the
 paper's white, hiding what lies under the view, or clear, what lies under it showing through
@@ -221,7 +226,7 @@ on the white paper. The board asks
 for the pictures of the views on screen (`sheet::Wanted`), the active sheet's first, one per view
 and, for a projected view, per projection, each the size of its frame on screen in pixels, by steps of a fifth (a zoom
 redraws it past a step), 4 096 at most — its parts for the *Rendered* and *Hybrid* styles, its
-lines for *Lines* and *Hybrid*; a picture is drawn again when its direction, its box, its parts
+lines for *Lines*, *Visible lines* and *Hybrid*; a picture is drawn again when its direction, its box, its parts
 and places, their meshes and the materials they use, its lines or its size change, or one more of its texture images gets ready, within 40 ms a frame (the others the next), shown from the
 next frame. A picture gone off screen is kept within a memory budget (256 MB, 64 on the web), the
 least recently seen freed first, so that panning back redraws nothing. A perspective view's picture is seen from its eye, across its own frame.
@@ -796,7 +801,7 @@ printing ([Printing](../io/printing.md)).
   its occurrences' transform; what is hidden left out.
 - **Views**: their picture (*Rendered*, *Hybrid*) drawn now by the 3D renderer at 200 dpi
   (`Viewport::picture_rgba`: a picture of the frame's size at that resolution, read back from
-  the GPU), placed on the frame; their lines (*Lines*, *Hybrid*) computed now
+  the GPU), placed on the frame; their lines (*Lines*, *Visible lines*, *Hybrid*) computed now
   (`sheet::printed`, `LinesJob::run`) and drawn as vectors, each kind one path: the visible ones
   0.35 mm, nearly black; the hidden ones (*Lines*) 0.18 mm, grey, dashed 12 / 3 widths
   (`hidden_dash`, the round caps' width taken off each dash and given to each gap, so that they
@@ -843,8 +848,8 @@ made last, shown), « Exporter en PDF » and « Imprimer ». Its group « Vue »
 a click places its front view, at the largest standard scale (10:1 to 1:5000) fitting half the
 paper), « Vue projetée » (`drawing.project_view`, checked while its tool runs); the groups « Dessiner »,
 « Organiser » (« Grouper », « Dégrouper », « Rendre unique »), « Coter » and
-« Style »: « Traits », « Rendu », « Hybride » (`drawing.style_lines`,
-`_rendered`, `_hybrid`: the views picked, checked when they all have it; `SetElement`, a
+« Style »: « Arêtes visibles et cachées », « Arêtes visibles », « Rendu », « Hybride »
+(`drawing.style_lines`, `_visible_lines`, `_rendered`, `_hybrid`: the views picked, checked when they all have it; `SetElement`, a
 `Batch` for several). Zoom extents is not in the ribbon: its shortcut (Shift+Z), the View menu and
 the command search keep it.
 

@@ -88,11 +88,15 @@ sont en pointillés gris.
 
 Le groupe « Style » change les vues sélectionnées :
 
-- « Traits » : les arêtes seules, cachées en pointillés ;
+- « Arêtes visibles et cachées » : les arêtes seules, les cachées en pointillés ;
+- « Arêtes visibles » : les arêtes que l'on voit, seules ; les pièces cachent ce qui est
+  derrière elles ;
 - « Rendu » : une image des pièces, comme dans la vue 3D ;
 - « Hybride » : l'image, ses arêtes par-dessus.
 
 ![La vue de dessus en « Hybride »](../images/fr/drawing-07-hybrid.png)
+
+![La vue de gauche en « Arêtes visibles » : le perçage ne s'y voit plus](../images/fr/drawing-07-visible-edges.png)
 
 Une vue cache ce qui est dessous, sur le blanc du papier. Cocher « Fond transparent », dans ses
 infos sur l'entité, le laisse voir : un cadre, un trait ou une autre vue qu'elle chevauche. Une

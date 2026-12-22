@@ -163,7 +163,8 @@ menu:
     save_template: "Enregistrer comme modèle"
     export_pdf: "Exporter en PDF"
     print: "Imprimer"
-    style_lines: "Traits"
+    style_lines: "Arêtes visibles et cachées"
+    style_visible_lines: "Arêtes visibles"
     style_rendered: "Rendu"
     style_hybrid: "Hybride"
   view:
@@ -358,7 +359,8 @@ command_about:
     dim_diameter: "Coter le diamètre d'un cercle d'une vue."
     dim_angle: "Coter l'angle entre deux arêtes d'une vue."
     dim_chamfer: "Coter un chanfrein d'une vue."
-    style_lines: "La vue sélectionnée en traits : les arêtes seules, les cachées en pointillés."
+    style_lines: "La vue sélectionnée en arêtes visibles et cachées : les arêtes seules, les cachées en pointillés."
+    style_visible_lines: "La vue sélectionnée en arêtes visibles : les arêtes que l'on voit, les cachées pas dessinées."
     style_rendered: "La vue sélectionnée en rendu : une image des pièces, comme dans la vue 3D."
     style_hybrid: "La vue sélectionnée en hybride : l'image, ses arêtes par-dessus."
 # What the 3D view notes over itself.

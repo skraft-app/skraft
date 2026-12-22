@@ -178,7 +178,7 @@ pub(super) fn wanted_picture(
     ppp: f32,
 ) -> Option<Wanted> {
     let b = data.bx3?;
-    let apart = apart && style != ViewStyle::Rendered;
+    let apart = apart && style.lines();
     let edges = !apart;
     let lines = lines.filter(|_| !apart);
     let size = [picture_side((frame.x * ppp) as f64), picture_side((frame.y * ppp) as f64)];
@@ -197,20 +197,20 @@ pub(super) fn wanted_picture(
     };
     let hidden_width = line(HIDDEN_MM, HIDDEN_PT).max(1.0 / ppp as f64);
     let f = &r.frame;
-    let lines = lines.filter(|_| style != ViewStyle::Rendered).map(|l| PictureLines {
+    let lines = lines.filter(|_| style.lines()).map(|l| PictureLines {
         lines: l,
         axes: [f.right, f.up, f.forward],
         // In front of every part; in perspective, in the middle of them, drawn over all the same.
         depth: r.perspective.map_or(b.0.z - 1.0, |p| ((b.0.z + b.1.z) / 2.0 - p.eye.dot(f.forward)).max(lens_near(r, b) * 1.5)),
         eye: r.perspective.map(|p| p.eye),
-        hidden: style == ViewStyle::Lines,
+        hidden: style.hidden_lines(),
         // A pixel at least.
         width: line(LINE_MM, LINE_PT).max(1.0 / ppp as f64) as f32,
         hidden_width: hidden_width as f32,
         dash: hidden_dash(hidden_width).map(|l| l as f32),
         per_unit: ppm * r.perspective.map_or(r.scale, |p| p.to_paper()),
     });
-    let (parts, images) = if style == ViewStyle::Lines { (Vec::new(), Arc::default()) } else { (data.parts.clone(), data.images.clone()) };
+    let (parts, images) = if !style.picture() { (Vec::new(), Arc::default()) } else { (data.parts.clone(), data.images.clone()) };
     let camera = picture_camera(r, b);
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (e_key(r), size, slot.0.0, style as u8, clear, lines.as_ref().map(|l| Arc::as_ptr(&l.lines) as usize)).hash(&mut h);
@@ -218,7 +218,7 @@ pub(super) fn wanted_picture(
     edges.hash(&mut h);
     // Its box moves the camera; a picture of lines alone does not show the parts' look.
     (camera.0.to_cols_array().map(f64::to_bits), camera.1.to_cols_array().map(f32::to_bits)).hash(&mut h);
-    if style != ViewStyle::Lines {
+    if style.picture() {
         data.looks.hash(&mut h);
     }
     data.parts.len().hash(&mut h);
@@ -250,7 +250,7 @@ pub fn printed(e: &Editor, id: Id, style: ViewStyle, clear: bool, r: &Resolved<'
     let placed = e.document().subject_parts(r.subject);
     let b = box_of(e, r, &placed)?;
     let frame = frame_of(r, Some((b.0.truncate(), b.1.truncate())));
-    let picture = (style != ViewStyle::Lines).then(|| {
+    let picture = style.picture().then(|| {
         let px = |mm: f64| (mm * dpi / 25.4).round().clamp(8.0, 8192.0) as u32;
         let mut by_part: HashMap<Id, Vec<Placed>> = HashMap::new();
         for p in &placed {
@@ -271,11 +271,8 @@ pub fn printed(e: &Editor, id: Id, style: ViewStyle, clear: bool, r: &Resolved<'
             stamp: 0,
         }
     });
-    let lines = if style == ViewStyle::Rendered {
-        None
-    } else {
-        crate::workspaces::drawing::sheet::lines::LinesJob::of(e, r, &placed).map(|job| job.run())
-    };
+    let lines =
+        if !style.lines() { None } else { crate::workspaces::drawing::sheet::lines::LinesJob::of(e, r, &placed).map(|job| job.run()) };
     // A perspective's lines are tangents about its axis, on the frame's height.
     let (centre, to_paper) = match r.perspective {
         Some(p) => (DVec2::ZERO, p.to_paper()),
