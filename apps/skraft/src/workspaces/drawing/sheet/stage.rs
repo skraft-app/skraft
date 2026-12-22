@@ -67,11 +67,18 @@ fn apply_framing(st: &mut SheetState, board: &Board, known: bool, room: egui::Re
 /// The middle or right button's drag and a trackpad's two fingers pan the board, the wheel (or a
 /// trackpad's pinch) zooms about the pointer; on a touch screen, two fingers pan it and pinch it
 /// about their middle, one from nothing with the select tool pans it.
-fn move_camera(ui: &egui::Ui, response: &egui::Response, st: &mut SheetState, centre: egui::Pos2, pinch: Option<crate::kit::touch::Pinch>) {
+fn move_camera(
+    ui: &egui::Ui,
+    response: &egui::Response,
+    st: &mut SheetState,
+    centre: egui::Pos2,
+    pinch: Option<crate::kit::touch::Pinch>,
+    wheel_reversed: bool,
+) {
     if st.zoom <= 0.0 {
         return;
     }
-    let scroll = crate::kit::scroll::stage_scroll(ui.ctx());
+    let scroll = crate::kit::scroll::stage_scroll(ui.ctx(), wheel_reversed);
     // The board follows a move of `d` points.
     let pan_by = |st: &mut SheetState, d: egui::Vec2| st.pan -= DVec2::new(d.x as f64, -d.y as f64) / st.zoom;
     // The board's point under `at` stays there as the zoom changes by `factor`.
@@ -154,7 +161,8 @@ pub(super) fn activate(response: &egui::Response, st: &mut SheetState, board: &B
 
 /// The stage: the board of every sheet over `rect`, the active one edited, panned (a drag, a
 /// trackpad's two fingers) and zoomed (the wheel, about the pointer); what is framed is framed in `fit`, what the ribbon and
-/// the side panels leave free: none while it is not known yet.
+/// the side panels leave free: none while it is not known yet. `wheel_reversed`: the navigation
+/// style's.
 #[allow(clippy::too_many_arguments)]
 pub fn ui(
     ui: &mut egui::Ui,
@@ -166,6 +174,7 @@ pub fn ui(
     theme: &Theme,
     ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
     title: &str,
+    wheel_reversed: bool,
 ) -> Vec<Wanted> {
     let mut wanted = Vec::new();
     let ink = crate::kit::style::color(theme.ui.view_text);
@@ -174,7 +183,7 @@ pub fn ui(
     crate::kit::handles::publish(|| "sheet".into(), rect);
     if st.framer.is_some() {
         let room = fit.filter(|r| r.width() >= MIN_FIT_ROOM && r.height() >= MIN_FIT_ROOM).unwrap_or(rect);
-        return crate::workspaces::drawing::dialogs::view_framer::ui(ui, room, e, st, ready);
+        return crate::workspaces::drawing::dialogs::view_framer::ui(ui, room, e, st, ready, wheel_reversed);
     }
     let paper_room = rect;
     let centre = paper_room.center();
@@ -194,7 +203,7 @@ pub fn ui(
     let active = st.shown(e.document().drawing()).map(|s| s.id);
     follow_active(st, &board, active);
     apply_framing(st, &board, fit.is_some(), fit_room, paper_room);
-    move_camera(ui, &response, st, centre, pinch);
+    move_camera(ui, &response, st, centre, pinch, wheel_reversed);
     // A click that made another sheet active, or framed it, is not the tool's.
     let taken = activate(&response, st, &board, centre, active);
     let (clicked, double) = (response.clicked() && !taken, response.double_clicked() && !taken);
@@ -1044,7 +1053,7 @@ mod tests {
 
     /// The board after a wheel event of `delta` in `unit` at (300, 200), the stage's middle at
     /// (400, 300): its pan and zoom, from none and 2 points a millimetre.
-    fn scrolled(unit: egui::MouseWheelUnit, delta: egui::Vec2, modifiers: egui::Modifiers) -> (DVec2, f64) {
+    fn scrolled(unit: egui::MouseWheelUnit, delta: egui::Vec2, modifiers: egui::Modifiers, reversed: bool) -> (DVec2, f64) {
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
         let ctx = egui::Context::default();
         let mut st = SheetState { zoom: 2.0, pan: DVec2::ZERO, ..Default::default() };
@@ -1055,7 +1064,7 @@ mod tests {
             let input = egui::RawInput { screen_rect: Some(rect), time: Some(n as f64 * 0.016), events, ..Default::default() };
             ctx.run_ui(input, |ui| {
                 let response = ui.interact(rect, egui::Id::unique("stage_test"), egui::Sense::click_and_drag());
-                move_camera(ui, &response, &mut st, rect.center(), None);
+                move_camera(ui, &response, &mut st, rect.center(), None, reversed);
             })
             .textures_delta
             .clear();
@@ -1067,12 +1076,22 @@ mod tests {
     fn a_trackpad_pans_the_board_and_the_wheel_zooms_it() {
         use egui::{Modifiers, MouseWheelUnit::*};
         // The board follows the fingers: right and down, what is seen goes left and up.
-        assert_eq!(scrolled(Point, egui::vec2(20.0, 10.0), Modifiers::NONE), (DVec2::new(-10.0, 5.0), 2.0));
+        assert_eq!(scrolled(Point, egui::vec2(20.0, 10.0), Modifiers::NONE, false), (DVec2::new(-10.0, 5.0), 2.0));
         for (unit, mods) in [(Line, Modifiers::NONE), (Point, Modifiers::COMMAND)] {
-            let (pan, zoom) = scrolled(unit, egui::vec2(0.0, 5.0), mods);
+            let (pan, zoom) = scrolled(unit, egui::vec2(0.0, 5.0), mods, false);
             assert!(zoom > 2.0, "{unit:?} {mods:?}");
             // The point under the pointer, 50 mm left and up of the middle, stays there.
             assert!((pan + DVec2::new(-100.0, 100.0) / zoom - DVec2::new(-50.0, 50.0)).length() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn a_reversed_wheel_zooms_out_forward_and_nothing_else_changes() {
+        use egui::{Modifiers, MouseWheelUnit::*};
+        let d = egui::vec2(0.0, 5.0);
+        assert!(scrolled(Line, d, Modifiers::NONE, true).1 < 2.0);
+        for mods in [Modifiers::NONE, Modifiers::COMMAND] {
+            assert_eq!(scrolled(Point, d, mods, true), scrolled(Point, d, mods, false), "{mods:?}");
         }
     }
 }
