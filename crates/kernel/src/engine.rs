@@ -1105,10 +1105,9 @@ const TANGENT_ANGLE: f64 = 0.1 * std::f64::consts::PI / 180.0;
 /// (docs/render/look.md#tangent-edges).
 fn smooth_edges(record: &Record, m: &solidcore_tess::Mesh, drawn: &[bool]) -> Vec<bool> {
     use std::collections::HashMap;
-    // A position, quantised finely relative to the mesh's size.
-    let extent = m.positions.iter().fold(0f64, |e, p| e.max(p.x.abs()).max(p.y.abs()).max(p.z.abs())).max(1e-6);
-    let q = 1e-9 * extent;
-    let key = |p: &solidcore_record::Vec3| [(p.x / q).round() as i64, (p.y / q).round() as i64, (p.z / q).round() as i64];
+    // The edges' points and the faces' vertices are the same points, computed alike.
+    let weld = crate::PositionKey::of_cloud(m.positions.iter().map(|p| [p.x, p.y, p.z]), 1e-9);
+    let key = |p: &solidcore_record::Vec3| weld.key([p.x, p.y, p.z]);
     // The faces met at each point of a drawn edge joining two faces.
     let mut faces: HashMap<[i64; 3], Vec<(u32, DVec3)>> = HashMap::new();
     let pair = |i: usize| edge_faces(record, i).filter(|[a, b]| a != b);

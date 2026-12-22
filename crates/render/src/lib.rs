@@ -2941,10 +2941,9 @@ struct MeshSegments {
 /// position: the mesher splits them along B-rep edges and seams.
 fn mesh_segments(m: &Mesh) -> MeshSegments {
     use std::collections::HashMap;
-    // A position, quantised finely relative to the mesh's size.
-    let extent = m.positions.iter().fold(0f32, |e, p| e.max(p[0].abs()).max(p[1].abs()).max(p[2].abs())).max(1e-6);
-    let q = 1e-5 * extent;
-    let key = |p: &[f32; 3]| [(p[0] / q).round() as i64, (p[1] / q).round() as i64, (p[2] / q).round() as i64];
+    // A position, welded finely relative to the mesh's size (f32: coarser than the kernel's).
+    let weld_key = skraft_kernel::PositionKey::of_cloud(m.positions.iter().map(|p| p.map(f64::from)), 1e-5);
+    let key = |p: &[f32; 3]| weld_key.key(p.map(f64::from));
     let mut weld: HashMap<[i64; 3], u32> = HashMap::new();
     let ids: Vec<u32> = m
         .positions
