@@ -1,13 +1,13 @@
 ---
 status: built
-code: [crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/tools/src/scene.rs, apps/skraft/src/workspaces/common/cards/navigator.rs, crates/model/src/io/assets.rs, crates/theme/src/lib.rs, apps/skraft/src/kit/style.rs, apps/skraft/src/workspaces/common/viewport.rs, crates/tools/src/section_cut.rs, crates/tools/src/tools/paint.rs, crates/tools/src/texture.rs, crates/tools/src/tools/sample.rs, crates/tools/src/editor/view.rs, crates/tools/src/tools/section.rs, crates/model/src/settings.rs, crates/tools/src/grid.rs]
+code: [crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/kernel/src/engine.rs, crates/tools/src/scene.rs, apps/skraft/src/workspaces/common/cards/navigator.rs, crates/model/src/io/assets.rs, crates/theme/src/lib.rs, apps/skraft/src/kit/style.rs, apps/skraft/src/workspaces/common/viewport.rs, crates/tools/src/section_cut.rs, crates/tools/src/tools/paint.rs, crates/tools/src/texture.rs, crates/tools/src/tools/sample.rs, crates/tools/src/editor/view.rs, crates/tools/src/tools/section.rs, crates/model/src/settings.rs, crates/tools/src/grid.rs]
 ---
 
 # Rendering and look
 
 How the app looks and how the model is shaded: the still image that costs no GPU work, the
 colour tokens of the theme and the interface's palettes, the fonts, the materials and their
-rendering, silhouettes, the section view with its caps, hatches and cut lines, and x-ray. How
+rendering, silhouettes, tangent edges, the section view with its caps, hatches and cut lines, and x-ray. How
 the document becomes meshes and lines is in [Display](display.md).
 
 Parts of the rendering are adapted from SolidCraft's, under the MIT license (the third-party
@@ -35,7 +35,7 @@ held and its parts ([GPU memory](display.md#gpu-memory)).
 ## Theme
 
 - **`crates/theme`** (no egui, like `render`): named **tokens** in linear RGBA — default front
-  and back faces, edge ink, highlights (selected, hover, picked, ghost, other occurrences, those of a target picked),
+  and back faces, edge ink, the tangent edges' ink, highlights (selected, hover, picked, ghost, other occurrences, those of a target picked),
   fading outside the context, section cap shade, axes, selection rectangle, inference markers,
   tooltip. Two themes, **light** and **dark**; the app sets egui's theme from the user's
   `theme` preference (system by default, light, dark).
@@ -305,6 +305,43 @@ differ, with both normals. The edges' vertex shader draws it only where one tria
 eye and the other does not: the outline of a curved surface (a cylinder's sides). Same wide
 lines as edges ([Depth of lines](display.md#depth-of-lines)). Document setting
 `display.silhouettes` (on by default).
+
+## Tangent edges
+
+An edge joining two faces that run on without an angle — a round and the faces it meets, two
+rounds in a row — is drawn softer than a sharp one: it tells where a face ends without
+drawing a crease the eye would read as one.
+
+- **Which edges** (the kernel, `smooth_edges` in `engine.rs`, with the display mesh):
+  a drawn edge between two distinct faces whose normals, at each of its points, differ by
+  0.1° at most (`TANGENT_ANGLE`: strict, a slight crease stays sharp). The mesher gives each
+  face its own vertices with its surface's exact normal, so the edge's points are compared on
+  both faces' vertices there. The answer rides with the mesh, `Mesh::edge_smooth`, one flag
+  per polyline of `edges` (missing: sharp); a mesh moved by a stretch preview keeps its
+  edges' flags. Its cost, measured on real models: 1 to 2.5 % of the meshing (one lookup per
+  vertex, positions welded by `PositionKey`, hashed by `FastMap`). Picking and inferences do not look at it: a tangent edge is picked as any.
+- **How they are drawn** (`render`): a tangent edge's segments carry `n1.w = 2`
+  (`SOFT`, else 1 or 0: a triangle along the segment or none), and the shader takes their ink
+  from `Style::edge_soft`, the theme's `edge_soft` — the edges' black at 35 % opacity, blended
+  over the face, so that it takes the part's colour (a test holds it softer than the sharp
+  edges' and still seen). The edge pipelines blend: the other edges' alpha is 1, unchanged.
+  A soft segment is not lengthened past its ends ([Wide lines](display.md#wide-lines)): two
+  see-through segments laid over each other at a joint would make a darker dot there. A
+  highlight's tint goes over it as over any edge, opaque where it is.
+- **Document setting** `display.tangent_edges` (*Préférences › Modèle › Arêtes tangentes*):
+  `Visible` (the edges' ink), `Soft` (the default, older files too), `Hidden`
+  (`Style::hide_tangent`). Hidden leaves them out of what is opaque only: what is seen
+  through — a body's ghost in a part open, X-ray, the eraser's faint edges, a linked body's
+  dashed edges (the shader's `all`) — keeps them softened, or a round would lose its shape.
+  The app turns the setting into the style in one place, `viewport::tangent_ink`.
+- **Stills** (thumbnails, a box's view, the file's picture, a sheet's rendered view) soften
+  them whatever the setting, as they draw silhouettes whatever theirs. The drawing's line
+  views and the exports draw them as the other edges.
+
+**Why** in the kernel, on the exact normals: the display mesh's facets turn up to 20°, so the
+triangles on either side of a round's join differ by up to 10°, as much as a slight chamfer —
+told from the triangles, a tangent join and a crease look alike, and one edge could be judged
+segment by segment, half soft.
 
 ## Section view
 

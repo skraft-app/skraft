@@ -319,6 +319,9 @@ pub struct Theme {
     pub face_back: Rgba,
     /// B-rep edges and silhouettes.
     pub edge: Rgba,
+    /// The edges joining two faces tangentially: the edges' ink, see-through over the faces
+    /// so that it takes their colour (docs/render/look.md#tangent-edges).
+    pub edge_soft: Rgba,
     /// The grid's lines, mixed over the view (a little of it, more for its tens).
     pub grid: Rgba,
     /// How much of the background covers what is outside the context being edited.
@@ -410,6 +413,7 @@ impl Theme {
             face_front: [0.92, 0.91, 0.87, 1.0],
             face_back: [0.55, 0.60, 0.72, 1.0],
             edge: [0.02, 0.02, 0.03, 1.0],
+            edge_soft: [0.02, 0.02, 0.03, 0.35],
             grid: [0.3, 0.3, 0.3, 1.0],
             fade: 0.7,
             cap_shade: 0.25,
@@ -635,6 +639,11 @@ mod tests {
                 // The edges are read against the faces; on the light view against it too (the
                 // silhouettes), the dark one showing the model by its faces.
                 assert!(contrast(th.edge, th.face_front) >= 4.0, "{palette:?} {mode:?} edges on the faces");
+                // Tangent edges, laid over the faces: softer than the others, still seen.
+                let a = th.edge_soft[3];
+                let over: Rgba = std::array::from_fn(|i| if i == 3 { 1.0 } else { th.face_front[i] * (1.0 - a) + th.edge_soft[i] * a });
+                let soft = contrast(over, th.face_front);
+                assert!((1.3..contrast(th.edge, th.face_front) / 1.5).contains(&soft), "{palette:?} {mode:?} tangent edges: {soft:.2}");
                 if mode == Mode::Light {
                     assert!(contrast(th.edge, t.view) >= 4.0, "{palette:?} {mode:?} edges");
                 }

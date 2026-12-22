@@ -11,7 +11,6 @@ mod dimensions;
 mod document;
 pub mod drawing;
 pub mod expr;
-mod fast_hash;
 mod generators;
 mod history;
 mod io;
@@ -46,7 +45,6 @@ pub use drawing::{
     Perspective, Place, Placed, Presentation, Projection, Resolved, Sheet, Side, Subject, View, ViewKind, ViewStyle, field_key,
     text_fields,
 };
-pub use fast_hash::{FastBuild, FastHasher, FastMap, FastSet};
 pub use generators::{
     Generator, GeneratorKind, GeneratorOutput, MadeTurn, OutputKey, Paneling, Slice, SourceStretched, frame_across, own_names, slab_names,
     source_face_tags,
@@ -68,11 +66,12 @@ pub use ops::{
 pub use paint::{Coat, compose};
 pub use profile::BodyProfile;
 pub use props::{EntityKind, PropDef, PropTarget, Props, Value, ValueKind};
-pub use settings::{APPROX, Currency, Display, LengthUnit, Section, Settings, Units};
+pub use settings::{APPROX, Currency, Display, LengthUnit, Section, Settings, TangentEdges, Units};
 use skraft_i18n::t;
 pub use skraft_kernel as kernel;
 pub use skraft_kernel::Primitive;
 pub use skraft_kernel::topo::ChamferSize;
+pub use skraft_kernel::{FastBuild, FastHasher, FastMap, FastSet};
 pub use stretch::{BodyChange, BodyStretch, ProfileRebuild};
 pub use stretch::{StretchPlan, StretchedPart};
 pub use weld::{WELD, Weld};

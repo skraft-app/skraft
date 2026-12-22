@@ -1179,7 +1179,10 @@ impl Viewport {
         let aspect = size[0] as f64 / size[1] as f64;
         let cam = &editor.camera;
         let rgb = |c: Rgba| [c[0], c[1], c[2]];
+        let (edge_soft, hide_tangent) = tangent_ink(theme, display.tangent_edges);
         let style = render::Style {
+            edge_soft,
+            hide_tangent,
             face_front: rgb(theme.face_front),
             face_back: rgb(theme.face_back),
             edge: rgb(theme.edge),
@@ -1482,3 +1485,14 @@ mod sheet_pictures;
 pub(crate) mod steps;
 mod stills;
 pub(crate) mod view_bar;
+
+/// The ink of the edges joining two faces tangentially as `mode` draws them, and whether
+/// they are left out (of what is opaque only, [`render::Style::hide_tangent`]: seen through,
+/// they are softened) (docs/render/look.md#tangent-edges).
+pub(super) fn tangent_ink(theme: &Theme, mode: skraft_model::TangentEdges) -> ([f32; 4], bool) {
+    match mode {
+        skraft_model::TangentEdges::Visible => ([theme.edge[0], theme.edge[1], theme.edge[2], 1.0], false),
+        skraft_model::TangentEdges::Soft => (theme.edge_soft, false),
+        skraft_model::TangentEdges::Hidden => (theme.edge_soft, true),
+    }
+}

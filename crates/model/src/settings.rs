@@ -51,6 +51,8 @@ pub struct Display {
     pub axes: bool,
     /// The outline of curved faces (docs/render/look.md).
     pub silhouettes: bool,
+    /// How the edges joining two faces tangentially are drawn (docs/render/look.md#tangent-edges).
+    pub tangent_edges: TangentEdges,
     /// The section plane, if one was placed; shown while `section_active`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub section: Option<Section>,
@@ -80,6 +82,7 @@ impl Default for Display {
             grid: false,
             axes: true,
             silhouettes: true,
+            tangent_edges: TangentEdges::default(),
             section: None,
             section_active: false,
             guides: true,
@@ -130,6 +133,31 @@ pub struct Units {
 impl Default for Units {
     fn default() -> Self {
         Units { length: LengthUnit::Millimeter, decimals: 0, symbol: false }
+    }
+}
+
+/// How the edges joining two faces tangentially (a round and the faces it meets) are drawn
+/// (docs/render/look.md#tangent-edges).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TangentEdges {
+    /// As the other edges.
+    Visible,
+    /// In a softer ink.
+    #[default]
+    Soft,
+    /// Not drawn.
+    Hidden,
+}
+
+impl TangentEdges {
+    pub const ALL: [TangentEdges; 3] = [TangentEdges::Visible, TangentEdges::Soft, TangentEdges::Hidden];
+
+    pub fn name(self) -> String {
+        match self {
+            TangentEdges::Visible => t!("prefs.model.tangent_edges_visible"),
+            TangentEdges::Soft => t!("prefs.model.tangent_edges_soft"),
+            TangentEdges::Hidden => t!("prefs.model.tangent_edges_hidden"),
+        }
     }
 }
 

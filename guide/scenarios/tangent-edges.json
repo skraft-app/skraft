@@ -1,0 +1,16 @@
+{
+  "summary": "A tabletop's four top edges rounded: its tangent edges softened (guide/fr/view.md).",
+  "steps": [
+    { "note": "A tabletop, 600 × 400, 20 thick.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;400" }, { "vcb": "20" }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.context.select", "params": { "ids": [] } },
+    { "note": "Its four top edges rounded, 10 in radius.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "round" }, { "click": { "at": [300, 0, 20] } }, { "click": { "at": [600, 200, 20] } }, { "click": { "at": [300, 400, 20] } }, { "click": { "at": [0, 200, 20] } }, { "vcb": "10" }, { "key": { "name": "enter" } }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "note": "Rounded: each round meets the top and a side without an angle, eight tangent joins.",
+      "call": "model.geometry", "expect": { "/parts/0/volume": 4757463.114038976 } },
+    { "call": "view.camera", "params": { "perspective": true, "eye": [780, -260, 220], "target": [420, 120, 0] } },
+    { "shot": "view-14-tangent-edges", "around": "view" }
+  ]
+}

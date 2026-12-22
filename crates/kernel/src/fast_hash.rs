@@ -72,7 +72,6 @@ pub type FastSet<T> = HashSet<T, FastBuild>;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::Id;
 
     /// Ids in a run, ids differing only in their high bits, aligned addresses: spread over
     /// the table's buckets (the low bits of the hash).
@@ -92,7 +91,7 @@ mod tests {
             // Random hashes fill about 63 %; keys left in a few buckets would fail far below.
             assert!(buckets.len() > 1800, "{} buckets of 4096", buckets.len());
         }
-        let set: FastSet<Id> = (0..1000).map(Id).collect();
-        assert!((0..1000).all(|k| set.contains(&Id(k))) && !set.contains(&Id(1000)));
+        let set: FastSet<u64> = (0..1000).collect();
+        assert!((0..1000).all(|k| set.contains(&k)) && !set.contains(&1000));
     }
 }

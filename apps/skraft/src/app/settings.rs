@@ -132,6 +132,13 @@ impl SkraftApp {
             ui.label(t!("prefs.model.silhouettes"));
             ui.checkbox(&mut s.display.silhouettes, "").tip(t!("prefs.model.silhouettes_tip"));
             ui.end_row();
+            ui.label(t!("prefs.model.tangent_edges")).tip(t!("prefs.model.tangent_edges_tip"));
+            crate::kit::widgets::ChoiceList::new("tangent_edges", s.display.tangent_edges.name()).show(ui, |list| {
+                for mode in skraft_model::TangentEdges::ALL {
+                    list.value(&mut s.display.tangent_edges, mode, mode.name());
+                }
+            });
+            ui.end_row();
             ui.label(t!("prefs.model.hide_rest_of_model"));
             ui.checkbox(&mut s.display.hide_rest_of_model, "").tip(t!("prefs.model.hide_rest_of_model_tip"));
             ui.end_row();
