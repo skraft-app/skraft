@@ -318,7 +318,8 @@ drawing a crease the eye would read as one.
   face its own vertices with its surface's exact normal, so the edge's points are compared on
   both faces' vertices there. The answer rides with the mesh, `Mesh::edge_smooth`, one flag
   per polyline of `edges` (missing: sharp); a mesh moved by a stretch preview keeps its
-  edges' flags. Picking and inferences do not look at it: a tangent edge is picked as any.
+  edges' flags. Its cost, measured on real models: 1 to 2.5 % of the meshing (one lookup per
+  vertex, positions welded by `PositionKey`, hashed by `FastMap`). Picking and inferences do not look at it: a tangent edge is picked as any.
 - **How they are drawn** (`render`): a tangent edge's segments carry `n1.w = 2`
   (`SOFT`, else 1 or 0: a triangle along the segment or none), and the shader takes their ink
   from `Style::edge_soft`, the theme's `edge_soft` — the edges' black at 35 % opacity, blended

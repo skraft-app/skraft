@@ -1104,12 +1104,11 @@ const TANGENT_ANGLE: f64 = 0.1 * std::f64::consts::PI / 180.0;
 /// are vertices of both its faces. Edges not `drawn` are not looked at
 /// (docs/render/look.md#tangent-edges).
 fn smooth_edges(record: &Record, m: &solidcore_tess::Mesh, drawn: &[bool]) -> Vec<bool> {
-    use std::collections::HashMap;
     // The edges' points and the faces' vertices are the same points, computed alike.
     let weld = crate::PositionKey::of_cloud(m.positions.iter().map(|p| [p.x, p.y, p.z]), 1e-9);
     let key = |p: &solidcore_record::Vec3| weld.key([p.x, p.y, p.z]);
     // The faces met at each point of a drawn edge joining two faces.
-    let mut faces: HashMap<[i64; 3], Vec<(u32, DVec3)>> = HashMap::new();
+    let mut faces: crate::FastMap<[i64; 3], Vec<(u32, DVec3)>> = crate::FastMap::default();
     let pair = |i: usize| edge_faces(record, i).filter(|[a, b]| a != b);
     for (i, poly) in m.edges.iter().enumerate() {
         if drawn.get(i).copied().unwrap_or(false) && pair(i).is_some() {
@@ -1118,14 +1117,23 @@ fn smooth_edges(record: &Record, m: &solidcore_tess::Mesh, drawn: &[bool]) -> Ve
             }
         }
     }
+    // Each vertex once (a face's own, the triangles sharing it): one lookup each.
+    let mut vertex_face = vec![u32::MAX; m.positions.len()];
     for (tri, &face) in m.triangles.iter().zip(&m.tri_face) {
         for &v in tri {
-            let (Some(p), Some(n)) = (m.positions.get(v as usize), m.normals.get(v as usize)) else { continue };
-            if let Some(at) = faces.get_mut(&key(p))
-                && !at.iter().any(|(f, _)| *f == face)
-            {
-                at.push((face, DVec3::new(n.x, n.y, n.z)));
+            if let Some(f) = vertex_face.get_mut(v as usize) {
+                *f = face;
             }
+        }
+    }
+    for ((p, n), &face) in m.positions.iter().zip(&m.normals).zip(&vertex_face) {
+        if face == u32::MAX {
+            continue;
+        }
+        if let Some(at) = faces.get_mut(&key(p))
+            && !at.iter().any(|(f, _)| *f == face)
+        {
+            at.push((face, DVec3::new(n.x, n.y, n.z)));
         }
     }
     let cos = TANGENT_ANGLE.cos();
