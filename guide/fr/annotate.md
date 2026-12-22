@@ -39,8 +39,9 @@ Le groupe « Coter » a cinq outils. Chacun se termine par Espace, Échap revien
 
   ![Un arrondi et un chanfrein cotés, dans les vues de face et de dessus](../images/fr/annotate-08-blends.png)
 
-Les outils ne prennent que ce que la vue montre : dans une vue « Traits », les arêtes cachées,
-dessinées en pointillé, se cotent aussi ; dans une vue « Rendu » ou « Hybride », seulement les
+Les outils ne prennent que ce que la vue montre : dans une vue « Arêtes visibles et cachées », les arêtes
+cachées, dessinées en pointillé, se cotent aussi ; dans une vue « Arêtes visibles », « Rendu »
+ou « Hybride », seulement les
 sommets, les arêtes et les contours visibles, et les centres d'un cercle ou d'un polygone dont
 une arête se voit. Une arête en partie cachée se prend par sa partie
 visible.
