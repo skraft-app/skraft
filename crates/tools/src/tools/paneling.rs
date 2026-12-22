@@ -623,8 +623,10 @@ impl Tool for PanelingTool {
         Some(Vcb::new(t!("tool.paneling.vcb"), VcbKind::Lengths(vec![self.params.thickness])))
     }
 
+    /// Something to step back from (Esc): in the generator open, a drag only — its faces are
+    /// what is edited, Esc then leaves it.
     fn busy(&self) -> bool {
-        self.picker.busy() || !self.faces.is_empty() || self.drag.is_some()
+        if self.editing { self.drag.is_some() } else { self.picker.busy() || !self.faces.is_empty() || self.drag.is_some() }
     }
 
     fn picks_first(&self) -> bool {
@@ -771,6 +773,11 @@ impl Tool for PanelingTool {
     }
 
     fn back(&mut self) {
+        // In the generator open, the drag stopped, the faces it crossed kept as they are.
+        if self.editing {
+            self.drag = None;
+            return;
+        }
         if self.picker.back() {
             return;
         }

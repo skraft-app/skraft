@@ -229,7 +229,7 @@ impl Editor {
 
     /// Nothing under way and the tool at its first step.
     fn idle(&self) -> bool {
-        !self.busy() && !self.tool.busy()
+        !self.busy() && !self.editing_under_way()
     }
 }
 
