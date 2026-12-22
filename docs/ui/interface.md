@@ -528,6 +528,10 @@ Elsewhere:
   phone's side (`PHONE_SIDE`).
 - **`kit::touch::TwoFingers`**: two fingers panning and pinching a stage, hidden from its tools
   (the 3D view's, the sheet's; [Touch screens](touch.md)).
+- **`kit::scroll`**: the wheel and a trackpad's two fingers told apart (`scrolls`, the frame's
+  events; `stage_scroll`, a flat stage's: fingers pan, the smoothed wheel zooms), for the 3D
+  view, a component's preview, the drawing's board and a view being framed. Never
+  `smooth_scroll_delta` for a stage: it mixes the two.
 - **`kit::list_select`**: a list's or a tree's selection by the system's gestures, its anchor
   and its arrow keys ([Selecting in a list](#selecting-in-a-list)).
 - **The shared slots**: the « Navigateur » and « Infos sur l'entité » cards take their content
