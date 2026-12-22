@@ -90,6 +90,10 @@ const NOT_IN_GALLERY: &[&str] = &[
     "OPTION_HEIGHT",
     // A colour, shown by the info marks.
     "info_ink",
+    "source_ink",
+    "link_ink",
+    "tag_rect",
+    "TAG",
     "TAB_ROW_HEIGHT",
     // The open tab's shape: a `TabStrip`'s, and the file tabs'.
     "open_tab",
@@ -105,7 +109,6 @@ const NOT_IN_GALLERY: &[&str] = &[
     "is_toggle",
     "badge_rect",
     "picture_ground",
-    "band_color",
     "set_drag_ghost",
     "paint_drag_ghost",
     // A list's scroll under a drag: no look of its own.

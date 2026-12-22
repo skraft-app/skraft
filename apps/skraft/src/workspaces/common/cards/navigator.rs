@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::kit::list_select;
+use crate::kit::widgets::{Band, link_ink, mark_count, source_ink, source_rail};
 use crate::workspaces::common::object_menu::{self, Place, RenameRequest, scope_in};
 use skraft_tools::MenuTarget;
 use skraft_tools::search::NameKey;
@@ -162,11 +163,24 @@ pub(super) struct BodyRow<'d> {
     siblings: &'d [skraft_model::BodyOccurrence],
     /// The line is the body's profile's, under it, not the body's own.
     pub(super) profile: bool,
+    /// In a source (docs/model/generators.md): where in `group` the generated bodies it is
+    /// unfolded from lie, the outermost first; none for the part's own bodies.
+    sources: Vec<usize>,
 }
 
 /// The icon of a generator: its kind's tool's (docs/decisions/0078-generators-parts-made-from-a-source.md).
 fn generator_icon(kind: &skraft_model::GeneratorKind) -> egui::ImageSource<'static> {
     icons::command(&format!("tool.{}", skraft_tools::generator_tool(kind).id())).unwrap_or(icons::PART)
+}
+
+/// A body's icon: its nature's; a linked body's says where it comes from: « Empreindre »; a
+/// generated one's, its generator's tool (docs/decisions/0078).
+pub(in crate::workspaces::common) fn body_icon(doc: &Document, def: &skraft_model::Body) -> egui::ImageSource<'static> {
+    match def.source {
+        skraft_model::BodySource::Linked => icons::IMPRINT,
+        skraft_model::BodySource::Generated => doc.generator_of_body(def.id).map_or(icons::PART, |g| generator_icon(&g.kind)),
+        skraft_model::BodySource::Local => nature_icon(def.nature()),
+    }
 }
 
 /// The icon of a body's nature (docs/model/bodies.md#body-names).
@@ -200,19 +214,18 @@ pub(super) fn body_label(p: &skraft_model::Part, b: &skraft_model::BodyOccurrenc
 }
 
 impl BodyRow<'_> {
+    /// What its row lies on: its part's bodies' band, a shared source's.
+    fn band(&self) -> Band {
+        if self.sources.is_empty() { Band::Bodies } else { Band::Source }
+    }
+
     pub(super) fn label(&self) -> String {
         body_label(self.part, self.body)
     }
 
-    /// Its nature's; a linked body's says where it comes from: « Empreindre »; a generated
-    /// one's, its generator's tool (docs/decisions/0078).
+    /// Its body's ([`body_icon`]).
     pub(super) fn icon(&self, doc: &Document) -> egui::ImageSource<'static> {
-        let def = self.part.body_of(self.body);
-        match def.source {
-            skraft_model::BodySource::Linked => icons::IMPRINT,
-            skraft_model::BodySource::Generated => doc.generator_of_body(def.id).map_or(icons::PART, |g| generator_icon(&g.kind)),
-            skraft_model::BodySource::Local => nature_icon(def.nature()),
-        }
+        body_icon(doc, self.part.body_of(self.body))
     }
 }
 
@@ -374,10 +387,15 @@ fn rows(
         for row in rows.drain(range.start.saturating_sub(1)..range.end.saturating_sub(1)) {
             let top = ui.cursor().top();
             let on_path = row.on_path;
+            let rails: Vec<usize> = row.body.iter().flat_map(|b| b.sources.iter().map(|k| row.path.len() + 1 + k)).collect();
             match &row.body {
                 Some(b) if b.profile => profile_row(ui, editor, &row, height, editing, actions, &mut over_body),
                 Some(_) => body_row(ui, editor, row, height, (salt, folds), actions, (&mut over_body, &mut clicked)),
                 None => occurrence_row(ui, cx, row, folds, &mut errors, (&mut over, &mut clicked), actions),
+            }
+            // The rails of the sources it lies in, under their generated bodies' folds.
+            for depth in rails {
+                source_rail(ui, egui::Rangef::new(top, top + height), depth);
             }
             // The rail along the active path, over the row's background.
             if on_path {
@@ -449,7 +467,8 @@ struct OccurrenceLook {
 /// and the parts it shapes.
 struct OccurrenceLinks {
     overlap_tip: Option<String>,
-    shapes: Option<String>,
+    /// Their names, how many occurrences they are in all.
+    shapes: Option<(String, u64)>,
 }
 
 fn occurrence_links(editor: &Editor, doc: &Document, here: Id, o: &ComponentOccurrence) -> OccurrenceLinks {
@@ -464,10 +483,13 @@ fn occurrence_links(editor: &Editor, doc: &Document, here: Id, o: &ComponentOccu
         receivers.dedup();
         t!("panel.navigator.link_overlap", parts = parts.join(", "), receivers = receivers.join(", "))
     });
-    let shapes = editor
-        .link_map()
-        .receivers_of(source)
-        .map(|parts| parts.iter().filter_map(|p| doc.component(*p).ok().map(|c| c.name.as_str())).collect::<Vec<_>>().join(", "));
+    let shapes = editor.link_map().receivers_of(source).map(|parts| {
+        let name = |(p, n): (&Id, &u64)| {
+            let name = &doc.component(*p).ok()?.name;
+            Some(if *n > 1 { t!("panel.navigator.imprinted_copies", name = name, count = n) } else { name.clone() })
+        };
+        (parts.iter().filter_map(name).collect::<Vec<_>>().join(", "), parts.values().sum())
+    });
     OccurrenceLinks { overlap_tip, shapes }
 }
 
@@ -535,7 +557,7 @@ fn occurrence_line(
     let OccurrenceLook { selected, tint, greyed, broken, inner, link_off, link_below, rename, rename_occurrence, renaming, .. } = *look;
     let o = row.occurrence;
     let icon = egui::Image::new(occurrence_icon(doc, o)).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(tint);
-    let line = TreeLine { height, selected, lit: false, band: false, depth: row.path.len(), fold: row.fold, icon };
+    let line = TreeLine { height, selected, lit: false, band: Band::None, depth: row.path.len(), fold: row.fold, icon };
     // The eye first, at the right end (open while shown, struck through once hidden), then the
     // name in the room left, truncated with "…" so a long name never pushes the eye out.
     let mark = if selected { tint } else { weak };
@@ -557,9 +579,12 @@ fn occurrence_line(
         if links.shapes.is_some() || generator.is_some() || source_mark.is_some() {
             crate::kit::widgets::info_separator(ui);
         }
-        // A part shaping others: the chain, its tip naming them.
-        if let Some(parts) = &links.shapes {
-            crate::kit::widgets::info_mark(ui, icons::LINKED, t!("panel.navigator.imprints_in", parts = parts));
+        // A part shaping others: « Empreindre »'s mark, its tip naming them, how many from two.
+        if let Some((parts, count)) = &links.shapes {
+            crate::kit::widgets::link_mark(ui, icons::IMPRINT_SOURCE, t!("panel.navigator.imprints_in", parts = parts));
+            if *count > 1 {
+                mark_count(ui, count.to_string(), link_ink(ui));
+            }
         }
         // A part a generator made: its tool's mark, its tip saying what it is (« Panneau ») and
         // naming its source when the user named it — an automatic name is the part consumed's,
@@ -570,7 +595,7 @@ fn occurrence_line(
                 Some(source) => t!("panel.navigator.generated", made = made, source = source),
                 None => t!("panel.navigator.generated_unnamed", made = made),
             };
-            let r = crate::kit::widgets::info_mark(ui, generator_icon(&kind), tip);
+            let r = crate::kit::widgets::source_mark(ui, generator_icon(&kind), tip);
             crate::kit::handles::publish(|| format!("navigator:generated:{}", occurrence_key(row)), r.rect);
         }
         // A component bought or existing (docs/ui/parts-list.md#rows).
@@ -603,6 +628,14 @@ fn occurrence_line(
     };
     let (response, (eye, (renamed, split))) = tree_line(ui, line, (salt, folds), eye, label);
     (response, (eye, renamed, split))
+}
+
+/// The handle of a row's fold toggle, one indent wide after its `depth` indents (`tree_line`): a
+/// scenario unfolds it.
+fn publish_fold(ui: &egui::Ui, row: egui::Rect, depth: usize, key: impl FnOnce() -> String) {
+    let indent = ui.spacing().indent;
+    let left = row.left() + indent * depth as f32;
+    crate::kit::handles::publish(|| format!("navigator:fold:{}", key()), egui::Rect::from_x_y_ranges(left..=left + indent, row.y_range()));
 }
 
 /// The key of an occurrence's row in its handles' names (docs/control-protocol.md): its path
@@ -699,12 +732,8 @@ fn occurrence_row(
         *over = Some(path.clone());
     }
     crate::kit::handles::publish(|| format!("navigator:component_occurrence:{}", crate::kit::handles::path(path.ids())), response.rect);
-    // Its fold toggle, one indent wide after its indents (`tree_line`): a scenario unfolds it.
     if row.fold.is_some() {
-        let indent = ui.spacing().indent;
-        let left = response.rect.left() + indent * path.occurrences.len() as f32;
-        let fold = egui::Rect::from_x_y_ranges(left..=left + indent, response.rect.y_range());
-        crate::kit::handles::publish(|| format!("navigator:fold:{}", crate::kit::handles::path(path.ids())), fold);
+        publish_fold(ui, response.rect, path.occurrences.len(), || crate::kit::handles::path(path.ids()));
     }
     // Bodies dragged onto their part's row: to its root (decision 0044).
     // Dragged (decision 0044): the selected children of its module with it when it
@@ -851,7 +880,7 @@ fn paint_faces_mark(ui: &egui::Ui, doc: &Document, r: egui::Rect, m: Id) {
 fn model_row(ui: &mut egui::Ui, editor: &Editor, name: &str, height: f32, actions: &mut Vec<Action>) {
     let selected = editor.model_chosen();
     let tint = if selected { ui.visuals().selection.stroke.color } else { ui.visuals().text_color() };
-    let (response, ()) = tree_row(ui, height, selected, false, false, |ui| {
+    let (response, ()) = tree_row(ui, height, selected, false, Band::None, |ui| {
         ui.add(egui::Image::new(icons::MODEL).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(tint));
         let font = crate::kit::style::semibold(egui::TextStyle::Body.resolve(ui.style()).size);
         ui.add(egui::Label::new(egui::RichText::new(name).font(font).color(tint)).selectable(false).truncate());
@@ -1071,21 +1100,29 @@ fn flatten<'d>(
             if open {
                 let open_composition =
                     (editor.context() == path.as_slice() && editor.open_part() == Some(o.id)).then(|| editor.open_composition());
-                let row = |fold, group, body, siblings, profile, part| NavigatorRow {
+                let row = |(fold, group, body, siblings, profile, part, sources): BodyLine<'d>| NavigatorRow {
                     path: path.clone(),
                     occurrence: o,
                     fold,
                     hidden_above,
-                    body: Some(BodyRow { part, body, group, siblings, profile }),
+                    body: Some(BodyRow { part, body, group, siblings, profile, sources }),
                     dim: false,
                     on_path: false,
                 };
                 let at = (path.as_slice(), o.id);
                 // The profile edited, in the composition open: its body unfolded.
                 let open = Open { group: open_composition.unwrap_or(&[]), profile: open_composition.and(editor.profile_body()) };
-                body_rows(doc, (births, by_name), folds, at, p, &p.children, &mut Vec::new(), open, &mut |r: BodyLine<'d>| {
-                    out.push(row(r.0, r.1, r.2, r.3, r.4, r.5))
-                });
+                body_rows(
+                    doc,
+                    (births, by_name),
+                    folds,
+                    at,
+                    p,
+                    &p.children,
+                    (&mut Vec::new(), &mut Vec::new()),
+                    open,
+                    &mut |r: BodyLine<'d>| out.push(row(r)),
+                );
             }
             continue;
         }
@@ -1213,7 +1250,7 @@ impl<'d> Filtered<'_, 'd> {
             if !me && !below {
                 continue;
             }
-            let body = Some(BodyRow { part: p, body: b, group: group.clone(), siblings: bodies, profile: false });
+            let body = Some(BodyRow { part: p, body: b, group: group.clone(), siblings: bodies, profile: false, sources: Vec::new() });
             out.push(NavigatorRow { path: path.to_vec(), occurrence: o, fold: None, hidden_above, body, dim: !me, on_path: false });
             if below {
                 group.push(b.id);
@@ -1262,9 +1299,10 @@ fn holds_failure(p: &skraft_model::Part, bodies: &[skraft_model::BodyOccurrence]
 /// A body row's parts: its folding state (a composition's, a profiled body's), the compositions it lies in,
 /// the body, its siblings, whether the row is the body's profile's.
 /// A body's line: its fold, its compositions, itself, its siblings, its profile's line or not, the
-/// part (or generator's source) whose bodies it places.
+/// part (or generator's source) whose bodies it places, the sources it lies in
+/// ([`BodyRow::sources`]).
 pub(super) type BodyLine<'d> =
-    (Option<Fold>, Vec<Id>, &'d skraft_model::BodyOccurrence, &'d [skraft_model::BodyOccurrence], bool, &'d skraft_model::Part);
+    (Option<Fold>, Vec<Id>, &'d skraft_model::BodyOccurrence, &'d [skraft_model::BodyOccurrence], bool, &'d skraft_model::Part, Vec<usize>);
 
 /// What is open in a part, its rows unfolded along it: the composition open (the bodies leading to
 /// it), the body of that composition whose profile is edited.
@@ -1286,7 +1324,7 @@ fn body_rows<'d>(
     at: (&[Id], Id),
     p: &'d skraft_model::Part,
     bodies: &'d [skraft_model::BodyOccurrence],
-    group: &mut Vec<Id>,
+    (group, sources): (&mut Vec<Id>, &mut Vec<usize>),
     open: Open,
     out: &mut dyn FnMut(BodyLine<'d>),
 ) {
@@ -1312,7 +1350,7 @@ fn body_rows<'d>(
         };
         let profiled = p.profile_of(b).is_some();
         if children.is_empty() && !profiled {
-            out((None, group.clone(), b, bodies, false, p));
+            out((None, group.clone(), b, bodies, false, p, sources.clone()));
             continue;
         }
         let key = births.body_fold(at, group, b.id);
@@ -1321,16 +1359,22 @@ fn body_rows<'d>(
         group.push(b.id);
         let opened = unfold(folds, key, edited || open.group.starts_with(group));
         group.pop();
-        out((Some(Fold { key, open: opened }), group.clone(), b, bodies, false, p));
+        out((Some(Fold { key, open: opened }), group.clone(), b, bodies, false, p, sources.clone()));
         if !opened {
             continue;
         }
         if profiled {
-            out((None, group.clone(), b, bodies, true, p));
+            out((None, group.clone(), b, bodies, true, p, sources.clone()));
         } else {
+            if source.is_some() {
+                sources.push(group.len());
+            }
             group.push(b.id);
-            body_rows(doc, (births, by_name), folds, at, inner, children, group, open, out);
+            body_rows(doc, (births, by_name), folds, at, inner, children, (group, sources), open, out);
             group.pop();
+            if source.is_some() {
+                sources.pop();
+            }
         }
     }
 }
@@ -1354,7 +1398,7 @@ fn profile_row(
     let v = ui.visuals();
     let tint = if row.occurrence.hidden || row.hidden_above { hidden_color(v, true) } else { v.text_color() };
     // The profile edited: on the active path, not selected.
-    let (response, ()) = tree_row(ui, height, false, false, true, |ui| {
+    let (response, ()) = tree_row(ui, height, false, false, b.band(), |ui| {
         // Under its body's icon: one level further, its fold's room left.
         let spacing = ui.spacing().item_spacing.x;
         ui.spacing_mut().item_spacing.x = 0.0;
@@ -1534,6 +1578,8 @@ struct BodyLook<'d> {
     link_lost: bool,
     /// A linked body: it follows its source, neither its sign nor its name are its own.
     linked: bool,
+    /// A generated body: its generator.
+    generated: Option<&'d skraft_model::Generator>,
     /// The name of the part it takes its shape from, while its link holds.
     source: Option<String>,
     rename: egui::Id,
@@ -1542,7 +1588,7 @@ struct BodyLook<'d> {
     renaming: Option<bool>,
 }
 
-fn body_look<'d>(ui: &egui::Ui, editor: &Editor, row: &NavigatorRow<'d>, b: &BodyRow<'d>) -> BodyLook<'d> {
+fn body_look<'d>(ui: &egui::Ui, editor: &'d Editor, row: &NavigatorRow<'d>, b: &BodyRow<'d>) -> BodyLook<'d> {
     let path = EntityPath::new(row.path.clone(), row.occurrence.id).in_composition(b.group.clone());
     let open = editor.open_part_path().as_ref() == Some(&path);
     let shown = open && editor.showing_machinings();
@@ -1570,8 +1616,8 @@ fn body_look<'d>(ui: &egui::Ui, editor: &Editor, row: &NavigatorRow<'d>, b: &Bod
     let link_lost = editor.link_status().broken.contains(&(row.occurrence.component, b.body.id));
     let warned = (failed && def.is_composition()) || inner || link_lost;
     let linked = def.source == skraft_model::BodySource::Linked;
-    let source = editor.link_map().source_of(row.occurrence.component, b.body.id);
-    let source = source.and_then(|s| editor.document().component(s).ok()).map(|c| c.name.clone());
+    let generated = if def.source == skraft_model::BodySource::Generated { editor.document().generator_of_body(def.id) } else { None };
+    let source = source_tip(editor, row.occurrence.component, b.part, b.body);
     // A name edited in place (docs/model/bodies.md#body-names), from a double-click, or F2 while it is the
     // one body selected: the occurrence's own, shown first, where it has one and the double-click is
     // on it (F2: where it has one), else its body's (« Haut <Trou#1> »), as an
@@ -1601,6 +1647,7 @@ fn body_look<'d>(ui: &egui::Ui, editor: &Editor, row: &NavigatorRow<'d>, b: &Bod
         warned,
         link_lost,
         linked,
+        generated,
         source,
         rename,
         rename_own,
@@ -1619,10 +1666,19 @@ fn body_line(
     folds: (egui::Id, &mut FastSet<egui::Id>),
 ) -> (egui::Response, LineOutcome) {
     let BodyLook { def, selected, lit, tint, weak, failed, warned, linked, rename, rename_own, renaming, .. } = *look;
-    let icon = egui::Image::new(b.icon(editor.document())).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(tint);
+    // Shaped by another part, not changed here.
+    let follows = linked || look.generated.is_some();
+    // Made from elsewhere, in the ink of where — its state's first (selected, hidden): the source
+    // under it, another part of the model.
+    let icon_tint = match (tint == ui.visuals().text_color(), look.generated.is_some(), linked) {
+        (true, true, _) => source_ink(ui),
+        (true, _, true) => link_ink(ui),
+        _ => tint,
+    };
+    let icon = egui::Image::new(b.icon(editor.document())).fit_to_exact_size(egui::vec2(14.0, 14.0)).tint(icon_tint);
     // Under the part's icon: its level, plus one, plus the compositions above.
     let depth = row.path.len() + 1 + b.group.len();
-    let line = TreeLine { height, selected, lit, band: true, depth, fold: row.fold, icon };
+    let line = TreeLine { height, selected, lit, band: b.band(), depth, fold: row.fold, icon };
     // The sign toggle first, at the right end where a part's row has its eye, then the name in
     // the room left.
     let sign = |ui: &mut egui::Ui, over: bool| {
@@ -1632,20 +1688,32 @@ fn body_line(
             Sign::Intersect => (icons::INTERSECT, t!("panel.navigator.sign_intersect")),
         };
         let mark = if selected { tint } else { weak };
-        let sign = crate::kit::widgets::IconButton::new(icon, 0.0, 14.0).ink(mark).enabled(!linked).show(ui);
+        let sign = crate::kit::widgets::IconButton::new(icon, 0.0, 14.0).ink(mark).enabled(!follows).show(ui);
         crate::kit::handles::publish(|| format!("navigator:sign:{}", body_key(&look.path, b.body.id)), sign.rect);
-        // A linked body is a machining by its link (docs/model/bodies.md#links): its sign is not
-        // clicked, a chain on its corner, its tip naming the source. Tied to it as the source's
-        // row is to it.
-        if let Some(source) = &look.source {
-            let v = ui.visuals();
-            let ground = match (selected, over || lit) {
-                (true, _) => v.selection.bg_fill,
-                (false, true) => v.widgets.hovered.weak_bg_fill,
-                (false, false) => band_color(v),
-            };
-            linked_badge(ui, egui::Rect::from_center_size(sign.rect.center(), egui::vec2(14.0, 14.0)), mark, ground);
-            return sign.tip(t!("panel.navigator.linked", source = source)).clicked();
+        if !follows {
+            return sign.tip(tip).clicked();
+        }
+        // It follows another part, its sign too: a padlock on it, not clicked.
+        let v = ui.visuals();
+        let ground = match (selected, over || lit) {
+            (true, _) => v.selection.bg_fill,
+            (false, true) => v.widgets.hovered.weak_bg_fill,
+            (false, false) => b.band().fill(v).unwrap_or(v.window_fill),
+        };
+        // Darker than the sign it locks, greyed: small, it must still be seen; the row hidden, as weak.
+        let hidden = row.occurrence.hidden || row.hidden_above;
+        let lock = if selected || hidden { mark } else { weak.lerp_to_gamma(v.text_color(), 0.7) };
+        locked_badge(ui, egui::Rect::from_center_size(sign.rect.center(), egui::vec2(14.0, 14.0)), lock, ground);
+        // A generated body: how many parts share its source.
+        if let Some(g) = look.generated {
+            let count = g.outputs.len();
+            if count > 1 {
+                let ink = if selected { tint } else { source_ink(ui) };
+                mark_count(ui, tp!("panel.navigator.source_shared", count), ink);
+            }
+        }
+        if let Some(tip) = &look.source {
+            return sign.tip(tip).clicked();
         }
         sign.tip(tip).clicked()
     };
@@ -1659,7 +1727,7 @@ fn body_line(
             None => {}
         }
         let color = if failed { ui.visuals().error_fg_color } else { tint };
-        let back = band_color(ui.visuals());
+        let back = b.band().fill(ui.visuals()).unwrap_or(ui.visuals().window_fill);
         let (_, split) = occurrence_label(ui, &b.body.name, &b.label(), !def.named, color, selected, back);
         // A body node's size or angle after its name (docs/tools/rounds.md, docs/tools/taper.md).
         if let Some(op) = def.op() {
@@ -1670,7 +1738,41 @@ fn body_line(
         (None, split)
     };
     let (response, (toggled, (renamed, split))) = tree_line(ui, line, folds, sign, label);
+    if row.fold.is_some() {
+        publish_fold(ui, response.rect, depth, || body_key(&look.path, b.body.id));
+    }
     (response, (toggled, renamed, split))
+}
+
+/// What the body `b` of the part `part` follows, and how to change it: a generator's source, or
+/// the part imprinted (docs/model/bodies.md#links). `None` for a body of its own, or whose source
+/// is gone.
+pub(in crate::workspaces::common) fn source_tip(
+    editor: &Editor,
+    part: Id,
+    p: &skraft_model::Part,
+    b: &skraft_model::BodyOccurrence,
+) -> Option<String> {
+    let (doc, def) = (editor.document(), p.body_of(b));
+    match def.source {
+        skraft_model::BodySource::Local => None,
+        skraft_model::BodySource::Linked => {
+            let source = &doc.component(editor.link_map().source_of(part, b.id)?).ok()?.name;
+            Some(match b.name.is_empty() {
+                true => t!("panel.navigator.linked", source = source),
+                false => t!("panel.navigator.linked_named", name = b.name, source = source),
+            })
+        }
+        // Its source named when the user named it: an automatic name is the part consumed's, gone.
+        skraft_model::BodySource::Generated => {
+            let g = doc.generator_of_body(def.id)?;
+            let (made, count) = (body_label(p, b), g.outputs.len());
+            Some(match g.named {
+                true => tp!("panel.navigator.generated_body", count, made = made, source = g.name),
+                false => tp!("panel.navigator.generated_body_unnamed", count, made = made),
+            })
+        }
+    }
 }
 
 /// A body's row's tip: why its node is refused, or what its ⚠ warns of.
@@ -1686,6 +1788,8 @@ fn body_tip(response: egui::Response, b: &BodyRow<'_>, look: &BodyLook<'_>) -> e
             (false, true) => t!("panel.navigator.empty_composition"),
             (false, false) => t!("panel.navigator.failed_composition"),
         };
+        response.tip(tip)
+    } else if let Some(tip) = &look.source {
         response.tip(tip)
     } else {
         response

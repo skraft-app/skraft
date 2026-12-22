@@ -197,7 +197,7 @@ impl ViewPicker {
                 .clone();
                 let searching = !self.search.trim().is_empty();
                 // The whole model, above the tree.
-                let (whole, ticked) = tree_row(ui, LIST_ROW, self.checked.is_empty(), false, false, |ui| {
+                let (whole, ticked) = tree_row(ui, LIST_ROW, self.checked.is_empty(), false, crate::kit::widgets::Band::None, |ui| {
                     let ticked = tick(ui, if self.checked.is_empty() { Tick::Yes } else { Tick::No }).clicked();
                     ui.add(egui::Label::new(t!("drawing.subject.model")).selectable(false));
                     ticked
@@ -223,7 +223,7 @@ impl ViewPicker {
                             let key = chain(&row.path);
                             let open = self.unfolded.contains(&key);
                             let (response, (fold, ticked)) =
-                                tree_row(ui, LIST_ROW, ticks == Tick::Yes, ticks == Tick::Covered, false, |ui| {
+                                tree_row(ui, LIST_ROW, ticks == Tick::Yes, ticks == Tick::Covered, crate::kit::widgets::Band::None, |ui| {
                                     ui.add_space(row.depth as f32 * INDENT);
                                     let fold = if row.folder && !searching {
                                         let id = egui::Id::unique(("view_picker_fold", &key));

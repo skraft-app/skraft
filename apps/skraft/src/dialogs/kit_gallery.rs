@@ -14,15 +14,15 @@ use crate::commands::CommandView;
 use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
 use crate::kit::widgets::color::{Rgb, color_box, paint_swatch};
 use crate::kit::widgets::{
-    ActionBox, AttrEvent, AttrRow, AttrTexts, BlockLook, BoxAnswer, ChoiceList, CommandRow, Corners, Face, Field, FieldLook, Fold,
+    ActionBox, AttrEvent, AttrRow, AttrTexts, Band, BlockLook, BoxAnswer, ChoiceList, CommandRow, Corners, Face, Field, FieldLook, Fold,
     FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts,
     PresetMenu, RENAMING, Reset, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts, StdKey, TabStrip, TabsAlign,
     TabsGround, TextButton, Tick, TintedButton, TreeLine, badge, badge_button, band_block, bar_menu, bar_menu_kept_open, card_slide,
     card_slides, card_title, choice_bar, choice_field, choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label,
     drop_up, fold_chevron, form, form_columns, framed_field, icon_pill, info_mark, info_separator, key_toggle, keycaps, keypad, link,
-    linked_badge, linked_mark, live_area, live_field, live_link, modal_list, option_button, picture_badge, pill, pill_at, pin_list,
-    pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list, start_rename, std_attributes, tick, tile_outline,
-    tree_line, tree_row, unpin_menu, veiled_area, warning, warning_box, warning_flag, warning_mark,
+    link_mark, live_area, live_field, live_link, locked_badge, mark_count, modal_list, option_button, picture_badge, pill, pill_at,
+    pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list, source_mark, source_rail, start_rename,
+    std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, veiled_area, warning, warning_box, warning_flag, warning_mark,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -1050,7 +1050,15 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
                 };
                 let fold = folds_open.then(|| Fold { key: fold_key(k), open: folds.contains(&fold_key(k)) });
                 let image = egui::Image::new(icon).fit_to_exact_size(egui::Vec2::splat(14.0)).tint(ink);
-                let line = TreeLine { height: 22.0, selected: is_selected, lit: false, band, depth, fold, icon: image };
+                let line = TreeLine {
+                    height: 22.0,
+                    selected: is_selected,
+                    lit: false,
+                    band: if band { Band::Bodies } else { Band::None },
+                    depth,
+                    fold,
+                    icon: image,
+                };
                 let rename = salt.with(("rename", k));
                 let renaming = ui.data(|d| d.get_temp::<egui::Id>(egui::Id::unique(RENAMING))) == Some(rename);
                 let name = names[k].clone();
@@ -1065,7 +1073,7 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
                         }
                         if k == 1 {
                             info_separator(ui);
-                            info_mark(ui, icons::LINKED, t!("gallery.sample.tip"));
+                            info_mark(ui, icons::BOUGHT, t!("gallery.sample.tip"));
                         }
                     },
                     |ui| {
@@ -1094,9 +1102,7 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
                     shown = f.open;
                 }
             }
-            ui.label(
-                egui::RichText::new("band: true (bodies) · selected · hidden_color · double-click / F2: rename").monospace().small().weak(),
-            );
+            ui.label(egui::RichText::new("Band::Bodies · selected · hidden_color · double-click / F2: rename").monospace().small().weak());
         });
     });
     entry(ui, "fold_chevron", |ui| {
@@ -1112,14 +1118,19 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
     entry(ui, "tree_row", |ui| {
         block(ui, 4, |ui| {
             for (selected, lit, band, call) in [
-                (false, false, false, "tree_row(…)"),
-                (true, false, false, "selected: true"),
-                (false, true, false, "lit: true"),
-                (false, false, true, "band: true"),
+                (false, false, Band::None, "tree_row(…)"),
+                (true, false, Band::None, "selected: true"),
+                (false, true, Band::None, "lit: true"),
+                (false, false, Band::Bodies, "Band::Bodies"),
+                (false, false, Band::Source, "Band::Source · source_rail"),
             ] {
                 tree_row(ui, 22.0, selected, lit, band, |ui| {
                     ui.label(egui::RichText::new(call).monospace());
                 });
+                if band == Band::Source {
+                    let bottom = ui.min_rect().bottom();
+                    source_rail(ui, egui::Rangef::new(bottom - 22.0, bottom), 12);
+                }
             }
         });
     });
@@ -1197,33 +1208,54 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
 }
 
 fn marks(ui: &mut egui::Ui, doc: Option<&Document>) {
-    entry(ui, "warning · linked_mark · info_mark · warning_mark · info_separator · linked_badge · badge", |ui| {
-        row(ui, |ui| {
-            specimen(ui, 1, "warning", |ui| ui.add(warning(ui)));
-            specimen(ui, 1, "linked_mark", |ui| ui.add(linked_mark(ui, ui.visuals().text_color())));
-            specimen(ui, 1, "info_mark", |ui| info_mark(ui, icons::LINKED, t!("gallery.sample.tip")));
-            specimen(ui, 1, "warning_mark", |ui| warning_mark(ui, t!("gallery.sample.tip")));
-            specimen(ui, 1, "info_separator", |ui| {
-                ui.horizontal(|ui| {
-                    info_mark(ui, icons::BOUGHT, t!("gallery.sample.tip"));
-                    info_separator(ui);
-                    IconButton::new(icons::EYE, 0.0, 14.0).show(ui);
-                })
-                .response
+    entry(
+        ui,
+        "warning · mark_count · info_mark · source_mark · tag · tag_line · link_mark · warning_mark · info_separator · locked_badge · badge",
+        |ui| {
+            row(ui, |ui| {
+                specimen(ui, 1, "warning", |ui| ui.add(warning(ui)));
+                specimen(ui, 1, "mark_count", |ui| {
+                    ui.horizontal(|ui| {
+                        mark_count(ui, "3".into(), crate::kit::widgets::link_ink(ui));
+                        link_mark(ui, icons::IMPRINT_SOURCE, t!("gallery.sample.tip"));
+                    })
+                    .response
+                });
+                specimen(ui, 1, "info_mark", |ui| info_mark(ui, icons::BOUGHT, t!("gallery.sample.tip")));
+                specimen(ui, 1, "source_mark", |ui| source_mark(ui, icons::PANELING, t!("gallery.sample.tip")));
+                for (label, hovered) in [("tag · tag_line", false), ("tag · hovered", true)] {
+                    specimen(ui, 1, label, |ui| {
+                        let (rect, r) = ui.allocate_exact_size(egui::vec2(60.0, 26.0), egui::Sense::hover());
+                        let (at, to) = (rect.left_center() + egui::vec2(13.0, 0.0), rect.right_center() - egui::vec2(6.0, 0.0));
+                        crate::kit::widgets::tag_line(ui, at, to, skraft_theme::link_ink, hovered);
+                        crate::kit::widgets::tag(ui, crate::kit::widgets::tag_rect(at), icons::IMPRINT, skraft_theme::link_ink, hovered);
+                        r
+                    });
+                }
+                specimen(ui, 1, "link_mark", |ui| link_mark(ui, icons::IMPRINT_SOURCE, t!("gallery.sample.tip")));
+                specimen(ui, 1, "warning_mark", |ui| warning_mark(ui, t!("gallery.sample.tip")));
+                specimen(ui, 1, "info_separator", |ui| {
+                    ui.horizontal(|ui| {
+                        info_mark(ui, icons::BOUGHT, t!("gallery.sample.tip"));
+                        info_separator(ui);
+                        IconButton::new(icons::EYE, 0.0, 14.0).show(ui);
+                    })
+                    .response
+                });
+                specimen(ui, 1, "locked_badge", |ui| {
+                    let rect = space(ui, egui::Vec2::splat(18.0));
+                    let ink = ui.visuals().text_color();
+                    egui::Image::new(icons::SOLID).tint(ink).paint_at(ui, rect);
+                    locked_badge(ui, rect, ink, ui.visuals().window_fill);
+                });
+                specimen(ui, 1, "badge", |ui| {
+                    let rect = space(ui, egui::Vec2::splat(22.0));
+                    let v = ui.visuals();
+                    badge(ui, rect, icons::LOCK, 12.0, v.text_color(), v.widgets.inactive.weak_bg_fill);
+                });
             });
-            specimen(ui, 1, "linked_badge", |ui| {
-                let rect = space(ui, egui::Vec2::splat(18.0));
-                let ink = ui.visuals().text_color();
-                egui::Image::new(icons::SOLID).tint(ink).paint_at(ui, rect);
-                linked_badge(ui, rect, ink, ui.visuals().window_fill);
-            });
-            specimen(ui, 1, "badge", |ui| {
-                let rect = space(ui, egui::Vec2::splat(22.0));
-                let v = ui.visuals();
-                badge(ui, rect, icons::LOCK, 12.0, v.text_color(), v.widgets.inactive.weak_bg_fill);
-            });
-        });
-    });
+        },
+    );
     entry(ui, "picture_badge · badge_button", |ui| {
         row(ui, |ui| {
             let picture = |ui: &mut egui::Ui| {

@@ -457,7 +457,7 @@ impl Editor {
 
     /// Is the result of the level open drawn instead of its bodies (docs/model/opening-a-part.md)?
     /// Not around a body open (its profile edited).
-    fn result_drawn(&self) -> bool {
+    pub(super) fn result_drawn(&self) -> bool {
         self.document().settings().display.show_result
             && self.showing_machinings()
             && self.profile_body().is_none()

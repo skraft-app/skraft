@@ -37,8 +37,9 @@ La planche est devenue un module "Tranchage#1" qui contient ses quatre morceaux.
 sont une même pièce, "Pièce#1", posée quatre fois : elle compte pour quatre dans la « Liste
 des pièces » (l'option « Réutiliser les pièces », plus bas). Ce module est un module ordinaire : on peut le dégrouper,
 les morceaux restent liés à leur source. Chaque morceau garde un corps "Tranche", en pointillés quand
-on ouvre la pièce : c'est la part de la source qui lui revient. Un repère bleu, à droite de sa
-ligne dans le navigateur, le rappelle.
+on ouvre la pièce : c'est la part de la source qui lui revient. Un repère violet, à droite de sa
+ligne dans le navigateur, le rappelle
+([Reconnaître un corps qui suit](bodies.md#reconnaître-un-corps-qui-suit)).
 
 Le tranchage reste modifiable : le clic droit sur un morceau, dans le navigateur ou dans la vue,
 propose « Modifier le tranchage » ou « Éditer la pièce source » (sur le module, le premier

@@ -207,7 +207,7 @@ fn list<S: Shelf>(ui: &mut egui::Ui, shelf: &mut S, rows: &Rows, actions: &mut V
                 Line::Lead => {
                     let name = shelf.lead().unwrap_or_default();
                     let ink = shelf.lead_ink(ui);
-                    let (response, _) = tree_row(ui, LIST_ROW, ink.selected, false, false, |ui| {
+                    let (response, _) = tree_row(ui, LIST_ROW, ink.selected, false, crate::kit::widgets::Band::None, |ui| {
                         let (square, _) = ui.allocate_exact_size(egui::Vec2::splat(LIST_THUMB), egui::Sense::hover());
                         shelf.lead_picture(ui, square, &ink);
                         row_text(ui, &name, false, None, &ink);
@@ -222,7 +222,7 @@ fn list<S: Shelf>(ui: &mut egui::Ui, shelf: &mut S, rows: &Rows, actions: &mut V
                     let ink = shelf.ink(ui, id);
                     let mut rename = Renaming::of(ui, shelf.rename_salt(), id);
                     let (key, active) = (rename.key, rename.active);
-                    let (response, renamed) = tree_row(ui, LIST_ROW, ink.selected, false, false, |ui| {
+                    let (response, renamed) = tree_row(ui, LIST_ROW, ink.selected, false, crate::kit::widgets::Band::None, |ui| {
                         let (square, _) = ui.allocate_exact_size(egui::Vec2::splat(LIST_THUMB), egui::Sense::hover());
                         shelf.picture(ui, square, id, &ink);
                         if active {

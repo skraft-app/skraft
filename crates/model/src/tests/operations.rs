@@ -405,6 +405,11 @@ fn samples() -> Vec<Sample> {
             Operation::Unlink { part: part_of(h, leg), occurrences: vec![body] }
         },
         |h| {
+            let (rail, leg) = super::links::rail_and_leg(h);
+            super::links::link(h, rail, leg);
+            Operation::UnlinkSources { sources: vec![crate::LinkSource { module: h.document().root(), occurrence: rail }] }
+        },
+        |h| {
             let root = h.document().root();
             let (rail, leg) = super::links::rail_and_leg(h);
             let body = super::links::link(h, rail, leg);

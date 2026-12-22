@@ -280,7 +280,8 @@ fn line<R>(
 ) -> (egui::Response, Option<Option<String>>, R) {
     let renaming = l.rename.is_some_and(|k| ui.data(|d| d.get_temp::<egui::Id>(egui::Id::unique(widgets::RENAMING))) == Some(k));
     let icon = egui::Image::new(l.icon).fit_to_exact_size(egui::vec2(ICON, ICON)).tint(l.tint);
-    let line = widgets::TreeLine { height, selected: l.selected, lit: false, band: false, depth: l.depth, fold: l.fold, icon };
+    let line =
+        widgets::TreeLine { height, selected: l.selected, lit: false, band: widgets::Band::None, depth: l.depth, fold: l.fold, icon };
     // Its buttons close together.
     let buttons = |ui: &mut egui::Ui, over: bool| {
         let spacing = ui.spacing().item_spacing.x;
@@ -428,7 +429,7 @@ fn document_row(ui: &mut egui::Ui, height: f32, st: &mut SheetState, title: &str
     let selected = st.info == InfoOn::Document && st.selected.is_empty() && st.open.is_empty();
     let tint = if selected { ui.visuals().selection.stroke.color } else { ui.visuals().text_color() };
     let weak = ui.visuals().weak_text_color();
-    let (response, add) = widgets::tree_row(ui, height, selected, false, false, |ui| {
+    let (response, add) = widgets::tree_row(ui, height, selected, false, widgets::Band::None, |ui| {
         ui.add(egui::Image::new(icons::MODEL).fit_to_exact_size(egui::vec2(ICON, ICON)).tint(tint));
         // Its « + » at the right end, as a presentation's for a sheet: a new presentation.
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

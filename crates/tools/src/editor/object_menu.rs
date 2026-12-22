@@ -53,6 +53,14 @@ impl Editor {
         self.object_menu.is_some()
     }
 
+    /// A right click at `px` on what stands for the body `body` of the level open (its tag): its
+    /// menu, as [`Editor::open_object_menu`] opens it.
+    pub fn open_body_menu(&mut self, px: DVec2, body: Id) {
+        let free = !self.busy() && !self.tool_under_way();
+        let path = self.open_part_path().filter(|_| free);
+        self.object_menu = path.map(|path| ObjectMenu { at: px, target: MenuTarget::BodyOccurrence(path, body) });
+    }
+
     /// Closes the menu.
     pub fn close_object_menu(&mut self) {
         self.object_menu = None;

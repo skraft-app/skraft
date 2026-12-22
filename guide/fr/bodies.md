@@ -53,3 +53,28 @@ seulement son contour.
 ![Un trou survolé dans le « Navigateur », dessiné à travers la traverse](../images/fr/bodies-05-hover.png)
 
 Pièce ouverte, ses corps sont déjà dessinés : le survol d'une ligne marque le corps dans la vue.
+
+## Reconnaître un corps qui suit
+
+Certains corps ne se modifient pas là où ils sont : ils suivent autre chose. Pièce ouverte, leurs
+arêtes sont en pointillés ; dans le « Navigateur », leur signe porte un cadenas. La couleur et
+l'icône disent ce qu'ils suivent :
+
+- **violet, un corps généré** : [Panneauter](paneling.md), [Trancher](slice.md) ou
+  [Rogner](trim.md) l'a tiré d'une pièce source. Déplier sa ligne montre cette source, sur un
+  fond violet : la modifier refait toutes les pièces qui en sont tirées, dont le nombre est
+  écrit à droite ;
+- **vert, une empreinte** : [Empreindre](imprint.md) l'a creusée à la forme d'une autre pièce du
+  modèle. C'est cette pièce qu'il faut modifier.
+
+![Un panneau dans le « Navigateur », sa source dépliée](../images/fr/paneling-07-navigator.png)
+
+Dans la vue, une étiquette de la même couleur, reliée par un trait, montre chacun de ces corps :
+
+![Un panneau ouvert, son étiquette violette](../images/fr/paneling-08-tag.png)
+
+- la survoler éclaire le corps et dit ce qu'il suit ;
+- la cliquer sélectionne le corps, Maj l'ajoute à la sélection ou l'en retire ;
+- un clic droit ouvre son menu, avec « Rompre le lien » pour une empreinte.
+
+Les étiquettes s'effacent dès qu'on prend un autre outil que « Sélectionner ».

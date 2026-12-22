@@ -86,17 +86,17 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   before) shows the workspace's tree: the model's here, the drawing's on a sheet. Its rows span the whole list
   (`tree_row`): the hover and the selection fill the line edge to edge, indent and buttons
   included, a click anywhere on it but on its buttons (fold, eye, sign) choosing it; a part's
-  bodies lie on a band of their own (`band_color`: the card's colour a shade towards the text;
-  white in the light theme), the tree of modules and parts on the card's, the band and the
+  bodies lie on a band of their own (`Band::Bodies`: the card's colour a shade towards the text;
+  white in the light theme), a generator's source on a violet one (`Band::Source`), the tree of modules and parts on the card's, the band and the
   hover reaching the card's border across its margin (`style::CARD_MARGIN`). Before a
   part's name, its material then its finish, a swatch each (`materials::paint_material`,
   as the « Matières » card and the material fields draw it), then, when faces carry a covering
   or a finish of their own, a swatch cut across (the most used of them in its lower half,
-  all named in its tooltip). Left of an occurrence's eye, a short line, then its marks in the
-  info ink (`info_mark`, the parts list's blue: what is told apart from what is clicked): the
-  chain of a part shaping others, the mark of its generator's tool on a part one made (its tip
-  naming the source, [ADR 0078](../decisions/0078-generators-parts-made-from-a-source.md)), then
-  a component's source when not « Fabriqué » (`icons::BOUGHT`, a tag; `icons::EXISTING`, a
+  all named in its tooltip). Left of an occurrence's eye, a short line, then its marks: « Empreindre »'s
+  on a part shaping others, in the links' green, how many from two
+  ([Links](../model/bodies.md#links)); its generator's tool's on a part one made, in violet (its tip
+  naming the source, [Generators](../model/generators.md#in-the-navigator)); then, in the info ink
+  (`info_mark`, the parts list's blue: what is told apart from what is clicked), a component's source when not « Fabriqué » (`icons::BOUGHT`, a tag; `icons::EXISTING`, a
   wall; its tooltip naming it, [Parts list](parts-list.md#rows)). The tree follows
   the path being edited down to its end: a part's bodies under it (a single one too), a composition's
   under it, and under a body with a profile (an extrusion, a revolution) its « Profil »
@@ -493,16 +493,21 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   modifiers, in the Preferences' *Navigation* tab).
 - **`keypad`**, the numeric keypad the measurements box opens under a finger
   ([Touch screens](touch.md#the-keypad)).
-- **`linked_mark`**, the chain at both ends of a link: a part shaping others, a body shaped by
-  one ([Links](../model/bodies.md#links)), as high as the text, in an ink given;
-  **`linked_badge`**, the same chain small on the corner of a linked body's sign.
+- **`source_mark`**, **`link_mark`**, a row's mark in the ink of where it comes from
+  (`source_ink`, a generator's violet; `link_ink`, a link's green:
+  [Rendering and look](../render/look.md#view-background)); **`mark_count`**, how many it stands
+  for, small, beside it; **`source_rail`**, the dashed rail down a source's rows;
+  **`locked_badge`**, a padlock small on the corner of the sign of a body that follows another.
+- **`tag`**, **`tag_line`**, over the view, what a body follows, and the line to it
+  ([Tags](../model/opening-a-part.md#tags)): white on the light mode's ink in both modes, edged in
+  white, a little larger and lighter under the pointer.
 - **`info_mark`**, a mark that only tells what a row is, in the info ink (`info_ink`,
   OpenCutList's blue info icons), its tip under the pointer: a mirrored row of the parts list,
-  a navigator row's chain, generator, bought or existing source; **`warning_mark`**, the same
+  a navigator row's bought or existing source; **`warning_mark`**, the same
   mark as a ⚠ in the warning's colour (a part's axes to check, a block off standard);
   **`info_separator`**, the short
   line between a row's marks and its buttons, only when it has some.
-- **`badge`**, an icon on a disc cutting what is under it, the one badge: `linked_badge`; over a
+- **`badge`**, an icon on a disc cutting what is under it, the one badge: `locked_badge`; over a
   picture (`picture_badge`, `badge_button`: a disc of the panel's colour in a corner), a locked
   colour's padlock, a texture's ✕ and ↻.
 

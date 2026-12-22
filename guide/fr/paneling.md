@@ -37,8 +37,8 @@ est aussi parmi les outils rapides, proposés après chaque création.
 Le volume est devenu un module "Panneautage#1" qui contient ses panneaux, chacun une pièce de
 la « Liste des pièces » : ici le dessus et le dessous, de même forme, sont deux exemplaires
 d'une même pièce, de même pour les côtés. Chaque panneau garde un corps "Panneau", en
-pointillés quand on ouvre la pièce, et un repère bleu, à droite de sa ligne dans le navigateur,
-rappelle qu'il suit sa source.
+pointillés quand on ouvre la pièce, et un repère violet, à droite de sa ligne dans le navigateur,
+rappelle qu'il suit sa source ([Reconnaître un corps qui suit](bodies.md#reconnaître-un-corps-qui-suit)).
 
 Le panneautage reste modifiable : le clic droit sur un panneau, dans le navigateur ou dans la
 vue, propose « Modifier le panneautage » ou « Éditer la pièce source » (sur le module, le

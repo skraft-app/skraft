@@ -618,8 +618,13 @@ fn the_link_map_says_who_shapes_whom() {
     let root = h.document().root();
     let occurrence = |o| LinkSource { module: root, occurrence: o };
     assert_eq!(map.source_of(leg_part, body), Some(rail_part));
-    assert_eq!(map.receivers_of(occurrence(rail)).unwrap().iter().copied().collect::<Vec<_>>(), vec![leg_part]);
+    assert_eq!(map.receivers_of(occurrence(rail)).unwrap().iter().map(|(p, n)| (*p, *n)).collect::<Vec<_>>(), vec![(leg_part, 1)]);
     assert!(map.receivers_of(occurrence(leg)).is_none());
+
+    // A copy of the leg takes the mortise too: one link, two legs shaped.
+    let transform = DAffine3::from_translation(DVec3::new(0.0, 1000.0, 0.0));
+    h.apply(Operation::PlaceOccurrence { context: root, component: leg_part, transform }).unwrap();
+    assert_eq!(h.document().link_map().receivers_of(occurrence(rail)).unwrap()[&leg_part], 2);
 
     h.apply(Operation::Delete { context: root, entities: vec![rail] }).unwrap();
     assert_eq!(h.document().link_map(), LinkMap::default());
@@ -811,6 +816,28 @@ fn a_broken_link_is_told_only_when_no_other_holds_the_body() {
     assert!(close(volume(&h, leg_part), LEG_VOLUME - IMPRINT_VOLUME));
     assert!(h.undo());
     assert_eq!(h.document().link_status().broken.len(), 1);
+}
+
+/// « Rompre les liens » on a source: its links alone go; the mortises stay linked while another
+/// rail holds them, then plain bodies, as they were.
+#[test]
+fn a_source_unlinked_leaves_its_mortises_to_the_others() {
+    let mut t = turned_table();
+    let linked = |t: &Table| {
+        let q = t.h.document().part(t.leg_part).unwrap();
+        q.negatives().filter(|b| q.body_of(b).source == BodySource::Linked).count()
+    };
+    let count = |t: &Table| t.h.document().root_module().links().len();
+    let (volume, mortises) = (t.leg_volume(), t.mortises().len());
+    let all = linked(&t);
+    t.h.apply(Operation::UnlinkSources { sources: t.sources(&[0]) }).unwrap();
+    assert_eq!((count(&t), linked(&t)), (6, all));
+    t.h.apply(Operation::UnlinkSources { sources: t.sources(&[1, 2, 3]) }).unwrap();
+    assert_eq!((count(&t), linked(&t), t.mortises().len()), (0, 0, mortises));
+    assert!(close(t.leg_volume(), volume));
+    assert_eq!(t.h.document().link_status(), LinkStatus::default());
+    assert!(t.h.undo());
+    assert_eq!((count(&t), linked(&t)), (6, all));
 }
 
 #[test]

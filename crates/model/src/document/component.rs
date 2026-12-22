@@ -323,7 +323,12 @@ impl Document {
     /// docs/ui/components-library.md#the-card); the root counts 1. A component placed nowhere
     /// under the root is absent (in no module, or only in modules themselves absent).
     pub fn counts_in_model(&self) -> FastMap<Id, u64> {
-        // The components reached from the root, each after every module holding it (reverse
+        self.counts_under(self.root)
+    }
+
+    /// [`Document::counts_in_model`], under the module `top`, itself counting 1.
+    pub(crate) fn counts_under(&self, top: Id) -> FastMap<Id, u64> {
+        // The components reached from `top`, each after every module holding it (reverse
         // post-order of a depth-first walk: the graph has no cycle).
         fn walk(doc: &Document, c: Id, seen: &mut FastSet<Id>, order: &mut Vec<Id>) {
             if !seen.insert(c) {
@@ -338,9 +343,9 @@ impl Document {
         }
         let mut seen = FastSet::default();
         let mut order = Vec::new();
-        walk(self, self.root, &mut seen, &mut order);
+        walk(self, top, &mut seen, &mut order);
         let mut counts: FastMap<Id, u64> = FastMap::default();
-        counts.insert(self.root, 1);
+        counts.insert(top, 1);
         for &c in order.iter().rev() {
             let n = counts.get(&c).copied().unwrap_or(0);
             if let Ok(a) = self.module(c) {

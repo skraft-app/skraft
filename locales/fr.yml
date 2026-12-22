@@ -1644,12 +1644,21 @@ panel:
     link_lost_in_part: "Un usinage de cette pièce a perdu son lien"
     link_inside_module: "Une pièce de ce module a un lien à revoir"
     link_overlap: "Chevauche %{parts} dans %{receivers}"
-    linked: "Usinage lié à %{source} : il suit sa forme et sa place. Pour le changer, modifiez %{source} ou rompez le lien (clic droit)"
+    linked: "Ce corps est l'empreinte de la pièce « %{source} » : il suit sa forme et sa place. Pour le changer, modifiez cette pièce, ou rompez le lien (clic droit)"
+    linked_named: "Le corps « %{name} » est l'empreinte de la pièce « %{source} » : il suit sa forme et sa place. Pour le changer, modifiez cette pièce, ou rompez le lien (clic droit)"
     # A part a generator made (decision 0078).
-    generated: "%{made} de « %{source} », qui suit sa pièce source. Modifiez la pièce source, ou détachez la pièce (clic droit)"
+    generated: "Pièce générée (%{made}) à partir de la pièce source « %{source} ». Pour la changer, modifiez cette source, ou détachez la pièce (clic droit)"
     # Its source's name automatic: not said (the part it was is gone).
-    generated_unnamed: "%{made}, qui suit sa pièce source. Modifiez la pièce source, ou détachez la pièce (clic droit)"
+    generated_unnamed: "Pièce générée (%{made}) à partir d'une pièce source. Pour la changer, modifiez cette source, ou détachez la pièce (clic droit)"
+    # The generated body of such a part, its source under it; how many parts that source makes.
+    generated_body: "Le corps « %{made} » est généré à partir de la pièce source « %{source} ». Pour le changer, modifiez cette source, ou détachez la pièce (clic droit)"
+    generated_body_plural: "Le corps « %{made} » est généré à partir de la pièce source « %{source} ». %{count} pièces en sont tirées : modifier la source les refait toutes. Pour ne changer que celle-ci, détachez-la (clic droit)"
+    generated_body_unnamed: "Le corps « %{made} » est généré à partir d'une pièce source. Pour le changer, modifiez cette source, ou détachez la pièce (clic droit)"
+    generated_body_unnamed_plural: "Le corps « %{made} » est généré à partir d'une pièce source. %{count} pièces en sont tirées : modifier la source les refait toutes. Pour ne changer que celle-ci, détachez-la (clic droit)"
+    source_shared: "%{count} pièce"
+    source_shared_plural: "%{count} pièces"
     imprints_in: "Empreint sa forme dans : %{parts}"
+    imprinted_copies: "%{name} (%{count} exemplaires)"
     faces_tip: "Faces : %{names}"
     # Under a body with a profile (an extrusion, a revolution): its profile, a click editing it.
     profile: "Profil"
@@ -2677,6 +2686,7 @@ operation:
   separate_receivers: "Séparer"
   bring_linked_body: "Amener l'usinage ici"
   unlink: "Rompre le lien"
+  unlink_sources: "Rompre les liens"
   remove_linked: "Retirer les usinages"
   set_clearance: "Régler l'empreinte"
   # Generators (decision 0078).

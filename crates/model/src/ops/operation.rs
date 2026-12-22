@@ -123,6 +123,9 @@ pub enum Operation {
     BringLinkedBody { source: crate::LinkSource },
     /// « Rompre le lien »: the linked bodies `occurrences` of `part` become plain bodies.
     Unlink { part: Id, occurrences: Vec<Id> },
+    /// « Rompre les liens »: these sources shape nothing more; a linked body no other source
+    /// holds becomes a plain one.
+    UnlinkSources { sources: Vec<crate::LinkSource> },
     /// « Retirer »: these linked bodies, each by its part and id, taken away with their links.
     RemoveLinked { occurrences: Vec<(Id, Id)> },
     /// Moves (rotates, mirrors) children of `context` by `transform`, in `context`'s axes.
@@ -803,6 +806,7 @@ impl Operation {
             Operation::SeparateReceivers { .. } => t!("operation.separate_receivers"),
             Operation::BringLinkedBody { .. } => t!("operation.bring_linked_body"),
             Operation::Unlink { .. } => t!("operation.unlink"),
+            Operation::UnlinkSources { .. } => t!("operation.unlink_sources"),
             Operation::RemoveLinked { .. } => t!("operation.remove_linked"),
             Operation::DeleteBodies { .. } => t!("operation.delete"),
             Operation::GroupBodies { .. } => t!("operation.group"),

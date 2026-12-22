@@ -694,6 +694,7 @@ impl Document {
             }
             Operation::SetGenerator { generator, kind } => self.set_generator(*generator, kind),
             Operation::Unlink { part, occurrences: bodies } => self.unlink_bodies(*part, bodies),
+            Operation::UnlinkSources { sources } => self.unlink_sources(sources),
             Operation::RemoveLinked { occurrences: bodies } => self.remove_linked(bodies, solver),
             Operation::DeleteBodies { target, occurrences: bodies, scope } => {
                 // The last positive ones too: the part is then empty, an error shown (docs/model/bodies.md

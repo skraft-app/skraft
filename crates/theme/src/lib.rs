@@ -549,6 +549,24 @@ pub fn srgb_to_linear(c: f32) -> f32 {
     if c <= 0.04045 { c / 12.92 } else { ((c + 0.055) / 1.055).powf(2.4) }
 }
 
+/// The ink of what a generator makes and of the source it shares (a violet, apart from the
+/// selection's blue and the failures' magenta).
+pub fn source_ink(mode: Mode) -> Rgba {
+    match mode {
+        Mode::Light => srgb(116, 66, 189),
+        Mode::Dark => srgb(189, 157, 242),
+    }
+}
+
+/// The ink of a link between two parts of the model, one shaping a body of the other (an olive
+/// green, apart from the selection's blue, the intersections' teal and [`source_ink`]).
+pub fn link_ink(mode: Mode) -> Rgba {
+    match mode {
+        Mode::Light => srgb(78, 122, 18),
+        Mode::Dark => srgb(160, 205, 95),
+    }
+}
+
 /// A linear value, to an sRGB byte.
 pub fn srgb_byte(c: f32) -> u8 {
     let c = c.clamp(0.0, 1.0);

@@ -13,8 +13,8 @@ use skraft_tools::Editor;
 use crate::kit::icons;
 use crate::kit::style::Tip;
 use crate::kit::widgets::{
-    Field, Fold, OPTION_HEIGHT, RENAMING, TreeLine, band_color, cut_label, drag_scroll, framed_field, hidden_color, linked_badge,
-    paint_drag_ghost, path_rail, rename_field, set_drag_ghost, start_rename, tree_line, tree_row, warning,
+    Field, Fold, OPTION_HEIGHT, RENAMING, TreeLine, cut_label, drag_scroll, framed_field, hidden_color, locked_badge, paint_drag_ghost,
+    path_rail, rename_field, set_drag_ghost, start_rename, tree_line, tree_row, warning,
 };
 
 pub(crate) mod props;
@@ -50,7 +50,7 @@ mod tests {
             let input = egui::RawInput { time: Some(time as f64), ..Default::default() };
             let mut output = ctx.run_ui(input, |ui| {
                 let height = ui.spacing().interact_size.y;
-                tree_row(ui, height, false, false, false, |ui| match renaming {
+                tree_row(ui, height, false, false, crate::kit::widgets::Band::None, |ui| match renaming {
                     true => drop(rename_field(ui, egui::Id::unique("rename_test"), "Solide 1")),
                     false => drop(ui.add(egui::Label::new("Solide 1").selectable(false))),
                 });

@@ -3,11 +3,71 @@
 //! tooltip by the cursor, each placed clear of the others.
 
 use glam::DVec3;
+use skraft_i18n::t;
+use skraft_model::Id;
 use skraft_theme::{Rgba, Theme};
-use skraft_tools::{Editor, InferKind, PointMarker, PointShape};
+use skraft_tools::{BodyTag, Editor, InferKind, PointMarker, PointShape};
 
 use crate::kit::overlay::{self, Grip, Marker};
+use crate::kit::style::Tip as _;
 use crate::kit::style::color;
+use crate::kit::widgets;
+use crate::workspaces::common::cards::{body_icon, source_tip};
+
+/// The pointer on the `tags`, over the view: each a click of its body — selected, with Shift
+/// added or taken out, its menu on a right click —, hovered with it, its row's tip shown. A drag
+/// or the wheel stays the view's. The body whose tag is hovered.
+pub(super) fn body_tags_input(ui: &egui::Ui, rect: egui::Rect, editor: &mut Editor, tags: &[BodyTag]) -> Option<Id> {
+    let path = editor.open_part_path()?;
+    let mut hovered = None;
+    for t in tags {
+        let (body, square) = (t.body, widgets::tag_rect(on_view(rect, t.at)));
+        let r = ui.interact(square, ui.scope_id().with(("body_tag", body.0)), egui::Sense::click());
+        crate::kit::handles::publish(|| format!("viewport:body_tag:{}", body.0), square);
+        let point = egui::Rect::from_center_size(on_view(rect, t.to), egui::Vec2::splat(2.0));
+        crate::kit::handles::publish(|| format!("viewport:body_tag_point:{}", body.0), point);
+        if r.hovered() {
+            editor.set_listed_hover(Some(body));
+            hovered = Some(body);
+        }
+        if r.clicked() {
+            editor.toggle_body(&path, body, ui.input(|i| i.modifiers.shift));
+        }
+        if r.secondary_clicked()
+            && let Some(p) = r.interact_pointer_pos()
+        {
+            editor.open_body_menu(glam::DVec2::new(f64::from(p.x - rect.left()), f64::from(p.y - rect.top())), body);
+        }
+        if let Ok((part, p, _)) = editor.document().resolve_container(&path)
+            && let Some(b) = p.child(body)
+        {
+            r.tip(source_tip(editor, part, &p, b).unwrap_or_else(|| t!("panel.navigator.link_lost")));
+        }
+    }
+    hovered
+}
+
+/// The `tags` drawn, their lines under them all: the icon each body has in the navigator, on the
+/// ink of where it comes from; the `hovered` body's lit, over the others.
+pub(super) fn paint_body_tags(ui: &egui::Ui, rect: egui::Rect, editor: &Editor, tags: &[BodyTag], hovered: Option<Id>) {
+    let doc = editor.document();
+    let Some((_, part, _)) = editor.open_part_path().and_then(|p| doc.resolve_container(&p).ok()) else { return };
+    let lit = |t: &BodyTag| hovered == Some(t.body);
+    let mut shown: Vec<_> = tags.iter().filter_map(|t| Some((t, part.body_of(part.child(t.body)?)))).collect();
+    shown.sort_by_key(|(t, _)| lit(t));
+    let ink = |def: &skraft_model::Body| if def.is_generated() { skraft_theme::source_ink } else { skraft_theme::link_ink };
+    for (t, def) in &shown {
+        widgets::tag_line(ui, on_view(rect, t.at), on_view(rect, t.to), ink(def), lit(t));
+    }
+    for (t, def) in &shown {
+        widgets::tag(ui, widgets::tag_rect(on_view(rect, t.at)), body_icon(doc, def), ink(def), lit(t));
+    }
+}
+
+/// The pixel `p` of the view `rect`, on the screen.
+fn on_view(rect: egui::Rect, p: glam::DVec2) -> egui::Pos2 {
+    rect.min + egui::vec2(p.x as f32, p.y as f32)
+}
 
 /// The points a tool draws over everything (grips).
 pub(super) fn paint_overlay_points(painter: &egui::Painter, rect: egui::Rect, editor: &Editor, theme: &Theme) {

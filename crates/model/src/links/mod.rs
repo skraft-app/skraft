@@ -97,9 +97,11 @@ impl LinkStatus {
 pub struct LinkMap {
     /// Each linked body with a source, by part and id: the part it takes its shape from.
     sources: BTreeMap<(Id, Id), Id>,
-    /// Each occurrence imprinting: the parts it shapes. Per occurrence, not per part: of two
-    /// copies of a part, the one whose link was broken or removed shapes nothing more.
-    receivers: BTreeMap<LinkSource, BTreeSet<Id>>,
+    /// Each occurrence imprinting: the parts it shapes, and how many occurrences of each the
+    /// module holding the link has — all take the linked body, their part's. Per occurrence, not
+    /// per part: of two copies of a part, the one whose link was broken or removed shapes nothing
+    /// more.
+    receivers: BTreeMap<LinkSource, BTreeMap<Id, u64>>,
 }
 
 impl LinkMap {
@@ -108,8 +110,8 @@ impl LinkMap {
         self.sources.get(&(part, body)).copied()
     }
 
-    /// The parts the occurrence `source` shapes.
-    pub fn receivers_of(&self, source: LinkSource) -> Option<&BTreeSet<Id>> {
+    /// The parts the occurrence `source` shapes, with how many occurrences of each.
+    pub fn receivers_of(&self, source: LinkSource) -> Option<&BTreeMap<Id, u64>> {
         self.receivers.get(&source)
     }
 }
@@ -299,12 +301,14 @@ impl Document {
         let mut map = LinkMap::default();
         for holder in self.link_holders() {
             let Ok(a) = self.module(holder) else { continue };
+            let counts = self.counts_under(holder);
             for l in a.links() {
                 let Ok((from, to, _)) = self.link_pose(holder, l) else { continue };
                 if self.part(to).is_ok_and(|q| q.child(l.body).is_some_and(|b| q.body_of(b).source == BodySource::Linked)) {
                     map.sources.entry((to, l.body)).or_insert(from);
                     if let Some(source) = self.link_source(holder, l) {
-                        map.receivers.entry(source).or_default().insert(to);
+                        let n = map.receivers.entry(source).or_default().entry(to).or_default();
+                        *n = (*n).max(counts.get(&to).copied().unwrap_or(1));
                     }
                 }
             }
@@ -610,6 +614,36 @@ impl Document {
             if kept.len() != a.links().len() {
                 *self.module_mut(holder)?.links_mut() = kept;
             }
+        }
+        Ok(Outcome::default())
+    }
+
+    /// [`crate::Operation::UnlinkSources`]: the links of `sources` gone; the bodies they held,
+    /// but those another source still holds, plain bodies ([`Document::unlink_bodies`]).
+    pub(crate) fn unlink_sources(&mut self, sources: &[LinkSource]) -> Result<Outcome> {
+        let (mut left, mut held) = (BTreeSet::new(), BTreeSet::new());
+        for holder in self.link_holders() {
+            let mut kept = Vec::new();
+            let links = self.module(holder)?.links();
+            for l in links {
+                let goes = self.link_source(holder, l).is_some_and(|s| sources.contains(&s));
+                let alive = self.link_state(holder, l) != LinkState::Broken;
+                if let Ok((to, _)) = self.through(holder, &l.receiver) {
+                    match goes {
+                        true => left.insert((to, l.body)),
+                        false => alive && held.insert((to, l.body)),
+                    };
+                }
+                if !goes {
+                    kept.push(l.clone());
+                }
+            }
+            if kept.len() != links.len() {
+                *self.module_mut(holder)?.links_mut() = kept;
+            }
+        }
+        for &(part, body) in left.difference(&held) {
+            self.unlink_bodies(part, &[body])?;
         }
         Ok(Outcome::default())
     }
