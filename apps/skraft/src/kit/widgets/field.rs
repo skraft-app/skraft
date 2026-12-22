@@ -16,6 +16,18 @@ pub(crate) fn cut_label(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>, wi
     });
 }
 
+/// What a field's « × » does, if it has one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Reset<'a> {
+    /// No « × »: nothing to go back to, neither a default worth a click nor an empty value (a
+    /// count of sides, a colour's code).
+    None,
+    /// It empties the field, to type in (a text's).
+    Empty,
+    /// It puts this text back, at once (a number's default, else `0`).
+    To(&'a str),
+}
+
 /// How a framed field looks, whatever it does with what is typed ([`framed_field`],
 /// [`live_field`]).
 pub(crate) struct FieldLook<'a> {
@@ -36,9 +48,7 @@ pub(crate) struct FieldLook<'a> {
     pub(crate) unit: &'a str,
     /// Its name among the named handles (docs/control-protocol.md), if published.
     pub(crate) handle: Option<String>,
-    /// A number's: the text its « × » puts back, its default (else `0`); none, a text's: the
-    /// « × » empties it to type in.
-    pub(crate) reset: Option<&'a str>,
+    pub(crate) reset: Reset<'a>,
 }
 
 /// How a [`framed_field`] looks and applies.
@@ -64,16 +74,14 @@ pub(crate) struct Field<'a> {
     pub(crate) empty_applies: bool,
     /// Its name among the named handles (docs/control-protocol.md), if published.
     pub(crate) handle: Option<String>,
-    /// A number's: the text its « × » applies at once, its default (else `0`); none, a text's:
-    /// the « × » empties it to type in.
-    pub(crate) reset: Option<&'a str>,
+    pub(crate) reset: Reset<'a>,
 }
 
 impl<'a> Field<'a> {
     /// A number's field, `width` wide: to the right, applied by a click away too, its « × »
     /// applying `reset`.
     pub(crate) fn number(width: f32, reset: &'a str) -> Field<'a> {
-        Field { align: egui::Align2::RIGHT_CENTER, reset: Some(reset), ..Field::text(width) }
+        Field { align: egui::Align2::RIGHT_CENTER, reset: Reset::To(reset), ..Field::text(width) }
     }
 
     /// A text's field, `width` wide: to the left, applied by a click away too (an empty text
@@ -90,7 +98,7 @@ impl<'a> Field<'a> {
             blur_applies: true,
             empty_applies: false,
             handle: None,
-            reset: None,
+            reset: Reset::Empty,
         }
     }
 }
@@ -120,8 +128,8 @@ pub(crate) fn focus_ring(ui: &egui::Ui, r: &egui::Response, rect: egui::Rect, ra
 }
 
 /// The one text field of the interface, as it is drawn: a [`TextInput`] — its outline telling
-/// its state, an add-on on its left, a « × » on its right, always shown (OpenCutList's reset
-/// button: a number's puts back its default, a text's empties it) —, `text` in the egui field
+/// its state, an add-on on its left, a « × » on its right unless it has no [`Reset`], always shown
+/// (OpenCutList's reset button: a number's puts back its default, a text's empties it) —, `text` in the egui field
 /// `field_id` between them. Its response, and whether its « × » was clicked (what it does, the
 /// caller's).
 fn draw_field(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: FieldLook) -> (egui::Response, bool) {
@@ -148,7 +156,7 @@ fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Fi
     if let Some((letter, color)) = f.addon {
         input = input.left(Tool::Addon(letter, color));
     }
-    let mut input = input.right(Tool::Clear { tip: &clear });
+    let mut input = if f.reset == Reset::None { input } else { input.right(Tool::Clear { tip: &clear }) };
     let (open, url) = (skraft_i18n::t!("common.open_link"), text.trim().to_owned());
     if kind == Kind::Link {
         input = input.right(Tool::Link { url: &url, tip: &open });
@@ -244,7 +252,7 @@ pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: 
     };
     let (r, cleared) = draw_field(ui, field_id, &mut text, look);
     // A number's « × »: its default applied at once (nothing when it is the value already).
-    if cleared && let Some(reset) = f.reset {
+    if cleared && let Reset::To(reset) = f.reset {
         ui.data_mut(|d| d.remove::<String>(id));
         ui.memory_mut(|m| m.surrender_focus(field_id));
         let reset = reset.trim();
@@ -290,7 +298,7 @@ pub(crate) fn live_field(ui: &mut egui::Ui, id: egui::Id, text: &mut String, loo
     let reset = look.reset;
     let (r, cleared) = draw_field(ui, id, text, look);
     // A number's « × »: its default back; a text's: emptied to type in.
-    if cleared && let Some(reset) = reset {
+    if cleared && let Reset::To(reset) = reset {
         *text = reset.to_owned();
     } else if cleared {
         text.clear();
@@ -374,11 +382,11 @@ mod clear_tests {
 
     /// One frame of a length field showing `shown`, the events given; what it applied.
     fn frame(ctx: &egui::Context, events: Vec<egui::Event>, shown: &str) -> (Option<String>, String, bool) {
-        frame_reset(ctx, events, shown, None)
+        frame_reset(ctx, events, shown, Reset::Empty)
     }
 
     /// [`frame`], its « × » putting `reset` back (a number's).
-    fn frame_reset(ctx: &egui::Context, events: Vec<egui::Event>, shown: &str, reset: Option<&str>) -> (Option<String>, String, bool) {
+    fn frame_reset(ctx: &egui::Context, events: Vec<egui::Event>, shown: &str, reset: Reset) -> (Option<String>, String, bool) {
         let input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 100.0))),
             events,
@@ -450,6 +458,19 @@ mod clear_tests {
         assert_eq!(cross.left() - text.right(), field.right() - cross.right());
     }
 
+    #[test]
+    fn a_field_without_reset_has_no_cross() {
+        handles::set_enabled(true);
+        let ctx = egui::Context::default();
+        frame_reset(&ctx, vec![], "20", Reset::None);
+        frame_reset(&ctx, vec![], "20", Reset::None);
+        assert!(handles::find("option:t:clear").is_none());
+        let field = handles::find("option:t").expect("the field").rect;
+        let text = ctx.read_response(egui::Id::unique("t").with("field")).expect("the text").rect;
+        // Its text as far from both edges.
+        assert_eq!(field.right() - text.right(), text.left() - field.left());
+    }
+
     /// The outline goes over the add-on's box, at rest, hovered and focused.
     #[test]
     fn its_outline_is_over_its_add_on() {
@@ -498,7 +519,7 @@ mod clear_tests {
     fn a_number_s_cross_puts_its_default_back() {
         handles::set_enabled(true);
         let ctx = egui::Context::default();
-        let run = |events| frame_reset(&ctx, events, "20", Some("2"));
+        let run = |events| frame_reset(&ctx, events, "20", Reset::To("2"));
         run(vec![]);
         run(vec![]);
         let cross = handles::find("option:t:clear").expect("the cross drawn").rect.center();
@@ -513,7 +534,7 @@ mod clear_tests {
         // Applied at once, not focused.
         assert_eq!(run(vec![press(false)]), (Some("2".into()), String::new(), false));
         // At its default already: shown still, applying nothing.
-        let at = |events| frame_reset(&ctx, events, "2", Some("2"));
+        let at = |events| frame_reset(&ctx, events, "2", Reset::To("2"));
         at(vec![]);
         assert!(handles::find("option:t:clear").is_some(), "always shown");
         at(vec![press(true)]);

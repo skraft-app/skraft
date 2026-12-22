@@ -8,7 +8,8 @@ use crate::commands::Action;
 use crate::kit::icons;
 use crate::kit::style::Tip;
 use crate::kit::widgets::{
-    ChoiceList, Field, MenuEntry, MenuFace, OPTION_HEIGHT, Segment, TextButton, bar_menu_kept_open, framed_field, option_button, segmented,
+    ChoiceList, Field, MenuEntry, MenuFace, OPTION_HEIGHT, Reset, Segment, TextButton, bar_menu_kept_open, framed_field, option_button,
+    segmented,
 };
 
 /// Whether the context card has anything to show (docs/ui/interface.md#context-card): the
@@ -360,17 +361,17 @@ fn field_option(ui: &mut egui::Ui, editor: &Editor, o: &ToolOption, actions: &mu
     let units = &editor.document().settings().units;
     // The value refused (a taper too steep, a round too large): its field red, why its tip.
     let refused = editor.tool_value_refused();
-    // The « × » puts back what the option starts with (else 0).
+    // The « × » puts back what the option starts with (else 0); a count has none.
     let d = editor.tool_option_default(o.key);
-    let (shown, exact, reset, v, width) = match o.value {
-        OptionValue::Length(v) => (units.format(v), units.exact(v), units.exact(d), v, LENGTH_FIELD),
+    let (shown, exact, start, v, width) = match o.value {
+        OptionValue::Length(v) => (units.format(v), units.exact(v), Some(units.exact(d)), v, LENGTH_FIELD),
         // Degrees, to a tenth.
         OptionValue::Angle(v) => {
             let degrees = |a: f64| skraft_tools::vcb::exact_angle(a.to_radians());
-            (degrees(v), degrees(v), degrees(d), v, LENGTH_FIELD)
+            (degrees(v), degrees(v), Some(degrees(d)), v, LENGTH_FIELD)
         }
         // Lit when not its default (a length's is 0, a count's the tool's).
-        OptionValue::Count(n) => (n.to_string(), n.to_string(), format!("{d}"), n as f64 - d, COUNT_FIELD),
+        OptionValue::Count(n) => (n.to_string(), n.to_string(), None, n as f64 - d, COUNT_FIELD),
         OptionValue::Choice(_) | OptionValue::Toggle(_) => return,
     };
     let tip = refused.unwrap_or(&o.tip);
@@ -379,7 +380,8 @@ fn field_option(ui: &mut egui::Ui, editor: &Editor, o: &ToolOption, actions: &mu
         lit: v != 0.0,
         bad: refused.is_some(),
         handle: Some(format!("option:{}", o.key)),
-        ..Field::number(width, &reset)
+        reset: start.as_deref().map_or(Reset::None, Reset::To),
+        ..Field::number(width, "0")
     };
     if let Some(text) = framed_field(ui, egui::Id::unique(("length_option", o.key)), &shown, &exact, field) {
         actions.push(Action::ToolLength(o.key, text));
@@ -403,9 +405,9 @@ fn field_option(ui: &mut egui::Ui, editor: &Editor, o: &ToolOption, actions: &mu
 /// The « » » menu's icon's side (points).
 const MORE_ICON: f32 = 16.0;
 
-/// A field's width, its « × » in it: a length's or an angle's; a count's, a few digits.
+/// A field's width: a length's or an angle's, its « × » in it; a count's, three digits.
 const LENGTH_FIELD: f32 = 64.0;
-const COUNT_FIELD: f32 = 48.0;
+const COUNT_FIELD: f32 = 38.0;
 
 /// A choice option: its name, then its values as a segmented control — a drop-down list when
 /// the tool lists its choices (`listed`) — (nothing for another kind); greyed, its value kept,

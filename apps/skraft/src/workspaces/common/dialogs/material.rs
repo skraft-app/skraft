@@ -17,8 +17,8 @@ use super::draft::DraftOps;
 use crate::commands::Action;
 use crate::docs::DocId;
 use crate::kit::widgets::{
-    AttrEvent, AttrRow, AttrTexts, FieldLook, Form, FormField, FormValue, ModalBox, PresetMenu, SizeEvent, SizeRow, SizeTexts, StdKey,
-    confirm_buttons, form, form_columns, live_area, live_field, live_link, move_row, size_input, size_list, std_attributes,
+    AttrEvent, AttrRow, AttrTexts, FieldLook, Form, FormField, FormValue, ModalBox, PresetMenu, Reset, SizeEvent, SizeRow, SizeTexts,
+    StdKey, confirm_buttons, form, form_columns, live_area, live_field, live_link, move_row, size_input, size_list, std_attributes,
 };
 use crate::workspaces::common::cards::{
     color_field, family_label, grain_arrow, kind_icon, kind_label, props, sequence_list, texture_field,
@@ -383,7 +383,7 @@ impl Dialog {
                     addon: None,
                     unit: "",
                     handle: Some(format!("{ID}:name")),
-                    reset: None,
+                    reset: Reset::Empty,
                 };
                 let r = live_field(ui, name_id, &mut texts.name, look);
                 if !*focused {
@@ -403,7 +403,7 @@ impl Dialog {
                     addon: None,
                     unit: "",
                     handle: Some(format!("{ID}:description")),
-                    reset: None,
+                    reset: Reset::Empty,
                 };
                 live_area(ui, egui::Id::unique("material_box.description"), &mut texts.description, look, DESCRIPTION_ROWS);
             });
@@ -418,7 +418,7 @@ impl Dialog {
                     addon: None,
                     unit: "",
                     handle: Some(format!("{ID}:url")),
-                    reset: None,
+                    reset: Reset::Empty,
                 };
                 live_link(ui, egui::Id::unique("material_box.url"), &mut texts.url, look);
             });

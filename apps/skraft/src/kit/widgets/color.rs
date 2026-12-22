@@ -8,7 +8,7 @@ use skraft_i18n::t;
 use crate::commands::Shortcut;
 use crate::kit::icons;
 use crate::kit::style::Tip;
-use crate::kit::widgets::{Field, IconButton, Look, OPTION_HEIGHT, framed_field};
+use crate::kit::widgets::{Field, IconButton, Look, OPTION_HEIGHT, Reset, framed_field};
 
 /// A colour, sRGB.
 pub type Rgb = [u8; 3];
@@ -283,7 +283,7 @@ fn panel(ui: &mut egui::Ui, id: Id, color: Rgb) -> Option<Rgb> {
             paint_swatch(ui, r, Some(now), Stroke::new(1.0, ui.visuals().text_color()));
             // The entity info's field: applied by Enter or a click away, Esc putting it back.
             let tip = t!("color.hex_tip");
-            let field = Field { tip: Some(&tip), ..Field::text(HEX_FIELD) };
+            let field = Field { tip: Some(&tip), reset: Reset::None, ..Field::text(HEX_FIELD) };
             let shown = hex(now);
             if let Some(c) = framed_field(ui, id.with("hex"), &shown, &shown, field).and_then(|t| parse(&t)) {
                 picked = Some(c);
