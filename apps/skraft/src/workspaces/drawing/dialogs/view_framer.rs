@@ -615,7 +615,7 @@ impl ViewFramer {
 
 /// Steers the framed view by the pointer over `room`: a drag turns it, the right button or a
 /// trackpad's two fingers slide it, Shift moves the eye, the wheel zooms (docs/ui/drawing.md#framing-a-view).
-fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer) {
+fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer, wheel_reversed: bool) {
     let response = ui.interact(room, egui::Id::unique("view_framer"), egui::Sense::click_and_drag());
     crate::kit::handles::publish(|| "view_framer".into(), room);
     let stage = Stage::of(f.crop, room);
@@ -633,7 +633,7 @@ fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer) {
             f.turn(delta);
         }
     }
-    let scroll = crate::kit::scroll::stage_scroll(ui.ctx());
+    let scroll = crate::kit::scroll::stage_scroll(ui.ctx(), wheel_reversed);
     if response.hovered() {
         if scroll.fingers != egui::Vec2::ZERO {
             f.slide(DVec2::new(scroll.fingers.x as f64, scroll.fingers.y as f64), &stage);
@@ -812,12 +812,13 @@ pub fn ui(
     e: &mut Editor,
     st: &mut SheetState,
     ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
+    wheel_reversed: bool,
 ) -> Vec<Wanted> {
     let Some(mut f) = st.framer.take() else { return Vec::new() };
     if base_of(e, f.view) != Some(f.view) {
         return Vec::new();
     }
-    steer(ui, room, e, &mut f);
+    steer(ui, room, e, &mut f, wheel_reversed);
     let stage = Stage::of(f.crop, room);
     let camera = f.camera(&stage);
 

@@ -37,8 +37,9 @@ pub struct StageScroll {
 const WHEEL: &str = "scroll_is_wheel";
 
 /// Read at each frame of a stage. A notch goes on over frames without an event: what gave the
-/// last one is kept.
-pub fn stage_scroll(ctx: &egui::Context) -> StageScroll {
+/// last one is kept. `reversed`: the wheel's direction in the navigation style
+/// (`NavStyle::wheel_reversed`), the fingers' and a pinch's being the system's.
+pub fn stage_scroll(ctx: &egui::Context, reversed: bool) -> StageScroll {
     let (fingers, last, smooth) = ctx.input(|i| {
         let (mut fingers, mut last) = (Vec2::ZERO, None);
         for (s, _) in scrolls(&i.events) {
@@ -58,7 +59,8 @@ pub fn stage_scroll(ctx: &egui::Context) -> StageScroll {
     if smooth == Vec2::ZERO {
         return StageScroll::default();
     }
-    StageScroll { fingers, wheel: if wheel { smooth.y } else { 0.0 } }
+    let turned = if reversed { -smooth.y } else { smooth.y };
+    StageScroll { fingers, wheel: if wheel { turned } else { 0.0 } }
 }
 
 #[cfg(test)]
@@ -78,7 +80,7 @@ mod tests {
         let mut out = None;
         let input = egui::RawInput { time: Some(time), events, ..Default::default() };
         ctx.run_ui(input, |ui| {
-            out.get_or_insert_with(|| (stage_scroll(ui.ctx()), ui.input(|i| i.zoom_delta())));
+            out.get_or_insert_with(|| (stage_scroll(ui.ctx(), false), ui.input(|i| i.zoom_delta())));
         })
         .textures_delta
         .clear();

@@ -319,7 +319,8 @@ handles, snapping, the entity info and paste act on it.
 ### Framing
 
 A drag with the middle or right button pans the board (the first button's drag never does: it
-selects, moves or draws), the wheel (or a pinch) zooms about the pointer. On a trackpad, **two
+selects, moves or draws), the wheel (or a pinch) zooms about the pointer, in the navigation style's
+direction ([Navigation styles](navigation-styles.md)). On a trackpad, **two
 fingers pan it** both ways, whatever the navigation style (a flat board has no orbit), and with ⌘
 (Ctrl) they zoom. A Magic Mouse's surface scrolls as a trackpad. The board is framed
 whole when first shown and by zoom extents. Whatever is framed is **framed in what the panels

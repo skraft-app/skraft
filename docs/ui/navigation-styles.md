@@ -30,7 +30,8 @@ Decision records: [Navigation styles: presets of other programs, each gesture ed
   - **the navigation tools** (Orbit…, left button): unchanged, whatever the style.
 - The speeds and the orbit's directions (mouse and trackpad separately, [Interaction](../tools/interaction.md)) stay global
   preferences, outside the style. The wheel's direction is the style's
-  (`NavStyle::wheel_reversed`). **Why:** it is part of a program's habit.
+  (`NavStyle::wheel_reversed`), in the 3D view, a component's preview, the drawing's board and a
+  view being framed. **Why:** it is part of a program's habit.
 
 ## Model
 
