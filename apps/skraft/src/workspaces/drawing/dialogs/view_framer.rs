@@ -424,6 +424,10 @@ impl ViewFramer {
     /// The picture slid by a drag of `delta` points, the point of view unchanged.
     fn slide(&mut self, delta: DVec2, stage: &Stage) {
         self.auto = false;
+        // A zoom still settling, back on its scale, does not undo the slide.
+        if let Some(z) = &mut self.zooming {
+            z.3 = false;
+        }
         let d = DVec2::new(delta.x, -delta.y) / stage.per_mm;
         self.crop = Crop { lo: self.crop.lo - d, hi: self.crop.hi - d };
         self.keep_in_frame();
@@ -978,6 +982,18 @@ mod tests {
         assert_eq!(f.scale, 0.2, "the nearest standard scale");
         assert!(f.auto, "back on its scale, nothing was changed");
         assert!((model * f.scale - f.crop.lo - from_window).length() < 1e-9, "and still there");
+    }
+
+    #[test]
+    fn a_slide_before_the_zoom_settles_is_kept() {
+        let mut f = cube_framer(Look::Standard(Direction::Front));
+        let e = Editor::new(Document::new(), Box::new(NoKernel));
+        let stage = Stage::of(f.crop, room());
+        f.zoom_at(&e, &stage, egui::pos2(620.0, 330.0), 40.0, 1.0);
+        f.slide(DVec2::new(30.0, 10.0), &stage);
+        f.settle(1.3, false);
+        assert_eq!(f.scale, 0.2, "back on its scale");
+        assert!(!f.auto, "but placed by hand");
     }
 
     #[test]
