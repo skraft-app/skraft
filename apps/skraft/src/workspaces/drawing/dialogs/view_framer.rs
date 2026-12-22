@@ -664,7 +664,6 @@ pub fn ui(
     (e.history().revision(), size).hash(&mut h);
     camera.0.to_cols_array().map(f64::to_bits).hash(&mut h);
     camera.1.to_cols_array().map(f32::to_bits).hash(&mut h);
-    let stamp = h.finish();
     let painter = ui.painter().with_clip_rect(room);
     painter.rect_filled(room, 0.0, egui::Color32::WHITE);
     if f.stamp.is_some()
@@ -673,6 +672,12 @@ pub fn ui(
         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
         painter.image(*texture, room, uv, egui::Color32::WHITE);
     }
+    // Its tangent joins as the view framed draws them.
+    let tangent_edges = match e.document().drawing().element(f.view).map(|el| &el.kind) {
+        Some(ElementKind::View(v)) => v.tangent_edges,
+        _ => Default::default(),
+    };
+    let stamp = h.finish();
     // Asked for at every frame: the viewport draws it when its stamp changes or a texture comes.
     let wanted = vec![Wanted {
         slot: SLOT,
@@ -683,7 +688,7 @@ pub fn ui(
         images: f.images.clone(),
         clear: false,
         edges: true,
-        tangent_edges: skraft_model::TangentEdges::default(),
+        tangent_edges,
         stamp,
     }];
     if f.stamp != Some(stamp) || !ready.contains_key(&SLOT) {
