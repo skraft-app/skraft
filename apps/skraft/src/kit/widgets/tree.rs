@@ -182,16 +182,16 @@ fn drag_unfold(ui: &egui::Ui, response: &egui::Response, key: egui::Id, folds: &
     // The row hovered and since when, kept while it is hovered frame after frame.
     let memory = egui::Id::unique(DRAG_UNFOLD);
     let (now, pass) = (ctx.input(|i| i.time), ctx.cumulative_pass_nr());
-    let since = match ctx.data(|d| d.get_temp::<(egui::Id, f64, u64)>(memory)) {
-        Some((row, since, last)) if row == response.id && last + 1 >= pass => since,
+    let since = match ctx.data(|d| d.get_temp::<Hovered>(memory)) {
+        Some(Hovered { row, since, pass: last }) if row == response.id && last + 1 >= pass => since,
         _ => now,
     };
     let left = DRAG_UNFOLD_DELAY - (now - since);
     if left <= 0.0 {
         folds.insert(key);
-        ctx.data_mut(|d| d.remove::<(egui::Id, f64, u64)>(memory));
+        ctx.data_mut(|d| d.remove::<Hovered>(memory));
     } else {
-        ctx.data_mut(|d| d.insert_temp(memory, (response.id, since, pass)));
+        ctx.data_mut(|d| d.insert_temp(memory, Hovered { row: response.id, since, pass }));
         ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
     }
 }
@@ -201,6 +201,15 @@ const DRAG_UNFOLD_DELAY: f64 = 0.7;
 
 /// The key of the row a carried thing hovers and since when ([`drag_unfold`]).
 const DRAG_UNFOLD: &str = "tree_drag_unfold";
+
+/// The folded row something carried hovers ([`drag_unfold`]): since when (s), and the last pass it
+/// was hovered in.
+#[derive(Clone, Copy)]
+struct Hovered {
+    row: egui::Id,
+    since: f64,
+    pass: u64,
+}
 
 /// A check box's state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
