@@ -46,8 +46,8 @@ impl Editor {
 
     /// Can the copy modifier open the list now: « Parts », the tool picking (Select, or a
     /// tool with nothing taken yet), nothing under way?
-    pub(super) fn tree_allowed(&self) -> bool {
-        self.picks_parts_now() && !self.tool.busy() && !(self.tool.picks_first() && self.anything_selected())
+    pub(crate) fn tree_allowed(&self) -> bool {
+        self.picks_parts_now() && !self.editing_under_way() && !(self.tool.picks_first() && self.anything_selected())
     }
 
     /// The copy modifier pressed: the list of the path of the part under the cursor, when it

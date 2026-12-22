@@ -12648,6 +12648,49 @@ fn the_paneling_open_previews_its_panels_on_its_source() {
     assert!(((hi - lo).z - 30.0).abs() < 1e-6, "{lo} {hi}");
 }
 
+/// Esc (the validation's ✗) in the paneling open leaves it at once, its changes given up, as
+/// they are or not; the cursor moving after it opens nothing again.
+#[test]
+fn escape_leaves_the_paneling_open() {
+    let esc = || ToolInput::Key { key: Key::Escape, mods: Modifiers::default() };
+    for change in [false, true] {
+        let mut e = open_paneling();
+        let before = e.document().generators().last().unwrap().kind.clone();
+        e.pick_node_menu(true);
+        let at = px(&e, DVec3::new(300.0, 200.0, 295.0));
+        e.input(ToolInput::Hover { px: at });
+        assert!(e.tool_awaits_validation());
+        assert!(!e.tree_allowed(), "the copy modifier is the dots'");
+        if change {
+            e.set_tool_option("thickness", tools::OptionValue::Length(30.0));
+            assert!(e.generator_pending());
+        }
+        e.input(esc());
+        e.input(ToolInput::Hover { px: at });
+        assert!(e.open_generator().is_none(), "left, changed: {change}");
+        assert_eq!(e.tool_kind(), ToolKind::Select);
+        assert!(!e.tool_awaits_validation());
+        assert_eq!(e.document().generators().last().unwrap().kind, before, "given up");
+    }
+}
+
+/// A drag over the dots under way in the paneling open: Esc stops it, another leaves.
+#[test]
+fn escape_in_a_drag_over_the_dots_stops_the_drag_first() {
+    let esc = || ToolInput::Key { key: Key::Escape, mods: Modifiers::default() };
+    let mut e = open_paneling();
+    e.pick_node_menu(true);
+    let right = px(&e, DVec3::new(600.0, 200.0, 150.0));
+    e.input(ToolInput::Hover { px: right });
+    e.input(ToolInput::DragStart { px: right, mods: Modifiers::default() });
+    assert!(e.generator_pending(), "the right side taken");
+    e.input(esc());
+    assert!(e.open_generator().is_some());
+    e.input(esc());
+    assert!(e.open_generator().is_none());
+    assert_eq!(e.document().generators().last().unwrap().outputs.len(), 2);
+}
+
 #[test]
 fn an_undo_in_the_paneling_open_gives_up_its_changes_first() {
     let mut e = open_paneling();

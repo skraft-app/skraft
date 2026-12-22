@@ -921,6 +921,12 @@ impl Editor {
         self.tool.busy()
     }
 
+    /// Is the tool past its first step, or a generator open, whatever its tool's step: the
+    /// selection is not to be erased, copied or pasted over meanwhile.
+    fn editing_under_way(&self) -> bool {
+        self.tool.busy() || self.generator_edit.is_some()
+    }
+
     /// The status bar's text: the kernel at work, else the last message, else the tool's hint.
     /// The notices since the last call, oldest first: the app shows them as toasts.
     pub fn take_notices(&mut self) -> Vec<Notice> {
@@ -1813,7 +1819,7 @@ impl Editor {
                 }
                 return;
             }
-            ToolInput::Key { key: Key::Delete, .. } if !self.tool.busy() && !self.tool.takes_delete() => {
+            ToolInput::Key { key: Key::Delete, .. } if !self.editing_under_way() && !self.tool.takes_delete() => {
                 self.delete_selection();
                 return;
             }
