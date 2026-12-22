@@ -42,7 +42,9 @@ has its own page ([Control protocol](../control-protocol.md)).
   none), *Shortcuts* tab of the preferences (conflicts flagged: two commands some workspace has
   both of). The defaults: [Application interface](interface.md#shortcuts).
 - **Command palette**: Cmd/Ctrl+K, searches labels and ids (accents ignored), Enter runs. It
-  holds every enabled command of the workspace, the debug ones with the debug menu.
+  holds every enabled command of the workspace, the debug ones with the debug menu. A modal list
+  ([Modal boxes](interface.md#modal-boxes)): Esc, a click beside it (which does nothing else) or
+  its shortcut again closes it.
 - **Search by key** (the palette and the *Shortcuts* tab, `commands::search`): a query that
   reads as one shortcut (`commands::shortcut_query`: one key by its name or as shown, its
   modifiers by their stored, macOS or shown names, `skraft_i18n::Key::names` — the user guide's

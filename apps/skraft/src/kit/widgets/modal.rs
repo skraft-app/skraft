@@ -43,6 +43,40 @@ fn backdrop_in(ctx: &egui::Context, id: egui::Id) -> f32 {
     t
 }
 
+/// What every modal box stands on: `area`, shown at once, no fade in (a form fading in shows its
+/// fields' frames late), over the backdrop, which alone fades in.
+fn over_backdrop(
+    ctx: &egui::Context,
+    id: egui::Id,
+    area: egui::Area,
+    frame: egui::Frame,
+    add: impl FnOnce(&mut egui::Ui),
+) -> egui::ModalResponse<()> {
+    let backdrop = egui::Color32::from_black_alpha((f32::from(BACKDROP_ALPHA) * backdrop_in(ctx, id)).round() as u8);
+    egui::Modal::new(id).area(area.fade_in(false)).backdrop_color(backdrop).frame(frame).show(ctx, |ui| {
+        // Shown for the first time: laid out where it is not yet (its handles not kept).
+        if ui.is_sizing_pass() {
+            crate::kit::handles::unsettled();
+        }
+        add(ui);
+    })
+}
+
+/// A modal list to pick from (the command palette): a window's frame and no band nor foot,
+/// `width` wide, its frame included, or less in a narrow window, its top `top` points under the
+/// screen's. A click beside it cancels, as a question's ([`ModalShown::cancelled`]).
+pub(crate) fn modal_list(ctx: &egui::Context, id: egui::Id, width: f32, top: f32, add: impl FnOnce(&mut egui::Ui)) -> ModalShown {
+    let area = egui::Modal::default_area(id).anchor(egui::Align2::CENTER_TOP, egui::vec2(0.0, top));
+    let frame = egui::Frame::window(&ctx.global_style());
+    let margin = frame.total_margin().sum().x;
+    let width = style::fit_width(ctx, width - margin, &frame);
+    let shown = over_backdrop(ctx, id, area, frame, |ui| {
+        ui.set_width(width);
+        add(ui);
+    });
+    ModalShown { shown, form: false }
+}
+
 /// One of the app's modal boxes: a **form**, to be filled in — its top stays where it is as its
 /// height changes, and a click beside it does nothing, what was typed would be lost — or a
 /// **question** (a confirmation, a progress), centred, a click beside it cancelling.
@@ -72,14 +106,7 @@ impl ModalBox {
         let width = style::fit_width(ctx, width, &sides);
         let (area, room) = style::modal_place(ctx, id, form);
         let room = room - frame.total_margin().sum().y;
-        // The box shown at once, no fade in (a form fading in shows its fields' frames late); its
-        // backdrop alone fades in.
-        let backdrop = egui::Color32::from_black_alpha((f32::from(BACKDROP_ALPHA) * backdrop_in(ctx, id)).round() as u8);
-        let shown = egui::Modal::new(id).area(area.fade_in(false)).backdrop_color(backdrop).frame(frame).show(ctx, |ui| {
-            // Shown for the first time: laid out where it is not yet (its handles not kept).
-            if ui.is_sizing_pass() {
-                crate::kit::handles::unsettled();
-            }
+        let shown = over_backdrop(ctx, id, area, frame, |ui| {
             ui.set_width(width + 2.0 * f32::from(MARGIN));
             // The parts touch; each one's content keeps the app's spacing.
             let spacing = std::mem::take(&mut ui.spacing_mut().item_spacing);
@@ -329,13 +356,19 @@ impl ModalParts<'_> {
     }
 }
 
-/// A [`ModalBox`] as shown this frame: whether the user answers it other than by its buttons.
+/// A [`ModalBox`] or a [`modal_list`] as shown this frame: whether the user answers it other than
+/// by its buttons.
 pub(crate) struct ModalShown {
     shown: egui::ModalResponse<()>,
     form: bool,
 }
 
 impl ModalShown {
+    /// Where the box is.
+    pub(crate) fn rect(&self) -> egui::Rect {
+        self.shown.response.rect
+    }
+
     /// Esc, on the box above the others, no menu of it open; on a question, a click beside it too.
     pub(crate) fn cancelled(&self) -> bool {
         if !self.form {
@@ -442,6 +475,38 @@ mod tests {
             assert_eq!(down || up, !form);
             assert!(frame(&ctx, form, 2, text, vec![key(egui::Key::Escape)]).1, "Esc cancels both");
         }
+    }
+
+    #[test]
+    fn a_click_beside_a_list_cancels_it_not_one_on_it() {
+        let ctx = egui::Context::default();
+        let frame = |events: Vec<egui::Event>| {
+            let input =
+                egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, SCREEN)), events, ..Default::default() };
+            let mut out = None;
+            ctx.run_ui(input, |ui| {
+                let shown = modal_list(ui.ctx(), egui::Id::unique("test_list"), 300.0, 90.0, |ui| {
+                    ui.allocate_space(egui::vec2(10.0, 200.0));
+                });
+                out = Some((shown.rect(), shown.cancelled()));
+            })
+            .textures_delta
+            .clear();
+            out.unwrap()
+        };
+        for _ in 0..4 {
+            frame(Vec::new());
+        }
+        let rect = frame(Vec::new()).0;
+        assert!((rect.top() - 90.0).abs() < 1.0, "{rect:?}");
+        let click = |pos| {
+            let button =
+                |pressed| egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+            frame(vec![egui::Event::PointerMoved(pos)]);
+            frame(vec![button(true)]).1 || frame(vec![button(false)]).1
+        };
+        assert!(!click(rect.center()));
+        assert!(click(egui::pos2(5.0, 5.0)));
     }
 
     #[test]

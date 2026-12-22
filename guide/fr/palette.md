@@ -36,7 +36,7 @@ et « Mise en plan » y mènent le document affiché, comme le menu à gauche du
 - ↑ et ↓ choisissent une ligne, Entrée lance la commande choisie ; la première est choisie
   d'avance, Entrée seule lance donc la meilleure trouvaille ;
 - ou cliquer la ligne ;
-- Échap ferme la palette sans rien lancer.
+- Échap, un clic à côté ou ⌘K (Ctrl+K) à nouveau ferme la palette sans rien lancer.
 
 ## Les raccourcis
 
