@@ -93,6 +93,10 @@ paper's white, hiding what lies under the view, or clear, what lies under it sho
 ([Rendered views](#rendered-views)). A projected view takes its base's style and ground when
 made; each changes on its own after.
 
+Its **tangent edges** (`View::tangent_edges`, « Arêtes tangentes » in its entity info): drawn
+as the other edges, softened (the default) or left out ([Tangent edges](#tangent-edges)); a
+projected view takes its base's when made.
+
 What a view shows — its parts, its box, what its lines are computed from — is kept per view
 and direction (a composition's projected view looks its presentation's way) for the history's
 revision and the meshes' generation (`sheet::ViewsCache`): a sheet drawn again computes none of
@@ -209,6 +213,34 @@ its parts' edges (`Style::edges`). A *Rendered* view's edges, its only lines, st
 *Why* the dashes from the width: dashes of fixed paper length (2 / 1 mm until 2026-12-19) grew
 with the zoom while the width stopped, long dashes on a hairline hard to read; and a pattern
 started again at each segment drew a hidden curve solid.
+
+### Tangent edges
+
+An edge joining two faces tangentially — a round and the faces it meets — is told apart as the
+3D view tells it ([Rendering and look](../render/look.md#tangent-edges)): each line of
+`ViewLines` says whether it draws one (`tangent`, `hidden_tangent`), set where the lines are
+found, the same way on both paths: `hidden_lines::drawn_tangent` asks the part's display mesh
+(`Mesh::edge_smooth`, the line's edge known by its index — SolidCore's own `tangent` flag is
+not read: one judge, or a part alone and the same part among others could disagree on a join
+nearly tangent). A tangent join **seen edge-on** — its faces' normal square to the sight all
+along (`Mesh::edge_normals`, within a cosine of 1e-4), the eye's ray in perspective — is the
+outline of its faces: it stays an edge (a block's rounded upright seen from the front, its side
+face edge-on, keeps its outline bold).
+
+How a view draws each line is written once, `ViewLines::strokes` (`visible_stroke`,
+`hidden_drawn`), as its setting says; the board, its picture and the PDF draw from it, and the
+dimensions' tools take the visible lines it draws:
+
+| `View::tangent_edges` | A visible tangent join | A hidden one |
+|---|---|---|
+| `Visible` « Visibles » | bold, as the other edges | dashed, as the others |
+| `Soft` « Atténuées » (the default) | thin, grey, continuous: the hidden lines' width and ink, unbroken (ISO 128's thin line) | left out |
+| `Hidden` « Masquées » | left out | left out |
+
+The setting changes no line computed, only how they are drawn. A *Rendered* or *Hybrid* view's
+picture draws its parts' edges as the 3D view's setting would (`viewport::tangent_ink`). With
+the hidden lines shown (« Arêtes visibles et cachées »), the dimensions' tools take every edge,
+a tangent join left out included, as they take the hidden ones.
 
 ## Rendered views
 

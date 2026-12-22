@@ -102,6 +102,15 @@ Une vue cache ce qui est dessous, sur le blanc du papier. Cocher « Fond transpa
 infos sur l'entité, le laisse voir : un cadre, un trait ou une autre vue qu'elle chevauche. Une
 vue projetée prend le fond de sa vue de base quand elle est créée.
 
+**Les arêtes tangentes** — entre un arrondi et les faces qu'il raccorde — sont dessinées en
+trait fin et gris, pour ne pas faire croire à une arête vive ; une arête tangente vue par la
+tranche reste un contour, en trait fort. « Arêtes tangentes », dans les infos sur l'entité de la
+vue : « Visibles » (comme les autres arêtes, cachées comprises), « Atténuées » (par défaut :
+en trait fin, les cachées omises) ou « Masquées ». Une vue projetée prend le réglage de sa vue de
+base quand elle est créée.
+
+![Un bloc aux arêtes verticales arrondies : en vue de face, les arêtes tangentes en trait fin](../images/fr/drawing-13-tangent-edges.png)
+
 ## Cadrer une vue
 
 « Cadrer la vue », ou un double clic sur une vue, montre ce qu'elle voit derrière son cadre, qui

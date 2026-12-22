@@ -318,7 +318,8 @@ drawing a crease the eye would read as one.
   face its own vertices with its surface's exact normal, so the edge's points are compared on
   both faces' vertices there. The answer rides with the mesh, `Mesh::edge_smooth`, one flag
   per polyline of `edges` (missing: sharp); a mesh moved by a stretch preview keeps its
-  edges' flags. Its cost, measured on real models: 1 to 2.5 % of the meshing (one lookup per
+  edges' flags, and per tangent join its faces' normal at its points (`Mesh::edge_normals`:
+  a drawing's view tells from it where it sees one edge-on). Its cost, measured on real models: 1 to 2.5 % of the meshing (one lookup per
   vertex, positions welded by `PositionKey`, hashed by `FastMap`). Picking and inferences do not look at it: a tangent edge is picked as any.
 - **How they are drawn** (`render`): a tangent edge's segments carry `n1.w = 2`
   (`SOFT`, else 1 or 0: a triangle along the segment or none), and the shader takes their ink
@@ -334,9 +335,10 @@ drawing a crease the eye would read as one.
   through — a body's ghost in a part open, X-ray, the eraser's faint edges, a linked body's
   dashed edges (the shader's `all`) — keeps them softened, or a round would lose its shape.
   The app turns the setting into the style in one place, `viewport::tangent_ink`.
-- **Stills** (thumbnails, a box's view, the file's picture, a sheet's rendered view) soften
-  them whatever the setting, as they draw silhouettes whatever theirs. The drawing's line
-  views and the exports draw them as the other edges.
+- **Stills** (thumbnails, a box's view, the file's picture) soften them whatever the setting,
+  as they draw silhouettes whatever theirs. A drawing's view has a setting of its own, its lines
+  and its picture following it ([Drawing](../ui/drawing.md#tangent-edges)); the exports draw
+  them as the other edges.
 
 **Why** in the kernel, on the exact normals: the display mesh's facets turn up to 20°, so the
 triangles on either side of a round's join differ by up to 10°, as much as a slight chamfer —
