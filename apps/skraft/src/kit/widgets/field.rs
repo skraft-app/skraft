@@ -450,6 +450,50 @@ mod clear_tests {
         assert_eq!(cross.left() - text.right(), field.right() - cross.right());
     }
 
+    /// The outline goes over the add-on's box, at rest, hovered and focused.
+    #[test]
+    fn its_outline_is_over_its_add_on() {
+        let ctx = egui::Context::default();
+        let id = egui::Id::unique("a");
+        let mut widths = Vec::new();
+        let mut run = |events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 100.0))),
+                events,
+                ..Default::default()
+            };
+            let mut field = egui::Rect::NOTHING;
+            let mut out = ctx.run_ui(input, |ui| {
+                let f = Field { addon: Some(("X", egui::Color32::RED)), ..Field::number(120.0, "0") };
+                field = ui.scope(|ui| framed_field(ui, id, "20", "20", f)).response.rect;
+            });
+            out.textures_delta.clear();
+            let rects: Vec<_> = out
+                .shapes
+                .iter()
+                .filter_map(|s| match &s.shape {
+                    egui::Shape::Rect(r) => Some(r),
+                    _ => None,
+                })
+                .collect();
+            let side = crate::kit::widgets::OPTION_HEIGHT;
+            let addon = rects.iter().position(|r| r.rect.size() == egui::Vec2::splat(side)).expect("the add-on's box");
+            let outline = rects.iter().position(|r| r.stroke.width > 0.0 && r.rect.width() == 120.0).expect("the outline");
+            assert!(outline > addon, "the outline under the add-on");
+            widths.push(rects[outline].stroke);
+            field.center()
+        };
+        run(vec![]);
+        let at = run(vec![]);
+        run(vec![egui::Event::PointerMoved(at)]);
+        run(vec![]);
+        ctx.memory_mut(|m| m.request_focus(id.with("field")));
+        run(vec![]);
+        // The three states were seen: at rest, hovered, focused.
+        assert_ne!(widths[1], widths[3]);
+        assert_eq!(widths[4].width, 2.0);
+    }
+
     #[test]
     fn a_number_s_cross_puts_its_default_back() {
         handles::set_enabled(true);

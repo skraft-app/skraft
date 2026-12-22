@@ -175,7 +175,7 @@ impl<'a> TextInput<'a> {
         }
         let stroke = faded(stroke, alpha);
         let radius = v.widgets.inactive.corner_radius;
-        ui.painter().rect(rect, radius, v.extreme_bg_color.gamma_multiply(alpha), stroke, egui::StrokeKind::Inside);
+        ui.painter().rect_filled(rect, radius, v.extreme_bg_color.gamma_multiply(alpha));
 
         // The tools' places, from the edges inwards.
         let font = egui::TextStyle::Body.resolve(ui.style());
@@ -215,6 +215,16 @@ impl<'a> TextInput<'a> {
             right -= TOOL_MARGIN + TOOL_SIDE;
             places.push((*tool, at));
         }
+        // The add-ons' boxes, then the outline over them, whole whatever its state.
+        for (tool, at) in &places {
+            if let Tool::Addon(..) = tool {
+                let corners = egui::CornerRadius { nw: radius.nw, sw: radius.sw, ne: 0, se: 0 };
+                let ground = v.widgets.inactive.bg_fill.lerp_to_gamma(v.text_color(), 0.04).gamma_multiply(alpha);
+                ui.painter().rect_filled(*at, corners, ground);
+                ui.painter().vline(at.right(), at.y_range(), faded(v.widgets.noninteractive.bg_stroke, alpha));
+            }
+        }
+        ui.painter().rect_stroke(rect, radius, stroke, egui::StrokeKind::Inside);
         // A tool as far from the text as from the frame's edge.
         let right_pad = if self.right.is_empty() { TEXT_PAD } else { TOOL_MARGIN };
         let text = egui::Rect::from_x_y_ranges((left + TEXT_PAD)..=(right - right_pad).max(left + TEXT_PAD), rect.y_range());
@@ -226,10 +236,6 @@ impl<'a> TextInput<'a> {
             let key = self.id.with(("text_input_tool", tool.kind() as u8));
             match tool {
                 Tool::Addon(letter, color) => {
-                    let corners = egui::CornerRadius { nw: radius.nw, sw: radius.sw, ne: 0, se: 0 };
-                    let ground = v.widgets.inactive.bg_fill.lerp_to_gamma(v.text_color(), 0.04).gamma_multiply(alpha);
-                    ui.painter().rect_filled(at.shrink(stroke.width / 2.0), corners, ground);
-                    ui.painter().vline(at.right(), at.y_range(), faded(v.widgets.noninteractive.bg_stroke, alpha));
                     let font = egui::TextStyle::Button.resolve(ui.style());
                     ui.painter().text(at.center() - egui::vec2(0.0, TEXT_RISE), egui::Align2::CENTER_CENTER, letter, font, color);
                 }
