@@ -771,7 +771,6 @@ support:
 
 # The command palette (Cmd/Ctrl+K).
 palette:
-  title: "$t(common.command_palette)"
   hint: "Commande"
   none: "Aucune commande"
   # The section of what a search typed as a key finds (« b », « ⌘Z »), before those found by name.

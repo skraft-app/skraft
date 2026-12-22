@@ -424,6 +424,10 @@ impl ViewFramer {
     /// The picture slid by a drag of `delta` points, the point of view unchanged.
     fn slide(&mut self, delta: DVec2, stage: &Stage) {
         self.auto = false;
+        // A zoom still settling, back on its scale, does not undo the slide.
+        if let Some(z) = &mut self.zooming {
+            z.3 = false;
+        }
         let d = DVec2::new(delta.x, -delta.y) / stage.per_mm;
         self.crop = Crop { lo: self.crop.lo - d, hi: self.crop.hi - d };
         self.keep_in_frame();
@@ -609,9 +613,9 @@ impl ViewFramer {
     }
 }
 
-/// Steers the framed view by the pointer over `room`: a drag turns it, the right button slides it,
-/// Shift moves the eye, the wheel zooms (docs/ui/drawing.md#framing-a-view).
-fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer) {
+/// Steers the framed view by the pointer over `room`: a drag turns it, the right button or a
+/// trackpad's two fingers slide it, Shift moves the eye, the wheel zooms (docs/ui/drawing.md#framing-a-view).
+fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer, wheel_reversed: bool) {
     let response = ui.interact(room, egui::Id::unique("view_framer"), egui::Sense::click_and_drag());
     crate::kit::handles::publish(|| "view_framer".into(), room);
     let stage = Stage::of(f.crop, room);
@@ -629,9 +633,13 @@ fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer) {
             f.turn(delta);
         }
     }
+    let scroll = crate::kit::scroll::stage_scroll(ui.ctx(), wheel_reversed);
     if response.hovered() {
-        let (wheel, pinch, at) = ui.input(|i| (i.smooth_scroll_delta.y as f64, i.zoom_delta() as f64, i.pointer.hover_pos()));
-        let wheel = wheel + pinch.ln() * WHEEL_DOUBLES / std::f64::consts::LN_2;
+        if scroll.fingers != egui::Vec2::ZERO {
+            f.slide(DVec2::new(scroll.fingers.x as f64, scroll.fingers.y as f64), &stage);
+        }
+        let (pinch, at) = ui.input(|i| (i.zoom_delta() as f64, i.pointer.hover_pos()));
+        let wheel = scroll.wheel as f64 + pinch.ln() * WHEEL_DOUBLES / std::f64::consts::LN_2;
         if wheel != 0.0
             && let Some(p) = at
         {
@@ -804,12 +812,13 @@ pub fn ui(
     e: &mut Editor,
     st: &mut SheetState,
     ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
+    wheel_reversed: bool,
 ) -> Vec<Wanted> {
     let Some(mut f) = st.framer.take() else { return Vec::new() };
     if base_of(e, f.view) != Some(f.view) {
         return Vec::new();
     }
-    steer(ui, room, e, &mut f);
+    steer(ui, room, e, &mut f, wheel_reversed);
     let stage = Stage::of(f.crop, room);
     let camera = f.camera(&stage);
 
@@ -978,6 +987,18 @@ mod tests {
         assert_eq!(f.scale, 0.2, "the nearest standard scale");
         assert!(f.auto, "back on its scale, nothing was changed");
         assert!((model * f.scale - f.crop.lo - from_window).length() < 1e-9, "and still there");
+    }
+
+    #[test]
+    fn a_slide_before_the_zoom_settles_is_kept() {
+        let mut f = cube_framer(Look::Standard(Direction::Front));
+        let e = Editor::new(Document::new(), Box::new(NoKernel));
+        let stage = Stage::of(f.crop, room());
+        f.zoom_at(&e, &stage, egui::pos2(620.0, 330.0), 40.0, 1.0);
+        f.slide(DVec2::new(30.0, 10.0), &stage);
+        f.settle(1.3, false);
+        assert_eq!(f.scale, 0.2, "back on its scale");
+        assert!(!f.auto, "but placed by hand");
     }
 
     #[test]

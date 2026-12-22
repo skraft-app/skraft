@@ -6,7 +6,7 @@
 //! (`skraftCrashed` in `web/index.html`, plain HTML: egui is gone), with the texts and the
 //! report's context the app handed it beforehand — nothing is looked up once it has died.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 
 use wasm_bindgen::{JsCast, JsValue};
 
@@ -19,6 +19,12 @@ fn tell(kind: &str, message: &str, stack: &str) {
     else {
         return;
     };
+    // What the view last drew, beside the context handed at launch.
+    if let Some(drawn) = DRAWN.try_lock().ok().and_then(|d| *d)
+        && let Ok(context) = js_sys::Reflect::get(&window, &"skraftCrashContext".into())
+    {
+        let _ = js_sys::Reflect::set(&context, &"view".into(), &drawn.told().into());
+    }
     let _ = crashed.call3(&JsValue::NULL, &kind.into(), &message.into(), &stack.into());
 }
 
@@ -88,13 +94,35 @@ pub fn set_context(gpu: Option<&wgpu::AdapterInfo>) {
     }
 }
 
-/// The GPU memory the app held at its last frame (`Renderer::gpu_memory` and the pictures
-/// kept), for the report of a GPU out of memory.
-static GPU_BYTES: AtomicU64 = AtomicU64::new(0);
+/// What the 3D view last drew, for the report: what weighs on the GPU.
+#[derive(Clone, Copy)]
+pub struct Drawn {
+    /// The view's size (pixels of the screen).
+    pub size: [u32; 2],
+    pub quality: skraft_render::Quality,
+    /// Whether the grid was shown.
+    pub grid: bool,
+    /// The GPU memory the app held (`Renderer::gpu_memory` and the pictures kept).
+    pub gpu_bytes: u64,
+}
 
-/// Notes the GPU memory the app holds now.
-pub fn note_gpu_bytes(bytes: u64) {
-    GPU_BYTES.store(bytes, Ordering::Relaxed);
+impl Drawn {
+    /// Its line in the report, in English as the rest of it.
+    fn told(&self) -> String {
+        let [w, h] = self.size;
+        let grid = if self.grid { "on" } else { "off" };
+        let held = self.gpu_bytes as f64 / f64::from(1u32 << 20);
+        format!("{w} x {h} px, quality {:?}, grid {grid}, {held:.1} MiB of GPU memory held", self.quality)
+    }
+}
+
+static DRAWN: Mutex<Option<Drawn>> = Mutex::new(None);
+
+/// Notes what the view draws now.
+pub fn note_drawn(drawn: Drawn) {
+    if let Ok(mut last) = DRAWN.try_lock() {
+        *last = Some(drawn);
+    }
 }
 
 /// Watches the device the app draws with: lost (not destroyed by the app), or out of memory —
@@ -105,9 +133,8 @@ pub fn watch_gpu(state: &egui_wgpu::RenderState) {
     set_context(Some(&state.adapter.get_info()));
     state.device.on_uncaptured_error(std::sync::Arc::new(|error: wgpu::Error| match error {
         wgpu::Error::OutOfMemory { .. } => {
-            let held = GPU_BYTES.load(Ordering::Relaxed) as f64 / f64::from(1u32 << 20);
-            log::error!("WebGPU out of memory, Skraft holding {held:.1} MiB");
-            tell("gpu_memory", &format!("{error} (Skraft held {held:.1} MiB)"), "");
+            log::error!("WebGPU out of memory: {error}");
+            tell("gpu_memory", &error.to_string(), "");
         }
         other => log::error!("WebGPU error: {other}"),
     }));

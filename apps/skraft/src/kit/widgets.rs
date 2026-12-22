@@ -40,7 +40,7 @@ pub(crate) use menu::{
     CommandRow, MenuEntry, PinEvent, PinItem, PinMenu, PinTexts, command_header, command_item, drop_up, is_toggle, pin_list, pin_menu,
     unpin_menu,
 };
-pub(crate) use modal::{FORM_WIDTH, ModalBox, ModalShown};
+pub(crate) use modal::{FORM_WIDTH, ModalBox, ModalShown, modal_list};
 // Only the update dialog names it, on the desktop.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use modal::ModalParts;

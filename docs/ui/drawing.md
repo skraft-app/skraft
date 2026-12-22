@@ -125,7 +125,8 @@ and 0052). **The view's frame never moves**, what lies outside it masked, and on
 - the **wheel** zooms gently at the pointer: in parallel the scale shown runs freely (« ≈ 1:3.7 »)
   and settles on the nearest standard one a quarter of a second after it stops; in perspective the
   eye moves towards the point there;
-- the **right button slides the picture**, the point of view unchanged;
+- the **right button slides the picture**, or two fingers on a trackpad, the point of view
+  unchanged;
 - **Shift + drag moves the point of view** across (in parallel, the same as sliding).
 
 A part of the subject always stays in the frame. A bar puts it on a standard direction, the subject
@@ -318,7 +319,10 @@ handles, snapping, the entity info and paste act on it.
 ### Framing
 
 A drag with the middle or right button pans the board (the first button's drag never does: it
-selects, moves or draws), the wheel (or a pinch) zooms about the pointer. The board is framed
+selects, moves or draws), the wheel (or a pinch) zooms about the pointer, in the navigation style's
+direction ([Navigation styles](navigation-styles.md)). On a trackpad, **two
+fingers pan it** both ways, whatever the navigation style (a flat board has no orbit), and with ⌘
+(Ctrl) they zoom. A Magic Mouse's surface scrolls as a trackpad. The board is framed
 whole when first shown and by zoom extents. Whatever is framed is **framed in what the panels
 leave**: below the ribbon, between the side columns (`sheet::ui`, `fit`; the whole stage if they
 leave under 160 pt).

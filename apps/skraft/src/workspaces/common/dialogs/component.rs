@@ -338,6 +338,7 @@ impl Dialog {
     /// scroll the style's (orbit or pan, Shift the other); the wheel and a pinch zoom. The
     /// speeds and directions are the preferences'.
     fn navigate(&mut self, ui: &mut egui::Ui, response: &egui::Response, rect: egui::Rect, nav: &crate::prefs::Navigation) {
+        use crate::kit::scroll::{Scroll, scrolls};
         use skraft_tools::navigation::{Mods, NavAction, Trigger};
         let sign = |invert: bool| if invert { -1.0 } else { 1.0 };
         let mouse = glam::DVec2::new(sign(nav.mouse_invert_x), sign(nav.mouse_invert_y)) * nav.orbit_rate();
@@ -367,22 +368,18 @@ impl Dialog {
         }
         // The wheel the view's, not the box's.
         ui.input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
-        for e in &events {
-            let egui::Event::MouseWheel { unit, delta, modifiers, .. } = e else { continue };
-            if modifiers.command || modifiers.ctrl {
-                continue; // egui turns these into the pinch's zoom
-            }
-            match unit {
-                egui::MouseWheelUnit::Point => {
+        for (scroll, modifiers) in scrolls(&events) {
+            match scroll {
+                Scroll::Fingers(delta) => {
                     let action = nav.style.trackpad.resolve(modifiers.shift, modifiers.alt);
                     // As the 3D view's: a pan follows the fingers, an orbit goes against them.
                     match action {
-                        NavAction::Pan => drag(self, NavAction::Pan, *delta, trackpad),
-                        _ => drag(self, NavAction::Orbit, -*delta, trackpad),
+                        NavAction::Pan => drag(self, NavAction::Pan, delta, trackpad),
+                        _ => drag(self, NavAction::Orbit, -delta, trackpad),
                     }
                 }
-                egui::MouseWheelUnit::Line | egui::MouseWheelUnit::Page => {
-                    self.zoom_by(f64::from(delta.y) * nav.zoom_rate() * sign(nav.style.wheel_reversed));
+                Scroll::Wheel(notches) => {
+                    self.zoom_by(f64::from(notches) * nav.zoom_rate() * sign(nav.style.wheel_reversed));
                 }
             }
         }

@@ -39,6 +39,11 @@ A single sheet is active, the one being edited: a click on another makes it acti
 click on another sheet makes it active and frames it; on the empty paper of the active sheet, it
 frames it; off the sheets, it frames the whole board.
 
+<!-- src: 333e6883d983 -->
+To move around the board, drag with the middle or the right button; the wheel zooms towards the
+cursor. On a trackpad, sliding two fingers scrolls the board in every direction, and pinching
+zooms, as two fingers do with ⌘ (Ctrl elsewhere than on a Mac).
+
 <!-- src: 2d937a7c4809 -->
 ## The navigator
 
@@ -142,13 +147,13 @@ view's setting when it is made.
 <!-- src: 76c787ebd9ea -->
 ## Framing a view
 
-<!-- src: efc3f97a7124 -->
+<!-- src: d5216a5a5958 -->
 “Frame View”, or a double click on a view, shows what it sees behind its frame, which does not
-move. Dragging turns the picture, the wheel zooms, the right button slides it, Shift and a drag
-move the point of view; the bottom bar puts it back on a standard direction, parallel or in
-perspective. “Show All” fits the scale to what it shows, “Fit Frame” the frame. “Validate” or
-Enter changes the view, “Cancel” or Esc leaves it. On a projected view, “Frame View” opens its
-base view.
+move. Dragging turns the picture, the wheel zooms, the right button (or two fingers on the
+trackpad) slides it, Shift and a drag move the point of view; the bottom bar puts it back on a
+standard direction, parallel or in perspective. “Show All” fits the scale to what it shows, “Fit
+Frame” the frame. “Validate” or Enter changes the view, “Cancel” or Esc leaves it. On a projected
+view, “Frame View” opens its base view.
 
 <!-- src: b913725f65bb -->
 A selected view has handles at the corners of its frame: dragging them crops it, the picture

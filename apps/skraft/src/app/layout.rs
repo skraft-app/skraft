@@ -874,6 +874,7 @@ impl SkraftApp {
                             &theme,
                             &ready,
                             &title,
+                            prefs.navigation.style.wheel_reversed,
                         );
                         viewport.sheet_pictures(ui.ctx(), frame, d.id, &d.editor, &theme, &wanted);
                     } else {
