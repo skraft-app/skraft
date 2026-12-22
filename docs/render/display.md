@@ -277,7 +277,7 @@ resources' size, format, samples, layers and mip levels (`texture_bytes`): what 
 least, the driver's padding, egui's textures and the surface apart. The app adds the pictures it
 keeps (the drawing's views, `Picture::bytes`; the thumbnails, `Thumbnails::gpu_bytes`). The
 render statistics show the total and its parts ([Look](look.md#render-statistics)); on the web,
-each frame redrawn notes it for the report of a GPU out of memory
+each frame redrawn notes it for a crash's report
 ([When the app dies](../ui/loading.md#when-the-app-dies)).
 
 Measured (desktop, dev build): `ZeBigApparment.skraft`, 121.8 MB — the target 64.1 MB

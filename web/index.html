@@ -222,6 +222,8 @@
         new Date().toISOString(),
         navigator.userAgent,
         `GPU: ${gpu || "?"}${context.backend ? ` (${context.backend})` : ""}`,
+        context.view ? `View: ${context.view}` : null,
+        `Page open for ${Math.round(performance.now() / 1000)} s`,
         "",
         `${kind}: ${message}`,
         stack ? `\n${stack}` : null,

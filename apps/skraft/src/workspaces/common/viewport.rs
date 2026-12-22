@@ -466,15 +466,20 @@ impl Viewport {
         painter.rect_stroke(card, radius, egui::Stroke::new(1.5, ui.visuals().window_stroke.color), egui::StrokeKind::Outside);
     }
 
+    /// The GPU memory of the pictures kept here: the drawing's views, the thumbnails.
+    fn pictures_bytes(&self) -> u64 {
+        self.sheet.values().map(|s| s.picture.bytes()).sum::<u64>() + self.thumbnails.gpu_bytes()
+    }
+
     /// The render statistics, in the top right corner of what the floating cards leave free.
     fn paint_stats(&self, ui: &egui::Ui, rect: egui::Rect, editor: &Editor) {
         let Some(renderer) = &self.renderer else { return };
         let r = renderer.stats();
         let (meshes, mesh_bytes) = renderer.mesh_memory();
         // What the GPU holds (docs/render/display.md#gpu-memory): the renderer's, and the
-        // pictures kept here (the drawing's views, the thumbnails).
+        // pictures kept here.
         let gpu = renderer.gpu_memory();
-        let kept = self.sheet.values().map(|s| s.picture.bytes()).sum::<u64>() + self.thumbnails.gpu_bytes();
+        let kept = self.pictures_bytes();
         let tm = &self.timing;
         let occurrences: usize = editor.scene().placements().map(|(_, p)| p.len()).sum();
         // The parts drawn from a finer mesh (docs/render/display.md#display-tiers).
@@ -1001,11 +1006,16 @@ impl Viewport {
             redrawn
         });
         let (Some(redrawn), Some(renderer)) = (drawn, self.renderer.as_ref()) else { return };
-        // What the GPU holds, for the report of a GPU out of memory (docs/ui/loading.md).
+        // What is drawn and what the GPU holds, for a crash's report (docs/ui/loading.md).
         #[cfg(target_arch = "wasm32")]
         if redrawn {
-            let kept = self.sheet.values().map(|s| s.picture.bytes()).sum::<u64>() + self.thumbnails.gpu_bytes();
-            crate::system::web_crash::note_gpu_bytes(renderer.gpu_memory().total() + kept);
+            let kept = self.pictures_bytes();
+            crate::system::web_crash::note_drawn(crate::system::web_crash::Drawn {
+                size,
+                quality: self.quality,
+                grid: editor.grid().is_some(),
+                gpu_bytes: renderer.gpu_memory().total() + kept,
+            });
         }
         self.timing.redrawn = redrawn;
         self.size = size;
