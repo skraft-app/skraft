@@ -22,7 +22,9 @@ Toutes les pages du guide renvoient aux zones de cette fenêtre. On les voit ici
 5. **« Navigateur ».** Le contenu du modèle : ses pièces et ses modules, en arbre. Cliquer
    une ligne sélectionne ce qu'elle désigne dans la vue. Un trait de couleur longe le bord gauche,
    du nom du fichier jusqu'à l'endroit où l'on travaille (le module où l'on est entré, la pièce
-   ouverte).
+   ouverte). Une ligne se déplace en la tirant, par exemple une pièce sur la ligne d'un module
+   pour l'y ranger. Pendant qu'on la tire, approcher le haut ou le bas de la liste la fait
+   défiler, et s'arrêter un instant sur une ligne repliée la déplie.
 6. **La barre de vue.** Les vues standard, le « Zoom étendu » qui montre tout le modèle, la
    « Projection parallèle », le « Rayon X » qui laisse voir l'intérieur des pièces et « Afficher la
    coupe » ; à son pied, dans une pièce ouverte, les réglages de ce niveau, comme « Masquer le
