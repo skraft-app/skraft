@@ -670,6 +670,7 @@ mod tests {
             edges,
             edge_ids,
             edge_smooth: Vec::new(),
+            edge_normals: Vec::new(),
         })
     }
 

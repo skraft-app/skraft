@@ -1102,8 +1102,9 @@ const TANGENT_ANGLE: f64 = 0.1 * std::f64::consts::PI / 180.0;
 /// at each of its points, the normals of both faces there alike within [`TANGENT_ANGLE`]? The
 /// mesher gives each face its own vertices with its surface's exact normal, so an edge's points
 /// are vertices of both its faces. Edges not `drawn` are not looked at
-/// (docs/render/look.md#tangent-edges).
-fn smooth_edges(record: &Record, m: &solidcore_tess::Mesh, drawn: &[bool]) -> Vec<bool> {
+/// (docs/render/look.md#tangent-edges). Per tangent join, its faces' normal at its points
+/// (where a view sees it edge-on, it is the outline: docs/ui/drawing.md#tangent-edges).
+fn smooth_edges(record: &Record, m: &solidcore_tess::Mesh, drawn: &[bool]) -> Vec<Option<Vec<[f32; 3]>>> {
     // The edges' points and the faces' vertices are the same points, computed alike.
     let weld = crate::PositionKey::of_cloud(m.positions.iter().map(|p| [p.x, p.y, p.z]), 1e-9);
     let key = |p: &solidcore_record::Vec3| weld.key([p.x, p.y, p.z]);
@@ -1139,26 +1140,26 @@ fn smooth_edges(record: &Record, m: &solidcore_tess::Mesh, drawn: &[bool]) -> Ve
     let cos = TANGENT_ANGLE.cos();
     (0..m.edges.len())
         .map(|i| {
-            let Some([a, b]) = pair(i).filter(|_| drawn.get(i).copied().unwrap_or(false)) else { return false };
+            let [a, b] = pair(i).filter(|_| drawn.get(i).copied().unwrap_or(false))?;
             let normal = |at: &[(u32, DVec3)], f: u32| at.iter().find(|(g, _)| *g == f).and_then(|(_, n)| n.try_normalize());
-            let mut seen = false;
+            let mut normals = Vec::new();
             for p in &m.edges[i] {
-                let Some(at) = faces.get(&key(p)) else { return false };
+                let at = faces.get(&key(p))?;
                 // A point one face has no vertex at (a pole, a degenerate side) is passed over.
                 let (Some(na), Some(nb)) = (normal(at, a), normal(at, b)) else { continue };
                 if na.dot(nb) < cos {
-                    return false;
+                    return None;
                 }
-                seen = true;
+                normals.push(na.as_vec3().to_array());
             }
-            seen
+            (!normals.is_empty()).then_some(normals)
         })
         .collect()
 }
 
 impl Mesh {
-    /// `drawn[i]`: is edge `i` drawn; `smooth[i]`: is it a tangent join.
-    fn from_tess(m: &solidcore_tess::Mesh, drawn: &[bool], smooth: &[bool]) -> Self {
+    /// `drawn[i]`: is edge `i` drawn; `smooth[i]`: its normals when a tangent join.
+    fn from_tess(m: &solidcore_tess::Mesh, drawn: &[bool], smooth: &[Option<Vec<[f32; 3]>>]) -> Self {
         let d = |p: &solidcore_record::Vec3| DVec3::new(p.x, p.y, p.z);
         let origin = m
             .positions
@@ -1168,13 +1169,12 @@ impl Mesh {
             .map_or(DVec3::ZERO, |(lo, hi)| (lo + hi) * 0.5);
         let rel = |p: &solidcore_record::Vec3| (d(p) - origin).as_vec3().to_array();
         let dir = |p: &solidcore_record::Vec3| d(p).as_vec3().to_array();
-        let (edges, (edge_ids, edge_smooth)): (Vec<_>, (Vec<_>, Vec<_>)) = m
-            .edges
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| drawn.get(*i).copied().unwrap_or(false))
-            .map(|(i, e)| (e.iter().map(rel).collect::<Vec<_>>(), (i as u32, smooth.get(i).copied().unwrap_or(false))))
-            .unzip();
+        let kept: Vec<usize> = (0..m.edges.len()).filter(|i| drawn.get(*i).copied().unwrap_or(false)).collect();
+        let normals_of = |i: usize| smooth.get(i).and_then(Option::as_ref);
+        let edges = kept.iter().map(|&i| m.edges[i].iter().map(rel).collect()).collect();
+        let edge_ids = kept.iter().map(|&i| i as u32).collect();
+        let edge_smooth = kept.iter().map(|&i| normals_of(i).is_some()).collect();
+        let edge_normals = kept.iter().map(|&i| normals_of(i).cloned().unwrap_or_default()).collect();
         Mesh {
             origin,
             positions: m.positions.iter().map(rel).collect(),
@@ -1184,6 +1184,7 @@ impl Mesh {
             edges,
             edge_ids,
             edge_smooth,
+            edge_normals,
         }
     }
 }
