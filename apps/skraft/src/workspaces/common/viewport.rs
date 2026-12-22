@@ -395,6 +395,7 @@ impl Viewport {
         if let Some(finger) = response.hover_pos().filter(|_| self.loupe_shown(ui, editor)) {
             self.paint_loupe(ui, rect, finger, footprint, editor, theme);
         }
+        paint_grid_step(ui.painter(), rect, response.hover_pos(), editor, theme);
         if stats {
             self.paint_stats(ui, rect, editor);
         }
@@ -510,7 +511,7 @@ impl Viewport {
         let size = galley.size() + 2.0 * pad;
         // Under the ribbon, beside the docked cards (as the last frame left them).
         let corner = match editor.free_area() {
-            Some((min, max)) => rect.min + egui::vec2(max.x as f32, min.y as f32) + egui::vec2(0.0, -margin),
+            Some(_) => free_rect(rect, editor).right_top() - egui::vec2(0.0, margin),
             None => rect.right_top(),
         };
         let card = egui::Rect::from_min_size(corner + egui::vec2(-size.x - margin, margin), size);
@@ -524,7 +525,7 @@ impl Viewport {
     fn input(&mut self, ui: &egui::Ui, response: &egui::Response, rect: egui::Rect, editor: &mut Editor, nav: &Navigation) {
         let ctx = ui.ctx();
         let mac = ctx.os() == egui::os::OperatingSystem::Mac;
-        let local = |p: egui::Pos2| DVec2::new((p.x - rect.min.x) as f64, (p.y - rect.min.y) as f64);
+        let local = |p: egui::Pos2| in_view(rect, p);
         let style = &nav.style;
         // The preferences: orbit direction and speed per device, zoom speed and target.
         let sign = |invert: bool| if invert { -1.0 } else { 1.0 };
@@ -711,7 +712,7 @@ impl Viewport {
     /// is; one finger orbits with the select tool. A touch that turns into navigation gives up
     /// the drag the tool had from it.
     fn touch_input(&mut self, ui: &egui::Ui, response: &egui::Response, rect: egui::Rect, editor: &mut Editor, nav: &Navigation) {
-        let local = |p: egui::Pos2| DVec2::new((p.x - rect.min.x) as f64, (p.y - rect.min.y) as f64);
+        let local = |p: egui::Pos2| in_view(rect, p);
         let give_up = |touch: &mut Touch, editor: &mut Editor| {
             if std::mem::take(&mut touch.tool_drag) {
                 editor.input(ToolInput::Key { key: skraft_tools::Key::Escape, mods: Modifiers::default() });
@@ -808,7 +809,7 @@ impl Viewport {
     /// followed here over the view (not over a card floating on it); released there, it is put
     /// down — a click —, elsewhere given up (Esc).
     fn dragged_in_input(&mut self, ctx: &egui::Context, rect: egui::Rect, editor: &mut Editor, mods: Modifiers) {
-        let local = |p: egui::Pos2| DVec2::new((p.x - rect.min.x) as f64, (p.y - rect.min.y) as f64);
+        let local = |p: egui::Pos2| in_view(rect, p);
         let (pos, down) = ctx.input(|i| (i.pointer.latest_pos(), i.pointer.primary_down()));
         // Not over a card floating on the view; a tooltip following the pointer does not count.
         let over = pos.filter(|p| rect.contains(*p) && ctx.layer_id_at(*p).is_none_or(|l| crate::kit::depth::lets_through(l.order)));
@@ -1226,6 +1227,32 @@ impl Viewport {
         };
         Some(draw(renderer, &frame))
     }
+}
+
+/// The grid's step, when shown, in the bottom right corner of the view clear of the docked
+/// cards: the one snapped to under the cursor, else at the middle (docs/render/look.md#grid).
+fn paint_grid_step(painter: &egui::Painter, rect: egui::Rect, cursor: Option<egui::Pos2>, editor: &Editor, theme: &Theme) {
+    let Some(grid) = editor.grid() else { return };
+    let size = editor.viewport_size();
+    let px = cursor.map(|p| in_view(rect, p));
+    let Some(step) = skraft_tools::grid::step(&editor.camera, size, &grid, px) else { return };
+    let units = &editor.document().settings().units;
+    let margin = crate::kit::style::FLOAT_GAP;
+    let text = t!("view.grid_step", step = skraft_tools::grid::label(step, units));
+    overlay::view_note(painter, free_rect(rect, editor).right_bottom() - egui::vec2(margin, margin), text, theme);
+}
+
+/// `p`, a point of the screen, in the view `rect` (points from its top left corner).
+fn in_view(rect: egui::Rect, p: egui::Pos2) -> DVec2 {
+    DVec2::new((p.x - rect.min.x) as f64, (p.y - rect.min.y) as f64)
+}
+
+/// The part of the view `rect` clear of the docked cards, on screen (as the last frame left
+/// it); the whole view when it has none.
+fn free_rect(rect: egui::Rect, editor: &Editor) -> egui::Rect {
+    editor.free_area().map_or(rect, |(min, max)| {
+        egui::Rect::from_min_max(rect.min + egui::vec2(min.x as f32, min.y as f32), rect.min + egui::vec2(max.x as f32, max.y as f32))
+    })
 }
 
 fn rgb(c: Rgba) -> [f32; 3] {

@@ -398,7 +398,7 @@ along the normal, a second click (or a typed depth) places it. *View › Affiche
 A display toggle (command `view.grid`, the document's setting `display.grid`, off by default):
 a grid on the XY plane of the context being edited (`Editor::axes_transform`), a disc fading
 out to its rim, its lines in levels that fade in as they grow on screen. Points snap to its
-nodes.
+nodes; the step snapped to is shown in a corner of the view.
 
 - **Where** (`skraft_tools::grid::placement`): the disc is centred where the line of sight
   through the middle of the view meets the plane — the ground seen there, a model in front of
@@ -437,6 +437,15 @@ nodes.
   **Why** the finest level drawn, with no aperture: snapping to a coarser level, or only near a
   node, left lines seen that the cursor did not take. To place a point freely on the ground,
   the grid is hidden.
+- **The step shown** (`grid::step`, `grid::label`; « Grille : 10 mm » in the view's bottom right
+  corner, clear of the docked cards, `overlay::view_note`): the step snapped to under the
+  cursor when it is within the snapping reach, else at the middle of the view; in metric in the
+  document's unit with its symbol and the decimals it needs (`0,1 mm`, `1 cm`), in imperial in
+  inches under a foot (`1/16"`, `1"`), then feet (`10'`). Text alone, ringed by a halo of the
+  view's ground.
+  **Why** under the cursor: in perspective the step differs across the ground; the one under
+  the cursor is the one the next click takes. **Why** no drawing of a cell: a figure in the
+  plane of the screen cannot follow the grid in perspective.
 
 ## X-ray
 

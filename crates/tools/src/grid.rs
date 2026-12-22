@@ -1,5 +1,6 @@
 //! The grid (docs/render/look.md#grid): where it is drawn and its levels as the zoom goes —
-//! the renderer draws what this places —, and the node a point of its plane snaps to.
+//! the renderer draws what this places —, the node a point of its plane snaps to, and the
+//! step shown for it.
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_model::{Settings, Units};
@@ -84,6 +85,23 @@ impl Ladder {
     }
 }
 
+/// A step of the grid as it is shown, always with its unit: in metric in the document's unit
+/// (`0,1 mm`, `1 cm`), in imperial as the workshop writes it, inches under a foot (`1/16"`,
+/// `1"`), then feet (`10'`).
+pub fn label(step: f64, units: &Units) -> String {
+    if !units.is_imperial() {
+        return Units { symbol: true, ..*units }.exact(step);
+    }
+    let inches = step / INCH;
+    if inches >= 12.0 - SLACK {
+        format!("{}'", skraft_i18n::number(&(inches / 12.0).round().to_string()))
+    } else if inches >= 1.0 - SLACK {
+        format!("{}\"", inches.round())
+    } else {
+        format!("1/{}\"", (1.0 / inches).round())
+    }
+}
+
 /// The grid shown: on the XY plane of `frame` (the context's, to world), its levels from
 /// `ladder`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -146,6 +164,16 @@ pub fn node(camera: &Camera, size: DVec2, grid: &Grid, p: DVec3, px: DVec2) -> O
     Some(grid.frame.transform_point3(((local / spacing).round() * spacing).extend(0.0)))
 }
 
+/// The step shown for the grid: the one snapped to under the cursor at `px` when it is over the
+/// grid, else at the middle of the view (docs/render/look.md#grid); none when neither is.
+pub fn step(camera: &Camera, size: DVec2, grid: &Grid, px: Option<DVec2>) -> Option<f64> {
+    let at = |px: DVec2| {
+        let p = camera.ray(px, size).hit_plane(grid.frame.translation, grid.frame.matrix3.z_axis)?;
+        snapped(camera, size, grid, p, px)
+    };
+    px.and_then(at).or_else(|| at(size / 2.0))
+}
+
 /// The spacing snapped to at `p`, a point of the plane seen at `px`: the finest level drawn
 /// there; none past the reach of the snap, where the lines fade out.
 fn snapped(camera: &Camera, size: DVec2, grid: &Grid, p: DVec3, px: DVec2) -> Option<f64> {
@@ -164,6 +192,7 @@ fn snapped(camera: &Camera, size: DVec2, grid: &Grid, p: DVec3, px: DVec2) -> Op
 mod tests {
     use super::*;
     use crate::camera::Projection;
+    use skraft_model::LengthUnit;
 
     const METRIC: Grid = Grid { frame: DAffine3::IDENTITY, ladder: Ladder::Metric };
 
@@ -220,5 +249,35 @@ mod tests {
         }
         // Between 1" and 1': the foot.
         assert!((Ladder::Imperial.at_least(3.0 * INCH) - 12.0 * INCH).abs() < 1e-9);
+    }
+
+    #[test]
+    fn a_step_is_labelled_in_the_document_units() {
+        let mm = Units::default();
+        assert_eq!(label(0.1, &mm), skraft_i18n::number("0.1 mm"));
+        assert_eq!(label(10.0, &Units { length: LengthUnit::Centimeter, ..mm }), "1 cm");
+        let inch = Units { length: LengthUnit::Inch, ..mm };
+        let foot = Units { length: LengthUnit::Foot, ..mm };
+        for units in [inch, foot] {
+            assert_eq!(label(INCH / 16.0, &units), "1/16\"");
+            assert_eq!(label(INCH, &units), "1\"");
+            assert_eq!(label(120.0 * INCH, &units), "10'");
+        }
+    }
+
+    #[test]
+    fn the_step_shown_is_the_one_snapped_to_under_the_cursor() {
+        let size = DVec2::new(1600.0, 900.0);
+        let c = camera(DVec3::new(-1000.0, 0.0, 300.0), DVec3::new(0.0, 0.0, 0.0));
+        let grid = METRIC;
+        // Nearer the eye, at the bottom of the view, finer than at its middle.
+        let middle = step(&c, size, &grid, None).unwrap();
+        let near = step(&c, size, &grid, Some(DVec2::new(800.0, 880.0))).unwrap();
+        assert!(near < middle, "{near} {middle}");
+        let p = c.ray(DVec2::new(800.0, 880.0), size).hit_plane(DVec3::ZERO, DVec3::Z).unwrap();
+        let n = node(&c, size, &grid, p, DVec2::new(800.0, 880.0)).unwrap();
+        assert!((n.x / near - (n.x / near).round()).abs() < 1e-9);
+        // The cursor above the horizon: the middle's.
+        assert_eq!(step(&c, size, &grid, Some(DVec2::new(800.0, 5.0))), Some(middle));
     }
 }
