@@ -7,6 +7,29 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/changelog` in Claude Code, from
 `scripts/changelog.sh`); the release workflow publishes it as the GitHub Release's text.
 
+## [0.0.20] - 2026-12-22
+
+### Added
+- **Grid**: with the grid shown, a point placed over nothing snaps to its nearest crossing (« On grid »), and the grid's step under the pointer shows at the bottom right of the view.
+- **Tangent edges**: the edges between a round and the faces it joins are softened, so that they no longer read as sharp edges. The document's setting (**Preferences** › **Model**) draws them visible, softened or hidden.
+- Drawings: tangent edges are drawn thin and grey, with the same setting for each view in its entity info.
+- Drawings: a new view style, **Visible edges**, leaves out the hidden edges; the style « Lines » is now named **Visible and hidden edges**.
+- Navigator: while a row is dragged, the list scrolls near its top and bottom, and a folded row unfolds when the pointer pauses on it.
+- **Support Skraft**: a button in the title bar opens the ways to support Skraft's development with a donation.
+- The start page shows Skraft's latest news, read at most once a day; **Show the news**, in the preferences, turns it off.
+
+### Changed
+- The grid fades out towards its edges and gets finer gradually as you zoom in, instead of jumping from one step to the next; in inches and feet, its steps are fractions of an inch, then feet.
+- **Panel**: a panel that the part or another panel leaves too little room for its thickness is refused, its dot red with the reason, instead of running into them.
+- The tool options bar is more compact; in a narrow window, the options that do not fit go into a « » » menu.
+- The bubble that a typed value will go to is framed before you start typing.
+- Drawings: a PDF's lines have the same greys as on screen.
+- A drawing with a view in **Visible edges** does not open in older test versions; older files still open.
+
+### Fixed
+- **Panel**: a panel no longer sticks out of the part past a small chamfer, nor overlaps another panel behind a tight round, nor, outward, runs into a wall facing it.
+- Drawings: a view's outline is no longer cut to half its width at the edge of its frame, on screen and in PDFs.
+
 ## [0.0.19] - 2026-12-21
 
 ### Added
