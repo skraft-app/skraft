@@ -36,7 +36,7 @@ pub use engine::PanelSource;
 pub use mesh::Edge;
 pub use named::{PANEL_LEVEL, PANEL_SOURCE, PANEL_ZONE, PanelMade, PanelTask, source_tags};
 pub use source::SourceError;
-pub use trims::{Trims, Yield};
+pub use trims::{Side, Trims, Yield};
 
 /// The joint along an edge between two panels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -56,6 +56,9 @@ pub enum Joint {
 pub struct PanelMesh {
     pub points: Vec<DVec3>,
     pub faces: Vec<Vec<usize>>,
+    /// Each face's holes, turning clockwise about its outward normal: left out of its panel, they
+    /// tell what a pocket or a boss is joined to. Empty: no face has any.
+    pub holes: Vec<Vec<Vec<usize>>>,
     /// Which faces are facets of a curved face (empty: none).
     pub facets: Vec<bool>,
     /// The circles of the planar faces' circular edges (docs/decisions/0079-paneling-exact-curved-edges.md).

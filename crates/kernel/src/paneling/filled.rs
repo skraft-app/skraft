@@ -1,4 +1,4 @@
-//! A source without its openings: what its panels are kept within
+//! A source without its openings: what its panels are kept within, or out of
 //! (docs/tools/paneling.md#beyond-its-neighbours). A panel leaves its face's holes out (its outer loop
 //! only): cut by the source as it is, it would get them back.
 
@@ -46,27 +46,39 @@ fn extent(r: &Record, l: &Loop) -> f64 {
 }
 
 /// The lump of `r` that record face `face` bounds, the holes of its planar faces filled: the
-/// faces joined to it otherwise than by such a hole. None when they are not one shell's.
+/// faces met from it by their outer loops, what stands in their holes left out. A pocket's face,
+/// or a boss's, is met from the hole it stands in: that hole kept, the face it is of and on.
+/// None when they are not one shell's.
 pub(super) fn filled(r: &Record, face: usize) -> Option<Solid> {
+    lump(r, face, true)
+}
+
+/// The lump of `r` that record face `face` bounds, `fill` the holes of its planar faces or not.
+pub(super) fn lump(r: &Record, face: usize, fill: bool) -> Option<Solid> {
     let used: &Vec<OrientedFace> = r.shells.iter().find_map(|s| match s {
         Shell::Faces { faces, .. } if faces.iter().any(|f| f.face as usize == face) => Some(faces),
         _ => None,
     })?;
-    // Each planar face's outer loop; none for another face, whose loops all bound it.
+    // Each planar face's outer loop, to fill its others; none for a face whose loops all bound it.
     let outer: Vec<Option<usize>> = r
         .faces
         .iter()
         .map(|f| {
-            let flat = f.nurbs.is_none() && is_planar(&f.surface);
+            let flat = fill && f.nurbs.is_none() && is_planar(&f.surface);
             flat.then(|| (0..f.loops.len()).max_by(|&a, &b| extent(r, &f.loops[a]).total_cmp(&extent(r, &f.loops[b])))).flatten()
         })
         .collect();
     let bounds = |f: usize, l: usize| outer[f].is_none_or(|o| o == l);
-    let mut along: Vec<Vec<usize>> = vec![Vec::new(); r.edges.len()];
+    // The faces along each edge: by any of their loops, by one that bounds them.
+    let mut around: Vec<Vec<usize>> = vec![Vec::new(); r.edges.len()];
+    let mut along = around.clone();
     for (f, face) in r.faces.iter().enumerate() {
-        for (_, l) in face.loops.iter().enumerate().filter(|(l, _)| bounds(f, *l)) {
-            for e in edges_of(l) {
-                along[e].push(f);
+        for (l, loop_) in face.loops.iter().enumerate() {
+            for e in edges_of(loop_) {
+                around[e].push(f);
+                if bounds(f, l) {
+                    along[e].push(f);
+                }
             }
         }
     }
@@ -76,7 +88,7 @@ pub(super) fn filled(r: &Record, face: usize) -> Option<Solid> {
     while let Some(f) = queue.pop() {
         for (_, l) in r.faces[f].loops.iter().enumerate().filter(|(l, _)| bounds(f, *l)) {
             for e in edges_of(l) {
-                for &g in &along[e] {
+                for &g in &around[e] {
                     if !std::mem::replace(&mut kept[g], true) {
                         queue.push(g);
                     }
@@ -84,8 +96,8 @@ pub(super) fn filled(r: &Record, face: usize) -> Option<Solid> {
             }
         }
     }
-    // A hole whose walls lead round to a face kept (out through a curved side) is no opening
-    // of its own: kept, its walls are.
+    // A hole is kept with its walls: the one `face` is met through, or one leading round to a
+    // face kept (out through a curved side).
     let mut out = Record {
         version: r.version,
         tolerance: r.tolerance,

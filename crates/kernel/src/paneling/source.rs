@@ -32,13 +32,30 @@ fn straight(c: &Curve) -> bool {
     }
 }
 
+/// Of a face's `rings`, each run as stored, the outer one and its holes, turned about its outward
+/// normal: the outer runs counter-clockwise about the natural normal, the holes clockwise — the
+/// largest positive one along any normal the loops agree on. Used reversed by its shell
+/// (`forward` false), its outward normal is against the natural one.
+fn outer_and_holes(points: &[DVec3], mut rings: Vec<Vec<usize>>, forward: bool) -> Option<(Vec<usize>, Vec<Vec<usize>>)> {
+    let normals: Vec<DVec3> = rings.iter().map(|ring| loop_normal(points, ring)).collect();
+    let natural: DVec3 = normals.iter().sum();
+    let outer =
+        (0..rings.len()).filter(|&i| normals[i].dot(natural) > 0.0).max_by(|&a, &b| normals[a].length().total_cmp(&normals[b].length()))?;
+    if !forward {
+        rings.iter_mut().for_each(|ring| ring.reverse());
+    }
+    let outer = rings.remove(outer);
+    Some((outer, rings))
+}
+
 impl PanelMesh {
     /// The mesh of `r`'s faces, and the record face of each: every face planar, every edge
-    /// straight; a face's holes left out (its outer loop only). The points are the record's
+    /// straight; a face's loop its outer one, its holes apart. The points are the record's
     /// vertices, by their index.
     pub fn from_record(r: &Record) -> Result<(PanelMesh, Vec<u32>), SourceError> {
         let points: Vec<DVec3> = r.vertices.iter().map(|v| DVec3::from_array(v.point)).collect();
         let mut faces = Vec::new();
+        let mut holes = Vec::new();
         let mut records = Vec::new();
         for shell in &r.shells {
             let Shell::Faces { faces: used, .. } = shell else { continue };
@@ -66,28 +83,16 @@ impl PanelMesh {
                         rings.push(ring);
                     }
                 }
-                // The outer loop runs counter-clockwise about the natural normal, the holes
-                // clockwise: the largest positive one along any normal the loops agree on.
-                let natural = rings.iter().map(|ring| loop_normal(&points, ring)).fold(DVec3::ZERO, |a, n| a + n);
-                let Some(mut outer) = rings
-                    .into_iter()
-                    .filter(|ring| loop_normal(&points, ring).dot(natural) > 0.0)
-                    .max_by(|a, b| loop_normal(&points, a).length().total_cmp(&loop_normal(&points, b).length()))
-                else {
-                    continue;
-                };
-                // Used reversed by its shell, its outward normal is against the natural one.
-                if !of.forward {
-                    outer.reverse();
-                }
+                let Some((outer, inner)) = outer_and_holes(&points, rings, of.forward) else { continue };
                 faces.push(outer);
+                holes.push(inner);
                 records.push(of.face);
             }
         }
         if faces.is_empty() {
             return Err(SourceError::Empty);
         }
-        Ok((PanelMesh { points, faces, ..Default::default() }, records))
+        Ok((PanelMesh { points, faces, holes, ..Default::default() }, records))
     }
 }
 
@@ -199,6 +204,7 @@ impl PanelMesh {
             }
         }
         let mut faces: Vec<Vec<usize>> = Vec::new();
+        let mut holes: Vec<Vec<Vec<usize>>> = Vec::new();
         let mut facets: Vec<bool> = Vec::new();
         let mut records: Vec<u32> = Vec::new();
         // The chords of circular edges, as the loops run them (split below with their edges),
@@ -264,18 +270,9 @@ impl PanelMesh {
                             rings.push(ring);
                         }
                     }
-                    let natural = rings.iter().map(|ring| loop_normal(&welder.points, ring)).fold(DVec3::ZERO, |a, n| a + n);
-                    let Some(mut outer) = rings
-                        .into_iter()
-                        .filter(|ring| loop_normal(&welder.points, ring).dot(natural) > 0.0)
-                        .max_by(|a, b| loop_normal(&welder.points, a).length().total_cmp(&loop_normal(&welder.points, b).length()))
-                    else {
-                        continue;
-                    };
-                    if !of.forward {
-                        outer.reverse();
-                    }
+                    let Some((outer, inner)) = outer_and_holes(&welder.points, rings, of.forward) else { continue };
                     faces.push(outer);
+                    holes.push(inner);
                     facets.push(false);
                     records.push(of.face);
                 } else {
@@ -306,6 +303,7 @@ impl PanelMesh {
                             facet_cylinders.insert(faces.len(), c);
                         }
                         faces.push(ring);
+                        holes.push(Vec::new());
                         facets.push(true);
                         records.push(of.face);
                     }
@@ -318,27 +316,26 @@ impl PanelMesh {
         // Conforming: each edge split where another point lies on it.
         let sorted = Sorted::new(welder.points);
         let mut split_chords = Vec::new();
-        let faces = faces
-            .into_iter()
-            .map(|ring| {
-                let n = ring.len();
-                let mut split = Vec::with_capacity(n);
-                for i in 0..n {
-                    let (a, b) = (ring[i], ring[(i + 1) % n]);
-                    let inner = sorted.on_segment(a, b);
-                    if let Some(&circle) = chords.get(&super::mesh::edge_key(a, b))
-                        && !inner.is_empty()
-                    {
-                        let chain: Vec<usize> = std::iter::once(a).chain(inner.iter().copied()).chain(std::iter::once(b)).collect();
-                        split_chords.extend(chain.windows(2).map(|w| (super::mesh::edge_key(w[0], w[1]), circle)));
-                    }
-                    split.push(a);
-                    split.extend(inner);
+        let mut split_ring = |ring: Vec<usize>| {
+            let n = ring.len();
+            let mut split = Vec::with_capacity(n);
+            for i in 0..n {
+                let (a, b) = (ring[i], ring[(i + 1) % n]);
+                let inner = sorted.on_segment(a, b);
+                if let Some(&circle) = chords.get(&super::mesh::edge_key(a, b))
+                    && !inner.is_empty()
+                {
+                    let chain: Vec<usize> = std::iter::once(a).chain(inner.iter().copied()).chain(std::iter::once(b)).collect();
+                    split_chords.extend(chain.windows(2).map(|w| (super::mesh::edge_key(w[0], w[1]), circle)));
                 }
-                split
-            })
-            .collect();
+                split.push(a);
+                split.extend(inner);
+            }
+            split
+        };
+        let faces = faces.into_iter().map(&mut split_ring).collect();
+        let holes = holes.into_iter().map(|h| h.into_iter().map(&mut split_ring).collect()).collect();
         chords.extend(split_chords);
-        Ok((PanelMesh { points: sorted.points, faces, facets, circles, chords, cylinders, facet_cylinders }, records))
+        Ok((PanelMesh { points: sorted.points, faces, holes, facets, circles, chords, cylinders, facet_cylinders }, records))
     }
 }

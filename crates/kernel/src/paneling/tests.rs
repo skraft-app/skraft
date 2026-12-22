@@ -1515,3 +1515,107 @@ fn a_panel_kept_within_a_bored_part_is_not_bored() {
         close(filled.volume().unwrap(), whole.volume().unwrap(), "the part filled");
     }
 }
+
+/// A block 200 × 200 × 100, a pocket 100 × 100 × 60 deep in its top (`pocket`), else a boss as
+/// large, 60 high, on it — round when `round`.
+#[cfg(feature = "engine")]
+fn stepped(pocket: bool, round: bool) -> crate::Solid {
+    let block = crate::Solid::new_box(DVec3::ZERO, DVec3::new(200.0, 200.0, 100.0)).unwrap();
+    let (z, height, op) = if pocket { (40.0, 61.0, crate::BooleanOp::Difference) } else { (100.0, 60.0, crate::BooleanOp::Union) };
+    let tool = if round {
+        crate::Solid::new_cylinder(DVec3::new(100.0, 100.0, z), 50.0, height).unwrap()
+    } else {
+        crate::Solid::new_box(DVec3::new(50.0, 50.0, z), DVec3::new(100.0, 100.0, height)).unwrap()
+    };
+    block.boolean(&tool, op).unwrap()
+}
+
+/// The panel of `source`'s planar face through `at`, alone, `thickness` signed: its solid in the
+/// source's space.
+#[cfg(feature = "engine")]
+fn lined_at(source: &crate::Solid, at: DVec3, normal: DVec3, thickness: f64) -> crate::Result<crate::Solid> {
+    use crate::names::InputNames;
+    let names = InputNames::Recipe(None);
+    let tags = source_tags(source.record(), &names);
+    let (mesh, records) = source.panel_mesh().expect("a source");
+    let f = (0..mesh.faces.len())
+        .find(|&f| {
+            let n = super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize();
+            !mesh.is_facet(f) && n.distance(normal) < 1e-6 && (at - mesh.points[mesh.faces[f][0]]).dot(n).abs() < 1e-6
+        })
+        .expect("a face there");
+    let key = tags[records[f] as usize][0].clone();
+    let task = PanelTask {
+        faces: vec![key.clone()],
+        thickness,
+        joint: Joint::Flat,
+        joints: Vec::new(),
+        key,
+        candidates: Vec::new(),
+        mirrored: false,
+    };
+    let (solid, _, made) = source.panel_named(&names, &task)?;
+    solid.transformed(&made.frame)
+}
+
+/// A pocket's floor and a boss's top are lined inward as any face: joined to the part by a hole
+/// of its face only, they are still its material's.
+#[cfg(feature = "engine")]
+#[test]
+fn a_pocket_s_floor_and_a_boss_s_top_are_lined() {
+    let floor = lined_at(&stepped(true, false), DVec3::new(100.0, 100.0, 40.0), DVec3::Z, -18.0).unwrap();
+    close(floor.volume().unwrap(), 100.0 * 100.0 * 18.0, "the floor");
+    // Thicker than the boss is high: on into the block it stands on.
+    let top = lined_at(&stepped(false, false), DVec3::new(100.0, 100.0, 160.0), DVec3::Z, -80.0).unwrap();
+    close(top.volume().unwrap(), 100.0 * 100.0 * 80.0, "the boss's top");
+    // Round, their walls curved.
+    let floor = lined_at(&stepped(true, true), DVec3::new(100.0, 100.0, 40.0), DVec3::Z, -18.0).unwrap();
+    close(floor.volume().unwrap(), PI * 50.0 * 50.0 * 18.0, "the round floor");
+}
+
+/// Outward, a panel stops at the source across from it: a groove 30 wide and 50 deep, its other
+/// side `other` high, the first 100.
+#[cfg(feature = "engine")]
+fn grooved(other: f64, wall: f64) -> crate::Solid {
+    let end = 80.0 + wall;
+    profiled(&[[0., 0.], [end, 0.], [end, other], [80., other], [80., 50.], [50., 50.], [50., 100.], [0., 100.]].map(|p| (p, 0.)))
+}
+
+#[cfg(feature = "engine")]
+#[test]
+fn a_panel_outward_stays_out_of_the_source() {
+    let side = |source: &crate::Solid, thickness: f64| lined_at(source, DVec3::new(50.0, 75.0, 50.0), DVec3::X, thickness);
+    // Thicker than the groove, whose other side is as high: no room; past a thin wall neither, the
+    // piece beyond it no part of the panel.
+    assert!(matches!(side(&grooved(100.0, 50.0), 40.0), Err(crate::Error::ThinPanel)));
+    assert!(matches!(side(&grooved(100.0, 5.0), 40.0), Err(crate::Error::ThinPanel)));
+    // The other side lower: notched over it, all of its thickness above.
+    let source = grooved(70.0, 50.0);
+    let made = side(&source, 40.0).unwrap();
+    close(made.volume().unwrap(), (40.0 * 50.0 - 10.0 * 20.0) * 100.0, "notched");
+    assert!(shared(&made, &source) < 1e-6, "in the source");
+    // As thick as the groove: it fits.
+    close(side(&grooved(100.0, 50.0), 30.0).unwrap().volume().unwrap(), 30.0 * 50.0 * 100.0, "filling it");
+}
+
+/// Inward too, what a panel leaves past a gap of the part is no part of it.
+#[cfg(feature = "engine")]
+#[test]
+fn a_panel_inward_leaves_nothing_past_a_groove() {
+    let made = lined_at(&grooved(100.0, 10.0), DVec3::new(90.0, 20.0, 50.0), DVec3::X, -60.0).unwrap();
+    // Under the groove whole, 10 thick beside it; the first side's 20 past it left out.
+    close(made.volume().unwrap(), (60.0 * 50.0 + 10.0 * 50.0 + 20.0 * 50.0) * 100.0, "the panel");
+}
+
+/// Outward, the holes of the face lined stay ignored, a boss on it as a pocket in it; a pocket's
+/// floor is lined within its walls.
+#[cfg(feature = "engine")]
+#[test]
+fn outward_panels_of_pockets_and_bosses() {
+    for pocket in [true, false] {
+        let top = lined_at(&stepped(pocket, false), DVec3::new(10.0, 10.0, 100.0), DVec3::Z, 18.0).unwrap();
+        close(top.volume().unwrap(), 200.0 * 200.0 * 18.0, "the top");
+    }
+    let floor = lined_at(&stepped(true, false), DVec3::new(100.0, 100.0, 40.0), DVec3::Z, 18.0).unwrap();
+    close(floor.volume().unwrap(), 100.0 * 100.0 * 18.0, "the floor");
+}

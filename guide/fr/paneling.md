@@ -119,13 +119,14 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
   qu'une pastille est rouge, la validation est refusée : « Un panneau ne peut pas être calculé :
   changer l'épaisseur, l'ordre des faces ou les joints ».
 - Un panneau ne sort pas de la pièce : si un chanfrein plus petit que l'épaisseur le laisserait
-  dépasser, il est coupé au ras de la face suivante (direction « Intérieure »).
+  dépasser, il est coupé au ras de la face suivante (direction « Intérieure »). Vers
+  l'extérieur, il n'y entre pas : en face d'une paroi trop proche, il est entaillé.
 - Deux panneaux sans arête commune ne se chevauchent pas, par exemple derrière un arrondi plus
   serré que l'épaisseur. En « Joint plat », le premier pris passe et le suivant bute contre lui ;
   en « Coupe d'onglet », les deux sont coupés à mi-chemin et peuvent rester une même pièce.
 - « Ce panneau serait plus mince que l'épaisseur demandée : la pièce ou un autre panneau ne lui
   laisse pas la place » : sur une pastille rouge, deux panneaux de 18 dans une pièce large de 30,
-  par exemple. Réduire l'épaisseur ou laisser l'une des faces.
+  ou un panneau de 40 dans une rainure de 30, par exemple. Réduire l'épaisseur ou laisser l'une des faces.
 - Une pastille rouge dès l'arrivée sur la pièce, avant tout calcul : survolée, elle dit « Cette
   face ne peut pas être panneautée : la pièce ne la distingue pas d'une autre face ». Cela
   arrive à une face coupée en deux, par une rainure par exemple : ses deux morceaux restent la
