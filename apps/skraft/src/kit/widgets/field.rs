@@ -167,7 +167,12 @@ fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Fi
                 egui::Layout::top_down(egui::Align::Min),
                 at.shrink2(egui::vec2(0.0, LINES_PAD)),
             ),
-            _ => (egui::TextEdit::singleline(text), egui::Layout::left_to_right(egui::Align::Center), at),
+            // Raised to the frame's middle, as a button's label.
+            _ => (
+                egui::TextEdit::singleline(text),
+                egui::Layout::left_to_right(egui::Align::Center),
+                at.translate(egui::vec2(0.0, -super::button::TEXT_RISE)),
+            ),
         };
         let mut field = field.id(field_id).frame(egui::Frame::NONE).desired_width(at.width()).min_size(at.size()).align(f.align);
         if let Some(hint) = f.hint {
@@ -431,6 +436,62 @@ mod clear_tests {
         click(&ctx, field, "20");
         let steps = click(&ctx, cross, "20");
         assert_eq!(steps.last().unwrap(), &(None, String::new(), true), "{steps:?}");
+    }
+
+    #[test]
+    fn its_cross_is_as_far_from_the_text_as_from_the_edge() {
+        handles::set_enabled(true);
+        let ctx = egui::Context::default();
+        frame(&ctx, vec![], "20");
+        frame(&ctx, vec![], "20");
+        let cross = handles::find("option:t:clear").expect("the cross drawn").rect;
+        let field = handles::find("option:t").expect("the field").rect;
+        let text = ctx.read_response(egui::Id::unique("t").with("field")).expect("the text").rect;
+        assert_eq!(cross.left() - text.right(), field.right() - cross.right());
+    }
+
+    /// The outline goes over the add-on's box, at rest, hovered and focused.
+    #[test]
+    fn its_outline_is_over_its_add_on() {
+        let ctx = egui::Context::default();
+        let id = egui::Id::unique("a");
+        let mut widths = Vec::new();
+        let mut run = |events: Vec<egui::Event>| {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(400.0, 100.0))),
+                events,
+                ..Default::default()
+            };
+            let mut field = egui::Rect::NOTHING;
+            let mut out = ctx.run_ui(input, |ui| {
+                let f = Field { addon: Some(("X", egui::Color32::RED)), ..Field::number(120.0, "0") };
+                field = ui.scope(|ui| framed_field(ui, id, "20", "20", f)).response.rect;
+            });
+            out.textures_delta.clear();
+            let rects: Vec<_> = out
+                .shapes
+                .iter()
+                .filter_map(|s| match &s.shape {
+                    egui::Shape::Rect(r) => Some(r),
+                    _ => None,
+                })
+                .collect();
+            let side = crate::kit::widgets::OPTION_HEIGHT;
+            let addon = rects.iter().position(|r| r.rect.size() == egui::Vec2::splat(side)).expect("the add-on's box");
+            let outline = rects.iter().position(|r| r.stroke.width > 0.0 && r.rect.width() == 120.0).expect("the outline");
+            assert!(outline > addon, "the outline under the add-on");
+            widths.push(rects[outline].stroke);
+            field.center()
+        };
+        run(vec![]);
+        let at = run(vec![]);
+        run(vec![egui::Event::PointerMoved(at)]);
+        run(vec![]);
+        ctx.memory_mut(|m| m.request_focus(id.with("field")));
+        run(vec![]);
+        // The three states were seen: at rest, hovered, focused.
+        assert_ne!(widths[1], widths[3]);
+        assert_eq!(widths[4].width, 2.0);
     }
 
     #[test]

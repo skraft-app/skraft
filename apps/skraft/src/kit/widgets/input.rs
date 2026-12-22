@@ -5,7 +5,7 @@
 //! [`live_field`](super::live_field), a [`size_list`](super::size_list)'s rows and a
 //! [`std_attributes`](super::std_attributes)' values are drawn in it.
 
-use super::button::{OPTION_HEIGHT, faded};
+use super::button::{OPTION_HEIGHT, TEXT_RISE, faded};
 use super::field::field_stroke;
 use crate::kit::handles;
 
@@ -13,7 +13,8 @@ use crate::kit::handles;
 /// square tool (points).
 pub(super) const TOOL_MARGIN: f32 = 4.0;
 pub(super) const TOOL_SIDE: f32 = OPTION_HEIGHT - 2.0 * TOOL_MARGIN;
-/// The room between the text and the frame, or a tool (points).
+/// The room between the text and the frame, or a tool on its left (points); a tool on its right
+/// has its own [`TOOL_MARGIN`] there, as on its other sides.
 pub(super) const TEXT_PAD: f32 = 6.0;
 /// A grip's width (points).
 const GRIP_WIDTH: f32 = 12.0;
@@ -174,7 +175,7 @@ impl<'a> TextInput<'a> {
         }
         let stroke = faded(stroke, alpha);
         let radius = v.widgets.inactive.corner_radius;
-        ui.painter().rect(rect, radius, v.extreme_bg_color.gamma_multiply(alpha), stroke, egui::StrokeKind::Inside);
+        ui.painter().rect_filled(rect, radius, v.extreme_bg_color.gamma_multiply(alpha));
 
         // The tools' places, from the edges inwards.
         let font = egui::TextStyle::Body.resolve(ui.style());
@@ -214,7 +215,19 @@ impl<'a> TextInput<'a> {
             right -= TOOL_MARGIN + TOOL_SIDE;
             places.push((*tool, at));
         }
-        let text = egui::Rect::from_x_y_ranges((left + TEXT_PAD)..=(right - TEXT_PAD).max(left + TEXT_PAD), rect.y_range());
+        // The add-ons' boxes, then the outline over them, whole whatever its state.
+        for (tool, at) in &places {
+            if let Tool::Addon(..) = tool {
+                let corners = egui::CornerRadius { nw: radius.nw, sw: radius.sw, ne: 0, se: 0 };
+                let ground = v.widgets.inactive.bg_fill.lerp_to_gamma(v.text_color(), 0.04).gamma_multiply(alpha);
+                ui.painter().rect_filled(*at, corners, ground);
+                ui.painter().vline(at.right(), at.y_range(), faded(v.widgets.noninteractive.bg_stroke, alpha));
+            }
+        }
+        ui.painter().rect_stroke(rect, radius, stroke, egui::StrokeKind::Inside);
+        // A tool as far from the text as from the frame's edge.
+        let right_pad = if self.right.is_empty() { TEXT_PAD } else { TOOL_MARGIN };
+        let text = egui::Rect::from_x_y_ranges((left + TEXT_PAD)..=(right - right_pad).max(left + TEXT_PAD), rect.y_range());
         let inner = content(ui, text);
 
         // The tools over what is typed: theirs the pointer where they are.
@@ -223,12 +236,8 @@ impl<'a> TextInput<'a> {
             let key = self.id.with(("text_input_tool", tool.kind() as u8));
             match tool {
                 Tool::Addon(letter, color) => {
-                    let corners = egui::CornerRadius { nw: radius.nw, sw: radius.sw, ne: 0, se: 0 };
-                    let ground = v.widgets.inactive.bg_fill.lerp_to_gamma(v.text_color(), 0.04).gamma_multiply(alpha);
-                    ui.painter().rect_filled(at.shrink(stroke.width / 2.0), corners, ground);
-                    ui.painter().vline(at.right(), at.y_range(), faded(v.widgets.noninteractive.bg_stroke, alpha));
                     let font = egui::TextStyle::Button.resolve(ui.style());
-                    ui.painter().text(at.center(), egui::Align2::CENTER_CENTER, letter, font, color);
+                    ui.painter().text(at.center() - egui::vec2(0.0, TEXT_RISE), egui::Align2::CENTER_CENTER, letter, font, color);
                 }
                 Tool::Grip => {
                     let r = ui.interact(at, key, egui::Sense::DRAG).on_hover_cursor(egui::CursorIcon::Grab);
@@ -240,7 +249,7 @@ impl<'a> TextInput<'a> {
                     let fill = if r.hovered() { v.widgets.hovered.weak_bg_fill } else { v.widgets.inactive.weak_bg_fill };
                     ui.painter().rect_filled(at, radius, fill);
                     let galley = ui.painter().layout_no_wrap(label.to_owned(), font.clone(), v.text_color());
-                    let text_at = egui::pos2(at.left() + PILL_PAD, at.center().y - galley.size().y / 2.0);
+                    let text_at = egui::pos2(at.left() + PILL_PAD, at.center().y - galley.size().y / 2.0 - TEXT_RISE);
                     ui.painter().galley(text_at, galley, v.text_color());
                     let tip = egui::pos2(at.right() - PILL_PAD - TRIANGLE / 2.0 + 2.0, at.center().y);
                     triangle(ui, tip, v.text_color());
