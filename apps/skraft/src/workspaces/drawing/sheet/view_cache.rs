@@ -27,8 +27,10 @@ pub(super) struct ViewData {
     pub(super) images: Arc<[String]>,
     /// Its vertices and edges on the sheet, made when a dimension's tool asks.
     pub(super) snaps: std::sync::OnceLock<Snaps>,
-    /// What its visible lines show a dimension's tool, made once for the lines they are.
-    pub(super) visible: std::sync::Mutex<Option<(Arc<skraft_tools::hidden_lines::ViewLines>, Arc<Visible>)>>,
+    /// What its visible lines show a dimension's tool, made once for the lines they are and how
+    /// its tangent joins are drawn.
+    #[allow(clippy::type_complexity)]
+    pub(super) visible: std::sync::Mutex<Option<(Arc<skraft_tools::hidden_lines::ViewLines>, skraft_model::TangentEdges, Arc<Visible>)>>,
 }
 
 /// An edge a dimension's tool may pick: its placed part, its index, its shape in the part's
@@ -64,15 +66,21 @@ impl ViewData {
         self.bx3.map(|(lo, hi)| ((lo + hi) / 2.0).truncate())
     }
 
-    /// What its lines `lines` show a dimension's tool: their visible ones on the sheet.
-    pub(super) fn visible(&self, r: &Resolved<'_>, lines: &Arc<skraft_tools::hidden_lines::ViewLines>) -> Option<Arc<Visible>> {
+    /// What its lines `lines` show a dimension's tool: their visible ones on the sheet, its
+    /// tangent joins as `tangent` draws them.
+    pub(super) fn visible(
+        &self,
+        r: &Resolved<'_>,
+        lines: &Arc<skraft_tools::hidden_lines::ViewLines>,
+        tangent: skraft_model::TangentEdges,
+    ) -> Option<Arc<Visible>> {
         let centre = self.centre()?;
         let mut kept = self.visible.lock().unwrap_or_else(|p| p.into_inner());
-        if let Some((_, v)) = kept.as_ref().filter(|(l, _)| Arc::ptr_eq(l, lines)) {
+        if let Some((_, _, v)) = kept.as_ref().filter(|(l, t, _)| Arc::ptr_eq(l, lines) && *t == tangent) {
             return Some(v.clone());
         }
-        let v = Arc::new(Visible::of(lines, &skraft_model::drawing::dims::Sight::of(r, centre)));
-        *kept = Some((lines.clone(), v.clone()));
+        let v = Arc::new(Visible::of(lines, &skraft_model::drawing::dims::Sight::of(r, centre), tangent));
+        *kept = Some((lines.clone(), tangent, v.clone()));
         Some(v)
     }
 

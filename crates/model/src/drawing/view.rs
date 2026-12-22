@@ -5,7 +5,7 @@ use glam::{DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 
 use super::is_default;
-use crate::{EntityPath, Id};
+use crate::{EntityPath, Id, TangentEdges};
 
 /// A view of the model on a sheet.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -21,6 +21,10 @@ pub struct View {
     /// white, hiding it (docs/ui/drawing.md#rendered-views).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub transparent: bool,
+    /// How its tangent joins are drawn: as the other edges, thin, or not at all; hidden ones
+    /// only as the other edges (docs/ui/drawing.md#tangent-edges).
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub tangent_edges: TangentEdges,
 }
 
 /// A view's frame on the paper, in millimetres from the point of the sheet its subject hangs on

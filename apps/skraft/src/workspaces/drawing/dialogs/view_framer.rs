@@ -683,6 +683,7 @@ pub fn ui(
         images: f.images.clone(),
         clear: false,
         edges: true,
+        tangent_edges: skraft_model::TangentEdges::default(),
         stamp,
     }];
     if f.stamp != Some(stamp) || !ready.contains_key(&SLOT) {

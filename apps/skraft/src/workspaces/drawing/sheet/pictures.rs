@@ -47,6 +47,8 @@ pub struct Wanted {
     pub clear: bool,
     /// Its parts' edges drawn: not when its lines are drawn on screen instead.
     pub edges: bool,
+    /// How its lines and its parts' edges draw its tangent joins (docs/ui/drawing.md#tangent-edges).
+    pub tangent_edges: skraft_model::TangentEdges,
     pub stamp: u64,
 }
 
@@ -170,6 +172,7 @@ pub(super) fn wanted_picture(
     slot: ViewSlot,
     style: ViewStyle,
     clear: bool,
+    tangent_edges: skraft_model::TangentEdges,
     r: &Resolved<'_>,
     data: &ViewData,
     lines: Option<Arc<skraft_tools::hidden_lines::ViewLines>>,
@@ -215,7 +218,7 @@ pub(super) fn wanted_picture(
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (e_key(r), size, slot.0.0, style as u8, clear, lines.as_ref().map(|l| Arc::as_ptr(&l.lines) as usize)).hash(&mut h);
     lines.as_ref().map(|l| (l.width.to_bits(), l.hidden_width.to_bits())).hash(&mut h);
-    edges.hash(&mut h);
+    (edges, tangent_edges as u8).hash(&mut h);
     // Its box moves the camera; a picture of lines alone does not show the parts' look.
     (camera.0.to_cols_array().map(f64::to_bits), camera.1.to_cols_array().map(f32::to_bits)).hash(&mut h);
     if style.picture() {
@@ -229,7 +232,7 @@ pub(super) fn wanted_picture(
             m.hash(&mut h);
         }
     }
-    Some(Wanted { slot, size, camera, parts, lines, images, clear, edges, stamp: h.finish() })
+    Some(Wanted { slot, size, camera, parts, lines, images, clear, edges, tangent_edges, stamp: h.finish() })
 }
 
 /// What a view puts on paper (the PDF's, docs/ui/drawing.md#pdf): its frame (sheet
@@ -244,9 +247,18 @@ pub struct Printed {
     pub to_paper: f64,
 }
 
-/// What view `id` (`r`, drawn in `style`, on a clear ground if `clear`) puts on paper at `dpi`;
+/// What view `id` (`r`, drawn in `style`, on a clear ground if `clear`, its tangent joins as
+/// `tangent_edges` says) puts on paper at `dpi`;
 /// none while its box is not known.
-pub fn printed(e: &Editor, id: Id, style: ViewStyle, clear: bool, r: &Resolved<'_>, dpi: f64) -> Option<Printed> {
+pub fn printed(
+    e: &Editor,
+    id: Id,
+    style: ViewStyle,
+    clear: bool,
+    tangent_edges: skraft_model::TangentEdges,
+    r: &Resolved<'_>,
+    dpi: f64,
+) -> Option<Printed> {
     let placed = e.document().subject_parts(r.subject);
     let b = box_of(e, r, &placed)?;
     let frame = frame_of(r, Some((b.0.truncate(), b.1.truncate())));
@@ -268,6 +280,7 @@ pub fn printed(e: &Editor, id: Id, style: ViewStyle, clear: bool, r: &Resolved<'
             images: Arc::default(),
             clear,
             edges: true,
+            tangent_edges,
             stamp: 0,
         }
     });

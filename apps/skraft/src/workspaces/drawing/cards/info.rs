@@ -424,6 +424,16 @@ fn view_rows(
         actions.push(set(View { transparent: on, ..view.clone() }));
     }
     ui.end_row();
+    // Its tangent joins: as the other edges, thin, or left out.
+    field_label(ui, t!("panel.entity_info.view_tangent_edges"));
+    crate::kit::widgets::ChoiceList::new(("drawing_tangent_edges", id.0), view.tangent_edges.name()).width(field).show(ui, |list| {
+        for mode in skraft_model::TangentEdges::ALL {
+            if list.item(view.tangent_edges == mode, mode.name()) {
+                actions.push(set(View { tangent_edges: mode, ..view.clone() }));
+            }
+        }
+    });
+    ui.end_row();
 }
 
 /// What a view shows, changed in the dialog a new view is chosen in.

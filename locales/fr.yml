@@ -1384,6 +1384,7 @@ panel:
     arrows: "Flèches"
     dim_text: "Texte des cotes"
     view_transparent: "Fond transparent"
+    view_tangent_edges: "$t(prefs.model.tangent_edges)"
     value: "Valeur"
     type_text: "Texte"
     type_line: "Trait"

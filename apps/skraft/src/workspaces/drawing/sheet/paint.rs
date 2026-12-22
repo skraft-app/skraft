@@ -462,13 +462,13 @@ fn draw_view(
     let on_screen = stretched(frame, ppp);
     if seen
         && asked.insert(slot)
-        && let Some(w) = wanted_picture(slot, v.style, v.transparent, &r, &data, got.clone(), on_screen, frame, ppp)
+        && let Some(w) = wanted_picture(slot, v.style, v.transparent, v.tangent_edges, &r, &data, got.clone(), on_screen, frame, ppp)
     {
         wanted.push(w);
     }
     if let (true, Some(l), Some(centre)) = (on_screen && v.style.lines(), &got, data.centre()) {
         let sight = skraft_model::drawing::dims::Sight::of(&r, centre);
-        draw_lines(painter, pv, &sight, (lo, hi), l, v.style.hidden_lines());
+        draw_lines(painter, pv, &sight, (lo, hi), l, v.style.hidden_lines(), v.tangent_edges);
     }
     if !level.printed {
         let empty = data.bx3.is_none();
@@ -500,8 +500,9 @@ fn draw_view(
 
 /// A view's lines (`lines`, `sight` putting them on the sheet) drawn on screen over its picture,
 /// within its frame `lo`–`hi` (sheet millimetres) and the painter's clip: the visible ones nearly
-/// black, the hidden ones (`hidden`: *Lines*) grey and dashed, as its picture draws them, their
-/// widths capped on screen (`screen_widths`).
+/// black, its tangent joins as `tangent` says, the hidden ones (`hidden`: *Lines*) grey and
+/// dashed, as its picture draws them, their widths capped on screen (`screen_widths`).
+#[allow(clippy::too_many_arguments)]
 fn draw_lines(
     painter: &egui::Painter,
     pv: &Paperview,
@@ -509,7 +510,9 @@ fn draw_lines(
     (lo, hi): (DVec2, DVec2),
     lines: &skraft_tools::hidden_lines::ViewLines,
     hidden: bool,
+    tangent: skraft_model::TangentEdges,
 ) {
+    use skraft_tools::hidden_lines::Stroke;
     let (width, hidden_width) = screen_widths(pv.zoom);
     let [on, off] = hidden_dash(hidden_width as f64).map(|l| l as f32);
     let clip = painter.clip_rect().expand(2.0);
@@ -540,22 +543,22 @@ fn draw_lines(
             out.push(run);
         }
     };
-    let mut out = Vec::new();
-    if hidden {
-        let grey = egui::Color32::from_gray(skraft_theme::srgb_byte(0.25));
-        for line in &lines.hidden {
-            runs(line, &mut out);
-        }
-        for run in out.drain(..) {
-            overlay::dashed(painter, &run, egui::Stroke::new(hidden_width, grey), overlay::Dash { on, off });
-        }
-    }
+    let grey = egui::Color32::from_gray(skraft_theme::srgb_byte(0.25));
     let ink = egui::Color32::from_gray(skraft_theme::srgb_byte(0.01));
-    for line in &lines.visible {
+    let mut out = Vec::new();
+    for (stroke, line) in lines.strokes(tangent, hidden) {
         runs(line, &mut out);
-    }
-    for run in out {
-        painter.add(egui::Shape::line(run, egui::Stroke::new(width, ink)));
+        for run in out.drain(..) {
+            match stroke {
+                Stroke::Dashed => overlay::dashed(painter, &run, egui::Stroke::new(hidden_width, grey), overlay::Dash { on, off }),
+                Stroke::Thin => {
+                    painter.add(egui::Shape::line(run, egui::Stroke::new(hidden_width, grey)));
+                }
+                Stroke::Bold => {
+                    painter.add(egui::Shape::line(run, egui::Stroke::new(width, ink)));
+                }
+            }
+        }
     }
 }
 

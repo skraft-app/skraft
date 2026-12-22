@@ -194,18 +194,23 @@ fn draw_sheet_picture(
             Some(eye) => eye + (right * p.x + up * p.y + forward) * pl.depth,
             None => right * p.x + up * p.y + forward * pl.depth,
         };
-        if pl.hidden {
-            for poly in &pl.lines.hidden {
-                let phases = crate::workspaces::drawing::sheet::dash_phases(poly, pl.per_unit, pl.dash);
-                for (s, phase) in poly.windows(2).zip(phases) {
-                    let dash = Some(render::Dash { pattern: [pl.dash[0], pl.dash[1], 0.0, 0.0], lay: render::Lay::Screen(phase) });
-                    overlay.push(render::Line { a: at(s[0]), b: at(s[1]), color: [0.25, 0.25, 0.25, 1.0], dash, width: pl.hidden_width });
+        use skraft_tools::hidden_lines::Stroke;
+        let grey = [0.25, 0.25, 0.25, 1.0];
+        for (stroke, poly) in pl.lines.strokes(w.tangent_edges, pl.hidden) {
+            match stroke {
+                Stroke::Dashed => {
+                    let phases = crate::workspaces::drawing::sheet::dash_phases(poly, pl.per_unit, pl.dash);
+                    for (s, phase) in poly.windows(2).zip(phases) {
+                        let dash = Some(render::Dash { pattern: [pl.dash[0], pl.dash[1], 0.0, 0.0], lay: render::Lay::Screen(phase) });
+                        overlay.push(render::Line { a: at(s[0]), b: at(s[1]), color: grey, dash, width: pl.hidden_width });
+                    }
                 }
-            }
-        }
-        for poly in &pl.lines.visible {
-            for s in poly.windows(2) {
-                overlay.push(render::Line { a: at(s[0]), b: at(s[1]), color: [0.01, 0.01, 0.01, 1.0], dash: None, width: pl.width });
+                Stroke::Thin | Stroke::Bold => {
+                    let (color, width) = if stroke == Stroke::Thin { (grey, pl.hidden_width) } else { ([0.01, 0.01, 0.01, 1.0], pl.width) };
+                    for s in poly.windows(2) {
+                        overlay.push(render::Line { a: at(s[0]), b: at(s[1]), color, dash: None, width });
+                    }
+                }
             }
         }
     }
@@ -213,6 +218,7 @@ fn draw_sheet_picture(
     // The paper's ground; its lines over the picture.
     frame.background = [1.0, 1.0, 1.0];
     frame.style.edges = w.edges;
+    (frame.style.edge_soft, frame.style.hide_tangent) = super::tangent_ink(theme, w.tangent_edges);
     frame.overlay = &overlay;
     if w.clear {
         renderer.render_picture_clear(&state.device, &state.queue, &frame, picture);

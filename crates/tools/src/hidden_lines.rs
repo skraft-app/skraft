@@ -15,7 +15,7 @@ use std::sync::Arc;
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_kernel::Mesh;
 
-use skraft_model::FastMap;
+use skraft_model::{FastMap, TangentEdges};
 
 /// A view's lines in its frame (sheet x, y in model units; in perspective, the tangents of their
 /// angles off its axis, within its frame): polylines, visible and hidden.
@@ -32,7 +32,42 @@ pub struct ViewLines {
     pub hidden_tangent: Vec<bool>,
 }
 
+/// How a view draws one of its lines (docs/ui/drawing.md#tangent-edges).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stroke {
+    /// A visible edge or silhouette: bold, nearly black.
+    Bold,
+    /// A visible tangent join, softened: thin, grey, continuous.
+    Thin,
+    /// A hidden line: thin, grey, dashed.
+    Dashed,
+}
+
 impl ViewLines {
+    /// How a view drawing its tangent joins `mode` draws visible line `i`: bold, thin when a
+    /// softened tangent join, none when a tangent join left out.
+    pub fn visible_stroke(&self, i: usize, mode: TangentEdges) -> Option<Stroke> {
+        match (self.tangent.get(i).copied().unwrap_or(false), mode) {
+            (false, _) | (true, TangentEdges::Visible) => Some(Stroke::Bold),
+            (true, TangentEdges::Soft) => Some(Stroke::Thin),
+            (true, TangentEdges::Hidden) => None,
+        }
+    }
+
+    /// Whether a view drawing its tangent joins `mode` draws hidden line `i`: a hidden tangent
+    /// join only when they are drawn as the other edges.
+    pub fn hidden_drawn(&self, i: usize, mode: TangentEdges) -> bool {
+        !self.hidden_tangent.get(i).copied().unwrap_or(false) || mode == TangentEdges::Visible
+    }
+
+    /// Its lines as a view drawing its tangent joins `mode` draws them, each with its stroke:
+    /// the hidden ones first (when `hidden`, the style drawing them), the visible ones over them.
+    pub fn strokes(&self, mode: TangentEdges, hidden: bool) -> impl Iterator<Item = (Stroke, &[DVec2])> {
+        let hidden = self.hidden.iter().enumerate().filter(move |(i, _)| hidden && self.hidden_drawn(*i, mode));
+        let visible = self.visible.iter().enumerate().filter_map(move |(i, l)| Some((self.visible_stroke(i, mode)?, l.as_slice())));
+        hidden.map(|(_, l)| (Stroke::Dashed, l.as_slice())).chain(visible)
+    }
+
     /// Their extent (none when empty).
     pub fn bounds(&self) -> Option<(DVec2, DVec2)> {
         self.visible.iter().chain(&self.hidden).flatten().fold(None, |b, p| Some(b.map_or((*p, *p), |(a, z)| (a.min(*p), z.max(*p)))))
@@ -754,6 +789,26 @@ mod tests {
         assert!((tangent(&lines.hidden, &lines.hidden_tangent) - 100.0).abs() < 1e-6, "the back top edge, hidden");
         let cut = lines.clipped(DVec2::new(-1.0, -1.0), DVec2::new(50.0, 30.0));
         assert!((tangent(&cut.visible, &cut.tangent) - 50.0).abs() < 1e-6, "half of it, clipped");
+    }
+
+    /// A tangent join visible: bold as the other edges, thin, or left out; hidden: dashed only
+    /// when drawn as the other edges (docs/ui/drawing.md#tangent-edges).
+    #[test]
+    fn tangent_joins_are_stroked_as_the_view_says() {
+        let line = vec![DVec2::ZERO, DVec2::X];
+        let lines = ViewLines {
+            visible: vec![line.clone(), line.clone()],
+            hidden: vec![line.clone(), line],
+            tangent: vec![false, true],
+            hidden_tangent: vec![false, true],
+            ..Default::default()
+        };
+        let strokes = |mode, hidden| lines.strokes(mode, hidden).map(|(s, _)| s).collect::<Vec<_>>();
+        use Stroke::*;
+        assert_eq!(strokes(TangentEdges::Visible, true), [Dashed, Dashed, Bold, Bold]);
+        assert_eq!(strokes(TangentEdges::Soft, true), [Dashed, Bold, Thin]);
+        assert_eq!(strokes(TangentEdges::Hidden, true), [Dashed, Bold]);
+        assert_eq!(strokes(TangentEdges::Soft, false), [Bold, Thin], "no hidden lines in the style");
     }
 
     #[test]

@@ -88,7 +88,7 @@ pub(super) fn pick_at(
         } else {
             let (got, busy) = lines.get(slot_of(id, v, projection), data.lines.as_ref(), true);
             *waiting |= busy;
-            match got.and_then(|l| data.visible(&r, &l)) {
+            match got.and_then(|l| data.visible(&r, &l, v.tangent_edges)) {
                 Some(seen) => Some(seen),
                 None => continue,
             }

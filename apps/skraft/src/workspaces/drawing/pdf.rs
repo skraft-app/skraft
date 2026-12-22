@@ -82,7 +82,9 @@ pub fn drawing_pdf(
                 match &el.kind {
                     ElementKind::View(v) => {
                         let Some(r) = d.resolve_as(el.id, shown.projection) else { break 'element };
-                        let Some(p) = crate::workspaces::drawing::sheet::printed(e, el.id, v.style, v.transparent, &r, DPI) else {
+                        let Some(p) =
+                            crate::workspaces::drawing::sheet::printed(e, el.id, v.style, v.transparent, v.tangent_edges, &r, DPI)
+                        else {
                             break 'element;
                         };
                         let (lo, hi) = p.frame;
@@ -98,14 +100,18 @@ pub fn drawing_pdf(
                             surface.pop();
                         }
                         if let Some(lines) = &p.lines {
+                            use skraft_tools::hidden_lines::Stroke as Kind;
                             let on_sheet = |q: &DVec2| at(r.at + (*q - p.centre) * p.to_paper);
-                            if v.style.hidden_lines() {
-                                // Its round caps lengthen each dash by its width, as much off the gap.
-                                let [on, off] = hidden_dash(HIDDEN_MM);
-                                let dash = [on - HIDDEN_MM, off + HIDDEN_MM];
-                                polylines(&mut surface, &lines.hidden, on_sheet, stroke(HIDDEN_MM, 90, Some(dash)));
-                            }
-                            polylines(&mut surface, &lines.visible, on_sheet, stroke(LINE_MM, 10, None));
+                            let of = |kind: Kind| {
+                                lines.strokes(v.tangent_edges, v.style.hidden_lines()).filter(move |(k, _)| *k == kind).map(|(_, l)| l)
+                            };
+                            // Its round caps lengthen each dash by its width, as much off the gap.
+                            let [on, off] = hidden_dash(HIDDEN_MM);
+                            let dash = [on - HIDDEN_MM, off + HIDDEN_MM];
+                            polylines(&mut surface, of(Kind::Dashed), on_sheet, stroke(HIDDEN_MM, 90, Some(dash)));
+                            // Tangent joins softened: thin, grey, continuous.
+                            polylines(&mut surface, of(Kind::Thin), on_sheet, stroke(HIDDEN_MM, 90, None));
+                            polylines(&mut surface, of(Kind::Bold), on_sheet, stroke(LINE_MM, 10, None));
                         }
                     }
                     ElementKind::Text { at: base, text, size } => {
@@ -234,9 +240,18 @@ fn page_transform(t: DAffine2, h: f64) -> Transform {
 }
 
 /// `lines` (each a polyline) stroked as one path.
-fn polylines(surface: &mut krilla::surface::Surface<'_>, lines: &[Vec<DVec2>], at: impl Fn(&DVec2) -> Point, stroke: Stroke) {
+fn polylines<L: AsRef<[DVec2]>>(
+    surface: &mut krilla::surface::Surface<'_>,
+    lines: impl IntoIterator<Item = L>,
+    at: impl Fn(&DVec2) -> Point,
+    stroke: Stroke,
+) {
     let mut pb = PathBuilder::new();
-    for poly in lines.iter().filter(|p| p.len() > 1) {
+    for poly in lines.into_iter() {
+        let poly = poly.as_ref();
+        if poly.len() < 2 {
+            continue;
+        }
         let p0 = at(&poly[0]);
         pb.move_to(p0.x, p0.y);
         for q in &poly[1..] {
@@ -295,7 +310,16 @@ mod tests {
             e.apply(Operation::AddSheetFrom { template, sheet: None, presentation: None, name: None }).unwrap().unwrap().sheet.unwrap();
         hold.settle(|| e.poll());
         let to = Container::Sheet(sheet);
-        let view = |kind| ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Lines, crop: None, transparent: false });
+        let view = |kind| {
+            ElementKind::View(View {
+                name: "V".into(),
+                kind,
+                style: ViewStyle::Lines,
+                crop: None,
+                transparent: false,
+                tangent_edges: Default::default(),
+            })
+        };
         let base =
             ViewKind::Base { subject: Subject::Model, look: Look::Standard(Direction::Front), scale: 0.1, at: DVec2::new(110.0, 110.0) };
         let front = e.apply(Operation::AddElement { to, element: view(base) }).unwrap().unwrap().element.unwrap();
@@ -405,11 +429,18 @@ mod tests {
         let look = Look::Camera { forward: glam::DVec3::new(300.0, 200.0, 150.0) - eye, up: glam::DVec3::Z, perspective: Some(lens) };
         let at = DVec2::new(210.0, 150.0);
         let kind = ViewKind::Base { subject: Subject::Model, look, scale: 1.0, at };
-        let element = ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Lines, crop: None, transparent: false });
+        let element = ElementKind::View(View {
+            name: "V".into(),
+            kind,
+            style: ViewStyle::Lines,
+            crop: None,
+            transparent: false,
+            tangent_edges: Default::default(),
+        });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());
         let r = e.document().drawing().resolve(id).unwrap();
-        let p = crate::workspaces::drawing::sheet::printed(&e, id, ViewStyle::Lines, false, &r, super::DPI).unwrap();
+        let p = crate::workspaces::drawing::sheet::printed(&e, id, ViewStyle::Lines, false, Default::default(), &r, super::DPI).unwrap();
         let lines = p.lines.as_ref().unwrap();
         let on_paper: Vec<DVec2> = lines.visible.iter().flatten().map(|q| r.at + (*q - p.centre) * p.to_paper).collect();
         assert!(on_paper.len() >= 9, "a box's seen edges");

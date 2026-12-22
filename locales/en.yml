@@ -1270,6 +1270,7 @@ panel:
     arrows: "Arrows"
     dim_text: "Dimension text"
     view_transparent: "Transparent background"
+    view_tangent_edges: "$t(prefs.model.tangent_edges)"
     value: "Value"
     type_text: "Text"
     type_line: "Line"
