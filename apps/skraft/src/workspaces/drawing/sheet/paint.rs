@@ -443,7 +443,9 @@ fn draw_view(
     // last drawn, under its frame.
     let slot = slot_of(el.id, v, shown.projection);
     if let Some(tex) = ready.get(&slot) {
-        draw_picture(painter, *tex, quad);
+        // Past its frame by its margin.
+        let m = DVec2::splat(crate::workspaces::drawing::sheet::picture_margin(&r, pv.zoom * ppp as f64, ppp as f64));
+        draw_picture(painter, *tex, pv.quad(lo - m, hi + m));
     }
     let seen = painter.clip_rect().intersects(rect);
     // Its lines as last computed (new ones on their way when it changed).

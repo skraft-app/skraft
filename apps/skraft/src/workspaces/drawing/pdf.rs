@@ -19,6 +19,12 @@ use crate::workspaces::drawing::sheet::{DIM_MM, Fields, THIN_MM, Wanted, hidden_
 
 /// The pictures' resolution, dots per inch.
 pub const DPI: f64 = 200.0;
+
+/// The pixels per point of a view's picture printed at `dpi`: its lines and edges about as wide
+/// as on screen at its resolution.
+pub fn picture_ppp(dpi: f64) -> f32 {
+    (dpi / 150.0) as f32
+}
 /// Points (PDF units) per millimetre.
 const PT: f64 = 72.0 / 25.4;
 
@@ -87,11 +93,11 @@ pub fn drawing_pdf(
                         else {
                             break 'element;
                         };
-                        let (lo, hi) = p.frame;
-                        // Its picture under its lines.
+                        // Its picture under its lines, past its frame by its margin.
                         if let Some(w) = &p.picture
                             && let Some((pw, ph, rgba)) = picture(w)
                         {
+                            let (lo, hi) = (p.frame.0 - DVec2::splat(w.margin), p.frame.1 + DVec2::splat(w.margin));
                             let top_left = at(DVec2::new(lo.x, hi.y));
                             surface.push_transform(&Transform::from_translate(top_left.x, top_left.y));
                             if let Some(size) = Size::from_wh(((hi.x - lo.x) * PT) as f32, ((hi.y - lo.y) * PT) as f32) {

@@ -1021,6 +1021,20 @@ mod tests {
         wanted_picture((id, None), style, false, Default::default(), &r, &data, None, false, egui::vec2(400.0, 300.0), 2.0).unwrap().stamp
     }
 
+    /// A picture grown by its margin sees as far past its frame: the frame's edge, at the
+    /// whole picture's edge before, lands `margin` short of it, a line on it drawn whole.
+    #[test]
+    fn a_picture_grown_by_its_margin_keeps_its_frame_inside() {
+        let camera = (glam::DMat4::IDENTITY, glam::Mat4::IDENTITY);
+        let (lo, hi) = (DVec2::ZERO, DVec2::new(100.0, 50.0));
+        let (_, proj) = super::pictures::grown(camera, (lo, hi), 1.0);
+        // The frame's corner (clip 1, 1 before): 50 mm and 25 mm from the middle, the picture
+        // now 51 and 26.
+        let corner = proj * glam::Vec4::new(1.0, 1.0, 0.0, 1.0);
+        assert!((corner.x - 50.0 / 51.0).abs() < 1e-6 && (corner.y - 25.0 / 26.0).abs() < 1e-6, "{corner}");
+        assert_eq!(super::pictures::grown(camera, (lo, hi), 0.0).1, glam::Mat4::IDENTITY, "no margin, as it was");
+    }
+
     #[test]
     fn a_view_picture_is_drawn_again_when_the_model_changes() {
         let mut h = skraft_model::History::new(Document::new());

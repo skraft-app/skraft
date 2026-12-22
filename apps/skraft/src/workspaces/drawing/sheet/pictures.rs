@@ -49,6 +49,9 @@ pub struct Wanted {
     pub edges: bool,
     /// How its lines and its parts' edges draw its tangent joins (docs/ui/drawing.md#tangent-edges).
     pub tangent_edges: skraft_model::TangentEdges,
+    /// How far it runs past its frame on each side (paper millimetres, [`picture_margin`]): it is
+    /// laid on its frame grown by as much.
+    pub margin: f64,
     pub stamp: u64,
 }
 
@@ -98,6 +101,28 @@ pub fn dash_phases(poly: &[DVec2], per_unit: f64, dash: [f32; 2]) -> impl Iterat
 /// size? Its lines are then drawn on screen rather than in it (docs/ui/drawing.md#rendered-views).
 pub(super) fn stretched(frame: egui::Vec2, ppp: f32) -> bool {
     (frame.x.max(frame.y) * ppp) as f64 > MAX_PICTURE
+}
+
+/// How far (paper millimetres) view `r`'s picture runs past its frame on each side, its pixels
+/// `px_per_mm` a paper millimetre and `ppp` a point: half its widest stroke (an edge's, a line's:
+/// 1.5 points at most) and a pixel, so that a line on the frame's edge — its subject's outline,
+/// the frame being the subject's box — keeps its whole width (docs/ui/drawing.md#rendered-views).
+/// None when its frame is cropped: it cuts the subject there, what lies past it not shown.
+pub fn picture_margin(r: &Resolved<'_>, px_per_mm: f64, ppp: f64) -> f64 {
+    if r.crop.is_some() {
+        return 0.0;
+    }
+    (skraft_render::EDGE_WIDTH as f64 * ppp / 2.0 + 1.0) / px_per_mm.max(1e-9)
+}
+
+/// `camera`, whose picture spans the frame `lo`–`hi` (paper millimetres), seeing `margin`
+/// millimetres more on each side.
+pub(super) fn grown(camera: (DMat4, glam::Mat4), (lo, hi): (DVec2, DVec2), margin: f64) -> (DMat4, glam::Mat4) {
+    if margin <= 0.0 {
+        return camera;
+    }
+    let g = DVec2::splat(margin) / ((hi - lo) / 2.0).max(DVec2::splat(1e-9));
+    (camera.0, window_matrix(-DVec2::ONE - g, DVec2::ONE + g) * camera.1)
 }
 
 /// The largest side of a view's picture, in pixels.
@@ -184,12 +209,15 @@ pub(super) fn wanted_picture(
     let apart = apart && style.lines();
     let edges = !apart;
     let lines = lines.filter(|_| !apart);
-    let size = [picture_side((frame.x * ppp) as f64), picture_side((frame.y * ppp) as f64)];
-    // Points per paper millimetre in the picture, and on screen.
     let on_paper = frame_of(r, Some((b.0.truncate(), b.1.truncate())));
     let frame_mm = (on_paper.1.x - on_paper.0.x).max(1e-9);
-    let ppm = size[0] as f64 / ppp as f64 / frame_mm;
     let on_screen = (frame.x as f64 / frame_mm).max(1e-9);
+    // Past its frame by its margin, its pixels as dense.
+    let margin = picture_margin(r, on_screen * ppp as f64, ppp as f64);
+    let grow = (2.0 * margin * on_screen) as f32;
+    let size = [picture_side(((frame.x + grow) * ppp) as f64), picture_side(((frame.y + grow) * ppp) as f64)];
+    // Points per paper millimetre in the picture.
+    let ppm = size[0] as f64 / ppp as f64 / (frame_mm + 2.0 * margin);
     // A line's width in the picture: its paper width on screen, `cap` points at most; in steps
     // of a fifth, as the picture's size, so that a zoom redraws it only past a step (also when
     // the picture is at its largest, stretched over its frame).
@@ -214,7 +242,7 @@ pub(super) fn wanted_picture(
         per_unit: ppm * r.perspective.map_or(r.scale, |p| p.to_paper()),
     });
     let (parts, images) = if !style.picture() { (Vec::new(), Arc::default()) } else { (data.parts.clone(), data.images.clone()) };
-    let camera = picture_camera(r, b);
+    let camera = grown(picture_camera(r, b), on_paper, margin);
     let mut h = std::collections::hash_map::DefaultHasher::new();
     (e_key(r), size, slot.0.0, style as u8, clear, lines.as_ref().map(|l| Arc::as_ptr(&l.lines) as usize)).hash(&mut h);
     lines.as_ref().map(|l| (l.width.to_bits(), l.hidden_width.to_bits())).hash(&mut h);
@@ -232,7 +260,7 @@ pub(super) fn wanted_picture(
             m.hash(&mut h);
         }
     }
-    Some(Wanted { slot, size, camera, parts, lines, images, clear, edges, tangent_edges, stamp: h.finish() })
+    Some(Wanted { slot, size, camera, parts, lines, images, clear, edges, tangent_edges, margin, stamp: h.finish() })
 }
 
 /// What a view puts on paper (the PDF's, docs/ui/drawing.md#pdf): its frame (sheet
@@ -270,17 +298,19 @@ pub fn printed(
         }
         let mut parts: Vec<_> = by_part.into_iter().collect();
         parts.sort_by_key(|(p, _)| *p);
-        let size = [px(frame.1.x - frame.0.x), px(frame.1.y - frame.0.y)];
+        let margin = picture_margin(r, dpi / 25.4, crate::workspaces::drawing::pdf::picture_ppp(dpi) as f64);
+        let size = [px(frame.1.x - frame.0.x + 2.0 * margin), px(frame.1.y - frame.0.y + 2.0 * margin)];
         Wanted {
             slot: (id, None),
             size,
-            camera: picture_camera(r, b),
+            camera: grown(picture_camera(r, b), frame, margin),
             parts,
             lines: None,
             images: Arc::default(),
             clear,
             edges: true,
             tangent_edges,
+            margin,
             stamp: 0,
         }
     });

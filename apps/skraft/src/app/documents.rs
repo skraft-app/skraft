@@ -337,8 +337,7 @@ impl SkraftApp {
         let (viewport, docs) = (&mut self.viewport, &self.docs);
         let Some(d) = docs.active() else { return };
         let title = d.name();
-        // The pictures' lines and edges about as wide as on screen at their resolution.
-        let ppp = (crate::workspaces::drawing::pdf::DPI / 150.0) as f32;
+        let ppp = crate::workspaces::drawing::pdf::picture_ppp(crate::workspaces::drawing::pdf::DPI);
         let drawing = d.editor.document().drawing();
         let Some(presentation) = d.sheet.presentation(drawing) else { return };
         let bytes = crate::workspaces::drawing::pdf::drawing_pdf(&d.editor, &title, presentation.id, |w| {

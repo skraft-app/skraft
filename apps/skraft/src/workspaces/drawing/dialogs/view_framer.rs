@@ -689,6 +689,7 @@ pub fn ui(
         clear: false,
         edges: true,
         tangent_edges,
+        margin: 0.0,
         stamp,
     }];
     if f.stamp != Some(stamp) || !ready.contains_key(&SLOT) {
