@@ -458,6 +458,14 @@ pub struct KnownPanel {
     pub frame: DAffine3,
 }
 
+/// A panel of the preview the kernel failed to make.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FailedPanel {
+    pub task: skraft_kernel::paneling::PanelTask,
+    /// It would be thinner than asked all over (`skraft_kernel::Error::ThinPanel`).
+    pub thin: bool,
+}
+
 /// What the paint tool would paint, and with what (docs/render/look.md).
 #[derive(Clone, Debug, PartialEq)]
 pub struct PaintPreview {
@@ -958,7 +966,7 @@ pub struct Cx<'a> {
     pub panels: &'a [KnownPanel],
     /// The panels of that preview the kernel failed to make: their dots red, the paneling
     /// refused while they are.
-    pub panels_failed: &'a [skraft_kernel::paneling::PanelTask],
+    pub panels_failed: &'a [FailedPanel],
     /// The steepest taper of the faces the tool previews, once found (docs/tools/taper.md):
     /// where the slope grip stops.
     pub taper_limit: Option<skraft_kernel::names::TaperLimit>,

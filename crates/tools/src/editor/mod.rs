@@ -247,7 +247,7 @@ pub struct Editor {
     pub(crate) panel_job: Option<(JobId, Vec<skraft_model::kernel::paneling::PanelTask>)>,
     pub(crate) panel_known: Vec<tools::KnownPanel>,
     /// The panels of the preview the kernel failed to make: asked no more, their dots red.
-    pub(crate) panel_failed: Vec<skraft_model::kernel::paneling::PanelTask>,
+    pub(crate) panel_failed: Vec<tools::FailedPanel>,
     /// A job of several panels failed: the next asked one at a time, to find which fails.
     panel_alone: bool,
     /// The steepest taper of the faces the tool previews, else of the taper node selected
@@ -2297,8 +2297,8 @@ impl Editor {
         self.slab_job = Some(id);
     }
 
-    /// Asks the kernel for the panels « Panneauter » previews along an arc that it has not made
-    /// yet, one job at a time; another source forgets those made.
+    /// Asks the kernel for the panels « Panneauter » previews along an arc, or cut past their
+    /// neighbours, that it has not made yet, one job at a time; another source forgets those made.
     pub(super) fn update_panel_preview(&mut self) {
         let wanted = self.preview().panels;
         if wanted != self.panel_asked {
@@ -2318,14 +2318,14 @@ impl Editor {
             self.panel_alone = false;
         }
         self.panel_known.retain(|k| Arc::ptr_eq(&k.shape, &asked.shape));
-        self.panel_failed.retain(|t| asked.tasks.contains(t));
+        self.panel_failed.retain(|f| asked.tasks.contains(&f.task));
         if self.panel_job.is_some() {
             return;
         }
         let mut missing: Vec<_> = asked
             .tasks
             .iter()
-            .filter(|t| !self.panel_known.iter().any(|k| k.task == **t) && !self.panel_failed.contains(t))
+            .filter(|t| !self.panel_known.iter().any(|k| k.task == **t) && !self.panel_failed.iter().any(|f| f.task == **t))
             .cloned()
             .collect();
         if missing.is_empty() {
@@ -2353,7 +2353,8 @@ impl Editor {
             && !matches!(e, skraft_model::kernel::Error::Cancelled)
         {
             if let [task] = tasks.as_slice() {
-                self.panel_failed.push(task.clone());
+                let thin = matches!(e, skraft_model::kernel::Error::ThinPanel);
+                self.panel_failed.push(tools::FailedPanel { task: task.clone(), thin });
             } else {
                 self.panel_alone = true;
             }

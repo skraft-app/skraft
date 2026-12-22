@@ -204,7 +204,7 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   (`remember_slab`, keyed by the source, the frame, the bounds and the names) and reused by the
   operation, whose second pass takes what its first did (`FirstPass`, handed from
   `Document::prepare` to `Document::commit`): what is remembered or forgotten between them —
-  another document's preview — changes nothing. So is a panel previewed along an arc
+  another document's preview — changes nothing. So is a panel the preview asked of the kernel
   (`remember_panel`, keyed by the source, the names and its task but its candidates): which
   candidate it equals depends on the operation, so a panel with candidates still asks that of
   the kernel (`Task::PanelMade`, the paneling computed, the panel not built). The key's

@@ -114,6 +114,9 @@ pub enum Error {
     Crashed(String),
     /// A stretch that cannot be applied to this solid.
     Stretch(StretchError),
+    /// A panel left thinner than asked all over: the source, or another panel, takes a whole side
+    /// of it (docs/tools/paneling.md#beyond-its-neighbours).
+    ThinPanel,
     /// The job was cancelled ([`KernelService::cancel`]).
     Cancelled,
 }
@@ -128,6 +131,7 @@ impl std::fmt::Display for Error {
             Error::Panic { call, message } => t!("error.kernel.panic", call = call, message = message),
             Error::Crashed(why) => t!("error.kernel.crashed", why = why),
             Error::Stretch(e) => return std::fmt::Display::fmt(e, f),
+            Error::ThinPanel => t!("error.kernel.thin_panel"),
             Error::Cancelled => t!("error.kernel.cancelled"),
         };
         f.write_str(&text)

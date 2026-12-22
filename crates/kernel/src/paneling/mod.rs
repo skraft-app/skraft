@@ -14,11 +14,14 @@ mod compute;
 mod congruent;
 #[cfg(feature = "engine")]
 mod engine;
+#[cfg(feature = "engine")]
+mod filled;
 mod geom;
 mod mesh;
 mod named;
 mod sides;
 mod source;
+mod trims;
 
 use std::collections::HashMap;
 
@@ -33,6 +36,7 @@ pub use engine::PanelSource;
 pub use mesh::Edge;
 pub use named::{PANEL_LEVEL, PANEL_SOURCE, PANEL_ZONE, PanelMade, PanelTask, source_tags};
 pub use source::SourceError;
+pub use trims::{Trims, Yield};
 
 /// The joint along an edge between two panels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -154,6 +158,9 @@ pub struct Panel {
     /// each a box by its corners (bit 0: along the edge, 1: out of the face, 2: across the
     /// thickness).
     pub wedges: Vec<[DVec3; 8]>,
+    /// What it gives up besides, out of the source or in a panel no edge joins it to: its faces,
+    /// arcs and wedges tell it before that (docs/tools/paneling.md#beyond-its-neighbours).
+    pub trims: Trims,
 }
 
 /// The cut an arc of a face's outline makes in that face's panel: what lies beyond its edge,
@@ -381,7 +388,8 @@ pub fn panels(mesh: &PanelMesh, paneling: &Paneling) -> Vec<Panel> {
     if again {
         (defs, cuts) = run(&planes);
     }
-    defs.into_iter()
+    let mut panels: Vec<Panel> = defs
+        .into_iter()
         .zip(cuts)
         .map(|(p, (cuts, wedges, _))| {
             let mut faces: Vec<(Vec<DVec3>, PanelFace)> = Vec::new();
@@ -394,9 +402,11 @@ pub fn panels(mesh: &PanelMesh, paneling: &Paneling) -> Vec<Panel> {
             let level = if thickness > 0.0 { &p.up } else { &p.ground };
             let corners: Vec<DVec3> = level.iter().flatten().copied().collect();
             let front = corners.iter().copied().sum::<DVec3>() / corners.len().max(1) as f64;
-            Panel { face: p.face, faces, frame: frame_of(&m, p.face), front, cuts, wedges }
+            Panel { face: p.face, faces, frame: frame_of(&m, p.face), front, cuts, wedges, trims: Trims::default() }
         })
-        .collect()
+        .collect();
+    trims::find(&m, mesh, paneling, &mut panels);
+    panels
 }
 
 /// An edge of a face to panel along a cylinder of the source, its axis along the face, the face
@@ -741,6 +751,12 @@ fn frame_of(m: &mesh::Mesh, face: usize) -> DAffine3 {
 }
 
 impl Panel {
+    /// Is it its faces alone, with nothing the kernel cuts off them? Else only the kernel tells
+    /// its shape.
+    pub fn is_plain(&self) -> bool {
+        self.cuts.is_empty() && self.trims.is_empty()
+    }
+
     /// Its faces as triangles, each turning as its polygon (a preview draws them; concave ones
     /// too).
     pub fn triangles(&self) -> Vec<[DVec3; 3]> {

@@ -3,12 +3,14 @@
 //! round or a machining over it holds when the source changes
 //! (docs/decisions/0078-generators-parts-made-from-a-source.md).
 
+use std::cell::OnceCell;
 use std::collections::HashMap;
 
 use glam::{DAffine3, DVec2, DVec3};
 use solidcore_record::brep::{Brep as Record, Loop};
 
 use super::named::{PANEL_LEVEL, PANEL_SOURCE, PANEL_ZONE, PanelMade, PanelTask, source_tags};
+use super::trims::BOX_QUADS;
 use super::{ArcCut, PanelFace, PanelMesh, panels};
 use crate::names::{FaceMap, FaceName, FaceTag, InputNames, under};
 use crate::snaps::plane_of;
@@ -83,13 +85,46 @@ pub(super) struct Built {
     pub poly: Polyhedron,
     pub kinds: Vec<PanelFace>,
     pub cuts: Vec<ArcCut>,
+    /// The planes the source, or another panel, bounds it by past its own faces ([`super::Trims`]),
+    /// each with the face of the mesh it comes from.
+    pub bounds: Vec<(Plane, usize)>,
+}
+
+/// The turns about blue a panel's booleans are tried in, SolidCore's failing by where the panel
+/// lies (a workaround, until they hold there).
+const TURNS: [f64; 4] = [0.0, -0.7, 0.4, 1.3];
+
+/// `a` `op` `b`, both about the same axes: tried again turned about blue should SolidCore fail, as
+/// a panel's cuts are ([`super::Panel::built`]). Nothing left is its answer, not a failure.
+fn boolean_turned(a: &Solid, b: &Solid, op: BooleanOp) -> Result<Solid> {
+    let mut first = None;
+    for turn in TURNS {
+        let made = if turn == 0.0 {
+            a.boolean(b, op)
+        } else {
+            let t = DAffine3::from_rotation_z(turn);
+            a.transformed(&t).and_then(|a| a.boolean(&b.transformed(&t)?, op)).and_then(|s| s.transformed(&t.inverse()))
+        };
+        match made {
+            Err(e @ Error::Empty(_)) => return Err(e),
+            Err(e) => {
+                first.get_or_insert(e);
+            }
+            made => return made,
+        }
+    }
+    Err(first.expect("a turn tried"))
+}
+
+/// Has `solid`, in a panel's axes, a face on its level `z`?
+fn has_level(solid: &Solid, z: f64) -> bool {
+    solid.planes().any(|p| p.normal.z.abs() > 1.0 - 1e-6 && (p.point.z - z).abs() < super::geom::TOLERANCE)
 }
 
 /// The box of corners `c` (bit 0, 1, 2 its three directions) as a solid.
 fn boxed(c: &[DVec3]) -> Result<Solid> {
-    let quads: [[u32; 4]; 6] = [[0, 2, 3, 1], [4, 5, 7, 6], [0, 1, 5, 4], [2, 6, 7, 3], [0, 4, 6, 2], [1, 3, 7, 5]];
     let centre = c.iter().copied().sum::<DVec3>() / 8.0;
-    let faces = quads
+    let faces = BOX_QUADS
         .iter()
         .map(|q| {
             let p: Vec<DVec3> = q.iter().map(|&i| c[i as usize]).collect();
@@ -107,6 +142,87 @@ fn boxed(c: &[DVec3]) -> Result<Solid> {
 }
 
 impl super::Panel {
+    /// The panel as it is made, in its own axes: built, then less what it gives up
+    /// ([`super::Trims`]) — kept within the lump of `source` its face bounds, that lump's
+    /// openings filled; less the panels `all` it runs into, or of each what lies beyond the plane
+    /// between them. [`Error::ThinPanel`] when one of its two levels is gone whole: the panel
+    /// thinner than asked all over.
+    fn settled(&self, all: &[super::Panel], mesh: &PanelMesh, records: &[u32], source: &Solid) -> Result<Built> {
+        let mut built = self.built()?;
+        if self.trims.is_empty() {
+            return Ok(built);
+        }
+        let to_frame = self.frame.inverse();
+        let plane = |p: &Plane| Plane { point: to_frame.transform_point3(p.point), normal: to_frame.transform_vector3(p.normal) };
+        let mut solid = built.solid;
+        let less = |solid: &Solid, tool: &Solid, op| match boolean_turned(solid, tool, op) {
+            Err(Error::Empty(_)) => Err(Error::ThinPanel),
+            made => made,
+        };
+        if self.trims.within {
+            let lump = super::filled::filled(source.record(), records[self.face] as usize)
+                .ok_or_else(|| Error::Kernel { call: "panel".into(), message: "the source's lump".into() })?;
+            solid = less(&solid, &lump.transformed(&to_frame)?, BooleanOp::Intersection)?;
+            for (f, &r) in records.iter().enumerate().filter(|(f, _)| !mesh.is_facet(*f)) {
+                built.bounds.extend(plane_of(&source.record().faces[r as usize].surface).map(|p| (plane(&p), f)));
+            }
+        }
+        for y in &self.trims.yields {
+            let other = &all[y.to];
+            let made = other.built()?;
+            let place = to_frame * other.frame;
+            let mut tool = made.solid.transformed(&place)?;
+            if let Some(beyond) = &y.beyond {
+                let b = plane(beyond);
+                // The half space beyond the plane, as a box holding the other.
+                let reach =
+                    tool.record().vertices.iter().map(|v| DVec3::from_array(v.point).distance(b.point)).fold(self.reach(), f64::max) * 2.0
+                        + 10.0;
+                let u = b.normal.any_orthonormal_vector();
+                let v = b.normal.cross(u);
+                let corners: Vec<DVec3> = (0..8)
+                    .map(|k| {
+                        let side = |bit: usize| if k & bit == 0 { -reach } else { reach };
+                        b.point + u * side(1) + v * side(2) + b.normal * if k & 4 == 0 { 0.0 } else { reach }
+                    })
+                    .collect();
+                tool = match boolean_turned(&tool, &boxed(&corners)?, BooleanOp::Intersection) {
+                    Err(Error::Empty(_)) => continue,
+                    tool => tool?,
+                };
+                built.bounds.push((b, other.face));
+            }
+            solid = less(&solid, &tool, BooleanOp::Difference)?;
+            for (f, kind) in made.poly.faces.iter().zip(&made.kinds) {
+                let from = match kind {
+                    PanelFace::Ground | PanelFace::Up => other.face,
+                    PanelFace::Side(Some(f)) => *f,
+                    PanelFace::Side(None) => continue,
+                };
+                let point = place.transform_point3(made.poly.vertices[f.loops[0][0] as usize]);
+                built.bounds.push((Plane { point, normal: place.transform_vector3(f.normal).normalize_or_zero() }, from));
+            }
+        }
+        let levels = self.levels();
+        if !levels.iter().all(|&z| has_level(&solid, z)) {
+            return Err(Error::ThinPanel);
+        }
+        built.solid = solid;
+        Ok(built)
+    }
+
+    /// Its levels along blue: its face's plane, and across.
+    fn levels(&self) -> [f64; 2] {
+        let to_frame = self.frame.inverse();
+        let up = self.faces.iter().find(|(_, k)| *k == PanelFace::Up).and_then(|(p, _)| p.first());
+        [0.0, up.map_or(0.0, |p| to_frame.transform_point3(*p).z)]
+    }
+
+    /// The longest reach of its corners from its axes' origin.
+    fn reach(&self) -> f64 {
+        self.faces.iter().flat_map(|(p, _)| p).map(|p| p.distance(self.frame.translation)).fold(0.0, f64::max)
+    }
+
     /// The panel built as an exact solid in its own axes: its polyhedron, then its arcs' cuts
     /// (docs/decisions/0079-paneling-exact-curved-edges.md).
     pub(super) fn built(&self) -> Result<Built> {
@@ -128,21 +244,20 @@ impl super::Panel {
             let disc = vec![Seg2::Arc { center: Point2::new(0.0, 0.0), radius: cut.radius, start: 0.0, sweep: std::f64::consts::TAU }];
             let (lo, hi) = (cut.thickness.min(0.0), cut.thickness.max(0.0));
             let solid = Solid::new_extruded_region(cut.centre, u, cut.axis.cross(u), disc, Vec::new(), lo, hi)?;
-            return Ok(Built { solid, poly, kinds, cuts });
+            return Ok(Built { solid, poly, kinds, cuts, bounds: Vec::new() });
         }
         // Square sided, its arcs convex about blue: its outline with its arcs, extruded — no
         // boolean.
         if let Some(Ok(solid)) = self.profiled(&poly, &cuts) {
-            return Ok(Built { solid, poly, kinds, cuts });
+            return Ok(Built { solid, poly, kinds, cuts, bounds: Vec::new() });
         }
         // SolidCore's boolean along an arc fails by the case, its rays on the panel's sides or
         // a little past them, and by where the panel lies: each cut tried both ways, then the
-        // whole made again in axes turned about blue, a few fixed turns (a workaround, until
-        // the kernel's booleans hold there).
+        // whole made again in axes turned about blue.
         let mut first = None;
-        for turn in [0.0, -0.7, 0.4, 1.3] {
+        for turn in TURNS {
             match self.cut_in(&poly, &cuts, &to_frame, turn) {
-                Ok(solid) => return Ok(Built { solid, poly, kinds, cuts }),
+                Ok(solid) => return Ok(Built { solid, poly, kinds, cuts, bounds: Vec::new() }),
                 Err(e) => {
                     first.get_or_insert(e);
                 }
@@ -193,18 +308,11 @@ impl super::Panel {
         }
         let n = pts.len();
         // Each corner's cut: the one it lies beyond, within its rays.
-        let beyond = |c: &ArcCut, p: DVec2| {
-            let centre = c.centre.truncate();
-            let a0 = (c.start - c.centre).truncate();
-            let d = p - centre;
-            let turn = (a0.perp_dot(d)).atan2(a0.dot(d)).rem_euclid(TAU);
-            d.length() > c.radius_at(0.0) + 1e-6 && turn <= c.sweep + 1e-9
-        };
         let mut of: Vec<Option<usize>> = Vec::with_capacity(n);
         for &p in &pts {
             let mut found = None;
             for (k, c) in cuts.iter().enumerate() {
-                if beyond(c, p) {
+                if c.takes(p.extend(c.centre.z)) {
                     if found.is_some() {
                         return None;
                     }
@@ -323,9 +431,17 @@ struct Paneled {
     task: PanelTask,
     tags: Vec<Vec<FaceTag>>,
     panels: Vec<super::Panel>,
+    /// The panels that give something up as they are made, by rank: each once, asked for or
+    /// compared with.
+    settled: Vec<OnceCell<Result<Built>>>,
 }
 
 impl Paneled {
+    /// Panel `i` as it is made ([`super::Panel::settled`]).
+    fn settled(&self, i: usize, mesh: &PanelMesh, records: &[u32], source: &Solid) -> &Result<Built> {
+        self.settled[i].get_or_init(|| self.panels[i].settled(&self.panels, mesh, records, source))
+    }
+
     /// Is it the paneling `task` asks over a source named `names`? Its key, candidates and
     /// mirroring left aside: one panel's.
     fn is(&self, names: &InputNames, task: &PanelTask) -> bool {
@@ -340,7 +456,7 @@ impl Paneled {
 impl PanelSource {
     /// The paneling `task` asks of `solid` (this source), its faces named by `names`: computed
     /// the first time only.
-    fn paneled(&mut self, solid: &Solid, names: &InputNames, task: &PanelTask) -> Result<(&PanelMesh, &Paneled)> {
+    fn paneled(&mut self, solid: &Solid, names: &InputNames, task: &PanelTask) -> Result<(&PanelMesh, &[u32], &Paneled)> {
         let (mesh, records) = self.mesh.as_ref().map_err(|e| Error::Kernel { call: "panel".to_string(), message: format!("{e:?}") })?;
         let at = match self.panelings.iter().position(|p| p.is(names, task)) {
             Some(at) => at,
@@ -348,30 +464,38 @@ impl PanelSource {
                 let by_record = source_tags(solid.record(), names);
                 let tags: Vec<Vec<FaceTag>> = records.iter().map(|&r| by_record.get(r as usize).cloned().unwrap_or_default()).collect();
                 let panels = panels(mesh, &mesh.paneling(&tags, task));
-                self.panelings.push(Paneled { names: names.clone(), task: task.clone(), tags, panels });
+                let settled = panels.iter().map(|_| OnceCell::new()).collect();
+                self.panelings.push(Paneled { names: names.clone(), task: task.clone(), tags, panels, settled });
                 self.panelings.len() - 1
             }
         };
-        Ok((mesh, &self.panelings[at]))
+        Ok((mesh, records, &self.panelings[at]))
     }
 }
 
 /// The panel of `task.key` in `paneled` (a paneling over `mesh`), and what [`PanelMade`] tells
 /// of it — its axes, the first candidate equal to it: none when the face is gone or gives no
 /// panel.
-fn located<'a>(mesh: &PanelMesh, paneled: &'a Paneled, task: &PanelTask) -> Option<(&'a super::Panel, PanelMade)> {
+fn located(mesh: &PanelMesh, records: &[u32], source: &Solid, paneled: &Paneled, task: &PanelTask) -> Option<(usize, PanelMade)> {
     let Paneled { tags, panels: all, .. } = paneled;
     let face = |tag: &FaceTag| (0..tags.len()).find(|&f| !mesh.is_facet(f) && tags[f].contains(tag));
     let key = face(&task.key)?;
-    let panel = all.iter().find(|p| p.face == key)?;
+    let rank = |face: usize| all.iter().position(|p| p.face == face);
+    let at = rank(key)?;
+    let panel = &all[at];
+    // One that gives something up is compared as it is made; one that cannot be is equal to none.
+    let made = |i: usize| match all[i].trims.is_empty() {
+        true => Some(None),
+        false => paneled.settled(i, mesh, records, source).as_ref().ok().map(|b| Some(&b.solid)),
+    };
     // The first candidate equal to it, its shape made once for them all.
-    let sought = if task.candidates.is_empty() { None } else { panel.sought() };
+    let sought = if task.candidates.is_empty() { None } else { made(at).and_then(|s| panel.sought(s)) };
     let equal = task.candidates.iter().enumerate().find_map(|(i, tag)| {
         let face = face(tag)?;
-        let other = all.iter().find(|p| p.face == face)?;
-        sought.as_ref()?.congruent(other, task.mirrored).map(|t| (i, t))
+        let other = rank(face)?;
+        sought.as_ref()?.congruent(&all[other], made(other)?, task.mirrored).map(|t| (i, t))
     });
-    Some((panel, PanelMade { frame: panel.frame, equal }))
+    Some((at, PanelMade { frame: panel.frame, equal }))
 }
 
 impl Solid {
@@ -385,8 +509,8 @@ impl Solid {
     /// What [`Solid::panel_named_on`] tells of the panel besides its solid, the panel not
     /// built: its solid known already, which candidate it is equal to is still to be found.
     pub fn panel_made_on(&self, source: &mut PanelSource, names: &InputNames, task: &PanelTask) -> Result<PanelMade> {
-        let (mesh, paneled) = source.paneled(self, names, task)?;
-        Ok(located(mesh, paneled, task).map_or(PanelMade::default(), |(_, made)| made))
+        let (mesh, records, paneled) = source.paneled(self, names, task)?;
+        Ok(located(mesh, records, self, paneled, task).map_or(PanelMade::default(), |(_, made)| made))
     }
 
     /// Its mesh as the paneling reads it: its faces as they are when all are planar, else its
@@ -416,12 +540,18 @@ impl Solid {
         names: &InputNames,
         task: &PanelTask,
     ) -> Result<(Solid, Option<FaceMap>, PanelMade)> {
-        let (mesh, paneled) = source.paneled(self, names, task)?;
-        let Some((panel, made)) = located(mesh, paneled, task) else {
+        let (mesh, records, paneled) = source.paneled(self, names, task)?;
+        let Some((at, made)) = located(mesh, records, self, paneled, task) else {
             return Ok((Solid::empty(), None, PanelMade::default()));
         };
         let tags = &paneled.tags;
-        let Built { solid, poly, kinds, cuts } = panel.built()?;
+        let built;
+        let Built { solid, poly, kinds, cuts, bounds } = if paneled.panels[at].trims.is_empty() {
+            built = paneled.panels[at].built()?;
+            &built
+        } else {
+            paneled.settled(at, mesh, records, self).as_ref().map_err(Clone::clone)?
+        };
         let r = solid.record();
         let mut zones = 0u32;
         let mut zone_rank: HashMap<usize, u32> = HashMap::new();
@@ -439,7 +569,7 @@ impl Solid {
         };
         let map: FaceMap = (0..r.faces.len())
             .map(|i| {
-                if cuts.is_empty() {
+                if cuts.is_empty() && bounds.is_empty() {
                     // Each record face is the polyhedron's face holding all its corners.
                     let cs = corners(r, i);
                     let found = poly.faces.iter().position(|f| {
@@ -447,17 +577,16 @@ impl Solid {
                     });
                     return found.map_or_else(Vec::new, |j| named(kinds[j], j, &mut zone));
                 }
-                // Cut, its planar faces are the polyhedron's by their planes, a ray's a zone; its
+                // Cut, its planar faces are the polyhedron's by their planes, else what bounds it past
+                // its neighbours (the source's face, another panel's), else a ray's, a zone; its
                 // curved ones an arc's edge, named by the curved face across it.
                 match plane_of(&r.faces[i].surface) {
                     Some(Plane { point: o, normal: n }) => {
-                        let found = poly.faces.iter().position(|f| {
-                            let m = f.normal.normalize_or_zero();
-                            let v = poly.vertices[f.loops[0][0] as usize];
-                            m.dot(n).abs() > 1.0 - 1e-6 && (o - v).dot(m).abs() < super::geom::TOLERANCE
-                        });
-                        match found {
-                            Some(j) => named(kinds[j], j, &mut zone),
+                        let on = |v: DVec3, m: DVec3| m.dot(n).abs() > 1.0 - 1e-6 && (o - v).dot(m).abs() < super::geom::TOLERANCE;
+                        let found = poly.faces.iter().position(|f| on(poly.vertices[f.loops[0][0] as usize], f.normal.normalize_or_zero()));
+                        let bound = || bounds.iter().find(|(p, _)| on(p.point, p.normal)).map(|(_, f)| *f);
+                        match found.map(|j| (kinds[j], j)).or_else(|| bound().map(|f| (PanelFace::Side(Some(f)), 0))) {
+                            Some((kind, j)) => named(kind, j, &mut zone),
                             None => vec![FaceTag { path: vec![PANEL_ZONE], face: FaceName::Face(zone(poly.faces.len() + i)) }],
                         }
                     }
@@ -469,6 +598,6 @@ impl Solid {
                 }
             })
             .collect();
-        Ok((solid, Some(map), made))
+        Ok((solid.clone(), Some(map), made))
     }
 }

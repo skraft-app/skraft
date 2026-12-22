@@ -904,8 +904,8 @@ fn block(h: &mut History, path: &EntityPath) -> Id {
     h.apply(op).unwrap().body_occurrences[0]
 }
 
-/// A panel's axes turning (its face's longest edge another, the first paneling 500 thick: the
-/// side panel's edges 400 × 500 then): what its part holds besides its panel keeps its
+/// A panel's axes turning (its face's longest edge another, the first paneling 500 thick,
+/// outward: the side panel's edges 400 × 500 then): what its part holds besides its panel keeps its
 /// orientation in the world (docs/model/generators.md#recomputing).
 #[test]
 fn a_panel_whose_axes_turn_keeps_its_bodies_turned_alike() {
@@ -919,7 +919,11 @@ fn a_panel_whose_axes_turn_keeps_its_bodies_turned_alike() {
     let (lo, hi) = body_box(&h, &path, body);
     let g1 =
         h.document().generators().iter().find(|g| matches!(&*g.source.children, [b] if !g.source.body_of(b).is_generated())).unwrap().id;
-    h.apply(Operation::SetGenerator { generator: g1, kind: GeneratorKind::Paneling(Paneling { thickness: 500.0, ..first }) }).unwrap();
+    h.apply(Operation::SetGenerator {
+        generator: g1,
+        kind: GeneratorKind::Paneling(Paneling { thickness: 500.0, outward: true, ..first }),
+    })
+    .unwrap();
     let (a, b) = body_box(&h, &path, body);
     assert!((b - a).abs_diff_eq(hi - lo, 1e-6), "turned: {:?} for {:?}", b - a, hi - lo);
     assert!(shape_follows(&h, &path, body), "the part's shape made with the body turned");
@@ -961,7 +965,7 @@ fn a_carcass_stretched_past_its_width_keeps_its_panels_bodies_turned_alike() {
     assert!(shape_follows(&h, &path, body), "the part's shape made with the body turned");
 }
 
-/// A thickness through the carcass (250 inward, its top and bottom meeting): the back gives no
+/// A thickness through the carcass (150 inward, its top and bottom meeting): the back gives no
 /// panel, its part keeps its axes — not the source's — and finds its place again at 18.
 #[test]
 fn a_panel_gone_empty_keeps_its_axes() {
@@ -978,7 +982,7 @@ fn a_panel_gone_empty_keeps_its_axes() {
     let back = at(&panels(&h, o), [18.0, 382.0, 18.0], [582.0, 400.0, 282.0]);
     let was = transforms(&h);
     let g = h.document().generators()[0].id;
-    h.apply(Operation::SetGenerator { generator: g, kind: GeneratorKind::Paneling(Paneling { thickness: 250.0, ..p.clone() }) }).unwrap();
+    h.apply(Operation::SetGenerator { generator: g, kind: GeneratorKind::Paneling(Paneling { thickness: 150.0, ..p.clone() }) }).unwrap();
     assert!(h.document().part(back).unwrap().shape().is_empty(), "the back panel empty");
     let d = h.document();
     let m = d.resolve(&EntityPath::root(o)).unwrap().component;
