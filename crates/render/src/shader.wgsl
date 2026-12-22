@@ -7,11 +7,12 @@ struct Globals {
     up: vec4<f32>,         // world +Z, in camera coordinates
     key: vec4<f32>,        // key light direction, in camera coordinates
     background: vec4<f32>, // linear RGB
-    viewport: vec4<f32>,   // target size (px), half edge width (px: the faces' push too), 1: tangent joins left out of what is opaque
+    viewport: vec4<f32>,   // target size (px), half edge width (px: the faces' push too), unused
     face_front: vec4<f32>, // a face without a colour
     face_back: vec4<f32>,  // the back of every face
     edge: vec4<f32>,       // edges and silhouettes
     edge_soft: vec4<f32>,  // the tangent joins (a segment's `n1.w` 2), w its opacity
+    edge_flags: vec4<f32>, // x: 1 leaves the tangent joins out of what is opaque
     clip: vec4<f32>,       // the section plane: dot(xyz, p) + w > 0 is cut away
     section: vec4<f32>,    // x: section on; y: how much darker caps are; z: ghosts' opacity; w: faint edges' opacity
     hatch_u: vec4<f32>,    // the plane's basis for the caps' hatches: dot(xyz, p) + w measures a point p of the plane (mm)
@@ -599,7 +600,7 @@ fn band(vi: u32, inst: Instance, outline: bool, all: bool) -> EdgeOut {
     }
     let soft = seg.n1.w > 1.5;
     // Seen through (`all`), they stay: a round would lose its shape.
-    if (soft && !all && g.viewport.w > 0.5) {
+    if (soft && !all && g.edge_flags.x > 0.5) {
         return none;
     }
     let corner = vec2<f32>(f32(k & 1u), select(-1.0, 1.0, k >= 2u));

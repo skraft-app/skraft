@@ -803,14 +803,15 @@ struct Globals {
     up: [f32; 4],
     key: [f32; 4],
     background: [f32; 4],
-    /// Target size in pixels, then half the width of edges and of lines, in pixels, then 1 when
-    /// the tangent joins are left out of what is opaque ([`Style::hide_tangent`]).
+    /// Target size in pixels, then half the width of edges and of lines, in pixels.
     viewport: [f32; 4],
     face_front: [f32; 4],
     face_back: [f32; 4],
     edge: [f32; 4],
     /// The tangent joins' ink and its opacity.
     edge_soft: [f32; 4],
+    /// x: 1 when the tangent joins are left out of what is opaque ([`Style::hide_tangent`]).
+    edge_flags: [f32; 4],
     /// The section plane in camera coordinates (`xyz · p + w > 0` is cut away).
     clip: [f32; 4],
     /// x: section on (1) or off (0); y: how much darker the caps are.
@@ -1997,11 +1998,12 @@ impl Renderer {
                 up: dir(DVec3::Z),
                 key: dir(DVec3::new(0.35, 0.25, 0.9)),
                 background: [bg[0], bg[1], bg[2], 1.0],
-                viewport: [size[0] as f32, size[1] as f32, edge_half, if style.hide_tangent { 1.0 } else { 0.0 }],
+                viewport: [size[0] as f32, size[1] as f32, edge_half, 0.0],
                 face_front: rgb(style.face_front),
                 face_back: rgb(style.face_back),
                 edge: rgb(style.edge),
                 edge_soft: style.edge_soft,
+                edge_flags: [if style.hide_tangent { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
                 clip,
                 section: [section_on, style.cap_shade, style.ghost_opacity, style.ghost_edge_opacity],
                 hatch_u,
