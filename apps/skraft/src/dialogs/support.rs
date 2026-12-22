@@ -233,17 +233,16 @@ const FACE: f32 = 16.0;
 /// many in all and what came in this year, « et n autres · Voir tous ».
 fn donors(ui: &mut egui::Ui, data: &Data, pictures: &mut Community) {
     let weak = ui.visuals().weak_text_color();
-    ui.horizontal(|ui| {
-        heading(ui, t!("support.backers"));
-        ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
-            if data.donor_count > 0 {
-                let received = money(data.year_received.amount, &data.year_received.currency);
-                let text =
-                    format!("{}  ·  {}", tp!("support.donors", data.donor_count as usize), t!("support.this_year", amount = received));
-                ui.label(egui::RichText::new(text).small().weak());
-            }
-        });
-    });
+    // The title, and how many give on its right, in the box's width: the count laid out after
+    // a title taking the whole width ran past the box and widened its body.
+    let right_top = ui.cursor().min + egui::vec2(ui.available_width(), 0.0);
+    heading(ui, t!("support.backers"));
+    if data.donor_count > 0 {
+        let received = money(data.year_received.amount, &data.year_received.currency);
+        let text = format!("{}  ·  {}", tp!("support.donors", data.donor_count as usize), t!("support.this_year", amount = received));
+        let font = egui::TextStyle::Small.resolve(ui.style());
+        ui.painter().text(right_top, egui::Align2::RIGHT_TOP, text, font, weak);
+    }
     if data.donors.is_empty() {
         ui.label(egui::RichText::new(t!("support.none")).color(weak));
         return;
