@@ -38,6 +38,13 @@
       "expect": { "/total": 5, "/parts/0/dims": [600, 400, 18], "/parts/2/dims": [684, 400, 18], "/parts/4/dims": [684, 564, 18],
                   "/parts/1/part": 8, "/parts/3/part": 16 } },
     { "call": "model.context.select", "params": { "ids": [] } },
-    { "shot": "paneling-05-made" }
+    { "shot": "paneling-05-made" },
+    { "note": "A side open: its generated body dashed, tagged; its source unfolded in the navigator.",
+      "call": "model.context.open", "params": { "ids": [5, 17] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
+    { "shot": "paneling-08-tag", "around": "view" },
+    { "note": "Its source unfolded in the navigator.",
+      "call": "ui.click", "params": { "where": { "handle": "navigator:fold:5/17/15" } }, "window": true },
+    { "shot": "paneling-07-navigator", "around": "card:view.navigator" }
   ]
 }

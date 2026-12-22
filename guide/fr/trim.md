@@ -32,7 +32,8 @@ Où : onglet « Construire », menu ▾ du groupe « Remodeler ». Pas de raccou
 
 La planche est toujours la même pièce, longue maintenant de 750, dans la « Liste des pièces ».
 Elle garde un corps "Fragment", en pointillés quand on ouvre la pièce : c'est la part de la
-source qu'elle garde. Un repère bleu, à droite de sa ligne dans le navigateur, le rappelle.
+source qu'elle garde. Un repère violet, à droite de sa ligne dans le navigateur, le rappelle
+([Reconnaître un corps qui suit](bodies.md#reconnaître-un-corps-qui-suit)).
 
 Le rognage reste modifiable : le clic droit sur la pièce, dans le navigateur ou dans la vue,
 propose « Modifier le rognage » ou « Éditer la pièce source » ; de même, une fois la pièce

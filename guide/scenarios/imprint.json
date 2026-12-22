@@ -37,6 +37,15 @@
     { "call": "model.geometry", "params": { "volume": false }, "expect": { "/parts/1/bounds/world/min": [8, 25, 400] } },
     { "call": "model.context.select", "params": { "ids": [] } },
     { "call": "ui.click", "params": { "where": { "handle": "navigator:eye:9" } }, "window": true },
-    { "shot": "imprint-04-moved" }
+    { "shot": "imprint-04-moved" },
+    { "note": "The shelf shown again, the upright unfolded: both ends of the link in the navigator.",
+      "call": "ui.click", "params": { "where": { "handle": "navigator:eye:9" } }, "window": true },
+    { "call": "ui.click", "params": { "where": { "handle": "navigator:fold:5" } }, "window": true },
+    { "shot": "imprint-05-navigator", "around": "card:view.navigator" },
+    { "note": "The upright open: its housing dashed and tagged.",
+      "call": "model.context.open", "params": { "ids": [5] } },
+    { "call": "model.context.select", "params": { "ids": [] } },
+    { "call": "view.camera", "params": { "perspective": true, "eye": [1150, -1050, 1150], "target": [170, 130, 330] } },
+    { "shot": "imprint-06-tag", "around": "view" }
   ]
 }
