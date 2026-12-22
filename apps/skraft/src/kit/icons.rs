@@ -56,6 +56,11 @@ icon!(REORIENT, "reorient");
 icon!(SLICE, "slice");
 icon!(TRIM, "trim");
 icon!(PANELING, "paneling");
+// What a generator's tool made, on the part and on its body (docs/model/generators.md): the tool's,
+// one piece filled — this one.
+icon!(SLICE_PIECE, "slice_piece");
+icon!(TRIM_PIECE, "trim_piece");
+icon!(PANELING_PIECE, "paneling_piece");
 icon!(ROUND, "round");
 icon!(CHAMFER, "chamfer");
 icon!(TAPER, "taper");

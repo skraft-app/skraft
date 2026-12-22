@@ -168,9 +168,14 @@ pub(super) struct BodyRow<'d> {
     sources: Vec<usize>,
 }
 
-/// The icon of a generator: its kind's tool's (docs/decisions/0078-generators-parts-made-from-a-source.md).
-fn generator_icon(kind: &skraft_model::GeneratorKind) -> egui::ImageSource<'static> {
-    icons::command(&format!("tool.{}", skraft_tools::generator_tool(kind).id())).unwrap_or(icons::PART)
+/// The icon of what a generator made, a part and its body: its kind's tool's, one piece filled
+/// (docs/model/generators.md#in-the-navigator).
+fn piece_icon(kind: &skraft_model::GeneratorKind) -> egui::ImageSource<'static> {
+    match skraft_tools::generator_tool(kind) {
+        skraft_tools::ToolKind::Trim => icons::TRIM_PIECE,
+        skraft_tools::ToolKind::Paneling => icons::PANELING_PIECE,
+        _ => icons::SLICE_PIECE,
+    }
 }
 
 /// A body's icon: its nature's; a linked body's says where it comes from: « Empreindre »; a
@@ -178,7 +183,7 @@ fn generator_icon(kind: &skraft_model::GeneratorKind) -> egui::ImageSource<'stat
 pub(in crate::workspaces::common) fn body_icon(doc: &Document, def: &skraft_model::Body) -> egui::ImageSource<'static> {
     match def.source {
         skraft_model::BodySource::Linked => icons::IMPRINT,
-        skraft_model::BodySource::Generated => doc.generator_of_body(def.id).map_or(icons::PART, |g| generator_icon(&g.kind)),
+        skraft_model::BodySource::Generated => doc.generator_of_body(def.id).map_or(icons::PART, |g| piece_icon(&g.kind)),
         skraft_model::BodySource::Local => nature_icon(def.nature()),
     }
 }
@@ -595,7 +600,7 @@ fn occurrence_line(
                 Some(source) => t!("panel.navigator.generated", made = made, source = source),
                 None => t!("panel.navigator.generated_unnamed", made = made),
             };
-            let r = crate::kit::widgets::source_mark(ui, generator_icon(&kind), tip);
+            let r = crate::kit::widgets::source_mark(ui, piece_icon(&kind), tip);
             crate::kit::handles::publish(|| format!("navigator:generated:{}", occurrence_key(row)), r.rect);
         }
         // A component bought or existing (docs/ui/parts-list.md#rows).

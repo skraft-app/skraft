@@ -1222,7 +1222,7 @@ fn marks(ui: &mut egui::Ui, doc: Option<&Document>) {
                     .response
                 });
                 specimen(ui, 1, "info_mark", |ui| info_mark(ui, icons::BOUGHT, t!("gallery.sample.tip")));
-                specimen(ui, 1, "source_mark", |ui| source_mark(ui, icons::PANELING, t!("gallery.sample.tip")));
+                specimen(ui, 1, "source_mark", |ui| source_mark(ui, icons::PANELING_PIECE, t!("gallery.sample.tip")));
                 for (label, hovered) in [("tag · tag_line", false), ("tag · hovered", true)] {
                     specimen(ui, 1, label, |ui| {
                         let (rect, r) = ui.allocate_exact_size(egui::vec2(60.0, 26.0), egui::Sense::hover());
