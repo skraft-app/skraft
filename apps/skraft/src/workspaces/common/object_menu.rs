@@ -106,6 +106,13 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
         drawn.set(drawn.get() + 1);
         clicked
     };
+    // « Retirer le panneautage », its source back where the part at the path says.
+    let remove_generator = |ui: &mut egui::Ui, g: &skraft_model::Generator, at: &EntityPath| {
+        let (label, tip) = skraft_tools::generator_remove_entry(doc, g);
+        let (generator, at) = (g.id, Some(at.clone()));
+        laid_out(ui, "remove_generator", MenuEntry::new(label).tip(tip))
+            .then_some(Action::Apply(Operation::RemoveGenerator { generator, at }))
+    };
     let navigator = place == Place::Navigator;
     let facts = Facts::of(editor, target);
     let Some(facts) = facts else { return false };
@@ -149,6 +156,7 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 if entry(ui, "edit_generator", skraft_tools::generator_edit_label(&g.kind)) {
                     actions.push(Action::EditGenerator(path.clone()));
                 }
+                actions.extend(remove_generator(ui, g, path));
                 // Its source too, through the generated body its part made has (chained: deeper).
                 if let Some((container, body)) = editor.source_entry_at(path)
                     && let Some(menu) = editor.node_menu_at(&container, body)
@@ -163,6 +171,9 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 separator(ui);
                 if entry(ui, "edit_node", menu.edit.clone()) {
                     actions.push(Action::EditNode(path.clone(), *body, true));
+                }
+                if let Some(g) = menu.generator.and_then(|g| doc.generator(g)) {
+                    actions.extend(remove_generator(ui, g, &path.part_path()));
                 }
                 if laid_out(ui, "open_node", crate::workspaces::common::viewport::node_menu::open_entry(ui, &menu)) {
                     actions.push(Action::EditNode(path.clone(), *body, false));

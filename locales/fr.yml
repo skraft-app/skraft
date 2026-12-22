@@ -1789,6 +1789,13 @@ node_menu:
   edit_taper: "Modifier l'effilement"
   edit_slice: "Modifier le tranchage"
   edit_trim: "Modifier le rognage"
+  remove_slice: "Retirer le tranchage"
+  remove_trim: "Retirer le rognage"
+  remove_paneling: "Retirer le panneautage"
+  # What taking the generator away does: its parts gone (counted), or the part trimmed as it was.
+  remove_tip: "La pièce source reprend sa place. La pièce qui en est tirée est retirée, avec ce qui lui a été ajouté"
+  remove_tip_plural: "La pièce source reprend sa place. Les %{count} pièces qui en sont tirées sont retirées, avec ce qui leur a été ajouté"
+  remove_tip_in_place: "La pièce retrouve sa forme d'avant. Ce qui lui a été ajouté depuis est retiré"
   edit_paneling: "Modifier le panneautage"
   edit_source: "Éditer la pièce source %{name}"
   # Its source's name automatic: not said (the part it was is gone).
@@ -2691,6 +2698,7 @@ operation:
   set_clearance: "Régler l'empreinte"
   # Generators (decision 0078).
   slice: "Trancher"
+  remove_generator: "Retirer le générateur"
   detach: "Détacher"
   # The content of parts made turned with their panel's axes, after the operation that turned them.
   turn_made: "Tourner le contenu des pièces"
@@ -2912,6 +2920,9 @@ warning:
   # … and the body nodes whose edges were on a body that left them (now in error).
   nodes_lost_edges: "arêtes perdues : %{names}"
   # Parts not put back in their linked machinings: their ends ask for places %{gap} apart.
+  # A generator taken away: the parts detached from it before.
+  detached_left: "%{count} pièce détachée reste en place"
+  detached_left_plural: "%{count} pièces détachées restent en place"
   not_reseated: "non replacé : %{names}, ses liens demandent deux positions distantes de %{gap}"
 
 error:

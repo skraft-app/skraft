@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use skraft_i18n::t;
+use skraft_i18n::{t, tp};
 use skraft_kernel::{Display, Job, Output, Solid};
 
 use std::collections::BTreeMap;
@@ -95,6 +95,8 @@ pub enum Warning {
     /// Sources not put back: their links ask for places `gap` apart
     /// (docs/decisions/0055-linked-bodies-through-imprints.md).
     NotReseated { names: Vec<String>, gap: String },
+    /// A generator taken away: how many parts detached from it before stay.
+    DetachedLeft(usize),
 }
 
 impl Warning {
@@ -122,6 +124,7 @@ impl std::fmt::Display for Warning {
                 f.write_str(&said.join(" · "))
             }
             Warning::NotReseated { names, gap } => f.write_str(&t!("warning.not_reseated", names = names.join(", "), gap = gap)),
+            Warning::DetachedLeft(n) => f.write_str(&tp!("warning.detached_left", *n)),
         }
     }
 }

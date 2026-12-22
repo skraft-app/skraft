@@ -170,8 +170,9 @@ impl Document {
     }
 
     /// A part made, consumed by the generator `generator`: its own generator makes it into that
-    /// one's source now (generators chained).
-    fn consumed_by(&mut self, part: Id, generator: Id) {
+    /// one's source now (generators chained). Taken away, the other way round: `part` that
+    /// generator, `generator` the part its source is again.
+    pub(super) fn consumed_by(&mut self, part: Id, generator: Id) {
         for g in &mut self.generators {
             for o in g.outputs.iter_mut().filter(|o| o.part == part) {
                 o.part = generator;

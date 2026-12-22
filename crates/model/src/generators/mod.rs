@@ -22,6 +22,8 @@ use crate::twins::Twins;
 use crate::{Error, FastMap, Refusal, Result};
 
 mod operations;
+mod places;
+mod remove;
 mod sources;
 mod stretch;
 mod update;

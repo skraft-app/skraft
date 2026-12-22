@@ -1629,6 +1629,13 @@ node_menu:
   edit_taper: "Edit the taper"
   edit_slice: "Edit the slicing"
   edit_trim: "Edit the Trimming"
+  remove_slice: "Remove the slicing"
+  remove_trim: "Remove the Trimming"
+  remove_paneling: "Remove the Paneling"
+  # What taking the generator away does: its parts gone (counted), or the part trimmed as it was.
+  remove_tip: "The source part takes its place again. The part made from it is removed, with what was added to it"
+  remove_tip_plural: "The source part takes its place again. The %{count} parts made from it are removed, with what was added to them"
+  remove_tip_in_place: "The part gets its former shape back. What was added to it since is removed"
   edit_paneling: "Edit the Paneling"
   edit_source: "Edit the source part %{name}"
   edit_source_unnamed: "Edit the source part"
@@ -2466,6 +2473,7 @@ operation:
   remove_linked: "Remove the Machinings"
   set_clearance: "Set the Imprint"
   slice: "Slice"
+  remove_generator: "Remove the Generator"
   detach: "Detach"
   # The content of parts made turned with their panel's axes, after the operation that turned them.
   turn_made: "Turn the Parts' Content"
@@ -2660,6 +2668,9 @@ warning:
   # … and the body nodes whose edges were on a body that left them (now in error).
   nodes_lost_edges: "edges lost: %{names}"
   # Parts not put back in their linked machinings: their ends ask for places %{gap} apart.
+  # A generator taken away: the parts detached from it before.
+  detached_left: "%{count} detached part stays in place"
+  detached_left_plural: "%{count} detached parts stay in place"
   not_reseated: "not put back: %{names}, its links ask for two places %{gap} apart"
 
 error:
