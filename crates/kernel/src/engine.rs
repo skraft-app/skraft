@@ -1072,14 +1072,19 @@ fn edge_drawn(record: &Record, m: &solidcore_tess::Mesh, i: usize) -> bool {
     m.shaded_edge_visible(i) && !m.seams.get(i).copied().unwrap_or(false) && !is_seam(record, i)
 }
 
+/// The two faces edge `i` of `record` bounds (the same one twice where a face meets itself);
+/// `None` for an edge of one face (a sheet's border) or of more.
+fn edge_faces(record: &Record, i: usize) -> Option<[u32; 2]> {
+    match record.edges.get(i)?.uses.as_slice() {
+        [a, b] => Some([a.face, b.face]),
+        _ => None,
+    }
+}
+
 /// Is edge `i` a seam: where a face meets itself (a cylinder's side), or between two pieces
 /// of one surface?
 fn is_seam(record: &Record, i: usize) -> bool {
-    let Some(e) = record.edges.get(i) else { return false };
-    let [a, b] = match e.uses.as_slice() {
-        [a, b] => [a.face, b.face],
-        _ => return false,
-    };
+    let Some([a, b]) = edge_faces(record, i) else { return false };
     if a == b {
         return true;
     }
@@ -1106,10 +1111,7 @@ fn smooth_edges(record: &Record, m: &solidcore_tess::Mesh, drawn: &[bool]) -> Ve
     let key = |p: &solidcore_record::Vec3| [(p.x / q).round() as i64, (p.y / q).round() as i64, (p.z / q).round() as i64];
     // The faces met at each point of a drawn edge joining two faces.
     let mut faces: HashMap<[i64; 3], Vec<(u32, DVec3)>> = HashMap::new();
-    let pair = |i: usize| match record.edges.get(i).map(|e| e.uses.as_slice()) {
-        Some([a, b]) if a.face != b.face => Some([a.face, b.face]),
-        _ => None,
-    };
+    let pair = |i: usize| edge_faces(record, i).filter(|[a, b]| a != b);
     for (i, poly) in m.edges.iter().enumerate() {
         if drawn.get(i).copied().unwrap_or(false) && pair(i).is_some() {
             for p in poly {
