@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/scene.rs, crates/tools/src/bvh.rs, crates/tools/src/editor/view.rs, crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/model/src/fast_hash.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/lib.rs]
+code: [crates/tools/src/scene.rs, crates/tools/src/bvh.rs, crates/tools/src/editor/view.rs, crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/kernel/src/fast_hash.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/lib.rs]
 ---
 
 # Display
@@ -163,7 +163,7 @@ occurrence path (an occurrence's parts, at any depth, form a run).
   distinct modules (`count_placed`), not per path; the stretch tool keeps its target while
   the scene's generation, the occurrences and the axes stay.
 - The maps and sets keyed by ids or addresses on these paths (a module's index, the
-  selection, the scene's) hash with `FastMap` / `FastSet` (model, `fast_hash.rs`): a
+  selection, the scene's) hash with `FastMap` / `FastSet` (kernel, `fast_hash.rs`): a
   multiplicative hash, several times cheaper than SipHash, whose resistance to chosen keys a
   desktop modeller does not need.
 - An operation on a few occurrences among many finds them by the module's index

@@ -48,6 +48,7 @@ pub mod drawing;
 #[cfg(feature = "engine")]
 mod engine;
 mod export;
+mod fast_hash;
 mod imprint;
 mod job;
 mod mesh_export;
@@ -79,6 +80,7 @@ pub use engine::{Context, Held, Inline, parallel_map, run, run_with};
 pub const KERNEL_STACK: usize = 256 << 20;
 pub use bounds::{PositionKey, box_corners, placed_bounds};
 pub use export::{ExportBody, ExportProduct, Facets, MIRROR, Paint, PaintTexture};
+pub use fast_hash::{FastBuild, FastHasher, FastMap, FastSet};
 pub use imprint::Clearance;
 pub use job::{Display, EARLIER, Job, JobId, JobResult, KernelService, Output, Progress, Quality, Task, Waker, decode, encode};
 pub use mesh_export::{MeshExport, MeshFormat};
