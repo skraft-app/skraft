@@ -1572,3 +1572,50 @@ fn a_pocket_s_floor_and_a_boss_s_top_are_lined() {
     let floor = lined_at(&stepped(true, true), DVec3::new(100.0, 100.0, 40.0), DVec3::Z, -18.0).unwrap();
     close(floor.volume().unwrap(), PI * 50.0 * 50.0 * 18.0, "the round floor");
 }
+
+/// Outward, a panel stops at the source across from it: a groove 30 wide and 50 deep, its other
+/// side `other` high, the first 100.
+#[cfg(feature = "engine")]
+fn grooved(other: f64, wall: f64) -> crate::Solid {
+    let end = 80.0 + wall;
+    profiled(&[[0., 0.], [end, 0.], [end, other], [80., other], [80., 50.], [50., 50.], [50., 100.], [0., 100.]].map(|p| (p, 0.)))
+}
+
+#[cfg(feature = "engine")]
+#[test]
+fn a_panel_outward_stays_out_of_the_source() {
+    let side = |source: &crate::Solid, thickness: f64| lined_at(source, DVec3::new(50.0, 75.0, 50.0), DVec3::X, thickness);
+    // Thicker than the groove, whose other side is as high: no room; past a thin wall neither, the
+    // piece beyond it no part of the panel.
+    assert!(matches!(side(&grooved(100.0, 50.0), 40.0), Err(crate::Error::ThinPanel)));
+    assert!(matches!(side(&grooved(100.0, 5.0), 40.0), Err(crate::Error::ThinPanel)));
+    // The other side lower: notched over it, all of its thickness above.
+    let source = grooved(70.0, 50.0);
+    let made = side(&source, 40.0).unwrap();
+    close(made.volume().unwrap(), (40.0 * 50.0 - 10.0 * 20.0) * 100.0, "notched");
+    assert!(shared(&made, &source) < 1e-6, "in the source");
+    // As thick as the groove: it fits.
+    close(side(&grooved(100.0, 50.0), 30.0).unwrap().volume().unwrap(), 30.0 * 50.0 * 100.0, "filling it");
+}
+
+/// Inward too, what a panel leaves past a gap of the part is no part of it.
+#[cfg(feature = "engine")]
+#[test]
+fn a_panel_inward_leaves_nothing_past_a_groove() {
+    let made = lined_at(&grooved(100.0, 10.0), DVec3::new(90.0, 20.0, 50.0), DVec3::X, -60.0).unwrap();
+    // Under the groove whole, 10 thick beside it; the first side's 20 past it left out.
+    close(made.volume().unwrap(), (60.0 * 50.0 + 10.0 * 50.0 + 20.0 * 50.0) * 100.0, "the panel");
+}
+
+/// Outward, the holes of the face lined stay ignored, a boss on it as a pocket in it; a pocket's
+/// floor is lined within its walls.
+#[cfg(feature = "engine")]
+#[test]
+fn outward_panels_of_pockets_and_bosses() {
+    for pocket in [true, false] {
+        let top = lined_at(&stepped(pocket, false), DVec3::new(10.0, 10.0, 100.0), DVec3::Z, 18.0).unwrap();
+        close(top.volume().unwrap(), 200.0 * 200.0 * 18.0, "the top");
+    }
+    let floor = lined_at(&stepped(true, false), DVec3::new(100.0, 100.0, 40.0), DVec3::Z, 18.0).unwrap();
+    close(floor.volume().unwrap(), 100.0 * 100.0 * 18.0, "the floor");
+}

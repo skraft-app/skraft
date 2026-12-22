@@ -7,10 +7,10 @@ use std::cell::OnceCell;
 use std::collections::HashMap;
 
 use glam::{DAffine3, DVec2, DVec3};
-use solidcore_record::brep::{Brep as Record, Loop};
+use solidcore_record::brep::{Brep as Record, Loop, Shell};
 
 use super::named::{PANEL_LEVEL, PANEL_SOURCE, PANEL_ZONE, PanelMade, PanelTask, source_tags};
-use super::trims::BOX_QUADS;
+use super::trims::{BOX_QUADS, Side};
 use super::{ArcCut, PanelFace, PanelMesh, panels};
 use crate::names::{FaceMap, FaceName, FaceTag, InputNames, under};
 use crate::snaps::plane_of;
@@ -116,6 +116,19 @@ fn boolean_turned(a: &Solid, b: &Solid, op: BooleanOp) -> Result<Solid> {
     Err(first.expect("a turn tried"))
 }
 
+/// `solid` `op` `tool`, for a panel: nothing left of it, it is thinner than asked.
+fn less(solid: &Solid, tool: &Solid, op: BooleanOp) -> Result<Solid> {
+    match boolean_turned(solid, tool, op) {
+        Err(Error::Empty(_)) => Err(Error::ThinPanel),
+        made => made,
+    }
+}
+
+/// `plane` moved by the rigid `t`.
+fn placed(plane: &Plane, t: &DAffine3) -> Plane {
+    Plane { point: t.transform_point3(plane.point), normal: t.transform_vector3(plane.normal) }
+}
+
 /// Has `solid`, in a panel's axes, a face on its level `z`?
 fn has_level(solid: &Solid, z: f64) -> bool {
     solid.planes().any(|p| p.normal.z.abs() > 1.0 - 1e-6 && (p.point.z - z).abs() < super::geom::TOLERANCE)
@@ -142,38 +155,28 @@ fn boxed(c: &[DVec3]) -> Result<Solid> {
 }
 
 impl super::Panel {
-    /// The panel as it is made, in its own axes: built, then less what it gives up
-    /// ([`super::Trims`]) — kept within the lump of `source` its face bounds, that lump's
-    /// openings filled; less the panels `all` it runs into, or of each what lies beyond the plane
-    /// between them. [`Error::ThinPanel`] when one of its two levels is gone whole: the panel
-    /// thinner than asked all over.
+    /// The panel as it is made, in its own axes: on its side of the source ([`Self::aside`]), then
+    /// less the panels `all` it runs into, or of each what lies beyond the plane between them.
+    /// [`Error::ThinPanel`] when one of its two levels is gone whole: the panel thinner than asked
+    /// all over.
     fn settled(&self, all: &[super::Panel], mesh: &PanelMesh, records: &[u32], source: &Solid) -> Result<Built> {
-        let mut built = self.built()?;
-        if self.trims.is_empty() {
+        let mut built = self.aside(mesh, records, source)?;
+        if self.trims.yields.is_empty() {
             return Ok(built);
         }
         let to_frame = self.frame.inverse();
-        let plane = |p: &Plane| Plane { point: to_frame.transform_point3(p.point), normal: to_frame.transform_vector3(p.normal) };
         let mut solid = built.solid;
-        let less = |solid: &Solid, tool: &Solid, op| match boolean_turned(solid, tool, op) {
-            Err(Error::Empty(_)) => Err(Error::ThinPanel),
-            made => made,
-        };
-        if self.trims.within {
-            let lump = super::filled::filled(source.record(), records[self.face] as usize)
-                .ok_or_else(|| Error::Kernel { call: "panel".into(), message: "the source's lump".into() })?;
-            solid = less(&solid, &lump.transformed(&to_frame)?, BooleanOp::Intersection)?;
-            for (f, &r) in records.iter().enumerate().filter(|(f, _)| !mesh.is_facet(*f)) {
-                built.bounds.extend(plane_of(&source.record().faces[r as usize].surface).map(|p| (plane(&p), f)));
-            }
-        }
         for y in &self.trims.yields {
             let other = &all[y.to];
-            let made = other.built()?;
+            let made = match other.aside(mesh, records, source) {
+                // Refused itself: nothing to butt against.
+                Err(Error::ThinPanel) => continue,
+                made => made?,
+            };
             let place = to_frame * other.frame;
             let mut tool = made.solid.transformed(&place)?;
             if let Some(beyond) = &y.beyond {
-                let b = plane(beyond);
+                let b = placed(beyond, &to_frame);
                 // The half space beyond the plane, as a box holding the other.
                 let reach =
                     tool.record().vertices.iter().map(|v| DVec3::from_array(v.point).distance(b.point)).fold(self.reach(), f64::max) * 2.0
@@ -199,16 +202,65 @@ impl super::Panel {
                     PanelFace::Side(Some(f)) => *f,
                     PanelFace::Side(None) => continue,
                 };
-                let point = place.transform_point3(made.poly.vertices[f.loops[0][0] as usize]);
-                built.bounds.push((Plane { point, normal: place.transform_vector3(f.normal).normalize_or_zero() }, from));
+                let point = made.poly.vertices[f.loops[0][0] as usize];
+                built.bounds.push((placed(&Plane { point, normal: f.normal.normalize_or_zero() }, &place), from));
+            }
+            // What bounds the other past its own faces may bound this one.
+            built.bounds.extend(made.bounds.iter().map(|(p, f)| (placed(p, &place), *f)));
+        }
+        built.solid = self.kept(solid)?;
+        Ok(built)
+    }
+
+    /// The panel built, on its side of `source`: within the lump of it its face bounds, or out of
+    /// it, that lump's openings filled.
+    fn aside(&self, mesh: &PanelMesh, records: &[u32], source: &Solid) -> Result<Built> {
+        let mut built = self.built()?;
+        let Some(side) = self.trims.source else { return Ok(built) };
+        let to_frame = self.frame.inverse();
+        let lump = super::filled::filled(source.record(), records[self.face] as usize)
+            .ok_or_else(|| Error::Kernel { call: "panel".into(), message: "the source's lump".into() })?;
+        let op = match side {
+            Side::Within => BooleanOp::Intersection,
+            Side::Without => BooleanOp::Difference,
+        };
+        built.solid = self.kept(less(&built.solid, &lump.transformed(&to_frame)?, op)?)?;
+        for (f, &r) in records.iter().enumerate().filter(|(f, _)| !mesh.is_facet(*f)) {
+            built.bounds.extend(plane_of(&source.record().faces[r as usize].surface).map(|p| (placed(&p, &to_frame), f)));
+        }
+        Ok(built)
+    }
+
+    /// What is kept of `solid`, the panel cut: its pieces on the face it lines, not one left
+    /// across what cut it (past a wall thinner than the panel); refused without one of its levels.
+    fn kept(&self, solid: Solid) -> Result<Solid> {
+        let levels = self.levels();
+        let mut kept = solid;
+        if kept.pieces() > 1 {
+            let r = kept.record();
+            let mut on_face: Vec<Solid> = Vec::new();
+            let mut seen = 0;
+            for region in r.regions.iter().skip(1).filter(|region| !region.void) {
+                let Some(f) = region.shells.iter().find_map(|&s| match &r.shells[s as usize] {
+                    Shell::Faces { faces, .. } => faces.first(),
+                    _ => None,
+                }) else {
+                    continue;
+                };
+                seen += 1;
+                let piece = super::filled::lump(r, f.face as usize, false)
+                    .ok_or_else(|| Error::Kernel { call: "panel".into(), message: "a piece of it".into() })?;
+                if has_level(&piece, levels[0]) {
+                    on_face.push(piece);
+                }
+            }
+            if on_face.len() < seen {
+                let mut pieces = on_face.into_iter();
+                let first = pieces.next().ok_or(Error::ThinPanel)?;
+                kept = pieces.try_fold(first, |a, b| boolean_turned(&a, &b, BooleanOp::Union))?;
             }
         }
-        let levels = self.levels();
-        if !levels.iter().all(|&z| has_level(&solid, z)) {
-            return Err(Error::ThinPanel);
-        }
-        built.solid = solid;
-        Ok(built)
+        if levels.iter().all(|&z| has_level(&kept, z)) { Ok(kept) } else { Err(Error::ThinPanel) }
     }
 
     /// Its levels along blue: its face's plane, and across.

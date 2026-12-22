@@ -131,14 +131,18 @@ a round, a chamfer or a machining above holds when the source changes.
 
 The planes above come from the faces meeting the panel's own; OCL's stop there. A panel may
 then run out of the source past a face farther off (a chamfer thinner than the panel: its plane,
-carried on, leaves through the top), or into a panel no edge joins it to (behind a round tighter
-than the thickness, across a part narrower than two panels). Both are found on the polyhedra
+carried on, leaves through the top), outward into the source across from it (a groove narrower
+than the panel), or into a panel no edge joins it to (behind a round tighter
+than the thickness, across a part narrower than two panels). All are found on the polyhedra
 (`paneling/trims.rs`: the edges, moved a little within, read in and out of the other) and cut by
 the kernel's booleans (`Panel::settled`), only on the panels concerned:
 
-- **Inward, a panel stays within the source**, the holes and pockets of its planar faces filled
-  (`paneling/filled.rs`, on the record): a face's holes are left out of its panel, a cut must not
-  bring them back.
+- **Inward, a panel stays within the source; outward, out of it**, what stands in the holes of
+  its planar faces left out (`paneling/filled.rs`, on the record): a panel ignores its face's
+  holes, a cut must not bring them back — nor a boss on the face notch it. A pocket's floor, a
+  boss's top, are met through such a hole: it is kept then, with the face it is of.
+- **What a cut leaves off the face lined is dropped**: past a wall thinner than the panel, or a
+  gap of the part, a piece on its own is no part of the panel.
 - **Two panels no edge joins never overlap**; the paneling's joint says who gives way, no edge
   being there to switch it: flat, the later butts against the earlier; mitred, each keeps what
   lies nearer its own face, so that two alike stay equal. Two whose faces look the same way have
@@ -151,8 +155,7 @@ the kernel's booleans (`Panel::settled`), only on the panels concerned:
 The face a cut leaves is named by the source's face it lies on, or by the one the other panel
 lines (its side's own source for a side). Such panels are compared as they are made, by their
 solids. What runs out or overlaps by less than 0.3 mm is left when the source has curved faces,
-their facets lying up to 0.1 mm off them (0.05 mm else). Outward, a panel thicker than the hollow
-it stands in still runs into the source.
+their facets lying up to 0.1 mm off them (0.05 mm else).
 
 ## What it makes
 

@@ -36,7 +36,7 @@ pub use engine::PanelSource;
 pub use mesh::Edge;
 pub use named::{PANEL_LEVEL, PANEL_SOURCE, PANEL_ZONE, PanelMade, PanelTask, source_tags};
 pub use source::SourceError;
-pub use trims::{Trims, Yield};
+pub use trims::{Side, Trims, Yield};
 
 /// The joint along an edge between two panels.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]

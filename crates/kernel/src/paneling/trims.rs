@@ -1,6 +1,7 @@
 //! What a panel gives up besides what its neighbours take (docs/tools/paneling.md#beyond-its-neighbours).
 //! Its planes come from the faces meeting its own only: it may run out of the source past a face
-//! farther off (a chamfer thinner than the panel), or into a panel no edge joins it to (behind a
+//! farther off (a chamfer thinner than the panel), outward into it (across a groove narrower than
+//! the panel), or into a panel no edge joins it to (behind a
 //! round tighter than the panel, across a narrow part). Found here on the polyhedra, cheaply; cut
 //! by the kernel, exactly ([`super::Panel::settled`]).
 
@@ -20,17 +21,26 @@ const DEPTH: f64 = 0.05;
 /// cut may take a part of it.
 const PIECES: usize = 8;
 
+/// Which side of the source a panel is kept on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Side {
+    /// Inward: it runs out of the source, only what lies within is kept.
+    Within,
+    /// Outward: it runs into the source, only what lies out of it is kept.
+    Without,
+}
+
 /// What a panel gives up, asked of the kernel's booleans.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Trims {
-    /// It runs out of the source: only what lies within is kept.
-    pub within: bool,
+    /// It crosses the source: the side of it kept.
+    pub source: Option<Side>,
     pub yields: Vec<Yield>,
 }
 
 impl Trims {
     pub fn is_empty(&self) -> bool {
-        !self.within && self.yields.is_empty()
+        self.source.is_none() && self.yields.is_empty()
     }
 }
 
@@ -99,7 +109,7 @@ impl<'a> Body<'a> {
         Some(Body::new(fans(&poly), edges, Some(panel)))
     }
 
-    /// The source as a panel is to stay within: `faces` ([`joined`]), what stands in
+    /// The source as a panel is to stay within, or out of: `faces` ([`joined`]), what stands in
     /// their holes left out, filled ([`super::filled`] on the record).
     fn source(m: &Mesh, holes: &[Vec<Vec<usize>>], faces: &[usize]) -> Self {
         let mut tris = Vec::new();
@@ -306,7 +316,7 @@ pub(super) fn find(m: &Mesh, mesh: &PanelMesh, paneling: &Paneling, panels: &mut
     // The source as each panel's face sees it, once for those that see the same.
     let mut sources: Vec<(Vec<usize>, Body<'_>)> = Vec::new();
     for (i, body) in bodies.iter().enumerate() {
-        let Some(body) = body.as_ref().filter(|_| !outward) else { continue };
+        let Some(body) = body else { continue };
         let faces = joined(m, &holed, panels[i].face);
         let at = sources.iter().position(|(seen, _)| *seen == faces).unwrap_or_else(|| {
             let source = Body::source(m, &mesh.holes, &faces);
@@ -314,7 +324,10 @@ pub(super) fn find(m: &Mesh, mesh: &PanelMesh, paneling: &Paneling, panels: &mut
             sources.len() - 1
         });
         let source = &sources[at].1;
-        trims[i].within = body.leaves(source, depth);
+        trims[i].source = match outward {
+            false => body.leaves(source, depth).then_some(Side::Within),
+            true => body.meets(source, depth).then_some(Side::Without),
+        };
     }
     for j in 1..panels.len() {
         let edges = m.face_edges(panels[j].face);
