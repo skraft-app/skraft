@@ -340,8 +340,10 @@ for it — a `;` moves on to the next bubble (the rectangle's red, then green si
 it reads as when that says more (`2*@ = 100 mm`, but `600`, not `600 = 600 mm`), greyed after
 the text typed so the two are told apart. An item that does not read yet shows as typed. A
 value repeated by `=` shows `= <result>`, greyed. The bubble being typed into is framed 2 px
-with a fixed caret, right after the text typed (before the result). Already typed bubbles keep
-their text and the others keep the cursor's measure. The preview's geometry still follows the
+with a fixed caret, right after the text typed (before the result). Nothing typed yet, the
+bubble of the first value is framed 2 px, without a caret (`PreviewLabel::waits`, set by the
+editor): where typing goes is seen before it starts, among several bubbles (a rectangle's
+sides). Already typed bubbles keep their text and the others keep the cursor's measure. The preview's geometry still follows the
 cursor: Enter applies the text. A value with no bubble on screen (the height typed with the
 base, a count `5x`, a point `[x;y;z]`) shows only in the box. A bubble too short to write (a
 move not started) shows only while it is typed (`hidden`). Every drawing tool ties its
