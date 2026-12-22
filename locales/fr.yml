@@ -752,13 +752,13 @@ support:
       gain: "Une seule erreur de cote évitée et c'est remboursé"
     dejeuner:
       name: "Un déjeuner"
-      gain: "Moins cher qu'une pièce gâchée"
+      gain: "Une pièce sauvée au calepinage, et c'est payé"
     livre:
       name: "Un livre"
       gain: "Une heure de dessin gagnée par mois, et c'est rentabilisé"
     outil:
       name: "Un bon outil"
-      gain: "Moins cher qu'une journée de travail perdue"
+      gain: "Une journée de travail épargnée par mois, et c'est amorti"
 
 # The command palette (Cmd/Ctrl+K).
 palette:

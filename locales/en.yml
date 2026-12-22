@@ -679,13 +679,13 @@ support:
       gain: "One dimension mistake avoided and it has paid for itself"
     dejeuner:
       name: "A lunch"
-      gain: "Cheaper than one wasted part"
+      gain: "One part saved by the cutting diagram, and it's paid for"
     livre:
       name: "A book"
       gain: "One hour of drawing saved a month, and it pays off"
     outil:
       name: "A good tool"
-      gain: "Cheaper than one lost working day"
+      gain: "One working day saved a month, and it is paid off"
 
 palette:
   title: "$t(common.command_palette)"
