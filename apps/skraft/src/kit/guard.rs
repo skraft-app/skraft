@@ -108,6 +108,8 @@ const NOT_IN_GALLERY: &[&str] = &[
     "band_color",
     "set_drag_ghost",
     "paint_drag_ghost",
+    // A list's scroll under a drag: no look of its own.
+    "drag_scroll",
     // A `band_block`'s band, down a row of its own: shown by the parts list's summary.
     "row_band",
     // The frame of `IconButton`'s `Look::Bar`, shown by it.
