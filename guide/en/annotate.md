@@ -50,11 +50,11 @@ The “Dimension” group has five tools. Each ends with Space, Esc goes back a 
 <!-- src: 2cdff3c2f2a3 -->
   ![A round and a chamfer dimensioned, in the front and top views](../images/en/annotate-08-blends.png)
 
-<!-- src: 0c403abde603 -->
-The tools take only what the view shows: in a “Lines” view, the hidden edges, drawn dotted, can
-be dimensioned too; in a “Rendered” or “Hybrid” view, only the visible vertices, edges and
-outlines, and the centres of a circle or a polygon one of whose edges shows. An edge partly
-hidden is taken by its visible part.
+<!-- src: fab771f5b66a -->
+The tools take only what the view shows: in a “Visible and hidden edges” view, the hidden edges,
+drawn dotted, can be dimensioned too; in a “Visible edges”, “Rendered” or “Hybrid” view, only the
+visible vertices, edges and outlines, and the centres of a circle or a polygon one of whose edges
+shows. An edge partly hidden is taken by its visible part.
 
 <!-- src: 6ded5f6ce88b -->
 A dimension gives the true measure, whatever the view's scale, and follows the model when it

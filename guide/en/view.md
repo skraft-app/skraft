@@ -182,6 +182,40 @@ In the view bar's ▾ or the [“Command Palette”](palette.md):
 - “Guides” shows or hides the guides;
 - “Silhouettes” draws the apparent outline of curved faces, as a cylinder's side.
 
+<!-- src: 5f4c60a784f6 -->
+**Tangent edges** separate two faces that carry on from each other with no angle: a round and the
+faces it joins, for example. They are drawn softened, in a tone barely darker than the part, so
+that they are not mistaken for sharp edges.
+
+<!-- src: 02e95bf4288a -->
+![A top with rounded edges, the edges of the rounds softened](../images/en/view-14-tangent-edges.png)
+
+<!-- src: fd0f01392e4c -->
+“Preferences”, “Model” tab, “Tangent edges”: “Visible” (as the other edges), “Softened” (the
+default) or “Hidden”. When hidden, they stay softened on what is seen see-through (the bodies of
+an open part, “X-Ray”), or a round would lose its shape. The setting is saved with the document.
+
+<!-- src: 982d0184bf23 -->
+**The grid** lies on the ground of what you are editing, around the place you are looking at, and
+fades towards its edges. Its divisions follow the document's units: ten by ten in metric (1, 10,
+100 mm…); in inches and feet, by quarters up to the inch (1/16", 1/4", 1"), then the foot, and ten
+by ten beyond (1', 10'…). As you zoom in, a finer division fades in when its squares get large
+enough, and the coarsest one dims as you zoom out.
+
+<!-- src: 471d8c472dad -->
+When a tool waits for a point and the pointer hovers nothing, the point snaps to the nearest
+crossing of the finest division drawn: “On grid”. To put a point freely on the ground, hide the
+grid.
+
+<!-- src: af5817cf5986 -->
+**The grid's step** shows at the bottom right of the view: “Grid: 10 mm”, the distance between two
+crossings where the point would snap under the pointer. In perspective, the ground close by is
+divided more finely than the ground far away: the step changes as you move the pointer around. Off
+the grid, it is the step at the middle of the view.
+
+<!-- src: 7f13e00b0dd3 -->
+![The grid, the pointer snapped to one of its crossings, its step at the bottom right](../images/en/view-13-grid.png)
+
 <!-- src: e38fcab231c8 -->
 ## Hiding a part
 

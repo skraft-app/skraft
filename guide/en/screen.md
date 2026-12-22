@@ -8,20 +8,23 @@ Every page of the guide refers to the regions of this window. They are shown her
 <!-- src: 334881b2ac47 -->
 ![The Skraft window and its numbered regions](../images/en/screen-01-window.png)
 
-<!-- src: 6d89c3763d61 -->
+<!-- src: 122d4fb52550 -->
 1. **The ribbon.** On the left, the workspace: “Modeling” to draw, “Parts list” to count the
    parts, “Drawing” for sheets to print. On the right, the “Build”, “Compose” and “Inspect”
    tabs, each with its tools in groups: “Draw”, “Manipulate”, “Reshape”… A lit tool is the
    current one. When it is out of sight, what holds it lights up in its place: its group's name
    if it is only in the group's menu, its tab's name if another tab is shown.
 2. **The tool's options.** What the current tool lets you set: for the “Cuboid”, its “Offset”, its
-   “Fillet” and its other options. They change with the tool.
+   “Fillet” and its other options. They change with the tool. When the window is too narrow to
+   show them all, those that do not fit go into the “»” menu at the end of the bar.
 3. **“Entity Info”.** What is selected: its name, its dimensions, its material, and what to
    change them with.
 4. **“Materials”.** The “Materials”, the “Coverings” and the “Finishes” to apply to the parts.
 5. **“Navigator”.** What the model holds: its parts and its modules, as a tree. Clicking a row
    selects what it names in the view. A coloured line runs down the left edge, from the file's
-   name to where you are working (the module you entered, the part open).
+   name to where you are working (the module you entered, the part open). A row moves by dragging
+   it, a part onto a module's row to put it in there, for example. While it is dragged, nearing the
+   top or the bottom of the list scrolls it, and pausing on a folded row unfolds it.
 6. **The view bar.** The standard views, “Zoom Extents” which shows the whole model, “Parallel
    Projection”, “X-Ray” which lets you see inside the parts, and “Show Section Cut”; at its foot,
    in an open part, the settings of that level, such as “Hide Rest of Model”.

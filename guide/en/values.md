@@ -10,7 +10,8 @@ every tool; each one's page says what it expects at each step.
 <!-- src: 4ea8a0351d7d -->
 ![A cuboid's base: `600` typed for the first length, `@*2` for the second](../images/en/values-01-typing.png)
 
-<!-- src: a7c5025c8795 -->
+<!-- src: 4cb283c9fe92 -->
+Before you type anything, the bubble with the thicker frame is the one your typing fills first.
 Each bubble shows the value typed for it, and a calculation shows its result there, in grey.
 The semicolon moves on to the next bubble. Until you press Enter, the preview still follows the
 mouse.

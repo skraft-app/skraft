@@ -49,10 +49,12 @@ in modeling, a coloured line runs down the left edge beside the active path: the
 active presentation and sheet, the compositions you entered. A double click, or F2, renames a
 presentation, a sheet or a view.
 
-<!-- src: e10bdec8189c -->
+<!-- src: 3239b9a5e8b9 -->
 - A sheet moves by dragging its row, to another place or another presentation; with the copy
   key (Option on Mac, Ctrl elsewhere), a copy goes there instead.
 - An element dragged onto another sheet's row goes there, at the same place on the paper.
+- While a row is dragged, nearing the top or the bottom of the list scrolls it, and pausing on a
+  folded row unfolds it.
 - At the end of an element's row: the eye hides it, the padlock locks it (“Lock”: it can no
   longer be selected), and the arrows put it above or under the next one.
 - A presentation's menu (right click): “Save as Template” and “Delete Presentation”; a sheet's:
@@ -110,18 +112,32 @@ moves only along its side. It takes its base view's style. Hidden edges are dash
 <!-- src: 72d43a1aa577 -->
 The “Style” group changes the views selected:
 
-<!-- src: 205b47dd7bb9 -->
-- “Lines”: the edges alone, hidden ones dashed;
+<!-- src: f9fdd8056674 -->
+- “Visible and hidden edges”: the edges alone, hidden ones dashed;
+- “Visible edges”: the edges you can see, alone; the parts hide what is behind them;
 - “Rendered”: a picture of the parts, as in the 3D view;
 - “Hybrid”: the picture, its edges over it.
 
 <!-- src: cbdba1f0e0e9 -->
 ![The top view in “Hybrid”](../images/en/drawing-07-hybrid.png)
 
+<!-- src: 746fe92f3371 -->
+![The left view in “Visible edges”: the drilled hole no longer shows](../images/en/drawing-07-visible-edges.png)
+
 <!-- src: b5db9901f389 -->
 A view hides what lies under it, on the paper's white. Ticking “Transparent background”, in its
 entity info, lets it show: a frame, a line or another view it overlaps. A projected view takes
 its base view's background when it is made.
+
+<!-- src: 48cecd9acb96 -->
+**Tangent edges**, between a round and the faces it joins, are drawn thin and grey, so that they
+are not mistaken for sharp edges; a tangent edge seen edge-on is still an outline, drawn thick.
+“Tangent edges”, in the view's entity info: “Visible” (as the other edges, hidden ones included),
+“Softened” (the default: thin, hidden ones left out) or “Hidden”. A projected view takes its base
+view's setting when it is made.
+
+<!-- src: c4869e5797d2 -->
+![A block with its vertical edges rounded: in the front view, the tangent edges drawn thin](../images/en/drawing-13-tangent-edges.png)
 
 <!-- src: 76c787ebd9ea -->
 ## Framing a view

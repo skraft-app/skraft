@@ -125,7 +125,7 @@ On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 29f718d7dffe -->
+<!-- src: 24a87e95f3dc -->
 - “Panel” takes a whole part: the tool is not available in an open part, of which only the
   bodies are taken.
 - “This part has no planar face to panel”: only the flat faces carry a dot; a curved face, a
@@ -136,6 +136,15 @@ On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
   it says “This panel cannot be computed with these settings”. As long as a dot is red, the
   validation is refused: “A panel cannot be computed: change the thickness, the order of the
   faces or the joints”.
+- A panel does not go outside the part: where a chamfer smaller than the thickness would let it
+  stick out, it is cut flush with the next face (“Inward” direction). Outward, it does not go into
+  the part: facing a wall that is too close, it is notched.
+- Two panels with no edge in common do not overlap, behind a round tighter than the thickness for
+  example. With “Flat Joint”, the first one taken runs through and the next one butts against it;
+  with “Miter Joint”, both are cut halfway and may stay one same part.
+- “This panel would be thinner than asked: the part or another panel leaves it no room”: on a red
+  dot, two panels of 18 in a part 30 wide, or a panel of 40 in a groove of 30, for example. Reduce
+  the thickness or leave one of the faces.
 - A red dot as soon as the pointer reaches the part, before any computation: hovered, it says
   “This face cannot be lined: the part does not tell it apart from another face”. It happens to
   a face cut in two, by a groove for example: its two pieces stay the same face for the part.

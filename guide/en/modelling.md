@@ -166,11 +166,11 @@ enters it, to work on its parts; “Ungroup” takes it apart.
 <!-- src: 39e1e4623754 -->
 ## Points and alignments
 
-<!-- src: b2b3df38431f -->
+<!-- src: 3bda99ff30fa -->
 When a tool waits for a point, the pointer catches what it hovers, and a tooltip says what:
 “Endpoint” on a vertex, “Midpoint” or “Third” on an edge, “Center” of a circle or a regular
-polygon (not of a square), “On edge”, “On face”. A point comes before an edge, an edge before a
-face.
+polygon (not of a square), “On edge”, “On face”, and “On grid” when nothing is hovered and the
+[grid](view.md#what-the-view-shows) is shown. A point comes before an edge, an edge before a face.
 
 <!-- src: 908d4b9b2f92 -->
 From a tool's start point, the pointer also follows the red, green and blue axes: a dotted line
