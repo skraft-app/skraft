@@ -476,6 +476,12 @@ pub struct Style<'a> {
     pub face_back: [f32; 3],
     /// Edges and silhouettes.
     pub edge: [f32; 3],
+    /// The edges joining two faces tangentially ([`skraft_kernel::Mesh::edge_smooth`]), its
+    /// alpha laying it over the faces (docs/render/look.md#tangent-edges).
+    pub edge_soft: [f32; 4],
+    /// Leave the tangent joins out — of what is opaque only: seen through (a ghost, X-ray,
+    /// faint edges), a round would lose its shape, they keep `edge_soft`.
+    pub hide_tangent: bool,
     /// The grid's lines (mixed over the background, its tens more than the others).
     pub grid: [f32; 3],
     /// The colours faces and placements refer to (linear RGB; alpha unused).
@@ -509,6 +515,8 @@ impl Default for Style<'_> {
             face_front: [0.92, 0.91, 0.87],
             face_back: [0.55, 0.60, 0.72],
             edge: [0.02, 0.02, 0.03],
+            edge_soft: [0.02, 0.02, 0.03, 0.35],
+            hide_tangent: false,
             grid: [0.3, 0.3, 0.3],
             palette: &[],
             textures: &[],
@@ -620,8 +628,9 @@ struct Vertex {
 /// A segment of an edge (a B-rep edge's, or a silhouette candidate's: a mesh edge inside a
 /// curved surface), read by the vertex shader from a storage buffer (`EdgeSegment` in
 /// shader.wgsl, its quad's corners indexed by [`SEGMENT_INDICES`]): its ends, and the outward
-/// normals of the two triangles along it (`w`: 1, 0 when there is none) — an edge whose two
-/// faces turn away is not drawn, an outline only where one does.
+/// normals of the two triangles along it (`w`: 1, 0 when there is none; `n1.w` 2 on a tangent
+/// join's segment, [`SOFT`]) — an edge whose two faces turn away is not drawn, an outline only
+/// where one does.
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct Segment {
@@ -630,6 +639,10 @@ struct Segment {
     n1: [f32; 4],
     n2: [f32; 4],
 }
+
+/// `Segment::n1.w` on a tangent join's segment: a triangle along it, and the soft ink
+/// (docs/render/look.md#tangent-edges).
+const SOFT: f32 = 2.0;
 
 /// How far off the view (pixels) an occurrence's box may lie and still be drawn: its edges are
 /// widened on screen, its silhouettes too ([`in_view`]).
@@ -790,11 +803,14 @@ struct Globals {
     up: [f32; 4],
     key: [f32; 4],
     background: [f32; 4],
-    /// Target size in pixels, then half the width of edges and of lines, in pixels.
+    /// Target size in pixels, then half the width of edges and of lines, in pixels, then 1 when
+    /// the tangent joins are left out of what is opaque ([`Style::hide_tangent`]).
     viewport: [f32; 4],
     face_front: [f32; 4],
     face_back: [f32; 4],
     edge: [f32; 4],
+    /// The tangent joins' ink and its opacity.
+    edge_soft: [f32; 4],
     /// The section plane in camera coordinates (`xyz · p + w > 0` is cut away).
     clip: [f32; 4],
     /// x: section on (1) or off (0); y: how much darker the caps are.
@@ -1569,13 +1585,14 @@ impl Renderer {
             &[Some(face_layout), Some(instance_layout.clone())],
             wgpu::DepthStencilState { stencil: stencil(wgpu::CompareFunction::Equal, Keep), ..depth(true, nearer) },
         ));
-        let edges = edge_pipeline("edges", "vs_edge", "fs_edge", depth(true, nearer), None);
-        let edges_all = edge_pipeline("edges (all)", "vs_edge_all", "fs_edge", depth(true, nearer), None);
-        let silhouettes = edge_pipeline("silhouettes", "vs_silhouette", "fs_edge", depth(true, nearer), None);
+        // Blended: a tangent join's ink is see-through (the others' opaque).
         let alpha = Some(wgpu::BlendState::ALPHA_BLENDING);
+        let edges = edge_pipeline("edges", "vs_edge", "fs_edge", depth(true, nearer), alpha);
+        let edges_all = edge_pipeline("edges (all)", "vs_edge_all", "fs_edge", depth(true, nearer), alpha);
+        let silhouettes = edge_pipeline("silhouettes", "vs_silhouette", "fs_edge", depth(true, nearer), None);
         let edges_faint = edge_pipeline("edges (faint)", "vs_edge_all", "fs_edge_faint", depth(false, nearer), alpha);
         let silhouettes_faint = edge_pipeline("silhouettes (faint)", "vs_silhouette", "fs_edge_faint", depth(false, nearer), alpha);
-        let edges_dashed = edge_pipeline("edges (dashed)", "vs_edge_all", "fs_edge_dashed", depth(true, nearer), None);
+        let edges_dashed = edge_pipeline("edges (dashed)", "vs_edge_all", "fs_edge_dashed", depth(true, nearer), alpha);
         let silhouettes_dashed = edge_pipeline("silhouettes (dashed)", "vs_silhouette", "fs_edge_dashed", depth(true, nearer), None);
         // Infinite lines (here and in the overlay) reach past the parallel projection's depth
         // range: clamped to it, where the device can.
@@ -1980,10 +1997,11 @@ impl Renderer {
                 up: dir(DVec3::Z),
                 key: dir(DVec3::new(0.35, 0.25, 0.9)),
                 background: [bg[0], bg[1], bg[2], 1.0],
-                viewport: [size[0] as f32, size[1] as f32, edge_half, 0.0],
+                viewport: [size[0] as f32, size[1] as f32, edge_half, if style.hide_tangent { 1.0 } else { 0.0 }],
                 face_front: rgb(style.face_front),
                 face_back: rgb(style.face_back),
                 edge: rgb(style.edge),
+                edge_soft: style.edge_soft,
                 clip,
                 section: [section_on, style.cap_shade, style.ghost_opacity, style.ghost_edge_opacity],
                 hatch_u,
@@ -2793,6 +2811,8 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
         face_front,
         face_back,
         edge,
+        edge_soft,
+        hide_tangent,
         grid: grid_color,
         palette,
         textures,
@@ -2808,6 +2828,8 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
     h.fs(face_front);
     h.fs(face_back);
     h.fs(edge);
+    h.fs(edge_soft);
+    hide_tangent.hash(&mut h.0);
     h.fs(grid_color);
     h.fs(&[*cap_shade, *hatch_opacity, *ghost_opacity, *ghost_edge_opacity]);
     for colors in [palette, textures, overlays] {
@@ -2963,7 +2985,8 @@ fn mesh_segments(m: &Mesh) -> MeshSegments {
     };
     let mut out = MeshSegments::default();
     let mut brep = std::collections::HashSet::new();
-    for poly in &m.edges {
+    for (e, poly) in m.edges.iter().enumerate() {
+        let soft = m.edge_smooth.get(e).copied().unwrap_or(false);
         // How far along its edge each end lies (model units, `w`): where a dashed edge's dashes
         // fall, unbroken from one segment to the next.
         let mut along = 0.0;
@@ -2980,7 +3003,11 @@ fn mesh_segments(m: &Mesh) -> MeshSegments {
             match found {
                 Some((k, tris)) => {
                     brep.insert(k);
-                    out.edges.push(segment(a, b, tris));
+                    let mut s = segment(a, b, tris);
+                    if soft && s.n1[3] != 0.0 {
+                        s.n1[3] = SOFT;
+                    }
+                    out.edges.push(s);
                 }
                 None => {
                     out.unmatched += 1;

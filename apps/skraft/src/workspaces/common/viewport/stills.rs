@@ -189,6 +189,7 @@ pub(super) fn still_frame<'a>(
         face_front: rgb(theme.face_front),
         face_back: rgb(theme.face_back),
         edge: rgb(theme.edge),
+        edge_soft: super::tangent_ink(theme, skraft_model::TangentEdges::Soft).0,
         grid: rgb(theme.grid),
         palette,
         textures,

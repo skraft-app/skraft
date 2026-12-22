@@ -7,10 +7,11 @@ struct Globals {
     up: vec4<f32>,         // world +Z, in camera coordinates
     key: vec4<f32>,        // key light direction, in camera coordinates
     background: vec4<f32>, // linear RGB
-    viewport: vec4<f32>,   // target size (px), half edge width (px: the faces' push too), unused
+    viewport: vec4<f32>,   // target size (px), half edge width (px: the faces' push too), 1: tangent joins left out of what is opaque
     face_front: vec4<f32>, // a face without a colour
     face_back: vec4<f32>,  // the back of every face
     edge: vec4<f32>,       // edges and silhouettes
+    edge_soft: vec4<f32>,  // the tangent joins (a segment's `n1.w` 2), w its opacity
     clip: vec4<f32>,       // the section plane: dot(xyz, p) + w > 0 is cut away
     section: vec4<f32>,    // x: section on; y: how much darker caps are; z: ghosts' opacity; w: faint edges' opacity
     hatch_u: vec4<f32>,    // the plane's basis for the caps' hatches: dot(xyz, p) + w measures a point p of the plane (mm)
@@ -437,7 +438,9 @@ fn along_px(ca_in: vec4<f32>, cb_in: vec4<f32>, corner: vec2<f32>, half: f32) ->
 // The shortest edge segment on screen, in half widths, whose quad follows its depth past its ends.
 const SHORTEST_TAPER: f32 = 4.0;
 
-fn wide(ca_in: vec4<f32>, cb_in: vec4<f32>, corner: vec2<f32>, half: f32, follow: bool) -> vec4<f32> {
+// `lengthen`: by half the width past each end, so that joints have no notch; not for a
+// see-through line, whose joints would be laid twice (a darker dot at each).
+fn wide(ca_in: vec4<f32>, cb_in: vec4<f32>, corner: vec2<f32>, half: f32, follow: bool, lengthen: bool) -> vec4<f32> {
     if (ca_in.w < 1e-4 && cb_in.w < 1e-4) {
         return vec4<f32>(0.0, 0.0, 0.0, 0.0); // degenerate: nothing drawn
     }
@@ -452,7 +455,7 @@ fn wide(ca_in: vec4<f32>, cb_in: vec4<f32>, corner: vec2<f32>, half: f32, follow
     dir = select(vec2<f32>(1.0, 0.0), dir / len, len > 1e-6);
     let normal = vec2<f32>(-dir.y, dir.x);
     // Widen sideways, and lengthen by half the width so joints have no notch.
-    let along = (corner.x * 2.0 - 1.0) * half;
+    let along = select(0.0, (corner.x * 2.0 - 1.0) * half, lengthen);
     let offset = (normal * corner.y * half + dir * along) / (size * 0.5);
     var p = select(ca, cb, corner.x > 0.5);
     if (!follow) {
@@ -548,6 +551,8 @@ struct EdgeOut {
     // Its dashes' period there (model units, a power of two), 0 for a silhouette's segment
     // (none along it: dashed on screen); on screen, the axis it runs most along (0: x, 1: y).
     @location(3) @interpolate(flat) dash: vec2<f32>,
+    // Its ink: the edges', or the tangent joins', see-through (docs/render/look.md#tangent-edges).
+    @location(4) @interpolate(flat) ink: vec4<f32>,
 };
 
 // A dashed edge's period on screen, in half widths (`g.viewport.z`), and its dash's share.
@@ -592,10 +597,16 @@ fn band(vi: u32, inst: Instance, outline: bool, all: bool) -> EdgeOut {
     if (!all && seg.n1.w != 0.0 && seg.n2.w != 0.0 && !front1 && !front2) {
         return none;
     }
+    let soft = seg.n1.w > 1.5;
+    // Seen through (`all`), they stay: a round would lose its shape.
+    if (soft && !all && g.viewport.w > 0.5) {
+        return none;
+    }
     let corner = vec2<f32>(f32(k & 1u), select(-1.0, 1.0, k >= 2u));
     var out: EdgeOut;
-    out.clip = wide(g.proj * pa, g.proj * pb, corner, g.viewport.z, true);
+    out.clip = wide(g.proj * pa, g.proj * pb, corner, g.viewport.z, true, !soft);
     out.tint = inst.tint;
+    out.ink = select(vec4<f32>(g.edge.rgb, 1.0), g.edge_soft, soft);
     out.world = select(pa.xyz, pb.xyz, corner.x > 0.5);
     // Its dashes: in model units along the edge, a power of two near the period on screen (the
     // same from one segment to the next), so they follow it as the view turns.
@@ -634,7 +645,7 @@ fn fs_edge(in: EdgeOut) -> @location(0) vec4<f32> {
     if (cut(in.world)) {
         discard;
     }
-    return vec4<f32>(mix(g.edge.rgb, in.tint.rgb, in.tint.a), 1.0);
+    return vec4<f32>(mix(in.ink.rgb, in.tint.rgb, in.tint.a), mix(in.ink.a, 1.0, in.tint.a));
 }
 
 // The same, dashed (a linked body's): along the edge, or on screen for a silhouette.
@@ -653,7 +664,7 @@ fn fs_edge_dashed(in: EdgeOut) -> @location(0) vec4<f32> {
     if (t > EDGE_DASH_SHARE) {
         discard;
     }
-    return vec4<f32>(mix(g.edge.rgb, in.tint.rgb, in.tint.a), 1.0);
+    return vec4<f32>(mix(in.ink.rgb, in.tint.rgb, in.tint.a), mix(in.ink.a, 1.0, in.tint.a));
 }
 
 // The same, see-through (what the eraser would take).
@@ -662,7 +673,7 @@ fn fs_edge_faint(in: EdgeOut) -> @location(0) vec4<f32> {
     if (cut(in.world)) {
         discard;
     }
-    return vec4<f32>(mix(g.edge.rgb, in.tint.rgb, in.tint.a), g.section.w);
+    return vec4<f32>(mix(in.ink.rgb, in.tint.rgb, in.tint.a), g.section.w * mix(in.ink.a, 1.0, in.tint.a));
 }
 
 // ---- world-space coloured lines (grid, axes, tool previews) -----------------------------------
@@ -729,7 +740,7 @@ fn vs_axis_line(
     var out = line_out(a, b, corner, color, pattern, dash, 0.0);
     let ca = g.proj * lifted(vec4<f32>(a, 1.0), corner.z);
     let cb = g.proj * lifted(vec4<f32>(b, 1.0), corner.z);
-    out.clip = wide(ca, cb, corner.xy, corner.z, true);
+    out.clip = wide(ca, cb, corner.xy, corner.z, true, true);
     if (g.proj[3][3] == 0.0) {
         out.clip.z *= 1.0 + AXIS_LIFT;
     } else {
@@ -919,7 +930,7 @@ fn line_out(a: vec3<f32>, b: vec3<f32>, corner_in: vec3<f32>, color: vec4<f32>, 
         cb = c;
         corner.x = 1.0 - corner.x;
     }
-    out.clip = wide(ca, cb, corner.xy, corner.z, false);
+    out.clip = wide(ca, cb, corner.xy, corner.z, false, true);
     out.color = color;
     out.pattern = pattern;
     out.reach = reach;
