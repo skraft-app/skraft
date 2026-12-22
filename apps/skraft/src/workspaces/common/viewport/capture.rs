@@ -119,6 +119,7 @@ impl Viewport {
         }
         let ppp = shown[0] as f32 / r.view.x as f32;
         let [w, h] = fit(r.size, state.device.limits().max_texture_dimension_2d);
+        self.need_renderer(state);
         let picture = self.renderer.as_ref()?.new_picture(&state.device, [w, h]);
         let crop = crop(r.min, r.max, r.view);
         // The frame enlarged: as many pixels per point of it as the image has.

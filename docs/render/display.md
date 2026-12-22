@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/scene.rs, crates/tools/src/bvh.rs, crates/tools/src/editor/view.rs, crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/kernel/src/fast_hash.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/lib.rs]
+code: [crates/tools/src/scene.rs, crates/tools/src/bvh.rs, crates/tools/src/editor/view.rs, crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/kernel/src/fast_hash.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/common/viewport/making.rs, apps/skraft/src/lib.rs]
 ---
 
 # Display
@@ -214,6 +214,21 @@ Not yet: reaching the other solid of a tie (cycling, a list under the cursor).
 - `render` draws into **its own off-screen target** (MSAA ×4 colour + depth, resolved into a
   texture): the app shows it as an egui image. Rendering is thus independent of egui and
   testable without a window.
+
+## The renderer made at launch
+
+On the desktop, the renderer is made on a thread of its own from the app's launch
+(`Viewport::prepare`, `viewport/making.rs`), while the start page shows. A view shown before it is
+there keeps the interface alive: the theme's view ground, then after 0.3 s « Préparation de la vue
+3D… » in its middle, until its first picture. A renderer made again (the light mode turned on or
+off) leaves the last picture meanwhile. A PDF's pictures and a capture wait for it, `app.wait`'s
+`idle` too; quitting waits for its thread.
+
+**Why:** each of its pipelines has the driver compile its shaders. On an M1, ≈ 1.2 s when Metal's
+cache has none of them — a first launch, shaders changed —, ≈ 20 ms after; made with the first
+view, that second froze the window with nothing said.
+
+On the web, it is made with the first view: there is no thread to make it on.
 
 ## Desktop
 
