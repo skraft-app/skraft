@@ -542,11 +542,13 @@ impl PanelingTool {
             }
             ToolInput::Drag { px } => {
                 let Some(d) = self.drag else { return Vec::new() };
+                let before = self.faces.clone();
                 for f in self.crossed(cx, d.from, *px) {
                     self.take(f, d.taking, d.alike);
                 }
                 self.drag = Some(Drag { from: *px, ..d });
-                self.changed(cx)
+                // No dot crossed: the same panels, not computed again at each move.
+                if self.faces == before { Vec::new() } else { self.changed(cx) }
             }
             ToolInput::DragEnd { px, .. } => {
                 if let Some(d) = self.drag.take() {
