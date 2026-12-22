@@ -677,6 +677,7 @@ impl Viewport {
 
         // Wheel = zoom; trackpad scroll = the style's (orbit or pan, Shift: the other); pinch =
         // zoom. A burst of them is one step of the views gone through.
+        use crate::kit::scroll::{Scroll, scrolls};
         let Some(p) = hover else { return };
         let burst = |editor: &mut Editor, last: &mut f64| {
             if time - *last > VIEW_BURST_GAP {
@@ -684,13 +685,9 @@ impl Viewport {
             }
             *last = time;
         };
-        for e in &events {
-            let egui::Event::MouseWheel { unit, delta, modifiers, .. } = e else { continue };
-            if modifiers.command || modifiers.ctrl {
-                continue; // egui turns these into zoom_delta
-            }
-            match unit {
-                egui::MouseWheelUnit::Point => {
+        for (scroll, modifiers) in scrolls(&events) {
+            match scroll {
+                Scroll::Fingers(delta) => {
                     if time - self.last_trackpad > GESTURE_GAP {
                         editor.nav_begin_about(local(p), style.pivot);
                     }
@@ -702,9 +699,9 @@ impl Viewport {
                         _ => editor.orbit(d * trackpad_orbit),
                     }
                 }
-                egui::MouseWheelUnit::Line | egui::MouseWheelUnit::Page => {
+                Scroll::Wheel(notches) => {
                     burst(editor, &mut self.last_zoom);
-                    editor.zoom(zoom_at(p), delta.y as f64 * zoom_steps);
+                    editor.zoom(zoom_at(p), notches as f64 * zoom_steps);
                 }
             }
         }

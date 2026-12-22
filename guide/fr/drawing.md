@@ -30,6 +30,10 @@ Une seule feuille est active, celle qu'on modifie : un clic sur une autre la ren
 double clic sur une autre feuille la rend active et la cadre ; sur le papier vide de la feuille
 active, il la cadre ; hors des feuilles, il cadre toute la table.
 
+Pour se déplacer sur la table, tirer avec le bouton du milieu ou le bouton droit ; la molette
+zoome vers le curseur. Sur un trackpad, glisser deux doigts fait défiler la table dans tous les
+sens, et pincer zoome, comme deux doigts avec ⌘ (Ctrl ailleurs que sur Mac).
+
 ## Le navigateur
 
 Le « Navigateur » liste le document, ses présentations, leurs feuilles et ce qu'elles portent.
@@ -114,8 +118,8 @@ base quand elle est créée.
 ## Cadrer une vue
 
 « Cadrer la vue », ou un double clic sur une vue, montre ce qu'elle voit derrière son cadre, qui
-ne bouge pas. Glisser fait tourner l'image, la molette zoome, le bouton droit la décale, Maj et
-glisser déplace le point de vue ; la barre
+ne bouge pas. Glisser fait tourner l'image, la molette zoome, le bouton droit (ou deux
+doigts sur le trackpad) la décale, Maj et glisser déplace le point de vue ; la barre
 du bas la remet dans une direction normalisée, en parallèle ou en perspective. « Tout montrer »
 adapte l'échelle à ce qu'elle montre, « Ajuster le cadre » le cadre. « Valider » ou Entrée change
 la vue, « Annuler » ou Échap la laisse. Sur une vue projetée, « Cadrer la vue » ouvre sa vue de
