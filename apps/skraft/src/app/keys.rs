@@ -45,7 +45,7 @@ impl SkraftApp {
     pub(super) fn keyboard(&mut self, ctx: &egui::Context) {
         self.modifier_taps(ctx);
         let tabs = std::mem::take(&mut self.tabs);
-        if ctx.egui_wants_keyboard_input() || self.capturing.is_some() || self.palette.is_some() {
+        if ctx.egui_wants_keyboard_input() || self.capturing.is_some() {
             return;
         }
         // Esc closes the app's window in front first (docs/ui/interface.md#widgets).
@@ -57,6 +57,20 @@ impl SkraftApp {
             if let Some(id) = self.key_event(ctx, ev) {
                 self.act(Action::Command(id));
             }
+        }
+    }
+
+    /// The command palette open takes every key; its own shortcut, typed again, closes it.
+    pub(super) fn palette_shortcut(&mut self, ctx: &egui::Context) {
+        const PALETTE: &str = "app.command_palette";
+        let again = ctx.input(|i| {
+            i.events.iter().any(|e| {
+                matches!(e, egui::Event::Key { key, pressed: true, repeat: false, modifiers, .. }
+                    if self.keymap.command_for(*key, *modifiers, |id| id == PALETTE).is_some())
+            })
+        });
+        if again {
+            self.act(Action::Command(PALETTE));
         }
     }
 
