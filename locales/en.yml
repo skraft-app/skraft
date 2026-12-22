@@ -2310,6 +2310,7 @@ tool:
       no_face: "No face to panel"
       no_source: "This part has no planar face to panel"
       failed: "This panel cannot be computed with these settings"
+      thin: "This panel would be thinner than asked: the part or another panel leaves it no room"
       unnamed: "This face cannot be lined: the part does not tell it apart from another face"
       detached: "Panel detached: this face still sets the others' joints, but its panel is no longer made. Leave it, then take it again, to make a panel again"
       refused: "A panel cannot be computed: change the thickness, the order of the faces or the joints"
@@ -2782,6 +2783,7 @@ error:
     empty: "%{call}: empty result"
     panic: "%{call}: kernel panic: %{message}"
     crashed: "the kernel stopped: %{why}"
+    thin_panel: "The panel would be thinner than asked"
     cancelled: "canceled"
   stretch:
     invalid: "ill-defined stretch"

@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/paneling.rs, crates/kernel/src/paneling/mod.rs, crates/kernel/src/paneling/compute.rs, crates/kernel/src/paneling/geom.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/generators/, crates/model/src/ops/solver.rs]
+code: [crates/tools/src/tools/paneling.rs, crates/kernel/src/paneling/mod.rs, crates/kernel/src/paneling/compute.rs, crates/kernel/src/paneling/geom.rs, crates/kernel/src/paneling/trims.rs, crates/kernel/src/paneling/filled.rs, crates/kernel/src/paneling/engine.rs, crates/model/src/generators/, crates/model/src/ops/solver.rs]
 ---
 
 # Paneling
@@ -39,8 +39,8 @@ The steps bar: the part; the faces.
   - **Shift** over a dot: the edges between that face and the faces taken, all switched by one
     click (« Sélectionner toutes les arêtes en contact »).
 - **The panels shown are what it makes**: computed at each change, drawn as the parts will be,
-  the source's faces hidden; a panel along an arc is asked of the kernel, as « Trancher »'s
-  slabs, and drawn once made, its face's dot carrying meanwhile a third of a ring turning
+  the source's faces hidden; a panel along an arc, or cut [beyond its
+  neighbours](#beyond-its-neighbours), is asked of the kernel, as « Trancher »'s slabs, and drawn once made, its face's dot carrying meanwhile a third of a ring turning
   round it. Made, it is remembered and the paneling applied takes it as it is.
 - **A face the part does not tell from another** — each of its names carried by another face
   too (a face cut in two by a groove keeps its name on both pieces) — has no name of its own
@@ -51,7 +51,8 @@ The steps bar: the part; the faces.
   first one only, twice for two faces picked.
 - **A panel the kernel cannot make** (the settings giving it no solid): its dot and its face
   turn red and its dot stops turning; over the dot, a tip in an error's look says « Ce panneau
-  ne peut pas être calculé avec ces réglages ». It is asked no more (a job of several failing,
+  ne peut pas être calculé avec ces réglages », or that it would be thinner than asked
+  (`Error::ThinPanel`). It is asked no more (a job of several failing,
   the next are asked one at a time, to find which), and the paneling is refused while one is
   red, at once, rather than computed into the same failure.
 
@@ -126,6 +127,33 @@ thickness reads on blue in the parts list. **Its faces are named** by what they 
 lining the source, the face across, each edge face by the source's face across that edge —, so
 a round, a chamfer or a machining above holds when the source changes.
 
+### Beyond its neighbours
+
+The planes above come from the faces meeting the panel's own; OCL's stop there. A panel may
+then run out of the source past a face farther off (a chamfer thinner than the panel: its plane,
+carried on, leaves through the top), or into a panel no edge joins it to (behind a round tighter
+than the thickness, across a part narrower than two panels). Both are found on the polyhedra
+(`paneling/trims.rs`: the edges, moved a little within, read in and out of the other) and cut by
+the kernel's booleans (`Panel::settled`), only on the panels concerned:
+
+- **Inward, a panel stays within the source**, the holes and pockets of its planar faces filled
+  (`paneling/filled.rs`, on the record): a face's holes are left out of its panel, a cut must not
+  bring them back.
+- **Two panels no edge joins never overlap**; the paneling's joint says who gives way, no edge
+  being there to switch it: flat, the later butts against the earlier; mitred, each keeps what
+  lies nearer its own face, so that two alike stay equal. Two whose faces look the same way have
+  no plane between them: flat.
+- **A panel left without one of its two levels is refused** (`Error::ThinPanel`): thinner than
+  asked all over, by the source or by another panel. *Why* not made thinner: a part of 12 mm
+  where 18 was asked would go unseen into the parts list. A source changed so that a panel comes
+  to that is refused alike.
+
+The face a cut leaves is named by the source's face it lies on, or by the one the other panel
+lines (its side's own source for a side). Such panels are compared as they are made, by their
+solids. What runs out or overlaps by less than 0.3 mm is left when the source has curved faces,
+their facets lying up to 0.1 mm off them (0.05 mm else). Outward, a panel thicker than the hollow
+it stands in still runs into the source.
+
 ## What it makes
 
 `Operation::Generate` with a `Paneling` kind: the faces by their names in order, the thickness,
@@ -140,7 +168,7 @@ in the order of the faces taken (« <source>#1 », « <source>#2 »…), as « T
 paneling is made or changed, or a panel splits ([Recomputing](../model/generators.md#recomputing)).
 
 **Refused**: no face taken, a thickness of 0 or less, a panel left with no area, a panel the
-kernel cannot make (its dot red), a face named by a name another face of the source carries too
+kernel cannot make or left thinner than asked (its dot red), a face named by a name another face of the source carries too
 (`Refusal::SharedFaceName`, `Paneling::check_faces`: the tool never gives one, a pilot might).
 
 ## Editing the paneling

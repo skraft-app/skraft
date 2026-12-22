@@ -6,8 +6,9 @@
 
 use glam::{DAffine3, DMat3, DVec3};
 
-use super::Panel;
 use super::geom::{AREA_NIL, TOLERANCE};
+use super::{Panel, PanelMesh};
+use crate::Solid;
 use crate::congruent::{Best, superposes};
 use crate::polyhedron::newell;
 
@@ -20,6 +21,16 @@ struct Shape {
 }
 
 impl Shape {
+    /// A panel the kernel cut, `solid` in the panel's axes: its corners and its faces' outer
+    /// loops, in the source's space. None along an arc: what it cannot tell is not equal.
+    fn of_solid(solid: &Solid, frame: &DAffine3) -> Option<Shape> {
+        let (mesh, _) = PanelMesh::from_record(solid.record()).ok()?;
+        Some(Shape {
+            points: mesh.points.iter().map(|p| frame.transform_point3(*p)).collect(),
+            faces: mesh.faces.iter().map(|f| f.iter().map(|&i| i as u32).collect()).collect(),
+        })
+    }
+
     fn of(panel: &Panel) -> Option<Shape> {
         let (poly, _) = panel.polyhedron().0.oriented().ok()?;
         let mut points = poly.vertices;
@@ -75,12 +86,17 @@ impl Panel {
     /// The placement taking `other` onto this panel (both in the source's space), a mirrored
     /// one too when `mirrored`; none when they differ: [`Sought::congruent`].
     pub fn congruent(&self, other: &Panel, mirrored: bool) -> Option<DAffine3> {
-        self.sought()?.congruent(other, mirrored)
+        self.sought(None)?.congruent(other, None, mirrored)
     }
 
-    /// This panel ready to be compared with its candidates; none when it has no shape.
-    pub(super) fn sought(&self) -> Option<Sought<'_>> {
-        Some(Sought { panel: self, shape: Shape::of(self)? })
+    /// This panel ready to be compared with its candidates — as `settled`, its solid in its axes,
+    /// when it gives something up ([`Panel::trims`]) —; none when it has no shape.
+    pub(super) fn sought(&self, settled: Option<&Solid>) -> Option<Sought<'_>> {
+        Some(Sought { panel: self, shape: self.shape(settled)? })
+    }
+
+    fn shape(&self, settled: Option<&Solid>) -> Option<Shape> {
+        settled.map_or_else(|| Shape::of(self), |s| Shape::of_solid(s, &self.frame))
     }
 }
 
@@ -89,9 +105,9 @@ impl Sought<'_> {
     /// one too when `mirrored`; none when they differ. Of the placements that fit, OCL's best:
     /// the one keeping the front face outside, then the one nearest the identity (on two facing
     /// sides of a carcass, only a mirror keeps both).
-    pub(super) fn congruent(&self, other: &Panel, mirrored: bool) -> Option<DAffine3> {
+    pub(super) fn congruent(&self, other: &Panel, settled: Option<&Solid>, mirrored: bool) -> Option<DAffine3> {
         let a = &self.shape;
-        let b = Shape::of(other)?;
+        let b = other.shape(settled)?;
         let (sa, sb) = (a.signature(), b.signature());
         if sa.len() != sb.len() || sa.iter().zip(&sb).any(|(x, y)| (x - y).abs() > TOLERANCE) {
             return None;

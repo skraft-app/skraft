@@ -11766,7 +11766,7 @@ fn a_generator_whose_parts_were_all_consumed_is_still_reached() {
     let panels: Vec<Id> =
         e.document().module(e.document().resolve(&module).unwrap().component).unwrap().children().iter().map(|o| o.id).collect();
     for p in &panels {
-        panel(&mut e, EntityPath::new(vec![a], *p), [0, 1]);
+        panel(&mut e, EntityPath::new(vec![a], *p), [0, 2]);
     }
     let d = e.document();
     assert_eq!(d.generators().len(), 3);
@@ -12533,7 +12533,7 @@ fn a_panel_the_kernel_fails_on_is_marked_on_its_dot() {
     // The kernel's answer: a failure.
     let (_, tasks) = e.panel_job.take().expect("the cap asked of the kernel");
     e.panel_done(tasks.clone(), Err(skraft_model::kernel::Error::Empty("panel".into())));
-    assert_eq!(e.panel_failed, tasks);
+    assert_eq!(e.panel_failed, tasks.into_iter().map(|task| crate::tools::FailedPanel { task, thin: false }).collect::<Vec<_>>());
     assert!(e.panel_job.is_none(), "asked again");
     assert!(!e.tick(100.0), "its dot turning still");
     // Its dot red, turning no more.
@@ -13271,4 +13271,29 @@ fn a_panel_turned_in_its_plane_turns_its_bodies_in_the_same_step() {
     assert!(held(&e).abs_diff_eq(before, 1e-9));
     let (lo, hi) = bounds_of(&e, &path);
     assert!((hi.z - lo.z - 300.0).abs() < 1e-6, "the stretch undone with its turn: {lo} {hi}");
+}
+
+/// A box narrower than two panels: its later side's panel, asked of the kernel, is refused there;
+/// its dot says it would be thinner than asked, and Enter makes nothing.
+#[test]
+fn a_panel_with_no_room_says_so_on_its_dot() {
+    let mut e = iso_editor(Document::new());
+    let root = e.document().root();
+    let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(300.0, 400.0, 300.0) };
+    e.apply(Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None }).unwrap();
+    e.select(vec![drawn(&e)]);
+    e.set_tool(ToolKind::Paneling);
+    let left = DVec3::new(0.0, 200.0, 150.0);
+    e.input(ToolInput::Vcb("200".into()));
+    click(&mut e, DVec3::new(300.0, 200.0, 150.0));
+    click(&mut e, left);
+    assert_eq!(e.preview().panels.expect("the later side asked of the kernel").tasks.len(), 1);
+    while e.panel_job.is_some() {
+        e.poll();
+    }
+    assert!(matches!(e.panel_failed.as_slice(), [f] if f.thin), "{:?}", e.panel_failed);
+    e.input(ToolInput::Hover { px: px(&e, left) });
+    assert_eq!(e.preview().tip.as_deref(), Some(skraft_i18n::t!("tool.paneling.say.thin").as_str()));
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    assert!(e.document().generators().is_empty());
 }

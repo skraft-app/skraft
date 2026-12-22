@@ -8,6 +8,7 @@ use std::f64::consts::PI;
 
 use glam::{DAffine3, DVec3};
 
+use super::trims::winding;
 use super::*;
 
 const THICKNESS: f64 = 18.0;
@@ -409,22 +410,7 @@ fn a_cube_lined_inward_keeps_its_outside() {
 /// The oriented triangles of a polyhedron (a fan per loop: a planar polygon's solid angle is
 /// its fan's, concave too).
 fn triangles(poly: &Polyhedron) -> Vec<[DVec3; 3]> {
-    let (poly, _) = poly.oriented().expect("a solid");
-    let v = |i: u32| poly.vertices[i as usize];
-    poly.faces.iter().flat_map(|f| f.loops.iter()).flat_map(|l| (1..l.len() - 1).map(move |k| [v(l[0]), v(l[k]), v(l[k + 1])])).collect()
-}
-
-/// The winding number of `p` (Van Oosterom and Strackee's solid angles): 1 inside, 0 outside.
-fn winding(triangles: &[[DVec3; 3]], p: DVec3) -> f64 {
-    let mut total = 0.0;
-    for [a, b, c] in triangles {
-        let (a, b, c) = (*a - p, *b - p, *c - p);
-        let (la, lb, lc) = (a.length(), b.length(), c.length());
-        let num = a.dot(b.cross(c));
-        let den = la * lb * lc + a.dot(b) * lc + b.dot(c) * la + c.dot(a) * lb;
-        total += 2.0 * num.atan2(den);
-    }
-    total / (4.0 * PI)
+    super::trims::fans(&poly.oriented().expect("a solid").0)
 }
 
 /// The volume two panels share (mm³), sampled on a grid of `step` across their common box, off
@@ -1376,5 +1362,156 @@ fn every_face_and_panel_preview_fills_whole() {
                 }
             }
         }
+    }
+}
+
+/// The faces of `source` looking along `normals`, in that order, lined through
+/// [`crate::Solid::panel_named`] as a job does: each panel's solid in the source's space, or its
+/// refusal, with its names and what is told of it (its candidates the panels before it).
+#[cfg(feature = "engine")]
+#[allow(clippy::type_complexity)]
+fn lined(
+    source: &crate::Solid,
+    normals: &[DVec3],
+    thickness: f64,
+    joint: Joint,
+) -> Vec<crate::Result<(crate::Solid, crate::names::FaceMap, PanelMade)>> {
+    use crate::names::InputNames;
+    let names = InputNames::Recipe(None);
+    let tags = source_tags(source.record(), &names);
+    let (mesh, records) = source.panel_mesh().expect("a source");
+    let face = |n: &DVec3| {
+        let f = (0..mesh.faces.len())
+            .find(|&f| !mesh.is_facet(f) && super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize().distance(*n) < 1e-6)
+            .expect("a face looking so");
+        tags[records[f] as usize][0].clone()
+    };
+    let faces: Vec<_> = normals.iter().map(face).collect();
+    let mut on = source.panel_source();
+    (0..faces.len())
+        .map(|i| {
+            let task = PanelTask {
+                faces: faces.clone(),
+                thickness,
+                joint,
+                joints: Vec::new(),
+                key: faces[i].clone(),
+                candidates: faces[..i].to_vec(),
+                mirrored: true,
+            };
+            let (solid, map, made) = source.panel_named_on(&mut on, &names, &task)?;
+            Ok((solid.transformed(&made.frame)?, map.expect("named"), made))
+        })
+        .collect()
+}
+
+/// The volume `a` and `b` share.
+#[cfg(feature = "engine")]
+fn shared(a: &crate::Solid, b: &crate::Solid) -> f64 {
+    match a.boolean(b, crate::BooleanOp::Intersection) {
+        Ok(s) => s.volume().unwrap(),
+        Err(crate::Error::Empty(_)) => 0.0,
+        Err(e) => panic!("{e}"),
+    }
+}
+
+/// A prism along Z of the profile `at` (each corner and its fillet), 100 high.
+#[cfg(feature = "engine")]
+fn profiled(at: &[([f64; 2], f64)]) -> crate::Solid {
+    use crate::profile::Corner;
+    let profile: Vec<Corner> =
+        at.iter().zip(1..).map(|(&(p, fillet), id)| Corner { p: glam::DVec2::from_array(p), bulge: 0.0, fillet, id }).collect();
+    crate::Solid::new_prism(DVec3::ZERO, &profile, 100.0).expect("a prism")
+}
+
+/// A chamfer thinner than the panel beside it bounds it by its plane, that runs out of the part:
+/// the panel stops at the face past the chamfer, named by it. A thinner panel is left as it was.
+#[cfg(feature = "engine")]
+#[test]
+fn a_panel_stops_at_the_face_past_a_chamfer() {
+    let source = profiled(&[([0., 0.], 0.), ([100., 0.], 0.), ([100., 30.], 0.), ([90., 40.], 0.), ([0., 40.], 0.)]);
+    let made = lined(&source, &[DVec3::X], -18.0, Joint::Flat).remove(0).unwrap();
+    let (lo, hi) = made.0.bounds().unwrap();
+    assert!((hi.y - 40.0).abs() < 1e-6 && lo.y.abs() < 1e-6, "{lo} {hi}");
+    // 18 × 40 less the chamfer's corner.
+    close(made.0.volume().unwrap(), (18.0 * 40.0 - 50.0) * 100.0, "the panel");
+    assert!(made.1.iter().all(|tags| !tags.is_empty() && tags.iter().all(|t| t.path != [PANEL_ZONE])), "{:?}", made.1);
+    let (mesh, _) = source.panel_mesh().unwrap();
+    let side = (0..mesh.faces.len()).find(|&f| super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize().x > 0.99).unwrap();
+    let thin = Paneling { faces: vec![side], thickness: -9.0, joint: Joint::Flat, joints: HashMap::new() };
+    assert!(panels(&mesh, &thin)[0].is_plain(), "cut with no need");
+}
+
+/// Two panels behind a round tighter than they are thick: with a flat joint the first runs
+/// through, the later butts against it; mitred, they meet on the plane between them, equal.
+#[cfg(feature = "engine")]
+#[test]
+fn panels_behind_a_tight_round_meet() {
+    let source = profiled(&[([0., 0.], 0.), ([100., 0.], 0.), ([100., 100.], 10.), ([0., 100.], 0.)]);
+    let whole = 90.0 * 18.0 * 100.0;
+    for (joint, volumes) in [(Joint::Flat, [whole, whole - 6400.0]), (Joint::Mitre, [whole - 3200.0; 2])] {
+        let made: Vec<_> = lined(&source, &[DVec3::X, DVec3::Y], -18.0, joint).into_iter().map(|p| p.unwrap()).collect();
+        for (p, v) in made.iter().zip(volumes) {
+            close(p.0.volume().unwrap(), v, "a panel");
+            assert!(p.1.iter().all(|tags| !tags.is_empty()));
+        }
+        assert!(shared(&made[0].0, &made[1].0) < 1e-3);
+        assert_eq!(made[1].2.equal.is_some(), joint == Joint::Mitre, "equal only when mitred");
+    }
+}
+
+/// A part narrower than two panels: the later would be thinner all over, refused (both, mitred);
+/// each alone is made, one thicker than the part refused.
+#[cfg(feature = "engine")]
+#[test]
+fn a_panel_with_no_room_for_its_thickness_is_refused() {
+    let source = profiled(&[([0., 0.], 0.), ([30., 0.], 0.), ([30., 100.], 0.), ([0., 100.], 0.)]);
+    let thin = |normals: &[DVec3], thickness: f64, joint: Joint| -> Vec<bool> {
+        lined(&source, normals, thickness, joint).iter().map(|p| matches!(p, Err(crate::Error::ThinPanel))).collect()
+    };
+    let sides = [DVec3::X, DVec3::NEG_X];
+    assert_eq!(thin(&sides, -18.0, Joint::Flat), [false, true]);
+    assert_eq!(thin(&sides, -18.0, Joint::Mitre), [true, true]);
+    assert_eq!(thin(&sides, -15.0, Joint::Flat), [false, false]);
+    assert_eq!(thin(&sides[..1], -31.0, Joint::Flat), [true]);
+}
+
+/// Outward, the two sides of a groove narrower than two panels: the later keeps the room left,
+/// refused; a wider one leaves both whole.
+#[cfg(feature = "engine")]
+#[test]
+fn panels_across_a_groove_do_not_overlap() {
+    for (gap, room) in [(30.0, false), (40.0, true)] {
+        let r = 50.0 + gap;
+        let source = profiled(
+            &[[0., 0.], [r + 50., 0.], [r + 50., 100.], [r, 100.], [r, 50.], [50., 50.], [50., 100.], [0., 100.]].map(|p| (p, 0.)),
+        );
+        let (mesh, _) = source.panel_mesh().unwrap();
+        let normal = |f: usize| super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize();
+        let within = |f: usize| mesh.faces[f].iter().all(|&i| (49.0..r + 1.0).contains(&mesh.points[i].x));
+        let faces: Vec<usize> = (0..mesh.faces.len()).filter(|&f| normal(f).x.abs() > 0.9 && within(f)).collect();
+        assert_eq!(faces.len(), 2);
+        let p = Paneling { faces, thickness: 18.0, joint: Joint::Flat, joints: HashMap::new() };
+        let made = panels(&mesh, &p);
+        assert!(made[0].is_plain());
+        assert_eq!(made[1].is_plain(), room, "gap {gap}");
+    }
+}
+
+/// A panel kept within a bored part keeps the bore filled, as its face's holes are left out —
+/// the part's planar faces, and its round's, alike.
+#[cfg(feature = "engine")]
+#[test]
+fn a_panel_kept_within_a_bored_part_is_not_bored() {
+    for fillet in [0.0, 5.0] {
+        let whole = profiled(&[([0., 0.], fillet), ([100., 0.], 0.), ([100., 30.], 0.), ([90., 40.], 0.), ([0., 40.], 0.)]);
+        // Through the panel, along its thickness.
+        let turned = DAffine3::from_translation(DVec3::new(-1.0, 15.0, 50.0)) * DAffine3::from_rotation_y(PI / 2.0);
+        let bore = crate::Solid::new_cylinder(DVec3::ZERO, 5.0, 102.0).unwrap().transformed(&turned).unwrap();
+        let bored = whole.boolean(&bore, crate::BooleanOp::Difference).unwrap();
+        let made = lined(&bored, &[DVec3::X], -18.0, Joint::Flat).remove(0).unwrap();
+        close(made.0.volume().unwrap(), (18.0 * 40.0 - 50.0) * 100.0, "the panel");
+        let filled = super::filled::filled(bored.record(), bored.panel_mesh().unwrap().1[0] as usize).unwrap();
+        close(filled.volume().unwrap(), whole.volume().unwrap(), "the part filled");
     }
 }

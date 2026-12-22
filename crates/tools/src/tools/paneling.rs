@@ -465,14 +465,23 @@ impl PanelingTool {
             .collect()
     }
 
-    /// The faces taken whose panel the kernel failed to make in the preview.
-    fn failed(&self, cx: &Cx<'_>) -> Vec<usize> {
+    /// The faces taken whose panel the kernel failed to make in the preview, each with whether it
+    /// would be too thin.
+    fn failures(&self, cx: &Cx<'_>) -> Vec<(usize, bool)> {
         let (Some(s), Some(paneling)) = (self.source.as_ref(), self.paneling()) else { return Vec::new() };
         self.faces
             .iter()
             .copied()
-            .filter(|&f| s.name(f).is_some_and(|name| cx.panels_failed.contains(&paneling.task(name, Vec::new()))))
+            .filter_map(|f| {
+                let task = paneling.task(s.name(f)?, Vec::new());
+                cx.panels_failed.iter().find(|p| p.task == task).map(|p| (f, p.thin))
+            })
             .collect()
+    }
+
+    /// The faces of [`PanelingTool::failures`].
+    fn failed(&self, cx: &Cx<'_>) -> Vec<usize> {
+        self.failures(cx).into_iter().map(|(f, _)| f).collect()
     }
 
     /// The operation making the panels: a generator on the part (in the generator open, its
@@ -833,8 +842,9 @@ impl PanelingTool {
         let draw = &mut cx.drawer(&mut p.drawing).with_frame(s.to_world);
         draw.pen(Pen::new(SOURCE_EDGE));
         draw.segments(s.edges.iter().copied());
-        // The panels, as they will be made: along an arc, as the kernel makes them, drawn once
-        // made (docs/decisions/0079-paneling-exact-curved-edges.md); the others at once.
+        // The panels, as they will be made: along an arc, or cut past their neighbours, as the
+        // kernel makes them, drawn once made (docs/decisions/0079-paneling-exact-curved-edges.md);
+        // the others at once.
         let paneling = self.paneling();
         let task = |panel: &Panel| Some(paneling.as_ref()?.task(s.name(panel.face)?, Vec::new()));
         let mut tasks = Vec::new();
@@ -849,7 +859,7 @@ impl PanelingTool {
             if detached.contains(&panel.face) {
                 continue;
             }
-            if panel.cuts.is_empty() {
+            if panel.is_plain() {
                 let tris: Vec<DVec3> = panel.triangles().into_iter().flatten().collect();
                 let lines = panel.faces.iter().flat_map(|(f, _)| (0..f.len()).map(|i| (f[i], f[(i + 1) % f.len()]))).collect();
                 made.push((tris, lines));
@@ -862,7 +872,7 @@ impl PanelingTool {
                 let tris = m.indices.iter().map(|&i| at(&m.positions[i as usize])).collect();
                 let lines = m.edges.iter().flat_map(|l| l.windows(2).map(|w| (at(&w[0]), at(&w[1]))).collect::<Vec<_>>()).collect();
                 made.push((tris, lines));
-            } else if !cx.panels_failed.contains(&t) {
+            } else if !cx.panels_failed.iter().any(|f| f.task == t) {
                 pending.push(panel.face);
             }
             tasks.push(t);
@@ -887,7 +897,8 @@ impl PanelingTool {
             None => Vec::new(),
         };
         // The faces whose panel the kernel cannot make, red.
-        let failed = self.failed(cx);
+        let failures = self.failures(cx);
+        let failed: Vec<usize> = failures.iter().map(|(f, _)| *f).collect();
         draw.brush(Brush::new(RED_FILL).over());
         for &f in &failed {
             let tris: Vec<DVec3> = skraft_kernel::paneling::triangles(&s.ring(f)).into_iter().flatten().collect();
@@ -920,8 +931,8 @@ impl PanelingTool {
         if self.hover.is_some_and(|f| !s.has_name(f)) {
             p.tip = Some(t!("tool.paneling.say.unnamed"));
             p.tip_kind = super::TipKind::Error;
-        } else if self.hover.is_some_and(|f| failed.contains(&f)) {
-            p.tip = Some(t!("tool.paneling.say.failed"));
+        } else if let Some((_, thin)) = failures.iter().find(|(f, _)| self.hover == Some(*f)) {
+            p.tip = Some(if *thin { t!("tool.paneling.say.thin") } else { t!("tool.paneling.say.failed") });
             p.tip_kind = super::TipKind::Error;
         } else if self.hover.is_some_and(|f| detached.contains(&f)) {
             p.tip = Some(t!("tool.paneling.say.detached"));
