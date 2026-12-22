@@ -45,6 +45,12 @@
     { "shot": "paneling-08-tag", "around": "view" },
     { "note": "Its source unfolded in the navigator.",
       "call": "ui.click", "params": { "where": { "handle": "navigator:fold:5/17/15" } }, "window": true },
-    { "shot": "paneling-07-navigator", "around": "card:view.navigator" }
+    { "shot": "paneling-07-navigator", "around": "card:view.navigator" },
+    { "note": "The part closed, its module still open: its rows unfolded; its menu.",
+      "call": "model.context.close" },
+    { "call": "model.context.select", "params": { "ids": [] } },
+    { "call": "ui.click", "params": { "where": { "handle": "navigator:component_occurrence:5/17" }, "button": "right" }, "window": true },
+    { "shot": "paneling-09-remove", "around": ["card:view.navigator", "navigator:menu:zoom_selection", "navigator:menu:delete"], "mark": ["navigator:menu:remove_generator"] },
+    { "call": "ui.key", "params": { "key": "Escape" }, "window": true }
   ]
 }

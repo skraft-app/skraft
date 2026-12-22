@@ -42,8 +42,7 @@ ligne dans le navigateur, le rappelle
 ([Reconnaître un corps qui suit](bodies.md#reconnaître-un-corps-qui-suit)).
 
 Le tranchage reste modifiable : le clic droit sur un morceau, dans le navigateur ou dans la vue,
-propose « Modifier le tranchage » ou « Éditer la pièce source » (sur le module, le premier
-seulement) ; de même, une fois le morceau ouvert, un double-clic sur son corps "Tranche". Le premier
+propose « Modifier le tranchage » ou « Éditer la pièce source », sur le module aussi ; de même, une fois le morceau ouvert, un double-clic sur son corps "Tranche". Le premier
 reprend « Trancher » sur la source entière, ses plans affichés : on les déplace, on change leur
 nombre ou la face de référence ; un clic hors du cadre pointillé, ou Entrée, applique les
 changements, Échap les abandonne, Annuler aussi (un second Annuler défait ce qui précédait).
@@ -55,6 +54,11 @@ indépendant de sa source. Le tranchage rouvert garde ses plans, mais ne refait 
 détaché, même si l'on ajoute un plan : sa longueur porte une pastille creuse barrée d'une croix, qui dit au
 survol « Tranche détachée : ses plans restent, mais sa pièce n'est plus faite ; elle ne suit
 plus la source. Retirer un de ses plans, puis le remettre, refait une tranche ».
+
+« Retirer le tranchage », dans le même menu, sur un morceau ou sur le module, rend la planche
+entière à sa place, telle que sa source est maintenant. Les morceaux s'en vont, avec ce qu'on
+leur a ajouté ; un morceau détaché reste, un message le rappelle. Un panneau tranché redevient le
+panneau de son [panneautage](paneling.md).
 
 ## Taper les cotes
 

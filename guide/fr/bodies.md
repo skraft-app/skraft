@@ -62,8 +62,8 @@ l'icône disent ce qu'ils suivent :
 
 - **violet, un corps généré** : [Panneauter](paneling.md), [Trancher](slice.md) ou
   [Rogner](trim.md) l'a tiré d'une pièce source. Déplier sa ligne montre cette source, sur un
-  fond violet : la modifier refait toutes les pièces qui en sont tirées, dont le nombre est
-  écrit à droite ;
+  fond violet : la modifier refait toutes les pièces qui en sont tirées. Son icône est celle de
+  l'outil, un seul morceau rempli ; survoler la ligne dit combien de pièces viennent de la source ;
 - **vert, une empreinte** : [Empreindre](imprint.md) l'a creusée à la forme d'une autre pièce du
   modèle. C'est cette pièce qu'il faut modifier.
 
@@ -75,6 +75,6 @@ Dans la vue, une étiquette de la même couleur, reliée par un trait, montre ch
 
 - la survoler éclaire le corps et dit ce qu'il suit ;
 - la cliquer sélectionne le corps, Maj l'ajoute à la sélection ou l'en retire ;
-- un clic droit ouvre son menu, avec « Rompre le lien » pour une empreinte.
+- un clic droit ouvre son menu, avec « Rompre le lien » pour une empreinte, « Détacher » pour un corps généré.
 
 Les étiquettes s'effacent dès qu'on prend un autre outil que « Sélectionner ».
