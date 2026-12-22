@@ -106,8 +106,7 @@ is started again ([Kernel](../model/kernel.md)). The interface's are.
   lost** (the device's lost callback, not for a device the app destroys: a driver reset, the
   GPU's memory exhausted), and the **GPU out of memory** (the device's uncaptured errors, which
   wgpu leaves to the browser's log on the web: an allocation refused leaves its resource
-  invalid and the picture frozen, the app running; its report says the GPU memory the app held,
-  [GPU memory](../render/display.md#gpu-memory); the other errors only logged). The page then
+  invalid and the picture frozen, the app running; the other errors only logged). The page then
   lays an overlay over the canvas, in plain HTML since egui is gone: « Skraft s'est arrêté »
   (« La carte graphique ne répond plus » for the GPU lost, « La carte graphique manque de
   mémoire » for its memory), what
@@ -119,11 +118,15 @@ is started again ([Kernel](../model/kernel.md)). The interface's are.
   the report selected), **Signaler** (the report copied, a GitHub issue prefilled with it, which the
   user completes and sends: no sending by the app; the report cleaned and cut to fit,
   [Autosave and recovery](../io/autosave.md#the-crashs-report)) and **Recharger** — out of GPU memory, **Recharger en mode léger** its main button, the preference « Légère » set first
-  ([Light mode](../render/display.md#light-mode)). The first death
+  ([Light mode](../render/display.md#light-mode)); for the GPU lost, the same button beside
+  **Recharger**, which stays the main one (a driver at fault gains nothing from it), and none
+  when that mode was already on. The first death
   only (an abort follows a panic), and the page no longer asks before it is left
   ([File tabs](file-tabs.md)): staying gives nothing back. The report — version (and a dev
   build's branch and commit), date, user agent, GPU (`GPUAdapter.info`, asked at load: wgpu
-  leaves its own empty in a browser), what died and the call stack — is also kept in
+  leaves its own empty in a browser), what the 3D view last drew (its size, its quality, the grid
+  shown or not, the [GPU memory](../render/display.md#gpu-memory) held; not for a trap, which
+  the page catches alone), how long the page was open, what died and the call stack — is also kept in
   `localStorage` (`skraft.crashes`, the last five).
   Nothing is looked up once the app has died: its texts (`crash.web.*`, set again with the
   language, `system::language::apply`) and the report's context are handed to the page
