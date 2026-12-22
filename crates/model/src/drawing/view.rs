@@ -169,10 +169,32 @@ pub enum ViewStyle {
     /// The visible and hidden edges, as vectors.
     #[default]
     Lines,
+    /// The visible edges alone, as vectors: the parts hide what lies behind them.
+    VisibleLines,
     /// An image of the 3D renderer.
     Rendered,
     /// The image with the lines over it.
     Hybrid,
+}
+
+impl ViewStyle {
+    /// Every style, in the order they are offered.
+    pub const ALL: [ViewStyle; 4] = [ViewStyle::Lines, ViewStyle::VisibleLines, ViewStyle::Rendered, ViewStyle::Hybrid];
+
+    /// Its parts drawn as a picture of the 3D renderer.
+    pub fn picture(self) -> bool {
+        matches!(self, ViewStyle::Rendered | ViewStyle::Hybrid)
+    }
+
+    /// Its edges drawn as lines.
+    pub fn lines(self) -> bool {
+        self != ViewStyle::Rendered
+    }
+
+    /// Its hidden edges drawn too, thin and dashed.
+    pub fn hidden_lines(self) -> bool {
+        self == ViewStyle::Lines
+    }
 }
 
 /// The axes a view looks along, in its subject's axes: `forward` from the eye into the scene,

@@ -239,8 +239,8 @@ pub const WORKSPACES: &[Workspace] = &[
                 group(
                     "style",
                     || t!("ribbon.group.style"),
-                    &["drawing.style_lines", "drawing.style_rendered", "drawing.style_hybrid"],
-                    &["drawing.style_lines", "drawing.style_rendered", "drawing.style_hybrid"],
+                    &["drawing.style_lines", "drawing.style_visible_lines", "drawing.style_rendered", "drawing.style_hybrid"],
+                    &["drawing.style_lines", "drawing.style_visible_lines", "drawing.style_rendered", "drawing.style_hybrid"],
                 ),
             ],
         }],

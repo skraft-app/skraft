@@ -10,7 +10,7 @@ use krilla::page::PageSettings;
 use krilla::paint::{LineCap, LineJoin, Stroke, StrokeDash};
 use krilla::text::{Font, TextDirection};
 use krilla::{Data, Document};
-use skraft_model::{ElementKind, View, ViewKind, ViewStyle};
+use skraft_model::{ElementKind, View, ViewKind};
 use skraft_tools::Editor;
 
 use skraft_model::drawing::dims::{LINE_STEP_EM, text_width};
@@ -99,7 +99,7 @@ pub fn drawing_pdf(
                         }
                         if let Some(lines) = &p.lines {
                             let on_sheet = |q: &DVec2| at(r.at + (*q - p.centre) * p.to_paper);
-                            if v.style == ViewStyle::Lines {
+                            if v.style.hidden_lines() {
                                 // Its round caps lengthen each dash by its width, as much off the gap.
                                 let [on, off] = hidden_dash(HIDDEN_MM);
                                 let dash = [on - HIDDEN_MM, off + HIDDEN_MM];

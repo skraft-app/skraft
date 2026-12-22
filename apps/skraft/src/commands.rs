@@ -138,6 +138,7 @@ pub const COMMANDS: &[Command] = &[
     c("drawing.print", || ellipsis(t!("menu.drawing.print")), M::File, Some("Cmd+P")),
     // The view picked on the sheet drawn in lines, rendered, or both.
     g("drawing.style_lines", || t!("menu.drawing.style_lines"), M::Edit, None),
+    c("drawing.style_visible_lines", || t!("menu.drawing.style_visible_lines"), M::Edit, None),
     c("drawing.style_rendered", || t!("menu.drawing.style_rendered"), M::Edit, None),
     c("drawing.style_hybrid", || t!("menu.drawing.style_hybrid"), M::Edit, None),
     g("app.command_palette", || ellipsis(t!("menu.edit.command_palette")), M::Edit, Some("Cmd+K")),
@@ -706,6 +707,7 @@ pub fn about(id: &str) -> Option<String> {
         "drawing.dim_angle" => t!("command_about.drawing.dim_angle"),
         "drawing.dim_chamfer" => t!("command_about.drawing.dim_chamfer"),
         "drawing.style_lines" => t!("command_about.drawing.style_lines"),
+        "drawing.style_visible_lines" => t!("command_about.drawing.style_visible_lines"),
         "drawing.style_rendered" => t!("command_about.drawing.style_rendered"),
         "drawing.style_hybrid" => t!("command_about.drawing.style_hybrid"),
         _ => return None,

@@ -447,7 +447,7 @@ fn draw_view(
     }
     let seen = painter.clip_rect().intersects(rect);
     // Its lines as last computed (new ones on their way when it changed).
-    let got = if !seen || v.style == ViewStyle::Rendered {
+    let got = if !seen || !v.style.lines() {
         None
     } else {
         let (got, busy) = lines.get(slot, data.lines.as_ref(), !level.printed);
@@ -466,9 +466,9 @@ fn draw_view(
     {
         wanted.push(w);
     }
-    if let (true, Some(l), Some(centre)) = (on_screen && v.style != ViewStyle::Rendered, &got, data.centre()) {
+    if let (true, Some(l), Some(centre)) = (on_screen && v.style.lines(), &got, data.centre()) {
         let sight = skraft_model::drawing::dims::Sight::of(&r, centre);
-        draw_lines(painter, pv, &sight, (lo, hi), l, v.style == ViewStyle::Lines);
+        draw_lines(painter, pv, &sight, (lo, hi), l, v.style.hidden_lines());
     }
     if !level.printed {
         let empty = data.bx3.is_none();

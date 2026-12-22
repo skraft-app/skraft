@@ -111,6 +111,7 @@ icon!(DIM_DIAMETER, "dim_diameter");
 icon!(DIM_ANGLE, "dim_angle");
 icon!(DIM_CHAMFER, "dim_chamfer");
 icon!(STYLE_LINES, "style_lines");
+icon!(STYLE_VISIBLE_LINES, "style_visible_lines");
 icon!(STYLE_RENDERED, "style_rendered");
 icon!(STYLE_HYBRID, "style_hybrid");
 icon!(PIN, "pin");
@@ -241,6 +242,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "drawing.dim_angle" => DIM_ANGLE,
         "drawing.dim_chamfer" => DIM_CHAMFER,
         "drawing.style_lines" => STYLE_LINES,
+        "drawing.style_visible_lines" => STYLE_VISIBLE_LINES,
         "drawing.style_rendered" => STYLE_RENDERED,
         "drawing.style_hybrid" => STYLE_HYBRID,
         "view.top" => VIEW_TOP,

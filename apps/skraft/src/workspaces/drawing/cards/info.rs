@@ -403,11 +403,12 @@ fn view_rows(
     field_label(ui, t!("panel.entity_info.style"));
     let label = |s: ViewStyle| match s {
         ViewStyle::Lines => t!("menu.drawing.style_lines"),
+        ViewStyle::VisibleLines => t!("menu.drawing.style_visible_lines"),
         ViewStyle::Rendered => t!("menu.drawing.style_rendered"),
         ViewStyle::Hybrid => t!("menu.drawing.style_hybrid"),
     };
     crate::kit::widgets::ChoiceList::new(("drawing_style", id.0), label(view.style)).width(field).show(ui, |list| {
-        for s in [ViewStyle::Lines, ViewStyle::Rendered, ViewStyle::Hybrid] {
+        for s in ViewStyle::ALL {
             if list.item(view.style == s, label(s)) {
                 actions.push(set(View { style: s, ..view.clone() }));
             }
