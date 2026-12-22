@@ -409,3 +409,18 @@ fn a_chamfers_edges_snap_as_segments() {
         assert!(matches!(e.curve, skraft_kernel::SnapCurve::Segment { .. }), "{:?}", e.curve);
     }
 }
+
+/// The display mesh's tangent joins (docs/render/look.md#tangent-edges): a round meets the top
+/// and the sides it replaces tangentially, a chamfer and a cylinder's caps do not.
+#[test]
+fn tangent_edges_are_the_rounds_joins() {
+    let smooth = |s: &Solid| {
+        let m = s.display().unwrap().mesh;
+        assert_eq!(m.edge_smooth.len(), m.edges.len());
+        m.edge_smooth.iter().filter(|s| **s).count()
+    };
+    assert_eq!(smooth(&rounded()), 8, "each round's two joins");
+    assert_eq!(smooth(&chamfered()), 0);
+    let cylinder = Primitive::Cylinder { origin: DVec3::ZERO, radius: 20.0, height: 50.0 }.build().unwrap();
+    assert_eq!(smooth(&cylinder), 0);
+}

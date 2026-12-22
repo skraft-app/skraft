@@ -301,15 +301,16 @@ impl Solid {
             let (plan, _) = solidcore_tess::plan(&self.record, &tol, size).map_err(|e| Error::Mesh(e.to_string()))?;
             let (m, _refused) = plan.evaluate();
             let visible: Vec<bool> = (0..m.edges.len()).map(|i| edge_drawn(&self.record, &m, i)).collect();
+            let smooth = smooth_edges(&self.record, &m, &visible);
             if let Quality::Tier(_) = quality {
-                return Ok(Display { mesh: Mesh::from_tess(&m, &visible), snaps: Snaps::default(), bounds: None });
+                return Ok(Display { mesh: Mesh::from_tess(&m, &visible, &smooth), snaps: Snaps::default(), bounds: None });
             }
             let polylines: Vec<Vec<DVec3>> = m.edges.iter().map(|e| e.iter().map(|p| DVec3::new(p.x, p.y, p.z)).collect()).collect();
             let bounds = match quality {
                 Quality::Preview => preview_bounds(m.positions.iter().map(|p| DVec3::new(p.x, p.y, p.z)), tol.chord, bounds),
                 Quality::Final | Quality::Tier(_) => bounds,
             };
-            Ok(Display { mesh: Mesh::from_tess(&m, &visible), snaps: Snaps::build(&self.record, &polylines, &visible), bounds })
+            Ok(Display { mesh: Mesh::from_tess(&m, &visible, &smooth), snaps: Snaps::build(&self.record, &polylines, &visible), bounds })
         })
     }
 }
@@ -1088,9 +1089,67 @@ fn is_seam(record: &Record, i: usize) -> bool {
     }
 }
 
+/// The most a tangent join's two normals may differ (radians, 0.1°): the faces meet smoothly to
+/// the precision the mesher evaluates their normals at; a slight crease is a sharp edge.
+const TANGENT_ANGLE: f64 = 0.1 * std::f64::consts::PI / 180.0;
+
+/// Per edge of `record`'s tessellation `m`: does it join its two faces tangentially all along —
+/// at each of its points, the normals of both faces there alike within [`TANGENT_ANGLE`]? The
+/// mesher gives each face its own vertices with its surface's exact normal, so an edge's points
+/// are vertices of both its faces. Edges not `drawn` are not looked at
+/// (docs/render/look.md#tangent-edges).
+fn smooth_edges(record: &Record, m: &solidcore_tess::Mesh, drawn: &[bool]) -> Vec<bool> {
+    use std::collections::HashMap;
+    // A position, quantised finely relative to the mesh's size.
+    let extent = m.positions.iter().fold(0f64, |e, p| e.max(p.x.abs()).max(p.y.abs()).max(p.z.abs())).max(1e-6);
+    let q = 1e-9 * extent;
+    let key = |p: &solidcore_record::Vec3| [(p.x / q).round() as i64, (p.y / q).round() as i64, (p.z / q).round() as i64];
+    // The faces met at each point of a drawn edge joining two faces.
+    let mut faces: HashMap<[i64; 3], Vec<(u32, DVec3)>> = HashMap::new();
+    let pair = |i: usize| match record.edges.get(i).map(|e| e.uses.as_slice()) {
+        Some([a, b]) if a.face != b.face => Some([a.face, b.face]),
+        _ => None,
+    };
+    for (i, poly) in m.edges.iter().enumerate() {
+        if drawn.get(i).copied().unwrap_or(false) && pair(i).is_some() {
+            for p in poly {
+                faces.entry(key(p)).or_default();
+            }
+        }
+    }
+    for (tri, &face) in m.triangles.iter().zip(&m.tri_face) {
+        for &v in tri {
+            let (Some(p), Some(n)) = (m.positions.get(v as usize), m.normals.get(v as usize)) else { continue };
+            if let Some(at) = faces.get_mut(&key(p))
+                && !at.iter().any(|(f, _)| *f == face)
+            {
+                at.push((face, DVec3::new(n.x, n.y, n.z)));
+            }
+        }
+    }
+    let cos = TANGENT_ANGLE.cos();
+    (0..m.edges.len())
+        .map(|i| {
+            let Some([a, b]) = pair(i).filter(|_| drawn.get(i).copied().unwrap_or(false)) else { return false };
+            let normal = |at: &[(u32, DVec3)], f: u32| at.iter().find(|(g, _)| *g == f).and_then(|(_, n)| n.try_normalize());
+            let mut seen = false;
+            for p in &m.edges[i] {
+                let Some(at) = faces.get(&key(p)) else { return false };
+                // A point one face has no vertex at (a pole, a degenerate side) is passed over.
+                let (Some(na), Some(nb)) = (normal(at, a), normal(at, b)) else { continue };
+                if na.dot(nb) < cos {
+                    return false;
+                }
+                seen = true;
+            }
+            seen
+        })
+        .collect()
+}
+
 impl Mesh {
-    /// `drawn[i]`: is edge `i` drawn.
-    fn from_tess(m: &solidcore_tess::Mesh, drawn: &[bool]) -> Self {
+    /// `drawn[i]`: is edge `i` drawn; `smooth[i]`: is it a tangent join.
+    fn from_tess(m: &solidcore_tess::Mesh, drawn: &[bool], smooth: &[bool]) -> Self {
         let d = |p: &solidcore_record::Vec3| DVec3::new(p.x, p.y, p.z);
         let origin = m
             .positions
@@ -1100,12 +1159,12 @@ impl Mesh {
             .map_or(DVec3::ZERO, |(lo, hi)| (lo + hi) * 0.5);
         let rel = |p: &solidcore_record::Vec3| (d(p) - origin).as_vec3().to_array();
         let dir = |p: &solidcore_record::Vec3| d(p).as_vec3().to_array();
-        let (edges, edge_ids) = m
+        let (edges, (edge_ids, edge_smooth)): (Vec<_>, (Vec<_>, Vec<_>)) = m
             .edges
             .iter()
             .enumerate()
             .filter(|(i, _)| drawn.get(*i).copied().unwrap_or(false))
-            .map(|(i, e)| (e.iter().map(rel).collect::<Vec<_>>(), i as u32))
+            .map(|(i, e)| (e.iter().map(rel).collect::<Vec<_>>(), (i as u32, smooth.get(i).copied().unwrap_or(false))))
             .unzip();
         Mesh {
             origin,
@@ -1115,6 +1174,7 @@ impl Mesh {
             tri_face: m.tri_face.clone(),
             edges,
             edge_ids,
+            edge_smooth,
         }
     }
 }

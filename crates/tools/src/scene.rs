@@ -1833,19 +1833,22 @@ pub fn stretched_wire(
     };
     let mut edges = Vec::new();
     let mut edge_ids = Vec::new();
+    let mut edge_smooth = Vec::new();
     for (i, (before, after)) in mesh.edges.iter().zip(&m.edges).enumerate() {
         if !on_rebuilt(before) {
             edges.push(after.clone());
             edge_ids.push(mesh.edge_ids.get(i).copied().unwrap_or(u32::MAX));
+            edge_smooth.push(mesh.edge_smooth.get(i).copied().unwrap_or(false));
         }
     }
     for r in rebuilt {
         for poly in r.to.wire() {
             edges.push(poly.iter().map(|p| (r.placement.transform_point3(*p) - m.origin).as_vec3().to_array()).collect());
             edge_ids.push(u32::MAX);
+            edge_smooth.push(false);
         }
     }
-    Mesh { indices: Vec::new(), tri_face: Vec::new(), edges, edge_ids, ..m }
+    Mesh { indices: Vec::new(), tri_face: Vec::new(), edges, edge_ids, edge_smooth, ..m }
 }
 
 /// The definition `dm` in wireframe, under the key `key`: its edges, no faces — what a stretch's

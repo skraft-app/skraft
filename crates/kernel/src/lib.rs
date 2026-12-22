@@ -386,6 +386,10 @@ pub struct Mesh {
     pub edges: Vec<Vec<[f32; 3]>>,
     /// Per polyline of `edges`: the index of its edge in the record.
     pub edge_ids: Vec<u32>,
+    /// Per polyline of `edges`: does its edge join two faces tangentially all along (drawn in
+    /// a softer ink, docs/render/look.md#tangent-edges)? Missing: a sharp edge.
+    #[serde(default)]
+    pub edge_smooth: Vec<bool>,
 }
 
 impl Mesh {
@@ -400,7 +404,16 @@ impl Mesh {
             .map(|(a, b)| vec![positions[a], positions[b]])
             .collect();
         let edge_ids = vec![u32::MAX; edges.len()];
-        Mesh { origin, positions, normals: vec![[0.0, 0.0, 1.0]; 8], indices: Vec::new(), tri_face: Vec::new(), edges, edge_ids }
+        Mesh {
+            origin,
+            positions,
+            normals: vec![[0.0, 0.0, 1.0]; 8],
+            indices: Vec::new(),
+            tri_face: Vec::new(),
+            edges,
+            edge_ids,
+            edge_smooth: Vec::new(),
+        }
     }
 
     /// A point of the mesh — a vertex of `positions` or of `edges` —, in the solid's axes.

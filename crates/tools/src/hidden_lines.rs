@@ -661,7 +661,16 @@ mod tests {
             .map(|(a, b)| vec![c(a), c(b)])
             .collect();
         let edge_ids = (0..edges.len() as u32).collect();
-        Arc::new(Mesh { origin: DVec3::ZERO, normals: vec![[0.0, 0.0, 1.0]; 8], positions, indices, tri_face, edges, edge_ids })
+        Arc::new(Mesh {
+            origin: DVec3::ZERO,
+            normals: vec![[0.0, 0.0, 1.0]; 8],
+            positions,
+            indices,
+            tri_face,
+            edges,
+            edge_ids,
+            edge_smooth: Vec::new(),
+        })
     }
 
     fn front() -> Look {
