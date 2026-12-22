@@ -472,7 +472,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   for a tree keeping its folds itself, the view picker's; **`path_rail`**, the accent bar at the
   card's edge beside the rows of a tree's path (the navigator's active path); **`drop_mark`**, where what is
   dragged over a row would go (the row framed, or a line above or under it), the navigator's and
-  the sheets' alike.
+  the sheets' alike; **`drag_scroll`**, a list scrolled while something carried nears its edge,
+  called in its scroll area (`tree_line` unfolding a folded row held under a drag).
 - **`tick`**, the check box: egui's, the Preferences' look, with a third state (`Covered`,
   through a row above it: egui's indeterminate mark).
 - **`warning`**, the ⚠ before an error to correct.
