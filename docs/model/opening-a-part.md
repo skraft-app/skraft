@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/editor/mod.rs, crates/tools/src/editor/view.rs, crates/tools/src/scene.rs, crates/tools/src/tools/mod.rs, crates/tools/src/tools/kit/marquee.rs, crates/render/src/lib.rs, apps/skraft/src/workspaces/common/viewport.rs]
+code: [crates/tools/src/editor/mod.rs, crates/tools/src/editor/view.rs, crates/tools/src/scene.rs, crates/tools/src/tools/mod.rs, crates/tools/src/tools/kit/marquee.rs, crates/render/src/lib.rs, apps/skraft/src/workspaces/common/viewport.rs, crates/tools/src/editor/tags.rs, apps/skraft/src/workspaces/common/viewport/marks.rs]
 ---
 
 # Opening a part: its axes and its machinings
@@ -62,6 +62,31 @@ and [Compositions](bodies.md#compositions).
   any other, then, after everything opaque, its front faces blended at the theme's
   `ghost_opacity`, depth tested without writing depth (no cap in a section); the tools take two
   palette entries the viewport adds after the materials.
+
+## Tags
+
+A generated body and a linked one are both drawn dashed: neither is changed there. A **tag**
+tells which (`Editor::body_tags`, `editor/tags.rs`; drawn by the kit's `tag` and `tag_line`): its
+row's icon in the navigator, white on violet (generated) or green (linked), out of the part, a
+line from it to a dot, as a drawing's callouts.
+
+- **What it points at** is a point of the model: the middle of one of a generated body's
+  edges; the middle of what a linked body takes from the part (its box within the blanks'), its
+  source often standing far out of it. *Why*: a point sought on the outline seen jumped about
+  at each small turn of the view.
+- **Where it stands**: out of what the part shows, by the shortest of sixteen ways with room in
+  the view's free part, farther when another tag is there; on the part when it fills the view.
+  It keeps its point and its way while they are not much longer than the best, so that turning
+  the view does not send it from side to side.
+- **It is its body**: hovered, it grows and its body is marked, its row's tip shown; a click
+  selects the body (Shift: added or taken out), a right click opens its menu. A drag and the
+  wheel stay the view's.
+- **Only with Select, nothing under way**: a tool's clicks and inferences keep the view to
+  themselves. None on the combined result, nor for a body seen too small.
+
+**Why** a tag and not coloured dashes (tried): green on a machining's red reads badly, and a
+colour alone tells nothing to who does not see it; the icon does. Hatching the faces was left
+out: it means cut material on a drawing, and hides what lies behind.
 
 ## The combined result
 

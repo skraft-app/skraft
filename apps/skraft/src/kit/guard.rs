@@ -92,6 +92,8 @@ const NOT_IN_GALLERY: &[&str] = &[
     "info_ink",
     "source_ink",
     "link_ink",
+    "tag_rect",
+    "TAG",
     "TAB_ROW_HEIGHT",
     // The open tab's shape: a `TabStrip`'s, and the file tabs'.
     "open_tab",

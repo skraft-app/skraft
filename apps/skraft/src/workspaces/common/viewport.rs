@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use glam::{DMat4, DVec2};
 use skraft_i18n::t;
-use skraft_model::{Coat, Seen, compose};
+use skraft_model::{Coat, Id, Seen, compose};
 use skraft_render as render;
 use skraft_theme::{Rgba, Theme};
 use skraft_tools::draw;
@@ -16,7 +16,9 @@ use crate::kit::keys::modifiers;
 use crate::kit::overlay;
 use crate::kit::style::color;
 use crate::prefs::Navigation;
-use marks::{CURSOR_CLEAR, paint_inference, paint_labels, paint_marks, paint_overlay_points, paint_tool_markers};
+use marks::{
+    CURSOR_CLEAR, body_tags_input, paint_body_tags, paint_inference, paint_labels, paint_marks, paint_overlay_points, paint_tool_markers,
+};
 use sheet_pictures::SheetPicture;
 
 /// How long without trackpad scrolling ends a trackpad gesture (seconds): the next one picks
@@ -124,6 +126,10 @@ pub struct Viewport {
     /// place of its picture, and no renderer is made (docs/render/display.md#desktop).
     unsupported: bool,
     texture: Option<(egui::TextureId, u64)>,
+    /// The tags of the open part's bodies shown this frame.
+    tags: Vec<skraft_tools::BodyTag>,
+    /// The body whose tag the pointer is on.
+    tag_hovered: Option<Id>,
     last_hover: Option<egui::Pos2>,
     last_trackpad: f64,
     /// The last wheel or pinch zoom (egui's clock).
@@ -283,6 +289,10 @@ impl Viewport {
         editor.set_viewport_size(DVec2::new(rect.width() as f64, rect.height() as f64));
         editor.set_pixels_per_point(f64::from(ui.ctx().pixels_per_point()));
         self.input(ui, &response, rect, editor, nav);
+        // Where the input left the view; not under a gesture, which moves it.
+        self.tags = editor.body_tags(f64::from(crate::kit::widgets::TAG), &self.tags);
+        let free = self.gesture.is_none() && !self.touch.navigates();
+        self.tag_hovered = if free { body_tags_input(ui, rect, editor, &self.tags) } else { None };
         // Drawn after the input, the editor shared: the tool's preview made once for the frame.
         let editor: &Editor = editor;
         editor.holding_preview(|| self.draw(ui, frame, &response, rect, editor, typed, theme, stats));
@@ -368,6 +378,7 @@ impl Viewport {
             let handles = c.handles.then_some(c.hovered.map(|h| (h.right, h.below)));
             overlay::capture_frame(ui.painter(), rect, egui::Rect::from_min_max(at(c.min), at(c.max)), handles, &c.label, theme);
         }
+        paint_body_tags(ui, rect, editor, &self.tags, self.tag_hovered);
         paint_overlay_points(ui.painter(), rect, editor, theme);
         paint_tool_markers(ui.painter(), rect, editor, theme);
         paint_marks(ui.painter(), rect, editor, theme);

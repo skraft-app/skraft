@@ -1625,7 +1625,7 @@ fn mesh_bounds(m: &Mesh) -> Option<(DVec3, DVec3)> {
     Some(it.fold((first, first), |(lo, hi), p| (lo.min(p), hi.max(p))))
 }
 
-fn union(a: Option<(DVec3, DVec3)>, b: (DVec3, DVec3)) -> (DVec3, DVec3) {
+pub(crate) fn union(a: Option<(DVec3, DVec3)>, b: (DVec3, DVec3)) -> (DVec3, DVec3) {
     match a {
         Some((lo, hi)) => (lo.min(b.0), hi.max(b.1)),
         None => b,

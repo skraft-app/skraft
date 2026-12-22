@@ -496,6 +496,9 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   [Rendering and look](../render/look.md#view-background)); **`mark_count`**, how many it stands
   for, small, beside it; **`source_rail`**, the dashed rail down a source's rows;
   **`locked_badge`**, a padlock small on the corner of the sign of a body that follows another.
+- **`tag`**, **`tag_line`**, over the view, what a body follows, and the line to it
+  ([Tags](../model/opening-a-part.md#tags)): white on the light mode's ink in both modes, edged in
+  white, a little larger and lighter under the pointer.
 - **`info_mark`**, a mark that only tells what a row is, in the info ink (`info_ink`,
   OpenCutList's blue info icons), its tip under the pointer: a mirrored row of the parts list,
   a navigator row's bought or existing source; **`warning_mark`**, the same

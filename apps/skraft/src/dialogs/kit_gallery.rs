@@ -1193,7 +1193,7 @@ fn rows(ui: &mut egui::Ui, g: &mut KitGallery) {
 fn marks(ui: &mut egui::Ui, doc: Option<&Document>) {
     entry(
         ui,
-        "warning · mark_count · info_mark · source_mark · link_mark · warning_mark · info_separator · locked_badge · badge",
+        "warning · mark_count · info_mark · source_mark · tag · tag_line · link_mark · warning_mark · info_separator · locked_badge · badge",
         |ui| {
             row(ui, |ui| {
                 specimen(ui, 1, "warning", |ui| ui.add(warning(ui)));
@@ -1206,6 +1206,15 @@ fn marks(ui: &mut egui::Ui, doc: Option<&Document>) {
                 });
                 specimen(ui, 1, "info_mark", |ui| info_mark(ui, icons::BOUGHT, t!("gallery.sample.tip")));
                 specimen(ui, 1, "source_mark", |ui| source_mark(ui, icons::PANELING, t!("gallery.sample.tip")));
+                for (label, hovered) in [("tag · tag_line", false), ("tag · hovered", true)] {
+                    specimen(ui, 1, label, |ui| {
+                        let (rect, r) = ui.allocate_exact_size(egui::vec2(60.0, 26.0), egui::Sense::hover());
+                        let (at, to) = (rect.left_center() + egui::vec2(13.0, 0.0), rect.right_center() - egui::vec2(6.0, 0.0));
+                        crate::kit::widgets::tag_line(ui, at, to, skraft_theme::link_ink, hovered);
+                        crate::kit::widgets::tag(ui, crate::kit::widgets::tag_rect(at), icons::IMPRINT, skraft_theme::link_ink, hovered);
+                        r
+                    });
+                }
                 specimen(ui, 1, "link_mark", |ui| link_mark(ui, icons::IMPRINT_SOURCE, t!("gallery.sample.tip")));
                 specimen(ui, 1, "warning_mark", |ui| warning_mark(ui, t!("gallery.sample.tip")));
                 specimen(ui, 1, "info_separator", |ui| {

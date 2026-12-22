@@ -140,7 +140,8 @@ Link     { id, source: path, receiver: path, body, seat: T }
   « Rompre le lien », which makes it a plain body.
 - **A machining, always** (`−`): `+` and `∩` had no case; a file with another sign on it is
   refused.
-- **Told in the open part**: drawn as a machining with its edges dashed; Select takes it (its
+- **Told in the open part**: drawn as a machining with its edges dashed, a tag pointing at what
+  it takes from the part ([Tags](opening-a-part.md#tags)); Select takes it (its
   clearance, its name, deleting it), and a double-click on it selects its source
   (`Document::link_source_path`), where it is changed. The tools that pick what they move or copy
   (`Picker`: Move, Rotate, the copy tools) do not take it, nor Round and Chamfer its edges:
@@ -249,7 +250,7 @@ Link     { id, source: path, receiver: path, body, seat: T }
 
 A part a generator made holds a **generated body** (`BodySource::Generated`): what its
 generator computes from its source for that part, a slab of a top sliced. It follows, drawn
-dashed as a linked body, never moved,
+dashed as a linked body and tagged as one ([Tags](opening-a-part.md#tags)), never moved,
 stretched, deleted nor its sign changed; rounds,
 chamfers and tapers take it, on the faces its generator names; « Détacher » makes it a plain
 body. Its row in the navigator is its generator, unfolded to the source's tree

@@ -271,6 +271,47 @@ pub fn badge(ui: &egui::Ui, disc: egui::Rect, icon: egui::ImageSource<'static>, 
     egui::Image::new(icon).tint(ink).paint_at(ui, egui::Rect::from_center_size(disc.center(), egui::Vec2::splat(glyph)));
 }
 
+/// The side of a [`tag`] (points).
+pub const TAG: f32 = 18.0;
+
+/// Where the [`tag`] of what is seen at `at` goes.
+pub fn tag_rect(at: egui::Pos2) -> egui::Rect {
+    egui::Rect::from_center_size(at, egui::Vec2::splat(TAG))
+}
+
+/// A tag over the view, in `rect` ([`tag_rect`]): `icon` in white on `ink`, edged in white;
+/// `hovered`, a little larger and lighter.
+pub fn tag(
+    ui: &egui::Ui,
+    rect: egui::Rect,
+    icon: egui::ImageSource<'static>,
+    ink: fn(skraft_theme::Mode) -> skraft_theme::Rgba,
+    hovered: bool,
+) {
+    let (rect, edge) = if hovered { (rect.expand(2.0), 2.0) } else { (rect, 1.0) };
+    let edge = egui::Stroke::new(edge, egui::Color32::WHITE);
+    ui.painter().rect(rect, 4.0, tag_ground(ink, hovered), edge, egui::StrokeKind::Outside);
+    egui::Image::new(icon).tint(egui::Color32::WHITE).paint_at(ui, rect.shrink(2.0));
+}
+
+/// The line of a [`tag`] standing at `at` to what it is about, a dot on it at `to`: edged in
+/// white as the tag is, to be seen over anything; `hovered` with it, a little thicker.
+pub fn tag_line(ui: &egui::Ui, at: egui::Pos2, to: egui::Pos2, ink: fn(skraft_theme::Mode) -> skraft_theme::Rgba, hovered: bool) {
+    let (p, ground, more) = (ui.painter(), tag_ground(ink, hovered), if hovered { 1.0 } else { 0.0 });
+    p.line_segment([at, to], egui::Stroke::new(3.5 + more, egui::Color32::WHITE));
+    p.circle_filled(to, 4.5 + more, egui::Color32::WHITE);
+    p.line_segment([at, to], egui::Stroke::new(1.5 + more, ground));
+    p.circle_filled(to, 3.5 + more, ground);
+}
+
+/// A tag's ground: the light mode's `ink` in both, dark enough under a white icon; `hovered`,
+/// a little lighter.
+fn tag_ground(ink: fn(skraft_theme::Mode) -> skraft_theme::Rgba, hovered: bool) -> egui::Color32 {
+    let [r, g, b, _] = skraft_theme::to_srgba8(ink(skraft_theme::Mode::Light));
+    let ground = egui::Color32::from_rgb(r, g, b);
+    if hovered { ground.lerp_to_gamma(egui::Color32::WHITE, 0.2) } else { ground }
+}
+
 /// The side of a badge over a picture: a colour box's, a texture's (points).
 pub const BADGE: f32 = 18.0;
 

@@ -39,6 +39,7 @@ mod previous;
 mod quick;
 mod selection;
 mod stack;
+mod tags;
 mod taper;
 mod tree;
 mod view;
@@ -51,6 +52,7 @@ pub use loading::{LoadEnd, LoadKind, Loading};
 pub use naming::{NameTarget, Naming};
 pub use node_menu::NodeMenu;
 pub use object_menu::{MenuTarget, ObjectMenu};
+pub use tags::BodyTag;
 pub use tree::{Tree, TreeRow};
 pub use view::{Look, Mark, OrientedBox, SectionCut, View, ViewHighlight, ViewPlacement};
 
