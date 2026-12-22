@@ -224,6 +224,43 @@ pub(crate) fn paint_drag_ghost(ctx: &egui::Context) {
     });
 }
 
+/// The list scrolled while something is carried near its top or bottom (docs/ui/interface.md#navigator):
+/// called in the list's scroll area, `height` its rows' height. From a row's height inside its
+/// edge, and beyond it over the card's width, it scrolls the faster the deeper the pointer, up to
+/// [`DRAG_SCROLL_ROWS`] rows a second, until the list's end.
+pub(crate) fn drag_scroll(ui: &egui::Ui, height: f32) {
+    let ctx = ui.ctx();
+    if !egui::DragAndDrop::has_any_payload(ctx) {
+        return;
+    }
+    let Some(at) = ctx.input(|i| i.pointer.latest_pos()) else { return };
+    let view = ui.clip_rect();
+    if !view.x_range().expand(CARD_MARGIN).contains(at.x) {
+        return;
+    }
+    // The content's height hidden above and below the view.
+    let content = ui.max_rect();
+    let (above, below) = (view.top() - content.top(), content.bottom() - view.bottom());
+    // How deep into the band: 0 on its inner line, 1 a row past the edge.
+    let depth = |d: f32| (d / (2.0 * height)).clamp(0.0, 1.0);
+    let up = depth(view.top() + height - at.y);
+    let down = depth(at.y - (view.bottom() - height));
+    let way = if up > 0.0 && above > 0.5 {
+        up
+    } else if down > 0.0 && below > 0.5 {
+        -down
+    } else {
+        return;
+    };
+    let dt = ctx.input(|i| i.stable_dt).min(0.1);
+    ui.scroll_with_delta_animation(egui::vec2(0.0, way * DRAG_SCROLL_ROWS * height * dt), egui::style::ScrollAnimation::none());
+    ctx.request_repaint();
+}
+
+/// The fastest a list scrolls under something carried to its edge ([`drag_scroll`]), in rows a
+/// second.
+const DRAG_SCROLL_ROWS: f32 = 20.0;
+
 /// The temporary key of the body row whose name is edited in place, if any.
 pub(crate) const RENAMING: &str = "navigator_renaming";
 
