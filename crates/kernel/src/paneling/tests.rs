@@ -1515,3 +1515,60 @@ fn a_panel_kept_within_a_bored_part_is_not_bored() {
         close(filled.volume().unwrap(), whole.volume().unwrap(), "the part filled");
     }
 }
+
+/// A block 200 × 200 × 100, a pocket 100 × 100 × 60 deep in its top (`pocket`), else a boss as
+/// large, 60 high, on it — round when `round`.
+#[cfg(feature = "engine")]
+fn stepped(pocket: bool, round: bool) -> crate::Solid {
+    let block = crate::Solid::new_box(DVec3::ZERO, DVec3::new(200.0, 200.0, 100.0)).unwrap();
+    let (z, height, op) = if pocket { (40.0, 61.0, crate::BooleanOp::Difference) } else { (100.0, 60.0, crate::BooleanOp::Union) };
+    let tool = if round {
+        crate::Solid::new_cylinder(DVec3::new(100.0, 100.0, z), 50.0, height).unwrap()
+    } else {
+        crate::Solid::new_box(DVec3::new(50.0, 50.0, z), DVec3::new(100.0, 100.0, height)).unwrap()
+    };
+    block.boolean(&tool, op).unwrap()
+}
+
+/// The panel of `source`'s planar face through `at`, alone, `thickness` signed: its solid in the
+/// source's space.
+#[cfg(feature = "engine")]
+fn lined_at(source: &crate::Solid, at: DVec3, normal: DVec3, thickness: f64) -> crate::Result<crate::Solid> {
+    use crate::names::InputNames;
+    let names = InputNames::Recipe(None);
+    let tags = source_tags(source.record(), &names);
+    let (mesh, records) = source.panel_mesh().expect("a source");
+    let f = (0..mesh.faces.len())
+        .find(|&f| {
+            let n = super::mesh::loop_normal(&mesh.points, &mesh.faces[f]).normalize();
+            !mesh.is_facet(f) && n.distance(normal) < 1e-6 && (at - mesh.points[mesh.faces[f][0]]).dot(n).abs() < 1e-6
+        })
+        .expect("a face there");
+    let key = tags[records[f] as usize][0].clone();
+    let task = PanelTask {
+        faces: vec![key.clone()],
+        thickness,
+        joint: Joint::Flat,
+        joints: Vec::new(),
+        key,
+        candidates: Vec::new(),
+        mirrored: false,
+    };
+    let (solid, _, made) = source.panel_named(&names, &task)?;
+    solid.transformed(&made.frame)
+}
+
+/// A pocket's floor and a boss's top are lined inward as any face: joined to the part by a hole
+/// of its face only, they are still its material's.
+#[cfg(feature = "engine")]
+#[test]
+fn a_pocket_s_floor_and_a_boss_s_top_are_lined() {
+    let floor = lined_at(&stepped(true, false), DVec3::new(100.0, 100.0, 40.0), DVec3::Z, -18.0).unwrap();
+    close(floor.volume().unwrap(), 100.0 * 100.0 * 18.0, "the floor");
+    // Thicker than the boss is high: on into the block it stands on.
+    let top = lined_at(&stepped(false, false), DVec3::new(100.0, 100.0, 160.0), DVec3::Z, -80.0).unwrap();
+    close(top.volume().unwrap(), 100.0 * 100.0 * 80.0, "the boss's top");
+    // Round, their walls curved.
+    let floor = lined_at(&stepped(true, true), DVec3::new(100.0, 100.0, 40.0), DVec3::Z, -18.0).unwrap();
+    close(floor.volume().unwrap(), PI * 50.0 * 50.0 * 18.0, "the round floor");
+}

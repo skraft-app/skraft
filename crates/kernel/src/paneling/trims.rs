@@ -8,7 +8,7 @@ use std::collections::HashMap;
 
 use glam::DVec3;
 
-use super::mesh::Mesh;
+use super::mesh::{Edge, Mesh, edge_key};
 use super::{ArcCut, Joint, Panel, PanelMesh, Paneling};
 use crate::{Plane, Polyhedron};
 
@@ -99,14 +99,26 @@ impl<'a> Body<'a> {
         Some(Body::new(fans(&poly), edges, Some(panel)))
     }
 
-    /// The source as the panels are to stay within: the faces joined to `face` by their outer
-    /// loops, its openings (a hole's walls, a pocket) left out, filled as its faces' holes are.
-    fn source(m: &Mesh, faces: &[usize]) -> Self {
+    /// The source as a panel is to stay within: `faces` ([`joined`]), what stands in
+    /// their holes left out, filled ([`super::filled`] on the record).
+    fn source(m: &Mesh, holes: &[Vec<Vec<usize>>], faces: &[usize]) -> Self {
         let mut tris = Vec::new();
         let mut edges = Vec::new();
+        let fan = |ring: &[usize]| -> Vec<[DVec3; 3]> {
+            (1..ring.len().saturating_sub(1)).map(|k| [ring[0], ring[k], ring[k + 1]].map(|i| m.points[i])).collect()
+        };
         for &f in faces {
-            let ring = m.loop_points(f);
-            tris.extend((1..ring.len().saturating_sub(1)).map(|k| [ring[0], ring[k], ring[k + 1]]));
+            tris.extend(fan(&m.faces[f].ring));
+            // A hole a face of `faces` stands in is one: its fan, turning the other way, takes it off.
+            for hole in holes.get(f).into_iter().flatten() {
+                let walls: Vec<_> = ring_edges(hole)
+                    .flat_map(|e| m.edge_faces(e).iter().filter(|g| faces.binary_search(g).is_ok()).map(move |&g| (e, g)))
+                    .collect();
+                if !walls.is_empty() {
+                    tris.extend(fan(hole));
+                    edges.extend(walls.iter().map(|&(e, g)| (m.points[e.0], m.points[e.1], m.faces[f].normal, m.faces[g].normal)));
+                }
+            }
             for e in m.face_edges(f) {
                 if let Some(g) = m.across(e, f)
                     && f < g
@@ -245,15 +257,21 @@ impl ArcCut {
     }
 }
 
-/// The faces joined to `face` by their outer loops.
-fn joined(m: &Mesh, face: usize) -> Vec<usize> {
+/// The edges of `ring`.
+fn ring_edges(ring: &[usize]) -> impl Iterator<Item = Edge> + '_ {
+    (0..ring.len()).map(|i| edge_key(ring[i], ring[(i + 1) % ring.len()]))
+}
+
+/// The faces met from `face` by their outer loops, in order; `holed`, the face whose hole an edge
+/// is of: from a pocket's face, or a boss's, on to the face it stands in, never the other way.
+fn joined(m: &Mesh, holed: &HashMap<Edge, usize>, face: usize) -> Vec<usize> {
     let mut seen = vec![false; m.faces.len()];
     seen[face] = true;
     let mut out = vec![face];
     let mut k = 0;
     while k < out.len() {
         for e in m.face_edges(out[k]) {
-            for &g in m.edge_faces(e) {
+            for &g in m.edge_faces(e).iter().chain(holed.get(&e)) {
                 if !std::mem::replace(&mut seen[g], true) {
                     out.push(g);
                 }
@@ -261,6 +279,7 @@ fn joined(m: &Mesh, face: usize) -> Vec<usize> {
         }
         k += 1;
     }
+    out.sort_unstable();
     out
 }
 
@@ -282,20 +301,20 @@ pub(super) fn find(m: &Mesh, mesh: &PanelMesh, paneling: &Paneling, panels: &mut
     let outward = paneling.thickness > 0.0;
     let mut trims = vec![Trims::default(); panels.len()];
     let bodies: Vec<Option<Body<'_>>> = panels.iter().map(Body::of).collect();
-    if !outward {
-        // The source, once per lump of it.
-        let mut lumps: Vec<(Vec<usize>, Body<'_>)> = Vec::new();
-        for (i, body) in bodies.iter().enumerate() {
-            let Some(body) = body else { continue };
-            let face = panels[i].face;
-            let at = lumps.iter().position(|(faces, _)| faces.contains(&face)).unwrap_or_else(|| {
-                let faces = joined(m, face);
-                let source = Body::source(m, &faces);
-                lumps.push((faces, source));
-                lumps.len() - 1
-            });
-            trims[i].within = body.leaves(&lumps[at].1, depth);
-        }
+    let holed: HashMap<Edge, usize> =
+        mesh.holes.iter().enumerate().flat_map(|(f, holes)| holes.iter().flat_map(|h| ring_edges(h)).map(move |e| (e, f))).collect();
+    // The source as each panel's face sees it, once for those that see the same.
+    let mut sources: Vec<(Vec<usize>, Body<'_>)> = Vec::new();
+    for (i, body) in bodies.iter().enumerate() {
+        let Some(body) = body.as_ref().filter(|_| !outward) else { continue };
+        let faces = joined(m, &holed, panels[i].face);
+        let at = sources.iter().position(|(seen, _)| *seen == faces).unwrap_or_else(|| {
+            let source = Body::source(m, &mesh.holes, &faces);
+            sources.push((faces, source));
+            sources.len() - 1
+        });
+        let source = &sources[at].1;
+        trims[i].within = body.leaves(source, depth);
     }
     for j in 1..panels.len() {
         let edges = m.face_edges(panels[j].face);
