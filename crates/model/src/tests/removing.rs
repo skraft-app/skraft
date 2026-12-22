@@ -291,3 +291,31 @@ fn a_piece_changed_meanwhile_keeps_its_own_part() {
     let half = SIZE.element_product() / 2.0;
     assert!((volumes[0] - (half - 2000.0)).abs() < 1e-3 && (volumes[1] - half).abs() < 1e-3, "{volumes:?}");
 }
+
+/// A generator opened from a part moved aside opens on one that was not; copies of the whole
+/// source each keep theirs.
+#[test]
+fn the_source_is_seen_where_the_most_parts_say() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    let g = generate(&mut h, EntityPath::root(o), along(DVec3::X, &[200.0, 400.0, 600.0, 800.0]));
+    let slabs: Vec<Id> = (0..5).map(|k| child(&h, &[o], k).entity).collect();
+    let context = h.document().context_of(&[o]).unwrap();
+    let seat = |h: &History, id: Id| h.document().source_seat(&EntityPath::new(vec![o], id), g);
+    assert!(slabs.iter().all(|s| seat(&h, *s) == *s));
+    let aside = |v: DVec3| DAffine3::from_translation(v);
+    // One moved, then a second with it.
+    h.apply(Operation::Transform { context, entities: vec![slabs[0]], transform: aside(DVec3::Y * 30.0) }).unwrap();
+    assert_eq!(seat(&h, slabs[0]), slabs[1]);
+    assert_eq!(seat(&h, slabs[3]), slabs[3]);
+    h.apply(Operation::Transform { context, entities: vec![slabs[1]], transform: aside(DVec3::Y * 30.0) }).unwrap();
+    assert_eq!(seat(&h, slabs[1]), slabs[2]);
+    assert!(h.undo() && h.undo());
+    // One copied aside; then all of them, one of the copies erased.
+    let copy = h.apply(Operation::Duplicate { context, entities: vec![slabs[2]], transform: aside(DVec3::Y * 300.0) }).unwrap().created[0];
+    assert_eq!(seat(&h, copy), slabs[0]);
+    assert!(h.undo());
+    let copies = h.apply(Operation::Duplicate { context, entities: slabs.clone(), transform: aside(DVec3::Y * 300.0) }).unwrap().created;
+    h.apply(Operation::Delete { context, entities: vec![copies[4]] }).unwrap();
+    assert_eq!(seat(&h, copies[1]), copies[1]);
+}

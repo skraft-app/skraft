@@ -10,6 +10,8 @@ const SAME: f64 = 1e-6;
 pub(super) struct Piece {
     /// The module holding it.
     pub(super) holder: Id,
+    /// It, there.
+    occurrence: Id,
     /// Where it says the source lies: in the model, in its module.
     world: DAffine3,
     local: DAffine3,
@@ -90,6 +92,7 @@ impl Document {
                     let local = o.transform * source;
                     walk.pieces.push(Piece {
                         holder: module,
+                        occurrence: o.id,
                         world: to_world * local,
                         local,
                         what: (g.id, o.key.clone().unwrap_or(first.key)),
@@ -102,6 +105,25 @@ impl Document {
             }
             chain.pop();
         }
+    }
+
+    /// The occurrence to open the generator `generator` on, from the one `path` leads to, a piece
+    /// of its source: itself, unless it was moved aside — more of the pieces beside it, others of
+    /// that source, agree on another place —; then the first of those, where the source lies.
+    pub fn source_seat(&self, path: &EntityPath, generator: Id) -> Id {
+        let Ok(module) = self.context_of(&path.occurrences) else { return path.entity };
+        let asked = [path.entity];
+        let mut walk = Walk { generator, asked: &asked, standing: FastMap::default(), holding: FastMap::default(), pieces: Vec::new() };
+        self.gather_pieces(module, DAffine3::IDENTITY, &mut Vec::new(), &mut walk);
+        walk.pieces.retain(|p| p.holder == module);
+        let pieces = walk.pieces;
+        let places = agreed(&pieces, 0);
+        let Some(own) = places.iter().find(|x| x.pieces.iter().any(|k| pieces[*k].asked)) else { return path.entity };
+        let same = |x: &Place| x.pieces.iter().any(|a| own.pieces.iter().any(|b| pieces[*a].what == pieces[*b].what));
+        let larger = || places.iter().filter(|x| x.pieces.len() > own.pieces.len());
+        // A place with the same pieces is another copy's: only one alone, copied aside, goes there.
+        let seat = larger().find(|x| !same(x)).or_else(|| larger().next().filter(|_| own.pieces.len() == 1));
+        seat.map_or(path.entity, |x| pieces[x.pieces[0]].occurrence)
     }
 }
 
