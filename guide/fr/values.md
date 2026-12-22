@@ -7,6 +7,7 @@ tous les outils ; la page de chacun dit ce qu'il attend à chaque étape.
 
 ![La base d'un cuboïde : `600` tapé pour la première longueur, `@*2` pour la seconde](../images/fr/values-01-typing.png)
 
+Avant toute saisie, la bulle encadrée plus épais est celle que la saisie remplit en premier.
 Chaque bulle montre la valeur tapée pour elle, et un calcul y montre son résultat en gris. Le
 point-virgule passe à la bulle suivante. Tant qu'on n'a pas appuyé sur Entrée, l'aperçu suit
 encore la souris.

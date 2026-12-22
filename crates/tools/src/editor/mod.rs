@@ -2705,10 +2705,18 @@ impl Editor {
     }
 
     /// The lengths the tool writes over the scene (the app draws them), those measuring a value
-    /// of the measurements box showing what `typed` in it gives that value (vcb.rs).
+    /// of the measurements box showing what `typed` in it gives that value (vcb.rs); nothing
+    /// typed, the one measuring its first value waits for it.
     pub fn labels(&self, typed: &str) -> Vec<tools::PreviewLabel> {
         let mut labels = self.with_preview(|p| p.drawing.lengths.clone());
-        let values = match self.tool.vcb() {
+        let vcb = self.tool.vcb();
+        if typed.trim().is_empty()
+            && vcb.as_ref().is_some_and(|v| !matches!(v.kind, vcb::VcbKind::Count))
+            && let Some(l) = labels.iter_mut().find(|l| l.slot == Some(0) && !l.hidden)
+        {
+            l.waits = true;
+        }
+        let values = match vcb {
             Some(v) if !typed.trim().is_empty() && self.length_typed(typed).is_none() => {
                 vcb::typed(&v, typed, &self.document().settings().units)
             }

@@ -280,6 +280,9 @@ pub struct PreviewLabel {
     pub hidden: bool,
     /// Its value is being typed (the editor sets it): framed bolder, with a caret.
     pub active: bool,
+    /// Its value is the one typing goes to, nothing typed yet (the editor sets it): framed
+    /// bolder, without a caret.
+    pub waits: bool,
     /// What it measures is detached from its generator (a slab, « Trancher » open): a hollow
     /// dot before its text, as « Panneauter » draws a detached face's
     /// (docs/model/generators.md#the-parts-made).
