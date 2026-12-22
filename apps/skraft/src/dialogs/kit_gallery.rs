@@ -784,12 +784,15 @@ fn form_specimen(ui: &mut egui::Ui, g: &mut KitGallery) {
 }
 
 fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
-    // A menu's frame and style, as the popups draw theirs: the rows below as in a menu.
-    let menu_frame = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| {
+    // A menu's frame and style, as the popups draw theirs: the rows below as in a menu, across
+    // the specimen (`rows`), or the frame around rows of their own width (`pin_list`'s).
+    let rows = egui::Layout::top_down_justified(egui::Align::Min);
+    let own_width = egui::Layout::top_down(egui::Align::Min);
+    let menu_frame = |ui: &mut egui::Ui, layout: egui::Layout, add: &mut dyn FnMut(&mut egui::Ui)| {
         ui.scope(|ui| {
             style::menu(ui.style_mut());
             egui::Frame::menu(ui.style()).show(ui, |ui| {
-                ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| add(ui));
+                ui.with_layout(layout, |ui| add(ui));
             });
         });
     };
@@ -797,7 +800,7 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
     entry(ui, "MenuEntry", |ui| {
         row(ui, |ui| {
             specimen(ui, 3, "new · .icon · .shortcut · .enabled(false) · .tip · .about · .selected", |ui| {
-                menu_frame(ui, &mut |ui| {
+                menu_frame(ui, rows, &mut |ui| {
                     MenuEntry::new(&item).show(ui);
                     MenuEntry::new(&item).about(t!("gallery.sample.item_about")).icon(icons::VIEW_TOP).selected(true).show(ui);
                     MenuEntry::new(&item).icon(icons::VIEW_TOP).show(ui);
@@ -808,7 +811,7 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
             });
             specimen(ui, 3, "style::menu_item(…, check, column) · menu_item_lead", |ui| {
                 let color = g.color;
-                menu_frame(ui, &mut |ui| {
+                menu_frame(ui, rows, &mut |ui| {
                     ui.add(style::menu_item(&item, Some(true), true));
                     ui.add(style::menu_item(&item, Some(false), true));
                     ui.add(style::menu_item(&item, None, true));
@@ -857,7 +860,7 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
     entry(ui, "command_item", |ui| {
         row(ui, |ui| {
             specimen(ui, 3, "command_item(ui, view, column: true)", |ui| {
-                menu_frame(ui, &mut |ui| {
+                menu_frame(ui, rows, &mut |ui| {
                     for id in ["view.grid", "view.axes", "edit.undo", "app.preferences"] {
                         if let Some(v) = views.iter().find(|v| v.id == id) {
                             command_item(ui, v, true);
@@ -876,8 +879,8 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
     entry(ui, "pin_list · pin_menu · unpin_menu", |ui| {
         row(ui, |ui| {
             for (checks, call) in [(false, "pin_list(…, checks: false)"), (true, "pin_list(…, checks: true)")] {
-                specimen(ui, 4, call, |ui| {
-                    menu_frame(ui, &mut |ui| {
+                specimen(ui, 3, call, |ui| {
+                    menu_frame(ui, own_width, &mut |ui| {
                         if let Some(PinEvent::Pin(id)) = pin_list(ui, &pin_items(g.pinned), checks, &texts)
                             && let Some(k) = ids.iter().position(|i| *i == id)
                         {
