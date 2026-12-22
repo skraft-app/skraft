@@ -618,8 +618,13 @@ fn the_link_map_says_who_shapes_whom() {
     let root = h.document().root();
     let occurrence = |o| LinkSource { module: root, occurrence: o };
     assert_eq!(map.source_of(leg_part, body), Some(rail_part));
-    assert_eq!(map.receivers_of(occurrence(rail)).unwrap().iter().copied().collect::<Vec<_>>(), vec![leg_part]);
+    assert_eq!(map.receivers_of(occurrence(rail)).unwrap().iter().map(|(p, n)| (*p, *n)).collect::<Vec<_>>(), vec![(leg_part, 1)]);
     assert!(map.receivers_of(occurrence(leg)).is_none());
+
+    // A copy of the leg takes the mortise too: one link, two legs shaped.
+    let transform = DAffine3::from_translation(DVec3::new(0.0, 1000.0, 0.0));
+    h.apply(Operation::PlaceOccurrence { context: root, component: leg_part, transform }).unwrap();
+    assert_eq!(h.document().link_map().receivers_of(occurrence(rail)).unwrap()[&leg_part], 2);
 
     h.apply(Operation::Delete { context: root, entities: vec![rail] }).unwrap();
     assert_eq!(h.document().link_map(), LinkMap::default());

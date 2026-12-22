@@ -370,10 +370,15 @@ module holding the occurrence that stands for it.
   its generator — its kind's tool's icon, its name —, unfolded to the source's tree (its bodies,
   machinings, nodes). A click on one of the source's bodies opens the source with it selected.
   The generator has no row of its own: deeper in the tree is earlier in the history.
-- **A part made** has its generator's mark among its info marks, in the info ink
+- **Violet says generated** (`source_ink`): the body's icon; how many parts its source makes, left
+  of its sign, from two; unfolded, the source's rows on a band of a violet tint, a dashed rail
+  down its left (`Band::Source`, `source_rail`; one rail for each source within another): what
+  is changed there is shared. Its sign is disabled, a padlock on its corner. *Why*: the body
+  looked like any other, and its source's bodies like the part's own.
+- **A part made** has its generator's mark left of its eye, in the same violet
   ([The navigator](../ui/interface.md#navigator)); its tip says what it is, its generated body's
-  name, and names the source when the user named it (« Panneau de « Caisson », qui suit sa pièce
-  source… »), else not.
+  name, and names the source when the user named it (« Pièce générée (Panneau) à partir de la
+  pièce source « Caisson »… »), else not.
 
 Not yet: new keys told rather than made when a source changes; what
 becomes of the links imprinting the part consumed or imprinted in it; whether the parts made

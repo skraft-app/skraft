@@ -147,11 +147,17 @@ Link     { id, source: path, receiver: path, body, seat: T }
   over it, the cursor `select-refused` and a tip naming its source.
 - **Named after its source** (`Document::settle_link_names`, after each operation and on reading a
   file): renaming the part renames it; a body that lost its source keeps the last name.
-- **Told in the navigator** (`Document::link_map`): the icon of « Empreindre », and a chain on the
-  corner of its sign, which is disabled, whose tip names the source and says how to change it
-  (no chain once its link is broken); a chain left of the eye of each occurrence imprinting, an info
-  mark past a short line, whose tip names the parts it shapes — per occurrence, not per part: of two copies of a source, the one
-  whose link was broken or removed shows none. The entity info gives « Lié à » in place of its
+- **Told in the navigator** (`Document::link_map`): the icon of « Empreindre » in the links' green
+  (`link_ink`), and a padlock on the corner of its sign, which is disabled; the row's tip names
+  the source and says how to change it. Left of the eye of each occurrence imprinting, past a
+  short line, the same icon with what enters filled (`icons::IMPRINT_SOURCE`), in the same
+  green, whose tip names the parts it shapes — per occurrence, not per part: of two copies of a
+  source, the one whose link was broken or removed shows none — and, from two, how many
+  occurrences of them take its shape: all those of the parts it enters in the module holding the
+  link, one body serving them all. *Why* a colour of the links' own: the info marks' blue read
+  as information or as a selection, and the generators' violet says another thing
+  ([Generators](generators.md#in-the-navigator)): there the source lies under the row, here it
+  is another part of the model. The entity info gives « Lié à » in place of its
   name.
 - **Held by the module** `context`, by occurrence paths relative to it: placing that module
   again keeps its links, and a copy into another document follows the ids drawn afresh.
@@ -243,7 +249,8 @@ Link     { id, source: path, receiver: path, body, seat: T }
 
 A part a generator made holds a **generated body** (`BodySource::Generated`): what its
 generator computes from its source for that part, a slab of a top sliced. It follows, drawn
-dashed as a linked body, never moved, stretched, deleted nor its sign changed; rounds,
+dashed as a linked body, never moved,
+stretched, deleted nor its sign changed; rounds,
 chamfers and tapers take it, on the faces its generator names; « Détacher » makes it a plain
 body. Its row in the navigator is its generator, unfolded to the source's tree
 ([Generators](generators.md)).

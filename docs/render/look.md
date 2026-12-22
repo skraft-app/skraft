@@ -76,6 +76,11 @@ sat on a bright ground. The tools' inks map by hue rather than each tool naming 
 colours go as plain RGBA through every drawing API (lengths, grips, previews) — one mapping
 where they are drawn covers them all.
 
+Two inks tell a body that follows something else, in the
+navigator: **violet**, a generator's source (`source_ink`), **green**, another part of the model
+(`link_ink`); each deep in the light mode, light in the dark one. Never told by the colour
+alone: an icon goes with it.
+
 ### Interface tokens and palettes
 
 - **Interface tokens** (`UiTokens`): panel, header, field, border, text, dim text, hover,

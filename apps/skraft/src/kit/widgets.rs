@@ -51,8 +51,8 @@ pub(crate) use sort::{SortEvent, SortRow, SortTexts, sort_list};
 pub(crate) use tabs::{Corners, TAB_ROW_HEIGHT, TabStrip, TabsAlign, TabsGround, open_tab};
 pub(crate) use tile::{count_badge, icon_pill, pill, pill_at, tile_outline};
 pub(crate) use tree::{
-    Fold, RENAMING, Tick, TreeLine, band_color, drag_scroll, drop_mark, fold_chevron, fold_room, hidden_color, paint_drag_ghost, path_rail,
-    set_drag_ghost, start_rename, tick, tree_line, tree_row,
+    Band, Fold, RENAMING, Tick, TreeLine, drag_scroll, drop_mark, fold_chevron, fold_room, hidden_color, paint_drag_ghost, path_rail,
+    set_drag_ghost, source_rail, start_rename, tick, tree_line, tree_row,
 };
 
 /// How [`keycaps`] draws its keys.
@@ -164,6 +164,40 @@ pub fn info_mark(ui: &mut egui::Ui, icon: egui::ImageSource<'static>, tip: Strin
     mark(ui, icon, ink, tip)
 }
 
+/// The ink of what a generator makes and of the source it shares: a generated body, its part.
+pub fn source_ink(ui: &egui::Ui) -> egui::Color32 {
+    source_color(ui.visuals())
+}
+
+/// The ink of a link between two parts: the part shaping others, the body shaped.
+pub fn link_ink(ui: &egui::Ui) -> egui::Color32 {
+    mode_color(ui.visuals(), skraft_theme::link_ink)
+}
+
+/// [`source_ink`], from the visuals.
+fn source_color(v: &egui::Visuals) -> egui::Color32 {
+    mode_color(v, skraft_theme::source_ink)
+}
+
+/// The theme's `ink` in the visuals' mode.
+fn mode_color(v: &egui::Visuals, ink: fn(skraft_theme::Mode) -> skraft_theme::Rgba) -> egui::Color32 {
+    let mode = if v.dark_mode { skraft_theme::Mode::Dark } else { skraft_theme::Mode::Light };
+    let [r, g, b, _] = skraft_theme::to_srgba8(ink(mode));
+    egui::Color32::from_rgb(r, g, b)
+}
+
+/// An [`info_mark`] in the [`source_ink`]: what made a part that follows its source.
+pub fn source_mark(ui: &mut egui::Ui, icon: egui::ImageSource<'static>, tip: String) -> egui::Response {
+    let ink = source_ink(ui);
+    mark(ui, icon, ink, tip)
+}
+
+/// An [`info_mark`] in the [`link_ink`]: a part shaping others.
+pub fn link_mark(ui: &mut egui::Ui, icon: egui::ImageSource<'static>, tip: String) -> egui::Response {
+    let ink = link_ink(ui);
+    mark(ui, icon, ink, tip)
+}
+
 /// An [`info_mark`]'s warning: the ⚠ in the warning's colour (not an error's, as [`warning`]),
 /// its tip `tip` under the pointer: a row to check (the parts list's axes, a block off standard).
 pub fn warning_mark(ui: &mut egui::Ui, tip: String) -> egui::Response {
@@ -216,23 +250,22 @@ pub fn info_separator(ui: &mut egui::Ui) {
     ui.painter().vline(rect.center().x, rect.y_range(), ui.visuals().widgets.noninteractive.bg_stroke);
 }
 
-/// The mark of the two ends of a link: a part shaping others, a body shaped by one; in `ink`,
-/// its row's (the selection's on a selected row).
-pub fn linked_mark(ui: &egui::Ui, ink: egui::Color32) -> egui::Image<'static> {
-    let side = ui.text_style_height(&egui::TextStyle::Body) - 2.0;
-    egui::Image::new(icons::LINKED).fit_to_exact_size(egui::vec2(side, side)).tint(ink)
+/// How many a row's mark stands for, small, in `ink`, left of it: the parts a source makes, those
+/// a part shapes. One says nothing more than the mark: not written by its callers.
+pub fn mark_count(ui: &mut egui::Ui, text: String, ink: egui::Color32) {
+    ui.add(egui::Label::new(egui::RichText::new(text).small().color(ink)).selectable(false));
 }
 
-/// The same chain, small, on the bottom right corner of an icon at `on`: a body shaped by a link,
-/// on its sign. A disc of `ground`, its row's background, cuts the icon under it.
-pub fn linked_badge(ui: &egui::Ui, on: egui::Rect, ink: egui::Color32, ground: egui::Color32) {
+/// A padlock, small, on the bottom right corner of an icon at `on`: the sign of a body that
+/// follows another part, not changed there. A disc of `ground`, its row's background, cuts the icon under it.
+pub fn locked_badge(ui: &egui::Ui, on: egui::Rect, ink: egui::Color32, ground: egui::Color32) {
     const SIDE: f32 = 9.0;
     let center = on.right_bottom() - egui::vec2(SIDE / 2.0 - 2.0, SIDE / 2.0 - 2.0);
-    badge(ui, egui::Rect::from_center_size(center, egui::Vec2::splat(SIDE + 2.0)), icons::LINKED, SIDE, ink, ground);
+    badge(ui, egui::Rect::from_center_size(center, egui::Vec2::splat(SIDE + 2.0)), icons::LOCK, SIDE, ink, ground);
 }
 
 /// A badge: `icon`, `glyph` points wide, in `ink`, on a disc of `ground` filling `disc`, which
-/// cuts what is under it (a linked body's sign, a locked colour).
+/// cuts what is under it (a locked sign, a locked colour).
 pub fn badge(ui: &egui::Ui, disc: egui::Rect, icon: egui::ImageSource<'static>, glyph: f32, ink: egui::Color32, ground: egui::Color32) {
     ui.painter().circle_filled(disc.center(), disc.width() / 2.0, ground);
     egui::Image::new(icon).tint(ink).paint_at(ui, egui::Rect::from_center_size(disc.center(), egui::Vec2::splat(glyph)));

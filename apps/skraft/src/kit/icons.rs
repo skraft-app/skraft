@@ -26,7 +26,9 @@ icon!(ROTATE, "rotate");
 // The copy tools' mirror option's icon: the same gesture (docs/tools/flip.md).
 icon!(FLIP, "options/mirror");
 icon!(IMPRINT, "imprint");
-icon!(LINKED, "linked");
+// The part shaping others (docs/model/bodies.md#links), what enters filled; the body shaped: the
+// tool's, its pocket filled.
+icon!(IMPRINT_SOURCE, "imprint_source");
 icon!(UNION, "union");
 icon!(SUBTRACT, "subtract");
 icon!(INTERSECT, "intersect");

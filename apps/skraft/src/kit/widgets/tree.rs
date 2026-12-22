@@ -51,8 +51,56 @@ pub(crate) fn fold_room(ui: &mut egui::Ui) {
 
 /// The background of a part's bodies in the navigator: white in the light theme, in the dark one
 /// the card's a shade towards the text.
-pub(crate) fn band_color(v: &egui::Visuals) -> egui::Color32 {
+fn band_color(v: &egui::Visuals) -> egui::Color32 {
     if v.dark_mode { v.window_fill.lerp_to_gamma(v.text_color(), 0.07) } else { egui::Color32::WHITE }
+}
+
+/// What a tree's row lies on, under its selection and hover.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Band {
+    /// The card.
+    #[default]
+    None,
+    /// A part's bodies: [`band_color`].
+    Bodies,
+    /// The bodies of a source several parts share: that band, a shade towards the source's ink.
+    Source,
+}
+
+impl Band {
+    /// Its colour; the card's own: none.
+    pub(crate) fn fill(self, v: &egui::Visuals) -> Option<egui::Color32> {
+        match self {
+            Band::None => None,
+            Band::Bodies => Some(band_color(v)),
+            Band::Source => {
+                let share = if v.dark_mode { 0.16 } else { 0.1 };
+                Some(band_color(v).lerp_to_gamma(super::source_color(v), share))
+            }
+        }
+    }
+}
+
+/// The dashed rail of a source's bodies beside a row spanning `y`, under the fold of the row
+/// `depth` indents deep they are unfolded from: across the row's height and half the spacing
+/// above and below, its dashes laid on the list so that they run on from row to row. Painted
+/// after the row, over its background.
+pub(crate) fn source_rail(ui: &egui::Ui, y: egui::Rangef, depth: usize) {
+    const DASH: f32 = 3.0;
+    let gap = ui.spacing().item_spacing.y / 2.0;
+    let x = ui.max_rect().left() + ui.spacing().indent * (depth as f32 + 0.5);
+    let y = egui::Rangef::new(y.min - gap, y.max + gap);
+    let stroke = egui::Stroke::new(1.5, super::source_ink(ui));
+    let origin = ui.max_rect().top();
+    let mut k = ((y.min - origin) / (2.0 * DASH)).floor();
+    while origin + k * 2.0 * DASH < y.max {
+        let top = origin + k * 2.0 * DASH;
+        let dash = egui::Rangef::new(top.max(y.min), (top + DASH).min(y.max));
+        if dash.span() > 0.0 {
+            ui.painter().vline(x, dash, stroke);
+        }
+        k += 1.0;
+    }
 }
 
 /// The text and icons of a hidden row (itself or by a module above): the weak text halfway
@@ -62,8 +110,8 @@ pub(crate) fn hidden_color(v: &egui::Visuals, band: bool) -> egui::Color32 {
     v.weak_text_color().lerp_to_gamma(back, 0.5)
 }
 
-/// One line of the navigator across the whole list: its background — `band` that of a part's
-/// bodies, then the selection, or the hover (`lit`: hovered in the view; its context menu open:
+/// One line of the navigator across the whole list: its background — `band`'s (a part's
+/// bodies), then the selection, or the hover (`lit`: hovered in the view; its context menu open:
 /// the row it acts on stays marked) — painted under the widgets `add` lays in it from left to
 /// right. The response is the line's click; the buttons in it (a fold, an eye, a sign), added
 /// after, take theirs first.
@@ -72,7 +120,7 @@ pub(crate) fn tree_row<R>(
     height: f32,
     selected: bool,
     lit: bool,
-    band: bool,
+    band: Band,
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) -> (egui::Response, R) {
     let (rect, response) = ui.allocate_exact_size(egui::vec2(ui.available_width(), height), egui::Sense::click());
@@ -89,10 +137,8 @@ pub(crate) fn tree_row<R>(
         Some(v.selection.bg_fill)
     } else if lit || ui.rect_contains_pointer(back) || egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&response)) {
         Some(v.widgets.hovered.weak_bg_fill)
-    } else if band {
-        Some(band_color(v))
     } else {
-        None
+        band.fill(v)
     };
     if let Some(fill) = fill {
         ui.painter().with_clip_rect(clip).rect_filled(back, 0.0, fill);
@@ -125,7 +171,7 @@ pub(crate) struct TreeLine<'a> {
     pub(crate) height: f32,
     pub(crate) selected: bool,
     pub(crate) lit: bool,
-    pub(crate) band: bool,
+    pub(crate) band: Band,
     /// The indents before its fold.
     pub(crate) depth: usize,
     /// Its fold toggle; none: the room of one, so that the icons of a level line up.
