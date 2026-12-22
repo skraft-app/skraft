@@ -305,7 +305,7 @@ The Preferences' **Rendu** tab sets it: *Qualité*, « Lissée » or « Légère
 each means written under it, and the render statistics. It is taken at once
 (`Viewport::set_quality`): the renderer goes, the next one sends the meshes and the textures
 again — it has none of them — and the view's texture is pointed at its target. On the web, after a GPU out of memory, the
-page's overlay offers **Recharger en mode léger**, which sets that preference in the stored ones
+page's overlay offers **Recharger en mode léger** (after a GPU lost too, as a second choice), which sets that preference in the stored ones
 and reloads ([When the app dies](../ui/loading.md#when-the-app-dies)). Never on its own: the
 browser does not say whether a GPU is integrated (`GPUAdapter.info` names a vendor only), and
 an integrated GPU that copes would lose its smoothing for nothing.

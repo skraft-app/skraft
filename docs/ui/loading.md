@@ -118,7 +118,9 @@ is started again ([Kernel](../model/kernel.md)). The interface's are.
   the report selected), **Signaler** (the report copied, a GitHub issue prefilled with it, which the
   user completes and sends: no sending by the app; the report cleaned and cut to fit,
   [Autosave and recovery](../io/autosave.md#the-crashs-report)) and **Recharger** — out of GPU memory, **Recharger en mode léger** its main button, the preference « Légère » set first
-  ([Light mode](../render/display.md#light-mode)). The first death
+  ([Light mode](../render/display.md#light-mode)); for the GPU lost, the same button beside
+  **Recharger**, which stays the main one (a driver at fault gains nothing from it), and none
+  when that mode was already on. The first death
   only (an abort follows a panic), and the page no longer asks before it is left
   ([File tabs](file-tabs.md)): staying gives nothing back. The report — version (and a dev
   build's branch and commit), date, user agent, GPU (`GPUAdapter.info`, asked at load: wgpu
