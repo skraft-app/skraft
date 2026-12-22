@@ -9,9 +9,15 @@ use solidcore_record::{Seg2, Vec3 as V};
 use crate::Solid;
 
 /// The part's lines in the view's frame (`right`, `up`, model units): visible and hidden
-/// polylines, the hidden pieces lying under visible ones left out; and per visible polyline the
-/// edge it draws (its index in the record), none for a silhouette.
-pub type PartLines = (Vec<Vec<DVec2>>, Vec<Vec<DVec2>>, Vec<Option<u32>>);
+/// polylines, the hidden pieces lying under visible ones left out; and per polyline the edge it
+/// draws (its index in the record), none for a silhouette.
+#[derive(Clone, Debug, Default)]
+pub struct PartLines {
+    pub visible: Vec<Vec<DVec2>>,
+    pub hidden: Vec<Vec<DVec2>>,
+    pub visible_edges: Vec<Option<u32>>,
+    pub hidden_edges: Vec<Option<u32>>,
+}
 
 /// The lines of `solid` placed by `place` (part to the view's axes), seen along `forward`
 /// with `right` and `up` the sheet's. A placement that is not rigid (a mirror) is applied to
@@ -45,7 +51,7 @@ pub fn part_lines(solid: &Solid, place: &DAffine3, right: DVec3, up: DVec3, forw
         translation: v(place.translation),
     }];
     let d = h::hidden_lines(&[def], &scene, &view, &opts, &|| false).map_err(|e| format!("{e:?}"))?;
-    let (mut visible, mut hidden, mut sources) = (Vec::new(), Vec::new(), Vec::new());
+    let mut out = PartLines::default();
     for line in &d.lines {
         let source = match line.source {
             h::Source::Edge { edge, .. } => Some(edge as u32),
@@ -54,7 +60,7 @@ pub fn part_lines(solid: &Solid, place: &DAffine3, right: DVec3, up: DVec3, forw
         for piece in line.pieces.iter().filter(|p| !p.covered) {
             let seen = piece.visibility == h::Visibility::Visible;
             // An uncertain piece drawn as hidden: never over what is seen.
-            let into = if seen { &mut visible } else { &mut hidden };
+            let (into, edges) = if seen { (&mut out.visible, &mut out.visible_edges) } else { (&mut out.hidden, &mut out.hidden_edges) };
             let mut poly: Vec<DVec2> = Vec::new();
             for seg in &piece.geometry {
                 for p in sample(seg) {
@@ -66,13 +72,11 @@ pub fn part_lines(solid: &Solid, place: &DAffine3, right: DVec3, up: DVec3, forw
             }
             if poly.len() > 1 {
                 into.push(poly);
-                if seen {
-                    sources.push(source);
-                }
+                edges.push(source);
             }
         }
     }
-    Ok((visible, hidden, sources))
+    Ok(out)
 }
 
 /// Points along a segment of the drawing: its ends for a line, 24 pieces for a curve.
@@ -126,7 +130,9 @@ mod tests {
             }],
         };
         let Some(crate::Output::Solid { solid, .. }) = crate::run(&job).unwrap().pop() else { panic!("no solid") };
-        let (visible, hidden, sources) = part_lines(&solid, &DAffine3::IDENTITY, DVec3::X, DVec3::Z, DVec3::Y).unwrap();
+        let PartLines { visible, hidden, visible_edges: sources, hidden_edges } =
+            part_lines(&solid, &DAffine3::IDENTITY, DVec3::X, DVec3::Z, DVec3::Y).unwrap();
+        assert_eq!(hidden_edges.len(), hidden.len());
         // Each visible line names the edge it draws: its ends on it.
         assert_eq!(sources.len(), visible.len());
         for (line, e) in visible.iter().zip(&sources) {

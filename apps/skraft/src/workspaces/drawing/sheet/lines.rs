@@ -75,10 +75,22 @@ impl LinesJob {
             let exact = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 skraft_kernel::drawing::part_lines(solid, place, l.right, l.up, l.forward)
             }));
-            if let Ok(Ok((visible, hidden, edges))) = exact {
+            if let Ok(Ok(lines)) = exact {
+                // Tangent as its meshes say, seen from here (one judge for both ways of drawing).
+                let smooth: std::collections::HashSet<u32> = self
+                    .meshes
+                    .iter()
+                    .flat_map(|(m, place)| {
+                        (0..m.edges.len())
+                            .filter(move |&j| skraft_tools::hidden_lines::drawn_tangent(m, j, place, l))
+                            .filter_map(|j| m.edge_ids.get(j).copied())
+                    })
+                    .collect();
+                let tangent = |edges: &[Option<u32>]| edges.iter().map(|e| e.is_some_and(|e| smooth.contains(&e))).collect();
+                let (tangent, hidden_tangent) = (tangent(&lines.visible_edges), tangent(&lines.hidden_edges));
                 // The part alone: the first of the view's.
-                let sources = edges.into_iter().map(|e| e.map(|e| (0, e))).collect();
-                return ViewLines { visible, hidden, sources };
+                let sources = lines.visible_edges.into_iter().map(|e| e.map(|e| (0, e))).collect();
+                return ViewLines { visible: lines.visible, hidden: lines.hidden, sources, tangent, hidden_tangent };
             }
         }
         skraft_tools::hidden_lines::hidden_lines(&self.meshes, &self.look)

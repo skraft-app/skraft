@@ -128,6 +128,7 @@ mod tests {
             ],
             hidden: vec![vec![DVec2::new(0.0, 50.0), DVec2::new(100.0, 50.0)]],
             sources: vec![Some((0, 3)), Some((0, 4)), None],
+            ..Default::default()
         };
         let v = Visible::of(&lines, &Sight::parallel(Frame::of(Direction::Top)));
         assert!(v.shows_edge(0, 3, DVec2::new(50.0, 0.1)) && v.shows_edge(0, 4, DVec2::new(100.0, 20.0)));

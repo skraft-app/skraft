@@ -26,6 +26,10 @@ pub struct ViewLines {
     /// Per visible polyline, the B-rep edge it draws — its part (an index into the parts drawn)
     /// and the edge's index in the part's record —; none for a silhouette.
     pub sources: Vec<Option<(u32, u32)>>,
+    /// Per visible polyline, per hidden one: does it draw a tangent join
+    /// ([`skraft_kernel::Mesh::edge_smooth`], docs/ui/drawing.md#tangent-edges)? Missing: no.
+    pub tangent: Vec<bool>,
+    pub hidden_tangent: Vec<bool>,
 }
 
 impl ViewLines {
@@ -76,10 +80,12 @@ impl ViewLines {
             }
             out
         };
-        let visible = cut(&self.visible);
+        let (visible, hidden) = (cut(&self.visible), cut(&self.hidden));
         let sources = visible.iter().map(|(k, _)| self.sources.get(*k).copied().flatten()).collect();
+        let flags = |v: &[(usize, Vec<DVec2>)], of: &[bool]| v.iter().map(|(k, _)| of.get(*k).copied().unwrap_or(false)).collect();
+        let (tangent, hidden_tangent) = (flags(&visible, &self.tangent), flags(&hidden, &self.hidden_tangent));
         let strip = |v: Vec<(usize, Vec<DVec2>)>| v.into_iter().map(|(_, l)| l).collect();
-        ViewLines { visible: strip(visible), hidden: strip(cut(&self.hidden)), sources }
+        ViewLines { visible: strip(visible), hidden: strip(hidden), sources, tangent, hidden_tangent }
     }
 
     /// The segments' count.
@@ -96,6 +102,33 @@ pub struct Look {
     pub forward: DVec3,
     /// Seen in perspective, else parallel.
     pub lens: Option<Lens>,
+}
+
+/// How far from square to the sight a tangent join's normal may be (its cosine) and the join
+/// still be seen edge-on.
+const EDGE_ON: f64 = 1e-4;
+
+/// Does edge `j` of `m` (placed by `place`, part to the view's axes) draw a softened tangent join
+/// seen by `look`: a tangent join ([`Mesh::edge_smooth`]) not seen edge-on? Seen edge-on — its
+/// faces' normal square to the sight all along — it is their outline, drawn as an edge
+/// (docs/ui/drawing.md#tangent-edges). Both ways of finding a view's lines ask it.
+pub fn drawn_tangent(m: &Mesh, j: usize, place: &DAffine3, look: &Look) -> bool {
+    if !m.edge_smooth.get(j).copied().unwrap_or(false) {
+        return false;
+    }
+    let (Some(normals), Some(poly)) = (m.edge_normals.get(j), m.edges.get(j)) else { return true };
+    // Normals turn as the inverse transpose (a scale or a mirror included).
+    let turn = place.matrix3.inverse().transpose();
+    let at = |k: usize| {
+        let p = poly[(k * poly.len() / normals.len().max(1)).min(poly.len() - 1)];
+        place.transform_point3(m.origin + DVec3::from(p.map(f64::from)))
+    };
+    let edge_on = normals.iter().enumerate().all(|(k, n)| {
+        let n = (turn * DVec3::from(n.map(f64::from))).normalize_or_zero();
+        let sight = look.lens.map_or(look.forward, |l| (at(k) - l.eye).normalize_or_zero());
+        n.dot(sight).abs() < EDGE_ON
+    });
+    !(edge_on && !normals.is_empty())
 }
 
 /// A perspective's eye, and its frame's corners as tangents off its axis.
@@ -260,8 +293,10 @@ pub fn hidden_lines(parts: &[(Arc<Mesh>, DAffine3)], look: &Look) -> ViewLines {
     let mut occ = Vec::new();
     let mut segs = Vec::new();
     let mut chain = 0u32;
-    // Per chain, the edge it draws (part, edge in its record); none for a silhouette.
+    // Per chain, the edge it draws (part, edge in its record), none for a silhouette; and
+    // whether it is a tangent join.
     let mut drawn: Vec<Option<(u32, u32)>> = Vec::new();
+    let mut smooth: Vec<bool> = Vec::new();
     let (mut lo, mut hi) = (DVec2::splat(f64::MAX), DVec2::splat(f64::MIN));
     let mut inner: FastMap<*const Mesh, Vec<(u32, u32, u32, u32)>> = FastMap::default();
     for (pi, (mesh, place)) in parts.iter().enumerate() {
@@ -314,6 +349,7 @@ pub fn hidden_lines(parts: &[(Arc<Mesh>, DAffine3)], look: &Look) -> ViewLines {
                 add_segment(&mut segs, mapped, p(w[0]), p(w[1]), chain);
             }
             drawn.push(m.edge_ids.get(j).map(|e| (pi as u32, *e)));
+            smooth.push(drawn_tangent(m, j, place, look));
             chain += 1;
         }
         // The silhouettes: edges inside one B-rep face whose two triangles face either way.
@@ -322,6 +358,7 @@ pub fn hidden_lines(parts: &[(Arc<Mesh>, DAffine3)], look: &Look) -> ViewLines {
             if (facing[t0 as usize] > 0.0) != (facing[t1 as usize] > 0.0) {
                 add_segment(&mut segs, mapped, pts[i as usize], pts[j as usize], chain);
                 drawn.push(None);
+                smooth.push(false);
                 chain += 1;
             }
         }
@@ -394,8 +431,10 @@ pub fn hidden_lines(parts: &[(Arc<Mesh>, DAffine3)], look: &Look) -> ViewLines {
                             if visible {
                                 out.visible.push(line);
                                 out.sources.push(drawn[c as usize]);
+                                out.tangent.push(smooth[c as usize]);
                             } else {
-                                out.hidden.push(line)
+                                out.hidden.push(line);
+                                out.hidden_tangent.push(smooth[c as usize]);
                             }
                         }
                         *slot = Some((s.chain, vec![a, b]));
@@ -414,8 +453,10 @@ pub fn hidden_lines(parts: &[(Arc<Mesh>, DAffine3)], look: &Look) -> ViewLines {
                 if k == 0 {
                     out.visible.push(line);
                     out.sources.push(drawn[c as usize]);
+                    out.tangent.push(smooth[c as usize]);
                 } else {
-                    out.hidden.push(line)
+                    out.hidden.push(line);
+                    out.hidden_tangent.push(smooth[c as usize]);
                 }
             }
         }
@@ -426,6 +467,8 @@ pub fn hidden_lines(parts: &[(Arc<Mesh>, DAffine3)], look: &Look) -> ViewLines {
         lines.visible.extend(p.visible);
         lines.hidden.extend(p.hidden);
         lines.sources.extend(p.sources);
+        lines.tangent.extend(p.tangent);
+        lines.hidden_tangent.extend(p.hidden_tangent);
     }
     // In perspective, back to tangents.
     if let Some(m) = mapped {
@@ -691,6 +734,28 @@ mod tests {
         assert!((length(&lines.hidden) - 240.0).abs() < 1e-6, "the back face's, under the front's: {}", length(&lines.hidden));
     }
 
+    /// Each line says whether it draws a tangent join: the mesh's `edge_smooth`, kept through a
+    /// clip.
+    #[test]
+    fn lines_say_which_draw_tangent_joins() {
+        let mut m = (*cube(DVec3::ZERO, DVec3::new(100.0, 50.0, 20.0))).clone();
+        // The front bottom edge (y = 0, z = 0, along x) and the back top one (y = 50, z = 20).
+        let along_x = |e: &Vec<[f32; 3]>, y: f32, z: f32| e.iter().all(|p| p[1] == y && p[2] == z);
+        // The front top one (y = 0, z = 20) too, its faces' normal up: seen edge-on from the
+        // front, it is the outline, drawn as an edge.
+        m.edge_smooth = m.edges.iter().map(|e| along_x(e, 0.0, 0.0) || along_x(e, 50.0, 20.0) || along_x(e, 0.0, 20.0)).collect();
+        m.edge_normals = m.edges.iter().map(|e| if along_x(e, 0.0, 20.0) { vec![[0.0, 0.0, 1.0]; 2] } else { Vec::new() }).collect();
+        let lines = hidden_lines(&[(Arc::new(m), DAffine3::IDENTITY)], &front());
+        assert_eq!((lines.tangent.len(), lines.hidden_tangent.len()), (lines.visible.len(), lines.hidden.len()));
+        let tangent = |lines: &[Vec<DVec2>], flags: &[bool]| -> f64 {
+            lines.iter().zip(flags).filter(|(_, t)| **t).map(|(l, _)| length(std::slice::from_ref(l))).sum()
+        };
+        assert!((tangent(&lines.visible, &lines.tangent) - 100.0).abs() < 1e-6, "the front bottom edge, seen");
+        assert!((tangent(&lines.hidden, &lines.hidden_tangent) - 100.0).abs() < 1e-6, "the back top edge, hidden");
+        let cut = lines.clipped(DVec2::new(-1.0, -1.0), DVec2::new(50.0, 30.0));
+        assert!((tangent(&cut.visible, &cut.tangent) - 50.0).abs() < 1e-6, "half of it, clipped");
+    }
+
     #[test]
     fn a_box_hides_the_one_behind_it_but_not_what_sticks_out() {
         let near = (cube(DVec3::ZERO, DVec3::new(100.0, 10.0, 100.0)), DAffine3::IDENTITY);
@@ -771,6 +836,7 @@ mod tests {
             visible: vec![vec![DVec2::new(-5.0, 1.0), DVec2::new(5.0, 1.0), DVec2::new(5.0, 9.0), DVec2::new(20.0, 9.0)]],
             hidden: vec![vec![DVec2::new(20.0, 20.0), DVec2::new(30.0, 20.0)]],
             sources: vec![Some((0, 7))],
+            ..Default::default()
         };
         let cut = lines.clipped(DVec2::ZERO, DVec2::splat(10.0));
         assert_eq!(cut.visible, vec![vec![DVec2::new(0.0, 1.0), DVec2::new(5.0, 1.0), DVec2::new(5.0, 9.0), DVec2::new(10.0, 9.0)]]);
