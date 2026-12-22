@@ -1709,14 +1709,6 @@ fn body_line(
         let hidden = row.occurrence.hidden || row.hidden_above;
         let lock = if selected || hidden { mark } else { weak.lerp_to_gamma(v.text_color(), 0.7) };
         locked_badge(ui, egui::Rect::from_center_size(sign.rect.center(), egui::vec2(14.0, 14.0)), lock, ground);
-        // A generated body: how many parts share its source.
-        if let Some(g) = look.generated {
-            let count = g.outputs.len();
-            if count > 1 {
-                let ink = if selected { tint } else { source_ink(ui) };
-                mark_count(ui, tp!("panel.navigator.source_shared", count), ink);
-            }
-        }
         if let Some(tip) = &look.source {
             return sign.tip(tip).clicked();
         }
@@ -1772,9 +1764,15 @@ pub(in crate::workspaces::common) fn source_tip(
         skraft_model::BodySource::Generated => {
             let g = doc.generator_of_body(def.id)?;
             let (made, count) = (body_label(p, b), g.outputs.len());
-            Some(match g.named {
-                true => tp!("panel.navigator.generated_body", count, made = made, source = g.name),
-                false => tp!("panel.navigator.generated_body_unnamed", count, made = made),
+            let from = match g.named {
+                true => t!("panel.navigator.generated_body", made = made, source = g.name),
+                false => t!("panel.navigator.generated_body_unnamed", made = made),
+            };
+            let remade = tp!("panel.navigator.generated_body_remade", count);
+            // Deeper, in a source, the part it made was consumed: none to detach.
+            Some(match doc.generator_of(part).is_some_and(|(own, _)| own.id == g.id) {
+                true => format!("{from}\n\n{remade}\n\n{}", t!("panel.navigator.generated_body_own")),
+                false => format!("{from}\n\n{remade}"),
             })
         }
     }

@@ -1503,17 +1503,16 @@ panel:
     link_lost_in_part: "A machining of this part lost its link"
     link_inside_module: "A part of this module has a link to review"
     link_overlap: "Overlaps %{parts} inside %{receivers}"
-    linked: "This body is the imprint of the part « %{source} »: it follows its shape and place. To change it, change that part, or break the link (right click)"
-    linked_named: "The body « %{name} » is the imprint of the part « %{source} »: it follows its shape and place. To change it, change that part, or break the link (right click)"
+    linked: "This body is the imprint of the part <%{source}>: it follows its shape and place.\n\nTo change it, change that part, or break the link (right click)."
+    linked_named: "The body « %{name} » is the imprint of the part <%{source}>: it follows its shape and place.\n\nTo change it, change that part, or break the link (right click)."
     # A part a generator made (decision 0078).
-    generated: "Part generated (%{made}) from the source part « %{source} ». To change it, change that source, or detach the part (right click)"
-    generated_unnamed: "Part generated (%{made}) from a source part. To change it, change that source, or detach the part (right click)"
-    generated_body: "The body « %{made} » is generated from the source part « %{source} ». To change it, change that source, or detach the part (right click)"
-    generated_body_plural: "The body « %{made} » is generated from the source part « %{source} ». %{count} parts are made from it: changing the source remakes them all. To change this one alone, detach it (right click)"
-    generated_body_unnamed: "The body « %{made} » is generated from a source part. To change it, change that source, or detach the part (right click)"
-    generated_body_unnamed_plural: "The body « %{made} » is generated from a source part. %{count} parts are made from it: changing the source remakes them all. To change this one alone, detach it (right click)"
-    source_shared: "%{count} part"
-    source_shared_plural: "%{count} parts"
+    generated: "Part generated (%{made}) from the source part <%{source}>.\n\nDetaching the part (right click) makes it independent of the source."
+    generated_unnamed: "Part generated (%{made}) from a source part.\n\nDetaching the part (right click) makes it independent of the source."
+    generated_body: "The body <%{made}> is generated from the source part <%{source}>."
+    generated_body_unnamed: "The body <%{made}> is generated from a source part."
+    generated_body_remade: "Changing the source remakes the part."
+    generated_body_remade_plural: "%{count} parts are made from it: changing the source remakes them all."
+    generated_body_own: "Drilling or machining the part leaves the source as it is. Detaching it (right click) makes it independent of the source."
     imprints_in: "Imprints its shape in: %{parts}"
     imprinted_copies: "%{name} (%{count} copies)"
     faces_tip: "Faces: %{names}"
@@ -1629,6 +1628,7 @@ node_menu:
   edit_taper: "Edit the taper"
   edit_slice: "Edit the slicing"
   edit_trim: "Edit the Trimming"
+  edit_paneling: "Edit the Paneling"
   remove_slice: "Remove the slicing"
   remove_trim: "Remove the Trimming"
   remove_paneling: "Remove the Paneling"
@@ -1636,7 +1636,6 @@ node_menu:
   remove_tip: "The source part takes its place again. The part made from it is removed, with what was added to it"
   remove_tip_plural: "The source part takes its place again. The %{count} parts made from it are removed, with what was added to them"
   remove_tip_in_place: "The part gets its former shape back. What was added to it since is removed"
-  edit_paneling: "Edit the Paneling"
   edit_source: "Edit the source part %{name}"
   edit_source_unnamed: "Edit the source part"
   open: "Edit the body %{name}"
@@ -2473,8 +2472,8 @@ operation:
   remove_linked: "Remove the Machinings"
   set_clearance: "Set the Imprint"
   slice: "Slice"
-  remove_generator: "Remove the Generator"
   detach: "Detach"
+  remove_generator: "Remove the Generator"
   # The content of parts made turned with their panel's axes, after the operation that turned them.
   turn_made: "Turn the Parts' Content"
   set_slice: "Edit the Slicing"
@@ -2668,10 +2667,10 @@ warning:
   # … and the body nodes whose edges were on a body that left them (now in error).
   nodes_lost_edges: "edges lost: %{names}"
   # Parts not put back in their linked machinings: their ends ask for places %{gap} apart.
+  not_reseated: "not put back: %{names}, its links ask for two places %{gap} apart"
   # A generator taken away: the parts detached from it before.
   detached_left: "%{count} detached part stays in place"
   detached_left_plural: "%{count} detached parts stay in place"
-  not_reseated: "not put back: %{names}, its links ask for two places %{gap} apart"
 
 error:
   expr:
