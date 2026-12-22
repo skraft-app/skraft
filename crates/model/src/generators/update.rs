@@ -81,7 +81,8 @@ impl Document {
     /// equal to it, untouched and alike, moved onto it; its part goes. A slab sharing a part is
     /// laid on it, or, no longer equal, gets a part of its own — as Paneling's
     /// ([`Document::update_paneling`]). The slabs only compared are computed too, but not given
-    /// to their parts. Whether a slab split from a shared part.
+    /// to their parts. A slab given back once what was made of it is taken away shares again too. Whether a slab
+    /// split from a shared part, or was given back: numbered again.
     fn update_slice(
         &mut self,
         g: &Generator,
@@ -98,7 +99,8 @@ impl Document {
         let new = |o: &GeneratorOutput| was.is_none_or(|w| !w.outputs.iter().any(|x| x.key == o.key));
         // Made or changed: equal slabs grouped, those there already too.
         let regroup = s.reuse && was.is_none_or(|w| w.kind != g.kind);
-        let compared = regroup || (s.reuse && g.outputs.iter().any(new));
+        let back = self.given_back(g, was);
+        let compared = regroup || (s.reuse && (g.outputs.iter().any(new) || back.contains(&true)));
         // What may share a part, read on the outputs as they were (both passes alike): a part
         // its slab's alone, untouched; another's alike, untouched too.
         let alone = |o: &GeneratorOutput| g.outputs.iter().filter(|x| x.part == o.part).count() == 1;
@@ -106,8 +108,10 @@ impl Document {
         let n = g.outputs.len();
         let alike: Vec<Vec<bool>> =
             (0..if compared { n } else { 0 }).map(|k| (0..k).map(|j| self.alike(g.outputs[k].part, g.outputs[j].part)).collect()).collect();
+        // One given back, or after one: maybe equal again to what it left.
+        let meets = |k: usize| s.reuse && fits[k] && back[..=k].contains(&true);
         let mut outputs = g.outputs.clone();
-        let mut split = false;
+        let mut split = back.contains(&true);
         // Each slab computed, chained or not (a key and its leader are both or neither).
         let mut slabs: Vec<Option<Arc<Solid>>> = vec![None; outputs.len()];
         for k in 0..outputs.len() {
@@ -119,7 +123,7 @@ impl Document {
             let (lower, upper) = s.bounds(rank);
             let (solid, faces) = solver.slab(source.shape(), &s.frame, lower, upper, Some(&names))?;
             slabs[k] = Some(solid.clone());
-            if !changed(&o) {
+            if !changed(&o) && !meets(k) {
                 continue;
             }
             let leader = leader_of(&outputs, k);
@@ -131,7 +135,7 @@ impl Document {
             let grouped = s.reuse && fits[k] && (regroup || (new(&o) && alone(&o)));
             let candidates: Vec<usize> = first
                 .into_iter()
-                .chain((0..k).filter(|&j| grouped && Some(j) != first && fits[j] && alike[k][j]))
+                .chain((0..k).filter(|&j| (grouped || (meets(k) && (back[k] || back[j]))) && Some(j) != first && fits[j] && alike[k][j]))
                 .filter(|&j| slabs[j].is_some())
                 .collect();
             let against: Vec<Arc<Solid>> = candidates.iter().filter_map(|&j| slabs[j].clone()).collect();
@@ -166,6 +170,16 @@ impl Document {
             }
         }
         self.renumber(&parts, &base)
+    }
+
+    /// Which keys of `g` have a part again since `was`, the generator that had consumed it taken
+    /// away ([`Document::remove_generator`]).
+    fn given_back(&self, g: &Generator, was: Option<&Generator>) -> Vec<bool> {
+        let consumed = |x: &GeneratorOutput| self.part(x.part).is_err() && self.generator(x.part).is_none();
+        let back = |o: &GeneratorOutput| {
+            self.part(o.part).is_ok() && was.is_some_and(|w| w.outputs.iter().any(|x| x.key == o.key && x.part != o.part && consumed(x)))
+        };
+        g.outputs.iter().map(back).collect()
     }
 
     /// Is the part of `o` its generated body alone, as made: no body added, no node over it, no
@@ -208,7 +222,8 @@ impl Document {
     /// les pièces » asks — shares the part of an earlier panel it is equal to; a key sharing a
     /// part is laid on it, or, no longer equal, gets a part of its own — computed in both passes
     /// of the operation, kept only then. Each key's placement changed moves the occurrences it
-    /// stands for. Whether a key split from a shared part.
+    /// stands for. A panel given back once what was made of it is taken away shares again with the
+    /// one it left. Whether a key split from a shared part, or was given back: numbered again.
     fn update_paneling(
         &mut self,
         g: &Generator,
@@ -223,8 +238,15 @@ impl Document {
             OutputKey::Face(f) => Some(f.clone()),
             OutputKey::Rank(_) => None,
         };
+        // Those given back share again with what they left, read as they were (both passes alike).
+        let back = self.given_back(g, was);
+        let again = |k: usize, j: usize| {
+            let (a, b) = (&g.outputs[k], &g.outputs[j]);
+            p.reuse && (back[k] || back[j]) && self.untouched(a) && self.untouched(b) && self.alike(a.part, b.part)
+        };
+        let again: Vec<Vec<usize>> = (0..g.outputs.len()).map(|k| (0..k).filter(|&j| again(k, j)).collect()).collect();
         let mut outputs = g.outputs.clone();
-        let mut split = false;
+        let mut split = back.contains(&true);
         for k in 0..outputs.len() {
             let o = outputs[k].clone();
             let Some(key) = face(&o.key) else { continue };
@@ -232,12 +254,13 @@ impl Document {
                 continue;
             }
             let chained = self.part(o.part).is_err();
-            let leader = leader_of(&outputs, k);
+            // The leader it had: the same in both passes, though its part went into another.
+            let leader = leader_of(&g.outputs, k);
             let fresh = was.is_none_or(|w| !w.outputs.iter().any(|x| x.key == o.key));
             let candidates: Vec<usize> = match leader {
                 Some(j) => vec![j],
                 None if fresh && p.reuse && !chained => (0..k).collect(),
-                None => Vec::new(),
+                None => again[k].clone(),
             };
             let task = p.task(key, candidates.iter().filter_map(|&j| face(&outputs[j].key)).collect());
             let (solid, faces, made) = solver.panel(source.shape(), &names, &task)?;

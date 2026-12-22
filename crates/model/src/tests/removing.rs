@@ -232,3 +232,62 @@ fn a_paneling_removed_puts_its_volume_back() {
     let after = laid(&h);
     assert!(after.len() == 1 && whole(&after[0], DVec3::ZERO), "{after:?}");
 }
+
+/// Equal pieces share a part; one sliced again leaves it, and shares it again, under its name,
+/// once that slicing is gone — whichever of them it was, and not when it was changed meanwhile.
+#[test]
+fn a_piece_given_back_shares_its_equals_part_again() {
+    let parts = |h: &History, g: Id| h.document().generator(g).unwrap().outputs.iter().map(|o| o.part).collect::<Vec<_>>();
+    let shared = |h: &History, g: Id| parts(h, g).iter().collect::<std::collections::BTreeSet<_>>().len();
+    for paneling in [true, false] {
+        for k in 0..3 {
+            let mut h = History::new(Document::new());
+            let o = board(&mut h);
+            let kind = if paneling {
+                let part = h.document().resolve(&EntityPath::root(o)).unwrap().component;
+                let faces = source_face_tags(h.document().part(part).unwrap()).into_iter().map(|t| t[0].clone()).collect();
+                let (joint, joints) = (Joint::Flat, Vec::new());
+                GeneratorKind::Paneling(Paneling { faces, thickness: 5.0, outward: false, joint, joints, reuse: true, mirrored: true })
+            } else {
+                let GeneratorKind::Slice(s) = along(DVec3::X, &[250.0, 500.0, 750.0]) else { unreachable!() };
+                GeneratorKind::Slice(Slice { reuse: true, ..s })
+            };
+            let g = generate(&mut h, EntityPath::root(o), kind);
+            let (before, sharing) = (laid(&h), shared(&h, g));
+            assert!(sharing < parts(&h, g).len());
+            let at = child(&h, &[o], k);
+            let inner = generate(&mut h, at, along(DVec3::Y, &[60.0]));
+            assert!(shared(&h, g) > sharing || parts(&h, g).contains(&inner));
+            remove(&mut h, inner, None);
+            assert_eq!(shared(&h, g), sharing, "paneling {paneling}, piece {k}");
+            let after = laid(&h);
+            for (a, b) in after.iter().zip(&before) {
+                assert!(a.0 == b.0 && a.1.distance(b.1) < 1e-6 && a.2.distance(b.2) < 1e-6, "{a:?} {b:?}");
+            }
+            assert_eq!(after.len(), before.len());
+        }
+    }
+}
+
+#[test]
+fn a_piece_changed_meanwhile_keeps_its_own_part() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    let halves = Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![Bound::At(500.0)], dropped: vec![], reuse: true };
+    let g = generate(&mut h, EntityPath::root(o), GeneratorKind::Slice(halves));
+    let first = child(&h, &[o], 0);
+    let inner = generate(&mut h, first, along(DVec3::Y, &[60.0]));
+    // A hole in the half, through its strips.
+    let strip = child(&h, &child(&h, &[o], 0).chain().collect::<Vec<_>>(), 0);
+    let part = h.document().resolve(&strip).unwrap().component;
+    let body = h.document().part(part).unwrap().children[0].id;
+    let target = strip.in_composition(vec![body]);
+    let primitive = Primitive::Box { origin: DVec3::new(100.0, 20.0, 0.0), size: DVec3::new(10.0, 10.0, 20.0) };
+    h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Negative, scope: Scope::All }).unwrap();
+    remove(&mut h, inner, None);
+    let made = &h.document().generator(g).unwrap().outputs;
+    assert_ne!(made[0].part, made[1].part);
+    let volumes: Vec<f64> = laid(&h).iter().map(|b| b.3).collect();
+    let half = SIZE.element_product() / 2.0;
+    assert!((volumes[0] - (half - 2000.0)).abs() < 1e-3 && (volumes[1] - half).abs() < 1e-3, "{volumes:?}");
+}
