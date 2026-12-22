@@ -15,6 +15,8 @@ use super::{Viewport, batches_of};
 pub(super) struct SheetPicture {
     pub(super) picture: render::Picture,
     pub(super) texture: egui::TextureId,
+    /// The margin past its frame it was drawn with.
+    margin: f64,
     stamp: u64,
     images: usize,
     seen: u64,
@@ -22,8 +24,15 @@ pub(super) struct SheetPicture {
 
 impl Viewport {
     /// The views' pictures of document `doc` drawn so far, by view slot.
-    pub fn sheet_textures(&self, doc: u64) -> HashMap<crate::workspaces::drawing::sheet::ViewSlot, egui::TextureId> {
-        self.sheet.iter().filter(|((d, _), _)| *d == doc).map(|((_, v), p)| (*v, p.texture)).collect()
+    pub fn sheet_textures(
+        &self,
+        doc: u64,
+    ) -> HashMap<crate::workspaces::drawing::sheet::ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture> {
+        self.sheet
+            .iter()
+            .filter(|((d, _), _)| *d == doc)
+            .map(|((_, v), p)| (*v, crate::workspaces::drawing::sheet::ReadyPicture { texture: p.texture, margin: p.margin }))
+            .collect()
     }
 
     /// Draws the views' pictures a sheet of document `doc` asks for (docs/ui/drawing.md#rendered-views),
@@ -105,12 +114,15 @@ impl Viewport {
                     draw_sheet_picture(renderer, state, scene, &look, w, &p.picture);
                     p.stamp = w.stamp;
                     p.images = images;
+                    p.margin = w.margin;
                 }
                 _ => {
                     let picture = renderer.new_picture(device, w.size);
                     draw_sheet_picture(renderer, state, scene, &look, w, &picture);
                     let texture = state.renderer.write().register_native_texture(device, picture.display_view(), wgpu::FilterMode::Linear);
-                    if let Some(old) = self.sheet.insert(key, SheetPicture { picture, texture, stamp: w.stamp, images, seen: now }) {
+                    if let Some(old) =
+                        self.sheet.insert(key, SheetPicture { picture, texture, margin: w.margin, stamp: w.stamp, images, seen: now })
+                    {
                         self.sheet_freed.push(old.texture);
                     }
                 }

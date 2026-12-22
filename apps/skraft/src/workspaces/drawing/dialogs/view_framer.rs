@@ -615,7 +615,7 @@ pub fn ui(
     room: egui::Rect,
     e: &mut Editor,
     st: &mut SheetState,
-    ready: &HashMap<ViewSlot, egui::TextureId>,
+    ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
 ) -> Vec<Wanted> {
     let Some(mut f) = st.framer.take() else { return Vec::new() };
     if base_of(e, f.view) != Some(f.view) {
@@ -667,10 +667,10 @@ pub fn ui(
     let painter = ui.painter().with_clip_rect(room);
     painter.rect_filled(room, 0.0, egui::Color32::WHITE);
     if f.stamp.is_some()
-        && let Some(texture) = ready.get(&SLOT)
+        && let Some(got) = ready.get(&SLOT)
     {
         let uv = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(1.0, 1.0));
-        painter.image(*texture, room, uv, egui::Color32::WHITE);
+        painter.image(got.texture, room, uv, egui::Color32::WHITE);
     }
     // Its tangent joins as the view framed draws them.
     let tangent_edges = match e.document().drawing().element(f.view).map(|el| &el.kind) {

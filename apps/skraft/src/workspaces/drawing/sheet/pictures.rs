@@ -55,6 +55,15 @@ pub struct Wanted {
     pub stamp: u64,
 }
 
+/// A view's picture drawn and ready to show: its texture, and the margin past its frame it was
+/// drawn with ([`Wanted::margin`]) — laid by it, not by the margin a newer picture on its way
+/// will have.
+#[derive(Clone, Copy, Debug)]
+pub struct ReadyPicture {
+    pub texture: egui::TextureId,
+    pub margin: f64,
+}
+
 /// A view's lines in its picture: in its frame (`right`, `up`, model units), laid at `depth`
 /// along `forward`; the widths and dashes in points.
 pub struct PictureLines {
@@ -108,7 +117,7 @@ pub(super) fn stretched(frame: egui::Vec2, ppp: f32) -> bool {
 /// 1.5 points at most) and a pixel, so that a line on the frame's edge — its subject's outline,
 /// the frame being the subject's box — keeps its whole width (docs/ui/drawing.md#rendered-views).
 /// None when its frame is cropped: it cuts the subject there, what lies past it not shown.
-pub fn picture_margin(r: &Resolved<'_>, px_per_mm: f64, ppp: f64) -> f64 {
+fn picture_margin(r: &Resolved<'_>, px_per_mm: f64, ppp: f64) -> f64 {
     if r.crop.is_some() {
         return 0.0;
     }

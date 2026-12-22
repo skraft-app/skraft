@@ -106,7 +106,7 @@ pub(super) fn draw_other_sheets(
     e: &Editor,
     d: &Drawing,
     title: &str,
-    ready: &HashMap<ViewSlot, egui::TextureId>,
+    ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
     lines: &mut crate::workspaces::drawing::sheet::lines::LinesCache,
     views: &mut ViewsCache,
     wanted: &mut Vec<Wanted>,
@@ -275,7 +275,7 @@ pub(super) fn draw_elements(
     placed: &[skraft_model::Placed<'_>],
     level: Level<'_>,
     selected: &[Id],
-    ready: &HashMap<ViewSlot, egui::TextureId>,
+    ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
     lines: &mut crate::workspaces::drawing::sheet::lines::LinesCache,
     views: &mut ViewsCache,
     wanted: &mut Vec<Wanted>,
@@ -387,7 +387,7 @@ struct Ink<'a> {
     e: &'a Editor,
     d: &'a Drawing,
     level: Level<'a>,
-    ready: &'a HashMap<ViewSlot, egui::TextureId>,
+    ready: &'a HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
     fields: Option<&'a Fields<'a>>,
     /// What is drawn on the paper.
     paper_ink: egui::Color32,
@@ -442,10 +442,10 @@ fn draw_view(
     // Its picture — its parts rendered, its lines over them, as the style says — as
     // last drawn, under its frame.
     let slot = slot_of(el.id, v, shown.projection);
-    if let Some(tex) = ready.get(&slot) {
-        // Past its frame by its margin.
-        let m = DVec2::splat(crate::workspaces::drawing::sheet::picture_margin(&r, pv.zoom * ppp as f64, ppp as f64));
-        draw_picture(painter, *tex, pv.quad(lo - m, hi + m));
+    if let Some(got) = ready.get(&slot) {
+        // Past its frame by the margin it was drawn with.
+        let m = DVec2::splat(got.margin);
+        draw_picture(painter, got.texture, pv.quad(lo - m, hi + m));
     }
     let seen = painter.clip_rect().intersects(rect);
     // Its lines as last computed (new ones on their way when it changed).
