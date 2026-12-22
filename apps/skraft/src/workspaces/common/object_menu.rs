@@ -241,6 +241,13 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                     let scope = scope_in(editor, path);
                     actions.push(Action::Apply(Operation::MoveBodies { from: path.clone(), occurrences: with, to, copy: false, scope }));
                 }
+            } else if facts.generated {
+                // Its part's « Détacher »: its generator told too. Deeper, in a source, no part to detach.
+                let made = editor.node_menu_at(path, *body).and_then(|m| m.generator);
+                if made.is_some() && made == doc.generator_of(facts.part).map(|(g, _)| g.id) && entry(ui, "detach", t!("operation.detach"))
+                {
+                    actions.push(Action::Apply(Operation::Detach { parts: vec![facts.part] }));
+                }
             } else if path.composition.is_empty() && entry(ui, "unlink", t!("operation.unlink")) {
                 actions.push(Action::Apply(Operation::Unlink { part: facts.part, occurrences: vec![*body] }));
             }

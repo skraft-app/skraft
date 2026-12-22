@@ -292,6 +292,19 @@ fn a_piece_changed_meanwhile_keeps_its_own_part() {
     assert!((volumes[0] - (half - 2000.0)).abs() < 1e-3 && (volumes[1] - half).abs() < 1e-3, "{volumes:?}");
 }
 
+/// Breaking links leaves a generated body its generator's: only « Détacher » takes it from it.
+#[test]
+fn unlinking_leaves_a_generated_body_to_its_generator() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    let g = generate(&mut h, EntityPath::root(o), along(DVec3::X, &[400.0]));
+    let part = h.document().generator(g).unwrap().outputs[0].part;
+    let body = h.document().part(part).unwrap().children[0].id;
+    let _ = h.apply(Operation::Unlink { part, occurrences: vec![body] });
+    let p = h.document().part(part).unwrap();
+    assert!(p.body_of(&p.children[0]).is_generated());
+}
+
 /// A generator opened from a part moved aside opens on one that was not; copies of the whole
 /// source each keep theirs.
 #[test]

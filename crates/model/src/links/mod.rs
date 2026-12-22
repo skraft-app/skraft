@@ -600,11 +600,12 @@ impl Document {
     }
 
     /// [`crate::Operation::Unlink`]: the bodies `bodies` of `part` become plain bodies, their
-    /// shape and place as they are, their links gone.
+    /// shape and place as they are, their links gone. A generated body is no link: it stays its
+    /// generator's (`Operation::Detach`).
     pub(crate) fn unlink_bodies(&mut self, part: Id, bodies: &[Id]) -> Result<Outcome> {
         let q = self.part_mut(part)?;
         let defs: Vec<Id> = q.children.iter().filter(|b| bodies.contains(&b.id)).map(|b| b.body).collect();
-        for d in q.bodies.iter_mut().filter(|d| defs.contains(&d.id)) {
+        for d in q.bodies.iter_mut().filter(|d| defs.contains(&d.id) && d.source != BodySource::Generated) {
             d.source = BodySource::Local;
         }
         for holder in self.link_holders() {
