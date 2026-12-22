@@ -613,8 +613,8 @@ impl ViewFramer {
     }
 }
 
-/// Steers the framed view by the pointer over `room`: a drag turns it, the right button slides it,
-/// Shift moves the eye, the wheel zooms (docs/ui/drawing.md#framing-a-view).
+/// Steers the framed view by the pointer over `room`: a drag turns it, the right button or a
+/// trackpad's two fingers slide it, Shift moves the eye, the wheel zooms (docs/ui/drawing.md#framing-a-view).
 fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer) {
     let response = ui.interact(room, egui::Id::unique("view_framer"), egui::Sense::click_and_drag());
     crate::kit::handles::publish(|| "view_framer".into(), room);
@@ -633,9 +633,13 @@ fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer) {
             f.turn(delta);
         }
     }
+    let scroll = crate::kit::scroll::stage_scroll(ui.ctx());
     if response.hovered() {
-        let (wheel, pinch, at) = ui.input(|i| (i.smooth_scroll_delta.y as f64, i.zoom_delta() as f64, i.pointer.hover_pos()));
-        let wheel = wheel + pinch.ln() * WHEEL_DOUBLES / std::f64::consts::LN_2;
+        if scroll.fingers != egui::Vec2::ZERO {
+            f.slide(DVec2::new(scroll.fingers.x as f64, scroll.fingers.y as f64), &stage);
+        }
+        let (pinch, at) = ui.input(|i| (i.zoom_delta() as f64, i.pointer.hover_pos()));
+        let wheel = scroll.wheel as f64 + pinch.ln() * WHEEL_DOUBLES / std::f64::consts::LN_2;
         if wheel != 0.0
             && let Some(p) = at
         {
