@@ -115,6 +115,46 @@ it, chained — is `Document::settle_key`'s, the same for every kind.
   at least, each made or chained, the source sound, keys within the kind, ids apart from the
   components': `FileError::BadGenerator`).
 
+## Taking one away
+
+**`Operation::RemoveGenerator { generator, at }`** (« Retirer le panneautage », its kind's words)
+undoes a generator long after it was made: its source is a part again, where its pieces were.
+
+- **All that comes from it goes**: the parts it made, the generators chained on them, at every
+  depth, and what was added to those parts (`Document::made_on`). A generator before it stays:
+  a panel sliced, its slicing taken away, is the paneling's panel again.
+- **A part detached stays**, no longer the generator's; a warning counts them
+  (`Warning::DetachedLeft`).
+- **The source comes back as it is now**, edited since or not, under the name it had, with its
+  own material and finish.
+- **As many sources as were laid**: the most occurrences of one same piece, whether their module
+  was copied, ungrouped or grouped again, each [where it lies](#where-the-source-lies).
+- **The module its gesture made gives its place to the part**, its occurrence kept — unless the
+  user named it, or it holds something else, guides or links: then the source lies in it.
+- **« Rogner »** (`Generator::in_place`): the part keeps its id, name, occurrences, material and
+  finish, its content the source's again, in the axes it has now (`Document::made_itself`).
+- **A piece given back shares its equals' part again** (`Document::given_back`): two sides, one
+  part, one of them sliced: that slicing gone, one part again, under its name — « Réutiliser
+  les pièces » on, both as made. Changed meanwhile, it keeps its own: sharing would lose the
+  change.
+
+*Why* named after the tool: « Rétablir la pièce source » did not say what goes. *Why* no
+question asked: the entry's tip counts the parts that go, and one undo brings them back.
+
+## Where the source lies
+
+Each piece of a source says where that source lies, its own placement undone
+(`Document::source_for`); moved aside, it says wrong. The source lies **where the most pieces
+agree** (`generators/places.rs`), that of the piece asked from only among equals (two slabs, one
+of them moved: nothing says which). Two features read it:
+
+- taking a generator away (`Document::source_places`), over the whole model;
+- opening it (`Document::source_seat`), among the pieces of the same module: opened from a panel
+  moved aside, it opens on the first of those that were not. A whole copy of the pieces keeps its
+  own place; one piece copied alone does not.
+
+*Why*: opened from a panel moved by 30, « Panneauter » drew the whole carcass 30 off.
+
 ## Recomputing
 
 `Document::update_generators`, in the operation's job (one step of undo): the generators whose
@@ -333,18 +373,21 @@ module holding the occurrence that stands for it.
   tranchage » (its kind's words) and « Éditer la pièce source <its name> » — the name said only
   when the user gave it.
 - **The object's menu** (a right click, on a navigator row or in the view,
-  [Object menu](../tools/interaction.md#object-menu)) has the same two entries on a part made, wherever
+  [Object menu](../tools/interaction.md#object-menu)) has the same two entries on a part made, and
+  « Retirer le tranchage » between them ([Taking one away](#taking-one-away)), wherever
   it lies (`Editor::edit_generator_at`, `Editor::edit_node_at`): its context edited, any part,
   node or generator open left. On a module whose parts one generator made all (the module
-  « Trancher » made, `Editor::generator_at`), « Modifier le tranchage » alone, open on its first
-  part; on a generated body, both, its own generator opened even deep in another's source
+  « Trancher » made, `Editor::generator_at`), the same, open on its first
+  part; on a generated body too, its own generator opened even deep in another's source
   (`Editor::edit_generator_for`): on the deepest occurrence on the way standing for one of its
   keys, else, the generators chained in place (a panel panelled again on one face, one part
   standing for both), on the one standing for it through them, its source placed by their
   placements undone in turn (`Editor::standing_on`, `Document::source_for`); a node's two ways
   in likewise (« Modifier l'arrondi », « Éditer le corps »). *Why*: the double-click needs the part made drawn — one whose key the
   source can no longer make (a panel whose face is gone) is empty in the view, its row the only
-  way to its generator.
+  way to its generator. « Détacher » is on a part made and on its own generated body, not on one
+  deeper, in a source: the part it made was consumed. Never « Rompre le lien », which would leave
+  the generator making a body no longer its own (`Operation::Unlink` leaves a generated body).
 - **The generator open** (`GeneratorEdit`, `Editor::edit_generator`): a state of the editor,
   not of a tool, as a node open. Only its kind's tool works in it, at its last step (Slice: its
   planes); its source shown, the parts it made hidden, the rest of the model faded, the grey box
@@ -355,7 +398,8 @@ module holding the occurrence that stands for it.
   or a redo of a step (`Editor::settle_generator_edit`) gives up changes pending too, the
   generator staying open while the part made it was opened on still stands for it, its source
   where that part is now; else it is left.
-- **The source stands in the stead of the part made** it was opened on, at the same path
+- **The source stands in the stead of the part made** it was opened on — the one clicked, or,
+  that one moved aside, one that was not ([Where the source lies](#where-the-source-lies)) —, at the same path
   (`Scene::stand_in_at`, its solid under `SOURCE_KEY`): drawn, picked and inferred on; that part
   is left out wherever it is looked up by path (`Scene::replaced`: shown, inferred on, its mesh,
   its bounds), and the tools' shared box measures the stand-in (`Cx::placed_shape`), whatever
@@ -367,18 +411,24 @@ module holding the occurrence that stands for it.
 ## In the navigator
 
 - **The generator is the past of the parts it made**: the row of a part's generated body is
-  its generator — its kind's tool's icon, its name —, unfolded to the source's tree (its bodies,
+  its generator — its kind's tool's icon, one piece filled, its name —, unfolded to the source's tree (its bodies,
   machinings, nodes). A click on one of the source's bodies opens the source with it selected.
   The generator has no row of its own: deeper in the tree is earlier in the history.
-- **Violet says generated** (`source_ink`): the body's icon; how many parts its source makes, left
-  of its sign, from two; unfolded, the source's rows on a band of a violet tint, a dashed rail
+- **Its icon is its tool's, one piece filled** (`piece_icon`: a panel, a slab, the side kept), on
+  the body, on the part made and on its tag in the view: the drawing says the tool, the piece
+  filled « this one ». *Why*: as « Empreindre »'s, whose filled part says which end of the link.
+- **Violet says generated** (`source_ink`): the body's icon; unfolded, the source's rows on a band of a violet tint, a dashed rail
   down its left (`Band::Source`, `source_rail`; one rail for each source within another): what
   is changed there is shared. Its sign is disabled, a padlock on its corner. *Why*: the body
   looked like any other, and its source's bodies like the part's own.
-- **A part made** has its generator's mark left of its eye, in the same violet
+- **The body's tip** (`source_tip`) says one idea a paragraph: what it is generated from; how many
+  parts the source makes, all remade with it; that machining the part leaves the source as it
+  is, and detaching makes it independent. *Why* the count is there and not on the row: it is the
+  source's, and read on the body's row as what the body holds.
+- **A part made** has its generator's mark (the same icon) left of its eye, in the same violet
   ([The navigator](../ui/interface.md#navigator)); its tip says what it is, its generated body's
   name, and names the source when the user named it (« Pièce générée (Panneau) à partir de la
-  pièce source « Caisson »… »), else not.
+  pièce source <Caisson> »), else not.
 
 Not yet: new keys told rather than made when a source changes; what
 becomes of the links imprinting the part consumed or imprinted in it; whether the parts made

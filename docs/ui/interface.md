@@ -72,7 +72,7 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   « Masquer » / « Afficher », « Renommer » (the field a double-click opens; on a row with an
   occurrence name, « Renommer l'exemplaire » and « Renommer la définition »); then on a body
   « Sortir de la composition » (« Sortir de la pièce » at the part's root), « Rompre le lien »
-  on a linked one; on a part off its linked machining, « Replacer », « Amener l'usinage ici »,
+  on a linked one, « Détacher » on a generated one; on a part off its linked machining, « Replacer », « Amener l'usinage ici »,
   « Séparer » ([Links](../model/bodies.md#links)); then « Grouper » from two things, « Aplatir »
   on a composition or a part with a tree, « Dégrouper » on a module or a composition,
   « Effacer ». Separators set these groups apart. Opening it changes nothing; its row stays
@@ -94,7 +94,7 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   or a finish of their own, a swatch cut across (the most used of them in its lower half,
   all named in its tooltip). Left of an occurrence's eye, a short line, then its marks: « Empreindre »'s
   on a part shaping others, in the links' green, how many from two
-  ([Links](../model/bodies.md#links)); its generator's tool's on a part one made, in violet (its tip
+  ([Links](../model/bodies.md#links)); its generator's tool's, one piece filled, on a part one made, in violet (its tip
   naming the source, [Generators](../model/generators.md#in-the-navigator)); then, in the info ink
   (`info_mark`, the parts list's blue: what is told apart from what is clicked), a component's source when not « Fabriqué » (`icons::BOUGHT`, a tag; `icons::EXISTING`, a
   wall; its tooltip naming it, [Parts list](parts-list.md#rows)). The tree follows
