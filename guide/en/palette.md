@@ -44,11 +44,11 @@ document shown there, as the menu on the left of the ribbon does.
 <!-- src: fdde4d8b0cfb -->
 ## Running a command
 
-<!-- src: 0c97d4d8df11 -->
+<!-- src: 4efa4a6cf5b1 -->
 - ↑ and ↓ pick a row, Enter runs the command picked; the first one is picked beforehand, so
   Enter alone runs the best match;
 - or click the row;
-- Escape closes the palette without running anything.
+- Escape, a click beside it or ⌘K (Ctrl+K) again closes the palette without running anything.
 
 <!-- src: 99a6c2a8418f -->
 ## Shortcuts
