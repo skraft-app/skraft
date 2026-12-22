@@ -31,6 +31,7 @@ fn base(look: Look) -> ElementKind {
         style: ViewStyle::Lines,
         crop: None,
         transparent: false,
+        tangent_edges: Default::default(),
     })
 }
 
@@ -45,6 +46,7 @@ fn projected(base: Id, side: Side) -> ElementKind {
         style: ViewStyle::Lines,
         crop: None,
         transparent: false,
+        tangent_edges: Default::default(),
     })
 }
 
@@ -198,6 +200,7 @@ fn views_refuse_loops_perspective_bases_and_bad_values() {
         style: ViewStyle::Rendered,
         crop: None,
         transparent: false,
+        tangent_edges: Default::default(),
     });
     assert!(matches!(add(&mut h, s, gone).unwrap_err(), Error::Invalid(Refusal::BadElement)));
 }
@@ -701,6 +704,7 @@ fn a_drawing_goes_through_the_file() {
             style: ViewStyle::Hybrid,
             crop: None,
             transparent: false,
+            tangent_edges: Default::default(),
         }),
     )
     .unwrap();

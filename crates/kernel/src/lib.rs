@@ -396,6 +396,10 @@ pub struct Mesh {
     /// a softer ink, docs/render/look.md#tangent-edges)? Missing: a sharp edge.
     #[serde(default)]
     pub edge_smooth: Vec<bool>,
+    /// Per polyline of `edges`, a tangent join's: its faces' normal at its points (seen edge-on,
+    /// it is an outline, docs/ui/drawing.md#tangent-edges); empty for the others.
+    #[serde(default)]
+    pub edge_normals: Vec<Vec<[f32; 3]>>,
 }
 
 impl Mesh {
@@ -419,6 +423,7 @@ impl Mesh {
             edges,
             edge_ids,
             edge_smooth: Vec::new(),
+            edge_normals: Vec::new(),
         }
     }
 

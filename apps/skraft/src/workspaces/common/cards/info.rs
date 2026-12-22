@@ -91,6 +91,7 @@ const INFO_LABELS: &[&str] = &[
     "panel.entity_info.source",
     "panel.entity_info.view_frame",
     "panel.entity_info.view_transparent",
+    "panel.entity_info.view_tangent_edges",
     "panel.entity_info.dim_text",
     "panel.materials.kind_label",
     "panel.materials.color",

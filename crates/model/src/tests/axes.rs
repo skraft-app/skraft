@@ -141,6 +141,7 @@ fn a_view_of_the_component_keeps_its_image() {
             style: ViewStyle::Lines,
             crop: Some(Crop { lo: DVec2::splat(-10.0), hi: DVec2::splat(10.0) }),
             transparent: false,
+            tangent_edges: Default::default(),
         })
     };
     let mut add = |look| h.apply(Operation::AddElement { to: Container::Sheet(sheet), element: view(look) }).unwrap().element.unwrap();
@@ -193,6 +194,7 @@ fn a_dimension_follows_its_vertex_through_new_axes_and_a_stretch() {
         style: ViewStyle::Lines,
         crop: None,
         transparent: false,
+        tangent_edges: Default::default(),
     });
     let view = h.apply(Operation::AddElement { to: Container::Sheet(sheet), element: base }).unwrap().element.unwrap();
     let kind =

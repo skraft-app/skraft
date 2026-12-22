@@ -110,6 +110,8 @@ impl Mesh {
             + self.edges.iter().map(|e| items(e)).sum::<u64>()
             + items(&self.edge_ids)
             + items(&self.edge_smooth)
+            + items(&self.edge_normals)
+            + self.edge_normals.iter().map(|n| items(n)).sum::<u64>()
     }
 }
 

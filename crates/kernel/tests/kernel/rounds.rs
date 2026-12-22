@@ -417,6 +417,7 @@ fn tangent_edges_are_the_rounds_joins() {
     let smooth = |s: &Solid| {
         let m = s.display().unwrap().mesh;
         assert_eq!(m.edge_smooth.len(), m.edges.len());
+        assert!(m.edge_smooth.iter().zip(&m.edge_normals).all(|(s, n)| *s == !n.is_empty()), "a tangent join's normals, none else");
         m.edge_smooth.iter().filter(|s| **s).count()
     };
     assert_eq!(smooth(&rounded()), 8, "each round's two joins");

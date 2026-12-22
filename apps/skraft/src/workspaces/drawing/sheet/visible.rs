@@ -29,10 +29,14 @@ pub(super) struct Visible {
 const MAX_CELLS: usize = 256;
 
 impl Visible {
-    /// `lines`' visible ones (edges and silhouettes) as `sight` puts them on the sheet.
-    pub(super) fn of(lines: &ViewLines, sight: &Sight) -> Visible {
+    /// `lines`' visible ones (edges and silhouettes) drawn, their tangent joins as `tangent`
+    /// draws them, as `sight` puts them on the sheet.
+    pub(super) fn of(lines: &ViewLines, sight: &Sight, tangent: skraft_model::TangentEdges) -> Visible {
         let mut segments = Vec::new();
-        for (line, source) in lines.visible.iter().zip(&lines.sources) {
+        for (i, (line, source)) in lines.visible.iter().zip(&lines.sources).enumerate() {
+            if lines.visible_stroke(i, tangent).is_none() {
+                continue;
+            }
             let source = *source;
             for w in line.windows(2) {
                 segments.push((sight.line_point(w[0]), sight.line_point(w[1]), source));
@@ -128,8 +132,9 @@ mod tests {
             ],
             hidden: vec![vec![DVec2::new(0.0, 50.0), DVec2::new(100.0, 50.0)]],
             sources: vec![Some((0, 3)), Some((0, 4)), None],
+            ..Default::default()
         };
-        let v = Visible::of(&lines, &Sight::parallel(Frame::of(Direction::Top)));
+        let v = Visible::of(&lines, &Sight::parallel(Frame::of(Direction::Top)), skraft_model::TangentEdges::default());
         assert!(v.shows_edge(0, 3, DVec2::new(50.0, 0.1)) && v.shows_edge(0, 4, DVec2::new(100.0, 20.0)));
         assert!(!v.shows_edge(0, 5, DVec2::new(50.0, 0.0)), "another edge lying along a visible one");
         assert!(!v.shows_edge(1, 3, DVec2::new(50.0, 0.0)), "another part's");

@@ -35,6 +35,37 @@ pub fn hidden_dash(width: f64) -> [f64; 2] {
     [12.0 * width, 3.0 * width]
 }
 
+/// How a view's line of stroke `s` looks, on the board, in its picture and in the PDF alike
+/// (docs/ui/drawing.md#lines): its ink (a linear grey), whether it takes the hidden lines' thin
+/// width ([`HIDDEN_MM`]) rather than [`LINE_MM`], whether it is dashed ([`hidden_dash`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StrokeLook {
+    pub ink: f32,
+    pub thin: bool,
+    pub dashed: bool,
+}
+
+impl StrokeLook {
+    pub fn of(s: skraft_tools::hidden_lines::Stroke) -> Self {
+        use skraft_tools::hidden_lines::Stroke;
+        match s {
+            Stroke::Bold => StrokeLook { ink: 0.01, thin: false, dashed: false },
+            Stroke::Thin => StrokeLook { ink: 0.25, thin: true, dashed: false },
+            Stroke::Dashed => StrokeLook { ink: 0.25, thin: true, dashed: true },
+        }
+    }
+
+    /// Its ink as an sRGB byte (egui's, the PDF's).
+    pub fn grey(self) -> u8 {
+        skraft_theme::srgb_byte(self.ink)
+    }
+
+    /// Its width on paper (millimetres).
+    pub fn mm(self) -> f64 {
+        if self.thin { HIDDEN_MM } else { LINE_MM }
+    }
+}
+
 /// A document's sheet shown and how it is seen (the sheet and the camera kept in its file,
 /// [`skraft_model::SeenBoard`]).
 #[derive(Clone, Debug, Default)]
@@ -987,7 +1018,7 @@ mod tests {
     fn picture_stamp(e: &Editor, id: Id, style: ViewStyle) -> u64 {
         let r = e.document().drawing().resolve(id).unwrap();
         let data = ViewsCache::default().get(e, id, &r);
-        wanted_picture((id, None), style, false, &r, &data, None, false, egui::vec2(400.0, 300.0), 2.0).unwrap().stamp
+        wanted_picture((id, None), style, false, Default::default(), &r, &data, None, false, egui::vec2(400.0, 300.0), 2.0).unwrap().stamp
     }
 
     #[test]
@@ -1014,7 +1045,14 @@ mod tests {
         let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
         let look = skraft_model::Look::Camera { forward: DVec3::Y, up: DVec3::Z, perspective: None };
         let kind = ViewKind::Base { subject: skraft_model::Subject::Model, look, scale: 0.2, at: DVec2::new(200.0, 150.0) };
-        let element = ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Rendered, crop: None, transparent: false });
+        let element = ElementKind::View(View {
+            name: "V".into(),
+            kind,
+            style: ViewStyle::Rendered,
+            crop: None,
+            transparent: false,
+            tangent_edges: Default::default(),
+        });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());
         let rendered = picture_stamp(&e, id, ViewStyle::Rendered);
@@ -1022,7 +1060,19 @@ mod tests {
         // On a clear ground: another picture.
         let r = e.document().drawing().resolve(id).unwrap();
         let data = ViewsCache::default().get(&e, id, &r);
-        let clear = wanted_picture((id, None), ViewStyle::Rendered, true, &r, &data, None, false, egui::vec2(400.0, 300.0), 2.0).unwrap();
+        let clear = wanted_picture(
+            (id, None),
+            ViewStyle::Rendered,
+            true,
+            Default::default(),
+            &r,
+            &data,
+            None,
+            false,
+            egui::vec2(400.0, 300.0),
+            2.0,
+        )
+        .unwrap();
         assert!(clear.clear);
         assert_ne!(clear.stamp, rendered);
 
@@ -1030,8 +1080,19 @@ mod tests {
         // and a pixel (0.36 is less) on screen; at 10, capped at 1.5 and 0.75 (within a fifth).
         let width = |points: f32| {
             let lines = Some(Arc::new(skraft_tools::hidden_lines::ViewLines::default()));
-            let w = wanted_picture((id, None), ViewStyle::Lines, false, &r, &data, lines, false, egui::vec2(points, points * 0.3), 2.0)
-                .unwrap();
+            let w = wanted_picture(
+                (id, None),
+                ViewStyle::Lines,
+                false,
+                Default::default(),
+                &r,
+                &data,
+                lines,
+                false,
+                egui::vec2(points, points * 0.3),
+                2.0,
+            )
+            .unwrap();
             let l = w.lines.unwrap();
             // In the picture's points, to the screen's.
             (l.width as f64 * (points as f64 * 2.0) / w.size[0] as f64, l.hidden_width as f64 * (points as f64 * 2.0) / w.size[0] as f64)
@@ -1045,7 +1106,7 @@ mod tests {
         // In visible lines: its lines alone, as in lines, but not its hidden ones.
         let ask = |style| {
             let lines = Some(Arc::new(skraft_tools::hidden_lines::ViewLines::default()));
-            wanted_picture((id, None), style, false, &r, &data, lines, false, egui::vec2(400.0, 300.0), 2.0).unwrap()
+            wanted_picture((id, None), style, false, Default::default(), &r, &data, lines, false, egui::vec2(400.0, 300.0), 2.0).unwrap()
         };
         let (visible, all) = (ask(ViewStyle::VisibleLines), ask(ViewStyle::Lines));
         assert!(visible.parts.is_empty() && all.parts.is_empty());
@@ -1393,7 +1454,14 @@ mod tests {
     #[test]
     fn a_projected_view_is_kept_per_projection_and_a_base_view_once() {
         let id = Id(5);
-        let view = |kind| View { name: String::new(), kind, style: ViewStyle::Lines, crop: None, transparent: false };
+        let view = |kind| View {
+            name: String::new(),
+            kind,
+            style: ViewStyle::Lines,
+            crop: None,
+            transparent: false,
+            tangent_edges: Default::default(),
+        };
         let projected = view(ViewKind::Projected { base: Id(4), side: Side::Left, distance: 10.0 });
         assert_ne!(slot_of(id, &projected, Projection::FirstAngle), slot_of(id, &projected, Projection::ThirdAngle));
         let base = view(ViewKind::Base { subject: Subject::Model, look: Look::Standard(Direction::Front), scale: 1.0, at: DVec2::ZERO });
@@ -1445,6 +1513,7 @@ mod tests {
             style: ViewStyle::Lines,
             crop: None,
             transparent: false,
+            tangent_edges: Default::default(),
         };
         let base = e.apply(Operation::AddElement { to, element: ElementKind::View(base) }).unwrap().unwrap().element.unwrap();
         let side = View {
@@ -1453,6 +1522,7 @@ mod tests {
             style: ViewStyle::Lines,
             crop: None,
             transparent: false,
+            tangent_edges: Default::default(),
         };
         let side = e.apply(Operation::AddElement { to, element: ElementKind::View(side) }).unwrap().unwrap().element.unwrap();
         let d = e.document().drawing();
@@ -1554,7 +1624,14 @@ mod tests {
             let look = skraft_model::Look::Camera { forward: *forward, up: *up, perspective: None };
             let at = DVec2::new(100.0 + 150.0 * k as f64, 150.0);
             let kind = ViewKind::Base { subject: skraft_model::Subject::Model, look, scale: 1.0, at };
-            let element = ElementKind::View(View { name: format!("V{k}"), kind, style: ViewStyle::Lines, crop: None, transparent: false });
+            let element = ElementKind::View(View {
+                name: format!("V{k}"),
+                kind,
+                style: ViewStyle::Lines,
+                crop: None,
+                transparent: false,
+                tangent_edges: Default::default(),
+            });
             views.push(e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap());
         }
         (e, views)
@@ -1612,7 +1689,14 @@ mod tests {
         let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
         let look = skraft_model::Look::Camera { forward: DVec3::Y, up: DVec3::Z, perspective: None };
         let kind = ViewKind::Base { subject: skraft_model::Subject::Model, look, scale: 1.0, at: DVec2::new(150.0, 150.0) };
-        let element = ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Hybrid, crop: None, transparent: false });
+        let element = ElementKind::View(View {
+            name: "V".into(),
+            kind,
+            style: ViewStyle::Hybrid,
+            crop: None,
+            transparent: false,
+            tangent_edges: Default::default(),
+        });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
 
         // Where the view shows a point of the model.
@@ -1693,7 +1777,14 @@ mod tests {
         let sheet = e.apply(Operation::AddPresentation { name: None, paper: Some(Paper::A3) }).unwrap().unwrap().sheet.unwrap();
         let look = skraft_model::Look::Camera { forward: -DVec3::Z, up: DVec3::Y, perspective: None };
         let kind = ViewKind::Base { subject: skraft_model::Subject::Model, look, scale: 1.0, at: DVec2::new(200.0, 150.0) };
-        let element = ElementKind::View(View { name: "V".into(), kind, style: ViewStyle::Lines, crop: None, transparent: false });
+        let element = ElementKind::View(View {
+            name: "V".into(),
+            kind,
+            style: ViewStyle::Lines,
+            crop: None,
+            transparent: false,
+            tangent_edges: Default::default(),
+        });
         let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
 
         let d = e.document().drawing();
