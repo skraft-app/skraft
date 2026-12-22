@@ -94,6 +94,9 @@ fn typed_values_show_in_the_bubbles() {
     let shown = |e: &Editor, typed: &str| e.labels(typed).iter().map(|l| (written(l), l.active)).collect::<Vec<_>>();
     let s = |t: &str, active: bool| (t.to_owned(), active);
     assert_eq!(shown(&e, ""), [s("300", false), s("200", false)]);
+    // Nothing typed: the red side's waits for the first value.
+    assert_eq!(e.labels("").iter().map(|l| l.waits).collect::<Vec<_>>(), [true, false]);
+    assert!(e.labels("600").iter().all(|l| !l.waits), "typed: the caret moves after the text");
     // The red side first; `;` moves on to the green one.
     assert_eq!(shown(&e, "600"), [s("600", true), s("200", false)]);
     assert_eq!(shown(&e, "600;"), [s("600", false), s("", true)]);

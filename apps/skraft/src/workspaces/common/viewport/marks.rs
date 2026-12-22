@@ -99,7 +99,8 @@ const LABEL_GAP: f32 = 4.0;
 /// The lengths a tool writes by what it draws, framed in their axis's colour, on white with
 /// square corners: at the middle of their side, else slid along it or off it to keep clear of
 /// `clear` (the cursor, the markers, the tooltip), the crosses and the lengths placed before.
-/// A length whose value is being typed (in `typed`) shows it, framed bolder, with a caret.
+/// A length whose value is being typed (in `typed`) shows it, framed bolder, with a caret after
+/// it; the one typing goes to, nothing typed yet, is framed bolder only.
 /// Those that stay ([`PreviewLabel::stays`]) keep clear of all but what the cursor draws
 /// (`by_cursor`); one hovered says its tip by the cursor (`pointer`: it, and its drawing).
 #[allow(clippy::too_many_arguments)]
@@ -145,7 +146,7 @@ pub(super) fn paint_labels(
         {
             tip = Some(t.clone());
         }
-        let width = if l.active { 2.0 } else { 1.0 };
+        let width = if l.active || l.waits { 2.0 } else { 1.0 };
         painter.rect(bg, 0.0, egui::Color32::WHITE, Stroke::new(width, ink), egui::StrokeKind::Inside);
         let at = bg.center() - size / 2.0;
         if l.detached {
