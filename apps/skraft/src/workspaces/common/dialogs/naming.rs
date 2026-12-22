@@ -9,7 +9,7 @@ use skraft_i18n::t;
 use skraft_tools::Naming;
 
 use crate::docs::DocId;
-use crate::kit::widgets::{Confirm, FieldLook, ModalBox, confirm_buttons, live_field};
+use crate::kit::widgets::{Confirm, FieldLook, ModalBox, Reset, confirm_buttons, live_field};
 
 /// The dialog open: on what a document's editor names.
 pub struct Dialog {
@@ -57,7 +57,7 @@ impl Dialog {
                     addon: None,
                     unit: "",
                     handle: Some("naming.field".into()),
-                    reset: None,
+                    reset: Reset::Empty,
                 };
                 let field = live_field(ui, id, &mut self.text, look);
                 if !self.selected {

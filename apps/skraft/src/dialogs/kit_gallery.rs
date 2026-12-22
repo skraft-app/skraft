@@ -16,13 +16,13 @@ use crate::kit::widgets::color::{Rgb, color_box, paint_swatch};
 use crate::kit::widgets::{
     ActionBox, AttrEvent, AttrRow, AttrTexts, BlockLook, BoxAnswer, ChoiceList, CommandRow, Corners, Face, Field, FieldLook, Fold,
     FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts,
-    PresetMenu, RENAMING, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts, StdKey, TabStrip, TabsAlign, TabsGround,
-    TextButton, Tick, TintedButton, TreeLine, badge, badge_button, band_block, bar_menu, bar_menu_kept_open, card_slide, card_slides,
-    card_title, choice_bar, choice_field, choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label, drop_up,
-    fold_chevron, form, form_columns, framed_field, icon_pill, info_mark, info_separator, key_toggle, keycaps, keypad, link, linked_badge,
-    linked_mark, live_area, live_field, live_link, option_button, picture_badge, pill, pill_at, pin_list, pin_menu, rename_field,
-    segmented, segmented_sized, size_input, size_list, sort_list, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row,
-    unpin_menu, veiled_area, warning, warning_box, warning_flag, warning_mark,
+    PresetMenu, RENAMING, Reset, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts, StdKey, TabStrip, TabsAlign,
+    TabsGround, TextButton, Tick, TintedButton, TreeLine, badge, badge_button, band_block, bar_menu, bar_menu_kept_open, card_slide,
+    card_slides, card_title, choice_bar, choice_field, choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label,
+    drop_up, fold_chevron, form, form_columns, framed_field, icon_pill, info_mark, info_separator, key_toggle, keycaps, keypad, link,
+    linked_badge, linked_mark, live_area, live_field, live_link, option_button, picture_badge, pill, pill_at, pin_list, pin_menu,
+    rename_field, segmented, segmented_sized, size_input, size_list, sort_list, start_rename, std_attributes, tick, tile_outline,
+    tree_line, tree_row, unpin_menu, veiled_area, warning, warning_box, warning_flag, warning_mark,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -572,10 +572,13 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 2, "hint: Some(…)", |ui| {
                 framed_field(ui, window_id().with(5), "", "", Field { hint: Some("18"), ..field(right, false, None) })
             });
+            let e = specimen(ui, 2, "reset: Reset::None", |ui| {
+                framed_field(ui, window_id().with(6), &value, &value, Field { reset: Reset::None, ..field(right, false, None) })
+            });
             if let Some(v) = b {
                 g.live = v;
             }
-            if let Some(v) = a.or(c).or(d) {
+            if let Some(v) = a.or(c).or(d).or(e) {
                 g.framed = v;
             }
         });
@@ -592,7 +595,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
                 addon: None,
                 unit: "",
                 handle: None,
-                reset: None,
+                reset: Reset::Empty,
             };
             specimen(ui, 2, "bad: false", |ui| live_field(ui, window_id().with("live"), &mut g.live, look(false)));
             let mut bad = "12,,5".to_owned();
@@ -611,7 +614,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
                 addon: None,
                 unit: "",
                 handle: None,
-                reset: None,
+                reset: Reset::Empty,
             };
             specimen(ui, 2, "live_area(…, 3)", |ui| {
                 live_area(ui, window_id().with("area"), &mut g.area, look(egui::Align2::LEFT_TOP), 3)
@@ -781,12 +784,15 @@ fn form_specimen(ui: &mut egui::Ui, g: &mut KitGallery) {
 }
 
 fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
-    // A menu's frame and style, as the popups draw theirs: the rows below as in a menu.
-    let menu_frame = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| {
+    // A menu's frame and style, as the popups draw theirs: the rows below as in a menu, across
+    // the specimen (`rows`), or the frame around rows of their own width (`pin_list`'s).
+    let rows = egui::Layout::top_down_justified(egui::Align::Min);
+    let own_width = egui::Layout::top_down(egui::Align::Min);
+    let menu_frame = |ui: &mut egui::Ui, layout: egui::Layout, add: &mut dyn FnMut(&mut egui::Ui)| {
         ui.scope(|ui| {
             style::menu(ui.style_mut());
             egui::Frame::menu(ui.style()).show(ui, |ui| {
-                ui.with_layout(egui::Layout::top_down_justified(egui::Align::Min), |ui| add(ui));
+                ui.with_layout(layout, |ui| add(ui));
             });
         });
     };
@@ -794,7 +800,7 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
     entry(ui, "MenuEntry", |ui| {
         row(ui, |ui| {
             specimen(ui, 3, "new · .icon · .shortcut · .enabled(false) · .tip · .about · .selected", |ui| {
-                menu_frame(ui, &mut |ui| {
+                menu_frame(ui, rows, &mut |ui| {
                     MenuEntry::new(&item).show(ui);
                     MenuEntry::new(&item).about(t!("gallery.sample.item_about")).icon(icons::VIEW_TOP).selected(true).show(ui);
                     MenuEntry::new(&item).icon(icons::VIEW_TOP).show(ui);
@@ -805,7 +811,7 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
             });
             specimen(ui, 3, "style::menu_item(…, check, column) · menu_item_lead", |ui| {
                 let color = g.color;
-                menu_frame(ui, &mut |ui| {
+                menu_frame(ui, rows, &mut |ui| {
                     ui.add(style::menu_item(&item, Some(true), true));
                     ui.add(style::menu_item(&item, Some(false), true));
                     ui.add(style::menu_item(&item, None, true));
@@ -854,7 +860,7 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
     entry(ui, "command_item", |ui| {
         row(ui, |ui| {
             specimen(ui, 3, "command_item(ui, view, column: true)", |ui| {
-                menu_frame(ui, &mut |ui| {
+                menu_frame(ui, rows, &mut |ui| {
                     for id in ["view.grid", "view.axes", "edit.undo", "app.preferences"] {
                         if let Some(v) = views.iter().find(|v| v.id == id) {
                             command_item(ui, v, true);
@@ -873,8 +879,8 @@ fn menus(ui: &mut egui::Ui, g: &mut KitGallery, views: &[CommandView]) {
     entry(ui, "pin_list · pin_menu · unpin_menu", |ui| {
         row(ui, |ui| {
             for (checks, call) in [(false, "pin_list(…, checks: false)"), (true, "pin_list(…, checks: true)")] {
-                specimen(ui, 4, call, |ui| {
-                    menu_frame(ui, &mut |ui| {
+                specimen(ui, 3, call, |ui| {
+                    menu_frame(ui, own_width, &mut |ui| {
                         if let Some(PinEvent::Pin(id)) = pin_list(ui, &pin_items(g.pinned), checks, &texts)
                             && let Some(k) = ids.iter().position(|i| *i == id)
                         {

@@ -3,7 +3,7 @@
 
 use super::button::OPTION_HEIGHT;
 use super::choice::ChoiceList;
-use super::field::{FieldLook, live_field};
+use super::field::{FieldLook, Reset, live_field};
 use super::size;
 use crate::kit::style;
 
@@ -165,7 +165,7 @@ impl Form<'_> {
                 unit: f.unit,
                 handle: Some(f.handle.to_owned()),
                 // A number: its « × » puts 0 back.
-                reset: Some("0"),
+                reset: Reset::To("0"),
             };
             live_field(ui, id, text, look)
         };
@@ -370,7 +370,7 @@ mod tests {
                                 addon: None,
                                 unit: "",
                                 handle: None,
-                                reset: None,
+                                reset: Reset::Empty,
                             };
                             live_area(ui, ids[2], area, look, 3)
                         });

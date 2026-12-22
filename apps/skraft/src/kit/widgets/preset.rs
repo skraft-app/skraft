@@ -3,7 +3,7 @@
 use skraft_i18n::t;
 
 use super::button::{Confirm, TextButton, confirm_buttons};
-use super::field::{FieldLook, live_field};
+use super::field::{FieldLook, Reset, live_field};
 use super::menu::MenuEntry;
 use super::modal::{FORM_WIDTH, ModalBox};
 use crate::kit::icons;
@@ -120,7 +120,7 @@ impl PresetMenu {
                         addon: None,
                         unit: "",
                         handle: Some(format!("{id}:preset_name")),
-                        reset: None,
+                        reset: Reset::Empty,
                     };
                     let field = live_field(ui, field_id, text, look);
                     if !ui.memory(|m| m.has_focus(field_id)) && ui.memory(|m| m.focused().is_none()) {

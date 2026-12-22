@@ -359,7 +359,7 @@ In `apps/skraft/src/kit/widgets.rs`:
   tip), then the bar's own items if it has some (the ribbon's), after a separator.
 - **The one text field**, drawn in one frame (`input.rs`, `TextInput`, OpenCutList's
   `abstract-textinput`): its outline telling its state, tools on its left (an axis' letter,
-  `FieldLook::addon`; a list row's grip; a unit's pill) and on its right (the « × », always
+  `FieldLook::addon`; a list row's grip; a unit's pill) and on its right (the « × », if it has one always
   shown, faint at rest, OpenCutList's reset button; a menu's chevron; a link's « ↗ »), what is
   typed between them; a square tool the same room above, under and beside it, the text's side
   included. Every field of the
@@ -367,9 +367,10 @@ In `apps/skraft/src/kit/widgets.rs`:
   click away; Esc puts it back: the entity info, the tool options; `Field::number` and
   `Field::text` its two usual settings, the rest changed by struct update), **`live_field`** keeps each
   keystroke for a modal box that checks what is typed as it comes (« Empreindre »'s lengths, a
-  name). **Its « × »**: a number's (`Field::reset`, `FieldLook::reset`) puts back its default,
-  at once — a tool option's `Tool::option_default` (a round's size), else 0; a text's empties it
-  and types in it, nothing applied until a value is. **Why** a default (decided 2026-12-07): an
+  name). **Its « × »**: a number's (`Reset::To`, `Field::reset`, `FieldLook::reset`) puts back its default,
+  at once — a tool option's `Tool::option_default` (a round's size), else 0; a text's (`Reset::Empty`) empties it
+  and types in it, nothing applied until a value is; none (`Reset::None`) where there is nothing
+  to go back to: a count (the regular prism's sides), a colour's hex code. **Why** a default (decided 2026-12-07): an
   empty number means nothing, and a field's way back to where it started is what the « × » is
   for. **`live_area`**, a
   text of several lines (a material's description: Enter a new line, not the box's), and
@@ -1043,7 +1044,7 @@ downwards, as a macOS toolbar's overflow; « ▾ » chooses what a bar shows (`p
 reads as more actions. **Why** the tail first: the toggles come last, the least used while
 drawing. **Why** not narrower labels (icons in the fields, names only in tips): the names read
 at once, the fields' « × » kept as OpenCutList's; the bar was made shorter by fields as wide as
-their values (a count 48 pt, a length or an angle 64 pt, its « × » in it), no separator between
+their values (a count 38 pt, a length or an angle 64 pt, its « × » in it), no separator between
 two fields and no "Options" name — the regular prism's card from 1033 to 888 pt (2026-12-21).
 
 ### Length options
@@ -1061,7 +1062,8 @@ takes a count of copies (Move's `5x`).
 ### Count options
 
 A whole number (the regular prism's « Côtés », [Regular prism](../tools/regular-prism.md)):
-`OptionValue::Count`, drawn as a length option, its field holding the number, its « × » putting
-back the tool's default (`Tool::option_default`). Typed in its field, or in the measurements box
+`OptionValue::Count`, drawn as a length option, its field holding the number, without « × »:
+a count is typed over, going back to the tool's default (`Tool::option_default`, lit off it) is
+not worth one. Typed in its field, or in the measurements box
 with the suffix the tool gives it (`Tool::length_suffix`, `6s`, OCL's segments); the tool keeps
 it within its bounds.

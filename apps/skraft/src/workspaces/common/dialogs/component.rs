@@ -14,7 +14,7 @@ use super::draft::DraftOps;
 use crate::commands::Action;
 use crate::docs::DocId;
 use crate::kit::style::Tip;
-use crate::kit::widgets::{FieldLook, ModalBox, confirm_buttons, form, live_area, live_field, live_link};
+use crate::kit::widgets::{FieldLook, ModalBox, Reset, confirm_buttons, form, live_area, live_field, live_link};
 use crate::workspaces::common::cards::{material_choice, material_choice_mixed, props, source_label};
 
 /// The description's height, in lines.
@@ -579,7 +579,18 @@ impl Dialog {
 
 /// A field's look in the box, published as `component_box:<handle>`.
 fn field_look<'a>(width: f32, bad: bool, handle: &str, align: egui::Align2, hint: Option<&'a str>) -> FieldLook<'a> {
-    FieldLook { hint, tip: None, width, align, lit: false, bad, addon: None, unit: "", handle: Some(format!("{ID}:{handle}")), reset: None }
+    FieldLook {
+        hint,
+        tip: None,
+        width,
+        align,
+        lit: false,
+        bad,
+        addon: None,
+        unit: "",
+        handle: Some(format!("{ID}:{handle}")),
+        reset: Reset::Empty,
+    }
 }
 
 /// Whether it is its own mirror image: the parts list then counts its mirrored occurrences
