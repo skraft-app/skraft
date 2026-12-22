@@ -609,18 +609,9 @@ impl ViewFramer {
     }
 }
 
-/// The stage while a view is framed, over `room`: what it asks the renderer to draw.
-pub fn ui(
-    ui: &mut egui::Ui,
-    room: egui::Rect,
-    e: &mut Editor,
-    st: &mut SheetState,
-    ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
-) -> Vec<Wanted> {
-    let Some(mut f) = st.framer.take() else { return Vec::new() };
-    if base_of(e, f.view) != Some(f.view) {
-        return Vec::new();
-    }
+/// Steers the framed view by the pointer over `room`: a drag turns it, the right button slides it,
+/// Shift moves the eye, the wheel zooms (docs/ui/drawing.md#framing-a-view).
+fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer) {
     let response = ui.interact(room, egui::Id::unique("view_framer"), egui::Sense::click_and_drag());
     crate::kit::handles::publish(|| "view_framer".into(), room);
     let stage = Stage::of(f.crop, room);
@@ -653,10 +644,18 @@ pub fn ui(
     if f.zooming.is_some() {
         ui.ctx().request_repaint_after(std::time::Duration::from_millis(60));
     }
-    let stage = Stage::of(f.crop, room);
-    let camera = f.camera(&stage);
+}
 
-    // The picture.
+/// The framed view's picture over `room`, seen by `camera`: the last one drawn shown, the one now
+/// asked for.
+fn framed_picture(
+    ui: &mut egui::Ui,
+    room: egui::Rect,
+    e: &Editor,
+    f: &mut ViewFramer,
+    camera: (DMat4, glam::Mat4),
+    ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
+) -> Wanted {
     let ppp = ui.ctx().pixels_per_point();
     let side = |points: f32| (points * ppp).round().clamp(8.0, MAX_PICTURE) as u32;
     let size = [side(room.width()), side(room.height())];
@@ -679,7 +678,7 @@ pub fn ui(
     };
     let stamp = h.finish();
     // Asked for at every frame: the viewport draws it when its stamp changes or a texture comes.
-    let wanted = vec![Wanted {
+    let wanted = Wanted {
         slot: SLOT,
         size,
         camera,
@@ -691,14 +690,17 @@ pub fn ui(
         tangent_edges,
         margin: 0.0,
         stamp,
-    }];
+    };
     if f.stamp != Some(stamp) || !ready.contains_key(&SLOT) {
         f.stamp = Some(stamp);
         ui.ctx().request_repaint();
     }
+    wanted
+}
 
-    // What the view's frame will hold: the rest masked.
-    let window = stage.window;
+/// What lies outside the view's frame `window` in `room` masked.
+fn mask_outside(ui: &egui::Ui, room: egui::Rect, window: egui::Rect) {
+    let painter = ui.painter().with_clip_rect(room);
     let mask = egui::Color32::from_black_alpha(46);
     for r in [
         egui::Rect::from_min_max(room.min, egui::pos2(room.max.x, window.min.y)),
@@ -711,8 +713,11 @@ pub fn ui(
         }
     }
     painter.rect_stroke(window, 0.0, egui::Stroke::new(1.5, ui.visuals().selection.stroke.color), egui::StrokeKind::Outside);
+}
 
-    // The bar.
+/// The framing's bar: the directions, the lens, show all, fit, the focal length or the scale,
+/// OK and Cancel; whether one of these two was pressed.
+fn bar(ui: &mut egui::Ui, room: egui::Rect, f: &mut ViewFramer) -> (bool, bool) {
     let (mut done, mut cancel) = (false, false);
     egui::Area::new(egui::Id::unique("view_framer_bar"))
         .order(crate::kit::depth::FURNITURE)
@@ -789,6 +794,30 @@ pub fn ui(
                 });
             });
         });
+    (done, cancel)
+}
+
+/// The stage while a view is framed, over `room`: what it asks the renderer to draw.
+pub fn ui(
+    ui: &mut egui::Ui,
+    room: egui::Rect,
+    e: &mut Editor,
+    st: &mut SheetState,
+    ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
+) -> Vec<Wanted> {
+    let Some(mut f) = st.framer.take() else { return Vec::new() };
+    if base_of(e, f.view) != Some(f.view) {
+        return Vec::new();
+    }
+    steer(ui, room, e, &mut f);
+    let stage = Stage::of(f.crop, room);
+    let camera = f.camera(&stage);
+
+    let wanted = vec![framed_picture(ui, room, e, &mut f, camera, ready)];
+
+    mask_outside(ui, room, stage.window);
+
+    let (mut done, mut cancel) = bar(ui, room, &mut f);
     let free = ui.ctx().memory(|m| m.focused().is_none());
     done |= free && ui.input(|i| i.key_pressed(egui::Key::Enter));
     cancel |= free && ui.input(|i| i.key_pressed(egui::Key::Escape));
