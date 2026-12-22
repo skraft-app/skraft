@@ -107,6 +107,14 @@ pub enum Operation {
     SetGenerator { generator: Id, kind: crate::GeneratorKind },
     /// « Détacher »: these parts, made by generators, keep their shape as a body of their own.
     Detach { parts: Vec<Id> },
+    /// « Retirer le panneautage »: the generator `generator` gone, with the parts it makes and all
+    /// made of them; its source a part again where they were — where the one `at` leads through
+    /// says, when they do not agree. The parts detached stay.
+    RemoveGenerator {
+        generator: Id,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        at: Option<EntityPath>,
+    },
     /// Parts made whose axes an operation turned in their panel's plane: their content turned
     /// alike, their shapes computed again — that operation's follow-up, in its undo step
     /// ([`Outcome::then`](crate::Outcome::then)).
@@ -798,6 +806,7 @@ impl Operation {
                 Some(crate::GeneratorKind::Paneling(_)) => t!("operation.panel"),
             },
             Operation::Detach { .. } => t!("operation.detach"),
+            Operation::RemoveGenerator { .. } => t!("operation.remove_generator"),
             Operation::TurnMade { .. } => t!("operation.turn_made"),
             Operation::SetGenerator { kind: crate::GeneratorKind::Slice(s), .. } if !s.dropped.is_empty() => t!("operation.set_trim"),
             Operation::SetGenerator { kind: crate::GeneratorKind::Slice(_), .. } => t!("operation.set_slice"),

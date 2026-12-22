@@ -45,6 +45,9 @@ abandonne, Annuler aussi (un second Annuler défait ce qui précédait). Le seco
 la pièce rognée suit. « Détacher », dans le menu du clic droit sur la pièce, la rend
 indépendante de sa source.
 
+« Retirer le rognage », dans le même menu, rend à la pièce sa forme d'avant : elle garde son nom
+et sa place, et perd ce qu'on lui a ajouté depuis.
+
 ## Taper les cotes
 
 ([Taper des valeurs](values.md))

@@ -22,6 +22,7 @@ mod paneling;
 mod paste;
 mod profiles;
 mod props;
+mod removing;
 mod settings;
 mod stretch;
 mod support;

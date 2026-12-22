@@ -236,15 +236,17 @@ impl Editor {
     }
 
     /// The generator `generator` opened on the occurrence `id` of the active context, which
-    /// stands for one of its keys, directly or through generators made in place since.
+    /// stands for one of its keys, directly or through generators made in place since — or, that
+    /// one moved aside, on one beside it that was not ([`skraft_model::Document::source_seat`]).
     fn edit_generator_of(&mut self, id: Id, generator: Id) {
         let doc = self.document();
+        let id = doc.source_seat(&EntityPath::new(self.context.clone(), id), generator);
         let Ok(here) = doc.context_of(&self.context) else { return };
         let Some(o) = doc.module(here).ok().and_then(|m| m.child(id)) else { return };
         let Some(g) = doc.generator(generator).cloned() else { return };
         let Some(source) = doc.source_for(o, generator) else { return };
         let Ok(to_here) = doc.transform_of(&self.context) else { return };
-        // Its source drawn in the stead of the part made clicked, where that part is.
+        // Its source drawn in the stead of that part made, where that part is.
         let edit = crate::tools::GeneratorEdit {
             generator: g.id,
             source: skraft_model::EntityPath::new(self.context.clone(), id),

@@ -4,8 +4,8 @@
 //! source shown in the stead of the parts it made. Each tool keeps its own gesture.
 
 use glam::{DAffine3, DVec3};
-use skraft_i18n::t;
-use skraft_model::{EntityPath, GeneratorKind, Id, Operation, Scope};
+use skraft_i18n::{t, tp};
+use skraft_model::{EntityPath, Generator, GeneratorKind, Id, Operation, Scope};
 
 use crate::tools::kit::pick::Picker;
 use crate::tools::{Cx, Preview, ToolKind};
@@ -57,6 +57,19 @@ pub fn generator_edit_label(kind: &GeneratorKind) -> String {
         ToolKind::Paneling => t!("node_menu.edit_paneling"),
         _ => t!("node_menu.edit_slice"),
     }
+}
+
+/// The entry of its menus that takes the generator `g` away (« Retirer le tranchage »), and what
+/// it does: the parts that go counted, or the part trimmed as it was.
+pub fn generator_remove_entry(doc: &skraft_model::Document, g: &Generator) -> (String, String) {
+    let label = match generator_tool(&g.kind) {
+        ToolKind::Trim => t!("node_menu.remove_trim"),
+        ToolKind::Paneling => t!("node_menu.remove_paneling"),
+        _ => t!("node_menu.remove_slice"),
+    };
+    let tip =
+        if doc.stays_when_removed(g) { t!("node_menu.remove_tip_in_place") } else { tp!("node_menu.remove_tip", doc.parts_with(g.id)) };
+    (label, tip)
 }
 
 /// A part a generator tool takes, whole: its path from the model, its axes to world, its box

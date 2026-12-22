@@ -36,7 +36,7 @@ pub use distribute::DistributeTool;
 pub use erase::EraseTool;
 pub use flip::FlipTool;
 pub use kit::body_ghost::BodyGhost;
-pub use kit::generator::{GeneratorEdit, generator_edit_label, generator_tool};
+pub use kit::generator::{GeneratorEdit, generator_edit_label, generator_remove_entry, generator_tool};
 pub use kit::node_tool::BlendPreview;
 pub use measure::MeasureTool;
 pub use mover::MoveTool;

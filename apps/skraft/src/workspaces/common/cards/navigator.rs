@@ -168,9 +168,14 @@ pub(super) struct BodyRow<'d> {
     sources: Vec<usize>,
 }
 
-/// The icon of a generator: its kind's tool's (docs/decisions/0078-generators-parts-made-from-a-source.md).
-fn generator_icon(kind: &skraft_model::GeneratorKind) -> egui::ImageSource<'static> {
-    icons::command(&format!("tool.{}", skraft_tools::generator_tool(kind).id())).unwrap_or(icons::PART)
+/// The icon of what a generator made, a part and its body: its kind's tool's, one piece filled
+/// (docs/model/generators.md#in-the-navigator).
+fn piece_icon(kind: &skraft_model::GeneratorKind) -> egui::ImageSource<'static> {
+    match skraft_tools::generator_tool(kind) {
+        skraft_tools::ToolKind::Trim => icons::TRIM_PIECE,
+        skraft_tools::ToolKind::Paneling => icons::PANELING_PIECE,
+        _ => icons::SLICE_PIECE,
+    }
 }
 
 /// A body's icon: its nature's; a linked body's says where it comes from: « Empreindre »; a
@@ -178,7 +183,7 @@ fn generator_icon(kind: &skraft_model::GeneratorKind) -> egui::ImageSource<'stat
 pub(in crate::workspaces::common) fn body_icon(doc: &Document, def: &skraft_model::Body) -> egui::ImageSource<'static> {
     match def.source {
         skraft_model::BodySource::Linked => icons::IMPRINT,
-        skraft_model::BodySource::Generated => doc.generator_of_body(def.id).map_or(icons::PART, |g| generator_icon(&g.kind)),
+        skraft_model::BodySource::Generated => doc.generator_of_body(def.id).map_or(icons::PART, |g| piece_icon(&g.kind)),
         skraft_model::BodySource::Local => nature_icon(def.nature()),
     }
 }
@@ -595,7 +600,7 @@ fn occurrence_line(
                 Some(source) => t!("panel.navigator.generated", made = made, source = source),
                 None => t!("panel.navigator.generated_unnamed", made = made),
             };
-            let r = crate::kit::widgets::source_mark(ui, generator_icon(&kind), tip);
+            let r = crate::kit::widgets::source_mark(ui, piece_icon(&kind), tip);
             crate::kit::handles::publish(|| format!("navigator:generated:{}", occurrence_key(row)), r.rect);
         }
         // A component bought or existing (docs/ui/parts-list.md#rows).
@@ -1704,14 +1709,6 @@ fn body_line(
         let hidden = row.occurrence.hidden || row.hidden_above;
         let lock = if selected || hidden { mark } else { weak.lerp_to_gamma(v.text_color(), 0.7) };
         locked_badge(ui, egui::Rect::from_center_size(sign.rect.center(), egui::vec2(14.0, 14.0)), lock, ground);
-        // A generated body: how many parts share its source.
-        if let Some(g) = look.generated {
-            let count = g.outputs.len();
-            if count > 1 {
-                let ink = if selected { tint } else { source_ink(ui) };
-                mark_count(ui, tp!("panel.navigator.source_shared", count), ink);
-            }
-        }
         if let Some(tip) = &look.source {
             return sign.tip(tip).clicked();
         }
@@ -1767,9 +1764,15 @@ pub(in crate::workspaces::common) fn source_tip(
         skraft_model::BodySource::Generated => {
             let g = doc.generator_of_body(def.id)?;
             let (made, count) = (body_label(p, b), g.outputs.len());
-            Some(match g.named {
-                true => tp!("panel.navigator.generated_body", count, made = made, source = g.name),
-                false => tp!("panel.navigator.generated_body_unnamed", count, made = made),
+            let from = match g.named {
+                true => t!("panel.navigator.generated_body", made = made, source = g.name),
+                false => t!("panel.navigator.generated_body_unnamed", made = made),
+            };
+            let remade = tp!("panel.navigator.generated_body_remade", count);
+            // Deeper, in a source, the part it made was consumed: none to detach.
+            Some(match doc.generator_of(part).is_some_and(|(own, _)| own.id == g.id) {
+                true => format!("{from}\n\n{remade}\n\n{}", t!("panel.navigator.generated_body_own")),
+                false => format!("{from}\n\n{remade}"),
             })
         }
     }

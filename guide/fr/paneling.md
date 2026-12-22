@@ -41,8 +41,7 @@ pointillés quand on ouvre la pièce, et un repère violet, à droite de sa lign
 rappelle qu'il suit sa source ([Reconnaître un corps qui suit](bodies.md#reconnaître-un-corps-qui-suit)).
 
 Le panneautage reste modifiable : le clic droit sur un panneau, dans le navigateur ou dans la
-vue, propose « Modifier le panneautage » ou « Éditer la pièce source » (sur le module, le
-premier seulement) ; de même, une fois le panneau ouvert, un double-clic sur son corps
+vue, propose « Modifier le panneautage » ou « Éditer la pièce source », sur le module aussi ; de même, une fois le panneau ouvert, un double-clic sur son corps
 "Panneau". C'est aussi le chemin vers un panneau que sa source ne peut plus faire (sa face
 disparue) : vide dans la vue, il garde sa ligne dans le navigateur. Le
 premier reprend « Panneauter » sur la source, ses points et ses panneaux affichés : on prend ou
@@ -54,6 +53,15 @@ la source étirée s'affiche en tirets. Étirer un panneau seul le détache d'ab
 comme une pièce, dans tous les sens, épaisseur comprise ; l'outil le signale sur la poignée.
 « Détacher », dans le menu du clic droit sur un panneau,
 le rend indépendant de sa source.
+
+Pour revenir au volume de départ, même longtemps après : « Retirer le panneautage », dans le même
+menu, sur un panneau ou sur le module.
+
+![Le menu du clic droit sur un panneau, « Retirer le panneautage » sous « Modifier le panneautage »](../images/fr/paneling-09-remove.png)
+
+Le volume reprend sa place, tel que sa source est maintenant. Les panneaux s'en vont, avec les
+usinages qu'on leur a ajoutés, et avec eux ce qu'on en a tiré ensuite, un côté tranché par
+exemple. Un panneau détaché reste ; un message le rappelle. Annuler rend le tout.
 
 ## Taper les cotes
 
@@ -135,6 +143,8 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
   rouvre le panneautage, mais sa pastille est creuse, barrée d'une croix, et son panneau n'est pas dessiné ; survolée,
   elle dit « Panneau détaché : cette face règle encore les joints des autres, mais son panneau
   n'est plus fait. La laisser, puis la reprendre, refait un panneau ». Valider ne le refait pas.
+- Un panneau déplacé garde son décalage : le panneautage rouvert depuis ce panneau s'affiche à la
+  place des autres, et le volume y revient si on retire le panneautage.
 - Les trous d'une face sont ignorés : son panneau est plein.
 - Une face courbe qui prolonge sa voisine en douceur, un arrondi, la borde d'équerre, là où
   elle commence : un côté s'arrête au début de l'arrondi.

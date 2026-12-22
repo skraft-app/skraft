@@ -439,6 +439,10 @@ fn samples() -> Vec<Sample> {
             Operation::Detach { parts: vec![half] }
         },
         |h| {
+            let (a, _) = sliced_board(h);
+            Operation::RemoveGenerator { generator: h.document().generators()[0].id, at: Some(EntityPath::root(a)) }
+        },
+        |h| {
             let (_, slice) = sliced_board(h);
             let g = h.document().generators()[0].id;
             Operation::SetGenerator { generator: g, kind: GeneratorKind::Slice(Slice { cuts: vec![kernel::Bound::At(60.0)], ..slice }) }

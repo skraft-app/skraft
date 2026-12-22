@@ -224,7 +224,8 @@ kit's `drop_up`, its top left corner on the cursor ([Application interface](../u
   on shows, « Afficher » while one is hidden (both on a mix; occurrences only: a body has no
   hidden flag); a generator's or a node's ways in (« Modifier le tranchage », « Éditer la pièce
   source », « Modifier l'arrondi », « Éditer le corps »:
-  [Generators](../model/generators.md#in-the-editor)); « Sortir de… » (never on a generated
+  [Generators](../model/generators.md#in-the-editor)), and « Retirer le tranchage »
+  ([Taking one away](../model/generators.md#taking-one-away)); « Détacher » on what a generator made; « Sortir de… » (never on a generated
   body) and the links' entries; « Grouper » from two things; « Aplatir »
   on a part with a tree or a composition, « Dégrouper » on a module or a composition;
   « Effacer ». Separators only between groups that have entries.

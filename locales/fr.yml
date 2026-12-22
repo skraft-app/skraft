@@ -1644,19 +1644,18 @@ panel:
     link_lost_in_part: "Un usinage de cette pièce a perdu son lien"
     link_inside_module: "Une pièce de ce module a un lien à revoir"
     link_overlap: "Chevauche %{parts} dans %{receivers}"
-    linked: "Ce corps est l'empreinte de la pièce « %{source} » : il suit sa forme et sa place. Pour le changer, modifiez cette pièce, ou rompez le lien (clic droit)"
-    linked_named: "Le corps « %{name} » est l'empreinte de la pièce « %{source} » : il suit sa forme et sa place. Pour le changer, modifiez cette pièce, ou rompez le lien (clic droit)"
+    linked: "Ce corps est l'empreinte de la pièce <%{source}> : il suit sa forme et sa place.\n\nPour le changer, modifiez cette pièce, ou rompez le lien (clic droit)."
+    linked_named: "Le corps « %{name} » est l'empreinte de la pièce <%{source}> : il suit sa forme et sa place.\n\nPour le changer, modifiez cette pièce, ou rompez le lien (clic droit)."
     # A part a generator made (decision 0078).
-    generated: "Pièce générée (%{made}) à partir de la pièce source « %{source} ». Pour la changer, modifiez cette source, ou détachez la pièce (clic droit)"
+    generated: "Pièce générée (%{made}) à partir de la pièce source <%{source}>.\n\nDétacher la pièce (clic droit) la rend indépendante de la source."
     # Its source's name automatic: not said (the part it was is gone).
-    generated_unnamed: "Pièce générée (%{made}) à partir d'une pièce source. Pour la changer, modifiez cette source, ou détachez la pièce (clic droit)"
+    generated_unnamed: "Pièce générée (%{made}) à partir d'une pièce source.\n\nDétacher la pièce (clic droit) la rend indépendante de la source."
     # The generated body of such a part, its source under it; how many parts that source makes.
-    generated_body: "Le corps « %{made} » est généré à partir de la pièce source « %{source} ». Pour le changer, modifiez cette source, ou détachez la pièce (clic droit)"
-    generated_body_plural: "Le corps « %{made} » est généré à partir de la pièce source « %{source} ». %{count} pièces en sont tirées : modifier la source les refait toutes. Pour ne changer que celle-ci, détachez-la (clic droit)"
-    generated_body_unnamed: "Le corps « %{made} » est généré à partir d'une pièce source. Pour le changer, modifiez cette source, ou détachez la pièce (clic droit)"
-    generated_body_unnamed_plural: "Le corps « %{made} » est généré à partir d'une pièce source. %{count} pièces en sont tirées : modifier la source les refait toutes. Pour ne changer que celle-ci, détachez-la (clic droit)"
-    source_shared: "%{count} pièce"
-    source_shared_plural: "%{count} pièces"
+    generated_body: "Le corps <%{made}> est généré à partir de la pièce source <%{source}>."
+    generated_body_unnamed: "Le corps <%{made}> est généré à partir d'une pièce source."
+    generated_body_remade: "Modifier la source refait la pièce."
+    generated_body_remade_plural: "%{count} pièces en sont tirées : modifier la source les refait toutes."
+    generated_body_own: "Percer ou usiner la pièce ne touche pas à la source. La détacher (clic droit) l'en rend indépendante."
     imprints_in: "Empreint sa forme dans : %{parts}"
     imprinted_copies: "%{name} (%{count} exemplaires)"
     faces_tip: "Faces : %{names}"
@@ -1790,6 +1789,13 @@ node_menu:
   edit_slice: "Modifier le tranchage"
   edit_trim: "Modifier le rognage"
   edit_paneling: "Modifier le panneautage"
+  remove_slice: "Retirer le tranchage"
+  remove_trim: "Retirer le rognage"
+  remove_paneling: "Retirer le panneautage"
+  # What taking the generator away does: its parts gone (counted), or the part trimmed as it was.
+  remove_tip: "La pièce source reprend sa place. La pièce qui en est tirée est retirée, avec ce qui lui a été ajouté"
+  remove_tip_plural: "La pièce source reprend sa place. Les %{count} pièces qui en sont tirées sont retirées, avec ce qui leur a été ajouté"
+  remove_tip_in_place: "La pièce retrouve sa forme d'avant. Ce qui lui a été ajouté depuis est retiré"
   edit_source: "Éditer la pièce source %{name}"
   # Its source's name automatic: not said (the part it was is gone).
   edit_source_unnamed: "Éditer la pièce source"
@@ -2692,6 +2698,7 @@ operation:
   # Generators (decision 0078).
   slice: "Trancher"
   detach: "Détacher"
+  remove_generator: "Retirer le générateur"
   # The content of parts made turned with their panel's axes, after the operation that turned them.
   turn_made: "Tourner le contenu des pièces"
   set_slice: "Modifier le tranchage"
@@ -2913,6 +2920,9 @@ warning:
   nodes_lost_edges: "arêtes perdues : %{names}"
   # Parts not put back in their linked machinings: their ends ask for places %{gap} apart.
   not_reseated: "non replacé : %{names}, ses liens demandent deux positions distantes de %{gap}"
+  # A generator taken away: the parts detached from it before.
+  detached_left: "%{count} pièce détachée reste en place"
+  detached_left_plural: "%{count} pièces détachées restent en place"
 
 error:
   # A typed value that cannot be read (the measurements box, the entity info).
