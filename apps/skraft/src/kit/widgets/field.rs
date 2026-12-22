@@ -434,6 +434,18 @@ mod clear_tests {
     }
 
     #[test]
+    fn its_cross_is_as_far_from_the_text_as_from_the_edge() {
+        handles::set_enabled(true);
+        let ctx = egui::Context::default();
+        frame(&ctx, vec![], "20");
+        frame(&ctx, vec![], "20");
+        let cross = handles::find("option:t:clear").expect("the cross drawn").rect;
+        let field = handles::find("option:t").expect("the field").rect;
+        let text = ctx.read_response(egui::Id::unique("t").with("field")).expect("the text").rect;
+        assert_eq!(cross.left() - text.right(), field.right() - cross.right());
+    }
+
+    #[test]
     fn a_number_s_cross_puts_its_default_back() {
         handles::set_enabled(true);
         let ctx = egui::Context::default();

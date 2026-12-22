@@ -13,7 +13,8 @@ use crate::kit::handles;
 /// square tool (points).
 pub(super) const TOOL_MARGIN: f32 = 4.0;
 pub(super) const TOOL_SIDE: f32 = OPTION_HEIGHT - 2.0 * TOOL_MARGIN;
-/// The room between the text and the frame, or a tool (points).
+/// The room between the text and the frame, or a tool on its left (points); a tool on its right
+/// has its own [`TOOL_MARGIN`] there, as on its other sides.
 pub(super) const TEXT_PAD: f32 = 6.0;
 /// A grip's width (points).
 const GRIP_WIDTH: f32 = 12.0;
@@ -214,7 +215,9 @@ impl<'a> TextInput<'a> {
             right -= TOOL_MARGIN + TOOL_SIDE;
             places.push((*tool, at));
         }
-        let text = egui::Rect::from_x_y_ranges((left + TEXT_PAD)..=(right - TEXT_PAD).max(left + TEXT_PAD), rect.y_range());
+        // A tool as far from the text as from the frame's edge.
+        let right_pad = if self.right.is_empty() { TEXT_PAD } else { TOOL_MARGIN };
+        let text = egui::Rect::from_x_y_ranges((left + TEXT_PAD)..=(right - right_pad).max(left + TEXT_PAD), rect.y_range());
         let inner = content(ui, text);
 
         // The tools over what is typed: theirs the pointer where they are.

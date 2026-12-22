@@ -361,7 +361,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   `abstract-textinput`): its outline telling its state, tools on its left (an axis' letter,
   `FieldLook::addon`; a list row's grip; a unit's pill) and on its right (the « × », always
   shown, faint at rest, OpenCutList's reset button; a menu's chevron; a link's « ↗ »), what is
-  typed between them; a square tool the same room above, under and beside it. Every field of the
+  typed between them; a square tool the same room above, under and beside it, the text's side
+  included. Every field of the
   kit is drawn in it, typed two ways: **`framed_field`** applies a value once typed (Enter or a
   click away; Esc puts it back: the entity info, the tool options; `Field::number` and
   `Field::text` its two usual settings, the rest changed by struct update), **`live_field`** keeps each
