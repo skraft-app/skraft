@@ -557,7 +557,8 @@ impl SkraftApp {
         }
     }
 
-    /// The command palette (Cmd/Ctrl+K): type to filter, ↑↓ to pick, Entrée to run.
+    /// The command palette (Cmd/Ctrl+K): type to filter, ↑↓ to pick, Entrée to run; Esc, a click
+    /// beside it or its shortcut again closes it.
     pub(super) fn palette_window(&mut self, ctx: &egui::Context, views: &[CommandView], actions: &mut Vec<Action>) {
         let mac = self.mac();
         let Some(p) = &mut self.palette else { return };
@@ -570,12 +571,11 @@ impl SkraftApp {
         let found: Vec<(commands::Found, &CommandView)> =
             commands::search(&p.query, mac, &self.keymap, shown, |&(_, c)| c).into_iter().map(|(f, (v, _))| (f, v)).collect();
         // ↑↓ taken before the query field sees them: they pick a row, never move its cursor.
-        let (up, down, enter, escape) = ctx.input_mut(|i| {
+        let (up, down, enter) = ctx.input_mut(|i| {
             (
                 i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowUp),
                 i.consume_key(egui::Modifiers::NONE, egui::Key::ArrowDown),
                 i.key_pressed(egui::Key::Enter),
-                i.key_pressed(egui::Key::Escape),
             )
         });
         if down {
@@ -586,77 +586,64 @@ impl SkraftApp {
         }
         p.picked = p.picked.min(found.len().saturating_sub(1));
         let mut run = None;
-        let mut open = !escape;
+        // Below the ribbon when a document is shown, never over it.
         let top = self.ribbon_bottom.map_or(80.0, |b| (b - ctx.content_rect().top() + 8.0).max(80.0));
-        // A fixed id: the title changes with the language. A window: furniture kept over the
-        // cards and the steps bar (docs/ui/interface.md#depths).
-        let id = egui::Id::unique("command_palette");
-        crate::kit::depth::keep_on_top(ctx, crate::kit::depth::FURNITURE, id);
-        let shown = egui::Window::new(t!("palette.title"))
-            .id(id)
-            .collapsible(false)
-            .resizable(false)
-            .title_bar(false)
-            .fixed_size([crate::kit::style::window_width(ctx, 600.0), 0.0])
-            // Below the ribbon when a document is shown, never over it.
-            .anchor(egui::Align2::CENTER_TOP, [0.0, top])
-            .show(ctx, |ui| {
-                let r = ui.add(
-                    egui::TextEdit::singleline(&mut p.query)
-                        .hint_text(ellipsis(t!("palette.hint")))
-                        .margin(egui::vec2(8.0, 6.0))
-                        .desired_width(f32::INFINITY),
-                );
-                // Only when lost: asked every frame, it would reset the field's key filter (the
-                // arrows would then move the focus to a row for a frame) and break dead keys.
-                if !r.has_focus() {
-                    r.request_focus();
-                }
-                if r.changed() {
-                    p.picked = 0;
-                    p.at_top = false;
-                }
-                ui.separator();
-                let mut list = egui::ScrollArea::vertical().max_height(480.0).min_scrolled_height(480.0);
-                if !std::mem::replace(&mut p.at_top, true) {
-                    list = list.vertical_scroll_offset(0.0);
-                }
-                list.scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| {
-                    // In menu order, each menu's commands under its name.
-                    let mut header = None;
-                    for (k, &(section, v)) in found.iter().enumerate() {
-                        let first = k == 0 || found[k - 1].0 != section;
-                        if first {
-                            if k > 0 {
-                                ui.add_space(6.0);
-                            }
-                            header = Some(crate::kit::widgets::command_header(ui, &section.title(mac)));
+        let shown = crate::kit::widgets::modal_list(ctx, egui::Id::unique("command_palette"), 600.0, top, |ui| {
+            let r = ui.add(
+                egui::TextEdit::singleline(&mut p.query)
+                    .hint_text(ellipsis(t!("palette.hint")))
+                    .margin(egui::vec2(8.0, 6.0))
+                    .desired_width(f32::INFINITY),
+            );
+            // Only when lost: asked every frame, it would reset the field's key filter (the
+            // arrows would then move the focus to a row for a frame) and break dead keys.
+            if !r.has_focus() {
+                r.request_focus();
+            }
+            if r.changed() {
+                p.picked = 0;
+                p.at_top = false;
+            }
+            ui.separator();
+            let mut list = egui::ScrollArea::vertical().max_height(480.0).min_scrolled_height(480.0);
+            if !std::mem::replace(&mut p.at_top, true) {
+                list = list.vertical_scroll_offset(0.0);
+            }
+            list.scroll_source(crate::kit::touch::scroll(ui.ctx())).show(ui, |ui| {
+                // In menu order, each menu's commands under its name.
+                let mut header = None;
+                for (k, &(section, v)) in found.iter().enumerate() {
+                    let first = k == 0 || found[k - 1].0 != section;
+                    if first {
+                        if k > 0 {
+                            ui.add_space(6.0);
                         }
-                        let row = crate::kit::widgets::CommandRow::new(&v.label)
-                            .shortcut(v.shortcut.as_deref())
-                            .chosen(k == p.picked)
-                            .show(ui)
-                            .tip(v.id);
-                        if k == p.picked && (up || down) {
-                            // A section's first row brings its name along.
-                            let rect = match header {
-                                Some(h) if first => h.union(row.rect),
-                                _ => row.rect,
-                            };
-                            ui.scroll_to_rect(rect, None);
-                        }
-                        if row.clicked() {
-                            run = Some(v.id);
-                        }
+                        header = Some(crate::kit::widgets::command_header(ui, &section.title(mac)));
                     }
-                    if found.is_empty() {
-                        ui.weak(t!("palette.none"));
+                    let row = crate::kit::widgets::CommandRow::new(&v.label)
+                        .shortcut(v.shortcut.as_deref())
+                        .chosen(k == p.picked)
+                        .show(ui)
+                        .tip(v.id);
+                    if k == p.picked && (up || down) {
+                        // A section's first row brings its name along.
+                        let rect = match header {
+                            Some(h) if first => h.union(row.rect),
+                            _ => row.rect,
+                        };
+                        ui.scroll_to_rect(rect, None);
                     }
-                });
+                    if row.clicked() {
+                        run = Some(v.id);
+                    }
+                }
+                if found.is_empty() {
+                    ui.weak(t!("palette.none"));
+                }
             });
-        if let Some(shown) = shown {
-            crate::kit::handles::publish(|| "palette".into(), shown.response.rect);
-        }
+        });
+        crate::kit::handles::publish(|| "palette".into(), shown.rect());
+        let mut open = !shown.cancelled();
         if enter {
             run = run.or_else(|| found.get(p.picked).map(|(_, v)| v.id));
         }

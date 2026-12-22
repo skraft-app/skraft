@@ -696,7 +696,6 @@ support:
       gain: "One working day saved a month, and it is paid off"
 
 palette:
-  title: "$t(common.command_palette)"
   hint: "Command"
   none: "No command"
   shortcut: "Shortcut %{shortcut}"

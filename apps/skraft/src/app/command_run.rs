@@ -274,7 +274,8 @@ impl SkraftApp {
                 true
             }
             "app.command_palette" => {
-                self.palette = Some(Palette::default());
+                // Its shortcut again closes it.
+                self.palette = if self.palette.is_some() { None } else { Some(Palette::default()) };
                 true
             }
             "app.journal" => {

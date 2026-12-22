@@ -20,8 +20,8 @@ use crate::kit::widgets::{
     TabsGround, TextButton, Tick, TintedButton, TreeLine, badge, badge_button, band_block, bar_menu, bar_menu_kept_open, card_slide,
     card_slides, card_title, choice_bar, choice_field, choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label,
     drop_up, fold_chevron, form, form_columns, framed_field, icon_pill, info_mark, info_separator, key_toggle, keycaps, keypad, link,
-    linked_badge, linked_mark, live_area, live_field, live_link, option_button, picture_badge, pill, pill_at, pin_list, pin_menu,
-    rename_field, segmented, segmented_sized, size_input, size_list, sort_list, start_rename, std_attributes, tick, tile_outline,
+    linked_badge, linked_mark, live_area, live_field, live_link, modal_list, option_button, picture_badge, pill, pill_at, pin_list,
+    pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list, start_rename, std_attributes, tick, tile_outline,
     tree_line, tree_row, unpin_menu, veiled_area, warning, warning_box, warning_flag, warning_mark,
 };
 use crate::kit::{icons, overlay, search};
@@ -116,6 +116,8 @@ pub struct KitGallery {
     /// The `drop_up` specimen's menu, open at this point.
     drop_up: Option<egui::Pos2>,
     question_open: bool,
+    /// The `modal_list` specimen is open.
+    list_open: bool,
 }
 
 /// The settings of the presets' specimens.
@@ -171,6 +173,7 @@ impl Default for KitGallery {
             box_open: false,
             drop_up: None,
             question_open: false,
+            list_open: false,
         }
     }
 }
@@ -918,7 +921,7 @@ fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
             g.sample = s;
         }
     };
-    entry(ui, "PresetMenu · ActionBox · ModalBox", |ui| {
+    entry(ui, "PresetMenu · ActionBox · ModalBox · modal_list", |ui| {
         row(ui, |ui| {
             let event = specimen(ui, 2, "PresetMenu::show(ui, id, names)", |ui| g.preset_menu.show(ui, "gallery", &names));
             if let Some(event) = event {
@@ -937,6 +940,11 @@ fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
                 let open = TextButton::new(t!("gallery.sample.action_open")).show(ui);
                 crate::kit::handles::publish(|| "gallery:question".to_owned(), open.rect);
                 g.question_open |= open.clicked();
+            });
+            specimen(ui, 2, "modal_list(ctx, id, width, top, …)", |ui| {
+                let open = TextButton::new(t!("gallery.sample.action_open")).show(ui);
+                crate::kit::handles::publish(|| "gallery:modal_list".to_owned(), open.rect);
+                g.list_open |= open.clicked();
             });
             block(ui, 2, |ui| {
                 ui.label(style::caption(format!(
@@ -959,6 +967,15 @@ fn presets(ui: &mut egui::Ui, g: &mut KitGallery) {
             });
         });
         g.question_open &= !modal.entered() && !modal.cancelled();
+    }
+    if g.list_open {
+        let mut picked = false;
+        let list = modal_list(ui.ctx(), window_id().with("list"), 340.0, 120.0, |ui| {
+            for k in 0..3 {
+                picked |= CommandRow::new(&t!("gallery.sample.label")).chosen(k == 0).show(ui).clicked();
+            }
+        });
+        g.list_open = !picked && !list.cancelled();
     }
     if !g.box_open {
         return;

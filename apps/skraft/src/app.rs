@@ -592,7 +592,9 @@ impl eframe::App for SkraftApp {
         }
         self.take_dropped_files(&ctx);
         self.take_file_outcomes();
-        if self.keys_to_tools(&ctx) {
+        if self.palette.is_some() {
+            self.palette_shortcut(&ctx);
+        } else if self.keys_to_tools(&ctx) {
             self.keyboard(&ctx);
         }
         self.reveal_materials();

@@ -464,6 +464,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
 - **`ModalBox`** (`modal.rs`), the frame of every modal box ([Modal boxes](#modal-boxes)):
   shown at once, its backdrop alone fading in (0.15 s; a form fading in showed its fields'
   frames late).
+- **`modal_list`** (`modal.rs`), a list to pick from on the modal boxes' backdrop, without band
+  nor foot: the command palette.
 - **`confirm_buttons`**, the buttons closing a modal box: its main one, filled, then the one
   cancelling, on its left; Tab reaches them left to right, the cancelling one first. Enter and
   Esc stay the box's.
@@ -564,8 +566,8 @@ egui layer itself (`kit/guard.rs` checks it):
 | Role | egui layer | What |
 |---|---|---|
 | `MARKS` | `Background` | where a dragged card or pin would land |
-| `FURNITURE` | `Middle` | the cards, docked or floating, the windows (the Preferences, the command palette…), the steps bar and the validation, the view framer's bar |
-| `TRANSIENT` | `Foreground` | the modal boxes, the menus and popups, the keypad, the loupe, the toasts |
+| `FURNITURE` | `Middle` | the cards, docked or floating, the windows (the Preferences, the journal…), the steps bar and the validation, the view framer's bar |
+| `TRANSIENT` | `Foreground` | the modal boxes, the command palette, the menus and popups, the keypad, the loupe, the toasts |
 | `TIPS` | `Tooltip` | the tips, a dragged row's ghost, the zoom label, a dropped file's mark |
 
 Within a layer egui stacks by recency: an area that shows again or is clicked goes to the top.
@@ -615,6 +617,11 @@ On a phone both stand just under the title bar. Esc cancels both (`ModalShown::c
 Enter runs a form, typed in a field too (`ModalShown::entered`), unless a button or a list holds
 the focus; only the box above the others answers, and not while a menu is open. The question
 boxes of the app (saving, deleting a coat, updating) read Enter themselves.
+
+The command palette is modal without being a box: `modal_list`, a list on the same backdrop, in a
+window's frame, with no band nor foot, its top where the caller puts it (under the ribbon). A
+click beside it cancels, as a question's. *Why:* it takes every key; without a backdrop, a click
+beside it left it open and went to the view, its tool acting unseen.
 
 **Why:** a centred box jumps at each change of height, under the pointer of who fills it in;
 centring it as it opens then holding it would place it by the tab it opens on. A click beside a
