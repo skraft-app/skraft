@@ -143,27 +143,40 @@ pub struct Look {
 /// still be seen edge-on.
 const EDGE_ON: f64 = 1e-4;
 
-/// Does edge `j` of `m` (placed by `place`, part to the view's axes) draw a softened tangent join
-/// seen by `look`: a tangent join ([`Mesh::edge_smooth`]) not seen edge-on? Seen edge-on — its
-/// faces' normal square to the sight all along — it is their outline, drawn as an edge
-/// (docs/ui/drawing.md#tangent-edges). Both ways of finding a view's lines ask it.
-pub fn drawn_tangent(m: &Mesh, j: usize, place: &DAffine3, look: &Look) -> bool {
-    if !m.edge_smooth.get(j).copied().unwrap_or(false) {
-        return false;
+/// Which edges of a part's meshes, placed by `place` (part to the view's axes), draw softened
+/// tangent joins seen by `look`; made once per placed part. Both ways of finding a view's lines
+/// ask it (docs/ui/drawing.md#tangent-edges).
+pub struct TangentJudge<'a> {
+    place: DAffine3,
+    /// Normals turn as the inverse transpose (a scale or a mirror included).
+    turn: glam::DMat3,
+    look: &'a Look,
+}
+
+impl<'a> TangentJudge<'a> {
+    pub fn new(place: DAffine3, look: &'a Look) -> Self {
+        TangentJudge { place, turn: place.matrix3.inverse().transpose(), look }
     }
-    let (Some(normals), Some(poly)) = (m.edge_normals.get(j), m.edges.get(j)) else { return true };
-    // Normals turn as the inverse transpose (a scale or a mirror included).
-    let turn = place.matrix3.inverse().transpose();
-    let at = |k: usize| {
-        let p = poly[(k * poly.len() / normals.len().max(1)).min(poly.len() - 1)];
-        place.transform_point3(m.origin + DVec3::from(p.map(f64::from)))
-    };
-    let edge_on = normals.iter().enumerate().all(|(k, n)| {
-        let n = (turn * DVec3::from(n.map(f64::from))).normalize_or_zero();
-        let sight = look.lens.map_or(look.forward, |l| (at(k) - l.eye).normalize_or_zero());
-        n.dot(sight).abs() < EDGE_ON
-    });
-    !(edge_on && !normals.is_empty())
+
+    /// Does edge `j` of `m` draw a softened tangent join: a tangent join ([`Mesh::edge_smooth`])
+    /// not seen edge-on? Seen edge-on — its faces' normal square to the sight all along — it is
+    /// their outline, drawn as an edge.
+    pub fn drawn(&self, m: &Mesh, j: usize) -> bool {
+        if !m.edge_smooth.get(j).copied().unwrap_or(false) {
+            return false;
+        }
+        let (Some(normals), Some(poly)) = (m.edge_normals.get(j), m.edges.get(j)) else { return true };
+        let at = |k: usize| {
+            let p = poly[(k * poly.len() / normals.len().max(1)).min(poly.len() - 1)];
+            self.place.transform_point3(m.origin + DVec3::from(p.map(f64::from)))
+        };
+        let edge_on = normals.iter().enumerate().all(|(k, n)| {
+            let n = (self.turn * DVec3::from(n.map(f64::from))).normalize_or_zero();
+            let sight = self.look.lens.map_or(self.look.forward, |l| (at(k) - l.eye).normalize_or_zero());
+            n.dot(sight).abs() < EDGE_ON
+        });
+        !(edge_on && !normals.is_empty())
+    }
 }
 
 /// A perspective's eye, and its frame's corners as tangents off its axis.
@@ -378,13 +391,14 @@ pub fn hidden_lines(parts: &[(Arc<Mesh>, DAffine3)], look: &Look) -> ViewLines {
             }
         }
         // The part's edges, one chain each.
+        let judge = TangentJudge::new(*place, look);
         for (j, poly) in m.edges.iter().enumerate() {
             for w in poly.windows(2) {
                 let p = |v: [f32; 3]| look.project(t.transform_point3(DVec3::from(v.map(f64::from))) - eye);
                 add_segment(&mut segs, mapped, p(w[0]), p(w[1]), chain);
             }
             drawn.push(m.edge_ids.get(j).map(|e| (pi as u32, *e)));
-            smooth.push(drawn_tangent(m, j, place, look));
+            smooth.push(judge.drawn(m, j));
             chain += 1;
         }
         // The silhouettes: edges inside one B-rep face whose two triangles face either way.

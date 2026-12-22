@@ -220,7 +220,7 @@ started again at each segment drew a hidden curve solid.
 An edge joining two faces tangentially — a round and the faces it meets — is told apart as the
 3D view tells it ([Rendering and look](../render/look.md#tangent-edges)): each line of
 `ViewLines` says whether it draws one (`tangent`, `hidden_tangent`), set where the lines are
-found, the same way on both paths: `hidden_lines::drawn_tangent` asks the part's display mesh
+found, the same way on both paths: `hidden_lines::TangentJudge` (one per placed part) asks the part's display mesh
 (`Mesh::edge_smooth`, the line's edge known by its index — SolidCore's own `tangent` flag is
 not read: one judge, or a part alone and the same part among others could disagree on a join
 nearly tangent). A tangent join **seen edge-on** — its faces' normal square to the sight all

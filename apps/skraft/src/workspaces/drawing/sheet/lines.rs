@@ -81,9 +81,8 @@ impl LinesJob {
                     .meshes
                     .iter()
                     .flat_map(|(m, place)| {
-                        (0..m.edges.len())
-                            .filter(move |&j| skraft_tools::hidden_lines::drawn_tangent(m, j, place, l))
-                            .filter_map(|j| m.edge_ids.get(j).copied())
+                        let judge = skraft_tools::hidden_lines::TangentJudge::new(*place, l);
+                        (0..m.edges.len()).filter(move |&j| judge.drawn(m, j)).filter_map(|j| m.edge_ids.get(j).copied())
                     })
                     .collect();
                 let tangent = |edges: &[Option<u32>]| edges.iter().map(|e| e.is_some_and(|e| smooth.contains(&e))).collect();
