@@ -58,6 +58,12 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   ([Components library: search](components-library.md#search)).
 - **A row dragged** carries a translucent copy of itself under the pointer, in the model's tree as
   in the drawing's (`widgets::paint_drag_ghost`): its icon, its name, « +n » for what goes with it.
+  Brought within a row's height of the list's top or bottom, or past them over the card's width,
+  it scrolls the list, the faster the deeper, up to 20 rows a second (`widgets::drag_scroll`);
+  held 0.7 s over a folded row, it unfolds it, whether that row takes it or only what it holds
+  may (`widgets::tree_line`, never the row dragged). *Why*: a target out of view or folded away
+  is reached without letting go — on a trackpad, scrolling during a drag took a three-finger
+  gesture the system kept for itself.
   A finger picks it up by a long press, then a move, its drag scrolling the list
   (`kit::touch::drag_source`, [Touch screens](touch.md#lists)).
 - **A right-click on a navigator row opens its menu**, the object's menu of the view

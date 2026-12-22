@@ -126,7 +126,9 @@ a keyboard is a desktop again for them, which only the first key typed tells.
 - **A long press, then a move, picks up** a row or a tile: the long press opens its menu, as
   everywhere; the finger moving on without being lifted closes it, and what is pressed goes with
   the finger as with a mouse's drag — its copy under the finger, the rows it may land on marked,
-  dropped where the finger is lifted (a part out of the library, into the view).
+  dropped where the finger is lifted (a part out of the library, into the view). Brought to a
+  navigator's top or bottom, it scrolls the list as the mouse does
+  ([Navigator](interface.md#navigator)).
 - A mouse drags them as on a desktop, on a tablet too: what the pointer is goes by its last
   events, a finger's coming with touches (`kit::touch::watch_pointer`).
 
