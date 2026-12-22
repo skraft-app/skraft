@@ -147,15 +147,22 @@ Dans le ▾ de la barre de vue ou la [« Palette de commandes »](palette.md) :
 - « Silhouettes » trace le contour apparent des faces courbes, comme le flanc d'un cylindre.
 
 **La grille** est posée sur le sol de ce qu'on modifie, autour de l'endroit regardé, et
-s'efface vers ses bords. Ses divisions vont de dix en dix (1, 10, 100 mm…) : en zoomant, une
-division plus fine apparaît en fondu quand ses carreaux deviennent assez grands, et la plus
-grosse s'estompe en reculant.
+s'efface vers ses bords. Ses divisions suivent les unités du document : de dix en dix en
+métrique (1, 10, 100 mm…) ; en pouces et en pieds, par quarts de pouce jusqu'au pouce (1/16",
+1/4", 1"), puis le pied, et de dix en dix au-delà (1', 10'…). En zoomant, une division plus fine
+apparaît en fondu quand ses carreaux deviennent assez grands, et la plus grosse s'estompe en
+reculant.
 
 Quand un outil attend un point et que le pointeur ne survole rien, le point s'accroche au
 croisement le plus proche de la plus fine division dessinée : « Sur la grille ». Pour poser un
 point librement au sol, masquer la grille.
 
-![La grille, le pointeur accroché à un de ses croisements](../images/fr/view-13-grid.png)
+**Le pas de la grille** s'affiche en bas à droite de la vue : « Grille : 10 mm », l'écart entre
+deux croisements où le point s'accrocherait sous le pointeur. En perspective, le sol proche est
+plus finement divisé que le sol lointain : le pas change en promenant le pointeur. Hors de la
+grille, c'est le pas au milieu de la vue.
+
+![La grille, le pointeur accroché à un de ses croisements, son pas en bas à droite](../images/fr/view-13-grid.png)
 
 ## Masquer une pièce
 
