@@ -15,7 +15,7 @@ use skraft_tools::Editor;
 
 use skraft_model::drawing::dims::{LINE_STEP_EM, text_width};
 
-use crate::workspaces::drawing::sheet::{DIM_MM, Fields, HIDDEN_MM, LINE_MM, THIN_MM, Wanted, hidden_dash};
+use crate::workspaces::drawing::sheet::{DIM_MM, Fields, THIN_MM, Wanted, hidden_dash};
 
 /// The pictures' resolution, dots per inch.
 pub const DPI: f64 = 200.0;
@@ -102,16 +102,19 @@ pub fn drawing_pdf(
                         if let Some(lines) = &p.lines {
                             use skraft_tools::hidden_lines::Stroke as Kind;
                             let on_sheet = |q: &DVec2| at(r.at + (*q - p.centre) * p.to_paper);
-                            let of = |kind: Kind| {
-                                lines.strokes(v.tangent_edges, v.style.hidden_lines()).filter(move |(k, _)| *k == kind).map(|(_, l)| l)
-                            };
-                            // Its round caps lengthen each dash by its width, as much off the gap.
-                            let [on, off] = hidden_dash(HIDDEN_MM);
-                            let dash = [on - HIDDEN_MM, off + HIDDEN_MM];
-                            polylines(&mut surface, of(Kind::Dashed), on_sheet, stroke(HIDDEN_MM, 90, Some(dash)));
-                            // Tangent joins softened: thin, grey, continuous.
-                            polylines(&mut surface, of(Kind::Thin), on_sheet, stroke(HIDDEN_MM, 90, None));
-                            polylines(&mut surface, of(Kind::Bold), on_sheet, stroke(LINE_MM, 10, None));
+                            // Each stroke's lines in one path, the hidden ones under the others.
+                            for kind in [Kind::Dashed, Kind::Thin, Kind::Bold] {
+                                let look = crate::workspaces::drawing::sheet::StrokeLook::of(kind);
+                                let mm = look.mm();
+                                // Its round caps lengthen each dash by its width, as much off the gap.
+                                let dash = look.dashed.then(|| {
+                                    let [on, off] = hidden_dash(mm);
+                                    [on - mm, off + mm]
+                                });
+                                let lines =
+                                    lines.strokes(v.tangent_edges, v.style.hidden_lines()).filter(|(k, _)| *k == kind).map(|(_, l)| l);
+                                polylines(&mut surface, lines, on_sheet, stroke(mm, look.grey(), dash));
+                            }
                         }
                     }
                     ElementKind::Text { at: base, text, size } => {

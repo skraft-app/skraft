@@ -199,7 +199,8 @@ shown while new ones are on their way.
 
 The lines are drawn into the view's picture ([Rendered views](#rendered-views)) by the
 renderer, over everything (its overlay): the visible ones 0.35 mm wide on paper, nearly black,
-the hidden ones 0.18 mm, grey, dashed as ISO 128's dashed line, a dash of 12 widths and a gap of
+the hidden ones 0.18 mm, grey (linear 0.01 and 0.25: `sheet::StrokeLook`, the one look of each
+stroke for the board, the pictures and the PDF), dashed as ISO 128's dashed line, a dash of 12 widths and a gap of
 3 (`sheet::hidden_dash`: 2.16 / 0.54 mm on paper), at the picture's points per paper millimetre.
 On screen their widths stop at 1.5 and 0.75 points (`LINE_PT`, `HIDDEN_PT`), a pixel at least, by
 steps of a fifth: zoomed in on a sheet, they stay fine for what is aimed at to show; the PDF keeps
@@ -834,8 +835,9 @@ printing ([Printing](../io/printing.md)).
 - **Views**: their picture (*Rendered*, *Hybrid*) drawn now by the 3D renderer at 200 dpi
   (`Viewport::picture_rgba`: a picture of the frame's size at that resolution, read back from
   the GPU), placed on the frame; their lines (*Lines*, *Visible lines*, *Hybrid*) computed now
-  (`sheet::printed`, `LinesJob::run`) and drawn as vectors, each kind one path: the visible ones
-  0.35 mm, nearly black; the hidden ones (*Lines*) 0.18 mm, grey, dashed 12 / 3 widths
+  (`sheet::printed`, `LinesJob::run`) and drawn as vectors, each stroke one path, in the inks
+  of the screen (`StrokeLook`): the visible ones 0.35 mm, nearly black; the softened tangent
+  joins 0.18 mm, grey; the hidden ones (*Lines*) 0.18 mm, grey, dashed 12 / 3 widths
   (`hidden_dash`, the round caps' width taken off each dash and given to each gap, so that they
   show 12 / 3); round caps and joins.
 - **Texts**: real text (selectable, searchable), in the app's font (IBM Plex Sans, embedded,

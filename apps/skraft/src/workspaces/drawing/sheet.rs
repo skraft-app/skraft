@@ -35,6 +35,37 @@ pub fn hidden_dash(width: f64) -> [f64; 2] {
     [12.0 * width, 3.0 * width]
 }
 
+/// How a view's line of stroke `s` looks, on the board, in its picture and in the PDF alike
+/// (docs/ui/drawing.md#lines): its ink (a linear grey), whether it takes the hidden lines' thin
+/// width ([`HIDDEN_MM`]) rather than [`LINE_MM`], whether it is dashed ([`hidden_dash`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StrokeLook {
+    pub ink: f32,
+    pub thin: bool,
+    pub dashed: bool,
+}
+
+impl StrokeLook {
+    pub fn of(s: skraft_tools::hidden_lines::Stroke) -> Self {
+        use skraft_tools::hidden_lines::Stroke;
+        match s {
+            Stroke::Bold => StrokeLook { ink: 0.01, thin: false, dashed: false },
+            Stroke::Thin => StrokeLook { ink: 0.25, thin: true, dashed: false },
+            Stroke::Dashed => StrokeLook { ink: 0.25, thin: true, dashed: true },
+        }
+    }
+
+    /// Its ink as an sRGB byte (egui's, the PDF's).
+    pub fn grey(self) -> u8 {
+        skraft_theme::srgb_byte(self.ink)
+    }
+
+    /// Its width on paper (millimetres).
+    pub fn mm(self) -> f64 {
+        if self.thin { HIDDEN_MM } else { LINE_MM }
+    }
+}
+
 /// A document's sheet shown and how it is seen (the sheet and the camera kept in its file,
 /// [`skraft_model::SeenBoard`]).
 #[derive(Clone, Debug, Default)]

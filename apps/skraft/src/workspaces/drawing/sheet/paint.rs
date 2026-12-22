@@ -512,7 +512,6 @@ fn draw_lines(
     hidden: bool,
     tangent: skraft_model::TangentEdges,
 ) {
-    use skraft_tools::hidden_lines::Stroke;
     let (width, hidden_width) = screen_widths(pv.zoom);
     let [on, off] = hidden_dash(hidden_width as f64).map(|l| l as f32);
     let clip = painter.clip_rect().expand(2.0);
@@ -543,20 +542,16 @@ fn draw_lines(
             out.push(run);
         }
     };
-    let grey = egui::Color32::from_gray(skraft_theme::srgb_byte(0.25));
-    let ink = egui::Color32::from_gray(skraft_theme::srgb_byte(0.01));
     let mut out = Vec::new();
     for (stroke, line) in lines.strokes(tangent, hidden) {
+        let look = crate::workspaces::drawing::sheet::StrokeLook::of(stroke);
+        let pen = egui::Stroke::new(if look.thin { hidden_width } else { width }, egui::Color32::from_gray(look.grey()));
         runs(line, &mut out);
         for run in out.drain(..) {
-            match stroke {
-                Stroke::Dashed => overlay::dashed(painter, &run, egui::Stroke::new(hidden_width, grey), overlay::Dash { on, off }),
-                Stroke::Thin => {
-                    painter.add(egui::Shape::line(run, egui::Stroke::new(hidden_width, grey)));
-                }
-                Stroke::Bold => {
-                    painter.add(egui::Shape::line(run, egui::Stroke::new(width, ink)));
-                }
+            if look.dashed {
+                overlay::dashed(painter, &run, pen, overlay::Dash { on, off });
+            } else {
+                painter.add(egui::Shape::line(run, pen));
             }
         }
     }
