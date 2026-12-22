@@ -145,7 +145,7 @@ pub(crate) fn tree_line<T, L>(
     label: impl FnOnce(&mut egui::Ui) -> L,
 ) -> (egui::Response, (T, L)) {
     let TreeLine { height, selected, lit, band, depth, fold, icon } = line;
-    tree_row(ui, height, selected, lit, band, |ui| {
+    let out = tree_row(ui, height, selected, lit, band, |ui| {
         let spacing = ui.spacing().item_spacing.x;
         ui.spacing_mut().item_spacing.x = 0.0;
         ui.add_space(ui.spacing().indent * depth as f32);
@@ -162,7 +162,53 @@ pub(crate) fn tree_line<T, L>(
             (trailing, label)
         })
         .inner
-    })
+    });
+    if let Some(fold) = fold
+        && !fold.open
+    {
+        drag_unfold(ui, &out.0, fold.key, folds);
+    }
+    out
+}
+
+/// A folded row (`response`, its fold `key` in `folds`) unfolds once something carried has stayed
+/// [`DRAG_UNFOLD_DELAY`] over it (docs/ui/interface.md#navigator): what it holds is reached
+/// without letting go. Not the row being dragged itself.
+fn drag_unfold(ui: &egui::Ui, response: &egui::Response, key: egui::Id, folds: &mut FastSet<egui::Id>) {
+    let ctx = ui.ctx();
+    if !egui::DragAndDrop::has_any_payload(ctx) || !response.contains_pointer() || ctx.is_being_dragged(response.id) {
+        return;
+    }
+    // The row hovered and since when, kept while it is hovered frame after frame.
+    let memory = egui::Id::unique(DRAG_UNFOLD);
+    let (now, pass) = (ctx.input(|i| i.time), ctx.cumulative_pass_nr());
+    let since = match ctx.data(|d| d.get_temp::<Hovered>(memory)) {
+        Some(Hovered { row, since, pass: last }) if row == response.id && last + 1 >= pass => since,
+        _ => now,
+    };
+    let left = DRAG_UNFOLD_DELAY - (now - since);
+    if left <= 0.0 {
+        folds.insert(key);
+        ctx.data_mut(|d| d.remove::<Hovered>(memory));
+    } else {
+        ctx.data_mut(|d| d.insert_temp(memory, Hovered { row: response.id, since, pass }));
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+    }
+}
+
+/// How long (s) something carried stays over a folded row before it unfolds ([`drag_unfold`]).
+const DRAG_UNFOLD_DELAY: f64 = 0.7;
+
+/// The key of the row a carried thing hovers and since when ([`drag_unfold`]).
+const DRAG_UNFOLD: &str = "tree_drag_unfold";
+
+/// The folded row something carried hovers ([`drag_unfold`]): since when (s), and the last pass it
+/// was hovered in.
+#[derive(Clone, Copy)]
+struct Hovered {
+    row: egui::Id,
+    since: f64,
+    pass: u64,
 }
 
 /// A check box's state.
@@ -223,6 +269,43 @@ pub(crate) fn paint_drag_ghost(ctx: &egui::Context) {
         });
     });
 }
+
+/// The list scrolled while something is carried near its top or bottom (docs/ui/interface.md#navigator):
+/// called in the list's scroll area, `height` its rows' height. From a row's height inside its
+/// edge, and beyond it over the card's width, it scrolls the faster the deeper the pointer, up to
+/// [`DRAG_SCROLL_ROWS`] rows a second, until the list's end.
+pub(crate) fn drag_scroll(ui: &egui::Ui, height: f32) {
+    let ctx = ui.ctx();
+    if !egui::DragAndDrop::has_any_payload(ctx) {
+        return;
+    }
+    let Some(at) = ctx.input(|i| i.pointer.latest_pos()) else { return };
+    let view = ui.clip_rect();
+    if !view.x_range().expand(CARD_MARGIN).contains(at.x) {
+        return;
+    }
+    // The content's height hidden above and below the view.
+    let content = ui.max_rect();
+    let (above, below) = (view.top() - content.top(), content.bottom() - view.bottom());
+    // How deep into the band: 0 on its inner line, 1 a row past the edge.
+    let depth = |d: f32| (d / (2.0 * height)).clamp(0.0, 1.0);
+    let up = depth(view.top() + height - at.y);
+    let down = depth(at.y - (view.bottom() - height));
+    let way = if up > 0.0 && above > 0.5 {
+        up
+    } else if down > 0.0 && below > 0.5 {
+        -down
+    } else {
+        return;
+    };
+    let dt = ctx.input(|i| i.stable_dt).min(0.1);
+    ui.scroll_with_delta_animation(egui::vec2(0.0, way * DRAG_SCROLL_ROWS * height * dt), egui::style::ScrollAnimation::none());
+    ctx.request_repaint();
+}
+
+/// The fastest a list scrolls under something carried to its edge ([`drag_scroll`]), in rows a
+/// second.
+const DRAG_SCROLL_ROWS: f32 = 20.0;
 
 /// The temporary key of the body row whose name is edited in place, if any.
 pub(crate) const RENAMING: &str = "navigator_renaming";

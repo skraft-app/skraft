@@ -51,7 +51,7 @@ pub(crate) use sort::{SortEvent, SortRow, SortTexts, sort_list};
 pub(crate) use tabs::{Corners, TAB_ROW_HEIGHT, TabStrip, TabsAlign, TabsGround, open_tab};
 pub(crate) use tile::{count_badge, icon_pill, pill, pill_at, tile_outline};
 pub(crate) use tree::{
-    Fold, RENAMING, Tick, TreeLine, band_color, drop_mark, fold_chevron, fold_room, hidden_color, paint_drag_ghost, path_rail,
+    Fold, RENAMING, Tick, TreeLine, band_color, drag_scroll, drop_mark, fold_chevron, fold_room, hidden_color, paint_drag_ghost, path_rail,
     set_drag_ghost, start_rename, tick, tree_line, tree_row,
 };
 

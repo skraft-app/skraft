@@ -379,6 +379,7 @@ pub fn show(ui: &mut egui::Ui, editor: &Editor, st: &mut SheetState, title: &str
     let asleep: FastSet<Id> = d.presentations.iter().filter(|p| active != Some(p.id)).flat_map(|p| p.sheets.iter().map(|s| s.id)).collect();
     area.show_rows(ui, height, n, |ui, range| {
         ui.set_min_width(ui.available_width());
+        widgets::drag_scroll(ui, height);
         if let Some(k) = reveal {
             list_select::reveal(ui, range.start, k, height);
         }

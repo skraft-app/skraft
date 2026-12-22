@@ -41,6 +41,8 @@ l'on est entré. Un double clic, ou F2, renomme une présentation, une feuille o
 - Une feuille se déplace en tirant sa ligne, vers une autre place ou une autre présentation ;
   avec la touche de copie (Option sur Mac, Ctrl ailleurs), c'est une copie qui y va.
 - Un élément tiré sur la ligne d'une autre feuille y passe, à la même place du papier.
+- Pendant qu'on tire une ligne, approcher le haut ou le bas de la liste la fait défiler, et
+  s'arrêter un instant sur une ligne repliée la déplie.
 - Au bout de la ligne d'un élément : l'œil le masque, le cadenas le verrouille (« Verrouiller »,
   il ne se sélectionne plus), et les flèches le passent au-dessus ou en dessous du suivant.
 - Le menu d'une présentation (clic droit) : « Enregistrer comme modèle » et « Supprimer la

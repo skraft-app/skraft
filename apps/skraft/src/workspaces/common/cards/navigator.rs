@@ -361,6 +361,7 @@ fn rows(
     // Row 0 the model's, the tree's after it.
     area.show_rows(ui, height, rows.len() + 1, |ui, range| {
         ui.set_min_width(ui.available_width());
+        drag_scroll(ui, height);
         if let Some(k) = reveal {
             list_select::reveal(ui, range.start, k, height);
         }
