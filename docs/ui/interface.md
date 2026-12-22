@@ -299,7 +299,7 @@ In `apps/skraft/src/kit/widgets.rs`:
   in its row of fields). **`.small()`**, the mini button beside a title or under a list
   (« Purger », « Préréglages », « Aide », « + Ajouter une chute »): a smaller text (11 pt) and icon, its
   height and side margins its own, the same in a card and in a modal box. Its label painted by
-  the kit, 1 pt above egui's place (`TEXT_RISE`: egui's sets the letters low, under the
+  the kit, 0.5 pt above egui's place (`TEXT_RISE`, a field's text's too: egui's sets the letters low, under the
   button's middle and its icon's), in its state's ink (on a band, the band's buttons').
   **`TintedButton`**, the same in colours of its own, of a stable size, laid out by hand (a
   toast's actions): the window's plain fill framed by a border, its label in an ink, the fill

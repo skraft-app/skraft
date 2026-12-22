@@ -73,15 +73,14 @@ pub(crate) enum Confirm {
 /// and Esc stay the box's to answer.
 pub(crate) fn confirm_buttons(ui: &mut egui::Ui, handle: &str, ok: String, enabled: bool, cancel: String) -> Option<Confirm> {
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-        let fill = ui.visuals().selection.bg_fill;
-        let ok_button = || egui::Button::new(ok.as_str()).fill(fill);
+        let ok_button = || TextButton::new(ok.as_str()).lit(true);
         // Tab follows the order widgets are added in: `ok`'s place is kept, measured in an
         // invisible (so unfocusable) child, and `ok` put there after `cancel`.
-        let size = ui.new_child(egui::UiBuilder::new().invisible()).add(ok_button()).rect.size();
+        let size = ok_button().show(&mut ui.new_child(egui::UiBuilder::new().invisible())).rect.size();
         let (place, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-        let cancel = ui.button(cancel);
+        let cancel = TextButton::new(cancel).show(ui);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(place));
-        let ok = child.add_enabled_ui(enabled, |ui| ui.put(place, ok_button())).inner;
+        let ok = ok_button().enabled(enabled).show(&mut child);
         crate::kit::handles::publish_enabled(|| format!("{handle}.ok"), ok.rect, enabled);
         crate::kit::handles::publish(|| format!("{handle}.cancel"), cancel.rect);
         if ok.clicked() {
@@ -184,10 +183,11 @@ const SMALL_ICON: f32 = 12.0;
 const SMALL_TEXT: f32 = 11.0;
 const SMALL_HEIGHT: f32 = 20.0;
 const SMALL_PAD: f32 = 6.0;
-/// How far above its box's middle a button's label is painted (points), a text button's or a
-/// `choice_bar`'s segment's: its letters sit low in that box (room for the descenders), egui's
-/// centring then sets them under the button's middle and its icon's.
-pub(crate) const TEXT_RISE: f32 = 1.0;
+/// How far above its box's middle a line of text is painted (points), a button's label, a
+/// `choice_bar`'s segment's or what a field holds: its capitals and digits sit low in that box
+/// (0.34 pt at the body's size, Plex Sans' metrics), egui's centring then sets them under the
+/// frame's middle and its icon's. Half a point, a pixel at 2x: a whole one sets them too high.
+pub(crate) const TEXT_RISE: f32 = 0.5;
 
 /// The one text button: egui's framed button, its label, an icon before it when it has one
 /// (the « + » of a list's « add »). Enabled or not, lit (a toggle on), small, at least or
@@ -355,7 +355,7 @@ impl TintedButton {
         let fill = if r.hovered() { plain.lerp_to_gamma(self.border, 0.15) } else { plain };
         let p = ui.painter();
         p.rect(rect, self.radius, fill, egui::Stroke::new(1.0, self.border), egui::StrokeKind::Inside);
-        p.galley(rect.center() - self.label.size() / 2.0, self.label, self.ink);
+        p.galley(rect.center() - self.label.size() / 2.0 - egui::vec2(0.0, TEXT_RISE), self.label, self.ink);
         if r.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
@@ -684,7 +684,7 @@ impl Face {
             Face::Icon(image) => {
                 egui::Image::new(image.clone()).tint(ink).paint_at(ui, egui::Rect::from_center_size(rect.center(), egui::Vec2::splat(icon)))
             }
-            Face::Text(g) => ui.painter().galley(rect.center() - g.size() / 2.0, g.clone(), ink),
+            Face::Text(g) => ui.painter().galley(rect.center() - g.size() / 2.0 - egui::vec2(0.0, TEXT_RISE), g.clone(), ink),
         }
     }
 }

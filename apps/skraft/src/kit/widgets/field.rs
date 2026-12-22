@@ -167,7 +167,12 @@ fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Fi
                 egui::Layout::top_down(egui::Align::Min),
                 at.shrink2(egui::vec2(0.0, LINES_PAD)),
             ),
-            _ => (egui::TextEdit::singleline(text), egui::Layout::left_to_right(egui::Align::Center), at),
+            // Raised to the frame's middle, as a button's label.
+            _ => (
+                egui::TextEdit::singleline(text),
+                egui::Layout::left_to_right(egui::Align::Center),
+                at.translate(egui::vec2(0.0, -super::button::TEXT_RISE)),
+            ),
         };
         let mut field = field.id(field_id).frame(egui::Frame::NONE).desired_width(at.width()).min_size(at.size()).align(f.align);
         if let Some(hint) = f.hint {

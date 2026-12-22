@@ -116,7 +116,7 @@ impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
             left += side + ui.spacing().icon_spacing;
         }
         let clip = inner.with_max_x(chevron.x - CHEVRON / 2.0 - 4.0);
-        ui.painter_at(clip).galley(egui::pos2(left, inner.center().y - text.size().y / 2.0), text, ink);
+        ui.painter_at(clip).galley(egui::pos2(left, inner.center().y - text.size().y / 2.0 - super::button::TEXT_RISE), text, ink);
         let close = if self.keep_open { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
         egui::Popup::menu(&response).id(id).close_behavior(close).style(crate::kit::style::menu).show(|ui| {
             crate::kit::style::menu_under(ui, width);
