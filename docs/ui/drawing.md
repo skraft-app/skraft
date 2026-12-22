@@ -247,9 +247,14 @@ a tangent join left out included, as they take the hidden ones.
 
 Every view is drawn by the 3D view's renderer, its meshes and
 palette (materials, textures) shared, into a picture of its own: its subject's parts at their
-places in its axes, seen parallel along its frame, framed exactly on its subject's box — the
+places in its axes, seen parallel along its frame, framed on its subject's box — the
 box its frame shows on the sheet —, on the paper's white, with the view's edges and
-silhouettes (`Viewport::sheet_pictures`, the « Composants » thumbnails' way). A transparent
+silhouettes (`Viewport::sheet_pictures`, the « Composants » thumbnails' way). A frame on the
+subject's box (not cropped) has its picture run a **margin** past it on each side, laid as far
+past the frame on the board and in the PDF (`picture_margin`: half the widest stroke, 1.5
+points, and a pixel; the camera's window grown by as much, `grown`): the subject's outline
+lies on the frame, and its lines, centred on it, would lose half their width cut there. A
+cropped frame has none: it cuts the subject on purpose. A transparent
 view's picture is drawn on a clear ground instead, in the same single pass
 (`Renderer::render_picture_clear`: faces and edges are opaque, its lines blended by their
 alpha, so the target keeps each pixel's coverage, its colour premultiplied); the PDF takes it

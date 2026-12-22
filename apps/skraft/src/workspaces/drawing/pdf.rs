@@ -19,6 +19,13 @@ use crate::workspaces::drawing::sheet::{DIM_MM, Fields, THIN_MM, Wanted, hidden_
 
 /// The pictures' resolution, dots per inch.
 pub const DPI: f64 = 200.0;
+
+/// The pixels per point of a view's picture printed at `dpi`: its lines and edges about as wide
+/// as on screen at its resolution.
+pub fn picture_ppp(dpi: f64) -> f32 {
+    (dpi / 150.0) as f32
+}
+
 /// Points (PDF units) per millimetre.
 const PT: f64 = 72.0 / 25.4;
 
@@ -42,16 +49,7 @@ pub fn drawing_pdf(
         let settings = PageSettings::from_wh((w * PT) as f32, (h * PT) as f32).ok_or("paper")?;
         let mut page = document.start_page_with(settings);
         let mut surface = page.surface();
-        // Sheet millimetres (y up) to page points (y down).
-        let at = |p: DVec2| Point::from_xy((p.x * PT) as f32, ((h - p.y) * PT) as f32);
-        let stroke = |mm: f64, grey: u8, dash: Option<[f64; 2]>| Stroke {
-            paint: rgb::Color::new(grey, grey, grey).into(),
-            width: (mm * PT) as f32,
-            line_cap: LineCap::Round,
-            line_join: LineJoin::Round,
-            dash: dash.map(|[a, b]| StrokeDash { array: vec![(a * PT) as f32, (b * PT) as f32], offset: 0.0 }),
-            ..Stroke::default()
-        };
+        let at = |p: DVec2| page_point(p, h);
         // What it shows through its occurrences (docs/ui/drawing.md#compositions).
         let placed = d.placed(sheet.id);
         let fields = Fields {
@@ -80,43 +78,7 @@ pub fn drawing_pdf(
             surface.push_transform(&page_transform(shown.transform, h));
             'element: {
                 match &el.kind {
-                    ElementKind::View(v) => {
-                        let Some(r) = d.resolve_as(el.id, shown.projection) else { break 'element };
-                        let Some(p) =
-                            crate::workspaces::drawing::sheet::printed(e, el.id, v.style, v.transparent, v.tangent_edges, &r, DPI)
-                        else {
-                            break 'element;
-                        };
-                        let (lo, hi) = p.frame;
-                        // Its picture under its lines.
-                        if let Some(w) = &p.picture
-                            && let Some((pw, ph, rgba)) = picture(w)
-                        {
-                            let top_left = at(DVec2::new(lo.x, hi.y));
-                            surface.push_transform(&Transform::from_translate(top_left.x, top_left.y));
-                            if let Some(size) = Size::from_wh(((hi.x - lo.x) * PT) as f32, ((hi.y - lo.y) * PT) as f32) {
-                                surface.draw_image(Image::from_rgba8(rgba, pw, ph), size);
-                            }
-                            surface.pop();
-                        }
-                        if let Some(lines) = &p.lines {
-                            use skraft_tools::hidden_lines::Stroke as Kind;
-                            let on_sheet = |q: &DVec2| at(r.at + (*q - p.centre) * p.to_paper);
-                            // Each stroke's lines in one path, the hidden ones under the others.
-                            for kind in [Kind::Dashed, Kind::Thin, Kind::Bold] {
-                                let look = crate::workspaces::drawing::sheet::StrokeLook::of(kind);
-                                let mm = look.mm();
-                                // Its round caps lengthen each dash by its width, as much off the gap.
-                                let dash = look.dashed.then(|| {
-                                    let [on, off] = hidden_dash(mm);
-                                    [on - mm, off + mm]
-                                });
-                                let lines =
-                                    lines.strokes(v.tangent_edges, v.style.hidden_lines()).filter(|(k, _)| *k == kind).map(|(_, l)| l);
-                                polylines(&mut surface, lines, on_sheet, stroke(mm, look.grey(), dash));
-                            }
-                        }
-                    }
+                    ElementKind::View(v) => print_view(&mut surface, e, shown, v, h, &mut picture),
                     ElementKind::Text { at: base, text, size } => {
                         let words = fields.fill(text, &shown.path);
                         let lines: Vec<&str> = words.lines().collect();
@@ -144,42 +106,7 @@ pub fn drawing_pdf(
                     ElementKind::Circle { center, radius } => {
                         circle(&mut surface, *center, *radius, |q| at(*q), stroke(THIN_MM, 30, None));
                     }
-                    ElementKind::Dimension(dim) => {
-                        let Some(s) = crate::workspaces::drawing::sheet::dim_shape(e, dim, shown.projection) else { break 'element };
-                        let grey = if s.orphan { 0 } else { 25 };
-                        let lines: Vec<Vec<DVec2>> = s.lines.iter().map(|[a, b]| vec![*a, *b]).collect();
-                        polylines(&mut surface, &lines, |q| at(*q), stroke(DIM_MM, grey, None));
-                        // The arrows filled.
-                        let mut pb = PathBuilder::new();
-                        for [t, a, b] in &s.arrows {
-                            let (t, a, b) = (at(*t), at(*a), at(*b));
-                            pb.move_to(t.x, t.y);
-                            pb.line_to(a.x, a.y);
-                            pb.line_to(b.x, b.y);
-                            pb.close();
-                        }
-                        if let Some(path) = pb.finish() {
-                            surface.set_stroke(None);
-                            surface.set_fill(Some(krilla::paint::Fill::default()));
-                            surface.draw_path(&path);
-                        }
-                        // The text about its middle, turned (the page's y down).
-                        let size = (s.text_mm * PT) as f32;
-                        let width = (text_width(&s.text, s.text_mm) * PT) as f32;
-                        let c = at(s.text_at);
-                        surface.push_transform(&Transform::from_row(1.0, 0.0, 0.0, 1.0, c.x, c.y));
-                        surface.push_transform(&Transform::from_rotate(-(s.text_angle.to_degrees() as f32)));
-                        surface.draw_text(
-                            Point::from_xy(-width / 2.0, size * 0.35),
-                            font.clone(),
-                            size,
-                            &s.text,
-                            false,
-                            TextDirection::Auto,
-                        );
-                        surface.pop();
-                        surface.pop();
-                    }
+                    ElementKind::Dimension(dim) => print_dimension(&mut surface, e, shown, dim, h, &font),
                     ElementKind::Image { asset, min, max } => {
                         let Some(a) = e.document().asset(asset) else { break 'element };
                         let data = Data::from(a.bytes.to_vec());
@@ -203,6 +130,109 @@ pub fn drawing_pdf(
         page.finish();
     }
     document.finish().map_err(|e| format!("{e:?}"))
+}
+
+/// Sheet millimetres (y up) to page points (y down), on a page `h` millimetres high.
+fn page_point(p: DVec2, h: f64) -> Point {
+    Point::from_xy((p.x * PT) as f32, ((h - p.y) * PT) as f32)
+}
+
+/// A line `mm` millimetres wide in the grey `grey` (an sRGB byte), dashed as `dash` (millimetres).
+fn stroke(mm: f64, grey: u8, dash: Option<[f64; 2]>) -> Stroke {
+    Stroke {
+        paint: rgb::Color::new(grey, grey, grey).into(),
+        width: (mm * PT) as f32,
+        line_cap: LineCap::Round,
+        line_join: LineJoin::Round,
+        dash: dash.map(|[a, b]| StrokeDash { array: vec![(a * PT) as f32, (b * PT) as f32], offset: 0.0 }),
+        ..Stroke::default()
+    }
+}
+
+/// View `v`, placed as `shown`, on a page `h` millimetres high: its picture (`picture` draws it)
+/// under its lines.
+fn print_view(
+    surface: &mut krilla::surface::Surface<'_>,
+    e: &Editor,
+    shown: &skraft_model::Placed<'_>,
+    v: &View,
+    h: f64,
+    picture: &mut impl FnMut(&Wanted) -> Option<(u32, u32, Vec<u8>)>,
+) {
+    let d = e.document().drawing();
+    let at = |p: DVec2| page_point(p, h);
+    let Some(r) = d.resolve_as(shown.element.id, shown.projection) else { return };
+    let Some(p) = crate::workspaces::drawing::sheet::printed(e, shown.element.id, v.style, v.transparent, v.tangent_edges, &r, DPI) else {
+        return;
+    };
+    // Its picture under its lines, past its frame by its margin.
+    if let Some(w) = &p.picture
+        && let Some((pw, ph, rgba)) = picture(w)
+    {
+        let (lo, hi) = (p.frame.0 - DVec2::splat(w.margin), p.frame.1 + DVec2::splat(w.margin));
+        let top_left = at(DVec2::new(lo.x, hi.y));
+        surface.push_transform(&Transform::from_translate(top_left.x, top_left.y));
+        if let Some(size) = Size::from_wh(((hi.x - lo.x) * PT) as f32, ((hi.y - lo.y) * PT) as f32) {
+            surface.draw_image(Image::from_rgba8(rgba, pw, ph), size);
+        }
+        surface.pop();
+    }
+    if let Some(lines) = &p.lines {
+        use skraft_tools::hidden_lines::Stroke as Kind;
+        let on_sheet = |q: &DVec2| at(r.at + (*q - p.centre) * p.to_paper);
+        // Each stroke's lines in one path, the hidden ones under the others.
+        for kind in [Kind::Dashed, Kind::Thin, Kind::Bold] {
+            let look = crate::workspaces::drawing::sheet::StrokeLook::of(kind);
+            let mm = look.mm();
+            // Its round caps lengthen each dash by its width, as much off the gap.
+            let dash = look.dashed.then(|| {
+                let [on, off] = hidden_dash(mm);
+                [on - mm, off + mm]
+            });
+            let lines = lines.strokes(v.tangent_edges, v.style.hidden_lines()).filter(|(k, _)| *k == kind).map(|(_, l)| l);
+            polylines(surface, lines, on_sheet, stroke(mm, look.grey(), dash));
+        }
+    }
+}
+
+/// Dimension `dim`, placed as `shown`, on a page `h` millimetres high: its lines, its arrows
+/// filled, its text in `font`.
+fn print_dimension(
+    surface: &mut krilla::surface::Surface<'_>,
+    e: &Editor,
+    shown: &skraft_model::Placed<'_>,
+    dim: &skraft_model::Dimension,
+    h: f64,
+    font: &Font,
+) {
+    let at = |p: DVec2| page_point(p, h);
+    let Some(s) = crate::workspaces::drawing::sheet::dim_shape(e, dim, shown.projection) else { return };
+    let grey = if s.orphan { 0 } else { 25 };
+    let lines: Vec<Vec<DVec2>> = s.lines.iter().map(|[a, b]| vec![*a, *b]).collect();
+    polylines(surface, &lines, |q| at(*q), stroke(DIM_MM, grey, None));
+    // The arrows filled.
+    let mut pb = PathBuilder::new();
+    for [t, a, b] in &s.arrows {
+        let (t, a, b) = (at(*t), at(*a), at(*b));
+        pb.move_to(t.x, t.y);
+        pb.line_to(a.x, a.y);
+        pb.line_to(b.x, b.y);
+        pb.close();
+    }
+    if let Some(path) = pb.finish() {
+        surface.set_stroke(None);
+        surface.set_fill(Some(krilla::paint::Fill::default()));
+        surface.draw_path(&path);
+    }
+    // The text about its middle, turned (the page's y down).
+    let size = (s.text_mm * PT) as f32;
+    let width = (text_width(&s.text, s.text_mm) * PT) as f32;
+    let c = at(s.text_at);
+    surface.push_transform(&Transform::from_row(1.0, 0.0, 0.0, 1.0, c.x, c.y));
+    surface.push_transform(&Transform::from_rotate(-(s.text_angle.to_degrees() as f32)));
+    surface.draw_text(Point::from_xy(-width / 2.0, size * 0.35), font.clone(), size, &s.text, false, TextDirection::Auto);
+    surface.pop();
+    surface.pop();
 }
 
 /// The fields presentation `presentation` would print as they are written: shown, not filled by

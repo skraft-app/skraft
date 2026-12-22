@@ -161,7 +161,7 @@ pub fn ui(
     st: &mut SheetState,
     lines: &mut crate::workspaces::drawing::sheet::lines::LinesCache,
     theme: &Theme,
-    ready: &HashMap<ViewSlot, egui::TextureId>,
+    ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
     title: &str,
 ) -> Vec<Wanted> {
     let mut wanted = Vec::new();
@@ -244,7 +244,7 @@ struct Stage<'a> {
     board: &'a Board,
     theme: &'a Theme,
     aids: Aids,
-    ready: &'a HashMap<ViewSlot, egui::TextureId>,
+    ready: &'a HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
     title: &'a str,
     paper_room: egui::Rect,
     centre: egui::Pos2,
