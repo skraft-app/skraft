@@ -322,6 +322,10 @@ front of the eye. Widths are in points (`EDGE_WIDTH` 1.5; `LINE_WIDTH` 1.5; `BOL
 multiplied by the screen's pixel density (`Frame::pixels_per_point`): the same apparent
 thickness everywhere.
 
+A quad runs half its width past each end of its segment (`wide`'s `lengthen`), so that joints
+have no notch; not a see-through tangent edge's ([Tangent edges](look.md#tangent-edges)),
+whose joints would be laid twice.
+
 ### Dashes
 
 A `Line` may be **dashed** (`Dash { pattern, lay }`: a pattern in points — dash, gap, dash,

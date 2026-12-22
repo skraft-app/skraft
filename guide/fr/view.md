@@ -146,6 +146,17 @@ Dans le ▾ de la barre de vue ou la [« Palette de commandes »](palette.md) :
 - « Guides » montre ou masque les guides ;
 - « Silhouettes » trace le contour apparent des faces courbes, comme le flanc d'un cylindre.
 
+**Les arêtes tangentes** séparent deux faces qui se prolongent sans angle : un arrondi et les
+faces qu'il raccorde, par exemple. Elles sont dessinées atténuées, dans un ton à peine plus
+sombre que la pièce, pour ne pas faire croire à une arête vive.
+
+![Un plateau aux bords arrondis, les arêtes des arrondis atténuées](../images/fr/view-14-tangent-edges.png)
+
+« Préférences », onglet « Modèle », « Arêtes tangentes » : « Visibles » (comme les autres
+arêtes), « Atténuées » (par défaut) ou « Masquées ». Masquées, elles restent atténuées sur ce
+qu'on voit en transparence — les corps d'une pièce ouverte, « Rayon X » —, sans quoi un arrondi
+perdrait sa forme. Le réglage est enregistré avec le document.
+
 **La grille** est posée sur le sol de ce qu'on modifie, autour de l'endroit regardé, et
 s'efface vers ses bords. Ses divisions suivent les unités du document : de dix en dix en
 métrique (1, 10, 100 mm…) ; en pouces et en pieds, par quarts de pouce jusqu'au pouce (1/16",
