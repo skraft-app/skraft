@@ -145,7 +145,7 @@ pub(crate) fn tree_line<T, L>(
     label: impl FnOnce(&mut egui::Ui) -> L,
 ) -> (egui::Response, (T, L)) {
     let TreeLine { height, selected, lit, band, depth, fold, icon } = line;
-    tree_row(ui, height, selected, lit, band, |ui| {
+    let out = tree_row(ui, height, selected, lit, band, |ui| {
         let spacing = ui.spacing().item_spacing.x;
         ui.spacing_mut().item_spacing.x = 0.0;
         ui.add_space(ui.spacing().indent * depth as f32);
@@ -162,8 +162,45 @@ pub(crate) fn tree_line<T, L>(
             (trailing, label)
         })
         .inner
-    })
+    });
+    if let Some(fold) = fold
+        && !fold.open
+    {
+        drag_unfold(ui, &out.0, fold.key, folds);
+    }
+    out
 }
+
+/// A folded row (`response`, its fold `key` in `folds`) unfolds once something carried has stayed
+/// [`DRAG_UNFOLD_DELAY`] over it (docs/ui/interface.md#navigator): what it holds is reached
+/// without letting go. Not the row being dragged itself.
+fn drag_unfold(ui: &egui::Ui, response: &egui::Response, key: egui::Id, folds: &mut FastSet<egui::Id>) {
+    let ctx = ui.ctx();
+    if !egui::DragAndDrop::has_any_payload(ctx) || !response.contains_pointer() || ctx.is_being_dragged(response.id) {
+        return;
+    }
+    // The row hovered and since when, kept while it is hovered frame after frame.
+    let memory = egui::Id::unique(DRAG_UNFOLD);
+    let (now, pass) = (ctx.input(|i| i.time), ctx.cumulative_pass_nr());
+    let since = match ctx.data(|d| d.get_temp::<(egui::Id, f64, u64)>(memory)) {
+        Some((row, since, last)) if row == response.id && last + 1 >= pass => since,
+        _ => now,
+    };
+    let left = DRAG_UNFOLD_DELAY - (now - since);
+    if left <= 0.0 {
+        folds.insert(key);
+        ctx.data_mut(|d| d.remove::<(egui::Id, f64, u64)>(memory));
+    } else {
+        ctx.data_mut(|d| d.insert_temp(memory, (response.id, since, pass)));
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(left));
+    }
+}
+
+/// How long (s) something carried stays over a folded row before it unfolds ([`drag_unfold`]).
+const DRAG_UNFOLD_DELAY: f64 = 0.7;
+
+/// The key of the row a carried thing hovers and since when ([`drag_unfold`]).
+const DRAG_UNFOLD: &str = "tree_drag_unfold";
 
 /// A check box's state.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
