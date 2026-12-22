@@ -113,6 +113,11 @@ const LOUPE_GAP: f32 = 40.0;
 #[derive(Default)]
 pub struct Viewport {
     renderer: Option<render::Renderer>,
+    /// The one being made, while there is none ([`Viewport::prepare`]).
+    #[cfg(not(target_arch = "wasm32"))]
+    making: Option<making::Making>,
+    /// Since when the view shows without its first picture (egui's clock).
+    unready_since: Option<f64>,
     /// How finely its renderer draws: the preference's ([`Viewport::set_quality`]).
     quality: render::Quality,
     /// The device cannot draw with the renderer ([`render::missing`]): the view says so in
@@ -215,6 +220,10 @@ impl Viewport {
         if quality != self.quality {
             self.quality = quality;
             self.renderer = None;
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                self.making = None;
+            }
             self.texture = self.texture.map(|(id, _)| (id, u64::MAX));
         }
     }
@@ -335,15 +344,12 @@ impl Viewport {
         if let Some(wait) = editor.display_wake() {
             ui.ctx().request_repaint_after(wait);
         }
-        if self.unsupported {
-            let width = (rect.width() - 64.0).clamp(1.0, 480.0);
-            // No picture paints the view's ground: the theme's, and its text's colour on it.
-            let ink = color(theme.ui.view_text);
-            ui.painter().rect_filled(rect, 0.0, color(theme.ui.view));
-            let text = ui.painter().layout(t!("error.gpu.unsupported").to_string(), egui::FontId::proportional(15.0), ink, width);
-            ui.painter().galley(rect.center() - text.size() / 2.0, text, ink);
+        // Nothing to show yet; a renderer made again (its quality changed) keeps the last picture.
+        if self.unsupported || self.texture.is_none() {
+            self.paint_no_picture(ui, rect, theme);
             return;
         }
+        self.unready_since = None;
         self.render_thumbnails(ui.ctx(), state, ppp, editor, theme);
         self.timing.render_ms = start.elapsed().as_secs_f64() * 1e3 - self.timing.view_ms;
         let now = ui.input(|i| i.time);
@@ -938,8 +944,11 @@ impl Viewport {
 
     /// What every picture of the shown document needs, kept up to date: each part's and face's
     /// palette entry, the meshes uploaded, the textures' layers; then its colours
-    /// ([`Viewport::colours`]).
+    /// ([`Viewport::colours`]). Without a renderer, the colours alone.
     fn sync(&mut self, state: &egui_wgpu::RenderState, editor: &Editor, theme: &Theme) -> Colours {
+        // On the desktop, made in the background ([`Viewport::prepare`]).
+        #[cfg(target_arch = "wasm32")]
+        self.need_renderer(state);
         let device = &state.device;
         let doc = editor.document();
         // Every part's entry, placed or not (a thumbnail draws those not placed).
@@ -964,24 +973,7 @@ impl Viewport {
             uploads.push((dm, paint));
         }
         let document = self.document;
-        if self.renderer.is_none() && !self.unsupported {
-            let downlevel = state.adapter.get_downlevel_capabilities().flags;
-            if let Some(lacks) = render::missing(&device.limits(), downlevel) {
-                let info = state.adapter.get_info();
-                log::error!(
-                    "the GPU cannot draw the 3D view ({} on {:?}, driver {}): it lacks {lacks}",
-                    info.name,
-                    info.backend,
-                    info.driver_info
-                );
-                self.unsupported = true;
-            }
-        }
-        if self.unsupported {
-            return self.colours(doc, theme);
-        }
-        let quality = self.quality;
-        let renderer = self.renderer.get_or_insert_with(|| render::Renderer::with_quality(device, quality));
+        let Some(renderer) = self.renderer.as_mut() else { return self.colours(doc, theme) };
         renderer.set_document(document);
         for (dm, paint) in &uploads {
             let parts: Vec<render::Part<'_>> =
@@ -1477,6 +1469,7 @@ impl Viewport {
 
 pub(crate) mod capture;
 pub(crate) mod drop_up;
+mod making;
 mod marks;
 pub(crate) mod node_menu;
 pub(crate) mod options;

@@ -440,6 +440,7 @@ loading:
   import: "Importing “%{name}”"
   pdf: "Exporting the PDF"
   print: "Preparing to print"
+  view: "Preparing the 3D view"
   reading: "Reading the file"
   bodies: "Reading the bodies"
   previews: "Preview"

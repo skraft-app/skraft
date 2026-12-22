@@ -334,12 +334,17 @@ impl SkraftApp {
         }
         // On a sheet, idle waits for its views' lines and pictures too.
         let sheet = self.workspace().stage == crate::workspaces::Stage::Sheet;
+        // For the renderer being made, and the 3D view's first picture, too.
+        let unready = self.viewport.preparing() || (!sheet && self.viewport.awaiting_picture());
         // And for a box just shown to sit where it is drawn: its handles where a click lands.
         let settled = crate::kit::handles::settled();
         let (revision, idle) = match self.docs.active() {
             Some(d) => (
                 d.editor.history().revision(),
-                settled && skraft_control::editor::idle(&d.editor) && !(sheet && (d.lines.busy() || self.viewport.sheet_busy())),
+                settled
+                    && !unready
+                    && skraft_control::editor::idle(&d.editor)
+                    && !(sheet && (d.lines.busy() || self.viewport.sheet_busy())),
             ),
             None => (0, settled),
         };

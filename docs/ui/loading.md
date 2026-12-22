@@ -56,6 +56,9 @@ the document, the textures still coming. A document loading behind another tab s
 brought forward. **Why:** preparing textures on the interface's thread froze it for 1.4 s on a
 0.9 MB file with four textures, before this window could be drawn.
 
+A 3D view whose renderer is still being made says so in its place, after the same 0.3 s
+([The renderer made at launch](../render/display.md#the-renderer-made-at-launch)).
+
 ## Cancelling
 
 Cancel is a real stop (`KernelService::cancel`): a job not started is dropped and answered

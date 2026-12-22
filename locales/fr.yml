@@ -490,6 +490,8 @@ loading:
   import: "Import de « %{name} »"
   pdf: "Export du PDF"
   print: "Préparation de l'impression"
+  # In the 3D view's place, its renderer being made.
+  view: "Préparation de la vue 3D"
   reading: "Lecture du fichier"
   bodies: "Lecture des corps"
   previews: "Aperçu"

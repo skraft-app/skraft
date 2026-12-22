@@ -87,8 +87,8 @@ impl Viewport {
         }
         let colours = self.sync(state, editor, theme);
         let Some(renderer) = self.renderer.as_mut() else {
-            // None will be drawn (`app.wait` `idle` does not wait for them).
-            self.sheet_busy = false;
+            // Drawn once it is made, or never (`app.wait` `idle` does not wait for them then).
+            self.sheet_busy = self.preparing();
             return;
         };
         let scene = editor.scene();
@@ -150,6 +150,7 @@ impl Viewport {
     ) -> Option<(u32, u32, Vec<u8>)> {
         let state = frame.wgpu_render_state()?;
         self.show_document(doc);
+        self.need_renderer(state);
         let colours = self.sync(state, editor, theme);
         let renderer = self.renderer.as_mut()?;
         let look = SheetLook {

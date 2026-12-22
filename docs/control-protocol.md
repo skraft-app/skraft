@@ -33,7 +33,7 @@ Decision record: [One control protocol, several transports](decisions/0020-contr
   headless backend serves all but the window's.
 - **No waiting by guess.** Every reply that may change the model carries the document's
   `revision`; `app.wait` returns when the revision moves past a value, or when the editor is
-  idle (no kernel job, no load) — never a `sleep` in a script.
+  idle (no kernel job, no load, the 3D view's renderer made) — never a `sleep` in a script.
 - **Bounded replies.** Filters (`ids`, `selection`), opt-in heavy parts (`brep`, `mesh`),
   paging (`offset`, `limit`): an agent's context is small.
 - **Everything undoable.** Methods that change the document go through `Editor` and its

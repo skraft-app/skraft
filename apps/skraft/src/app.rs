@@ -183,8 +183,9 @@ struct PdfAsked {
     print: bool,
 }
 
-/// How long a load lasts before its window shows (seconds).
-const LOAD_WINDOW_AFTER: f64 = 0.3;
+/// How long a load lasts before its window shows, and the renderer's making before the view
+/// says it (seconds).
+pub(crate) const LOAD_WINDOW_AFTER: f64 = 0.3;
 
 /// Closing documents one after the other (docs/ui/file-tabs.md): each modified one
 /// is shown and asked about (Save, Don't save, Cancel) before it closes. Quitting asks the same
@@ -284,6 +285,11 @@ fn prune_egui_memory(ctx: &egui::Context) {
     ctx.memory_mut(|m| *m.areas_mut() = Default::default());
 }
 
+/// How finely the 3D view is drawn, as the preferences say (docs/render/display.md#light-mode).
+fn quality_of(prefs: &Preferences) -> skraft_render::Quality {
+    if prefs.light_mode { skraft_render::Quality::Light } else { skraft_render::Quality::Full }
+}
+
 impl SkraftApp {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         egui_extras::install_image_loaders(&cc.egui_ctx);
@@ -310,6 +316,14 @@ impl SkraftApp {
         let (prefs, error) = Preferences::load();
         crate::system::separators::read();
         crate::system::language::apply(prefs.locale.as_deref());
+        // The renderer in the making before anything is shown (docs/render/display.md).
+        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
+        let mut viewport = Viewport::new();
+        viewport.set_quality(quality_of(&prefs));
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(state) = &cc.wgpu_render_state {
+            viewport.prepare(state, &cc.egui_ctx);
+        }
         let docs = Docs::new(SharedKernel::new(kernel_service(&cc.egui_ctx)));
         let mut toasts = Toasts::default();
         if let Some(e) = error {
@@ -367,7 +381,7 @@ impl SkraftApp {
             quit_ok: false,
             #[cfg(target_arch = "wasm32")]
             unsaved: Default::default(),
-            viewport: Viewport::new(),
+            viewport,
             inbox: Inbox::default(),
             toasts,
             zoom_label: Default::default(),
@@ -532,6 +546,10 @@ impl eframe::App for SkraftApp {
     /// calls, so that a pilot is answered whether the window shows or not
     /// (docs/control-protocol.md).
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+        #[cfg(not(target_arch = "wasm32"))]
+        if let Some(state) = frame.wgpu_render_state() {
+            self.viewport.prepare(state, ctx);
+        }
         self.poll_documents();
         self.serve_control(ctx, frame);
     }
@@ -670,7 +688,7 @@ impl eframe::App for SkraftApp {
         self.take_notices(&ctx);
         self.follow_documents();
         // The rendering's quality, the preference's, changed at once (docs/render/display.md#light-mode).
-        self.viewport.set_quality(if self.prefs.light_mode { skraft_render::Quality::Light } else { skraft_render::Quality::Full });
+        self.viewport.set_quality(quality_of(&self.prefs));
         self.autosave_documents(&ctx);
         self.store_preferences(&ctx);
         // Last: every widget has said its cursor (docs/ui/cursors.md).
