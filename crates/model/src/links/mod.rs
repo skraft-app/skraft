@@ -618,6 +618,36 @@ impl Document {
         Ok(Outcome::default())
     }
 
+    /// [`crate::Operation::UnlinkSources`]: the links of `sources` gone; the bodies they held,
+    /// but those another source still holds, plain bodies ([`Document::unlink_bodies`]).
+    pub(crate) fn unlink_sources(&mut self, sources: &[LinkSource]) -> Result<Outcome> {
+        let (mut left, mut held) = (BTreeSet::new(), BTreeSet::new());
+        for holder in self.link_holders() {
+            let mut kept = Vec::new();
+            let links = self.module(holder)?.links();
+            for l in links {
+                let goes = self.link_source(holder, l).is_some_and(|s| sources.contains(&s));
+                let alive = self.link_state(holder, l) != LinkState::Broken;
+                if let Ok((to, _)) = self.through(holder, &l.receiver) {
+                    match goes {
+                        true => left.insert((to, l.body)),
+                        false => alive && held.insert((to, l.body)),
+                    };
+                }
+                if !goes {
+                    kept.push(l.clone());
+                }
+            }
+            if kept.len() != links.len() {
+                *self.module_mut(holder)?.links_mut() = kept;
+            }
+        }
+        for &(part, body) in left.difference(&held) {
+            self.unlink_bodies(part, &[body])?;
+        }
+        Ok(Outcome::default())
+    }
+
     /// The seats of the links into the part `part` (of its body `body` alone, if given), each
     /// changed by `map`, in that part's axes.
     pub(crate) fn map_seats(&mut self, part: Id, body: Option<Id>, map: &DAffine3) {

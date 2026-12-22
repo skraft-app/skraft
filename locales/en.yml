@@ -2463,6 +2463,7 @@ operation:
   separate_receivers: "Separate"
   bring_linked_body: "Bring the Machining Here"
   unlink: "Break the Link"
+  unlink_sources: "Break the Links"
   remove_linked: "Remove the Machinings"
   set_clearance: "Set the Imprint"
   slice: "Slice"

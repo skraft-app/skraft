@@ -2687,6 +2687,7 @@ operation:
   separate_receivers: "Séparer"
   bring_linked_body: "Amener l'usinage ici"
   unlink: "Rompre le lien"
+  unlink_sources: "Rompre les liens"
   remove_linked: "Retirer les usinages"
   set_clearance: "Régler l'empreinte"
   # Generators (decision 0078).

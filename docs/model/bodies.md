@@ -206,7 +206,9 @@ Link     { id, source: path, receiver: path, body, seat: T }
   under its sources, when they agree.
 - **`Operation::BringLinkedBody`** (« Amener l'usinage ici »): the body comes under this source,
   in every copy; the other sources are then off. **`Operation::Unlink`** (« Rompre le lien »): a
-  plain body, its shape and place kept, its links gone. All from the row's menu.
+  plain body, its shape and place kept, its links gone. **`Operation::UnlinkSources`** (« Rompre
+  les liens », on a source's row): its links alone go; a linked body another source still holds
+  stays linked, the others become plain bodies. All from the row's menu.
 - A link whose receiver or body is gone is dropped after the operation; one whose source is gone
   stays, its body frozen in place and told.
 - **Its shape follows** (`Document::update_imprints`): when the own bodies of a source or a

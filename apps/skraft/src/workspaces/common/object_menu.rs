@@ -192,6 +192,17 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                     actions.push(Action::Apply(Operation::Detach { parts }));
                 }
             }
+            // A part shaping others: its links all broken, with those of the sources selected with it.
+            if facts.shapes.is_some() {
+                separator(ui);
+                if entry(ui, "unlink_sources", t!("operation.unlink_sources")) {
+                    let sources = match in_selection {
+                        true => occurrences.iter().filter_map(|q| shaping(editor, q)).collect(),
+                        false => facts.shapes.into_iter().collect(),
+                    };
+                    actions.push(Action::Apply(Operation::UnlinkSources { sources }));
+                }
+            }
             if let Some(source) = facts.off {
                 separator(ui);
                 let ops = [
@@ -257,6 +268,14 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
     chosen.get()
 }
 
+/// The occurrence `path` as a link's source, when it shapes other parts.
+fn shaping(editor: &Editor, path: &EntityPath) -> Option<skraft_model::LinkSource> {
+    let doc = editor.document();
+    let module = doc.context_of(&path.occurrences).ok()?;
+    let source = skraft_model::LinkSource { module, occurrence: path.entity };
+    editor.link_map().receivers_of(source).map(|_| source)
+}
+
 /// What the menu reads of its object.
 struct Facts {
     /// It has a name of its own (an occurrence's, a body's): two « Renommer ».
@@ -269,6 +288,8 @@ struct Facts {
     bodies: Vec<Id>,
     /// A source off its seat: put back from here.
     off: Option<skraft_model::LinkSource>,
+    /// A source shaping other parts: « Rompre les liens ».
+    shapes: Option<skraft_model::LinkSource>,
     /// « Aplatir »: a part with a tree, a composition.
     flattens: bool,
     /// « Dégrouper »: a module, a composition.
@@ -293,6 +314,7 @@ impl Facts {
                     part: o.component,
                     bodies: Vec::new(),
                     off,
+                    shapes: shaping(editor, path),
                     flattens: doc.part(o.component).is_ok_and(|p| p.has_tree()),
                     ungroups: doc.module(o.component).is_ok(),
                     ungroup_refusal: None,
@@ -315,6 +337,7 @@ impl Facts {
                     part,
                     bodies,
                     off: None,
+                    shapes: None,
                     flattens: def.is_composition(),
                     ungroups: def.is_composition(),
                     ungroup_refusal,
