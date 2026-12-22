@@ -443,21 +443,21 @@ pub fn missing(limits: &wgpu::Limits, downlevel: wgpu::DownlevelFlags) -> Option
 }
 
 /// The grid on the XY plane of the context's frame ([`Frame::axes_frame`]): a disc fading out
-/// to its rim, its levels — each ten times the one before — fading in as their cells grow on
-/// screen (docs/render/look.md#grid). Which levels and where is the caller's (`skraft_tools::grid`).
+/// to its rim, its levels — each a multiple of the one before — fading in as their cells grow
+/// on screen (docs/render/look.md#grid). Which levels and where is the caller's
+/// (`skraft_tools::grid`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Grid {
     /// The disc's centre, in the frame's XY plane.
     pub centre: DVec2,
     pub radius: f64,
-    /// The finest level's spacing; [`GRID_LEVELS`] levels are drawn from it.
-    pub spacing: f64,
+    /// The levels' spacings, finest first, each dividing the next.
+    pub levels: [f64; GRID_LEVELS as usize],
     /// The size of a level's cells on screen (points) where its lines have faded out.
     pub fade: f32,
 }
 
-/// How many levels of the grid are drawn, each ten times the one before (the shader's
-/// `GRID_LEVELS`).
+/// How many levels of the grid are drawn (the shader's `GRID_LEVELS`).
 pub const GRID_LEVELS: i32 = 5;
 
 /// The section plane, in world coordinates: what is on the side `normal` points to is cut
@@ -817,6 +817,8 @@ struct Globals {
     /// The frame's origin from the centre, in the plane; then the grid's colour.
     grid_origin: [f32; 4],
     grid_color: [f32; 4],
+    /// Each level's spacing over the one before, from the finest.
+    grid_ratios: [f32; 4],
 }
 
 /// How many directions the section caps' hatches take (the shader's `hatch_direction`).
@@ -845,16 +847,16 @@ fn hatch_frame(section: &Section, eye: DVec3) -> (DVec3, DVec3, DVec3) {
     (u, v, anchor)
 }
 
-/// The grid's globals (`Globals::grid_centre` to `grid_color`): all 0 without a grid.
-fn grid_globals(frame: &Frame<'_>) -> [[f32; 4]; 6] {
-    let Some(g) = frame.grid.filter(|g| g.radius > 0.0 && g.spacing > 0.0) else { return [[0.0; 4]; 6] };
+/// The grid's globals (`Globals::grid_centre` to `grid_ratios`): all 0 without a grid.
+fn grid_globals(frame: &Frame<'_>) -> [[f32; 4]; 7] {
+    let Some(g) = frame.grid.filter(|g| g.radius > 0.0 && g.levels[0] > 0.0) else { return [[0.0; 4]; 7] };
     let to_camera = frame.view * frame.axes_frame;
     let centre = to_camera.transform_point3(g.centre.extend(0.0));
     let axis = |d: DVec3| to_camera.transform_vector3(d).normalize_or_zero();
     let (u, v) = (axis(DVec3::X), axis(DVec3::Y));
     // The coarsest level's spacing: every level's lines fall on its multiples, so the
     // centre's coordinates taken modulo it place them all (small numbers, exact in f32).
-    let period = g.spacing * 10f64.powi(GRID_LEVELS);
+    let period = g.levels[GRID_LEVELS as usize - 1];
     let phase = g.centre.map(|x| x.rem_euclid(period));
     let ppp = frame.pixels_per_point;
     let [r, gr, b] = frame.style.grid;
@@ -862,9 +864,10 @@ fn grid_globals(frame: &Frame<'_>) -> [[f32; 4]; 6] {
         [centre.x as f32, centre.y as f32, centre.z as f32, g.radius as f32],
         [u.x as f32, u.y as f32, u.z as f32, phase.x as f32],
         [v.x as f32, v.y as f32, v.z as f32, phase.y as f32],
-        [g.spacing as f32, GRID_WIDTH * ppp / 2.0, g.fade * ppp, if frame.axes { 1.0 } else { 0.0 }],
+        [g.levels[0] as f32, GRID_WIDTH * ppp / 2.0, g.fade * ppp, if frame.axes { 1.0 } else { 0.0 }],
         [-g.centre.x as f32, -g.centre.y as f32, 0.0, 0.0],
         [r, gr, b, 1.0],
+        std::array::from_fn(|k| (g.levels[k + 1] / g.levels[k]) as f32),
     ]
 }
 
@@ -1919,7 +1922,7 @@ impl Renderer {
             self.draw_edges(&mut pass, frame, &up);
         }
         // Over the opaque faces and under what is seen through.
-        if frame.grid.is_some_and(|g| g.radius > 0.0 && g.spacing > 0.0) {
+        if frame.grid.is_some_and(|g| g.radius > 0.0 && g.levels[0] > 0.0) {
             pass.set_pipeline(&self.grid);
             pass.draw(0..6, 0..1);
         }
@@ -1992,6 +1995,7 @@ impl Renderer {
                 grid: grid[3],
                 grid_origin: grid[4],
                 grid_color: grid[5],
+                grid_ratios: grid[6],
             }),
         );
         section_on > 0.0
@@ -2880,12 +2884,12 @@ fn fingerprint(frame: &Frame<'_>, size: [u32; 2], generation: u64) -> u64 {
         (triangles, over, cull_back).hash(&mut h.0);
     }
     match grid {
-        Some(Grid { centre, radius, spacing, fade }) => {
+        Some(Grid { centre, radius, levels, fade }) => {
             1u8.hash(&mut h.0);
             h.f(centre.x);
             h.f(centre.y);
             h.f(*radius);
-            h.f(*spacing);
+            levels.iter().for_each(|l| h.f(*l));
             h.fs(&[*fade]);
         }
         None => 0u8.hash(&mut h.0),

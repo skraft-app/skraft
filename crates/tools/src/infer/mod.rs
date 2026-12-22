@@ -483,9 +483,8 @@ pub struct Query<'a> {
     /// The geometry the tool draws itself (world): inferred on as a solid's features (its
     /// points tracked only when hovered a while), on no solid.
     pub tool_snaps: Option<&'a Snaps>,
-    /// The grid's frame (its plane the XY), when shown: a point falling on that plane snaps
-    /// to its nodes.
-    pub grid: Option<DAffine3>,
+    /// The grid, when shown: a point falling on its plane snaps to its nodes.
+    pub grid: Option<crate::grid::Grid>,
 }
 
 /// Where an axis of a tracked point (or of a point the tool placed) crosses the locked line

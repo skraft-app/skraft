@@ -323,3 +323,19 @@ pub fn turned_text(
     painter.add(egui::epaint::TextShape::new(top_left, galley, color).with_angle(angle));
     (egui::Rect::from_points(&corners), size)
 }
+
+/// A note over the 3D view, its text alone (the grid's step), from its bottom right corner
+/// `at`, in the view's ink a little dimmed, ringed by a halo of the view's ground so that the
+/// lines under it leave it legible; what it covers.
+pub fn view_note(painter: &egui::Painter, at: egui::Pos2, text: String, theme: &Theme) -> egui::Rect {
+    let ink = color(theme.ui.view_text).gamma_multiply(0.75);
+    let galley = painter.layout_no_wrap(text, egui::FontId::proportional(12.0), ink);
+    let r = egui::Align2::RIGHT_BOTTOM.anchor_size(at, galley.size());
+    let ground = color(theme.ui.view);
+    for k in 0..12 {
+        let a = k as f32 * std::f32::consts::TAU / 12.0;
+        painter.galley_with_override_text_color(r.min + 1.5 * egui::vec2(a.cos(), a.sin()), galley.clone(), ground);
+    }
+    painter.galley(r.min, galley, ink);
+    r
+}

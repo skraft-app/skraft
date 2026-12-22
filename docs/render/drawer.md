@@ -152,7 +152,8 @@ patterns named by what they mean (`SELECTION`, `FRAME`, `GHOST`, `ALIGNMENT`, `T
 the selection rectangle (`marquee`), « Capturer »'s frame (`capture_frame`, [Capture](../ui/capture.md)),
 the square grip, the cross, the markers of the points inferred (`marker`), the grips the tools
 draw (`grip`, from `Drawer::grip`'s `PointShape`, a bar's direction brought onto the screen), a
-text turned about its corner (`turned_text`). A marker tells what a point is, a grip what a click
+text turned about its corner (`turned_text`), a note in a corner of the 3D view, its text alone
+ringed by a halo of the view's ground (`view_note`: the grid's step). A marker tells what a point is, a grip what a click
 takes and moves; a grip hovered or snapped grows, keeping its shape, and is filled with its own
 colour, its ring's (the Stretch's, the Profile tool's and the Prism's); the diamond grips only an
 arc (the profile's), the filled diamond being the marker of a point on a face. A half moon,

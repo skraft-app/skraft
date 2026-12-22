@@ -361,6 +361,11 @@ command_about:
     style_lines: "La vue sélectionnée en traits : les arêtes seules, les cachées en pointillés."
     style_rendered: "La vue sélectionnée en rendu : une image des pièces, comme dans la vue 3D."
     style_hybrid: "La vue sélectionnée en hybride : l'image, ses arêtes par-dessus."
+# What the 3D view notes over itself.
+view:
+  # The grid's step under the cursor, in the view's bottom right corner (%{step}: « 10 mm »,
+  # « 1/16" »).
+  grid_step: "Grille : %{step}"
 view_bar:
   views: "Vues standard"
   choose: "Choisir les commandes de la barre de vue"

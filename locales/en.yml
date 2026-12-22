@@ -322,6 +322,11 @@ command_about:
     style_lines: "The selected view in lines: the edges alone, hidden ones dashed."
     style_rendered: "The selected view rendered: a picture of the parts, as in the 3D view."
     style_hybrid: "The selected view as hybrid: the picture, its edges over it."
+# What the 3D view notes over itself.
+view:
+  # The grid's step under the cursor, in the view's bottom right corner (%{step}: « 10 mm »,
+  # « 1/16" »).
+  grid_step: "Grid: %{step}"
 view_bar:
   views: "Standard Views"
   choose: "Choose View Bar Commands"
