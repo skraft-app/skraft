@@ -63,7 +63,7 @@ fn scene(r: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue, offset: D
         proj,
         batches: &batches,
         highlights: if highlight { &hl } else { &[] },
-        grid: decor.then_some(Grid { centre: DVec2::ZERO, radius: 100.0, spacing: 1.0, fade: 4.0 }),
+        grid: decor.then_some(Grid { centre: DVec2::ZERO, radius: 100.0, levels: [1.0, 10.0, 100.0, 1e3, 1e4], fade: 4.0 }),
         axes: decor,
         ..flat_frame(&[], &[], &[], &[])
     };

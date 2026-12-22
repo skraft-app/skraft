@@ -854,6 +854,11 @@ impl Editor {
         self.context_transform() * self.axes_in_context()
     }
 
+    /// The grid shown, on the XY plane of the axes ([`Self::axes_transform`]); none when hidden.
+    pub fn grid(&self) -> Option<crate::grid::Grid> {
+        crate::grid::Grid::shown(self.document().settings(), self.axes_transform())
+    }
+
     /// Selected entities, in the active context.
     pub fn selection(&self) -> &[Id] {
         &self.selection

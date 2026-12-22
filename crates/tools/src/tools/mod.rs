@@ -1535,7 +1535,7 @@ impl Cx<'_> {
             box_corners,
             tool_points,
             tool_snaps,
-            grid: self.doc.settings().display.grid.then(|| self.axes()),
+            grid: crate::grid::Grid::shown(self.doc.settings(), self.axes()),
         };
         let inferred = infer::infer(self.scene, self.camera, self.size, px, &q)?;
         Some(match self.pilot_points.iter().find(|p| p.px == px) {

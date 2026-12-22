@@ -1144,7 +1144,7 @@ impl Viewport {
         // An open part always shows its axes (docs/model/opening-a-part.md): the grid leaves out its
         // lines along them. « Capturer » may leave both out (docs/ui/capture.md).
         let axes = (display.axes || editor.open_part().is_some()) && !view.left_out.axes;
-        let grid = display.grid && !view.left_out.axes;
+        let grid = editor.grid().filter(|_| !view.left_out.axes);
         let (mut lines, mut axis_lines, mut faint_lines, mut overlay, mut hidden_lines, mut boxes, mut fills) =
             (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
         // Everything drawn over the model, through the drawer (docs/render/drawer.md).
@@ -1211,10 +1211,10 @@ impl Viewport {
             overlay: &overlay,
             hidden_lines: &hidden_lines,
             fills: &fills,
-            grid: grid.then(|| {
+            grid: grid.map(|grid| {
                 let points = DVec2::new(size[0] as f64, size[1] as f64) / pixels_per_point as f64;
-                let p = skraft_tools::grid::placement(cam, points, &editor.axes_transform());
-                render::Grid { centre: p.centre, radius: p.radius, spacing: p.spacing, fade: skraft_tools::grid::FADE as f32 }
+                let p = skraft_tools::grid::placement(cam, points, &grid);
+                render::Grid { centre: p.centre, radius: p.radius, levels: p.levels, fade: skraft_tools::grid::FADE as f32 }
             }),
             axes,
             axes_frame: DMat4::from(editor.axes_transform()),

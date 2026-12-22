@@ -22,6 +22,7 @@ struct Globals {
     grid: vec4<f32>,        // x: finest spacing; y: half line width (px); z: cells (px) where a level has faded out; w: 1 leaves out the lines along the axes
     grid_origin: vec4<f32>, // xy: the frame's origin from the centre, in the plane
     grid_color: vec4<f32>,
+    grid_ratios: vec4<f32>, // each level's spacing over the one before, from the finest
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -1112,7 +1113,9 @@ fn fs_grid(in: GridOut) -> @location(0) vec4<f32> {
             }
             a = max(a, level * max(cx, cy));
         }
-        s *= 10.0;
+        if (k < GRID_LEVELS - 1) {
+            s *= g.grid_ratios[k];
+        }
     }
     // Faded out to the disc's rim.
     a *= 1.0 - smoothstep(0.5, 1.0, length(in.local) / g.grid_centre.w);

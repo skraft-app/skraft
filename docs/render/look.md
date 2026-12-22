@@ -397,8 +397,8 @@ along the normal, a second click (or a typed depth) places it. *View › Affiche
 
 A display toggle (command `view.grid`, the document's setting `display.grid`, off by default):
 a grid on the XY plane of the context being edited (`Editor::axes_transform`), a disc fading
-out to its rim, its lines in levels ten times apart (1, 10, 100 mm…) that fade in as they grow
-on screen. Points snap to its nodes.
+out to its rim, its lines in levels that fade in as they grow on screen. Points snap to its
+nodes.
 
 - **Where** (`skraft_tools::grid::placement`): the disc is centred where the line of sight
   through the middle of the view meets the plane — the ground seen there, a model in front of
@@ -407,6 +407,12 @@ on screen. Points snap to its nodes.
   it follows the zoom; seen edge on in a parallel view, the plane under the focus.
   **Why** not around the focus: a model's middle stands over the ground; zoomed in, a disc
   about the point under it shrank to the ground the model hides, the grid leaving the view.
+- **The ladder** (`grid::Ladder`, by the document's units): in metric the powers of ten of the
+  millimetre (1, 10, 100 mm…); in imperial the fractions of the workshop by quarters, then the
+  foot by tens (…, 1/64", 1/16", 1/4", 1", 1', 10', 100'…). Each level divides the next: their
+  lines fall on each other's.
+  **Why** not the powers of ten in inches too: 0,394", 3,94" are no measures anyone takes;
+  steps of a half (1/16", 1/8", 1/4"…) would show too many levels at once.
 - **Levels**: a level's opacity is a function of its cells' size on screen alone — none up to
   `grid::FADE` (6 points), the minor lines' (`GRID_MINOR`, 0.12) at ten times that, the major
   lines' (`GRID_MAJOR`, 0.30) at a hundred times — so no level appears or leaves at once as
@@ -418,10 +424,11 @@ on screen. Points snap to its nodes.
 - **Drawing** (`render::Grid`, the `grid` pipeline, `vs_grid` / `fs_grid`): one quad around
   the disc, depth tested, blended, no depth written, drawn after the opaque faces and under
   what is seen through; the fragment shader computes the lines of `GRID_LEVELS` (5) levels from
-  the finest the caller gives, antialiased by their distance in pixels (`dpdx`, `dpdy`), and the
-  fade to the rim. In f32 the coordinates stay small: from the disc's centre, plus the centre's
-  modulo the coarsest level's spacing, on whose multiples every level's lines fall. The renderer
-  holds no rule: `grid::placement` gives the centre, the radius and the finest level.
+  the finest the caller gives, each the one before times its ratio (`grid_ratios`), antialiased
+  by their distance in pixels (`dpdx`, `dpdy`), and the fade to the rim. In f32 the coordinates
+  stay small: from the disc's centre, plus the centre's modulo the coarsest level's spacing, on
+  whose multiples every level's lines fall. The renderer holds no rule: `grid::placement` gives
+  the centre, the radius and the levels.
 - **Snapping** (`InferKind::OnGrid`, « Sur la grille », [Inferences](../tools/inferences.md)):
   a point falling on the grid's plane with nothing under the cursor goes to the nearest node of
   the finest level drawn there (`grid::node`: its cells past `FADE` by the narrower side, as

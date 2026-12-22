@@ -87,6 +87,7 @@ fn at_px(e: &Editor, px: DVec2) -> Inference {
 
 /// The same, with the grid `grid` (its frame) shown.
 fn at_px_on_grid(e: &Editor, px: DVec2, grid: Option<DAffine3>) -> Inference {
+    let grid = grid.map(|frame| crate::grid::Grid { frame, ladder: crate::grid::Ladder::Metric });
     let keep = |_: &Owner<'_>| true;
     let q = Query {
         keep: &keep,

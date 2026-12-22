@@ -199,9 +199,9 @@ pub(super) fn infer_points(scene: &DisplayScene, camera: &Camera, size: DVec2, p
         return Some(Inference::at(point, InferKind::OnFace, path, Some(h), None));
     }
     let point = ray.hit_plane(q.plane.0, q.plane.1)?;
-    if let Some(frame) = &q.grid
-        && on_plane(frame, q.plane)
-        && let Some(node) = crate::grid::node(camera, size, frame, point, px)
+    if let Some(grid) = &q.grid
+        && on_plane(&grid.frame, q.plane)
+        && let Some(node) = crate::grid::node(camera, size, grid, point, px)
     {
         return Some(Inference::at(node, InferKind::OnGrid, None, None, None));
     }
