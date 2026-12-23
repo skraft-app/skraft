@@ -142,7 +142,7 @@ impl SkraftApp {
                                 if sheet.is_some() {
                                     ui.add_space(SHEET_CHEVRON);
                                 }
-                                list.diagram_tools(ui, &d.editor, actions);
+                                list.diagram_tools(ui, &d.editor, &cutting, actions);
                             });
                             ui.add_space(2.0 * HEAD_PAD);
                             list.diagram(ui, &d.editor, &cutting, actions);

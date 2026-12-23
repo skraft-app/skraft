@@ -206,7 +206,8 @@ pub const COMMANDS: &[Command] = &[
     c("tool.section", || ToolKind::Section.label(), M::Tools, None),
     c("tool.measure", || ToolKind::Measure.label(), M::Tools, Some("T")),
     c("tool.capture", || ToolKind::Capture.label(), M::Tools, None),
-    c("tool.export_flat", || ToolKind::ExportFlat.label(), M::Tools, None),
+    c("tool.export_dxf", || ToolKind::ExportDxf.label(), M::Tools, None),
+    c("tool.export_svg", || ToolKind::ExportSvg.label(), M::Tools, None),
     c("tool.union", || ToolKind::Boolean(Boolean::Union).label(), M::Solids, None),
     c("tool.difference", || ToolKind::Boolean(Boolean::Difference).label(), M::Solids, None),
     c("tool.intersection", || ToolKind::Boolean(Boolean::Intersection).label(), M::Solids, None),
@@ -534,6 +535,9 @@ pub enum Action {
     /// The cutting diagram shown, printed or written as a PDF: its box first
     /// (docs/io/printing.md#cutting-diagrams).
     PrintCutting(crate::workspaces::parts::dialogs::print::Output),
+    /// The sheets of the cutting diagram shown, written as DXF or SVG files: their box first
+    /// (docs/io/flat-export.md#a-diagrams-sheets).
+    ExportSheets(skraft_model::kernel::flat_file::FlatFormat),
     /// The parts list as shown, printed or written as a PDF: its box first
     /// (docs/io/printing.md#the-parts-list).
     PrintList(crate::workspaces::parts::dialogs::print::Output),
@@ -651,7 +655,8 @@ pub fn about(id: &str) -> Option<String> {
         "tool.copy_grid" => t!("command_about.tool.copy_grid"),
         "tool.distribute" => t!("command_about.tool.distribute"),
         "tool.reorient" => t!("command_about.tool.reorient"),
-        "tool.export_flat" => t!("command_about.tool.export_flat"),
+        "tool.export_dxf" => t!("command_about.tool.export_dxf"),
+        "tool.export_svg" => t!("command_about.tool.export_svg"),
         "tool.stretch" => t!("command_about.tool.stretch"),
         "tool.slice" => t!("command_about.tool.slice"),
         "tool.trim" => t!("command_about.tool.trim"),

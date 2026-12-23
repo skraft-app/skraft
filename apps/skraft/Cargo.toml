@@ -135,6 +135,8 @@ objc2-pdf-kit = { version = "0.3", default-features = false, features = ["std", 
 raw-window-handle = "0.6"
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+# A cutting diagram's sheets, downloaded as one archive.
+zip.workspace = true
 rfd.workspace = true
 # The cursors' PNGs as `data:` URLs (src/kit/cursors.rs).
 base64.workspace = true

@@ -3499,6 +3499,7 @@ dependencies = [
  "windows-numerics",
  "windows-sys 0.101.0",
  "winresource",
+ "zip",
 ]
 
 [[package]]

@@ -64,6 +64,7 @@ use glam::{DAffine3, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 use skraft_kernel::Snaps;
+use skraft_kernel::flat_file::{FlatFormat, FlatLayout};
 use skraft_model::{Boolean, Document, EntityPath, GuidePath, Id, Operation, Primitive, Scope, Section, Sign, Units};
 
 use crate::camera::{Camera, Ray};
@@ -754,8 +755,9 @@ pub enum ToolKind {
     Paneling,
     /// Saves an image of a frame of the view (docs/ui/capture.md).
     Capture,
-    /// Writes a part seen flat (docs/tools/export-flat.md).
-    ExportFlat,
+    /// Write a part seen flat, in one format or the other (docs/tools/export-flat.md).
+    ExportDxf,
+    ExportSvg,
 }
 
 impl ToolKind {
@@ -768,7 +770,7 @@ impl ToolKind {
     }
 
     /// Every tool.
-    pub const ALL: [ToolKind; 32] = [
+    pub const ALL: [ToolKind; 33] = [
         ToolKind::Select,
         ToolKind::Cuboid,
         ToolKind::Cylinder,
@@ -800,8 +802,18 @@ impl ToolKind {
         ToolKind::Trim,
         ToolKind::Paneling,
         ToolKind::Capture,
-        ToolKind::ExportFlat,
+        ToolKind::ExportDxf,
+        ToolKind::ExportSvg,
     ];
+
+    /// The format of the files the tool writes, when it writes a part seen flat.
+    pub fn flat_format(self) -> Option<FlatFormat> {
+        match self {
+            ToolKind::ExportDxf => Some(FlatFormat::Dxf),
+            ToolKind::ExportSvg => Some(FlatFormat::Svg),
+            _ => None,
+        }
+    }
 
     /// The tool named `id` ([`ToolKind::id`]).
     pub fn from_id(id: &str) -> Option<ToolKind> {
@@ -842,7 +854,8 @@ impl ToolKind {
             ToolKind::Trim => "trim",
             ToolKind::Paneling => "paneling",
             ToolKind::Capture => "capture",
-            ToolKind::ExportFlat => "export_flat",
+            ToolKind::ExportDxf => "export_dxf",
+            ToolKind::ExportSvg => "export_svg",
         }
     }
 
@@ -880,7 +893,8 @@ impl ToolKind {
             ToolKind::Trim => t!("tool.trim.name"),
             ToolKind::Paneling => t!("tool.paneling.name"),
             ToolKind::Capture => t!("tool.capture.name"),
-            ToolKind::ExportFlat => t!("tool.export_flat.name"),
+            ToolKind::ExportDxf => t!("tool.export_dxf.name"),
+            ToolKind::ExportSvg => t!("tool.export_svg.name"),
         }
     }
 }
@@ -982,7 +996,7 @@ pub struct Cx<'a> {
     /// The parts seen flat the kernel projected lately ([`Preview::projection`]).
     pub projections: &'a [export_flat::KnownProjection],
     /// How the flat files are laid out, but for their format, the tool's option.
-    pub flat_layout: &'a skraft_kernel::flat_file::FlatLayout,
+    pub flat_layout: &'a FlatLayout,
     /// Since when the one shown is computed ([`Cx::now`]'s clock), while it is.
     pub projecting_since: Option<f64>,
     /// The steepest taper of the faces the tool previews, once found (docs/tools/taper.md):
@@ -1767,7 +1781,8 @@ cursors! {
     Trim,
     Paneling,
     Capture,
-    ExportFlat,
+    ExportDxf,
+    ExportSvg,
     /// The shape tools' height (OCL's `STATE_PULL`).
     Pull,
     /// The drawing sheet's tools (docs/ui/drawing.md): dimensions, views placed, texts.
@@ -2236,7 +2251,8 @@ pub fn make(kind: ToolKind) -> Box<dyn Tool> {
         ToolKind::Trim => Box::new(TrimTool::default()),
         ToolKind::Paneling => Box::new(PanelingTool::default()),
         ToolKind::Capture => Box::new(CaptureTool::default()),
-        ToolKind::ExportFlat => Box::new(ExportFlatTool::default()),
+        ToolKind::ExportDxf => Box::new(ExportFlatTool::new(FlatFormat::Dxf)),
+        ToolKind::ExportSvg => Box::new(ExportFlatTool::new(FlatFormat::Svg)),
         ToolKind::CopyLine => Box::new(CopyLineTool::default()),
         ToolKind::CopyGrid => Box::new(CopyGridTool::default()),
         ToolKind::Distribute => Box::new(DistributeTool::default()),

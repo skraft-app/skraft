@@ -39,6 +39,12 @@
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "call": "ui.click", "params": { "where": { "handle": "parts_list_diagram_bin:0" } }, "window": true },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
-    { "shot": "parts-15-shapes", "around": "parts_list" }
+    { "shot": "parts-15-shapes", "around": "parts_list" },
+    { "note": "Exported: the format in the button's menu, then the box of the layers, closed without a file.",
+      "call": "ui.click", "params": { "where": { "handle": "parts_list_diagram:export" } }, "window": true },
+    { "shot": "parts-16-export-menu", "around": ["parts_list_diagram:export", "parts_list_diagram:svg", "parts_list_diagram:close"], "mark": ["parts_list_diagram:svg"] },
+    { "call": "ui.click", "params": { "where": { "handle": "parts_list_diagram:svg" } }, "window": true },
+    { "shot": "parts-17-export-layers", "around": "modal", "mark": ["flat_layers.ok"] },
+    { "call": "ui.click", "params": { "where": { "handle": "flat_layers.cancel" } }, "window": true }
   ]
 }

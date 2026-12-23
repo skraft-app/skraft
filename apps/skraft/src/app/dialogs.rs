@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::kit::widgets::ModalBox;
+use crate::workspaces::common::dialogs::flat_layers;
 
 impl SkraftApp {
     /// The dialog choosing what a view shows (decision 0051), on the shown document.
@@ -122,8 +123,7 @@ impl SkraftApp {
             Answer::Run(printed) => {
                 self.print_cutting = None;
                 let document = d.name();
-                let stem =
-                    std::path::Path::new(&document).file_stem().map_or_else(|| document.clone(), |s| s.to_string_lossy().into_owned());
+                let stem = model_stem(&document);
                 let page = printed.page();
                 let (bytes, title) = match printed {
                     Printed::Diagram(choice) => {
@@ -158,39 +158,81 @@ impl SkraftApp {
         }
     }
 
-    /// Opens the box of the flat files' layers, on the last ones and the format of the tool's bar.
+    /// Opens the box of the flat files' layers, on the last ones of the tool's format.
     pub(super) fn open_flat_layers(&mut self) {
-        use skraft_model::kernel::flat_file::FlatLayout;
         let Some(d) = self.docs.active() else { return };
-        let mut layout: FlatLayout = self.prefs.presets.last(&d.editor.document().settings().units);
-        if let Some(format) = d.editor.flat_format() {
-            layout.format = format;
+        let Some(format) = d.editor.tool_kind().flat_format() else { return };
+        let layout = self.prefs.presets.last_in(flat_layers::dictionary(format, &d.editor.document().settings().units));
+        self.flat_layers = Some(flat_layers::Dialog::new(d.id, layout, None));
+    }
+
+    /// Opens the same box on the sheets of the cutting diagram shown, to write them in `format`.
+    pub(super) fn open_sheets_export(&mut self, format: skraft_model::kernel::flat_file::FlatFormat) {
+        use flat_layers::{Dialog, Sheets, SheetsChoice};
+        let ctx = self.ctx.clone();
+        let Some(d) = self.docs.active_mut() else { return };
+        let units = d.editor.document().settings().units.clone();
+        let defaults = self.prefs.presets.mine::<skraft_model::cutting::CuttingSettings>(&units);
+        match d.parts_list.flat_sheets(&ctx, &d.editor, &defaults) {
+            Ok(flat) => {
+                let overflow = self.prefs.presets.last::<SheetsChoice>(&units).overflow;
+                let layout = self.prefs.presets.last_in(flat_layers::dictionary(format, &units));
+                self.flat_layers = Some(Dialog::new(d.id, layout, Some(Sheets::new(flat, units, overflow))));
+            }
+            Err(why) => self.toasts.push(Note::info(why)),
         }
-        self.flat_layers = Some(crate::workspaces::common::dialogs::flat_layers::Dialog::new(d.id, layout));
+    }
+
+    /// Writes the sheets asked for, once the kernel has seen their parts.
+    pub(super) fn write_sheets(&mut self) {
+        let Some((doc, ..)) = &self.sheets_asked else { return };
+        let Some(d) = self.docs.by_id_mut(*doc) else {
+            self.sheets_asked = None;
+            return;
+        };
+        // Another document opened in its place meanwhile: its parts are gone.
+        if !d.editor.awaits_file_parts() {
+            self.sheets_asked = None;
+            return;
+        }
+        let Some(seen) = d.editor.take_file_parts() else { return };
+        let Some((_, flat, layout)) = self.sheets_asked.take() else { return };
+        let stem = model_stem(&d.name());
+        let written = flat.write(&seen, &layout);
+        if !written.warnings.is_empty() {
+            let level = crate::window::toasts::Level::Warning;
+            self.toasts.push(Note::new(level, t!("parts_list.diagram.flat_check"), Some(written.warnings.join("\n"))));
+        }
+        let folder = format!("{stem} - {}", skraft_model::kernel::as_file_name(&flat.title));
+        file::export_files(written.files, &folder, &self.inbox, &self.ctx);
     }
 
     /// The flat files' layers' box: what it validates is the user's, for every document.
     pub(super) fn flat_layers_dialog(&mut self, ctx: &egui::Context) {
-        use crate::workspaces::common::dialogs::flat_layers::Answer;
-        use skraft_model::kernel::flat_file::FlatLayout;
+        use flat_layers::{Answer, SheetsChoice};
         let Some(dialog) = &mut self.flat_layers else { return };
         let Some(d) = self.docs.by_id_mut(dialog.doc) else {
             self.flat_layers = None;
             return;
         };
-        let names = self.prefs.presets.names::<FlatLayout>();
+        let dictionary = flat_layers::dictionary(dialog.layout.format, &d.editor.document().settings().units);
+        let names = self.prefs.presets.names_in(dictionary.name);
         match dialog.show(ctx, &names) {
             Answer::Open => {}
             Answer::Cancel => self.flat_layers = None,
             Answer::Run(layout) => {
-                self.prefs.presets.set_last(&layout);
-                d.editor.set_flat_format(layout.format);
-                d.editor.set_flat_layout(layout);
+                self.prefs.presets.set_last_in(dictionary.name, &layout);
+                d.editor.set_flat_layout(layout.clone());
+                if let Some(sheets) = dialog.sheets.take() {
+                    let overflow = sheets.overflow().unwrap_or_default();
+                    self.prefs.presets.set_last(&SheetsChoice { overflow });
+                    d.editor.see_for_files(&sheets.flat.parts(), sheets.flat.side, overflow);
+                    self.sheets_asked = Some((dialog.doc, sheets.flat, layout));
+                }
                 self.flat_layers = None;
             }
             Answer::Preset(event, layout) => {
-                let units = d.editor.document().settings().units.clone();
-                if let Some(layout) = self.prefs.presets.handle(event, &layout, &units).filled(&mut self.toasts) {
+                if let Some(layout) = self.prefs.presets.handle_in(dictionary, event, &layout).filled(&mut self.toasts) {
                     dialog.layout = layout;
                 }
             }
@@ -680,6 +722,6 @@ impl SkraftApp {
 }
 
 /// A document's name without its extension: the model's, an export's top product.
-fn model_stem(name: &str) -> String {
+pub(super) fn model_stem(name: &str) -> String {
     std::path::Path::new(name).file_stem().map_or_else(|| name.to_owned(), |s| s.to_string_lossy().into_owned())
 }

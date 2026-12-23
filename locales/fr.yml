@@ -18,6 +18,7 @@ locale:
 # and would be another key as a dialog's Cancel. A text taken in is used as is: no change of
 # case, so a term inside a sentence is written in the sentence.
 common:
+  insert_badge: "Insérer une variable"
   # A field's link opened in the browser (its « ↗ »).
   open_link: "Ouvrir le lien"
   # A field emptied by its « × ».
@@ -296,7 +297,8 @@ command_about:
     copy_grid: "Poser des copies en lignes et en colonnes, dans un plan."
     distribute: "Espacer régulièrement des copies entre deux points."
     reorient: "Changer les axes d'une pièce sans la bouger : sa longueur, sa largeur et son épaisseur dans la liste des pièces."
-    export_flat: "Écrire une pièce vue à plat, son contour et ses usinages, pour une machine ou un tracé."
+    export_dxf: "Écrire une pièce vue à plat en DXF, son contour et ses usinages, pour une CNC, une FAO ou un logiciel de DAO."
+    export_svg: "Écrire une pièce vue à plat en SVG, son contour et ses usinages, pour une découpe laser, une CNC portative ou un logiciel de dessin."
     stretch: "Allonger ou raccourcir une pièce le long d'un de ses axes, sans déformer ce qui doit garder sa taille."
     slice: "Couper des pièces par des plans parallèles et garder tous les morceaux."
     trim: "Couper des pièces par un plan et n'en garder qu'un côté."
@@ -686,8 +688,13 @@ keypad:
 # A colour box and its panel (docs/ui/interface.md#colours).
 # The box of the flat files' layers (« Exporter à plat »).
 flat_layers:
+  dxf: "DXF"
+  svg: "SVG"
   title: "Calques"
   ok: "Appliquer"
+  sheets_title: "Exporter en %{format}"
+  sheets_ok: "Exporter"
+  overflow_tip: "De combien prolonger au-delà du bord une poche ouverte dont le débord n'est pas dessiné : au plus l'espacement entre les pièces, %{spacing}"
   open_tip: "Choisir ce que le fichier contient, sur quels calques et dans quelles couleurs"
   unit: "Unité"
   depths: "Profondeurs"
@@ -699,13 +706,13 @@ flat_layers:
   name: "Nom du calque"
   stroke: "Trait"
   fill: "Remplissage"
-  # %{diameter} and %{depth}: the variables below, in braces.
-  variables: "Dans un nom, %{diameter} et %{depth} sont remplacés par ceux de l'usinage."
-  dxf_note: "Un DXF n'a pas de remplissage, et ses traits prennent la couleur la plus proche parmi les 255 d'AutoCAD."
+  variables: "Le « + » d'un nom y place le diamètre ou la profondeur de l'usinage."
+  dxf_note: "Un trait prend la couleur la plus proche parmi les 255 d'AutoCAD."
+  rectangles_note: "« Formes des pièces » est sur « Rectangle » dans les réglages du calepinage : les pièces sont écrites sans leur forme ni leurs usinages."
   bad_name: "Il faut un nom, avec les seules variables de ce tracé : un perçage a un diamètre et une profondeur, une poche une profondeur"
-  # Typed between braces in a layer's name: one word each.
-  var_diameter: "diamètre"
-  var_depth: "profondeur"
+  # A variable's badge in a layer's name: one word each.
+  var_diameter: "Diamètre"
+  var_depth: "Profondeur"
   line:
     outline: "Contour"
     outline_tip: "Le tour de la pièce"
@@ -717,10 +724,16 @@ flat_layers:
     bore_tip: "Les perçages qui ne traversent pas la pièce"
     pocket: "Poche"
     pocket_tip: "Les rainures et les autres creux à fond plat"
-    shaped: "Indicatif"
+    shaped: "Relief"
     shaped_tip: "Les pentes, les fraisures et les arrondis : ils n'ont pas une seule profondeur"
     text: "Texte"
     text_tip: "Le nom de la pièce, en son milieu"
+    sheet: "Panneau"
+    sheet_tip: "Le bord du panneau"
+    offcut: "Chutes"
+    offcut_tip: "Les chutes gardées"
+    cut: "Coupes"
+    cut_tip: "Les traits de scie, une ligne en leur milieu"
 color:
   none: "Aucune"
   clear: "Retirer la couleur"
@@ -1306,7 +1319,16 @@ parts_list:
   diagram:
     again_tip: "Calculer le calepinage de nouveau, ses réglages d'abord"
     print_tip: "Imprimer le calepinage"
-    pdf_tip: "Exporter le calepinage en PDF"
+    export_tip: "Exporter le calepinage"
+    export_pdf: "PDF"
+    flat_bars: "Seuls les panneaux s'exportent en DXF ou en SVG, pas les barres"
+    flat_check: "Fichiers à vérifier"
+    flat_rectangles: "%{count} pièce est écrite par son rectangle : sa forme n'a pas pu être lue"
+    flat_rectangles_plural: "%{count} pièces sont écrites par leur rectangle : leur forme n'a pas pu être lue"
+    flat_behind: "%{count} pièce a des usinages sur l'autre face, absents des fichiers"
+    flat_behind_plural: "%{count} pièces ont des usinages sur l'autre face, absents des fichiers"
+    flat_over: "%{count} pièce a un usinage qui déborde plus loin que l'espacement : il peut entamer la pièce voisine"
+    flat_over_plural: "%{count} pièces ont un usinage qui déborde plus loin que l'espacement : il peut entamer la pièce voisine"
     none: "Aucun calepinage affiché"
     open: "Calepinage"
     open_tip: "Le calepinage de ce groupe"
@@ -1931,8 +1953,12 @@ tool:
     say:
       validate_a: "Valider (Entrée) pour passer à la sélection de B"
       validate_b: "Valider (Entrée) pour empreindre"
+  export_dxf:
+    name: "Exporter en DXF"
+  export_svg:
+    name: "Exporter en SVG"
+  # Both tools' texts.
   export_flat:
-    name: "Exporter à plat"
     hint: "Cliquer une face plane : la pièce, vue de ce côté, est enregistrée · Près d'une arête ou d'une ligne : l'axe X la suit · %{alt_key} maintenu : inverser X · Maj maintenu : garder la face et prendre une ligne n'importe où"
     bore: "%{count} perçage"
     bore_plural: "%{count} perçages"
@@ -1953,18 +1979,16 @@ tool:
     # follows the pockets' (POCHE_11.0).
     layer:
       outline: "CONTOUR"
-      through: "TRAVERSANT"
+      through: "DECOUPE"
+      through_bore: "TRAVERSANT"
       bore: "PERCAGE"
       pocket: "POCHE"
-      shaped: "INDICATIF"
+      shaped: "RELIEF"
       text: "TEXTE"
+      sheet: "PANNEAU"
+      offcut: "CHUTE"
+      cut: "COUPE"
     option:
-      format: "Format"
-      format_tip: "Le format du fichier écrit au clic"
-      dxf: "DXF"
-      dxf_tip: "Pour une CNC, une FAO ou un logiciel de DAO"
-      svg: "SVG"
-      svg_tip: "Pour une découpe laser, une CNC portative ou un logiciel de dessin"
       origin: "Origine"
       origin_tip: "Où se trouve le zéro du fichier"
       corner: "Coin"

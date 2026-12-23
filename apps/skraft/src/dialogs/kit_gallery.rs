@@ -14,15 +14,16 @@ use crate::commands::CommandView;
 use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
 use crate::kit::widgets::color::{Rgb, color_box, optional_color_box, paint_swatch};
 use crate::kit::widgets::{
-    ActionBox, AttrEvent, AttrRow, AttrTexts, Band, BlockLook, BoxAnswer, ChoiceList, CommandRow, Corners, Face, Field, FieldLook, Fold,
-    FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts,
-    PresetMenu, RENAMING, Reset, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts, StdKey, TabStrip, TabsAlign,
-    TabsGround, TextButton, Tick, TintedButton, TreeLine, badge, badge_button, band_block, bar_menu, bar_menu_kept_open, card_slide,
-    card_slides, card_title, choice_bar, choice_field, choice_item, command_header, command_item, confirm_buttons, count_badge, cut_label,
-    drop_up, fold_chevron, form, form_columns, framed_field, icon_pill, info_mark, info_separator, key_toggle, keycaps, keypad, link,
-    link_mark, live_area, live_field, live_link, locked_badge, mark_count, modal_list, option_button, picture_badge, pill, pill_at,
-    pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list, source_mark, source_rail, start_rename,
-    std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, veiled_area, warning, warning_box, warning_flag, warning_mark,
+    ActionBox, AttrEvent, AttrRow, AttrTexts, Badge, Band, BlockLook, BoxAnswer, ChoiceList, CommandRow, Corners, Face, Field, FieldLook,
+    Fold, FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu,
+    PinTexts, PresetMenu, RENAMING, Reset, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts, StdKey, TabStrip,
+    TabsAlign, TabsGround, TextButton, Tick, TintedButton, TreeLine, badge, badge_button, badge_field, band_block, bar_menu,
+    bar_menu_kept_open, card_slide, card_slides, card_title, choice_bar, choice_field, choice_item, command_header, command_item,
+    confirm_buttons, count_badge, cut_label, drop_up, fold_chevron, form, form_columns, framed_field, icon_pill, info_mark, info_separator,
+    key_toggle, keycaps, keypad, link, link_mark, live_area, live_field, live_link, locked_badge, mark_count, modal_list, option_button,
+    picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list,
+    source_mark, source_rail, start_rename, std_attributes, tick, tile_outline, title_button, tree_line, tree_row, unpin_menu, veiled_area,
+    warning, warning_box, warning_flag, warning_mark,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -86,6 +87,7 @@ pub struct KitGallery {
     picked: Option<String>,
     framed: String,
     live: String,
+    badges: String,
     /// The lines and the link of `live_area` and `live_link`.
     area: String,
     link: String,
@@ -149,6 +151,7 @@ impl Default for KitGallery {
             picked: None,
             framed: "120".to_owned(),
             live: t!("gallery.sample.name"),
+            badges: "A_{width}_B".to_owned(),
             area: "Chêne blanc, quartier\nséché à 12 %".to_owned(),
             link: "https://skraft.app".to_owned(),
             form: ["600".to_owned(), "18".to_owned()],
@@ -343,6 +346,9 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 1, ".show_at(rect, id)", |ui| {
                 let rect = space(ui, egui::Vec2::splat(BAR_BUTTON));
                 IconButton::new(icons::CLOSE, BAR_BUTTON, 12.0).show_at(ui, rect, window_id().with("show_at"))
+            });
+            specimen(ui, 1, "title_button", |ui| {
+                title_button(ui, icons::EXPORT, &t!("gallery.sample.tip"), "gallery:title_button".to_owned())
             });
         });
     });
@@ -603,6 +609,24 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 2, "bad: false", |ui| live_field(ui, window_id().with("live"), &mut g.live, look(false)));
             let mut bad = "12,,5".to_owned();
             specimen(ui, 2, "bad: true (FieldLook::bad)", |ui| live_field(ui, window_id().with("bad"), &mut bad, look(true)));
+        });
+    });
+    entry(ui, "badge_field", |ui| {
+        row(ui, |ui| {
+            let look = FieldLook {
+                hint: None,
+                tip: None,
+                width: width(2),
+                align: egui::Align2::LEFT_CENTER,
+                lit: false,
+                bad: false,
+                addon: None,
+                unit: "",
+                handle: None,
+                reset: Reset::None,
+            };
+            let badges = [Badge { key: "{width}", label: t!("gallery.sample.label"), offered: true }];
+            specimen(ui, 2, "Badge { offered: true }", |ui| badge_field(ui, window_id().with("badges"), &mut g.badges, &badges, look));
         });
     });
     entry(ui, "live_area · live_link", |ui| {

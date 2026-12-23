@@ -1,6 +1,9 @@
 //! Opening and saving `.skraft` files (docs/io/file-format.md), importing STEP and SketchUp
 //! files: file dialogs on the desktop, a file picker and a download in the browser.
 
+use std::path::Path;
+#[cfg(not(target_arch = "wasm32"))]
+use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -331,6 +334,64 @@ pub fn export_file(bytes: Vec<u8>, name: &str, kind: &str, ext: &str, inbox: &In
     }
 }
 
+/// Writes `files`, each its name and bytes: one alone as [`export_file`] does; several in a new
+/// folder, `folder` or a name after it that is free, where the user picks; one archive on the web.
+pub fn export_files(mut files: Vec<(String, Vec<u8>)>, folder: &str, inbox: &Inbox, ctx: &egui::Context) {
+    if files.len() == 1 {
+        let (name, bytes) = files.remove(0);
+        let ext = Path::new(&name).extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
+        return export_file(bytes, &format!("{folder}.{ext}"), &ext.to_uppercase(), &ext, inbox, ctx);
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let (inbox, ctx, folder) = (inbox.clone(), ctx.clone(), folder.to_owned());
+        spawn(async move {
+            if let Some(within) = rfd::AsyncFileDialog::new().pick_folder().await {
+                inbox.put(match write_folder(within.path(), &folder, &files) {
+                    Ok(path) => Outcome::Exported { path: path.display().to_string() },
+                    Err((path, e)) => Outcome::WriteFailed { error: t!("error.io", path = path.display(), error = e) },
+                });
+                ctx.request_repaint();
+            }
+        });
+    }
+    #[cfg(target_arch = "wasm32")]
+    match archive(&files) {
+        Ok(bytes) => export_file(bytes, &format!("{folder}.zip"), "ZIP", "zip", inbox, ctx),
+        Err(e) => inbox.put(Outcome::WriteFailed { error: e.to_string() }),
+    }
+}
+
+/// `files` in a folder made for them: nothing there is written over.
+#[cfg(not(target_arch = "wasm32"))]
+fn write_folder(within: &Path, name: &str, files: &[(String, Vec<u8>)]) -> Result<PathBuf, (PathBuf, std::io::Error)> {
+    let mut path = within.join(name);
+    let mut n = 2;
+    while let Err(e) = std::fs::create_dir(&path) {
+        if e.kind() != std::io::ErrorKind::AlreadyExists {
+            return Err((path, e));
+        }
+        path = within.join(format!("{name} ({n})"));
+        n += 1;
+    }
+    for (name, bytes) in files {
+        let file = path.join(name);
+        std::fs::write(&file, bytes).map_err(|e| (file, e))?;
+    }
+    Ok(path)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn archive(files: &[(String, Vec<u8>)]) -> zip::result::ZipResult<Vec<u8>> {
+    use std::io::Write;
+    let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for (name, bytes) in files {
+        zip.start_file(name.as_str(), zip::write::SimpleFileOptions::default())?;
+        zip.write_all(bytes)?;
+    }
+    Ok(zip.finish()?.into_inner())
+}
+
 /// Writes what `encode` makes — an image (« Capturer », docs/ui/capture.md) — as
 /// [`export_file`] does; desktop: encoded off the interface's thread first.
 pub fn export_encoded(
@@ -429,6 +490,19 @@ fn download(name: &str, bytes: &[u8]) -> Result<(), wasm_bindgen::JsValue> {
 
 #[cfg(test)]
 mod tests {
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_folder_already_there_is_left_alone() {
+        let within = std::env::temp_dir().join(format!("skraft-write-folder-{}", std::process::id()));
+        std::fs::create_dir_all(&within).unwrap();
+        let files = |b: &[u8]| vec![("a.dxf".to_owned(), b.to_vec())];
+        let first = super::write_folder(&within, "x", &files(b"1")).unwrap();
+        let second = super::write_folder(&within, "x", &files(b"2")).unwrap();
+        assert_eq!((first.file_name().unwrap(), second.file_name().unwrap()), ("x".as_ref(), "x (2)".as_ref()));
+        assert_eq!(std::fs::read(first.join("a.dxf")).unwrap(), b"1");
+        std::fs::remove_dir_all(&within).unwrap();
+    }
+
     use super::{Dropped, dropped_kind};
     use std::path::Path;
 

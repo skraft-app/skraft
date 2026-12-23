@@ -5,8 +5,10 @@ code: [crates/tools/src/tools/export_flat.rs, crates/tools/src/tools/kit/face_ai
 
 # Export Flat
 
-« Exporter à plat » shows a part seen flat from the face aimed at, over the part itself, and
-writes it as a DXF or an SVG on a click. After OpenCutList's `SmartExportPart2dActionHandler`. What
+« Exporter en DXF » and « Exporter en SVG » (`tool.export_dxf`, `tool.export_svg`, no shortcut) show a part seen flat from the face aimed at, over the part itself, and
+write it on a click. One tool
+(`ExportFlatTool`) made for a format each: the gesture, the preview and the options are the same,
+each keeping its own. After OpenCutList's `SmartExportPart2dActionHandler`. What
 is read of the part: [Projection and machinings](../model/projection.md); what is written:
 [DXF and SVG files of a part](../io/flat-export.md).
 
@@ -51,17 +53,20 @@ file leaves out: faces not read, an undercut, bores in the edges, an overflow re
 
 ## Options
 
-In the option bar, remembered; Tab turns the format.
+In the option bar, remembered by each tool; Tab turns the origin.
 
 | Option | Key | |
 |---|---|---|
-| « Format » | `format` | `dxf` or `svg` |
 | « Origine » | `origin` | The outline's lower left corner, or the part's origin |
 | « Débord calculé » | `overflow` | How far an open pocket whose overflow is not drawn is carried past the edge; 0: none. Typed too. A negative one is refused (`Tool::option_refused`) |
 
-« Calques… » (handle `option:layers`), last in the bar, opens the box of the file's layers; its
-« Format » is the bar's, which it sets when applied (`Editor::flat_format`, `set_flat_format`), the
-rest is `Editor::set_flat_layout`, from the preferences.
+« Calques… » (handle `option:layers`), last in the bar, opens the box of the layers of the
+tool's format (`ToolKind::flat_format`); each format's are given to the editor from the preferences
+(`Editor::set_flat_layout`).
+
+**Why** two tools and no « Format » option: a DXF and an SVG are not laid out alike — only an SVG has
+fills, only a DXF depths in Z — so that one box and its presets could not serve both; each is
+found by its name, as in the export menu of a cutting diagram.
 
 ## The click
 

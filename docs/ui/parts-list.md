@@ -226,8 +226,9 @@ Its diagram **slides over the list** from the right in 0.2 s, as
 OpenCutList's slides, **its title bar over the card's** (`kit::widgets::card_slide`, decision
 0068: both drawn meanwhile, the card's frame and size kept): its title (« Calepinage · CP Bouleau
 / 18 »), then at the bar's right end the material's pencil (`parts_list_diagram:edit`, its box),
-the export's and the printer's icons (`parts_list_diagram:pdf`, `:print`: the diagram as a PDF
-or printed, its box first, [Printing](../io/printing.md#cutting-diagrams)),
+the export's icon (`parts_list_diagram:export`), whose menu offers « PDF » (`:pdf`,
+[Printing](../io/printing.md#cutting-diagrams)), « DXF » and « SVG » (`:dxf`, `:svg`, greyed for bars:
+[its sheets' files](../io/flat-export.md#a-diagrams-sheets)), the printer's (`:print`), each its box first,
 « Calepinage… » (`parts_list_diagram:again`, after the cutting diagram's icon as the block's: its box again, on
 the settings it was computed with) and « Fermer » (`parts_list_diagram:close`); closed, it slides out
 to the right and the list is where it was; the 3D view stays beside it. The diagram (`diagram.rs`) draws the solver's solution for the
@@ -320,7 +321,7 @@ solvers lay rectangles whatever it is.
   the shape in its middle: what shows between is waste, the allowances included.
 - **Its hand is kept**: turned with the part, it is mirrored for a part's other hand alone
   (`Row::mirrored`), never to the diagram's origin (`draw::laid`). « Contre-face » turns the part over
-  in its width, its length kept along X, as « Exporter à plat » does (`along_part`).
+  in its width, its length kept along X, as the flat export's tools do (`along_part`).
 - **Seen in the background** (`editor/flat_parts.rs`): the diagram shown asks for the parts it
   lacks (`Action::SeeFlat`, `Editor::see_flat`), a few at a time and none while an operation or a
   preview is computed; each is kept by its shape and side, as points and triangles, while the

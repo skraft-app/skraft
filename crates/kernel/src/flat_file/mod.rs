@@ -1,6 +1,5 @@
-//! A part seen flat as a file of closed contours by layer, a DXF or an SVG (docs/io/flat-export.md):
-//! made of its [`Projection`] as a
-//! [`FlatLayout`] says, without the kernel.
+//! A part seen flat, or a sheet of them, as a file of contours by layer, a DXF or an SVG
+//! (docs/io/flat-export.md): made of [`Projection`]s as a [`FlatLayout`] says, without the kernel.
 
 mod dxf;
 mod layout;
@@ -8,7 +7,7 @@ mod svg;
 
 use std::f64::consts::{PI, TAU};
 
-use glam::DVec2;
+use glam::{DAffine2, DVec2};
 
 use crate::LengthUnit;
 use crate::profile::Side;
@@ -30,11 +29,16 @@ pub struct Vertex {
     pub bulge: f64,
 }
 
-/// A closed contour.
+/// A contour, closed but for a line.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Contour {
-    Circle { centre: DVec2, radius: f64 },
+    Circle {
+        centre: DVec2,
+        radius: f64,
+    },
     Path(Vec<Vertex>),
+    /// The one that is not closed: a saw's cut.
+    Line([DVec2; 2]),
 }
 
 /// What is filled as one: a contour, those of its holes.
@@ -51,6 +55,8 @@ pub struct Text {
     pub at: DVec2,
     /// Its capitals' (mm).
     pub height: f64,
+    /// Read upwards.
+    pub turned: bool,
     pub text: String,
 }
 
@@ -77,23 +83,31 @@ pub struct FlatDrawing {
 }
 
 impl Contour {
-    fn of(l: &Loop2, origin: DVec2) -> Contour {
+    fn rectangle(at: DVec2, size: DVec2) -> Contour {
+        let corner = |x: f64, y: f64| Vertex { at: at + size * DVec2::new(x, y), bulge: 0.0 };
+        Contour::Path(vec![corner(0.0, 0.0), corner(1.0, 0.0), corner(1.0, 1.0), corner(0.0, 1.0)])
+    }
+
+    fn of(l: &Loop2, at: &DAffine2) -> Contour {
+        let to = |p: DVec2| at.transform_point2(p);
+        // Mirrored, an arc turns the other way.
+        let hand = at.matrix2.determinant().signum();
         let mut path = Vec::new();
         for s in &l.segs {
             match side(s) {
                 Some(Side::Arc { c, r, sweep, .. }) if sweep.abs() > TAU - 1e-9 => {
-                    return Contour::Circle { centre: c - origin, radius: r };
+                    return Contour::Circle { centre: to(c), radius: r };
                 }
                 Some(arc @ Side::Arc { sweep, .. }) => {
                     // At most half a turn each: beyond, a bulge grows without bound.
                     let n = if sweep.abs() > PI { 2 } else { 1 };
-                    let bulge = crate::profile::bulge_of(sweep / f64::from(n));
-                    path.extend((0..n).map(|k| Vertex { at: arc.at(f64::from(k) / f64::from(n)) - origin, bulge }));
+                    let bulge = crate::profile::bulge_of(sweep / f64::from(n)) * hand;
+                    path.extend((0..n).map(|k| Vertex { at: to(arc.at(f64::from(k) / f64::from(n))), bulge }));
                 }
-                Some(line) => path.push(Vertex { at: line.at(0.0) - origin, bulge: 0.0 }),
+                Some(line) => path.push(Vertex { at: to(line.at(0.0)), bulge: 0.0 }),
                 None => {
                     let curve = loop_points(&Loop2 { segs: vec![*s] }, SAG);
-                    path.extend(curve.into_iter().map(|p| Vertex { at: p - origin, bulge: 0.0 }));
+                    path.extend(curve.into_iter().map(|p| Vertex { at: to(p), bulge: 0.0 }));
                 }
             }
         }
@@ -101,53 +115,119 @@ impl Contour {
     }
 }
 
+/// A part seen flat, where it lies in a file.
+#[derive(Clone, Copy, Debug)]
+pub struct Laid<'a> {
+    pub part: &'a Projection,
+    /// From its axes to the file's: moved, turned by quarters, mirrored or not.
+    pub at: DAffine2,
+    /// Written in its middle, along its length.
+    pub text: &'a str,
+}
+
+/// A sheet cut, its lower left corner at the origin.
+#[derive(Clone, Debug, Default)]
+pub struct Sheet<'a> {
+    pub size: DVec2,
+    pub parts: Vec<Laid<'a>>,
+    /// The offcuts kept: their lower left corner, their size.
+    pub offcuts: Vec<(DVec2, DVec2)>,
+    /// The saw's cuts, from end to end.
+    pub cuts: Vec<[DVec2; 2]>,
+}
+
 impl FlatDrawing {
-    /// The projection from `origin` (in its axes), laid out as `layout` says: its outline, what is
-    /// cleared from the shallowest to the deepest — what the tool runs over, a bore a circle
-    /// each —, what has no one depth, then what runs through, `text` last. Filled, what is deeper
-    /// is so seen.
+    /// The projection from `origin` (in its axes), laid out as `layout` says; `text`, the part's.
     pub fn new(p: &Projection, origin: DVec2, layout: &FlatLayout, text: &str) -> FlatDrawing {
-        let mut d = FlatDrawing {
+        let mut d = FlatDrawing::empty(layout);
+        d.parts(&[Laid { part: p, at: DAffine2::from_translation(-origin), text }], layout);
+        if d.layers.is_empty() {
+            d.bounds = (DVec2::ZERO, DVec2::ZERO);
+        }
+        d
+    }
+
+    /// A sheet: its edge, its offcuts, its parts, then its cuts over them.
+    pub fn of_sheet(sheet: &Sheet, layout: &FlatLayout) -> FlatDrawing {
+        let mut d = FlatDrawing::empty(layout);
+        // All of it, whatever is written.
+        d.bounds = (DVec2::ZERO, sheet.size);
+        d.shape(&layout.sheet, Contour::rectangle(DVec2::ZERO, sheet.size));
+        for (at, size) in &sheet.offcuts {
+            d.shape(&layout.offcut, Contour::rectangle(*at, *size));
+        }
+        d.parts(&sheet.parts, layout);
+        for cut in &sheet.cuts {
+            d.shape(&layout.cut, Contour::Line(*cut));
+        }
+        d
+    }
+
+    fn empty(layout: &FlatLayout) -> FlatDrawing {
+        FlatDrawing {
             layers: Vec::new(),
             bounds: (DVec2::INFINITY, DVec2::NEG_INFINITY),
             format: layout.format,
             unit: layout.unit,
             depth_to_z: layout.depth_to_z,
-        };
-        for r in &p.outline {
-            // Its holes are what runs through.
-            d.add(&layout.outline, None, 0.0, origin, std::iter::once(&r.outer));
         }
-        let (through, mut blind): (Vec<_>, Vec<_>) = p.machinings.iter().partition(|m| m.through);
-        blind.sort_by(|a, b| a.depth.total_cmp(&b.depth));
-        let machined = |d: &mut FlatDrawing, machinings: Vec<&Machining>| {
-            for m in machinings {
-                let depth = if m.through { p.thickness } else { m.depth };
+    }
+
+    /// The parts, a kind of line after the other: their outlines, what is cleared from the
+    /// shallowest to the deepest — what the tool runs over, a bore a circle each —, what has no
+    /// one depth, then what runs through, the texts last. Filled, what is deeper is so seen.
+    fn parts(&mut self, parts: &[Laid], layout: &FlatLayout) {
+        for l in parts {
+            for r in &l.part.outline {
+                // Its holes are what runs through.
+                self.add(&layout.outline, None, 0.0, &l.at, std::iter::once(&r.outer));
+            }
+        }
+        let machinings = parts.iter().flat_map(|l| l.part.machinings.iter().map(move |m| (l, m)));
+        let (through, mut blind): (Vec<_>, Vec<_>) = machinings.partition(|(_, m)| m.through);
+        blind.sort_by(|a, b| a.1.depth.total_cmp(&b.1.depth));
+        let machined = |d: &mut FlatDrawing, machinings: Vec<(&Laid, &Machining)>| {
+            for (l, m) in machinings {
+                let depth = if m.through { l.part.thickness } else { m.depth };
                 for c in &m.cuts {
                     let diameter = c.bore.as_ref().map(|b| 2.0 * b.radius);
-                    d.add(layout.cut(m.through, diameter.is_some()), diameter, depth, origin, c.region.loops());
+                    d.add(layout.machining(m.through, diameter.is_some()), diameter, depth, &l.at, c.region.loops());
                 }
             }
         };
-        machined(&mut d, blind);
-        let shaped =
-            (p.slopes.iter().map(|s| &s.region)).chain(p.cones.iter().map(|c| &c.region)).chain(p.rounds.iter().map(|r| &r.region));
-        for region in shaped {
-            d.add(&layout.shaped, None, 0.0, origin, region.loops());
+        machined(self, blind);
+        for l in parts {
+            let p = l.part;
+            let shaped =
+                (p.slopes.iter().map(|s| &s.region)).chain(p.cones.iter().map(|c| &c.region)).chain(p.rounds.iter().map(|r| &r.region));
+            for region in shaped {
+                self.add(&layout.shaped, None, 0.0, &l.at, region.loops());
+            }
         }
-        machined(&mut d, through);
-        if let Some((lo, hi)) = p.bounds().filter(|_| layout.text.written && !text.is_empty()) {
+        machined(self, through);
+        for l in parts.iter().filter(|l| layout.text.written && !l.text.is_empty()) {
+            let Some((lo, hi)) = l.part.bounds() else { continue };
             let size = hi - lo;
             // Within the outline: a letter is some seven tenths as wide as it is high.
-            let height = (size.y / 3.0).min(size.x / (0.8 * text.chars().count() as f64)).min(TEXT);
-            let text = Text { at: (lo + hi) / 2.0 - origin, height, text: text.to_owned() };
-            d.layer(&layout.text, None, 0.0).texts.push(text);
-            d.bounds = (d.bounds.0.min(lo - origin), d.bounds.1.max(hi - origin));
+            let height = (size.y / 3.0).min(size.x / (0.8 * l.text.chars().count() as f64)).min(TEXT);
+            let at = l.at.transform_point2((lo + hi) / 2.0);
+            let turned = l.at.matrix2.x_axis.x.abs() < 0.5;
+            self.layer(&layout.text, None, 0.0).texts.push(Text { at, height, turned, text: l.text.to_owned() });
+            self.cover([lo, hi].map(|p| l.at.transform_point2(p)));
         }
-        if d.layers.is_empty() {
-            d.bounds = (DVec2::ZERO, DVec2::ZERO);
+    }
+
+    fn cover(&mut self, points: [DVec2; 2]) {
+        for p in points {
+            self.bounds = (self.bounds.0.min(p), self.bounds.1.max(p));
         }
-        d
+    }
+
+    /// A contour of no part, at the sheet's top.
+    fn shape(&mut self, style: &LineStyle, contour: Contour) {
+        if style.written {
+            self.layer(style, None, 0.0).areas.push(Area { contours: vec![contour], depth: 0.0 });
+        }
     }
 
     /// The layer of `style`, for a machining of this diameter and depth: the one there is, or a
@@ -164,15 +244,15 @@ impl FlatDrawing {
         &mut self.layers[at]
     }
 
-    fn add<'a>(&mut self, style: &LineStyle, diameter: Option<f64>, depth: f64, origin: DVec2, loops: impl Iterator<Item = &'a Loop2>) {
+    fn add<'a>(&mut self, style: &LineStyle, diameter: Option<f64>, depth: f64, at: &DAffine2, loops: impl Iterator<Item = &'a Loop2>) {
         if !style.written {
             return;
         }
         let contours = loops
             .map(|l| {
                 let (lo, hi) = loop_bounds(l);
-                self.bounds = (self.bounds.0.min(lo - origin), self.bounds.1.max(hi - origin));
-                Contour::of(l, origin)
+                self.cover([lo, hi].map(|p| at.transform_point2(p)));
+                Contour::of(l, at)
             })
             .collect();
         self.layer(style, diameter, depth).areas.push(Area { contours, depth });

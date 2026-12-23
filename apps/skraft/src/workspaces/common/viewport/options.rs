@@ -234,7 +234,7 @@ fn shown_groups(widths: &[f32], room: f32, more: f32) -> usize {
 pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, room: f32, actions: &mut Vec<Action>) {
     let options: Vec<_> = editor.tool_options().into_iter().filter(|o| !is_context_option(o)).collect();
     let mut groups = groups(&options);
-    if editor.tool_kind() == ToolKind::ExportFlat {
+    if editor.tool_kind().flat_format().is_some() {
         groups.push(Group::Layers);
     }
     // Each group's width as last drawn, under the tool's options' keys: another tool, other

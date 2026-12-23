@@ -790,6 +790,13 @@ pub(crate) fn warning_flag(ui: &mut egui::Ui, text: &str, action: Option<(egui::
     Some(r.tip(tip))
 }
 
+/// An icon of a title bar's.
+pub(crate) fn title_button(ui: &mut egui::Ui, icon: egui::ImageSource<'static>, tip: &str, handle: String) -> egui::Response {
+    let r = IconButton::new(icon, 18.0, 14.0).show(ui).tip(tip);
+    crate::kit::handles::publish(|| handle, r.rect);
+    r
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
