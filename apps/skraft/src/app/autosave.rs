@@ -87,7 +87,7 @@ fn shown_name(meta: &Meta) -> String {
 /// The time since `saved` (seconds since 1970), as said in a list: « il y a 5 min ».
 fn ago(saved: u64) -> String {
     use crate::system::dates::Span;
-    match crate::system::dates::span(crate::system::autosave::now().saturating_sub(saved)) {
+    match crate::system::dates::span(crate::system::dates::now().saturating_sub(saved)) {
         Span::Seconds(_) => t!("recovery.just_now"),
         Span::Minutes(n) => t!("recovery.minutes_ago", n = n),
         Span::Hours(n) => t!("recovery.hours_ago", n = n),
@@ -135,7 +135,7 @@ impl SkraftApp {
             let view = Self::file_view_of(d);
             match d.editor.document().to_file_pictured(&view, d.thumbnail.as_deref()) {
                 Ok(bytes) => {
-                    let meta = Meta { path: d.path.clone(), name: d.name(), saved: crate::system::autosave::now() };
+                    let meta = Meta { path: d.path.clone(), name: d.name(), saved: crate::system::dates::now() };
                     store.write(d.id, bytes, meta);
                 }
                 Err(e) => log::warn!("autosave of {}: {e}", d.name()),
@@ -247,7 +247,7 @@ impl SkraftApp {
         d.saved_at = u64::MAX;
         let (id, revision) = (d.id, d.editor.history().revision());
         if let Some(store) = &self.autosave.store {
-            store.write(id, r.bytes, Meta { saved: crate::system::autosave::now(), ..r.meta });
+            store.write(id, r.bytes, Meta { saved: crate::system::dates::now(), ..r.meta });
             self.autosave.written.insert(id, revision);
         }
     }
