@@ -101,3 +101,4 @@ state and link the records behind it.
 | 0092 | [An operation's second pass checks it makes the first's calls; what it cannot, the next one does](0092-an-operation-s-second-pass-checks-its-calls.md) | accepted (2026-12-20; built) |
 | 0093 | [The app reads the community's data from a file skraft.app publishes](0093-community-data-published-by-the-site.md) | accepted (2026-12-21; built) |
 | 0094 | [A part is projected exactly, its machinings read on its final shape](0094-a-part-projected-its-machinings-read-on-the-final-shape.md) | accepted (2026-12-23; projection built) |
+| 0095 | [Flat files are laid out line by line: a layer's name, its stroke, its fill](0095-flat-files-laid-out-line-by-line.md) | accepted (2026-12-23) |
