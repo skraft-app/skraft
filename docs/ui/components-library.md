@@ -76,11 +76,12 @@ Decision [0038](../decisions/0038-components-library-card.md).
 - **Colours**: the view's palette; its faces' paints (in the meshes); each part's material,
   else the theme's default ([Palette and materials](../render/look.md#palette-and-materials)).
 - **The renderer's pictures** (`render::Picture`, `Renderer::render_picture`): a picture is its
-  resolved texture only (64 kB at 128 px), drawn with a multisampled colour and depth the
-  renderer keeps for pictures of one size; for one call it is the renderer's target, with
-  its own encoder submitted at once — the buffers it writes are the viewport's, so it is never
-  encoded with the viewport's frame —, the viewport's target, the fingerprint of its picture
-  and its statistics then put back: a still view stays still.
+  resolved texture only (64 kB at 128 px), drawn by tiles in a multisampled target the
+  renderer keeps for pictures of every size ([Pictures](../render/display.md#pictures)); for one
+  call it is the renderer's target, with its own encoders submitted at once — the buffers it
+  writes are the viewport's, so it is never encoded with the viewport's frame —, the viewport's
+  target, the fingerprint of its picture and its statistics then put back: a still view stays
+  still.
 - **Cached** (`thumbnails::Thumbnails`, in the viewport, all documents together), each under
   a **key**: what it draws (its placements and their materials' colours, made again with the
   document's history revision), its meshes' revisions, the theme's colours it is drawn in (a palette

@@ -125,6 +125,9 @@ pub struct Viewport {
     /// The device cannot draw with the renderer ([`render::missing`]): the view says so in
     /// place of its picture, and no renderer is made (docs/render/display.md#desktop).
     unsupported: bool,
+    /// The GPU drawn with, for the render statistics: its name and wgpu's backend; empty where
+    /// its name is not known (in a browser).
+    gpu: String,
     texture: Option<(egui::TextureId, u64)>,
     /// The tags of the open part's bodies shown this frame.
     tags: Vec<skraft_tools::BodyTag>,
@@ -174,6 +177,34 @@ pub struct Viewport {
     sheet_frame: u64,
     /// Pictures of a sheet still to draw at the last frame (`app.wait` `idle`).
     sheet_busy: bool,
+    /// What is no longer drawn, the GPU having no room for it, until the quality changes.
+    given_up: GivenUp,
+}
+
+/// What the view stops drawing when the GPU is out of memory (docs/render/display.md#out-of-memory).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(target_arch = "wasm32", expect(dead_code, reason = "the web page tells it, over an app that stops"))]
+pub enum GivenUp {
+    #[default]
+    Nothing,
+    /// The sheets' views.
+    Sheets,
+    /// Every picture, the 3D view's too: no renderer is made.
+    All,
+}
+
+impl GivenUp {
+    /// After one more allocation refused, drawing in the `light` quality or not: a step further
+    /// each time, so that trying again ends.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn next(self, light: bool) -> Self {
+        match self {
+            // The light quality is tried first.
+            GivenUp::Nothing if !light => GivenUp::Nothing,
+            GivenUp::Nothing => GivenUp::Sheets,
+            GivenUp::Sheets | GivenUp::All => GivenUp::All,
+        }
+    }
 }
 
 /// Measured on every frame, for the render statistics overlay.
@@ -225,13 +256,43 @@ impl Viewport {
     pub fn set_quality(&mut self, quality: render::Quality) {
         if quality != self.quality {
             self.quality = quality;
-            self.renderer = None;
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                self.making = None;
-            }
+            self.given_up = GivenUp::Nothing;
+            self.drop_renderer();
             self.texture = self.texture.map(|(id, _)| (id, u64::MAX));
         }
+    }
+
+    /// The renderer goes, with all it holds on the GPU: the next frame's is made.
+    fn drop_renderer(&mut self) {
+        self.renderer = None;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.making = None;
+        }
+    }
+
+    /// Frees the renderer and every picture, the view's too, after the GPU refused some memory
+    /// (docs/render/display.md#out-of-memory): any may be the one refused, and a window drawn
+    /// with it would not show at all. Gives what is not drawn again, `light` being the quality
+    /// it was refused in.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn free_pictures(&mut self, state: &egui_wgpu::RenderState, light: bool) -> GivenUp {
+        self.drop_renderer();
+        self.given_up = self.given_up.next(light);
+        self.unready_since = None;
+        let kept = self.sheet.drain().map(|(_, p)| p.texture).chain(self.sheet_freed.drain(..));
+        let view = self.texture.take().map(|(id, _)| id);
+        let mut egui_renderer = state.renderer.write();
+        for t in kept.chain(self.thumbnails.free()).chain(view) {
+            egui_renderer.free_texture(&t);
+        }
+        drop(egui_renderer);
+        // The GPU gives the memory back once done with it: waited for, else what is made again
+        // could be refused for what is on its way out.
+        if let Err(e) = state.device.poll(wgpu::PollType::wait_indefinitely()) {
+            log::warn!("waiting for the GPU's memory: {e}");
+        }
+        self.given_up
     }
 
     /// Shows document `doc` (docs/ui/file-tabs.md): its palette entries and its
@@ -355,7 +416,7 @@ impl Viewport {
             ui.ctx().request_repaint_after(wait);
         }
         // Nothing to show yet; a renderer made again (its quality changed) keeps the last picture.
-        if self.unsupported || self.texture.is_none() {
+        if self.unsupported || self.given_up == GivenUp::All || self.texture.is_none() {
             self.paint_no_picture(ui, rect, theme);
             return;
         }
@@ -524,7 +585,10 @@ impl Viewport {
         ];
         let label_width = rows.iter().map(|(l, _)| l.chars().count()).max().unwrap_or(0);
         let value_width = rows.iter().map(|(_, v)| v.chars().count()).max().unwrap_or(0);
-        let text: Vec<String> = rows.iter().map(|(l, v)| format!("{l:<label_width$}  {v:>value_width$}")).collect();
+        // The GPU above the figures, on a line of its own: its name is longer than any of them.
+        let named = (!self.gpu.is_empty()).then(|| self.gpu.clone());
+        let figures = rows.iter().map(|(l, v)| format!("{l:<label_width$}  {v:>value_width$}"));
+        let text: Vec<String> = named.into_iter().chain(figures).collect();
         let visuals = ui.visuals();
         let font = egui::FontId::monospace(11.0);
         let galley = ui.painter().layout_no_wrap(text.join("\n"), font, visuals.text_color());
@@ -1505,5 +1569,18 @@ pub(super) fn tangent_ink(theme: &Theme, mode: skraft_model::TangentEdges) -> ([
         skraft_model::TangentEdges::Visible => ([theme.edge[0], theme.edge[1], theme.edge[2], 1.0], false),
         skraft_model::TangentEdges::Soft => (theme.edge_soft, false),
         skraft_model::TangentEdges::Hidden => (theme.edge_soft, true),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::GivenUp;
+
+    #[test]
+    fn out_of_memory_again_and_again_ends_by_drawing_nothing() {
+        let lightened = GivenUp::Nothing.next(false);
+        assert_eq!(lightened, GivenUp::Nothing, "the light quality first");
+        let steps: Vec<_> = std::iter::successors(Some(lightened), |g| Some(g.next(true))).take(4).collect();
+        assert_eq!(steps, [GivenUp::Nothing, GivenUp::Sheets, GivenUp::All, GivenUp::All]);
     }
 }

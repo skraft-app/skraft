@@ -2617,7 +2617,6 @@ crash:
     message: "Ein Fehler hat die Anwendung angehalten."
     gpu_title: "Die Grafikkarte antwortet nicht mehr"
     gpu_message: "Der Browser hat Skraft den Zugriff auf die Grafikkarte entzogen (Treiber zurückgesetzt, Speicher erschöpft)."
-    memory_title: "Der Grafikkarte fehlt Speicher"
     memory_message: "Die Grafikkarte dieses Geräts hat nicht mehr genug Speicher, um dieses Modell anzuzeigen."
     reload_light: "Im einfachen Modus neu laden"
     reload_light_hint: "Weniger Grafikspeicher: ungeglättete Kanten, gröbere Texturen. Änderbar in den Einstellungen, Tab „Rendern“."
@@ -2825,6 +2824,7 @@ error:
     unreadable: "das Strecken hat einen ungültigen Volumenkörper geschrieben (%{what})"
   gpu:
     unsupported: "Die Grafikkarte oder ihr Treiber kann die 3D-Ansicht nicht anzeigen: Skraft benötigt Vulkan oder mindestens OpenGL 4.3. Installieren Sie unter Linux den Vulkan-Treiber der Karte (das Paket mesa-vulkan-drivers für Intel und AMD) und starten Sie Skraft neu."
+    memory_title: "Der Grafikkarte fehlt Speicher"
   web:
     webgpu: "Skraft benötigt WebGPU, das dieser Browser nicht bietet oder deaktiviert hat. Öffnen Sie es in einem aktuellen Browser, der WebGPU unterstützt."
     adapter: "Dieser Browser bietet WebGPU, hat es aber für die Grafikkarte dieses Geräts deaktiviert. Öffnen Sie Skraft in einem anderen Browser oder auf einem anderen Gerät."
