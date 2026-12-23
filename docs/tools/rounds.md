@@ -93,6 +93,8 @@ grip dragged.
   (decided 2026-12-08): the double click opened the node only; a double click on the node's
   own edges or faces to start its tool was tried, hard to find and to hit (a taper's faces
   cover nearly all the body), and it hid the children's.
+- **Taken away** by « Retirer l'arrondi » (« le chanfrein »), in its object's menu, as any
+  modifier ([Body nodes](../model/bodies.md#body-nodes)).
 - **Its edges**: the entity info's « Modifier » (at the right, under its size) or the menu's
   first row opens the node and starts its tool (`Editor::edit_blend`). In a node opened, the tool picks the node's edges again rather than
   wrapping a body: its children are shown as they are (the node not applied, as any group

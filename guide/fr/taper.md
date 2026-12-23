@@ -77,6 +77,10 @@ Un double-clic sur lui propose aussi « Modifier l'effilement », ou « Éditer 
 atteindre ce qu'il incline. Pendant la modification, un clic dans le vide hors du cadre
 pointillé valide et referme l'effilement.
 
+Pour revenir aux faces droites : pièce ouverte, faire un clic droit sur l'effilement et choisir
+« Retirer l'effilement ». Le corps retrouve sa forme d'avant, dans tous ses exemplaires de la
+pièce.
+
 Un effilement gardé par son angle peut devenir trop pentu quand la pièce est étirée : il est
 alors en erreur, et ses infos sur l'entité proposent la plus forte pente qui se construit,
 « Prendre 20,5° ».

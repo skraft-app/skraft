@@ -50,7 +50,7 @@ use document::{After, Pending, Probe};
 pub use links::LinkAct;
 pub use loading::{LoadEnd, LoadKind, Loading};
 pub use naming::{NameTarget, Naming};
-pub use node_menu::NodeMenu;
+pub use node_menu::{ModifierRemoval, NodeMenu};
 pub use object_menu::{MenuTarget, ObjectMenu};
 pub use tags::BodyTag;
 pub use tree::{Tree, TreeRow};
@@ -960,7 +960,11 @@ impl Editor {
 
     pub fn status(&self) -> String {
         if let Some(p) = &self.pending {
-            return format!("{} {}", skraft_i18n::ellipsis(t!("status.computing", op = p.op.label())), t!("status.computing_cancel"));
+            return format!(
+                "{} {}",
+                skraft_i18n::ellipsis(t!("status.computing", op = self.op_label(&p.op))),
+                t!("status.computing_cancel")
+            );
         }
         if self.tree.is_some() {
             return t!("status.tree");

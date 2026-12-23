@@ -111,6 +111,8 @@ Prism's fillet grips, until they were shared).
   ([Bodies](../model/bodies.md#the-interface-of-bodies)).
 ## Body nodes
 
+- **`Modifier`** (`node_tool.rs`): what the interface knows each kind of node by, its tool and its
+  menus' words ([Body nodes](../model/bodies.md#body-nodes)).
 - **`node_tool.rs`**: what the tools making a body node share — « Arrondir », « Chanfreiner »,
   « Effiler » ([Rounds](rounds.md), [Tapers](taper.md)): what they pick on (`keeps`: a body of
   the open part, else a closed part's shape), the linked bodies they leave (`linked`), the node

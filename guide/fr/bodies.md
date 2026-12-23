@@ -42,6 +42,11 @@ infobulle dit pourquoi.
 
 ![« Dégrouper » grisé sur une poche qui épargne un îlot](../images/fr/bodies-06-ungroup-refused.png)
 
+Un arrondi, un chanfrein ou un effilement contient aussi des corps : ceux qu'il modifie. Au clic
+droit, « Retirer l'arrondi » (« Retirer le chanfrein », « Retirer l'effilement ») l'enlève et les
+garde. « Effacer la branche », dans le « Navigateur », efface au contraire le corps avec tout ce
+qu'il contient ; une composition la propose aussi.
+
 ## Voir un corps depuis le « Navigateur »
 
 Pièce fermée, déplier sa ligne dans le « Navigateur » liste ses corps. Survoler l'un d'eux le

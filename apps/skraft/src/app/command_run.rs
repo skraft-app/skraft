@@ -164,14 +164,13 @@ impl SkraftApp {
 
     /// Its label now (« Annuler Déplacer »).
     pub(super) fn label(&self, c: &commands::Command) -> String {
-        let h = self.docs.active().map(|d| d.editor.history());
-        let h = h.as_ref();
+        let e = self.docs.active().map(|d| &d.editor);
         // The generator open's changes pending undone first: no step named.
-        let pending = self.docs.active().is_some_and(|d| d.editor.generator_pending());
+        let pending = e.is_some_and(|e| e.generator_pending());
         match c.id {
             "edit.undo" if pending => (c.label)(),
-            "edit.undo" => h.and_then(|h| h.undo_op()).map_or_else(|| (c.label)(), |o| t!("menu.edit.undo_op", op = o.label())),
-            "edit.redo" => h.and_then(|h| h.redo_op()).map_or_else(|| (c.label)(), |o| t!("menu.edit.redo_op", op = o.label())),
+            "edit.undo" => e.and_then(|e| e.undo_label()).map_or_else(|| (c.label)(), |op| t!("menu.edit.undo_op", op = op)),
+            "edit.redo" => e.and_then(|e| e.redo_label()).map_or_else(|| (c.label)(), |op| t!("menu.edit.redo_op", op = op)),
             id if let Some(f) = commands::recent_slot(id).and_then(|k| self.prefs.recent_files.get(k)) => file_name(f).to_owned(),
             // In the macOS app menu: « Quitter Skraft ».
             "app.quit" if self.native_menus() => t!("menu.app.quit", app = "Skraft"),

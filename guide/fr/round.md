@@ -27,6 +27,9 @@ change dans les infos sur l'entité, et « Modifier » en reprend le choix des a
 double-clic sur lui propose aussi « Modifier l'arrondi », ou « Éditer le corps » pour
 atteindre ce qu'il arrondit.
 
+Pour revenir aux arêtes vives : pièce ouverte, faire un clic droit sur l'arrondi et choisir
+« Retirer l'arrondi ». Le corps retrouve sa forme d'avant, dans tous ses exemplaires de la pièce.
+
 ## Taper les cotes
 
 - **Le rayon** (« Rayon ») : `6`, à tout moment pendant le choix des arêtes

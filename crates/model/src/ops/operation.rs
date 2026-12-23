@@ -293,8 +293,8 @@ pub enum Operation {
         #[serde(default)]
         scope: Scope,
     },
-    /// Undoes the body node `occurrence` of the level `target` names, its last edge let go
-    /// (docs/tools/rounds.md): every copy of it in the part, at any level, gives way to its
+    /// Undoes the body node `occurrence` of the level `target` names — « Retirer l'arrondi », or
+    /// its last edge let go (docs/tools/rounds.md) —: every copy of it in the part, at any level, gives way to its
     /// children, as [`Operation::UngroupBodies`] brings them up. Refused whole if one cannot be.
     DissolveNode {
         target: EntityPath,
@@ -825,7 +825,9 @@ impl Operation {
             Operation::MoveParts { .. } => t!("operation.move_parts_into"),
             Operation::MoveOccurrences { copy: true, .. } => t!("operation.copy_occurrences_into"),
             Operation::MoveOccurrences { .. } => t!("operation.move_occurrences_into"),
-            Operation::UngroupBodies { .. } | Operation::DissolveNode { .. } => t!("operation.ungroup"),
+            Operation::UngroupBodies { .. } => t!("operation.ungroup"),
+            // Named by its kind where the document is at hand (`Editor::undo_label`).
+            Operation::DissolveNode { .. } => t!("operation.remove_modifier"),
             Operation::FlattenBodies { .. } | Operation::FlattenPart { .. } => t!("common.flatten"),
             Operation::SetSign { sign: Sign::Positive, .. } => t!("operation.set_sign_positive"),
             Operation::SetSign { sign: Sign::Negative, .. } => t!("operation.set_sign_negative"),

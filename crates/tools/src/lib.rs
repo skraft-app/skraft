@@ -29,8 +29,9 @@ mod tests;
 pub use camera::{Camera, Projection, Ray, StandardView, ViewArea};
 pub use editor::journal;
 pub use editor::{
-    BodyTag, Clip, Content, Editor, LinkAct, LoadEnd, LoadKind, Loading, Look, Mark, MenuTarget, NameTarget, Naming, NodeMenu, Notice,
-    NoticeAction, NoticeKind, ObjectMenu, OrientedBox, SectionCut, Tree, TreeRow, View, ViewHighlight, ViewPlacement, cap_histories,
+    BodyTag, Clip, Content, Editor, LinkAct, LoadEnd, LoadKind, Loading, Look, Mark, MenuTarget, ModifierRemoval, NameTarget, Naming,
+    NodeMenu, Notice, NoticeAction, NoticeKind, ObjectMenu, OrientedBox, SectionCut, Tree, TreeRow, View, ViewHighlight, ViewPlacement,
+    cap_histories,
 };
 pub use infer::{Curve, EdgeRef, InferKind, Inference, LineKind, PilotPoint};
 pub use scene::{DefinitionMesh, DisplayScene, Hit, Owner, PartMesh, Piece, Placement, RecipeMeshes, RecipeTool, SceneGuide};

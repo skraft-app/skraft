@@ -4,11 +4,37 @@
 //! keeps what it picks (edges, faces) and the operation it makes.
 
 use glam::DAffine3;
-use skraft_model::kernel::names::NodeOp;
+use skraft_i18n::t;
+use skraft_model::kernel::names::{Blend, NodeOp};
 use skraft_model::{EntityPath, Id, Operation};
 
 use crate::scene::{Owner, Piece};
 use crate::tools::{Command, Cx, OptionValue, Preview, TipKind, Tool, ToolKind};
+
+/// What the interface knows a modifier by — a body node's operation (docs/model/bodies.md#body-nodes)
+/// —: the one place naming each kind. A new one gives all of it here, and has the entries of the
+/// menus, the double-click's and the undo label.
+pub struct Modifier {
+    /// The tool it is made and edited with.
+    pub tool: ToolKind,
+    /// Its menus' entry starting that tool on it (« Modifier l'arrondi »).
+    pub edit: String,
+    /// The one taking it away (« Retirer l'arrondi »).
+    pub remove: String,
+}
+
+impl Modifier {
+    pub fn of(op: &NodeOp) -> Modifier {
+        let (tool, edit, remove) = match op {
+            NodeOp::Blend(b) => match b.kind {
+                Blend::Round => (ToolKind::Round, t!("node_menu.edit_round"), t!("node_menu.remove_round")),
+                Blend::Chamfer => (ToolKind::Chamfer, t!("node_menu.edit_chamfer"), t!("node_menu.remove_chamfer")),
+            },
+            NodeOp::Taper(_) => (ToolKind::Taper, t!("node_menu.edit_taper"), t!("node_menu.remove_taper")),
+        };
+        Modifier { tool, edit, remove }
+    }
+}
 
 /// What the preview of a node tool shows (a round's, a chamfer's, a taper's) (the editor has the kernel compute it,
 /// docs/tools/rounds.md): the operation, and what its result is drawn instead of.

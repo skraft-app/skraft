@@ -1629,6 +1629,14 @@ node_menu:
   edit_slice: "Edit the Slicing"
   edit_trim: "Edit the Trimming"
   edit_paneling: "Edit the Paneling"
+  remove_round: "Remove the Round"
+  remove_chamfer: "Remove the Chamfer"
+  remove_taper: "Remove the Taper"
+  # What taking a modifier away does, its copies in the part counted.
+  remove_modifier_tip: "The body gets its former shape back. What it holds is kept"
+  remove_modifier_tip_plural: "The %{count} instances of the body get their former shape back. What they hold is kept"
+  # Erases a body holding others with them, in the navigator.
+  erase_branch: "Erase the Branch"
   remove_slice: "Remove the Slicing"
   remove_trim: "Remove the Trimming"
   remove_paneling: "Remove the Paneling"
@@ -2474,6 +2482,7 @@ operation:
   slice: "Slice"
   detach: "Detach"
   remove_generator: "Remove the Generator"
+  remove_modifier: "Remove the Modifier"
   # The content of parts made turned with their panel's axes, after the operation that turned them.
   turn_made: "Turn the Parts' Content"
   set_slice: "Edit the Slicing"
