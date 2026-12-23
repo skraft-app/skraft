@@ -2694,6 +2694,7 @@ crash:
   title: "Skraft Quit Unexpectedly"
   message: "Skraft ran into an error and must close.\n\n%{error}"
   message_logged: "Skraft ran into an error and must close.\n\n%{error}\n\nThe details are in %{path}"
+  gpu_lost: "The graphics card no longer responds, or its driver stopped. Updating this driver may be enough.\n\n%{reason}"
   recoverable: "Your modified documents were saved automatically: at the next launch, Skraft will offer to recover them."
   web:
     title: "Skraft Stopped"

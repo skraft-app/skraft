@@ -92,14 +92,15 @@ and `?webgpu=noadapter` makes it give no adapter, to try both.
 The kernel's panics are not the app's death: its thread or its worker turns them into errors and
 is started again ([Kernel](../model/kernel.md)). The interface's are.
 
-- **Desktop** (`system/crash.rs`): the main thread's panic, or a window that cannot open, is
-  appended to `crash.log` in the user's local data folder (`%LOCALAPPDATA%\Skraft`,
-  `~/Library/Application Support/Skraft`, `~/.local/share/Skraft`; started over beyond 1 MB),
-  and shown in a dialog naming that file — and, when its session of autosaves holds documents,
-  saying they will be offered back at the next launch, the report kept with them
-  ([Autosave and recovery](../io/autosave.md#the-crashs-report)); then the app ends. The log also
-  keeps, without a dialog, the first GPU allocation refused, which the app goes on after
-  ([Out of memory](../render/display.md#out-of-memory)); each entry names the GPU drawn with.
+- **Desktop** (`system/crash.rs`): the main thread's panic, the GPU lost ([GPU
+  lost](../render/display.md#gpu-lost)), or a window that cannot open, is appended to
+  `crash.log` in the user's local data folder (`%LOCALAPPDATA%\Skraft`, `~/Library/Application
+  Support/Skraft`, `~/.local/share/Skraft`; started over beyond 1 MB), and shown in a dialog
+  naming that file — and, when its session of autosaves holds documents, saying they will be
+  offered back at the next launch, the report kept with them ([Autosave and
+  recovery](../io/autosave.md#the-crashs-report)); then the app ends. The log also keeps,
+  without a dialog, the first GPU allocation refused, which the app goes on after ([Out of
+  memory](../render/display.md#out-of-memory)); each entry names the GPU drawn with.
 - **Web** (`system/web_crash.rs`, `web/index.html`): the page outlives its app, whose canvas
   stays frozen — eframe unhooks the page's events at a panic. Three deaths are caught: a
   **panic** (a hook chained after eframe's, which calls the page's `skraftCrashed`), a **trap**

@@ -2939,6 +2939,8 @@ crash:
   title: "Skraft s'est arrêté"
   message: "Skraft a rencontré une erreur et doit se fermer.\n\n%{error}"
   message_logged: "Skraft a rencontré une erreur et doit se fermer.\n\n%{error}\n\nLe détail est dans %{path}"
+  # In place of the error, the GPU lost (docs/render/display.md#gpu-lost).
+  gpu_lost: "La carte graphique ne répond plus, ou son pilote s'est arrêté. Mettre à jour ce pilote peut suffire.\n\n%{reason}"
   # Added when documents were saved automatically (docs/io/autosave.md).
   recoverable: "Vos documents modifiés ont été sauvegardés automatiquement : au prochain lancement, Skraft vous proposera de les récupérer."
   # The page's overlay when the web app dies (docs/ui/loading.md#when-the-app-dies).

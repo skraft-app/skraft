@@ -8,7 +8,7 @@ use crate::kit::widgets::ModalBox;
 use crate::system::autosave::{Found, Meta, Recovered, Store};
 
 /// How long a document stays unchanged before it is saved: a burst of changes writes it once.
-const AFTER: f64 = 3.0;
+pub(super) const AFTER: f64 = 3.0;
 
 #[derive(Default)]
 pub(super) struct Autosave {
@@ -33,6 +33,14 @@ impl Autosave {
             s.find_orphans(&found, ctx);
         }
         Self { store, found, ..Self::default() }
+    }
+
+    /// Waits for the documents to be written, the app about to end.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(super) fn finish(&mut self) {
+        if let Some(s) = &mut self.store {
+            s.finish();
+        }
     }
 
     /// The app quits, its documents answered for: its session goes.
@@ -96,10 +104,10 @@ fn ago(saved: u64) -> String {
 }
 
 impl SkraftApp {
-    /// Each frame: the modified documents unchanged for [`AFTER`], nothing computing, written;
+    /// Each frame: the modified documents unchanged for `after` seconds ([`AFTER`]), nothing computing, written;
     /// the others' files dropped (saved, unmodified again, closed). A frame is asked for when
     /// the next one is due.
-    pub(super) fn autosave_documents(&mut self, ctx: &egui::Context) {
+    pub(super) fn autosave_documents(&mut self, ctx: &egui::Context, after: f64) {
         let Autosave { store: Some(store), written, seen, .. } = &mut self.autosave else { return };
         let now = ctx.input(|i| i.time);
         let open: Vec<DocId> = self.docs.iter().map(|d| d.id).collect();
@@ -127,7 +135,7 @@ impl SkraftApp {
             if since.0 != revision {
                 *since = (revision, now);
             }
-            let wait = AFTER - (now - since.1);
+            let wait = after - (now - since.1);
             if wait > 0.0 || d.editor.busy() || d.editor.is_importing() {
                 ctx.request_repaint_after(std::time::Duration::from_secs_f64(wait.max(0.5)));
                 continue;

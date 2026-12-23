@@ -332,6 +332,20 @@ before anything is made again. A view that does not fit even alone would be made
 every frame: hence the steps, which end. The light mode is set on its own here, not on a guess
 about the GPU: it just ran out.
 
+### GPU lost
+
+The driver reset, updated or at fault, the device is gone for good and wgpu says nothing more:
+egui's next frame would panic on a buffer it cannot make, a message that misleads. On the
+desktop, `system::gpu_errors` notes the loss when wgpu tells it, and the frame's end
+(`end_when_gpu_lost`) writes the modified documents at once
+([Autosave](../io/autosave.md#what-is-saved-and-when)), then ends the app as a crash does: why in
+`crash.log`, with Direct3D's own reason (`GetDeviceRemovedReason`), a box saying so, the documents
+offered back at the next launch. A panic that comes first is told as the loss, its own message kept
+in the log. On the web, the page's overlay tells it.
+
+**Why:** eframe makes its device once, at launch: it cannot be given another, so the app cannot go
+on. The callback only notes: wgpu calls it in the middle of a call of ours.
+
 ### Light mode
 
 For a modest GPU, the renderer draws at `Quality::Light` (`Renderer::with_quality`): **one
