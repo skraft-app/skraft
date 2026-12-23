@@ -34,9 +34,10 @@ over the app's values, it takes theirs.
 ## The presets
 
 `Preferences::presets` (`presets::Presets`): per **dictionary**, a kind of action's settings
-(`Preset::DICTIONARY`: `cutting`, `export`, `print`, `print_list`), a `Dictionary` — `mine`, the user's defaults;
+(`Preset::DICTIONARY`: `cutting`, `export`, `print`, `print_list`, `flat`), a `Dictionary` — `mine`, the user's defaults;
 `named`, the named presets by name (the cutting diagram's: `cutting`,
-[Parts list](parts-list.md#a-groups-cutting-diagram); the export's: `export`, [Export](../io/export.md); a diagram's print's: `print`,
+[Parts list](parts-list.md#a-groups-cutting-diagram); the export's: `export`, [Export](../io/export.md); the flat files' layers': `flat`,
+[DXF and SVG of a part](../io/flat-export.md#the-layers); a diagram's print's: `print`,
 [Printing](../io/printing.md#cutting-diagrams); the list's: `print_list`, [Printing](../io/printing.md#the-parts-list);
 a material type's: `material.<kind>`, [Catalog cards](catalog.md)); `last`, the last run's settings when they are not the
 project's. A dictionary may be named at run time (`Dict`, `names_in`, `mine_in`, `handle_in`), its app
@@ -54,7 +55,8 @@ A name is refused empty or another preset's of the dictionary (`name_refusal`: �
 nom », « Un préréglage porte déjà ce nom »), its spaces around trimmed. `Presets::handle` does
 what the menu decided on the box's settings: restores (`Handled::Fill`), saves, creates, renames,
 deletes (`Handled::Changed`, a toast's text; the preferences to write), or refuses
-(`Handled::Refused`: a name taken, a preset gone meanwhile).
+(`Handled::Refused`: a name taken, a preset gone meanwhile); `Handled::filled` says the last two in
+a toast and gives the settings to fill the box with.
 
 ## The « Préréglages » menu
 

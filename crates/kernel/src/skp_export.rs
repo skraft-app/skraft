@@ -6,6 +6,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::LengthUnit;
+
 use crate::{ExportProduct, Facets};
 
 /// What to write: products, the top one, the release, how fine curved faces are.
@@ -29,7 +31,7 @@ pub struct SkpExport {
 /// How a SketchUp file shows lengths (Model Info › Units), as the document shows them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SkpUnits {
-    pub unit: SkpUnit,
+    pub unit: LengthUnit,
     /// Decimals shown (SketchUp holds 0 to 6).
     pub decimals: u8,
     /// The unit's symbol after a length.
@@ -38,18 +40,8 @@ pub struct SkpUnits {
 
 impl Default for SkpUnits {
     fn default() -> Self {
-        SkpUnits { unit: SkpUnit::Millimeter, decimals: 0, symbol: false }
+        SkpUnits { unit: LengthUnit::Millimeter, decimals: 0, symbol: false }
     }
-}
-
-/// A length unit SketchUp shows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub enum SkpUnit {
-    Millimeter,
-    Centimeter,
-    Meter,
-    Inch,
-    Foot,
 }
 
 /// An image a texture shows: its bytes, a PNG or a JPEG.
@@ -76,7 +68,8 @@ pub(crate) mod write {
     use glam::{DAffine3, DVec3};
     use skpwright::{Definition, GeometryRun, Material, Mesh, MeshEdge, MeshFace, Model, PlacedInstance};
 
-    use super::{SkpExport, SkpRelease, SkpUnit, SkpUnits};
+    use super::{SkpExport, SkpRelease, SkpUnits};
+    use crate::LengthUnit;
     use crate::disjoint::DisjointSets;
     use crate::export::triangles;
     use crate::snaps::is_planar;
@@ -93,11 +86,11 @@ pub(crate) mod write {
     pub(crate) fn units(u: SkpUnits) -> skpwright::Units {
         // SketchUp's codes: lengths 0 in, 1 ft, 2 mm, 3 cm, 4 m; areas and volumes alike.
         let code = match u.unit {
-            SkpUnit::Inch => 0,
-            SkpUnit::Foot => 1,
-            SkpUnit::Millimeter => 2,
-            SkpUnit::Centimeter => 3,
-            SkpUnit::Meter => 4,
+            LengthUnit::Inch => 0,
+            LengthUnit::Foot => 1,
+            LengthUnit::Millimeter => 2,
+            LengthUnit::Centimeter => 3,
+            LengthUnit::Meter => 4,
         };
         let decimals = u.decimals.min(6);
         skpwright::Units {
@@ -634,7 +627,7 @@ mod tests {
                 root: 0,
                 release,
                 facets: Facets::Normal,
-                units: SkpUnits { unit: SkpUnit::Centimeter, decimals: 1, symbol: true },
+                units: SkpUnits { unit: LengthUnit::Centimeter, decimals: 1, symbol: true },
                 images: vec![SkpImage { bytes: png.clone() }],
             };
             let model = skpwright::Model::parse(&written(export, vec![board.clone()])).unwrap();

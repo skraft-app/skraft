@@ -629,7 +629,46 @@ keypad:
 
 # Shown instead of the app in a window too small for it (docs/ui/interface.md#too-small).
 # A colour box and its panel (docs/ui/interface.md#colours).
+# The box of the flat files' layers ("Export Flat").
+flat_layers:
+  title: "Layers"
+  ok: "Apply"
+  open_tip: "Choose what the file holds, on which layers and in which colours"
+  unit: "Unit"
+  depths: "Depths"
+  flat: "Flat"
+  flat_tip: "Every contour at Z 0; the depth reads in the layer's name"
+  depth_to_z: "In Z"
+  depth_to_z_tip: "Each contour at its depth: the part's top is at Z 0, the rest below"
+  lines: "Lines"
+  name: "Layer name"
+  stroke: "Stroke"
+  fill: "Fill"
+  # %{diameter} and %{depth}: the variables below, in braces.
+  variables: "In a name, %{diameter} and %{depth} are replaced by the machining's."
+  dxf_note: "A DXF has no fill, and its strokes take the nearest of AutoCAD's 255 colours."
+  bad_name: "A name is needed, with this line's variables only: a bore has a diameter and a depth, a pocket a depth"
+  # Typed between braces in a layer's name: one word each.
+  var_diameter: "diameter"
+  var_depth: "depth"
+  line:
+    outline: "Outline"
+    outline_tip: "The part's edge all round"
+    through: "Cutout"
+    through_tip: "What goes right through the part and is no bore"
+    through_bore: "Through bore"
+    through_bore_tip: "The bores that go right through the part; their depth is its thickness"
+    bore: "Blind bore"
+    bore_tip: "The bores that do not go through the part"
+    pocket: "Pocket"
+    pocket_tip: "Grooves and other flat-bottomed hollows"
+    shaped: "Indicative"
+    shaped_tip: "Slopes, countersinks and rounds: they have no single depth"
+    text: "Text"
+    text_tip: "The part's name, at its middle"
 color:
+  none: "None"
+  clear: "Remove the colour"
   copy: "Copy color"
   paste: "Paste color"
   hex_tip: "A color: C49862, 196 152 98 or rgb(196, 152, 98)"
@@ -1738,8 +1777,10 @@ tool:
     layer:
       outline: "OUTLINE"
       through: "THROUGH"
+      bore: "BORE"
       pocket: "POCKET"
       shaped: "INDICATIVE"
+      text: "TEXT"
     option:
       format: "Format"
       format_tip: "The format of the file a click writes"

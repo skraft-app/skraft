@@ -981,6 +981,8 @@ pub struct Cx<'a> {
     pub panels_failed: &'a [FailedPanel],
     /// The parts seen flat the kernel projected lately ([`Preview::projection`]).
     pub projections: &'a [export_flat::KnownProjection],
+    /// How the flat files are laid out, but for their format, the tool's option.
+    pub flat_layout: &'a skraft_kernel::flat_file::FlatLayout,
     /// Since when the one shown is computed ([`Cx::now`]'s clock), while it is.
     pub projecting_since: Option<f64>,
     /// The steepest taper of the faces the tool previews, once found (docs/tools/taper.md):

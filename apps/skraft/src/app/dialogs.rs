@@ -80,10 +80,8 @@ impl SkraftApp {
             }
             Answer::Preset(event, choice) => {
                 let units = d.editor.document().settings().units.clone();
-                match self.prefs.presets.handle(event, &choice, &units) {
-                    crate::presets::Handled::Fill(choice) => dialog.choice = choice,
-                    crate::presets::Handled::Changed(said) => self.toasts.push(Note::success(said)),
-                    crate::presets::Handled::Refused(why) => self.toasts.push(Note::info(why)),
+                if let Some(choice) = self.prefs.presets.handle(event, &choice, &units).filled(&mut self.toasts) {
+                    dialog.choice = choice;
                 }
             }
         }
@@ -106,7 +104,6 @@ impl SkraftApp {
     /// The print box of the cutting diagram or the parts list: its PDF made at once from what is
     /// shown (the diagram's solution cached), then printed or saved.
     pub(super) fn print_cutting_dialog(&mut self, ctx: &egui::Context, frame: &eframe::Frame) {
-        use crate::presets::Handled;
         use crate::workspaces::parts::dialogs::print::{Answer, Choice, ListChoice, Output, Printed};
         let Some(dialog) = &mut self.print_cutting else { return };
         let Some(d) = self.docs.by_id_mut(dialog.doc) else {
@@ -150,22 +147,51 @@ impl SkraftApp {
                 }
             }
             Answer::Preset(event, printed) => {
-                let handled = match printed {
-                    Printed::Diagram(c) => match self.prefs.presets.handle(event, &c, &units) {
-                        Handled::Fill(c) => Handled::Fill(Printed::Diagram(c)),
-                        Handled::Changed(said) => Handled::Changed(said),
-                        Handled::Refused(why) => Handled::Refused(why),
-                    },
-                    Printed::List(c) => match self.prefs.presets.handle(event, &c, &units) {
-                        Handled::Fill(c) => Handled::Fill(Printed::List(c)),
-                        Handled::Changed(said) => Handled::Changed(said),
-                        Handled::Refused(why) => Handled::Refused(why),
-                    },
+                let filled = match printed {
+                    Printed::Diagram(c) => self.prefs.presets.handle(event, &c, &units).filled(&mut self.toasts).map(Printed::Diagram),
+                    Printed::List(c) => self.prefs.presets.handle(event, &c, &units).filled(&mut self.toasts).map(Printed::List),
                 };
-                match handled {
-                    Handled::Fill(printed) => dialog.printed = printed,
-                    Handled::Changed(said) => self.toasts.push(Note::success(said)),
-                    Handled::Refused(why) => self.toasts.push(Note::info(why)),
+                if let Some(printed) = filled {
+                    dialog.printed = printed;
+                }
+            }
+        }
+    }
+
+    /// Opens the box of the flat files' layers, on the last ones and the format of the tool's bar.
+    pub(super) fn open_flat_layers(&mut self) {
+        use skraft_model::kernel::flat_file::FlatLayout;
+        let Some(d) = self.docs.active() else { return };
+        let mut layout: FlatLayout = self.prefs.presets.last(&d.editor.document().settings().units);
+        if let Some(format) = d.editor.flat_format() {
+            layout.format = format;
+        }
+        self.flat_layers = Some(crate::workspaces::common::dialogs::flat_layers::Dialog::new(d.id, layout));
+    }
+
+    /// The flat files' layers' box: what it validates is the user's, for every document.
+    pub(super) fn flat_layers_dialog(&mut self, ctx: &egui::Context) {
+        use crate::workspaces::common::dialogs::flat_layers::Answer;
+        use skraft_model::kernel::flat_file::FlatLayout;
+        let Some(dialog) = &mut self.flat_layers else { return };
+        let Some(d) = self.docs.by_id_mut(dialog.doc) else {
+            self.flat_layers = None;
+            return;
+        };
+        let names = self.prefs.presets.names::<FlatLayout>();
+        match dialog.show(ctx, &names) {
+            Answer::Open => {}
+            Answer::Cancel => self.flat_layers = None,
+            Answer::Run(layout) => {
+                self.prefs.presets.set_last(&layout);
+                d.editor.set_flat_format(layout.format);
+                d.editor.set_flat_layout(layout);
+                self.flat_layers = None;
+            }
+            Answer::Preset(event, layout) => {
+                let units = d.editor.document().settings().units.clone();
+                if let Some(layout) = self.prefs.presets.handle(event, &layout, &units).filled(&mut self.toasts) {
+                    dialog.layout = layout;
                 }
             }
         }
@@ -180,7 +206,6 @@ impl SkraftApp {
     /// The parts list's options' box: what it validates is the document's strategy, kept beside
     /// it — not modified nor undone (decision 0081).
     pub(super) fn parts_options_dialog(&mut self, ctx: &egui::Context) {
-        use crate::presets::Handled;
         use crate::workspaces::parts::dialogs::options::Answer;
         use skraft_model::cutlist::PartsSort;
         let Some(dialog) = &mut self.parts_options else { return };
@@ -198,10 +223,8 @@ impl SkraftApp {
             }
             Answer::Preset(event, sort) => {
                 let units = d.editor.document().settings().units.clone();
-                match self.prefs.presets.handle(event, &sort, &units) {
-                    Handled::Fill(sort) => dialog.sort = sort.complete(),
-                    Handled::Changed(said) => self.toasts.push(Note::success(said)),
-                    Handled::Refused(why) => self.toasts.push(Note::info(why)),
+                if let Some(sort) = self.prefs.presets.handle(event, &sort, &units).filled(&mut self.toasts) {
+                    dialog.sort = sort.complete();
                 }
             }
         }
@@ -228,7 +251,6 @@ impl SkraftApp {
     /// The cutting diagram's box: « Calepinage » keeps its settings as the group's and shows its
     /// diagram; its presets kept in the preferences.
     pub(super) fn cutting_dialog(&mut self, ctx: &egui::Context) {
-        use crate::presets::Handled;
         use crate::workspaces::parts::dialogs::cutting::Answer;
         let Some(dialog) = &mut self.cutting else { return };
         let Some(d) = self.docs.by_id_mut(dialog.doc) else {
@@ -256,11 +278,11 @@ impl SkraftApp {
                 d.parts_list.show_diagram(material, dim);
                 self.cutting = None;
             }
-            Answer::Preset(event, current) => match self.prefs.presets.handle(event, &current, &units) {
-                Handled::Fill(settings) => dialog.fill(settings, &units),
-                Handled::Changed(said) => self.toasts.push(Note::success(said)),
-                Handled::Refused(why) => self.toasts.push(Note::info(why)),
-            },
+            Answer::Preset(event, current) => {
+                if let Some(settings) = self.prefs.presets.handle(event, &current, &units).filled(&mut self.toasts) {
+                    dialog.fill(settings, &units);
+                }
+            }
         }
     }
 

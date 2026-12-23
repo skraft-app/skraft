@@ -1,5 +1,5 @@
 {
-  "summary": "A machined board seen flat, then saved as a DXF: its outline and its machinings by depth (guide/fr/export-flat.md).",
+  "summary": "A machined board seen flat, its outline and its machinings by depth; the box of the file's layers (guide/fr/export-flat.md).",
   "steps": [
     { "call": "view.camera", "params": { "perspective": true, "eye": [60, -330, 380], "target": [150, 90, 0] } },
     { "note": "A board, 300 × 200, 18 thick, opened to machine it.",
@@ -27,7 +27,13 @@
     { "call": "tool.input", "params": { "inputs": [{ "tool": "export_flat" }] } },
     { "call": "app.state", "expect": { "/tool": "export_flat" } },
     { "shot": "export-flat-03-options", "around": "tool_card",
-      "number": ["option:format:dxf", "option:format:svg", "option:origin:corner", "option:origin:part", "option:overflow"] },
+      "number": ["option:format:dxf", "option:format:svg", "option:origin:corner", "option:origin:part", "option:overflow", "option:layers"] },
+    { "note": "The box of the layers, as an SVG has them, closed without a change.",
+      "call": "ui.click", "params": { "where": { "handle": "option:format:svg" } }, "window": true },
+    { "call": "ui.click", "params": { "where": { "handle": "option:layers" } }, "window": true },
+    { "shot": "export-flat-04-layers", "around": "modal" },
+    { "call": "ui.click", "params": { "where": { "handle": "flat_layers.cancel" } }, "window": true },
+    { "call": "ui.click", "params": { "where": { "handle": "option:format:dxf" } }, "window": true },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
     { "note": "Over the board's top: its outline and its machinings, as the file will have them.",
       "call": "tool.input", "params": { "inputs": [{ "option": { "key": "overflow", "value": { "length": 10 } } }, { "hover": { "at": [100, 100, 18] } }] } },

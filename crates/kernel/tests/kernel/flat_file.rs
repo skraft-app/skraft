@@ -3,16 +3,34 @@
 use std::f64::consts::{FRAC_PI_4, PI};
 
 use glam::{DAffine3, DVec2, DVec3};
-use skraft_kernel::flat_file::{Contour, FlatDrawing, FlatFormat, LayerNames};
+use skraft_kernel::flat_file::{Contour, FlatDrawing, FlatFormat, FlatLayout, LineStyle, Rgb};
 use skraft_kernel::projection::{Projection, ProjectionTask};
-use skraft_kernel::{BooleanOp, Solid};
+use skraft_kernel::{BooleanOp, LengthUnit, Solid};
 
-fn names() -> LayerNames {
-    LayerNames { outline: "Contour".into(), through: "Traversant".into(), pocket: "Poche é".into(), shaped: "Indicatif".into() }
+fn layout(format: FlatFormat) -> FlatLayout {
+    let line = |name: &str, stroke: Rgb| LineStyle { written: true, name: name.into(), stroke: Some(stroke), fill: None };
+    FlatLayout {
+        format,
+        unit: LengthUnit::Millimeter,
+        depth_to_z: false,
+        outline: line("CONTOUR", [0, 0, 255]),
+        through: line("TRAVERSANT", [255, 0, 255]),
+        through_bore: line("PERCAGE_{diameter}_TRAVERSANT", [255, 0, 255]),
+        bore: line("PERÇAGE_{diameter}_{depth}", [0, 191, 255]),
+        pocket: line("POCHE_{depth}", [0, 191, 255]),
+        shaped: line("INDICATIF", [128, 128, 128]),
+        text: LineStyle { written: false, ..line("TEXTE", [0, 160, 0]) },
+    }
 }
 
 fn drawn(p: &Projection, origin: DVec2) -> FlatDrawing {
-    FlatDrawing::new(p, origin, &names())
+    FlatDrawing::new(p, origin, &layout(FlatFormat::Dxf), "")
+}
+
+/// The board's file, from its corner.
+fn written(layout: &FlatLayout, text: &str) -> String {
+    let p = board();
+    String::from_utf8(FlatDrawing::new(&p, p.bounds().unwrap().0, layout, text).to_file()).unwrap()
 }
 
 /// A board 100 × 60 × 18, less a bore right through, one over its edge 11 deep and a slot with
@@ -32,14 +50,14 @@ fn board() -> Projection {
 fn each_depth_has_its_layer() {
     let p = board();
     let d = drawn(&p, p.bounds().unwrap().0);
-    let layers: Vec<(&str, usize)> = d.layers.iter().map(|l| (l.name.as_str(), l.contours.len())).collect();
-    assert_eq!(layers, [("CONTOUR", 1), ("TRAVERSANT", 1), ("POCHE_E_5.25", 1), ("POCHE_E_11.0", 1)]);
+    let layers: Vec<(&str, usize)> = d.layers.iter().map(|l| (l.name.as_str(), l.areas.len())).collect();
+    assert_eq!(layers, [("CONTOUR", 1), ("POCHE_5.25", 1), ("PERCAGE_15.0_11.0", 1), ("PERCAGE_10.0_TRAVERSANT", 1)]);
     // From the outline's corner; the bore over the edge whole.
-    let Contour::Circle { centre, radius } = d.layers[3].contours[0] else { panic!("{:?}", d.layers[3]) };
+    let Contour::Circle { centre, radius } = d.layers[2].areas[0].contours[0] else { panic!("{:?}", d.layers[2]) };
     assert!(centre.distance(DVec2::new(50.0, 2.0)) < 1e-6 && (radius - 7.5).abs() < 1e-9);
     assert!(d.bounds.0.distance(DVec2::new(0.0, -5.5)) < 1e-6 && d.bounds.1.distance(DVec2::new(100.0, 60.0)) < 1e-6, "{:?}", d.bounds);
     // The slot's ends are arcs, half a turn each.
-    let Contour::Path(slot) = &d.layers[2].contours[0] else { panic!() };
+    let Contour::Path(slot) = &d.layers[1].areas[0].contours[0] else { panic!() };
     assert_eq!((slot.len(), slot.iter().filter(|v| (v.bulge.abs() - 1.0).abs() < 1e-9).count()), (4, 2));
     // From the part's origin.
     assert!(drawn(&p, DVec2::ZERO).bounds.1.distance(DVec2::new(110.0, 80.0)) < 1e-6);
@@ -52,7 +70,7 @@ fn a_long_arc_is_cut_in_two() {
     let s = Solid::new_cylinder(DVec3::ZERO, 20.0, 10.0).unwrap().boolean(&quarter, BooleanOp::Difference).unwrap();
     let p = s.project(&ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![] }, &[]).unwrap();
     let d = drawn(&p, DVec2::ZERO);
-    let Contour::Path(path) = &d.layers[0].contours[0] else { panic!() };
+    let Contour::Path(path) = &d.layers[0].areas[0].contours[0] else { panic!() };
     let swept: f64 = path.iter().map(|v| 4.0 * v.bulge.atan()).sum();
     assert!((swept - 6.0 * FRAC_PI_4).abs() < 1e-6 && path.iter().all(|v| 4.0 * v.bulge.atan() <= PI), "{path:?}");
 }
@@ -65,8 +83,7 @@ fn values<'a>(dxf: &'a str, code: &str) -> Vec<&'a str> {
 
 #[test]
 fn a_dxf_is_pairs_of_lines_with_handles_of_their_own() {
-    let p = board();
-    let dxf = String::from_utf8(drawn(&p, p.bounds().unwrap().0).to_file(FlatFormat::Dxf)).unwrap();
+    let dxf = written(&layout(FlatFormat::Dxf), "");
     assert!(dxf.is_ascii() && dxf.lines().count().is_multiple_of(2) && dxf.ends_with("EOF\n"));
     let kinds = values(&dxf, "0");
     let count = |k: &str| kinds.iter().filter(|x| **x == k).count();
@@ -81,8 +98,69 @@ fn a_dxf_is_pairs_of_lines_with_handles_of_their_own() {
 
 #[test]
 fn an_svg_is_in_millimetres_y_down() {
-    let p = board();
-    let svg = String::from_utf8(drawn(&p, p.bounds().unwrap().0).to_file(FlatFormat::Svg)).unwrap();
+    let svg = written(&layout(FlatFormat::Svg), "");
     assert!(svg.contains("width=\"100.2mm\" height=\"65.7mm\" viewBox=\"-0.1 -60.1 100.2 65.7\""), "{svg}");
-    assert!(svg.contains("<g id=\"POCHE_E_11.0\"") && svg.contains("<circle cx=\"50\" cy=\"-2\" r=\"7.5\"/>"), "{svg}");
+    assert!(svg.contains("<g id=\"PERCAGE_15.0_11.0\"") && svg.contains("<circle cx=\"50\" cy=\"-2\" r=\"7.5\"/>"), "{svg}");
+}
+
+#[test]
+fn a_line_is_written_as_its_row_says() {
+    let mut l = layout(FlatFormat::Svg);
+    l.outline.fill = Some([0, 0, 0]);
+    l.outline.stroke = None;
+    l.through_bore.fill = Some([255, 255, 255]);
+    l.pocket.written = false;
+    l.bore.name = "Tourillon".into();
+    l.text.written = true;
+    let svg = written(&l, "Côté <1>");
+    assert!(svg.contains("<g id=\"CONTOUR\"") && svg.contains("fill=\"#000000\" fill-rule=\"evenodd\" stroke=\"none\""), "{svg}");
+    assert!(svg.contains("<g id=\"Tourillon\"") && !svg.contains("POCHE") && svg.contains(">Côté &lt;1&gt;</text>"), "{svg}");
+    // The hole over the outline it is in.
+    assert!(svg.find("TRAVERSANT") > svg.find("CONTOUR"));
+}
+
+/// Two rows of one name keep each its colour.
+#[test]
+fn a_name_shared_keeps_both_colours() {
+    let mut l = layout(FlatFormat::Svg);
+    l.through_bore.name = "contour".into();
+    l.pocket.name = "CONTOUR".into();
+    let svg = written(&l, "");
+    assert!(svg.contains("<g id=\"CONTOUR\"") && svg.contains("<g id=\"CONTOUR-2\""), "{svg}");
+    l.format = FlatFormat::Dxf;
+    let dxf = written(&l, "");
+    let layers = values(&dxf, "2").iter().filter(|n| n.eq_ignore_ascii_case("contour")).count();
+    assert_eq!(layers, 1);
+    // The three layers' (0, CONTOUR, PERCAGE), then the entities that are not their layer's.
+    assert_eq!(values(&dxf, "62"), ["7", "5", "140", "140", "6"]);
+}
+
+#[test]
+fn a_dxf_goes_down_in_z_in_its_unit() {
+    let mut l = layout(FlatFormat::Dxf);
+    (l.depth_to_z, l.unit) = (true, LengthUnit::Inch);
+    l.text.written = true;
+    let dxf = written(&l, "Côté");
+    // The slot's depth; the bore's and the hole's among the other heights.
+    assert_eq!(values(&dxf, "38"), ["-0.20669291"]);
+    let z = values(&dxf, "30");
+    assert!(z.contains(&"-0.43307087") && z.contains(&"-0.70866142"), "{z:?}");
+    assert!(dxf.contains("PERCAGE_0.59055_0.43307") && dxf.contains("C\\U+00F4t\\U+00E9") && dxf.is_ascii());
+}
+
+/// A pocket around an island: filled, one path.
+#[test]
+fn an_island_is_not_filled() {
+    let ring = |x: f64, s: f64| Solid::new_box(DVec3::new(x, x, 5.0), DVec3::new(s, s, 20.0)).unwrap();
+    let tool = ring(20.0, 60.0).boolean(&ring(40.0, 20.0), BooleanOp::Difference).unwrap();
+    let s = Solid::new_box(DVec3::ZERO, DVec3::new(100.0, 100.0, 18.0)).unwrap().boolean(&tool, BooleanOp::Difference).unwrap();
+    let p = s.project(&ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![] }, &[]).unwrap();
+    let mut l = layout(FlatFormat::Svg);
+    let paths = |l: &FlatLayout| {
+        let svg = String::from_utf8(FlatDrawing::new(&p, DVec2::ZERO, l, "").to_file()).unwrap();
+        svg.matches("<path").count()
+    };
+    assert_eq!(paths(&l), 3);
+    l.pocket.fill = Some([200, 200, 200]);
+    assert_eq!(paths(&l), 2);
 }
