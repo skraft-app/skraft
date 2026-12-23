@@ -8,7 +8,7 @@ use std::f64::consts::TAU;
 use glam::DVec2;
 use solidcore_record::{Loop2, Region2, Seg2};
 
-use super::flat::{at, loop_points, point, side, v};
+use super::flat::{across, at, held, loop_points, point, side, v};
 use crate::clip::{self, Path, Paths};
 use crate::disjoint::DisjointSets;
 use crate::profile::Side;
@@ -64,20 +64,13 @@ pub(super) fn slack(p: &Paths) -> f64 {
 }
 
 /// Where the polygons' borders cross the level `y`, in order.
-fn across(p: &Paths, y: f64) -> Vec<f64> {
-    let mut across: Vec<f64> = p
-        .iter()
-        .flat_map(|p| (0..p.len()).map(move |i| (p[i], p[(i + 1) % p.len()])))
-        .filter(|(a, b)| (a[1] > y) != (b[1] > y))
-        .map(|(a, b)| a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]))
-        .collect();
-    across.sort_by(f64::total_cmp);
-    across
+fn levelled(p: &Paths, y: f64) -> Vec<f64> {
+    across(p.iter().flat_map(|p| (0..p.len()).map(move |i| (p[i].into(), p[(i + 1) % p.len()].into()))), y)
 }
 
 /// Is the point in what the polygons cover?
 pub(super) fn covers(p: &Paths, at: DVec2) -> bool {
-    across(p, at.y).iter().filter(|x| **x < at.x).count() % 2 == 1
+    held(&levelled(p, at.y), at)
 }
 
 /// A point well inside what the polygons cover: the middle of the widest stretch on the level
@@ -87,7 +80,7 @@ pub(super) fn inside(p: &Paths) -> Option<DVec2> {
     levels.sort_by(f64::total_cmp);
     let band = levels.windows(2).max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])))?;
     let y = f64::midpoint(band[0], band[1]);
-    let across = across(p, y);
+    let across = levelled(p, y);
     let (pairs, _) = across.as_chunks::<2>();
     let widest = pairs.iter().max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])))?;
     Some(DVec2::new(f64::midpoint(widest[0], widest[1]), y))

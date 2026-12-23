@@ -62,6 +62,9 @@ fn spans(s: &Seg2, sag: f64) -> u32 {
     (length / (4.0 * sag)).sqrt().ceil().clamp(8.0, 512.0) as u32
 }
 
+/// How far apart a ring and a border are not looked at (mm).
+const NEAR: f64 = 1e-6;
+
 /// The points around a closed loop, the first not said again at the end, its curves within `sag`.
 pub fn loop_points(l: &Loop2, sag: f64) -> Vec<DVec2> {
     let mut out = Vec::new();
@@ -74,6 +77,66 @@ pub fn loop_points(l: &Loop2, sag: f64) -> Vec<DVec2> {
             }
         }
         out.pop();
+    }
+    out
+}
+
+/// The segments round a closed ring of points.
+fn chords(ring: &[DVec2]) -> impl Iterator<Item = (DVec2, DVec2)> + '_ {
+    (0..ring.len()).map(|i| (ring[i], ring[(i + 1) % ring.len()]))
+}
+
+/// Where the chords of closed rings cross the level `y`, in order.
+pub(super) fn across(chords: impl Iterator<Item = (DVec2, DVec2)>, y: f64) -> Vec<f64> {
+    let crossed = chords.filter(|(a, b)| (a.y > y) != (b.y > y));
+    let mut across: Vec<f64> = crossed.map(|(a, b)| a.x + (b.x - a.x) * (y - a.y) / (b.y - a.y)).collect();
+    across.sort_by(f64::total_cmp);
+    across
+}
+
+/// Do closed rings, crossing the level of `p` at `across`, hold it?
+pub(super) fn held(across: &[f64], p: DVec2) -> bool {
+    across.iter().filter(|x| **x < p.x).count() % 2 == 1
+}
+
+/// The chords of `ring` cut where they cross the closed rings `borders`, in order, each piece with
+/// whether it is outside them.
+pub fn parted(ring: &[DVec2], borders: &[Vec<DVec2>]) -> Vec<(DVec2, DVec2, bool)> {
+    let borders: Vec<(DVec2, DVec2)> = borders.iter().flat_map(|r| chords(r)).collect();
+    let mut out = Vec::new();
+    // It changes only where a border is crossed: looked for only there.
+    let mut outside: Option<bool> = None;
+    for (a, b) in chords(ring) {
+        let u = b - a;
+        let (lo, hi) = (a.min(b) - NEAR, a.max(b) + NEAR);
+        let mut cuts = vec![0.0, 1.0];
+        for &(p, q) in &borders {
+            if p.max(q).cmplt(lo).any() || p.min(q).cmpgt(hi).any() {
+                continue;
+            }
+            let w = q - p;
+            let d = u.perp_dot(w);
+            if d != 0.0 {
+                let (t, k) = ((p - a).perp_dot(w) / d, (p - a).perp_dot(u) / d);
+                let on = -1e-9..=1.0 + 1e-9;
+                if on.contains(&t) && on.contains(&k) {
+                    cuts.push(t.clamp(0.0, 1.0));
+                }
+            }
+        }
+        if cuts.len() > 2 {
+            outside = None;
+        }
+        cuts.sort_by(f64::total_cmp);
+        for w in cuts.windows(2).filter(|w| w[1] - w[0] > 1e-9) {
+            let middle = a + u * f64::midpoint(w[0], w[1]);
+            let is = match outside {
+                Some(is) => is,
+                None => !held(&across(borders.iter().copied(), middle.y), middle),
+            };
+            out.push((a + u * w[0], a + u * w[1], is));
+            outside = (cuts.len() == 2).then_some(is);
+        }
     }
     out
 }
@@ -100,4 +163,29 @@ pub(super) fn on_mesh(mesh: &[[DVec3; 3]], p: DVec2) -> Option<f64> {
     };
     let over = mesh.iter().map(shares).filter(|s| s.0.is_finite()).max_by(|a, b| a.0.total_cmp(&b.0));
     over.map(|s| s.1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn square(lo: f64, hi: f64) -> Vec<DVec2> {
+        [(lo, lo), (hi, lo), (hi, hi), (lo, hi)].map(|(x, y)| DVec2::new(x, y)).to_vec()
+    }
+
+    fn outside(pieces: &[(DVec2, DVec2, bool)]) -> f64 {
+        pieces.iter().filter(|p| p.2).map(|p| p.0.distance(p.1)).sum()
+    }
+
+    #[test]
+    fn a_ring_is_parted_where_it_leaves_the_borders() {
+        let ring = square(5.0, 15.0);
+        let pieces = parted(&ring, &[square(0.0, 10.0)]);
+        assert_eq!(pieces.len(), 6);
+        assert!((outside(&pieces) - 30.0).abs() < 1e-9);
+        // In a hole of the borders, it is outside them; within them, or away, whole.
+        assert!((outside(&parted(&square(4.0, 6.0), &[square(0.0, 10.0), square(3.0, 7.0)])) - 8.0).abs() < 1e-9);
+        assert_eq!(outside(&parted(&square(4.0, 6.0), &[square(0.0, 10.0)])), 0.0);
+        assert!((outside(&parted(&square(20.0, 21.0), &[square(0.0, 10.0)])) - 4.0).abs() < 1e-9);
+    }
 }

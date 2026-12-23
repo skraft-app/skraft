@@ -9,7 +9,7 @@ pub use solidcore_record::Region2;
 #[cfg(feature = "engine")]
 pub(crate) use flat::point;
 pub(crate) use flat::side;
-pub use flat::{loop_bounds, loop_points};
+pub use flat::{loop_bounds, loop_points, parted};
 
 #[cfg(feature = "engine")]
 mod curved;

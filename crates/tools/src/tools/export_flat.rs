@@ -9,7 +9,7 @@ use glam::{DAffine3, DMat3, DVec2, DVec3};
 use skraft_i18n::{t, tp};
 use skraft_kernel::Solid;
 use skraft_kernel::flat_file::{FlatDrawing, FlatFormat, LayerNames};
-use skraft_kernel::projection::{Projection, ProjectionTask, Region2, ToolSource, loop_points};
+use skraft_kernel::projection::{Projection, ProjectionTask, Region2, ToolSource, loop_points, parted};
 use skraft_model::{Direction, EntityPath, Frame};
 
 use super::kit::face::{Face, face_triangles};
@@ -135,10 +135,6 @@ fn sunk(region: &Region2, depth: impl Fn(DVec2) -> f64) -> Vec<Vec<DVec3>> {
     rings(region).map(|r| r.into_iter().map(|p| p.extend(-depth(p))).collect()).collect()
 }
 
-fn sides(ring: &[DVec2]) -> impl Iterator<Item = (DVec2, DVec2)> + '_ {
-    (0..ring.len()).map(|i| (ring[i], ring[(i + 1) % ring.len()]))
-}
-
 impl Lines {
     fn of(p: &Projection) -> Lines {
         let borders: Vec<Vec<DVec2>> = p.outline.iter().flat_map(rings).collect();
@@ -160,20 +156,20 @@ impl Lines {
             let depth = if m.through { p.thickness } else { m.depth };
             // As written: what the tool runs over, apart where it runs past the edge.
             let within = if m.through { &mut out.through } else { &mut out.depths };
-            let sunk = |lines: Vec<Vec<DVec2>>| {
+            let laid = |lines: Vec<Vec<DVec2>>| {
                 lines.into_iter().map(|l| l.into_iter().map(|q| q.extend(-depth)).collect::<Vec<_>>()).collect::<Vec<_>>()
             };
             for (cut, ring) in m.cuts.iter().flat_map(|c| rings(&c.region).map(move |r| (c, r))) {
                 let runs_over = m.open && !matches!(cut.source, ToolSource::Trace | ToolSource::Refused);
                 let past_edge = if cut.source == ToolSource::Walls { &mut out.computed } else { &mut out.over };
                 if runs_over {
-                    let pieces: Vec<_> = sides(&ring).flat_map(|s| parted(s, &borders)).collect();
+                    let pieces = parted(&ring, &borders);
                     let lines = |out: bool| chained(pieces.iter().filter(|p| p.2 == out).map(|p| (p.0, p.1)));
-                    past_edge.extend(sunk(lines(true)));
-                    within.extend(sunk(lines(false)));
+                    past_edge.extend(laid(lines(true)));
+                    within.extend(laid(lines(false)));
                 } else {
                     let closed = ring.iter().chain(ring.first()).copied().collect();
-                    within.extend(sunk(vec![closed]));
+                    within.extend(laid(vec![closed]));
                 }
             }
         }
@@ -199,29 +195,6 @@ fn chained(segments: impl Iterator<Item = (DVec2, DVec2)>) -> Vec<Vec<DVec2>> {
         out[last].extend(first.into_iter().skip(1));
     }
     out
-}
-
-/// The segment `s` cut where it crosses the rings `all`, each piece with whether it is outside them.
-fn parted((a, b): (DVec2, DVec2), all: &[Vec<DVec2>]) -> Vec<(DVec2, DVec2, bool)> {
-    let u = b - a;
-    let mut cuts = vec![0.0, 1.0];
-    for (p, q) in all.iter().flat_map(|r| sides(r)) {
-        let w = q - p;
-        let d = u.perp_dot(w);
-        if d != 0.0 {
-            let (t, k) = ((p - a).perp_dot(w) / d, (p - a).perp_dot(u) / d);
-            if (0.0..=1.0).contains(&t) && (0.0..=1.0).contains(&k) {
-                cuts.push(t);
-            }
-        }
-    }
-    cuts.sort_by(f64::total_cmp);
-    let outside = |p: DVec2| {
-        let crossed = |(a, b): (DVec2, DVec2)| (a.y > p.y) != (b.y > p.y) && p.x < a.x + (b.x - a.x) * (p.y - a.y) / (b.y - a.y);
-        all.iter().flat_map(|r| sides(r)).filter(|s| crossed(*s)).count() % 2 == 0
-    };
-    let pieces = cuts.windows(2).filter(|w| w[1] - w[0] > 1e-9);
-    pieces.map(|w| (a + u * w[0], a + u * w[1], outside(a + u * (w[0] + w[1]) / 2.0))).collect()
 }
 
 fn format(cx: &Cx<'_>) -> FlatFormat {
