@@ -4,7 +4,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use glam::{DVec2, Mat4, Vec4};
+use glam::{DVec2, Mat4};
 use skraft_render as render;
 use skraft_theme::Theme;
 use skraft_tools::Editor;
@@ -80,15 +80,9 @@ impl Shot {
 /// The clip-space transform that makes the part of the view between `min` and `max` (points of
 /// a view `view` large) the whole picture.
 fn crop(min: DVec2, max: DVec2, view: DVec2) -> Mat4 {
-    let scale = view / (max - min);
-    let center = DVec2::new((min.x + max.x) / view.x - 1.0, 1.0 - (min.y + max.y) / view.y);
-    let (sx, sy) = (scale.x as f32, scale.y as f32);
-    Mat4::from_cols(
-        Vec4::new(sx, 0.0, 0.0, 0.0),
-        Vec4::new(0.0, sy, 0.0, 0.0),
-        Vec4::Z,
-        Vec4::new(-sx * center.x as f32, -sy * center.y as f32, 0.0, 1.0),
-    )
+    let clip = |p: DVec2| DVec2::new(2.0 * p.x / view.x - 1.0, 1.0 - 2.0 * p.y / view.y);
+    let (top_left, bottom_right) = (clip(min), clip(max));
+    render::window_matrix(DVec2::new(top_left.x, bottom_right.y), DVec2::new(bottom_right.x, top_left.y))
 }
 
 /// `size` scaled down, ratio kept, to fit `limit` pixels a side.
@@ -171,6 +165,8 @@ const JPEG_QUALITY: u8 = 92;
 
 #[cfg(test)]
 mod tests {
+    use glam::Vec4;
+
     use super::*;
 
     #[test]

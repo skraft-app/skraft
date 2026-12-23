@@ -2659,6 +2659,18 @@ impl Renderer {
     }
 }
 
+/// What takes clip space's window `lo`–`hi` (x, y from -1 to 1) to the whole of it.
+pub fn window_matrix(lo: DVec2, hi: DVec2) -> Mat4 {
+    let size = hi - lo;
+    let (scale, shift) = (DVec2::splat(2.0) / size, -(hi + lo) / size);
+    Mat4::from_cols(
+        glam::Vec4::new(scale.x as f32, 0.0, 0.0, 0.0),
+        glam::Vec4::new(0.0, scale.y as f32, 0.0, 0.0),
+        glam::Vec4::Z,
+        glam::Vec4::new(shift.x as f32, shift.y as f32, 0.0, 1.0),
+    )
+}
+
 fn part_of(meshes: &std::collections::HashMap<u64, GpuMesh>, key: u64, part: u64) -> Option<(&GpuMesh, &PartRange)> {
     let m = meshes.get(&key)?;
     Some((m, m.parts.iter().find(|p| p.id == part)?))
