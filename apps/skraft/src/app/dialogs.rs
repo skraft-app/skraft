@@ -122,8 +122,7 @@ impl SkraftApp {
             Answer::Run(printed) => {
                 self.print_cutting = None;
                 let document = d.name();
-                let stem =
-                    std::path::Path::new(&document).file_stem().map_or_else(|| document.clone(), |s| s.to_string_lossy().into_owned());
+                let stem = model_stem(&document);
                 let page = printed.page();
                 let (bytes, title) = match printed {
                     Printed::Diagram(choice) => {
@@ -196,8 +195,7 @@ impl SkraftApp {
         };
         let Some(seen) = d.editor.take_file_parts() else { return };
         let Some((_, flat, layout)) = self.sheets_asked.take() else { return };
-        let document = d.name();
-        let stem = std::path::Path::new(&document).file_stem().map_or_else(|| document.clone(), |s| s.to_string_lossy().into_owned());
+        let stem = model_stem(&d.name());
         let written = flat.write(&seen, &layout);
         if !written.warnings.is_empty() {
             let level = crate::window::toasts::Level::Warning;
@@ -734,6 +732,6 @@ impl SkraftApp {
 }
 
 /// A document's name without its extension: the model's, an export's top product.
-fn model_stem(name: &str) -> String {
+pub(super) fn model_stem(name: &str) -> String {
     std::path::Path::new(name).file_stem().map_or_else(|| name.to_owned(), |s| s.to_string_lossy().into_owned())
 }
