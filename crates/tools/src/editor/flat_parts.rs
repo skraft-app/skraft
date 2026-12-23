@@ -171,6 +171,7 @@ pub struct FilePart {
 /// The parts seen for a cutting diagram's files, each from its two sides, in turn.
 #[derive(Default)]
 pub(super) struct FileParts {
+    components: Vec<Id>,
     asked: Vec<ProjectionPreview>,
     /// By their place in `asked`, as the answers.
     jobs: HashMap<JobId, usize>,
@@ -195,50 +196,65 @@ impl FileParts {
 impl Editor {
     /// Asks the kernel for the parts `components` as the files of a cutting diagram have them:
     /// seen from `side`, their machinings run `overflow` past their edge (mm). In place of those
-    /// asked before.
+    /// asked before; a component named twice is seen once.
     pub fn see_for_files(&mut self, components: &[Id], side: PartShapes, overflow: f64) {
         self.drop_file_parts();
-        let Some(normal) = side.normal() else { return };
-        for part in components.iter().filter_map(|c| self.history.document().part(*c).ok()) {
+        let mut files = FileParts::default();
+        if let Some(normal) = side.normal() {
             let from = |normal| DAffine3::from_mat3(along_part(normal, &DAffine3::IDENTITY, false));
-            self.file_parts.asked.push(ProjectionPreview::of(part, from(normal), overflow));
-            self.file_parts.asked.push(ProjectionPreview::of(part, from(-normal), 0.0));
+            for id in components {
+                if files.components.contains(id) {
+                    continue;
+                }
+                let Ok(part) = self.history.document().part(*id) else { continue };
+                files.components.push(*id);
+                files.asked.push(ProjectionPreview::of(part, from(normal), overflow));
+                files.asked.push(ProjectionPreview::of(part, from(-normal), 0.0));
+            }
         }
-        self.file_parts.seen = vec![None; self.file_parts.asked.len()];
+        files.seen = vec![None; files.asked.len()];
+        self.file_parts = Some(files);
         self.ask_file_parts();
     }
 
     /// Has the kernel see the next ones, a few at a time.
     pub(super) fn ask_file_parts(&mut self) {
-        while self.file_parts.jobs.len() < MAX_JOBS
-            && let Some(asked) = self.file_parts.asked.get(self.file_parts.next).cloned()
+        while let Some(files) = &self.file_parts
+            && files.jobs.len() < MAX_JOBS
+            && let Some(asked) = files.asked.get(files.next).cloned()
         {
             let id = self.project(&asked);
-            self.file_parts.jobs.insert(id, self.file_parts.next);
-            self.file_parts.next += 1;
+            if let Some(files) = &mut self.file_parts {
+                files.jobs.insert(id, files.next);
+                files.next += 1;
+            }
         }
     }
 
-    /// The parts asked for ([`Editor::see_for_files`]), in their order, once all have come;
-    /// `Err`, why one could not be seen.
-    pub fn take_file_parts(&mut self) -> Option<Vec<Result<FilePart, String>>> {
-        if self.file_parts.under_way() {
-            return None;
-        }
-        let mut seen = std::mem::take(&mut self.file_parts).seen.into_iter().flatten();
-        let mut out = Vec::new();
-        while let (Some(front), Some(back)) = (seen.next(), seen.next()) {
+    /// Are parts asked for ([`Editor::see_for_files`]), and neither taken nor given up on?
+    pub fn awaits_file_parts(&self) -> bool {
+        self.file_parts.is_some()
+    }
+
+    /// The parts asked for, by their component, once all have come; `Err`, why one could not be
+    /// seen. A component that is no part has none.
+    pub fn take_file_parts(&mut self) -> Option<HashMap<Id, Result<FilePart, String>>> {
+        let files = self.file_parts.take_if(|f| !f.under_way())?;
+        let mut seen = files.seen.into_iter().flatten();
+        let mut out = HashMap::new();
+        for id in files.components {
+            let (Some(front), Some(back)) = (seen.next(), seen.next()) else { break };
             let machined = |p: &Projection| {
                 p.machinings.iter().any(|m| !m.through) || !(p.slopes.is_empty() && p.cones.is_empty() && p.rounds.is_empty())
             };
-            out.push(front.map(|seen| FilePart { seen, behind: back.is_ok_and(|p| machined(&p)) }));
+            out.insert(id, front.map(|seen| FilePart { seen, behind: back.is_ok_and(|p| machined(&p)) }));
         }
         Some(out)
     }
 
     /// Gives up on the parts asked for.
     pub(super) fn drop_file_parts(&mut self) {
-        for id in std::mem::take(&mut self.file_parts).jobs.into_keys() {
+        for id in self.file_parts.take().into_iter().flat_map(|f| f.jobs.into_keys()) {
             self.kernel.cancel(id);
         }
     }

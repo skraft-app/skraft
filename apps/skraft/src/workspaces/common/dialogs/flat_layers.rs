@@ -157,7 +157,9 @@ impl Dialog {
                 l.depth_to_z = i == 1;
             }
         }
-        if let Some(s) = &mut self.sheets {
+        if let Some(s) = &mut self.sheets
+            && s.flat.side != PartShapes::Rectangle
+        {
             let bad = s.overflow().is_none();
             let label = t!("tool.export_flat.option.overflow");
             let help = t!("flat_layers.overflow_tip", spacing = s.units.format(s.flat.spacing));

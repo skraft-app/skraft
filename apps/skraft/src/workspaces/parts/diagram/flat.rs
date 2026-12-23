@@ -2,6 +2,8 @@
 //! OpenCutList's `cutlist_packing_write_worker.rb`: a file a sheet, identical ones once, each part
 //! in its place as the kernel sees it flat, without the engine.
 
+use std::collections::HashMap;
+
 use glam::{DAffine2, DVec2};
 use skraft_i18n::{t, tp};
 use skraft_model::cutlist::{Group, GroupKind};
@@ -119,13 +121,13 @@ impl FlatSheets {
         if self.side == PartShapes::Rectangle { Vec::new() } else { self.rows.iter().map(|r| r.component).collect() }
     }
 
-    /// The files, of the parts `seen` in the order of [`FlatSheets::parts`]: a part not seen
+    /// The files, of the parts `seen` by their component: a part not seen
     /// whole is written as the rectangle it is cut in, as the diagram draws it.
-    pub fn write(&self, seen: &[Result<FilePart, String>], layout: &FlatLayout) -> Written {
+    pub fn write(&self, seen: &HashMap<Id, Result<FilePart, String>>, layout: &FlatLayout) -> Written {
         let laid_on = |k: usize| self.sheets.iter().flat_map(|(s, _)| &s.pieces).any(|p| p.row == k);
-        let parts: Vec<Option<(&FilePart, (DVec2, DVec2))>> = (self.rows.iter().enumerate())
-            .map(|(k, r)| {
-                let part = seen.get(k)?.as_ref().ok()?;
+        let parts: Vec<Option<(&FilePart, (DVec2, DVec2))>> = (self.rows.iter())
+            .map(|r| {
+                let part = seen.get(&r.component)?.as_ref().ok()?;
                 let (lo, hi) = part.seen.bounds()?;
                 (hi - lo).abs_diff_eq(r.size, SAME_SIZE).then_some((part, (lo, hi)))
             })
@@ -204,23 +206,24 @@ mod tests {
     fn a_part_not_seen_is_its_rectangle() {
         let piece = |row, turned| Piece { row, middle: DVec2::new(200.0, 100.0), turned, size: DVec2::new(100.0, 50.0) };
         let sheet = |row| SheetLaid { size: DVec2::new(1000.0, 500.0), pieces: vec![piece(row, false)], offcuts: vec![], cuts: vec![] };
-        let row = |letter: &str| PartLaid { component: Id(1), letter: letter.into(), mirrored: false, size: DVec2::new(100.0, 50.0) };
+        let row =
+            |id: u64, letter: &str| PartLaid { component: Id(id), letter: letter.into(), mirrored: false, size: DVec2::new(100.0, 50.0) };
         let mut flat = FlatSheets {
             title: String::new(),
             side: PartShapes::Face,
             spacing: 4.0,
             sheets: vec![(sheet(0), 3), (sheet(1), 1)],
-            rows: vec![row("A"), row("B"), row("C")],
+            rows: vec![row(1, "A"), row(2, "B"), row(3, "C")],
         };
         let whole = FilePart { seen: rectangle(DVec2::new(100.0, 50.0)), behind: true };
         let short = FilePart { seen: rectangle(DVec2::new(80.0, 50.0)), behind: true };
         let layout = skraft_tools::flat_layout(FlatFormat::Dxf, skraft_model::LengthUnit::Millimeter);
-        let written = flat.write(&[Ok(whole), Ok(short), Err("no".into())], &layout);
+        let written = flat.write(&HashMap::from([(Id(1), Ok(whole)), (Id(2), Ok(short)), (Id(3), Err("no".into()))]), &layout);
         let names: Vec<&str> = written.files.iter().map(|f| f.0.rsplit_once(' ').unwrap().1).collect();
         assert_eq!(names, ["(x3).dxf", "02.dxf"]);
         // The part laid on no sheet is not told of.
         assert_eq!(written.warnings, [tp!("parts_list.diagram.flat_rectangles", 1), tp!("parts_list.diagram.flat_behind", 1)]);
         flat.side = PartShapes::Rectangle;
-        assert!(flat.parts().is_empty() && flat.write(&[], &layout).warnings.is_empty());
+        assert!(flat.parts().is_empty() && flat.write(&HashMap::new(), &layout).warnings.is_empty());
     }
 }

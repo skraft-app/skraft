@@ -151,7 +151,8 @@ pub struct Editor {
     /// The parts the cutting diagrams draw.
     flat_parts: flat_parts::FlatParts,
     /// Those a cutting diagram's files wait for.
-    file_parts: flat_parts::FileParts,
+    /// None: none asked for, or given up on.
+    file_parts: Option<flat_parts::FileParts>,
     /// The files written, until the app takes them to save them: their names and bytes.
     exported: VecDeque<(String, Vec<u8>)>,
     /// The jobs of [`Editor::crash_kernel`] still out, and what came back of them.
@@ -441,7 +442,7 @@ impl Editor {
             flat_exports: HashMap::new(),
             flat_layouts: skraft_kernel::flat_file::FlatFormat::ALL.map(|f| tools::export_flat::flat_layout(f, Default::default())),
             flat_parts: flat_parts::FlatParts::default(),
-            file_parts: flat_parts::FileParts::default(),
+            file_parts: None,
             exported: VecDeque::new(),
             probes: HashMap::new(),
             probe_report: Vec::new(),

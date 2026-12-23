@@ -13762,3 +13762,26 @@ fn export_flat_writes_the_part_clicked() {
     let (name, bytes) = e.take_exported().expect("a file");
     assert!(name.ends_with(".dxf") && !String::from_utf8(bytes).unwrap().contains("TOURILLON"));
 }
+
+/// The parts of a diagram's files: once each, one gone or no part leaving the others theirs;
+/// given up on with the document.
+#[test]
+fn parts_are_seen_for_a_diagrams_files() {
+    use skraft_model::cutting::PartShapes;
+    let (mut e, _) = flat_board();
+    let part = e.document().components().find(|c| c.as_part().is_some_and(|p| p.negatives().count() == 2)).expect("the board").id;
+    assert!(!e.awaits_file_parts());
+    e.see_for_files(&[skraft_model::Id(u64::MAX), part, part], PartShapes::Face, 0.0);
+    assert!(e.is_exporting() && e.take_file_parts().is_none() && e.awaits_file_parts());
+    while e.is_exporting() {
+        e.poll();
+    }
+    let seen = e.take_file_parts().expect("come");
+    assert!(seen.len() == 1 && seen[&part].as_ref().unwrap().seen.machinings.len() == 2 && !e.awaits_file_parts());
+    // By their rectangles: nothing to see, asked for all the same.
+    e.see_for_files(&[part], PartShapes::Rectangle, 0.0);
+    assert!(e.awaits_file_parts() && e.take_file_parts().is_some_and(|s| s.is_empty()));
+    e.see_for_files(&[part], PartShapes::Face, 0.0);
+    e.open(Document::new());
+    assert!(!e.awaits_file_parts() && e.take_file_parts().is_none());
+}

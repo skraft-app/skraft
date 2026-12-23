@@ -190,6 +190,11 @@ impl SkraftApp {
             self.sheets_asked = None;
             return;
         };
+        // Another document opened in its place meanwhile: its parts are gone.
+        if !d.editor.awaits_file_parts() {
+            self.sheets_asked = None;
+            return;
+        }
         let Some(seen) = d.editor.take_file_parts() else { return };
         let Some((_, flat, layout)) = self.sheets_asked.take() else { return };
         let stem = model_stem(&d.name());
