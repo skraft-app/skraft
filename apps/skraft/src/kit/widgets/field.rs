@@ -228,14 +228,18 @@ pub(super) const MULTILINE: &str = "multiline";
 /// The room above and under a field's lines (points).
 const LINES_PAD: f32 = 5.0;
 
+/// The characters `range` of the field `id`'s text selected, a caret when it is empty.
+fn select(ui: &egui::Ui, id: egui::Id, range: std::ops::Range<usize>) {
+    let mut state = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
+    let at = egui::text::CCursor::new;
+    state.cursor.set_char_range(Some(egui::text::CCursorRange::two(at(range.start), at(range.end))));
+    state.store(ui.ctx(), id);
+    ui.ctx().request_repaint();
+}
+
 /// All of the field `r`'s text selected, to be typed over.
 pub(super) fn select_all(ui: &egui::Ui, r: &egui::Response, text: &str) {
-    if let Some(mut state) = egui::TextEdit::load_state(ui.ctx(), r.id) {
-        ui.ctx().request_repaint();
-        let all = egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(text.chars().count()));
-        state.cursor.set_char_range(Some(all));
-        state.store(ui.ctx(), r.id);
-    }
+    select(ui, r.id, 0..text.chars().count());
 }
 
 /// The field of a value applied once typed (the tool options', Entity Info's, the materials'):
@@ -366,12 +370,7 @@ pub(crate) fn badge_field(ui: &mut egui::Ui, id: egui::Id, text: &mut String, ba
         typed.clear();
         ui.memory_mut(|m| m.request_focus(id));
     }
-    let caret = |ui: &egui::Ui, at: usize| {
-        let mut state = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
-        state.cursor.set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(at))));
-        state.store(ui.ctx(), id);
-        ui.ctx().request_repaint();
-    };
+    let caret = |ui: &egui::Ui, at: usize| select(ui, id, at..at);
     let selection = |ui: &egui::Ui, typed: &str| {
         let len = typed.chars().count();
         let range = egui::TextEdit::load_state(ui.ctx(), id).and_then(|s| s.cursor.char_range()).map(|r| r.as_sorted_char_range());
@@ -435,11 +434,7 @@ pub(crate) fn rename_field(ui: &mut egui::Ui, id: egui::Id, current: &str) -> Op
             r.request_focus();
             ui.data_mut(|d| d.insert_temp(started, true));
         }
-        let mut state = egui::TextEdit::load_state(ui.ctx(), r.id).unwrap_or_default();
-        let all = egui::text::CCursorRange::two(egui::text::CCursor::new(0), egui::text::CCursor::new(text.chars().count()));
-        state.cursor.set_char_range(Some(all));
-        state.store(ui.ctx(), r.id);
-        ui.ctx().request_repaint();
+        select_all(ui, &r, &text);
     }
     // egui's focus, as `framed_field`'s (the window not the system's focused one).
     let focused = ui.memory(|m| m.has_focus(r.id));
