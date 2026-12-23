@@ -43,6 +43,38 @@ l'autre.
 4. **« Origine » : « Pièce »** : le zéro du fichier est à l'origine de la pièce.
 5. **« Débord calculé »** : de combien prolonger, au-delà du bord, une rainure ou une poche
    dessinée jusqu'au bord seulement. À 0, elle s'arrête au bord.
+6. **« Calques… »** : choisir ce que le fichier contient, sur quels calques et dans quelles couleurs.
+
+### Les calques
+
+Chaque machine et chaque logiciel attend ses propres noms de calques, parfois ses propres couleurs.
+« Calques… » ouvre une boîte où les régler, une ligne par sorte de tracé.
+
+![La boîte « Calques » : le format, l'unité, puis une ligne par sorte de tracé](../images/fr/export-flat-04-layers.png)
+
+| Tracé | Ce que c'est | Calque au départ |
+|---|---|---|
+| « Contour » | Le tour de la pièce | `CONTOUR` |
+| « Découpe » | Ce qui traverse la pièce sans être un perçage | `TRAVERSANT` |
+| « Perçage traversant » | Un perçage de part en part | `PERCAGE_15.0_TRAVERSANT` |
+| « Perçage borgne » | Un perçage qui s'arrête dans la pièce | `PERCAGE_15.0_11.0` |
+| « Poche » | Une rainure ou un autre creux à fond plat | `POCHE_11.0` |
+| « Indicatif » | Les pentes, les fraisures et les arrondis, qui n'ont pas une seule profondeur | `INDICATIF` |
+| « Texte » | Le nom de la pièce, en son milieu | `TEXTE` |
+
+- **La case** : décochée, le tracé n'est pas dans le fichier, et il ne se dessine plus sur la pièce.
+  « Texte » est décoché au départ.
+- **« Nom du calque »** : `{diamètre}` et `{profondeur}` y sont remplacés par ceux de l'usinage, un
+  calque pour chaque valeur. Sans eux, tous vont sur le même calque : `TOURILLON`.
+- **« Trait » et « Remplissage »** : cliquer la pastille pour choisir la couleur, sa croix pour la
+  retirer. Le remplissage est pour le SVG seulement : certaines machines, comme la Shaper Origin,
+  y lisent le type de coupe.
+- **« Unité »** : celle des nombres du fichier.
+- **« Profondeurs »**, pour le DXF : « À plat », tout à la même hauteur, ou « En Z », chaque contour à
+  sa profondeur sous le dessus de la pièce.
+
+« Appliquer » garde ces réglages pour tous les documents. Pour passer d'une machine à l'autre, les
+enregistrer dans le menu « Préréglages », en haut de la boîte.
 
 ## Les touches
 
@@ -56,10 +88,9 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 
 ## Bon à savoir
 
-- Le fichier est en millimètres. Il a un calque pour le contour, `CONTOUR`, un pour ce qui
-  traverse la pièce, `TRAVERSANT`, et un par profondeur : `POCHE_11.0` pour les usinages de 11 mm.
-  Les pentes, les fraisures et les arrondis, qui n'ont pas une seule profondeur, sont sur
-  `INDICATIF`, pour information.
+- Dans le nom d'un calque, les accents sont retirés et les espaces deviennent `_` : certaines
+  machines les refusent.
+- Un DXF n'a que 255 couleurs : chaque trait prend la plus proche.
 - **Un usinage dessiné donne un contour.** Trois perçages qui se chevauchent sont trois cercles.
   Pour n'en faire qu'une forme, ouvrir la pièce, sélectionner les trois et les
   [grouper](bodies.md).
