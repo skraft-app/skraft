@@ -98,7 +98,7 @@ pub fn flat_layout(unit: LengthUnit) -> FlatLayout {
         outline: line(t!("tool.export_flat.layer.outline"), [0, 0, 255]),
         through: line(t!("tool.export_flat.layer.through"), [255, 0, 255]),
         through_bore: line(
-            format!("{}_{DIAMETER}_{}", t!("tool.export_flat.layer.bore"), t!("tool.export_flat.layer.through")),
+            format!("{}_{DIAMETER}_{}", t!("tool.export_flat.layer.bore"), t!("tool.export_flat.layer.through_bore")),
             [255, 0, 255],
         ),
         bore: line(format!("{}_{DIAMETER}_{DEPTH}", t!("tool.export_flat.layer.bore")), [0, 191, 255]),

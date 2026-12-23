@@ -717,7 +717,7 @@ flat_layers:
     bore_tip: "Les perçages qui ne traversent pas la pièce"
     pocket: "Poche"
     pocket_tip: "Les rainures et les autres creux à fond plat"
-    shaped: "Indicatif"
+    shaped: "Relief"
     shaped_tip: "Les pentes, les fraisures et les arrondis : ils n'ont pas une seule profondeur"
     text: "Texte"
     text_tip: "Le nom de la pièce, en son milieu"
@@ -1953,10 +1953,11 @@ tool:
     # follows the pockets' (POCHE_11.0).
     layer:
       outline: "CONTOUR"
-      through: "TRAVERSANT"
+      through: "DECOUPE"
+      through_bore: "TRAVERSANT"
       bore: "PERCAGE"
       pocket: "POCHE"
-      shaped: "INDICATIF"
+      shaped: "RELIEF"
       text: "TEXTE"
     option:
       format: "Format"

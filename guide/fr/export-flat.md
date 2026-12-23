@@ -55,11 +55,11 @@ Chaque machine et chaque logiciel attend ses propres noms de calques, parfois se
 | Tracé | Ce que c'est | Calque au départ |
 |---|---|---|
 | « Contour » | Le tour de la pièce | `CONTOUR` |
-| « Découpe » | Ce qui traverse la pièce sans être un perçage | `TRAVERSANT` |
+| « Découpe » | Ce qui traverse la pièce sans être un perçage | `DECOUPE` |
 | « Perçage traversant » | Un perçage de part en part | `PERCAGE_15.0_TRAVERSANT` |
 | « Perçage borgne » | Un perçage qui s'arrête dans la pièce | `PERCAGE_15.0_11.0` |
 | « Poche » | Une rainure ou un autre creux à fond plat | `POCHE_11.0` |
-| « Indicatif » | Les pentes, les fraisures et les arrondis, qui n'ont pas une seule profondeur | `INDICATIF` |
+| « Relief » | Les pentes, les fraisures et les arrondis, qui n'ont pas une seule profondeur | `RELIEF` |
 | « Texte » | Le nom de la pièce, en son milieu | `TEXTE` |
 
 - **La case** : décochée, le tracé n'est pas dans le fichier, et il ne se dessine plus sur la pièce.

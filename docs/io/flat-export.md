@@ -33,11 +33,11 @@ stroke, its fill, either colour possibly none.
 | Kind | `FlatLayout` | Default layer | Default stroke |
 |---|---|---|---|
 | Outline | `outline` | `CONTOUR` | blue |
-| Cutout: through, no bore | `through` | `TRAVERSANT` | magenta |
+| Cutout: through, no bore | `through` | `DECOUPE` | magenta |
 | Through bore | `through_bore` | `PERCAGE_15.0_TRAVERSANT` | magenta |
 | Blind bore | `bore` | `PERCAGE_15.0_11.0` | light blue |
 | Pocket | `pocket` | `POCHE_11.0` | light blue |
-| Slopes, countersinks, rounds: no one depth, to look at, not to machine | `shaped` | `INDICATIF` | grey |
+| Slopes, countersinks, rounds: no one depth, to look at, not to machine | `shaped` | `RELIEF` | grey |
 | The part's name, centred on the outline; not written by default | `text` | `TEXTE` | green |
 
 - **A name** may hold `{depth}` and `{diameter}`, the machining's in the file's unit, one decimal at

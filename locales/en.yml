@@ -662,7 +662,7 @@ flat_layers:
     bore_tip: "The bores that do not go through the part"
     pocket: "Pocket"
     pocket_tip: "Grooves and other flat-bottomed hollows"
-    shaped: "Indicative"
+    shaped: "Relief"
     shaped_tip: "Slopes, countersinks and rounds: they have no single depth"
     text: "Text"
     text_tip: "The part's name, at its middle"
@@ -1776,10 +1776,11 @@ tool:
     # follows the pockets' (POCKET_11.0).
     layer:
       outline: "OUTLINE"
-      through: "THROUGH"
+      through: "CUTOUT"
+      through_bore: "THROUGH"
       bore: "BORE"
       pocket: "POCKET"
-      shaped: "INDICATIVE"
+      shaped: "RELIEF"
       text: "TEXT"
     option:
       format: "Format"

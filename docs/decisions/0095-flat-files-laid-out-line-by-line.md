@@ -25,11 +25,11 @@ names fixed.
    | Kind | Default name |
    |---|---|
    | Outline | `CONTOUR` |
-   | Cutout (through, no bore) | `TRAVERSANT` |
+   | Cutout (through, no bore) | `DECOUPE` |
    | Through bore | `PERCAGE_{diamètre}_TRAVERSANT` |
    | Blind bore | `PERCAGE_{diamètre}_{profondeur}` |
    | Pocket | `POCHE_{profondeur}` |
-   | Shaped (slopes, countersinks, rounds) | `INDICATIF` |
+   | Shaped (slopes, countersinks, rounds) | `RELIEF` |
    | Part's text | `TEXTE`, not written |
    | Sheet, offcuts, cuts | the cutting diagram's only |
 
