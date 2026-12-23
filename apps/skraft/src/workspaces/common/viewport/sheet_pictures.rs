@@ -8,7 +8,7 @@ use skraft_render as render;
 use skraft_theme::Theme;
 use skraft_tools::Editor;
 
-use super::{Viewport, batches_of};
+use super::{GivenUp, Viewport, batches_of};
 
 /// A view's picture on a sheet, drawn for `stamp` with `images` of its textures ready, last asked
 /// for at frame `seen`.
@@ -37,7 +37,7 @@ impl Viewport {
 
     /// Draws the views' pictures a sheet of document `doc` asks for (docs/ui/drawing.md#rendered-views),
     /// those whose stamp changed, within [`SHEET_BUDGET_MS`] (the others the next frame), in the
-    /// order asked; those no longer asked for kept within [`SHEET_KEPT_BYTES`], so that panning
+    /// order asked; within [`SHEET_KEPT_BYTES`], those no longer asked for kept, so that panning
     /// back redraws nothing. The paper's white behind them.
     pub fn sheet_pictures(
         &mut self,
@@ -57,10 +57,7 @@ impl Viewport {
                 p.seen = now;
             }
         }
-        let sizes = self.sheet.iter().map(|(k, p)| {
-            let [w, h] = p.picture.size();
-            (*k, w as u64 * h as u64 * 4, p.seen)
-        });
+        let sizes = self.sheet.iter().map(|(k, p)| (*k, p.picture.bytes(), p.seen));
         for k in crate::workspaces::drawing::sheet::over_budget(sizes, now, SHEET_KEPT_BYTES) {
             if let Some(p) = self.sheet.remove(&k) {
                 self.sheet_freed.push(p.texture);
@@ -77,12 +74,23 @@ impl Viewport {
             let _ = self.sync(state, editor, theme);
             self.render_thumbnails(ctx, state, ctx.pixels_per_point(), editor, theme);
         }
-        let todo: Vec<&crate::workspaces::drawing::sheet::Wanted> = wanted
+        // Together within the budget too: the largest coarser than asked.
+        let sizes = crate::workspaces::drawing::sheet::within_budget(wanted.iter().map(|w| w.size).collect(), SHEET_KEPT_BYTES);
+        let todo: Vec<(&crate::workspaces::drawing::sheet::Wanted, [u32; 2])> = wanted
             .iter()
-            .filter(|w| self.sheet.get(&(doc, w.slot)).is_none_or(|p| p.stamp != w.stamp || p.images != images_ready(&self.images, w)))
+            .zip(sizes)
+            .filter(|(w, size)| {
+                self.sheet
+                    .get(&(doc, w.slot))
+                    .is_none_or(|p| p.stamp != w.stamp || p.picture.size() != *size || p.images != images_ready(&self.images, w))
+            })
             .collect();
-        self.sheet_busy = !todo.is_empty();
-        if todo.is_empty() {
+        self.sheet_busy = !todo.is_empty() && self.given_up == GivenUp::Nothing;
+        if !self.sheet_busy {
+            // All drawn: what they are drawn in goes, kept from one frame to the next until then.
+            if let Some(r) = &mut self.renderer {
+                r.release_picture_targets();
+            }
             return;
         }
         let colours = self.sync(state, editor, theme);
@@ -94,7 +102,7 @@ impl Viewport {
         let scene = editor.scene();
         let start = web_time::Instant::now();
         let ppp = ctx.pixels_per_point();
-        for w in todo {
+        for (w, size) in todo {
             if start.elapsed().as_secs_f64() * 1e3 > SHEET_BUDGET_MS {
                 break;
             }
@@ -107,17 +115,18 @@ impl Viewport {
                 textures: &colours.textures,
                 overlays: &colours.overlays,
                 slots: &self.slots,
-                ppp,
+                // Its points as large in the view, its picture coarser.
+                ppp: ppp * size[0] as f32 / w.size[0] as f32,
             };
             match self.sheet.get_mut(&key) {
-                Some(p) if p.picture.size() == w.size => {
+                Some(p) if p.picture.size() == size => {
                     draw_sheet_picture(renderer, state, scene, &look, w, &p.picture);
                     p.stamp = w.stamp;
                     p.images = images;
                     p.margin = w.margin;
                 }
                 _ => {
-                    let picture = renderer.new_picture(device, w.size);
+                    let picture = renderer.new_picture(device, size);
                     draw_sheet_picture(renderer, state, scene, &look, w, &picture);
                     let texture = state.renderer.write().register_native_texture(device, picture.display_view(), wgpu::FilterMode::Linear);
                     if let Some(old) =
@@ -163,6 +172,7 @@ impl Viewport {
         };
         let picture = renderer.new_picture(&state.device, w.size);
         draw_sheet_picture(renderer, state, editor.scene(), &look, w, &picture);
+        renderer.release_picture_targets();
         let ([pw, ph], mut px) = render::Readback::wait(&state.device, &state.queue, picture.texture())?;
         if w.clear {
             unpremultiply(&mut px);
@@ -256,7 +266,8 @@ fn unpremultiply(px: &mut [u8]) {
 /// for the next.
 const SHEET_BUDGET_MS: f64 = 40.0;
 
-/// What the views' pictures may keep in memory, those on screen always kept (bytes).
+/// What the views' pictures may keep in memory (bytes): those on screen, coarser if need be, then
+/// those gone off it.
 const SHEET_KEPT_BYTES: u64 = if cfg!(target_arch = "wasm32") { 64 << 20 } else { 256 << 20 };
 
 #[cfg(test)]

@@ -877,6 +877,9 @@ impl SkraftApp {
                             prefs.navigation.style.wheel_reversed,
                         );
                         viewport.sheet_pictures(ui.ctx(), frame, d.id, &d.editor, &theme, &wanted);
+                        if !wanted.is_empty() {
+                            viewport.paint_sheets_given_up(ui, sheet_room.unwrap_or(view), &theme);
+                        }
                     } else {
                         viewport.ui(ui, frame, d.id, &mut d.editor, &d.vcb, &prefs.navigation, &theme, prefs.show_render_stats);
                     }

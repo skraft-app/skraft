@@ -11,6 +11,7 @@
 
 use std::io::Write as _;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 use skraft_i18n::t;
 
@@ -18,6 +19,24 @@ use crate::system::dates::civil_from_days;
 
 /// Beyond, the log starts over: it keeps the last crashes, not years of them.
 const MAX_LOG_BYTES: u64 = 1 << 20;
+
+/// The GPU the window draws with, said in every report: a computer may have two.
+static GPU: OnceLock<String> = OnceLock::new();
+
+/// Notes the GPU the app draws with, for the reports.
+pub fn set_gpu(info: &wgpu::AdapterInfo) {
+    let _ = GPU.set(crate::system::gpu::details(info));
+}
+
+/// Appends to the log an error the app goes on after, without a dialog.
+pub fn note(error: &str) {
+    let details = crate::system::report::cleaned(&format!("error: {error}"));
+    if let Some(path) = log_path()
+        && let Err(e) = append(&path, &details)
+    {
+        log::warn!("{}: {e}", path.display());
+    }
+}
 
 /// The file the crashes go to.
 pub fn log_path() -> Option<PathBuf> {
@@ -84,9 +103,10 @@ fn append(path: &std::path::Path, details: &str) -> std::io::Result<()> {
     writeln!(file, "=== {}\n{details}\n", heading())
 }
 
-/// What a report says first: the app, its version and platform, when.
+/// What a report says first: the app, its version and platform, when; the GPU, once known.
 fn heading() -> String {
-    format!("Skraft {} ({}-{}) — {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS, std::env::consts::ARCH, utc_now())
+    let app = format!("Skraft {} ({}-{}) — {}", env!("CARGO_PKG_VERSION"), std::env::consts::OS, std::env::consts::ARCH, utc_now());
+    GPU.get().map_or_else(|| app.clone(), |gpu| format!("{app}\nGPU: {gpu}"))
 }
 
 /// Now, `YYYY-MM-DD HH:MM:SS UTC`.

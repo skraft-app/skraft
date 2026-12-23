@@ -229,7 +229,7 @@ pub struct Stats {
 pub struct GpuMemory {
     /// The viewport's target: its multisampled colour and depth, its resolved picture.
     pub target: u64,
-    /// The multisampled colour and depth kept for pictures (thumbnails, captures).
+    /// The target kept to draw pictures in (thumbnails, captures, a sheet's views).
     pub pictures: u64,
     /// The textures' images, all their layers and mip levels.
     pub textures: u64,
@@ -942,7 +942,7 @@ struct GpuMesh {
 
 struct Target {
     size: [u32; 2],
-    /// What its textures take ([`texture_bytes`]); a picture's: its resolved one only.
+    /// What its textures take ([`texture_bytes`]).
     bytes: u64,
     /// None at one sample a pixel ([`Quality::Light`]): drawn straight into the resolved one.
     msaa: Option<wgpu::TextureView>,
@@ -954,14 +954,49 @@ struct Target {
     display_view: wgpu::TextureView,
 }
 
+impl Target {
+    /// A target of `size` pixels, at `samples` a pixel.
+    fn new(device: &wgpu::Device, size: [u32; 2], samples: u32, depth_format: wgpu::TextureFormat) -> Self {
+        let texture = |label: &str, format, sample_count, usage, view_formats: &[wgpu::TextureFormat]| {
+            device.create_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
+                size: wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
+                mip_level_count: 1,
+                sample_count,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage,
+                view_formats,
+            })
+        };
+        let msaa = (samples > 1).then(|| texture("viewport msaa", TARGET_FORMAT, samples, wgpu::TextureUsages::RENDER_ATTACHMENT, &[]));
+        let depth = texture("viewport depth", depth_format, samples, wgpu::TextureUsages::RENDER_ATTACHMENT, &[]);
+        let resolved = texture(
+            "viewport",
+            TARGET_FORMAT,
+            1,
+            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC,
+            &[DISPLAY_FORMAT],
+        );
+        let view = |t: &wgpu::Texture| t.create_view(&Default::default());
+        Target {
+            size,
+            bytes: msaa.as_ref().map_or(0, texture_bytes) + texture_bytes(&depth) + texture_bytes(&resolved),
+            msaa: msaa.as_ref().map(view),
+            depth: view(&depth),
+            resolved_view: view(&resolved),
+            display_view: resolved.create_view(&wgpu::TextureViewDescriptor { format: Some(DISPLAY_FORMAT), ..Default::default() }),
+            resolved,
+        }
+    }
+}
+
 /// A picture of its own, apart from the viewport's (a component's thumbnail,
 /// docs/ui/components-library.md#thumbnails): its resolved texture only, drawn by
-/// [`Renderer::render_picture`] with the multisampled colour and depth the renderer keeps for
-/// pictures of its size.
+/// [`Renderer::render_picture`] through the target the renderer keeps for all of them.
 pub struct Picture {
     size: [u32; 2],
     resolved: wgpu::Texture,
-    resolved_view: wgpu::TextureView,
     display_view: wgpu::TextureView,
 }
 
@@ -1052,14 +1087,6 @@ impl Readback {
         }
         Some(px)
     }
-}
-
-/// The multisampled colour and depth pictures of one size are drawn with.
-struct PictureScratch {
-    size: [u32; 2],
-    bytes: u64,
-    msaa: Option<wgpu::TextureView>,
-    depth: wgpu::TextureView,
 }
 
 /// The textures' images, a layer each in one array ([`Renderer::set_textures`]).
@@ -1443,8 +1470,8 @@ pub struct Renderer {
     stats: Stats,
     /// Placements off the view left out ([`in_view`]); off in tests, to compare.
     cull: bool,
-    /// The multisampled colour and depth [`Picture`]s are drawn with.
-    picture_scratch: Option<PictureScratch>,
+    /// What the tiles of the [`Picture`]s are drawn in ([`Renderer::render_picture`]).
+    picture_scratch: Option<Target>,
     /// The picture being drawn starts clear, not on `Frame::background` ([`Renderer::render_picture_clear`]).
     clear_ground: bool,
 }
@@ -2545,19 +2572,17 @@ impl Renderer {
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
             format: TARGET_FORMAT,
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC,
+            usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[DISPLAY_FORMAT],
         });
         Picture {
             size,
-            resolved_view: resolved.create_view(&Default::default()),
             display_view: resolved.create_view(&wgpu::TextureViewDescriptor { format: Some(DISPLAY_FORMAT), ..Default::default() }),
             resolved,
         }
     }
 
-    /// Frees the multisampled colour and depth kept for pictures: after a large one (a capture),
-    /// not to hold them until a picture of another size.
+    /// Frees the target kept for pictures, once those to draw are drawn.
     pub fn release_picture_targets(&mut self) {
         self.picture_scratch = None;
     }
@@ -2576,87 +2601,88 @@ impl Renderer {
     /// are the viewport's too, so a picture is never encoded with the viewport's frame). The
     /// viewport's target, the fingerprint of its picture and its statistics are left as they
     /// were: a still view stays still.
+    ///
+    /// Drawn by tiles of [`PICTURE_TILE`] pixels a side at most, each copied to its place: the
+    /// multisampled target they share is bounded whatever the picture's size, and serves the
+    /// pictures of every size (docs/render/display.md#pictures).
     pub fn render_picture(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, frame: &Frame<'_>, picture: &Picture) {
-        let size = picture.size;
-        if self.picture_scratch.as_ref().is_none_or(|s| s.size != size) {
-            let texture = |label: &str, format| {
-                device.create_texture(&wgpu::TextureDescriptor {
-                    label: Some(label),
-                    size: wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
-                    mip_level_count: 1,
-                    sample_count: self.quality.samples(),
-                    dimension: wgpu::TextureDimension::D2,
-                    format,
-                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                    view_formats: &[],
-                })
-            };
-            let msaa = (self.quality.samples() > 1).then(|| texture("picture msaa", TARGET_FORMAT));
-            let depth = texture("picture depth", self.depth_format);
-            self.picture_scratch = Some(PictureScratch {
-                size,
-                bytes: msaa.as_ref().map_or(0, texture_bytes) + texture_bytes(&depth),
-                msaa: msaa.map(|t| t.create_view(&Default::default())),
-                depth: depth.create_view(&Default::default()),
-            });
+        let [w, h] = picture.size;
+        let scratch = self.picture_target(device, picture.size);
+        let [tw, th] = scratch.size;
+        let kept = (self.target.replace(scratch), self.drawn.take(), self.stats, self.generation, self.target_generation);
+        for y in (0..h).step_by(th as usize) {
+            for x in (0..w).step_by(tw as usize) {
+                let tile = Frame { proj: tile_window(picture.size, [x, y], [tw, th]) * frame.proj, ..*frame };
+                let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("picture") });
+                // Each tile drawn, were it the same as the one before.
+                self.drawn = None;
+                if self.render(device, queue, &mut encoder, [tw, th], &tile)
+                    && let Some(target) = &self.target
+                {
+                    encoder.copy_texture_to_texture(
+                        target.resolved.as_image_copy(),
+                        wgpu::TexelCopyTextureInfo { origin: wgpu::Origin3d { x, y, z: 0 }, ..picture.resolved.as_image_copy() },
+                        wgpu::Extent3d { width: tw.min(w - x), height: th.min(h - y), depth_or_array_layers: 1 },
+                    );
+                }
+                queue.submit([encoder.finish()]);
+            }
         }
-        let Some(scratch) = &self.picture_scratch else { return };
-        let target = Target {
-            size,
-            bytes: texture_bytes(&picture.resolved),
-            msaa: scratch.msaa.clone(),
-            depth: scratch.depth.clone(),
-            resolved: picture.resolved.clone(),
-            resolved_view: picture.resolved_view.clone(),
-            display_view: picture.display_view.clone(),
-        };
-        let kept = (self.target.replace(target), self.drawn.take(), self.stats, self.generation, self.target_generation);
-        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("picture") });
-        self.render(device, queue, &mut encoder, size, frame);
-        queue.submit([encoder.finish()]);
+        self.picture_scratch = self.target.take();
         (self.target, self.drawn, self.stats, self.generation, self.target_generation) = kept;
+    }
+
+    /// The target the tiles of a picture of `size` are drawn in: the one kept when it is large
+    /// enough, else one as large as both on each side, not to be made again from one picture to
+    /// the next.
+    fn picture_target(&mut self, device: &wgpu::Device, size: [u32; 2]) -> Target {
+        let kept = self.picture_scratch.take();
+        let had = kept.as_ref().map_or([0; 2], |t| t.size);
+        let need = size.map(tile_side);
+        match kept {
+            Some(t) if had[0] >= need[0] && had[1] >= need[1] => t,
+            _ => Target::new(device, [had[0].max(need[0]), had[1].max(need[1])], self.quality.samples(), self.depth_format),
+        }
     }
 
     fn ensure_target(&mut self, device: &wgpu::Device, size: [u32; 2]) {
         if self.target.as_ref().is_some_and(|t| t.size == size) {
             return;
         }
-        let extent = wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 };
-        let texture = |label: &str, format, samples, usage, view_formats: &[wgpu::TextureFormat]| {
-            device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(label),
-                size: extent,
-                mip_level_count: 1,
-                sample_count: samples,
-                dimension: wgpu::TextureDimension::D2,
-                format,
-                usage,
-                view_formats,
-            })
-        };
-        let samples = self.quality.samples();
-        let msaa = (samples > 1).then(|| texture("viewport msaa", TARGET_FORMAT, samples, wgpu::TextureUsages::RENDER_ATTACHMENT, &[]));
-        let depth = texture("viewport depth", self.depth_format, samples, wgpu::TextureUsages::RENDER_ATTACHMENT, &[]);
-        let resolved = texture(
-            "viewport",
-            TARGET_FORMAT,
-            1,
-            wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_SRC,
-            &[DISPLAY_FORMAT],
-        );
-        let view = |t: &wgpu::Texture| t.create_view(&Default::default());
-        self.target = Some(Target {
-            size,
-            bytes: msaa.as_ref().map_or(0, texture_bytes) + texture_bytes(&depth) + texture_bytes(&resolved),
-            msaa: msaa.as_ref().map(view),
-            depth: view(&depth),
-            resolved_view: view(&resolved),
-            display_view: resolved.create_view(&wgpu::TextureViewDescriptor { format: Some(DISPLAY_FORMAT), ..Default::default() }),
-            resolved,
-        });
+        self.target = Some(Target::new(device, size, self.quality.samples(), self.depth_format));
         self.target_generation += 1;
         self.generation += 1;
     }
+}
+
+/// The largest side of the tiles a [`Picture`] is drawn by (pixels).
+const PICTURE_TILE: u32 = 2048;
+
+/// The side of the tiles covering `side` pixels: as few as [`PICTURE_TILE`] allows, by steps, so
+/// that pictures of near sizes share a target.
+fn tile_side(side: u32) -> u32 {
+    side.div_ceil(side.div_ceil(PICTURE_TILE)).next_multiple_of(256)
+}
+
+/// What takes the clip space of a picture of `size` to the one of its tile at `at`, `tile` large
+/// (pixels, from the top left); the tile may run past the picture.
+fn tile_window(size: [u32; 2], at: [u32; 2], tile: [u32; 2]) -> Mat4 {
+    let [w, h] = size.map(f64::from);
+    let clip = |x: u32, y: u32| DVec2::new(2.0 * f64::from(x) / w - 1.0, 1.0 - 2.0 * f64::from(y) / h);
+    let (top_left, bottom_right) = (clip(at[0], at[1]), clip(at[0] + tile[0], at[1] + tile[1]));
+    window_matrix(DVec2::new(top_left.x, bottom_right.y), DVec2::new(bottom_right.x, top_left.y))
+}
+
+/// What takes clip space's window `lo`–`hi` (x, y from -1 to 1) to the whole of it.
+pub fn window_matrix(lo: DVec2, hi: DVec2) -> Mat4 {
+    let size = hi - lo;
+    let (scale, shift) = (DVec2::splat(2.0) / size, -(hi + lo) / size);
+    Mat4::from_cols(
+        glam::Vec4::new(scale.x as f32, 0.0, 0.0, 0.0),
+        glam::Vec4::new(0.0, scale.y as f32, 0.0, 0.0),
+        glam::Vec4::Z,
+        glam::Vec4::new(shift.x as f32, shift.y as f32, 0.0, 1.0),
+    )
 }
 
 fn part_of(meshes: &std::collections::HashMap<u64, GpuMesh>, key: u64, part: u64) -> Option<(&GpuMesh, &PartRange)> {

@@ -324,6 +324,18 @@ pub fn turned_text(
     (egui::Rect::from_points(&corners), size)
 }
 
+/// Why the stage does not show what it should, laid by `align` in `room` (its middle, its top): on
+/// a card of the view's ground, over what is drawn there.
+pub fn stage_note(painter: &egui::Painter, room: egui::Rect, align: egui::Align2, text: String, theme: &Theme) {
+    let pad = 16.0;
+    let ink = color(theme.ui.view_text);
+    let width = (room.width() - 4.0 * pad).clamp(1.0, 480.0);
+    let galley = painter.layout(text, egui::FontId::proportional(15.0), ink, width);
+    let card = align.align_size_within_rect(galley.size() + egui::Vec2::splat(2.0 * pad), room);
+    painter.rect_filled(card, 6.0, color(theme.ui.view));
+    painter.galley(card.min + egui::Vec2::splat(pad), galley, ink);
+}
+
 /// A note over the 3D view, its text alone (the grid's step), from its bottom right corner
 /// `at`, in the view's ink a little dimmed, ringed by a halo of the view's ground so that the
 /// lines under it leave it legible; what it covers.

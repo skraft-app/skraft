@@ -29,6 +29,22 @@ pub fn over_budget<K: Copy>(pictures: impl Iterator<Item = (K, u64, u64)>, now: 
     out
 }
 
+/// The sizes to draw pictures asked for at `sizes` pixels, to take `budget` bytes together: the
+/// largest halved on each side, the last asked first, until they fit.
+pub fn within_budget(mut sizes: Vec<[u32; 2]>, budget: u64) -> Vec<[u32; 2]> {
+    let bytes = |s: &[u32; 2]| s[0] as u64 * s[1] as u64 * 4;
+    let mut total: u64 = sizes.iter().map(bytes).sum();
+    while total > budget
+        && let Some(largest) = sizes.iter_mut().max_by_key(|s| bytes(s))
+        && largest[0].max(largest[1]) > 1
+    {
+        total -= bytes(largest);
+        *largest = largest.map(|side| side.div_ceil(2));
+        total += bytes(largest);
+    }
+    sizes
+}
+
 /// A view's picture the 3D renderer is asked for: its subject's parts seen in its frame (the
 /// *Rendered* and *Hybrid* styles) and its lines over them (*Lines*, *Hybrid*), framed exactly
 /// on its box (what its frame on the sheet shows), at `size` pixels; drawn again when `stamp`
@@ -131,7 +147,7 @@ pub(super) fn grown(camera: (DMat4, glam::Mat4), (lo, hi): (DVec2, DVec2), margi
         return camera;
     }
     let g = DVec2::splat(margin) / ((hi - lo) / 2.0).max(DVec2::splat(1e-9));
-    (camera.0, window_matrix(-DVec2::ONE - g, DVec2::ONE + g) * camera.1)
+    (camera.0, skraft_render::window_matrix(-DVec2::ONE - g, DVec2::ONE + g) * camera.1)
 }
 
 /// The largest side of a view's picture, in pixels.
@@ -173,21 +189,9 @@ fn picture_camera(r: &Resolved<'_>, (lo, hi): (DVec3, DVec3)) -> (DMat4, glam::M
     (view, cropped_proj(r.crop, proj, half.truncate() * r.scale))
 }
 
-/// What takes clip space's window `lo`–`hi` (x, y from -1 to 1) to the whole of it.
-pub fn window_matrix(lo: DVec2, hi: DVec2) -> glam::Mat4 {
-    let size = hi - lo;
-    let (scale, shift) = (DVec2::splat(2.0) / size, -(hi + lo) / size);
-    glam::Mat4::from_cols(
-        glam::Vec4::new(scale.x as f32, 0.0, 0.0, 0.0),
-        glam::Vec4::new(0.0, scale.y as f32, 0.0, 0.0),
-        glam::Vec4::Z,
-        glam::Vec4::new(shift.x as f32, shift.y as f32, 0.0, 1.0),
-    )
-}
-
 /// `proj`, whose picture is `half` wide and high about its centre on the paper, seeing `crop` alone.
 fn cropped_proj(crop: Option<skraft_model::Crop>, proj: glam::Mat4, half: DVec2) -> glam::Mat4 {
-    crop.map_or(proj, |c| window_matrix(c.lo / half, c.hi / half) * proj)
+    crop.map_or(proj, |c| skraft_render::window_matrix(c.lo / half, c.hi / half) * proj)
 }
 
 /// A side of a picture in pixels, in steps of a fifth (a zoom redraws it only past a step).

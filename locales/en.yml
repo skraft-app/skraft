@@ -2659,7 +2659,6 @@ crash:
     message: "An error stopped the app."
     gpu_title: "The Graphics Card No Longer Responds"
     gpu_message: "The browser took the graphics card away from Skraft (a driver reset, its memory exhausted)."
-    memory_title: "The Graphics Card Is Out of Memory"
     memory_message: "This device's graphics card no longer has enough memory to display this model."
     reload_light: "Reload in Light Mode"
     reload_light_hint: "Less graphics memory: unsmoothed edges, coarser textures. Changed in the Preferences, Rendering tab."
@@ -2867,6 +2866,10 @@ error:
     unreadable: "the stretch wrote an invalid solid (%{what})"
   gpu:
     unsupported: "The graphics card or its driver cannot show the 3D view: Skraft needs Vulkan, or OpenGL 4.3 at least. On Linux, install the card's Vulkan driver (the mesa-vulkan-drivers package for Intel and AMD), then restart Skraft."
+    memory_title: "The Graphics Card Is Out of Memory"
+    memory_lightened: "The “Light” quality was chosen to go on: unsmoothed edges, coarser textures. It is changed in the Preferences, Rendering tab."
+    memory_light: "The sheets' views are no longer drawn. Save your work, then restart Skraft with fewer documents open."
+    memory_view: "The 3D view and the sheets' views are no longer drawn. Save your work, then restart Skraft with fewer documents open."
   web:
     webgpu: "Skraft needs WebGPU, which this browser does not offer or has turned off. Open it in a recent browser that supports it."
     adapter: "This browser offers WebGPU, but has turned it off for this device's graphics card. Open Skraft in another browser or on another device."

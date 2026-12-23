@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/scene.rs, crates/tools/src/bvh.rs, crates/tools/src/editor/view.rs, crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/kernel/src/fast_hash.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/common/viewport/making.rs, apps/skraft/src/lib.rs]
+code: [crates/tools/src/scene.rs, crates/tools/src/bvh.rs, crates/tools/src/editor/view.rs, crates/render/src/lib.rs, crates/render/src/shader.wgsl, crates/kernel/src/fast_hash.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/common/viewport/making.rs, apps/skraft/src/workspaces/common/viewport/sheet_pictures.rs, apps/skraft/src/system/gpu.rs, apps/skraft/src/system/gpu_errors.rs, apps/skraft/src/lib.rs]
 ---
 
 # Display
@@ -277,7 +277,7 @@ wasm (naga's WGSL → GLSL translation, wgpu-core, the GLES hal: ~1.7 MB of code
 
 What the renderer holds on the GPU, by kind (`Renderer::gpu_memory`, `GpuMemory`): the
 viewport's **target** (its multisampled colour and depth, its resolved picture), the
-multisampled colour and depth kept for **pictures**, the **textures**' array, the **meshes**,
+target kept for **pictures** ([below](#pictures)), the **textures**' array, the **meshes**,
 every document's, and the **buffers** rewritten each frame (grown to the next power of two,
 shrunk back once four times too large for 120 frames running, `Dynamic`). Each is computed from its
 resources' size, format, samples, layers and mip levels (`texture_bytes`): what they need at
@@ -299,6 +299,39 @@ full layer took 5.6 MB for nothing.
 **Why:** an integrated GPU sharing a few GB of memory (an Intel UHD 620 beside 4 GB, in Firefox)
 refused an allocation at that scale; knowing what takes what comes before cutting it.
 
+### Pictures
+
+A picture apart from the view (a thumbnail, a sheet's view, a capture, a PDF's view) keeps its
+resolved texture only. It is drawn by **tiles** of 2 048 pixels a side at most
+(`Renderer::render_picture`): each in one target the renderer keeps, its projection narrowed to
+the tile (`tile_window`), then copied to its place. The target only grows, by steps of 256
+pixels, so that it serves pictures of every size; it takes 151 MB at most, and goes once a
+sheet's views are drawn, after a capture and after each of a PDF's pictures
+(`release_picture_targets`).
+
+**Why:** a target of the picture's own size took 537 MB for a sheet's view zoomed in (4 096
+pixels a side), beside the view's; and views of different sizes each had it made again, the
+former ones still held by the GPU at work. An integrated GPU refused the allocation.
+
+### Out of memory
+
+wgpu panics on an error of its device. On the desktop, `system::gpu_errors` takes them: an
+allocation refused does not end the app, nor do the errors that follow from the resource missing
+(logged); any other still panics, a fault of ours. The first is written to `crash.log`, whose
+entries name the GPU drawn with: a computer may have two. At the next frame
+(`lighten_when_out_of_memory`), the renderer and every picture are freed, the [light
+mode](#light-mode) is set in the preferences, and a toast says so. Refused again in the light
+mode, it gives up by steps (`GivenUp`), until the quality changes: the sheets' views are no longer
+drawn, then nothing is, the 3D view included, and no renderer is made. The toast says to save, and
+a note stays on the stage (`overlay::stage_note`): over the sheet, in place of the 3D view. On the
+web, the page's overlay tells it ([When the app dies](../ui/loading.md#when-the-app-dies)).
+
+**Why:** the picture refused may be any of them, and a window drawn with an invalid one does not
+show at all: all go. The GPU gives their memory back only once done with them, so it is waited for
+before anything is made again. A view that does not fit even alone would be made and refused at
+every frame: hence the steps, which end. The light mode is set on its own here, not on a guess
+about the GPU: it just ran out.
+
 ### Light mode
 
 For a modest GPU, the renderer draws at `Quality::Light` (`Renderer::with_quality`): **one
@@ -313,7 +346,8 @@ each means written under it, and the render statistics. It is taken at once
 (`Viewport::set_quality`): the renderer goes, the next one sends the meshes and the textures
 again — it has none of them — and the view's texture is pointed at its target. On the web, after a GPU out of memory, the
 page's overlay offers **Recharger en mode léger** (after a GPU lost too, as a second choice), which sets that preference in the stored ones
-and reloads ([When the app dies](../ui/loading.md#when-the-app-dies)). Never on its own: the
+and reloads ([When the app dies](../ui/loading.md#when-the-app-dies)); on the desktop, it is set
+[then](#out-of-memory). Never beforehand: the
 browser does not say whether a GPU is integrated (`GPUAdapter.info` names a vendor only), and
 an integrated GPU that copes would lose its smoothing for nothing.
 
