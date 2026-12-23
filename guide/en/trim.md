@@ -49,7 +49,7 @@ on the right of its row in the navigator, recalls it
 
 <!-- src: 4fc91f1b4cca -->
 The trimming can still be changed: the right click on the part, in the navigator or in the view,
-offers “Edit the Trimming” or “Edit the source part”; likewise, once the part is open, a double
+offers “Edit the Trimming” or “Edit the Source Part”; likewise, once the part is open, a double
 click on its body "Fragment". The first takes “Trim” up again on the whole source, its plane
 shown with an arrow towards the side kept: type another distance, click the plane to move it, or
 a face of the source for another reference; a click outside the dashed frame, or Enter, applies

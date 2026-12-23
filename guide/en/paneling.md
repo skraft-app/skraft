@@ -54,7 +54,7 @@ the right of its row in the navigator, recalls that it follows its source
 
 <!-- src: ee54acee7177 -->
 The paneling can still be changed: the right click on a panel, in the navigator or in the view,
-offers “Edit the Paneling” or “Edit the source part”, on the module too; likewise, once the panel is
+offers “Edit the Paneling” or “Edit the Source Part”, on the module too; likewise, once the panel is
 open, a double click on its body "Panel". It is also the way to a panel its source can no longer
 make (its face gone): empty in the view, it keeps its row in the navigator. The first takes “Panel”
 up again on the source, its dots and its panels shown: you take or let go of faces, change the

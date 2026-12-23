@@ -94,7 +94,7 @@ it to change the slope:
 <!-- src: 02dbb361897a -->
 The taper stays editable: you find it again by opening the part, where its angle or its inset
 can be changed in the entity info, and “Edit” takes the choice of the faces up again. A double
-click on it also offers “Edit the taper”, or “Edit the body” to reach what it leans. While
+click on it also offers “Edit the Taper”, or “Edit the Body” to reach what it leans. While
 editing, a click in the empty space outside the dotted frame confirms and closes the taper.
 
 <!-- src: 3b946ccce566 -->
