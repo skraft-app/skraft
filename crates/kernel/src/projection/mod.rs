@@ -100,11 +100,6 @@ impl Cone {
     pub fn depth_at(&self, radius: f64) -> f64 {
         self.apex + self.grade * radius
     }
-
-    /// Is it hollow (a countersink), rather than standing (a pin's chamfered end)?
-    pub fn is_hollow(&self) -> bool {
-        self.grade < 0.0
-    }
 }
 
 /// A curved face on no cone along the view, seen flat.

@@ -449,7 +449,7 @@ fn assert_countersunk(s: &Solid) {
     let b = bores(m);
     assert!(m.through && !m.open && b.len() == 1 && (b[0].radius - 2.5).abs() < 1e-6);
     let [c] = &p.cones[..] else { panic!("{:?}", p.cones) };
-    assert!(c.is_hollow() && c.centre.distance(v(100.0, 100.0)) < 1e-6);
+    assert!(c.grade < 0.0 && c.centre.distance(v(100.0, 100.0)) < 1e-6);
     assert!((c.radii[0] - 2.5).abs() < 1e-6 && (c.radii[1] - 6.0).abs() < 1e-6);
     assert!(c.depth_at(c.radii[1]).abs() < 1e-6 && (c.depth_at(c.radii[0]) - 3.5).abs() < 1e-6);
     assert!((area(&p.outline) - (600.0 * 300.0 - PI * 2.5 * 2.5)).abs() < 1e-3);
@@ -493,7 +493,7 @@ fn cones_cut_and_standing() {
     let pin = Solid::new_cone(DVec3::new(300.0, 150.0, T), 10.0, 6.0, 4.0).unwrap();
     let s = board_box().boolean(&pin, BooleanOp::Union).unwrap();
     let p = seen(&s);
-    assert!(p.cones.len() == 1 && !p.cones[0].is_hollow() && p.missed == Default::default());
+    assert!(p.cones.len() == 1 && p.cones[0].grade > 0.0 && p.missed == Default::default());
     assert!((p.thickness - 22.0).abs() < 1e-6 && untold(&s).abs() < 1e-3);
 }
 
