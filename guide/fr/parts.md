@@ -225,7 +225,8 @@ place, leurs contours et leurs usinages.
    ![Le menu de l'icône d'export : « PDF », « DXF » et « SVG »](../images/fr/parts-16-export-menu.png)
 
 2. Choisir ce que les fichiers contiennent, sur quels calques et dans quelles couleurs. La boîte est
-   celle d'[Exporter à plat](export-flat.md#les-calques), avec les mêmes préréglages.
+   celle de l'[export d'une pièce](export-flat.md#les-calques), avec les réglages et les préréglages du
+   format choisi.
 
    ![La boîte avant d'exporter le calepinage : une ligne par sorte de tracé](../images/fr/parts-17-export-layers.png)
 
