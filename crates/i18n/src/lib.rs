@@ -10,10 +10,14 @@
 //!
 //! Nothing is cached: egui draws every frame, so [`set_locale`] changes the app at once.
 
+mod fold;
+
 use std::borrow::Cow;
 use std::ops::Range;
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+pub use fold::fold;
 
 rust_i18n::i18n!("../../locales", fallback = "fr");
 

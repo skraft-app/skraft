@@ -33,7 +33,7 @@ fn each_depth_has_its_layer() {
     let p = board();
     let d = drawn(&p, p.bounds().unwrap().0);
     let layers: Vec<(&str, usize)> = d.layers.iter().map(|l| (l.name.as_str(), l.contours.len())).collect();
-    assert_eq!(layers, [("CONTOUR", 1), ("TRAVERSANT", 1), ("POCHE___5.25", 1), ("POCHE___11.0", 1)]);
+    assert_eq!(layers, [("CONTOUR", 1), ("TRAVERSANT", 1), ("POCHE_E_5.25", 1), ("POCHE_E_11.0", 1)]);
     // From the outline's corner; the bore over the edge whole.
     let Contour::Circle { centre, radius } = d.layers[3].contours[0] else { panic!("{:?}", d.layers[3]) };
     assert!(centre.distance(DVec2::new(50.0, 2.0)) < 1e-6 && (radius - 7.5).abs() < 1e-9);
@@ -84,5 +84,5 @@ fn an_svg_is_in_millimetres_y_down() {
     let p = board();
     let svg = String::from_utf8(drawn(&p, p.bounds().unwrap().0).to_file(FlatFormat::Svg)).unwrap();
     assert!(svg.contains("width=\"100.2mm\" height=\"65.7mm\" viewBox=\"-0.1 -60.1 100.2 65.7\""), "{svg}");
-    assert!(svg.contains("<g id=\"POCHE___11.0\"") && svg.contains("<circle cx=\"50\" cy=\"-2\" r=\"7.5\"/>"), "{svg}");
+    assert!(svg.contains("<g id=\"POCHE_E_11.0\"") && svg.contains("<circle cx=\"50\" cy=\"-2\" r=\"7.5\"/>"), "{svg}");
 }

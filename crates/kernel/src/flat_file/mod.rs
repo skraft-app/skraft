@@ -179,7 +179,7 @@ fn depth_name(depth: f64) -> String {
 /// A name every reader takes: letters without accents, digits, `.`, `_` and `-`.
 fn layer_name(name: &str) -> String {
     let plain = |c: char| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '_' };
-    name.chars().map(plain).collect::<String>().to_uppercase()
+    skraft_i18n::fold(name).chars().map(plain).collect::<String>().to_uppercase()
 }
 
 /// A number as the files write it: at most `decimals`, never `-0`.
@@ -187,4 +187,15 @@ fn number(x: f64, decimals: usize) -> String {
     let s = format!("{x:.decimals$}");
     let s = s.trim_end_matches('0').trim_end_matches('.');
     if s == "-0" { "0".to_owned() } else { s.to_owned() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::layer_name;
+
+    #[test]
+    fn a_layer_is_named_without_accents_nor_spaces() {
+        assert_eq!(layer_name("Durchgängig groß"), "DURCHGANGIG_GROSS");
+        assert_eq!(layer_name("Évidé_11.0"), "EVIDE_11.0");
+    }
 }

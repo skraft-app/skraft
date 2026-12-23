@@ -821,7 +821,7 @@ mod tests {
         // Folded as every search: « Œ », « Ñ » found unaccented, as in the navigator.
         let c = &COMMANDS[0];
         let label = (c.label)();
-        assert_eq!(matches(&skraft_tools::search::fold(&label), c), matches(&label, c));
+        assert_eq!(matches(&skraft_i18n::fold(&label), c), matches(&label, c));
     }
 
     #[test]

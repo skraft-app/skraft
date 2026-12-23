@@ -186,7 +186,7 @@ Decision [0038](../decisions/0038-components-library-card.md).
   library, left of the grid / list toggle. Handles `library:search`, `navigator:search`.
 - **Name**: a substring of the name, case and diacritics ignored (« etag » finds
   « Étagère#2 »): both folded to lower case, the diacritics of Latin letters dropped by a table
-  (`search::fold`, no Unicode normalisation crate), the ligatures spelt out (« œ » → « oe »;
+  (`skraft_i18n::fold`, no Unicode normalisation crate), the ligatures spelt out (« œ » → « oe »;
   folded alike by the user guide's search, in its page's script: [User guide](../guide.md#search)),
   automatic names too. In the navigator a row matches by its component's name or its
   occurrence's name (a body's by its definition's or its own).
