@@ -697,17 +697,12 @@ pub(super) fn material_preset_op(
     m: skraft_model::Id,
     event: crate::presets::PresetEvent,
 ) -> Option<skraft_model::Operation> {
-    use crate::presets::Handled;
     let spec = doc.material(m).ok()?.spec.type_spec().clone();
     let units = doc.settings().units.clone();
     let dict = crate::prefs::material_dictionary(spec.kind());
     let origin = crate::presets::Dict { name: &dict, origin: Preferences::material_origin(spec.kind(), &units), project_keys: &[] };
-    match prefs.presets.handle_in(origin, event, &spec) {
-        Handled::Fill(spec) => return Some(skraft_model::Operation::SetMaterialSpec { material: m, spec }),
-        Handled::Changed(said) => toasts.push(Note::success(said)),
-        Handled::Refused(why) => toasts.push(Note::info(why)),
-    }
-    None
+    let spec = prefs.presets.handle_in(origin, event, &spec).filled(toasts)?;
+    Some(skraft_model::Operation::SetMaterialSpec { material: m, spec })
 }
 
 /// The user guide on the web (docs/guide.md#on-the-web), in the interface's language if the

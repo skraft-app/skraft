@@ -55,7 +55,8 @@ A name is refused empty or another preset's of the dictionary (`name_refusal`: �
 nom », « Un préréglage porte déjà ce nom »), its spaces around trimmed. `Presets::handle` does
 what the menu decided on the box's settings: restores (`Handled::Fill`), saves, creates, renames,
 deletes (`Handled::Changed`, a toast's text; the preferences to write), or refuses
-(`Handled::Refused`: a name taken, a preset gone meanwhile).
+(`Handled::Refused`: a name taken, a preset gone meanwhile); `Handled::filled` says the last two in
+a toast and gives the settings to fill the box with.
 
 ## The « Préréglages » menu
 

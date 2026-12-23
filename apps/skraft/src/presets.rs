@@ -11,6 +11,8 @@ use serde_json::Value;
 use skraft_i18n::t;
 use skraft_model::Units;
 
+use crate::window::toasts::{Note, Toasts};
+
 /// The settings of an action, kept by presets.
 pub trait Preset: Serialize + DeserializeOwned + Clone {
     /// Its kind of action: the presets' key (`cutting`, `export`).
@@ -84,6 +86,18 @@ pub enum Handled<T> {
     Changed(String),
     /// Not done, and why.
     Refused(String),
+}
+
+impl<T> Handled<T> {
+    /// The settings to fill the box with, if any; else what was kept or refused, said in a toast.
+    pub fn filled(self, toasts: &mut Toasts) -> Option<T> {
+        match self {
+            Handled::Fill(settings) => return Some(settings),
+            Handled::Changed(said) => toasts.push(Note::success(said)),
+            Handled::Refused(why) => toasts.push(Note::info(why)),
+        }
+        None
+    }
 }
 
 /// A dictionary and how its values are made: a [`Preset`]'s, or one named at run time (a
