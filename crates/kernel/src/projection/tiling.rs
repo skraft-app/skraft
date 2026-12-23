@@ -6,9 +6,9 @@ use std::collections::HashMap;
 use std::f64::consts::TAU;
 
 use glam::DVec2;
-use solidcore_record::{Loop2, Region2, Seg2, Vec2};
+use solidcore_record::{Loop2, Region2, Seg2};
 
-use super::flat::{loop_points, point, side, v};
+use super::flat::{at, loop_points, point, side, v};
 use crate::clip::{self, Path, Paths};
 use crate::disjoint::DisjointSets;
 use crate::profile::Side;
@@ -17,10 +17,6 @@ use crate::profile::Side;
 pub(super) const SAME: f64 = 1e-5;
 /// How far the polygons a decision is taken on stand off the arcs (mm).
 pub(super) const SAG: f64 = 1e-3;
-
-pub(super) fn at(p: DVec2) -> Vec2 {
-    Vec2 { x: p.x, y: p.y }
-}
 
 /// A closed curve by itself: a whole circle.
 fn whole(s: &Seg2) -> bool {

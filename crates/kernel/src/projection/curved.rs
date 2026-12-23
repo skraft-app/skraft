@@ -16,9 +16,10 @@ use solidcore_ops::split::{Tool, split_faces};
 use solidcore_record::brep::{Loop, Shell, Surface};
 use solidcore_record::{Loop2, Region2, Seg2};
 
+use super::flat::at;
 use super::read::{cross_bores, v3, view};
 use super::slanted::{Height, LEAN, laid};
-use super::tiling::{SAG, SAME, Tiling, area, at, backwards, facets};
+use super::tiling::{SAG, SAME, Tiling, area, backwards, facets};
 use crate::snaps::plane_of;
 use crate::topo::{CONE_FLAT, EdgeShape, Turned};
 use crate::{Result, Solid};

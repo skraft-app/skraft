@@ -10,10 +10,10 @@ use solidcore_ops::prism::{RegionPlace, parallel_faces, planar_regions_boolean, 
 use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec3};
 
 use super::curved::{curved, straight_cone};
-use super::flat::{side, v};
+use super::flat::{at, side, v};
 use super::machinings::{Depth, Tool, machinings};
 use super::slanted::{Height, LEAN, Laying, slanted};
-use super::tiling::{Tiling, area, at, bounds, facets, inside, polygons, slack};
+use super::tiling::{Tiling, area, bounds, facets, inside, polygons, slack};
 use super::{Cone, CrossBore, Level, Missed, Projection, ProjectionTask, Round, Slope};
 use crate::clip::{self, Paths};
 use crate::engine::guarded;

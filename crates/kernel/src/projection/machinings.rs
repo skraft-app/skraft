@@ -3,9 +3,9 @@
 use std::f64::consts::TAU;
 
 use glam::DVec2;
-use solidcore_record::{Loop2, Region2, Seg2, Vec2};
+use solidcore_record::{Loop2, Region2, Seg2};
 
-use super::flat::side;
+use super::flat::{at, side, v};
 use super::read::LEVEL;
 use super::tiling::{Cover, Tiling, area, covers, polygons, slack};
 use super::{Bore, Cut, Machining, ToolSource};
@@ -189,10 +189,9 @@ fn joined(bores: &[Bore]) -> Option<Region2> {
         cuts.sort_by(f64::total_cmp);
         for (k, &start) in cuts.iter().enumerate() {
             let end = cuts.get(k + 1).copied().unwrap_or(cuts[0] + TAU);
-            let at = |a: f64| b.centre + DVec2::from_angle(a) * b.radius;
-            if end - start > 1e-9 && others().all(|o| o.centre.distance(at((start + end) / 2.0)) > o.radius) {
-                let center = Vec2 { x: b.centre.x, y: b.centre.y };
-                arcs.push((Seg2::Arc { center, radius: b.radius, start, sweep: end - start }, at(start), at(end)));
+            let on = |a: f64| b.centre + DVec2::from_angle(a) * b.radius;
+            if end - start > 1e-9 && others().all(|o| o.centre.distance(on((start + end) / 2.0)) > o.radius) {
+                arcs.push((Seg2::Arc { center: at(b.centre), radius: b.radius, start, sweep: end - start }, on(start), on(end)));
             }
         }
     }
@@ -228,7 +227,7 @@ fn spares(tool: &Region2, cleared: &Paths, filled: &Paths) -> bool {
 }
 
 fn disc(b: &Bore) -> Region2 {
-    Region2 { outer: Loop2::circle(Vec2 { x: b.centre.x, y: b.centre.y }, b.radius), holes: vec![] }
+    Region2 { outer: Loop2::circle(at(b.centre), b.radius), holes: vec![] }
 }
 
 /// The bores a place is made of: the circles the arcs of its walls lie on, when their discs
@@ -247,7 +246,7 @@ fn bores(cover: &Cover, filled: &Paths, over: bool) -> Option<Vec<Bore>> {
         if sweep <= 0.0 {
             return None;
         }
-        let centre = DVec2::new(center.x, center.y);
+        let centre = v(center);
         if !out.iter().any(|b| b.centre.distance(centre) <= LEVEL && (b.radius - radius).abs() <= LEVEL) {
             out.push(Bore { centre, radius, over: false });
         }
@@ -282,7 +281,7 @@ fn carried_on(cover: &Cover, by: f64) -> Option<Region2> {
     let sides: Vec<Side> = cover.region.outer.segs.iter().map(side).collect::<Option<_>>()?;
     // A whole circle, open all round.
     if let [Side::Arc { c, r, .. }] = sides[..] {
-        let outer = Loop2::circle(Vec2 { x: c.x, y: c.y }, r + by);
+        let outer = Loop2::circle(at(c), r + by);
         return Some(Region2 { outer, holes: cover.region.holes.clone() });
     }
     let corners: Vec<Corner> = sides
@@ -297,8 +296,8 @@ fn carried_on(cover: &Cover, by: f64) -> Option<Region2> {
     let segs = profile::sides(&moved)
         .into_iter()
         .map(|s| match s {
-            Side::Line { a, b } => Seg2::Line { a: Vec2 { x: a.x, y: a.y }, b: Vec2 { x: b.x, y: b.y } },
-            Side::Arc { c, r, start, sweep, .. } => Seg2::Arc { center: Vec2 { x: c.x, y: c.y }, radius: r, start, sweep },
+            Side::Line { a, b } => Seg2::Line { a: at(a), b: at(b) },
+            Side::Arc { c, r, start, sweep, .. } => Seg2::Arc { center: at(c), radius: r, start, sweep },
         })
         .collect();
     Some(Region2 { outer: Loop2 { segs }, holes: cover.region.holes.clone() })

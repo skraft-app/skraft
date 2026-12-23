@@ -10,6 +10,11 @@ pub(super) fn v(p: Vec2) -> DVec2 {
     DVec2::new(p.x, p.y)
 }
 
+#[cfg(feature = "engine")]
+pub(super) fn at(p: DVec2) -> Vec2 {
+    Vec2 { x: p.x, y: p.y }
+}
+
 /// A straight or circular segment as a profile's side.
 pub(crate) fn side(s: &Seg2) -> Option<Side> {
     match *s {

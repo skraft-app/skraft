@@ -10,8 +10,7 @@ use solidcore_ops::prism::conic_ellipse;
 use solidcore_record::brep::Shell;
 use solidcore_record::{Loop2, Plane, Region2, Seg2};
 
-use super::flat::{on_mesh, v};
-use super::tiling::at;
+use super::flat::{at, on_mesh, v};
 use crate::Solid;
 use crate::paneling::straight_face;
 use crate::polyhedron::newell;
