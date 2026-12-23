@@ -193,9 +193,9 @@ fn center_frame(f: Frame) -> Frame {
 
 /// The cursor's rim point `p` snapped onto the red, green or blue axis through the centre
 /// (those lying in the plane) when it is drawn near it on screen; not on a plane seen nearly
-/// edge on, where every point of it is near the cursor.
+/// edge on, where every point of it is near the cursor, nor for a point a pilot means exactly.
 fn on_axis(cx: &Cx<'_>, px: DVec2, f: &Frame, p: DVec3) -> Option<DVec3> {
-    if cx.axes_ray(px).dir.dot(f.n).abs() < EDGE_ON {
+    if cx.exact_at(px).is_some() || cx.axes_ray(px).dir.dot(f.n).abs() < EDGE_ON {
         return None;
     }
     [DVec3::X, DVec3::Y, DVec3::Z]
@@ -203,8 +203,7 @@ fn on_axis(cx: &Cx<'_>, px: DVec2, f: &Frame, p: DVec3) -> Option<DVec3> {
         .filter(|a| a.dot(f.n).abs() < SQUARE)
         .map(|a| f.o + a * (p - f.o).dot(a))
         .filter(|q| (*q - f.o).length() >= MIN)
-        .filter_map(|q| Some((q, cx.camera.project(cx.to_world(q), cx.size)?.distance(px))))
-        .filter(|&(_, d)| d <= SQUARE_PX)
+        .filter_map(|q| Some((q, cx.within(px, q, SQUARE_PX)?)))
         .min_by(|a, b| a.1.total_cmp(&b.1))
         .map(|(q, _)| q)
 }

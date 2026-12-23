@@ -638,13 +638,8 @@ impl PrismTool {
         // A placed corner near the cursor, once the outline can close (on the locked axis, its
         // foot).
         if self.closable(c) {
-            let near = c
-                .along
-                .iter()
-                .enumerate()
-                .filter_map(|(i, p)| Some((i, cx.camera.project(cx.to_world(*p), cx.size)?.distance(px))))
-                .filter(|(_, d)| *d <= CORNER_PX)
-                .min_by(|x, y| x.1.total_cmp(&y.1));
+            let near =
+                c.along.iter().enumerate().filter_map(|(i, p)| Some((i, cx.within(px, *p, CORNER_PX)?))).min_by(|x, y| x.1.total_cmp(&y.1));
             if let Some((i, _)) = near {
                 let p = c.along[i];
                 let p = match lock {
@@ -700,17 +695,16 @@ impl PrismTool {
             }
         };
         let mut snap = snap.filter(|i| i.kind != InferKind::OnPlane);
-        // From two corners, off any feature: the foot of a placed corner on the line drawn.
+        // From two corners, off any feature: the foot of a placed corner on the line drawn; not
+        // for a point a pilot means exactly.
         let mut aligned = None;
         if k >= 2
+            && cx.exact_at(px).is_none()
             && !snap.as_ref().is_some_and(|i| i.kind.is_feature())
             && let Some(d) = (p - a).try_normalize()
         {
             let feet = c.along.iter().filter(|q| **q != a).map(|q| (*q, a + d * (*q - a).dot(d)));
-            let near = feet
-                .filter_map(|(q, f)| Some((q, f, cx.camera.project(cx.to_world(f), cx.size)?.distance(px))))
-                .filter(|(_, _, dist)| *dist <= ALIGN_PX)
-                .min_by(|x, y| x.2.total_cmp(&y.2));
+            let near = feet.filter_map(|(q, f)| Some((q, f, cx.within(px, f, ALIGN_PX)?))).min_by(|x, y| x.2.total_cmp(&y.2));
             if let Some((q, f, _)) = near {
                 (p, aligned, snap) = (f, Some(q), None);
             }
@@ -906,15 +900,13 @@ impl PrismTool {
     /// The grip under `px`, the nearest within reach; none on a placed corner the outline
     /// could close on (the click closes it).
     fn grip_under(&self, cx: &Cx<'_>, px: DVec2, c: &Corners) -> Option<DrawGrip> {
-        let on_corner = self.closable(c)
-            && c.along.iter().any(|p| cx.camera.project(cx.to_world(*p), cx.size).is_some_and(|q| q.distance(px) <= CORNER_PX));
+        let on_corner = self.closable(c) && c.along.iter().any(|p| cx.within(px, *p, CORNER_PX).is_some());
         if on_corner {
             return None;
         }
         self.grips(cx, c)
             .into_iter()
-            .filter_map(|(g, at, set)| Some((g, cx.camera.project(cx.to_world(at), cx.size)?.distance(px), set)))
-            .filter(|(_, d, set)| *d <= if *set { GRIP_PX } else { UNSET_GRIP_PX })
+            .filter_map(|(g, at, set)| Some((g, cx.within(px, at, if set { GRIP_PX } else { UNSET_GRIP_PX })?)))
             .min_by(|a, b| a.1.total_cmp(&b.1))
             .map(|(g, ..)| g)
     }

@@ -979,6 +979,24 @@ pub struct Cx<'a> {
 const PILOT_PX: f64 = 1e-3;
 
 impl Cx<'_> {
+    /// The world point a pilot means exactly at `px`, if it does: a tool's own snap (a square
+    /// base, an axis, a foot) leaves it alone, as [`Cx::query`]'s inferences do.
+    pub fn exact_at(&self, px: DVec2) -> Option<DVec3> {
+        self.pilot_points.iter().find(|p| p.px == px && !p.snap).map(|p| p.at)
+    }
+
+    /// How far on screen (pixels) the point `p` (axes) is from `px`, if within `reach`. For a
+    /// point a pilot means exactly, only when it is `p` itself, in space: near it on screen, or
+    /// before it, is another point.
+    pub fn within(&self, px: DVec2, p: DVec3, reach: f64) -> Option<f64> {
+        let p = self.to_world(p);
+        let d = match self.exact_at(px) {
+            Some(at) if at.distance(p) > self.camera.world_per_pixel(self.size, at) * PILOT_PX => return None,
+            _ => self.camera.project(p, self.size)?.distance(px),
+        };
+        (d <= reach).then_some(d)
+    }
+
     pub fn ray(&self, px: DVec2) -> Ray {
         self.camera.ray(px, self.size)
     }
