@@ -1,16 +1,17 @@
 //! The community's data (docs/ui/community.md): the news, tiers and donors of Skraft's
 //! collective on Open Collective, as `skraft.app` publishes them (the site's
-//! `scripts/community.py`, every six hours). Read at most once a day, off the interface's
-//! thread; what was read last is kept in the preferences, the news' pictures in the cache
-//! folder (desktop; the browser's cache on the web). A failure is only logged.
+//! `scripts/community.py`, every two hours). Read at launch at most every two hours, and when the
+//! box to support Skraft opens, off the interface's thread; what was read last is kept in the
+//! preferences, the news' pictures in the cache folder (desktop; the browser's cache on the
+//! web). A failure is only logged.
 
 use std::collections::HashMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use web_time::{SystemTime, UNIX_EPOCH};
 
+use crate::system::dates::{due, now};
 use crate::system::http::{self, Got};
 
 /// Where the site publishes the data, and the pictures beside it.
@@ -20,8 +21,11 @@ const DATA: &str = "community.json";
 pub(crate) const COLLECTIVE: &str = "https://opencollective.com/skraft";
 /// The format this app reads (the site's `VERSION`): a newer one is let be.
 const VERSION: u32 = 1;
-/// At most one read per this many seconds.
-const PERIOD: u64 = 24 * 60 * 60;
+/// At launch, at most one read per this many seconds: as often as the site publishes.
+const PERIOD: u64 = 2 * 60 * 60;
+/// When the box to support Skraft opens, one per this many: who just gave looks for their name
+/// there. As long as GitHub Pages' cache keeps the file.
+const OPENED_PERIOD: u64 = 10 * 60;
 /// The read waits this long after the launch, which it must not slow down.
 const LAUNCH_DELAY: Duration = Duration::from_secs(3);
 const MAX_DATA: u64 = 512 * 1024;
@@ -169,15 +173,6 @@ impl Data {
     }
 }
 
-fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
-}
-
-/// A read is due: none answered for a period (or the clock went back).
-fn due(last_check: u64, now: u64) -> bool {
-    now < last_check || now - last_check >= PERIOD
-}
-
 /// Where the data is read: a debug build reads it only when told where, never by itself
 /// (the guide's images must not show the day's news).
 fn source() -> Option<String> {
@@ -227,19 +222,19 @@ impl Community {
     /// the news are off.
     pub fn start(&mut self, prefs: &Prefs) {
         if prefs.news {
-            self.read(prefs, LAUNCH_DELAY);
+            self.read(prefs, PERIOD, LAUNCH_DELAY);
         }
     }
 
     /// The box to support Skraft opens: reads the data if it is time, the news on or off.
     pub fn opened(&mut self, prefs: &Prefs) {
-        self.read(prefs, Duration::ZERO);
+        self.read(prefs, OPENED_PERIOD, Duration::ZERO);
     }
 
-    fn read(&mut self, prefs: &Prefs, delay: Duration) {
+    fn read(&mut self, prefs: &Prefs, period: u64, delay: Duration) {
         let Some(url) = self.source.clone() else { return };
         let told = std::env::var("SKRAFT_COMMUNITY_URL").is_ok();
-        if self.pending.is_none() && (told || prefs.data.is_none() || due(prefs.last_check, now())) {
+        if self.pending.is_none() && (told || prefs.data.is_none() || due(prefs.last_check, now(), period)) {
             let etag = if told { None } else { prefs.etag.clone() };
             self.pending = Some(http::get(&self.ctx, url, etag, MAX_DATA, delay));
         }
@@ -395,13 +390,6 @@ mod tests {
     #[test]
     fn a_newer_format_is_let_be() {
         assert!(read(br#"{"version": 2}"#).is_err());
-    }
-
-    #[test]
-    fn a_read_is_due_once_a_day() {
-        assert!(due(0, PERIOD));
-        assert!(!due(100, 100 + PERIOD - 1));
-        assert!(due(100, 50));
     }
 
     #[test]

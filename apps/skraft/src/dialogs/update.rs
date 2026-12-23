@@ -4,12 +4,13 @@
 
 use std::collections::BTreeMap;
 use std::sync::mpsc::{Receiver, TryRecvError};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 
 use crate::kit::widgets::{ModalBox, ModalParts};
+use crate::system::dates::{due, now};
 use crate::system::http::Got;
 use crate::window::toasts::{Act, Note};
 
@@ -124,15 +125,6 @@ fn read(got: Result<Got, String>) -> Result<Release, String> {
     }
 }
 
-fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
-}
-
-/// An automatic check is due: none answered for a period (or the clock went back).
-fn due(last_check: u64, now: u64) -> bool {
-    now < last_check || now - last_check >= PERIOD
-}
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Status {
     Idle,
@@ -163,7 +155,7 @@ impl Updates {
     /// At launch: checks if it is time. Debug builds do not, unless told where to look.
     pub fn start(&mut self, prefs: &Prefs) {
         let url = manifest_override();
-        if prefs.check && (url.is_some() || (!cfg!(debug_assertions) && due(prefs.last_check, now()))) {
+        if prefs.check && (url.is_some() || (!cfg!(debug_assertions) && due(prefs.last_check, now(), PERIOD))) {
             self.spawn(url.unwrap_or_else(|| MANIFEST.to_owned()), LAUNCH_DELAY);
         }
     }
@@ -337,14 +329,6 @@ mod tests {
         assert_eq!(read_manifest(r#"{"version":"1.2.3"}"#).unwrap().version, "1.2.3");
         assert!(read_manifest(r#"{"version":"latest"}"#).is_err());
         assert!(read_manifest("<html>").is_err());
-    }
-
-    #[test]
-    fn a_check_is_due_once_a_day() {
-        assert!(due(0, PERIOD));
-        assert!(!due(PERIOD, PERIOD + 10));
-        assert!(due(PERIOD, 2 * PERIOD));
-        assert!(due(PERIOD, 10), "the clock went back");
     }
 
     #[test]

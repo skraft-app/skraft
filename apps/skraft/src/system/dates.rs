@@ -1,6 +1,17 @@
-//! Calendar dates without a date library, native and web.
+//! The clock and calendar dates without a date library, native and web.
 
 use web_time::{SystemTime, UNIX_EPOCH};
+
+/// Now, in seconds since 1970.
+pub fn now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+/// What is done again every `period` seconds, done at `last`, is due at `now` (or the clock went
+/// back): the reads of the network the app makes by itself.
+pub fn due(last: u64, now: u64, period: u64) -> bool {
+    now < last || now - last >= period
+}
 
 /// The date (year, month, day) of a day counted from 1970-01-01 (Howard Hinnant's
 /// `civil_from_days`).
@@ -86,6 +97,14 @@ mod tests {
         assert_eq!(span(3599), Span::Minutes(59));
         assert_eq!(span(7200), Span::Hours(2));
         assert_eq!(span(86_400 * 3 + 5), Span::Days(3));
+    }
+
+    #[test]
+    fn due_after_its_period() {
+        assert!(due(0, 60, 60));
+        assert!(!due(100, 159, 60));
+        assert!(due(100, 160, 60));
+        assert!(due(100, 50, 60), "the clock went back");
     }
 
     #[test]
