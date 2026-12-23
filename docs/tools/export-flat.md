@@ -59,7 +59,8 @@ In the option bar, remembered; Tab turns the format.
 ## The click
 
 `Command::ExportFlat` writes the file at once when the preview's projection is known. Otherwise it
-asks for its own, kept by its job: the cursor may go on elsewhere. The app then opens the
+asks for its own, kept by its job: the cursor may go on elsewhere; the same
+file clicked again meanwhile is not asked twice. The app then opens the
 system's save panel (a download on the web), as for the other exports. The name offered is the
 part's and its side, « Pièce#1 - DESSUS.dxf », the part's alone for a slanted face. The tool stays.
 

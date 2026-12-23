@@ -13582,11 +13582,20 @@ fn export_flat_refuses_a_negative_overflow() {
 fn export_flat_writes_the_part_clicked() {
     let (mut e, _) = flat_board();
     click(&mut e, DVec3::new(400.0, 200.0, 18.0));
+    // Clicked twice: one file; in another format too: both.
+    click(&mut e, DVec3::new(400.0, 200.0, 18.0));
+    e.set_tool_option("format", OptionValue::Choice("svg".into()));
+    click(&mut e, DVec3::new(400.0, 200.0, 18.0));
+    e.set_tool_option("format", OptionValue::Choice("dxf".into()));
     hover(&mut e, DVec3::new(900.0, 900.0, 0.0));
     while e.is_exporting() {
         e.poll();
     }
-    let (name, bytes) = e.take_exported().expect("a file");
+    let mut files = [e.take_exported().expect("a file"), e.take_exported().expect("the other")];
+    assert!(e.take_exported().is_none());
+    files.sort();
+    assert!(files[1].0.ends_with(" - DESSUS.svg"), "{}", files[1].0);
+    let [(name, bytes), _] = files;
     assert!(name.ends_with(" - DESSUS.dxf"), "{name}");
     let dxf = String::from_utf8(bytes).unwrap();
     assert!(["CONTOUR", "POCHE_10.0", "CIRCLE"].iter().all(|x| dxf.contains(x)) && !dxf.contains("TRAVERSANT"));

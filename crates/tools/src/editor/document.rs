@@ -600,14 +600,14 @@ impl Editor {
     fn exported(&mut self, name: String, result: skraft_model::kernel::JobResult) {
         self.message = None;
         match result.map(|mut o| o.pop()) {
-            Ok(Some(Output::StepFile(text))) => self.exported = Some((name, text.into_bytes())),
-            Ok(Some(Output::MeshFile(bytes))) => self.exported = Some((name, bytes)),
+            Ok(Some(Output::StepFile(text))) => self.exported.push_back((name, text.into_bytes())),
+            Ok(Some(Output::MeshFile(bytes))) => self.exported.push_back((name, bytes)),
             Ok(Some(Output::SkpFile { bytes, notes })) => {
                 // What the release chosen could not hold, said (skpwright's notes, in English).
                 if !notes.is_empty() {
                     self.notify(NoticeKind::Warning, t!("notice.export_notes", file = name), Some(notes.join("\n")));
                 }
-                self.exported = Some((name, bytes));
+                self.exported.push_back((name, bytes));
             }
             Ok(_) => self.notify(NoticeKind::Error, t!("notice.export_failed", file = name), Some(t!("status.unexpected_reply"))),
             Err(e) => self.notify(NoticeKind::Error, t!("notice.export_failed", file = name), Some(e.to_string())),
@@ -616,7 +616,7 @@ impl Editor {
 
     /// A file the kernel wrote, to save where the user says: its name and bytes.
     pub fn take_exported(&mut self) -> Option<(String, Vec<u8>)> {
-        self.exported.take()
+        self.exported.pop_front()
     }
 
     /// Is a file being written?

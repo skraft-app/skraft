@@ -10,7 +10,7 @@ impl SkraftApp {
         for d in self.docs.iter_mut() {
             d.editor.poll();
             // A file the kernel wrote (docs/io/export.md), saved where the user says.
-            if let Some((name, bytes)) = d.editor.take_exported() {
+            while let Some((name, bytes)) = d.editor.take_exported() {
                 let ext = std::path::Path::new(&name).extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
                 let kind = match ext.as_str() {
                     "skp" => "SketchUp",

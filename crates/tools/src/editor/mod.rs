@@ -144,8 +144,8 @@ pub struct Editor {
     exporting: HashMap<JobId, String>,
     /// The parts seen flat whose file waits for the projection, by its job.
     flat_exports: HashMap<JobId, tools::export_flat::FlatExport>,
-    /// A file written, until the app takes it to save it: its name and bytes.
-    exported: Option<(String, Vec<u8>)>,
+    /// The files written, until the app takes them to save them: their names and bytes.
+    exported: VecDeque<(String, Vec<u8>)>,
     /// The jobs of [`Editor::crash_kernel`] still out, and what came back of them.
     probes: HashMap<JobId, Probe>,
     probe_report: Vec<String>,
@@ -431,7 +431,7 @@ impl Editor {
             importing: HashMap::new(),
             exporting: HashMap::new(),
             flat_exports: HashMap::new(),
-            exported: None,
+            exported: VecDeque::new(),
             probes: HashMap::new(),
             probe_report: Vec::new(),
             last: None,
@@ -2368,6 +2368,10 @@ impl Editor {
             self.write_flat(export, result.as_deref().map_err(String::as_str));
             return;
         }
+        // Clicked twice: the one file.
+        if self.flat_exports.values().any(|e| *e == export) {
+            return;
+        }
         self.message = Some(skraft_i18n::ellipsis(t!("status.exporting", file = export.name)));
         let id = self.project(&export.asked);
         self.flat_exports.insert(id, export);
@@ -2379,7 +2383,7 @@ impl Editor {
         result: Result<&skraft_kernel::projection::Projection, &str>,
     ) {
         match result {
-            Ok(p) => self.exported = Some((export.name.clone(), export.file(p))),
+            Ok(p) => self.exported.push_back((export.name.clone(), export.file(p))),
             Err(e) => self.notify(NoticeKind::Error, t!("notice.export_failed", file = export.name), Some(e.to_owned())),
         }
     }
