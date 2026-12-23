@@ -297,7 +297,8 @@ command_about:
     copy_grid: "Poser des copies en lignes et en colonnes, dans un plan."
     distribute: "Espacer régulièrement des copies entre deux points."
     reorient: "Changer les axes d'une pièce sans la bouger : sa longueur, sa largeur et son épaisseur dans la liste des pièces."
-    export_flat: "Écrire une pièce vue à plat, son contour et ses usinages, pour une machine ou un tracé."
+    export_dxf: "Écrire une pièce vue à plat en DXF, son contour et ses usinages, pour une CNC, une FAO ou un logiciel de DAO."
+    export_svg: "Écrire une pièce vue à plat en SVG, son contour et ses usinages, pour une découpe laser, une CNC portative ou un logiciel de dessin."
     stretch: "Allonger ou raccourcir une pièce le long d'un de ses axes, sans déformer ce qui doit garder sa taille."
     slice: "Couper des pièces par des plans parallèles et garder tous les morceaux."
     trim: "Couper des pièces par un plan et n'en garder qu'un côté."
@@ -687,6 +688,8 @@ keypad:
 # A colour box and its panel (docs/ui/interface.md#colours).
 # The box of the flat files' layers (« Exporter à plat »).
 flat_layers:
+  dxf: "DXF"
+  svg: "SVG"
   title: "Calques"
   ok: "Appliquer"
   sheets_title: "Exporter en %{format}"
@@ -704,7 +707,7 @@ flat_layers:
   stroke: "Trait"
   fill: "Remplissage"
   variables: "Le « + » d'un nom y place le diamètre ou la profondeur de l'usinage."
-  dxf_note: "Un DXF n'a pas de remplissage, et ses traits prennent la couleur la plus proche parmi les 255 d'AutoCAD."
+  dxf_note: "Un trait prend la couleur la plus proche parmi les 255 d'AutoCAD."
   rectangles_note: "« Formes des pièces » est sur « Rectangle » dans les réglages du calepinage : les pièces sont écrites sans leur forme ni leurs usinages."
   bad_name: "Il faut un nom, avec les seules variables de ce tracé : un perçage a un diamètre et une profondeur, une poche une profondeur"
   # A variable's badge in a layer's name: one word each.
@@ -1950,8 +1953,12 @@ tool:
     say:
       validate_a: "Valider (Entrée) pour passer à la sélection de B"
       validate_b: "Valider (Entrée) pour empreindre"
+  export_dxf:
+    name: "Exporter en DXF"
+  export_svg:
+    name: "Exporter en SVG"
+  # Both tools' texts.
   export_flat:
-    name: "Exporter à plat"
     hint: "Cliquer une face plane : la pièce, vue de ce côté, est enregistrée · Près d'une arête ou d'une ligne : l'axe X la suit · %{alt_key} maintenu : inverser X · Maj maintenu : garder la face et prendre une ligne n'importe où"
     bore: "%{count} perçage"
     bore_plural: "%{count} perçages"
@@ -1982,12 +1989,6 @@ tool:
       offcut: "CHUTE"
       cut: "COUPE"
     option:
-      format: "Format"
-      format_tip: "Le format du fichier écrit au clic"
-      dxf: "DXF"
-      dxf_tip: "Pour une CNC, une FAO ou un logiciel de DAO"
-      svg: "SVG"
-      svg_tip: "Pour une découpe laser, une CNC portative ou un logiciel de dessin"
       origin: "Origine"
       origin_tip: "Où se trouve le zéro du fichier"
       corner: "Coin"

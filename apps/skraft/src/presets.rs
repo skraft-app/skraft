@@ -180,13 +180,23 @@ impl Presets {
     /// What a box opens on when its settings are not the project's: the last run's, laid over
     /// mine, over the app's.
     pub fn last<T: Preset>(&self, units: &Units) -> T {
-        let d = self.dictionary(T::DICTIONARY);
-        layered(T::origin(units), d.and_then(|d| d.mine.as_ref()).into_iter().chain(d.and_then(|d| d.last.as_ref())))
+        self.last_in(Dict::<T>::of(units))
+    }
+
+    /// [`Presets::last`] of a dictionary named at run time.
+    pub fn last_in<T: Serialize + DeserializeOwned>(&self, dict: Dict<T>) -> T {
+        let d = self.dictionary(dict.name);
+        layered(dict.origin, d.and_then(|d| d.mine.as_ref()).into_iter().chain(d.and_then(|d| d.last.as_ref())))
     }
 
     /// Keeps `settings` as the action's last run (whole: its project's keys too, there are none).
     pub fn set_last<T: Preset>(&mut self, settings: &T) {
-        self.dictionary_mut(T::DICTIONARY).last = Some(value(settings));
+        self.set_last_in(T::DICTIONARY, settings);
+    }
+
+    /// [`Presets::set_last`] in the dictionary `name`.
+    pub fn set_last_in<T: Serialize>(&mut self, name: &str, settings: &T) {
+        self.dictionary_mut(name).last = Some(value(settings));
     }
 
     /// Does what the menu decided, on the box's `current` settings.

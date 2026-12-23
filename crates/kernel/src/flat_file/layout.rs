@@ -18,6 +18,8 @@ pub enum FlatFormat {
 }
 
 impl FlatFormat {
+    pub const ALL: [FlatFormat; 2] = [FlatFormat::Dxf, FlatFormat::Svg];
+
     pub fn extension(self) -> &'static str {
         match self {
             FlatFormat::Dxf => "dxf",

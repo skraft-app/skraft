@@ -26,6 +26,7 @@ use crate::window::tabs::{MenuRow, Tab, TabAction};
 use crate::window::titlebar;
 use crate::window::toasts::{Act, Note, Toasts};
 use crate::workspaces::common::cards;
+use crate::workspaces::common::dialogs::flat_layers;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::workspaces::common::viewport::GivenUp;
 use crate::workspaces::common::viewport::Viewport;
@@ -472,8 +473,7 @@ impl SkraftApp {
         let presets = prefs.presets.clone();
         move |e: &mut Editor| {
             e.set_tool_settings(tools);
-            let layout = presets.last(&e.document().settings().units);
-            e.set_flat_layout(layout);
+            flat_layers::lay_out(e, &presets);
         }
     }
 
@@ -770,8 +770,7 @@ impl SkraftApp {
             // A newly shown document takes the tools' settings as they are now.
             if let Some(d) = self.docs.active_mut() {
                 d.editor.set_tool_settings(self.prefs.tool_options.clone());
-                let layout = self.prefs.presets.last(&d.editor.document().settings().units);
-                d.editor.set_flat_layout(layout);
+                flat_layers::lay_out(&mut d.editor, &self.prefs.presets);
             }
             self.last_shown = shown;
         } else if let Some(d) = self.docs.active()

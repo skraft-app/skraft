@@ -297,8 +297,7 @@ pub fn tools(
             actions.push(Action::PrintCutting(Output::Pdf));
         }
         let bars = (!flat::has_sheets(doc, group, defaults)).then(|| t!("parts_list.diagram.flat_bars"));
-        for (label, format) in [(t!("tool.export_flat.option.dxf"), FlatFormat::Dxf), (t!("tool.export_flat.option.svg"), FlatFormat::Svg)]
-        {
+        for (label, format) in [(t!("flat_layers.dxf"), FlatFormat::Dxf), (t!("flat_layers.svg"), FlatFormat::Svg)] {
             if entry(label, format.extension()).refused(bars.clone()).show(ui) {
                 actions.push(Action::ExportSheets(format));
             }

@@ -64,7 +64,7 @@ Each tab a list of groups, each group a list of commands of the registry
 - **Inspect** « Inspecter »: Measure (Tape measure, Delete guides; Tape measure pinned), Section
   (Section plane, Clear section; Section plane pinned), View (Zoom extents, the standard views,
   Capture — [Capture](capture.md); Zoom extents and Capture pinned), Export « Exporter » (Export
-  Flat, pinned: [Export Flat](../tools/export-flat.md)).
+  as DXF, as SVG, both pinned: [Export Flat](../tools/export-flat.md)).
 - A fixed **Selection** group (Select, Eraser) stays at the left of every tab, before the tabs'
   own groups.
 - The tab shown is remembered per workspace (preference). A shortcut runs its command whatever

@@ -1,13 +1,14 @@
 //! The box of the flat files' layers (docs/io/flat-export.md#the-layers,
-//! docs/decisions/0095-flat-files-laid-out-line-by-line.md): the format, the unit, the depths in
-//! Z, and a row for each kind of line — written or not, its layer's name, its stroke, its fill.
-//! An action box (decision 0067): kept as the last ones in the preferences, and in its presets.
+//! docs/decisions/0095-flat-files-laid-out-line-by-line.md): the unit, a DXF's depths in Z, and a
+//! row for each kind of line — written or not, its layer's name, its stroke, its fill.
+//! An action box (decision 0067), its last ones and its presets apart for each format.
 
 use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 use skraft_model::cutting::PartShapes;
 use skraft_model::kernel::flat_file::{DEPTH, DIAMETER, FlatFormat, FlatLayout, LineStyle, Rgb};
 use skraft_model::{LengthUnit, Units, measure};
+use skraft_tools::{Editor, ToolKind};
 
 use crate::docs::DocId;
 use crate::kit::handles;
@@ -17,14 +18,24 @@ use crate::kit::widgets::{
     ActionBox, Badge, BoxAnswer, BoxPart, FieldLook, Form, FormField, FormValue, OPTION_HEIGHT, PresetMenu, Reset, Tick, badge_field,
     form_columns, tick,
 };
-use crate::presets::{Preset, PresetEvent};
+use crate::presets::{Dict, Preset, PresetEvent, Presets};
 use crate::workspaces::parts::diagram::flat::FlatSheets;
 
-impl Preset for FlatLayout {
-    const DICTIONARY: &'static str = "flat";
+/// The presets of the files in `format`, its own: only an SVG has fills, only a DXF depths in Z.
+pub fn dictionary(format: FlatFormat, units: &Units) -> Dict<'static, FlatLayout> {
+    let unit = if units.is_imperial() { LengthUnit::Inch } else { LengthUnit::Millimeter };
+    let (name, project_keys): (_, &[&str]) = match format {
+        FlatFormat::Dxf => ("flat.dxf", &["format"]),
+        FlatFormat::Svg => ("flat.svg", &["format", "depth_to_z"]),
+    };
+    Dict { name, origin: skraft_tools::flat_layout(format, unit), project_keys }
+}
 
-    fn origin(units: &skraft_model::Units) -> Self {
-        skraft_tools::flat_layout(if units.is_imperial() { LengthUnit::Inch } else { LengthUnit::Millimeter })
+/// Gives `editor` the layouts last used, each format's.
+pub fn lay_out(editor: &mut Editor, presets: &Presets) {
+    for format in FlatFormat::ALL {
+        let layout = presets.last_in(dictionary(format, &editor.document().settings().units));
+        editor.set_flat_layout(layout);
     }
 }
 
@@ -100,7 +111,7 @@ impl Dialog {
         let typed = self.sheets.as_ref().is_none_or(|s| s.overflow().is_some());
         let good = typed && rows(&mut self.layout, self.sheets.is_some()).into_iter().all(|r| !r.line.written || name_good(r.line, r.vars));
         let (title, run, subject, guide) = match &self.sheets {
-            None => (t!("flat_layers.title"), t!("flat_layers.ok"), t!("tool.export_flat.name"), "export-flat"),
+            None => (t!("flat_layers.title"), t!("flat_layers.ok"), tool_name(self.layout.format), "export-flat"),
             Some(s) => (
                 t!("flat_layers.sheets_title", format = self.layout.format.extension().to_uppercase()),
                 t!("flat_layers.sheets_ok"),
@@ -133,17 +144,6 @@ impl Dialog {
         let v = |label: String, help: String| FormValue { label, help, enabled: true };
         let sheets = self.sheets.is_some();
         let l = &mut self.layout;
-        let formats = [
-            v(t!("tool.export_flat.option.dxf"), t!("tool.export_flat.option.dxf_tip")),
-            v(t!("tool.export_flat.option.svg"), t!("tool.export_flat.option.svg_tip")),
-        ];
-        // A diagram's sheets: chosen in its « Exporter » menu, said by the title.
-        if !sheets
-            && let Some(i) =
-                f.list(&t!("tool.export_flat.option.format"), &formats, usize::from(l.format == FlatFormat::Svg), "flat_layers:format")
-        {
-            l.format = [FlatFormat::Dxf, FlatFormat::Svg][i];
-        }
         let units = LengthUnit::ALL.map(|u| v(u.name(), String::new()));
         let at = LengthUnit::ALL.iter().position(|u| *u == l.unit).unwrap_or(0);
         if let Some(i) = f.list(&t!("flat_layers.unit"), &units, at, "flat_layers:unit") {
@@ -187,6 +187,14 @@ impl Dialog {
         if !svg {
             f.note(t!("flat_layers.dxf_note"));
         }
+    }
+}
+
+/// The name of the tool writing `format`.
+fn tool_name(format: FlatFormat) -> String {
+    match format {
+        FlatFormat::Dxf => ToolKind::ExportDxf.label(),
+        FlatFormat::Svg => ToolKind::ExportSvg.label(),
     }
 }
 

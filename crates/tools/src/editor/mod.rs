@@ -146,7 +146,8 @@ pub struct Editor {
     exporting: HashMap<JobId, String>,
     /// The parts seen flat whose file waits for the projection, by its job.
     flat_exports: HashMap<JobId, tools::export_flat::FlatExport>,
-    flat_layout: skraft_kernel::flat_file::FlatLayout,
+    /// By format, in the order of `FlatFormat::ALL`.
+    flat_layouts: [skraft_kernel::flat_file::FlatLayout; 2],
     /// The parts the cutting diagrams draw.
     flat_parts: flat_parts::FlatParts,
     /// Those a cutting diagram's files wait for.
@@ -438,7 +439,7 @@ impl Editor {
             importing: HashMap::new(),
             exporting: HashMap::new(),
             flat_exports: HashMap::new(),
-            flat_layout: tools::export_flat::flat_layout(skraft_kernel::LengthUnit::default()),
+            flat_layouts: skraft_kernel::flat_file::FlatFormat::ALL.map(|f| tools::export_flat::flat_layout(f, Default::default())),
             flat_parts: flat_parts::FlatParts::default(),
             file_parts: flat_parts::FileParts::default(),
             exported: VecDeque::new(),
@@ -1221,7 +1222,7 @@ impl Editor {
             generator_edit: self.generator_edit.as_ref().filter(|e| kind == tools::generator_tool(&e.kind)),
             panels: &self.panel_known,
             projections: &self.projections,
-            flat_layout: &self.flat_layout,
+            flat_layout: &self.flat_layouts[kind.flat_format().unwrap_or_default() as usize],
             projecting_since: self.projection_job.map(|j| j.1),
             panels_failed: &self.panel_failed,
             taper_limit: self.limit.filter(|_| self.blend_asked.is_some()),
@@ -1420,22 +1421,10 @@ impl Editor {
         self.tool_settings = settings;
     }
 
-    /// The format in « Exporter à plat »'s bar, while it is the tool.
-    pub fn flat_format(&self) -> Option<skraft_kernel::flat_file::FlatFormat> {
-        (self.tool_kind() == ToolKind::ExportFlat).then(|| tools::export_flat::format(&self.cx()))
-    }
-
-    /// Chooses it, as in the bar.
-    pub fn set_flat_format(&mut self, format: skraft_kernel::flat_file::FlatFormat) {
-        if self.flat_format().is_some_and(|f| f != format) {
-            self.set_tool_option(tools::export_flat::FORMAT, OptionValue::Choice(format.extension().to_owned()));
-        }
-    }
-
-    /// Takes how the flat files are laid out (from the user's preferences); « Exporter à plat »
-    /// keeps the format chosen in its bar.
+    /// Takes how the flat files of its format are laid out (from the user's preferences).
     pub fn set_flat_layout(&mut self, layout: skraft_kernel::flat_file::FlatLayout) {
-        self.flat_layout = layout;
+        let format = layout.format;
+        self.flat_layouts[format as usize] = layout;
     }
 
     /// The axis the arrow keys lock (0 red, 1 green, 2 blue).

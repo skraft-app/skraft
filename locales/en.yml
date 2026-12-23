@@ -258,7 +258,8 @@ command_about:
     copy_grid: "Lay copies in rows and columns, in a plane."
     distribute: "Space copies evenly between two points."
     reorient: "Change a part's axes without moving it: its length, width and thickness in the parts list."
-    export_flat: "Write a part seen flat, its outline and machinings, for a machine or a drawing."
+    export_dxf: "Write a part seen flat as a DXF, its outline and machinings, for a CNC, a CAM or a CAD program."
+    export_svg: "Write a part seen flat as an SVG, its outline and machinings, for a laser cutter, a handheld CNC or a drawing program."
     stretch: "Lengthen or shorten a part along one of its axes, without distorting what must keep its size."
     slice: "Cut parts with parallel planes and keep every piece."
     trim: "Cut parts with a plane and keep one side only."
@@ -632,6 +633,8 @@ keypad:
 # A colour box and its panel (docs/ui/interface.md#colours).
 # The box of the flat files' layers ("Export Flat").
 flat_layers:
+  dxf: "DXF"
+  svg: "SVG"
   title: "Layers"
   ok: "Apply"
   sheets_title: "Export as %{format}"
@@ -649,7 +652,7 @@ flat_layers:
   stroke: "Stroke"
   fill: "Fill"
   variables: "A name's “+” puts the machining's diameter or depth in it."
-  dxf_note: "A DXF has no fill, and its strokes take the nearest of AutoCAD's 255 colours."
+  dxf_note: "A stroke takes the nearest of AutoCAD's 255 colours."
   rectangles_note: "“Part shapes” is set to “Rectangle” in the diagram's settings: the parts are written without their shape or their machinings."
   bad_name: "A name is needed, with this line's variables only: a bore has a diameter and a depth, a pocket a depth"
   # A variable's badge in a layer's name: one word each.
@@ -1773,8 +1776,12 @@ tool:
     say:
       validate_a: "Confirm (Enter) to go on to choosing B"
       validate_b: "Confirm (Enter) to imprint"
+  export_dxf:
+    name: "Export as DXF"
+  export_svg:
+    name: "Export as SVG"
+  # Both tools' texts.
   export_flat:
-    name: "Export Flat"
     hint: "Click a flat face: the part, seen from that side, is saved · Near an edge or a line: X runs along it · Hold %{alt_key}: reverse X · Hold Shift: keep the face and take a line anywhere"
     bore: "%{count} bore"
     bore_plural: "%{count} bores"
@@ -1805,12 +1812,6 @@ tool:
       offcut: "OFFCUT"
       cut: "CUT"
     option:
-      format: "Format"
-      format_tip: "The format of the file a click writes"
-      dxf: "DXF"
-      dxf_tip: "For a CNC, a CAM or a CAD program"
-      svg: "SVG"
-      svg_tip: "For a laser cutter, a handheld CNC or a drawing program"
       origin: "Origin"
       origin_tip: "Where the file's zero is"
       corner: "Corner"

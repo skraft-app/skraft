@@ -179,6 +179,8 @@ fn runs_over(p: &Projection, (lo, hi): (DVec2, DVec2)) -> f64 {
 
 #[cfg(test)]
 mod tests {
+    use skraft_model::kernel::flat_file::FlatFormat;
+
     use super::*;
 
     /// The solver's corner is where the origin says; a file's is the sheet's lower left.
@@ -212,7 +214,7 @@ mod tests {
         };
         let whole = FilePart { seen: rectangle(DVec2::new(100.0, 50.0)), behind: true };
         let short = FilePart { seen: rectangle(DVec2::new(80.0, 50.0)), behind: true };
-        let layout = skraft_tools::flat_layout(skraft_model::LengthUnit::Millimeter);
+        let layout = skraft_tools::flat_layout(FlatFormat::Dxf, skraft_model::LengthUnit::Millimeter);
         let written = flat.write(&[Ok(whole), Ok(short), Err("no".into())], &layout);
         let names: Vec<&str> = written.files.iter().map(|f| f.0.rsplit_once(' ').unwrap().1).collect();
         assert_eq!(names, ["(x3).dxf", "02.dxf"]);

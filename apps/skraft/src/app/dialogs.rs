@@ -2,6 +2,7 @@
 
 use super::*;
 use crate::kit::widgets::ModalBox;
+use crate::workspaces::common::dialogs::flat_layers;
 
 impl SkraftApp {
     /// The dialog choosing what a view shows (decision 0051), on the shown document.
@@ -157,21 +158,17 @@ impl SkraftApp {
         }
     }
 
-    /// Opens the box of the flat files' layers, on the last ones and the format of the tool's bar.
+    /// Opens the box of the flat files' layers, on the last ones of the tool's format.
     pub(super) fn open_flat_layers(&mut self) {
-        use skraft_model::kernel::flat_file::FlatLayout;
         let Some(d) = self.docs.active() else { return };
-        let mut layout: FlatLayout = self.prefs.presets.last(&d.editor.document().settings().units);
-        if let Some(format) = d.editor.flat_format() {
-            layout.format = format;
-        }
-        self.flat_layers = Some(crate::workspaces::common::dialogs::flat_layers::Dialog::new(d.id, layout, None));
+        let Some(format) = d.editor.tool_kind().flat_format() else { return };
+        let layout = self.prefs.presets.last_in(flat_layers::dictionary(format, &d.editor.document().settings().units));
+        self.flat_layers = Some(flat_layers::Dialog::new(d.id, layout, None));
     }
 
     /// Opens the same box on the sheets of the cutting diagram shown, to write them in `format`.
     pub(super) fn open_sheets_export(&mut self, format: skraft_model::kernel::flat_file::FlatFormat) {
-        use crate::workspaces::common::dialogs::flat_layers::{Dialog, Sheets, SheetsChoice};
-        use skraft_model::kernel::flat_file::FlatLayout;
+        use flat_layers::{Dialog, Sheets, SheetsChoice};
         let ctx = self.ctx.clone();
         let Some(d) = self.docs.active_mut() else { return };
         let units = d.editor.document().settings().units.clone();
@@ -179,7 +176,7 @@ impl SkraftApp {
         match d.parts_list.flat_sheets(&ctx, &d.editor, &defaults) {
             Ok(flat) => {
                 let overflow = self.prefs.presets.last::<SheetsChoice>(&units).overflow;
-                let layout = FlatLayout { format, ..self.prefs.presets.last(&units) };
+                let layout = self.prefs.presets.last_in(flat_layers::dictionary(format, &units));
                 self.flat_layers = Some(Dialog::new(d.id, layout, Some(Sheets::new(flat, units, overflow))));
             }
             Err(why) => self.toasts.push(Note::info(why)),
@@ -207,30 +204,20 @@ impl SkraftApp {
 
     /// The flat files' layers' box: what it validates is the user's, for every document.
     pub(super) fn flat_layers_dialog(&mut self, ctx: &egui::Context) {
-        use crate::workspaces::common::dialogs::flat_layers::{Answer, SheetsChoice};
-        use skraft_model::kernel::flat_file::FlatLayout;
+        use flat_layers::{Answer, SheetsChoice};
         let Some(dialog) = &mut self.flat_layers else { return };
         let Some(d) = self.docs.by_id_mut(dialog.doc) else {
             self.flat_layers = None;
             return;
         };
-        let names = self.prefs.presets.names::<FlatLayout>();
+        let dictionary = flat_layers::dictionary(dialog.layout.format, &d.editor.document().settings().units);
+        let names = self.prefs.presets.names_in(dictionary.name);
         match dialog.show(ctx, &names) {
             Answer::Open => {}
             Answer::Cancel => self.flat_layers = None,
             Answer::Run(layout) => {
-                // The sheets' format is their menu's: the tool keeps its own.
-                let units = d.editor.document().settings().units.clone();
-                let format = match dialog.sheets {
-                    Some(_) => self.prefs.presets.last::<FlatLayout>(&units).format,
-                    None => layout.format,
-                };
-                if dialog.sheets.is_none() {
-                    d.editor.set_flat_format(format);
-                }
-                let tool = FlatLayout { format, ..layout.clone() };
-                self.prefs.presets.set_last(&tool);
-                d.editor.set_flat_layout(tool);
+                self.prefs.presets.set_last_in(dictionary.name, &layout);
+                d.editor.set_flat_layout(layout.clone());
                 if let Some(sheets) = dialog.sheets.take() {
                     let overflow = sheets.overflow().unwrap_or_default();
                     self.prefs.presets.set_last(&SheetsChoice { overflow });
@@ -240,10 +227,8 @@ impl SkraftApp {
                 self.flat_layers = None;
             }
             Answer::Preset(event, layout) => {
-                let units = d.editor.document().settings().units.clone();
-                if let Some(layout) = self.prefs.presets.handle(event, &layout, &units).filled(&mut self.toasts) {
-                    let format = if dialog.sheets.is_some() { dialog.layout.format } else { layout.format };
-                    dialog.layout = FlatLayout { format, ..layout };
+                if let Some(layout) = self.prefs.presets.handle_in(dictionary, event, &layout).filled(&mut self.toasts) {
+                    dialog.layout = layout;
                 }
             }
         }

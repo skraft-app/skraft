@@ -92,7 +92,7 @@ Prism's fillet grips, until they were shared).
   ([Slice](slice.md), [Trim](trim.md)).
 - **Axes aimed at on a face** (`face_aim.rs`): the side near the cursor (`side_near`), the straight
   line anywhere in the face's plane (`line_along`), the axes they give (`axes_on`), and what Shift
-  holds of it (`Hold`) — « Réorienter », « Exporter à plat »
+  holds of it (`Hold`) — « Réorienter », « Exporter en DXF », « Exporter en SVG »
   ([Reorient](reorient.md), [Export Flat](export-flat.md)).
 
 ## Options

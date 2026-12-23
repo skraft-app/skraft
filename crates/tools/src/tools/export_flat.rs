@@ -1,4 +1,4 @@
-//! « Exporter à plat » (OpenCutList's `SmartExportPart2dActionHandler`,
+//! « Exporter en DXF », « Exporter en SVG » (OpenCutList's `SmartExportPart2dActionHandler`,
 //! docs/tools/export-flat.md): a part seen flat from the face aimed at, X along the side or the
 //! line aimed at, what it gives drawn over the part as the kernel projects it. Shift held keeps
 //! the face, X then taken along any line.
@@ -20,15 +20,11 @@ use crate::draw::{BOLD, Brush, Drawer, Drawing, Ends, Pen};
 use crate::editor::file_name;
 use crate::infer::Curve;
 
-/// The saved choices: the file's format, where the file's origin is, how far an open pocket's tool runs past the
-/// edge.
-pub const FORMAT: &str = "format";
+/// The saved choices: where the file's origin is, how far an open pocket's tool runs past the edge.
 pub const ORIGIN: &str = "origin";
 pub const OVERFLOW: &str = "overflow";
 const CORNER: &str = "corner";
 const PART: &str = "part";
-const DXF: &str = "dxf";
-const SVG: &str = "svg";
 
 /// What is drawn of a projection stands this near its curves (mm).
 const SAG: f64 = 0.02;
@@ -96,12 +92,12 @@ impl FlatExport {
     }
 }
 
-/// The app's layout of the flat files, in `unit` (docs/decisions/0095-flat-files-laid-out-line-by-line.md):
+/// The app's layout of the files in `format`, in `unit` (docs/decisions/0095-flat-files-laid-out-line-by-line.md):
 /// strokes alone, the layers named in the user's language, a depth's by it.
-pub fn flat_layout(unit: LengthUnit) -> FlatLayout {
+pub fn flat_layout(format: FlatFormat, unit: LengthUnit) -> FlatLayout {
     let line = |name: String, stroke: Rgb| LineStyle { written: true, name, stroke: Some(stroke), fill: None };
     FlatLayout {
-        format: FlatFormat::default(),
+        format,
         unit,
         depth_to_z: false,
         outline: line(t!("tool.export_flat.layer.outline"), [0, 0, 255]),
@@ -236,10 +232,6 @@ fn chained(segments: impl Iterator<Item = (DVec2, DVec2)>) -> Vec<Vec<DVec2>> {
     out
 }
 
-pub(crate) fn format(cx: &Cx<'_>) -> FlatFormat {
-    if cx.choice(FORMAT) == Some(SVG) { FlatFormat::Svg } else { FlatFormat::Dxf }
-}
-
 /// Is the file's origin the part's?
 fn from_part(cx: &Cx<'_>) -> bool {
     cx.choice(ORIGIN) == Some(PART)
@@ -259,8 +251,9 @@ struct Aim {
     asked: ProjectionPreview,
 }
 
-#[derive(Default)]
+/// Both tools, one for each format of the file.
 pub struct ExportFlatTool {
+    format: FlatFormat,
     aim: Option<Aim>,
     held: Hold<Aim>,
     /// The face under the cursor is curved.
@@ -306,8 +299,7 @@ impl Aim {
 
     /// The file asked for now.
     fn export(&self, cx: &Cx<'_>) -> FlatExport {
-        // The bar's format is the layout's.
-        let layout = FlatLayout { format: format(cx), ..cx.flat_layout.clone() };
+        let layout = cx.flat_layout.clone();
         let part = self.part_name(cx);
         let name = match self.view {
             Some(v) => format!("{part} - {}", v.label().to_uppercase()),
@@ -420,6 +412,10 @@ impl Aim {
 }
 
 impl ExportFlatTool {
+    pub fn new(format: FlatFormat) -> Self {
+        ExportFlatTool { format, aim: None, held: Hold::default(), curved: false }
+    }
+
     fn aim_at(&mut self, px: DVec2, cx: &Cx<'_>) {
         self.curved = false;
         let aim = &self.aim;
@@ -443,11 +439,17 @@ impl ExportFlatTool {
 
 impl Tool for ExportFlatTool {
     fn kind(&self) -> ToolKind {
-        ToolKind::ExportFlat
+        match self.format {
+            FlatFormat::Dxf => ToolKind::ExportDxf,
+            FlatFormat::Svg => ToolKind::ExportSvg,
+        }
     }
 
     fn cursor(&self, _cx: &Cx<'_>) -> Option<Cursor> {
-        Some(Cursor::ExportFlat)
+        Some(match self.format {
+            FlatFormat::Dxf => Cursor::ExportDxf,
+            FlatFormat::Svg => Cursor::ExportSvg,
+        })
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
@@ -487,21 +489,7 @@ impl Tool for ExportFlatTool {
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
         let choice = |value, label, tip| OptionChoice { value, label, tip, icon: None };
         let origin = if from_part(cx) { PART } else { CORNER };
-        let format = if format(cx) == FlatFormat::Svg { SVG } else { DXF };
         vec![
-            ToolOption {
-                key: FORMAT,
-                label: t!("tool.export_flat.option.format"),
-                tip: t!("tool.export_flat.option.format_tip"),
-                value: OptionValue::Choice(format.into()),
-                choices: vec![
-                    choice(DXF, t!("tool.export_flat.option.dxf"), t!("tool.export_flat.option.dxf_tip")),
-                    choice(SVG, t!("tool.export_flat.option.svg"), t!("tool.export_flat.option.svg_tip")),
-                ],
-                saved: true,
-                icon: None,
-                swatch: None,
-            },
             ToolOption {
                 key: ORIGIN,
                 label: t!("tool.export_flat.option.origin"),

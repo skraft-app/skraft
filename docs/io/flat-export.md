@@ -7,7 +7,7 @@ code: [crates/kernel/src/flat_file/, crates/kernel/tests/kernel/flat_file.rs, cr
 
 A part, or a cutting diagram's sheet with its parts, seen flat as closed contours by layer, for a
 CNC, a CAM or a laser cutter. Made of its [projection](../model/projection.md), without the kernel's engine: the web's interface, which has
-none, writes them too. « Exporter à plat » ([its page](../tools/export-flat.md)) writes a
+none, writes them too. « Exporter en DXF » and « Exporter en SVG » ([their page](../tools/export-flat.md)) write a
 part's, the parts list a [diagram's](#a-diagrams-sheets).
 Decision records:
 [0094](../decisions/0094-a-part-projected-its-machinings-read-on-the-final-shape.md),
@@ -57,7 +57,10 @@ stroke, its fill, either colour possibly none.
 
 **The box « Calques »** (`flat_layers.rs`) sets it: an [action box](../ui/presets.md), a row for each
 kind. Its settings are the user's, for every document: the last ones in the preferences, the presets
-in the dictionary `flat`. The app's values are `skraft_tools::flat_layout`: strokes alone, the names
+apart for each format, in
+the dictionaries `flat.dxf` and `flat.svg` (`flat_layers::dictionary`): the format is not in a preset, nor the
+depths in Z in an SVG's. **Why** apart: a DXF has no fill, an SVG no depth; a preset for one says nothing
+true of the other. The app's values are `skraft_tools::flat_layout`: strokes alone, the names
 from the catalogs, inches for a document in inches or feet. A name keeps its
 variables as keys, the same in every language, each shown as a badge in the app's (`badge_field`,
 [Interface](../ui/interface.md#widgets)): a preset reads in any. A name empty, or with a variable its
@@ -66,7 +69,7 @@ kind does not have, is refused. The sheets' three rows show for a diagram only.
 ## A diagram's sheets
 
 `diagram/flat.rs`, from the menu of the diagram's export button (« DXF », « SVG »): the same box,
-its format the menu's and not the presets', then the files. The tool's own format is left as it is.
+with the last settings and the presets of that format, then the files.
 
 - **A file a sheet**, identical ones once, their count in the name (`Panneau 01 (x3).svg`); its origin
   is the sheet's lower left corner, Y up. Bars have none: a list of lengths has nothing to machine.
@@ -76,8 +79,8 @@ its format the menu's and not the presets', then the files. The tool's own forma
   turned or mirrored (an arc's bulge changes sign).
 - **The overflow** asked for is at most the spacing between parts, as OpenCutList's: beyond, the tool bites
   the next one. It is kept apart from the layout (`flat_sheets`), the tool having its own.
-- **The parts are seen by the kernel**, a few at a time (`Editor::see_for_files`), then the files are
-  written (`write_sheets`). Each is seen from its other side too, only to tell of machinings there.
+- **The parts are seen by the kernel**, a few at a time (`Editor::see_for_files`), once a component, then the files are
+  written (`write_sheets`); another document opened in its place meanwhile gives them up. Each is seen from its other side too, only to tell of machinings there.
 - **Warned about**, the files written all the same: machinings on the other side, a drawn overflow
   wider than the spacing, a part whose shape cannot be read or does not fit its rectangle
   (written as its rectangle).

@@ -321,7 +321,7 @@ solvers lay rectangles whatever it is.
   the shape in its middle: what shows between is waste, the allowances included.
 - **Its hand is kept**: turned with the part, it is mirrored for a part's other hand alone
   (`Row::mirrored`), never to the diagram's origin (`draw::laid`). « Contre-face » turns the part over
-  in its width, its length kept along X, as « Exporter à plat » does (`along_part`).
+  in its width, its length kept along X, as the flat export's tools do (`along_part`).
 - **Seen in the background** (`editor/flat_parts.rs`): the diagram shown asks for the parts it
   lacks (`Action::SeeFlat`, `Editor::see_flat`), a few at a time and none while an operation or a
   preview is computed; each is kept by its shape and side, as points and triangles, while the

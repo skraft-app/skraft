@@ -13536,7 +13536,7 @@ fn flat_board() -> (Editor, Id) {
         drop_unused: true,
     };
     e.apply(op).unwrap();
-    e.set_tool(ToolKind::ExportFlat);
+    e.set_tool(ToolKind::ExportDxf);
     (e, board)
 }
 
@@ -13651,7 +13651,7 @@ fn export_flat_lets_go_of_the_parts_seen() {
     e.apply(Operation::Transform { context: root, entities: vec![board], transform: up }).unwrap();
     assert!(e.projections.len() <= 1);
     e.apply(Operation::Transform { context: root, entities: vec![board], transform: up.inverse() }).unwrap();
-    e.set_tool(ToolKind::ExportFlat);
+    e.set_tool(ToolKind::ExportDxf);
     see_two(&mut e);
     e.set_tool(ToolKind::Select);
     assert!(e.projections.is_empty());
@@ -13712,13 +13712,13 @@ fn export_flat_refuses_a_negative_overflow() {
 /// A click writes the file, even gone elsewhere before the kernel has answered.
 #[test]
 fn export_flat_writes_the_part_clicked() {
+    use skraft_kernel::flat_file::FlatFormat;
     let (mut e, _) = flat_board();
     click(&mut e, DVec3::new(400.0, 200.0, 18.0));
     // Clicked twice: one file; in another format too: both.
     click(&mut e, DVec3::new(400.0, 200.0, 18.0));
-    e.set_tool_option("format", OptionValue::Choice("svg".into()));
+    e.set_tool(ToolKind::ExportSvg);
     click(&mut e, DVec3::new(400.0, 200.0, 18.0));
-    e.set_tool_option("format", OptionValue::Choice("dxf".into()));
     hover(&mut e, DVec3::new(900.0, 900.0, 0.0));
     while e.is_exporting() {
         e.poll();
@@ -13731,8 +13731,7 @@ fn export_flat_writes_the_part_clicked() {
     assert!(name.ends_with(" - DESSUS.dxf"), "{name}");
     let dxf = String::from_utf8(bytes).unwrap();
     assert!(["CONTOUR", "PERCAGE_40.0_10.0", "CIRCLE"].iter().all(|x| dxf.contains(x)) && !dxf.contains("TRAVERSANT"));
-    // Known now, as an SVG: at once, from the part's origin.
-    e.set_tool_option("format", OptionValue::Choice("svg".into()));
+    // Known now: at once, from the part's origin.
     e.set_tool_option("origin", OptionValue::Choice("part".into()));
     hover(&mut e, DVec3::new(400.0, 200.0, 18.0));
     seen_flat(&mut e);
@@ -13743,12 +13742,12 @@ fn export_flat_writes_the_part_clicked() {
     // A kind not written is not shown.
     let drawn = |e: &Editor| e.preview().drawing.lines.len();
     let all = drawn(&e);
-    let mut layout = crate::flat_layout(skraft_kernel::LengthUnit::Millimeter);
+    let mut layout = crate::flat_layout(FlatFormat::Svg, skraft_kernel::LengthUnit::Millimeter);
     layout.bore.written = false;
     e.set_flat_layout(layout);
     assert!(drawn(&e) < all);
-    // Laid out as the user says, in the bar's format; the part named.
-    let mut layout = crate::flat_layout(skraft_kernel::LengthUnit::Millimeter);
+    // Laid out as the user says for this format alone; the part named.
+    let mut layout = crate::flat_layout(FlatFormat::Svg, skraft_kernel::LengthUnit::Millimeter);
     layout.bore.name = "TOURILLON".into();
     layout.text.written = true;
     e.set_flat_layout(layout);
@@ -13756,4 +13755,10 @@ fn export_flat_writes_the_part_clicked() {
     let (name, bytes) = e.take_exported().expect("a file");
     let svg = String::from_utf8(bytes).unwrap();
     assert!(name.ends_with(".svg") && svg.contains("<g id=\"TOURILLON\"") && svg.contains("</text>"), "{svg}");
+    e.set_tool(ToolKind::ExportDxf);
+    hover(&mut e, DVec3::new(400.0, 200.0, 18.0));
+    seen_flat(&mut e);
+    click(&mut e, DVec3::new(400.0, 200.0, 18.0));
+    let (name, bytes) = e.take_exported().expect("a file");
+    assert!(name.ends_with(".dxf") && !String::from_utf8(bytes).unwrap().contains("TOURILLON"));
 }
