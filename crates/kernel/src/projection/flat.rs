@@ -10,7 +10,6 @@ pub(super) fn v(p: Vec2) -> DVec2 {
     DVec2::new(p.x, p.y)
 }
 
-#[cfg(feature = "engine")]
 pub(super) fn at(p: DVec2) -> Vec2 {
     Vec2 { x: p.x, y: p.y }
 }
