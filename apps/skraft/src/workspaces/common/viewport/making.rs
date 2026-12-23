@@ -5,8 +5,9 @@ use skraft_i18n::t;
 use skraft_render as render;
 use skraft_theme::Theme;
 
-use super::Viewport;
+use super::{GivenUp, Viewport};
 use crate::app::LOAD_WINDOW_AFTER;
+use crate::kit::overlay;
 use crate::kit::style::color;
 
 /// A renderer being made on a thread of its own.
@@ -86,9 +87,9 @@ impl Viewport {
         false
     }
 
-    /// The device can draw with the renderer; the log says what it lacks, once.
+    /// The device can draw with the renderer, and has the room; the log says what it lacks, once.
     fn supported(&mut self, state: &egui_wgpu::RenderState) -> bool {
-        if self.unsupported {
+        if self.unsupported || self.given_up == GivenUp::All {
             return false;
         }
         let info = state.adapter.get_info();
@@ -107,12 +108,14 @@ impl Viewport {
     }
 
     /// The view without a picture: its ground, and why in its middle — at once when the device
-    /// cannot draw; when the renderer is being made, only once that has lasted.
+    /// cannot draw or has no room left; when the renderer is being made, only once that has lasted.
     pub(super) fn paint_no_picture(&mut self, ui: &egui::Ui, rect: egui::Rect, theme: &Theme) {
         // No picture paints the view's ground: the theme's, and its text's colour on it.
         ui.painter().rect_filled(rect, 0.0, color(theme.ui.view));
         let text = if self.unsupported {
             t!("error.gpu.unsupported")
+        } else if self.given_up == GivenUp::All {
+            format!("{}\n\n{}", t!("error.gpu.memory_title"), t!("error.gpu.memory_view"))
         } else {
             let now = ui.input(|i| i.time);
             let left = LOAD_WINDOW_AFTER - (now - *self.unready_since.get_or_insert(now));
@@ -122,9 +125,14 @@ impl Viewport {
             }
             format!("{}…", t!("loading.view"))
         };
-        let ink = color(theme.ui.view_text);
-        let width = (rect.width() - 64.0).clamp(1.0, 480.0);
-        let text = ui.painter().layout(text, egui::FontId::proportional(15.0), ink, width);
-        ui.painter().galley(rect.center() - text.size() / 2.0, text, ink);
+        overlay::stage_note(ui.painter(), rect, egui::Align2::CENTER_CENTER, text, theme);
+    }
+
+    /// Over a sheet whose views are no longer drawn for lack of memory, why, at the top of `room`.
+    pub fn paint_sheets_given_up(&self, ui: &egui::Ui, room: egui::Rect, theme: &Theme) {
+        if self.given_up != GivenUp::Nothing {
+            let text = format!("{}\n\n{}", t!("error.gpu.memory_title"), t!("error.gpu.memory_light"));
+            overlay::stage_note(ui.painter(), room, egui::Align2::CENTER_TOP, text, theme);
+        }
     }
 }

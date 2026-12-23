@@ -8,7 +8,7 @@ use skraft_render as render;
 use skraft_theme::Theme;
 use skraft_tools::Editor;
 
-use super::{Viewport, batches_of};
+use super::{GivenUp, Viewport, batches_of};
 
 /// A view's picture on a sheet, drawn for `stamp` with `images` of its textures ready, last asked
 /// for at frame `seen`.
@@ -85,7 +85,7 @@ impl Viewport {
                     .is_none_or(|p| p.stamp != w.stamp || p.picture.size() != *size || p.images != images_ready(&self.images, w))
             })
             .collect();
-        self.sheet_busy = !todo.is_empty() && !self.sheet_given_up;
+        self.sheet_busy = !todo.is_empty() && self.given_up == GivenUp::Nothing;
         if !self.sheet_busy {
             // All drawn: what they are drawn in goes, kept from one frame to the next until then.
             if let Some(r) = &mut self.renderer {

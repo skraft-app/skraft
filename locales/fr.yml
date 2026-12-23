@@ -3130,9 +3130,10 @@ error:
     # The GPU out of memory: the toast's title, the note's on the stage, the web's overlay's.
     memory_title: "La carte graphique manque de mémoire"
     # The GPU out of memory (docs/render/display.md#out-of-memory): under the toast's title, the light
-    # quality chosen; in the light quality already.
+    # quality chosen; in the light quality already, the sheets' views given up; then the 3D view too.
     memory_lightened: "La qualité « Légère » a été choisie pour continuer : arêtes non lissées, textures moins fines. Elle se change dans les Préférences, onglet Rendu."
     memory_light: "Les vues des feuilles ne sont plus dessinées. Enregistrer le travail, puis relancer Skraft avec moins de documents ouverts."
+    memory_view: "La vue 3D et les vues des feuilles ne sont plus dessinées. Enregistrer le travail, puis relancer Skraft avec moins de documents ouverts."
   # The web version cannot run (docs/render/display.md#web): shown in place of the app.
   web:
     webgpu: "Skraft a besoin de WebGPU, que ce navigateur n'offre pas ou a désactivé. Ouvrez-le dans un navigateur récent qui le prend en charge."

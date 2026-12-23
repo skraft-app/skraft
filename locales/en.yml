@@ -2869,6 +2869,7 @@ error:
     memory_title: "The Graphics Card Is Out of Memory"
     memory_lightened: "The “Light” quality was chosen to go on: unsmoothed edges, coarser textures. It is changed in the Preferences, Rendering tab."
     memory_light: "The sheets' views are no longer drawn. Save your work, then restart Skraft with fewer documents open."
+    memory_view: "The 3D view and the sheets' views are no longer drawn. Save your work, then restart Skraft with fewer documents open."
   web:
     webgpu: "Skraft needs WebGPU, which this browser does not offer or has turned off. Open it in a recent browser that supports it."
     adapter: "This browser offers WebGPU, but has turned it off for this device's graphics card. Open Skraft in another browser or on another device."

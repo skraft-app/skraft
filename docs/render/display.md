@@ -320,12 +320,17 @@ allocation refused does not end the app, nor do the errors that follow from the 
 (logged); any other still panics, a fault of ours. The first is written to `crash.log`, whose
 entries name the GPU drawn with: a computer may have two. At the next frame
 (`lighten_when_out_of_memory`), the renderer and every picture are freed, the [light
-mode](#light-mode) is set in the preferences, and a toast says so. In the light mode already, the
-sheets' views are no longer drawn until the quality changes, and the toast says to save. On the
+mode](#light-mode) is set in the preferences, and a toast says so. Refused again in the light
+mode, it gives up by steps (`GivenUp`), until the quality changes: the sheets' views are no longer
+drawn, then nothing is, the 3D view included, and no renderer is made. The toast says to save, and
+a note stays on the stage (`overlay::stage_note`): over the sheet, in place of the 3D view. On the
 web, the page's overlay tells it ([When the app dies](../ui/loading.md#when-the-app-dies)).
 
 **Why:** the picture refused may be any of them, and a window drawn with an invalid one does not
-show at all: all go. Set on its own here, not on a guess about the GPU: it just ran out.
+show at all: all go. The GPU gives their memory back only once done with them, so it is waited for
+before anything is made again. A view that does not fit even alone would be made and refused at
+every frame: hence the steps, which end. The light mode is set on its own here, not on a guess
+about the GPU: it just ran out.
 
 ### Light mode
 
