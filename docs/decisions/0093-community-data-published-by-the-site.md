@@ -14,9 +14,10 @@ HTML; it cannot tell the app's words for a tier, nor which givers are patrons no
 ## Decision
 
 - **The site publishes, the app reads.** A workflow of the site's repository asks Open
-  Collective every six hours and at each push of the site, and publishes
+  Collective every two hours and at each push of the site, and publishes
   `community/community.json` with the news' and donors' pictures, by GitHub Pages; the app reads
-  that file only, once a day at most, as it reads the update manifest.
+  that file only, at launch every two hours at most, and when the box to support Skraft
+  opens.
 - **The file is the app's format, not Open Collective's**: plain texts, the tiers with the app's
   keys and their type, the patrons marked, anonymous donors without a name, pictures resized. A
   change at Open Collective changes the script, not the app.
@@ -44,6 +45,6 @@ HTML; it cannot tell the app's words for a tier, nor which givers are patrons no
 
 - The site's repository holds `scripts/community.py`, `community-tiers.json` and the deploy
   workflow; a new tier needs its line in the map and its texts in the catalogs.
-- GitHub Pages' soft limit (100 GB a month) is far: a few kilobytes a day per installation, the
+- GitHub Pages' soft limit (100 GB a month) is far: a few kilobytes per read, the
   pictures once.
 - The app's one way to the network is `system/http.rs`, the update check's too.

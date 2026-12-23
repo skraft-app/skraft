@@ -51,6 +51,6 @@ nouvelle version, une fonction qui arrive. Un clic sur l'une l'ouvre dans le nav
 
 ![Les actualités sur la page d'accueil](../images/fr/support-02-news.png)
 
-Skraft les lit sur son site, au lancement, au plus une fois par jour. Aucune donnée personnelle
+Skraft les lit sur son site, au lancement, au plus toutes les deux heures. Aucune donnée personnelle
 ni aucun document n'est envoyé. Pour ne plus les voir, décocher « Afficher les actualités »
 dans l'onglet « Général » des préférences.

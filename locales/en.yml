@@ -848,7 +848,7 @@ prefs:
     check_updates: "Check for updates"
     check_updates_tip: "At launch, at most once a day, Skraft asks GitHub for the latest version number. No personal data or document is sent."
     news: "Show the news"
-    news_tip: "Skraft's news on the start page. At launch, at most once a day, Skraft reads them on skraft.app. No personal data or document is sent."
+    news_tip: "Skraft's news on the start page. At launch, at most every two hours, Skraft reads them on skraft.app. No personal data or document is sent."
     language: "Language"
     language_system: "System (%{language})"
     reopen: "Reopen documents at launch"

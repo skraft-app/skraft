@@ -76,7 +76,7 @@ one choose it; the site maps each tier's id, which a rename keeps, to the app's 
 ## The data
 
 The site's repository (`skraft-app.github.io`) publishes it with the site, by GitHub Actions,
-at each push and every six hours: `scripts/community.py` asks Open Collective's GraphQL API once
+at each push and every two hours: `scripts/community.py` asks Open Collective's GraphQL API once
 and writes `community/community.json`, the news' pictures (`news/<slug>.jpg`, 480 pixels wide)
 and the donors' (`avatars/<slug>.png`, 64 pixels) beside it. If Open Collective does not answer,
 it keeps what the live site serves, so a deploy never takes the data away.
@@ -104,8 +104,10 @@ it keeps what the live site serves, so a deploy never takes the data away.
 
 ## Reading it
 
-- **Once a day at most**, three seconds after the launch, off the interface's thread, through
-  `system/http.rs`, the app's one way to the network (the [update check](updates.md) uses it
+- **At launch, every two hours at most** (as often as the site publishes), three seconds after
+  it; **when the box opens**, if the last read is ten minutes old (GitHub Pages' cache keeps the
+  file as long): who just gave looks for their name there. The box shows the data kept until the
+  answer comes. Off the interface's thread, through `system/http.rs`, the app's one way to the network (the [update check](updates.md) uses it
   too): `ureq` on the desktop, with the last `ETag` (a 304 costs nothing), the browser's `fetch`
   on the web (its own cache revalidates; GitHub Pages allows any origin).
 - What was read is kept in the preferences, so a launch offline shows the last news and donors;
