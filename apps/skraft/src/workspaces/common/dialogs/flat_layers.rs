@@ -3,7 +3,7 @@
 //! Z, and a row for each kind of line — written or not, its layer's name, its stroke, its fill.
 //! An action box (decision 0067): kept as the last ones in the preferences, and in its presets.
 
-use skraft_i18n::{fold, t};
+use skraft_i18n::t;
 use skraft_model::LengthUnit;
 use skraft_model::kernel::flat_file::{DEPTH, DIAMETER, FlatFormat, FlatLayout, LineStyle, Rgb};
 
@@ -12,7 +12,8 @@ use crate::kit::handles;
 use crate::kit::style::{Tip, caption};
 use crate::kit::widgets::color::{CLEAR, optional_color_box};
 use crate::kit::widgets::{
-    ActionBox, BoxAnswer, BoxPart, FieldLook, Form, FormValue, OPTION_HEIGHT, PresetMenu, Reset, Tick, form_columns, live_field, tick,
+    ActionBox, Badge, BoxAnswer, BoxPart, FieldLook, Form, FormValue, OPTION_HEIGHT, PresetMenu, Reset, Tick, badge_field, form_columns,
+    tick,
 };
 use crate::presets::{Preset, PresetEvent};
 
@@ -117,7 +118,7 @@ impl Dialog {
             let label = row.label.clone();
             f.row(&label, false, |ui| line(ui, row, svg));
         }
-        f.note(t!("flat_layers.variables", diameter = shown(DIAMETER), depth = shown(DEPTH)));
+        f.note(t!("flat_layers.variables"));
         if !svg {
             f.note(t!("flat_layers.dxf_note"));
         }
@@ -179,7 +180,6 @@ fn line(ui: &mut egui::Ui, row: Row, svg: bool) {
     });
     let written = line.written;
     ui.add_enabled_ui(written, |ui| {
-        let mut text = shown(&line.name);
         let bad = written && !name_good(line, vars);
         let why = t!("flat_layers.bad_name");
         let look = FieldLook {
@@ -194,8 +194,7 @@ fn line(ui: &mut egui::Ui, row: Row, svg: bool) {
             handle: Some(format!("flat_layers:{id}:name")),
             reset: Reset::None,
         };
-        live_field(ui, egui::Id::unique(("flat_layers", id)), &mut text, look);
-        line.name = kept(&text);
+        badge_field(ui, egui::Id::unique(("flat_layers", id)), &mut line.name, &badges(vars), look);
         colour(ui, id, "stroke", &mut line.stroke, written);
         if svg && filled {
             colour(ui, id, "fill", &mut line.fill, written);
@@ -210,29 +209,13 @@ fn colour(ui: &mut egui::Ui, id: &str, which: &str, color: &mut Option<Rgb>, ena
     }
 }
 
-/// The variables, as kept and in the user's language.
-fn variables() -> [(&'static str, String); 2] {
-    [(DEPTH, t!("flat_layers.var_depth")), (DIAMETER, t!("flat_layers.var_diameter"))].map(|(v, said)| (v, format!("{{{said}}}")))
-}
-
-/// A layer's name as the box shows it, its variables in the user's language.
-fn shown(name: &str) -> String {
-    variables().iter().fold(name.to_owned(), |name, (v, said)| name.replace(v, said))
-}
-
-/// A name typed as it is kept: its variables found whatever their capitals and accents.
-fn kept(typed: &str) -> String {
-    let variables = variables();
-    let mut out = String::new();
-    let mut rest = typed;
-    while let Some(open) = rest.find('{') {
-        let Some(close) = rest[open..].find('}').map(|c| open + c + 1) else { break };
-        out.push_str(&rest[..open]);
-        let word = &rest[open..close];
-        out.push_str(variables.iter().find(|(_, said)| fold(said) == fold(word)).map_or(word, |(v, _)| v));
-        rest = &rest[close..];
-    }
-    out + rest
+/// The variables' badges, those of `vars` offered.
+fn badges(vars: &[&str]) -> [Badge; 2] {
+    [(DIAMETER, t!("flat_layers.var_diameter")), (DEPTH, t!("flat_layers.var_depth"))].map(|(key, label)| Badge {
+        key,
+        label,
+        offered: vars.contains(&key),
+    })
 }
 
 /// Can the layer be so named: a name, no variable but `vars`.
@@ -244,15 +227,6 @@ fn name_good(line: &LineStyle, vars: &[&str]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_name_keeps_its_variables_in_any_language() {
-        let name = format!("PERCAGE_{DIAMETER}_{DEPTH}");
-        assert_eq!(kept(&shown(&name)), name);
-        assert!(shown(&name) != name || t!("flat_layers.var_depth") == "depth");
-        let typed = shown(DEPTH).to_uppercase();
-        assert_eq!(kept(&format!("A {typed} {{b}} {{")), format!("A {DEPTH} {{b}} {{"));
-    }
 
     #[test]
     fn a_name_tells_only_what_its_line_has() {

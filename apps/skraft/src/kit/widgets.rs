@@ -4,6 +4,7 @@
 use crate::kit::icons;
 
 mod attributes;
+mod badges;
 mod block;
 mod button;
 mod card;
@@ -24,6 +25,7 @@ mod tile;
 mod tree;
 
 pub(crate) use attributes::{AttrEvent, AttrRow, AttrTexts, StdKey, std_attributes};
+pub(crate) use badges::Badge;
 pub(crate) use block::{BlockLook, band_block, row_band};
 pub(crate) use button::{
     Confirm, IconButton, LabelButton, Look, MenuFace, OPTION_HEIGHT, TextButton, TintedButton, VEIL_RADIUS, bar_frame, bar_menu,
@@ -32,7 +34,7 @@ pub(crate) use button::{
 pub(crate) use card::{Face, HEAD_PAD, card_chevron, card_slide, card_slides, card_title};
 pub(crate) use choice::{ChoiceList, Choices, choice_field, choice_item};
 pub(crate) use field::{
-    Field, FieldLook, Reset, cut_label, field_stroke, focus_ring, framed_field, live_area, live_field, live_link, rename_field,
+    Field, FieldLook, Reset, badge_field, cut_label, field_stroke, focus_ring, framed_field, live_area, live_field, live_link, rename_field,
 };
 pub(crate) use form::{Form, FormField, FormValue, form, form_columns, warning_box};
 pub(crate) use keypad::{KeypadAct, keypad};

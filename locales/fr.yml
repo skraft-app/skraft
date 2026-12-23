@@ -18,6 +18,7 @@ locale:
 # and would be another key as a dialog's Cancel. A text taken in is used as is: no change of
 # case, so a term inside a sentence is written in the sentence.
 common:
+  insert_badge: "Insérer une variable"
   # A field's link opened in the browser (its « ↗ »).
   open_link: "Ouvrir le lien"
   # A field emptied by its « × ».
@@ -699,13 +700,12 @@ flat_layers:
   name: "Nom du calque"
   stroke: "Trait"
   fill: "Remplissage"
-  # %{diameter} and %{depth}: the variables below, in braces.
-  variables: "Dans un nom, %{diameter} et %{depth} sont remplacés par ceux de l'usinage."
+  variables: "Le « + » d'un nom y place le diamètre ou la profondeur de l'usinage."
   dxf_note: "Un DXF n'a pas de remplissage, et ses traits prennent la couleur la plus proche parmi les 255 d'AutoCAD."
   bad_name: "Il faut un nom, avec les seules variables de ce tracé : un perçage a un diamètre et une profondeur, une poche une profondeur"
-  # Typed between braces in a layer's name: one word each.
-  var_diameter: "diamètre"
-  var_depth: "profondeur"
+  # A variable's badge in a layer's name: one word each.
+  var_diameter: "Diamètre"
+  var_depth: "Profondeur"
   line:
     outline: "Contour"
     outline_tip: "Le tour de la pièce"

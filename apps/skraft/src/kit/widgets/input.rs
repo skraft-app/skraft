@@ -37,6 +37,8 @@ pub(super) enum Tool<'a> {
     Clear { tip: &'a str },
     /// A chevron: the field opens a menu.
     Chevron,
+    /// « + »: a menu of what goes in the text (the caller's, on its response).
+    Insert { tip: &'a str },
     /// « ↗ » opening `url` in the browser, shown while it is not empty.
     Link { url: &'a str, tip: &'a str },
 }
@@ -49,6 +51,7 @@ pub(super) enum ToolKind {
     Pill,
     Clear,
     Chevron,
+    Insert,
     Link,
 }
 
@@ -60,6 +63,7 @@ impl Tool<'_> {
             Tool::Pill(_) => ToolKind::Pill,
             Tool::Clear { .. } => ToolKind::Clear,
             Tool::Chevron => ToolKind::Chevron,
+            Tool::Insert { .. } => ToolKind::Insert,
             Tool::Link { .. } => ToolKind::Link,
         }
     }
@@ -196,7 +200,7 @@ impl<'a> TextInput<'a> {
                     );
                     (at, TOOL_MARGIN + at.width())
                 }
-                Tool::Clear { .. } | Tool::Chevron | Tool::Link { .. } => {
+                Tool::Clear { .. } | Tool::Chevron | Tool::Insert { .. } | Tool::Link { .. } => {
                     let at =
                         egui::Rect::from_min_size(egui::pos2(left + TOOL_MARGIN, rect.top() + TOOL_MARGIN), egui::Vec2::splat(TOOL_SIDE));
                     (at, TOOL_MARGIN + TOOL_SIDE)
@@ -275,6 +279,16 @@ impl<'a> TextInput<'a> {
                 Tool::Chevron => {
                     let ink = ui.visuals().text_color();
                     crate::kit::icons::chevron(ui, at.center(), 14.0, ink, 0.0);
+                }
+                Tool::Insert { tip } => {
+                    let r = ui.interact(at, key, egui::Sense::CLICK).on_hover_cursor(egui::CursorIcon::PointingHand);
+                    let ink = if r.hovered() || super::menu_open(&r) { v.text_color() } else { v.weak_text_color() };
+                    let icon = egui::Rect::from_center_size(at.center(), egui::Vec2::splat(12.0));
+                    egui::Image::new(crate::kit::icons::ADD).tint(ink).paint_at(ui, icon);
+                    if let Some(name) = &self.handle {
+                        handles::publish(|| format!("{name}:insert"), at);
+                    }
+                    tools.push((ToolKind::Insert, r.on_hover_text(tip)));
                 }
                 Tool::Link { url, tip } => {
                     if url.is_empty() {

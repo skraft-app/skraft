@@ -1,6 +1,8 @@
 //! The text fields of the interface (docs/ui/interface.md#widgets).
 
-use super::input::{TextInput, Tool, ToolKind};
+use super::badges::{self, Badge};
+use super::input::{Shown, TextInput, Tool, ToolKind};
+use super::menu::MenuEntry;
 use crate::kit::style::Tip;
 
 /// A value of the entity info cut short (…) at `width` rather than widening the panel; whole
@@ -133,21 +135,24 @@ pub(crate) fn focus_ring(ui: &egui::Ui, r: &egui::Response, rect: egui::Rect, ra
 /// `field_id` between them. Its response, and whether its « × » was clicked (what it does, the
 /// caller's).
 fn draw_field(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: FieldLook) -> (egui::Response, bool) {
-    draw_field_as(ui, field_id, text, f, Kind::Line)
+    let (shown, cleared) = draw_field_as(ui, field_id, text, f, Kind::Line);
+    (shown.inner, cleared)
 }
 
 /// What a [`draw_field`] holds: a line, lines, a link.
-#[derive(Clone, Copy, PartialEq)]
-enum Kind {
+#[derive(Clone, Copy)]
+enum Kind<'a> {
     Line,
     /// So many lines high, Enter starting a new one.
     Lines(usize),
     /// A web address, its « ↗ » opening it.
     Link,
+    /// A line holding badges, its « + » laying one.
+    Badges(&'a [Badge]),
 }
 
 /// [`draw_field`], holding `kind`.
-fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: FieldLook, kind: Kind) -> (egui::Response, bool) {
+fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: FieldLook, kind: Kind) -> (Shown<egui::Response>, bool) {
     // The outline from the state of the last frame (the field's is only known once drawn).
     let focused = ui.memory(|m| m.has_focus(field_id));
     let hovered = ui.ctx().read_response(field_id).is_some_and(|r| r.hovered());
@@ -158,7 +163,13 @@ fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Fi
     }
     let mut input = if f.reset == Reset::None { input } else { input.right(Tool::Clear { tip: &clear }) };
     let (open, url) = (skraft_i18n::t!("common.open_link"), text.trim().to_owned());
-    if kind == Kind::Link {
+    let insert = skraft_i18n::t!("common.insert_badge");
+    if let Kind::Badges(badges) = kind
+        && badges.iter().any(|b| b.offered)
+    {
+        input = input.right(Tool::Insert { tip: &insert });
+    }
+    if matches!(kind, Kind::Link) {
         input = input.right(Tool::Link { url: &url, tip: &open });
     }
     if let Kind::Lines(rows) = kind {
@@ -190,7 +201,15 @@ fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Fi
             field = field.suffix(egui::RichText::new(f.unit).color(weak));
         }
         let builder = egui::UiBuilder::new().id_salt(field_id).max_rect(at).layout(layout);
-        let r = ui.new_child(builder).add(field);
+        let mut child = ui.new_child(builder);
+        let r = if let Kind::Badges(badges) = kind {
+            let mut laid = |ui: &egui::Ui, text: &dyn egui::TextBuffer, _: f32| badges::layout(ui, text.as_str(), badges);
+            let out = field.layouter(&mut laid).show(&mut child);
+            badges::paint(&child, &out, text, badges);
+            out.response.response
+        } else {
+            child.add(field)
+        };
         match f.tip {
             Some(tip) => r.tip(tip),
             None => r,
@@ -201,7 +220,7 @@ fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Fi
         ui.memory_mut(|m| m.request_focus(field_id));
     }
     let cleared = shown.clicked(ToolKind::Clear);
-    (shown.inner, cleared)
+    (shown, cleared)
 }
 
 /// The key, under a field's id, telling a modal box that Enter is the field's (a new line).
@@ -313,7 +332,8 @@ pub(crate) fn live_field(ui: &mut egui::Ui, id: egui::Id, text: &mut String, loo
 /// changed at each keystroke, its « × » at its top right. Enter starts a new line; Esc is the
 /// box's.
 pub(crate) fn live_area(ui: &mut egui::Ui, id: egui::Id, text: &mut String, look: FieldLook, rows: usize) -> egui::Response {
-    let (r, cleared) = draw_field_as(ui, id, text, look, Kind::Lines(rows));
+    let (shown, cleared) = draw_field_as(ui, id, text, look, Kind::Lines(rows));
+    let r = shown.inner;
     if cleared {
         text.clear();
         ui.memory_mut(|m| m.request_focus(id));
@@ -324,7 +344,8 @@ pub(crate) fn live_area(ui: &mut egui::Ui, id: egui::Id, text: &mut String, look
 /// A web address (a supplier's page), as a [`live_field`]: its « ↗ » opens it in the browser
 /// while it is not empty, OpenCutList's `textinput-url`.
 pub(crate) fn live_link(ui: &mut egui::Ui, id: egui::Id, text: &mut String, look: FieldLook) -> egui::Response {
-    let (r, cleared) = draw_field_as(ui, id, text, look, Kind::Link);
+    let (shown, cleared) = draw_field_as(ui, id, text, look, Kind::Link);
+    let r = shown.inner;
     if cleared {
         text.clear();
         ui.memory_mut(|m| m.request_focus(id));
@@ -332,6 +353,63 @@ pub(crate) fn live_link(ui: &mut egui::Ui, id: egui::Id, text: &mut String, look
         select_all(ui, &r, text);
     }
     r
+}
+
+/// A text holding variables (a layer's name), as a [`live_field`]: each of `badges` shows as one
+/// badge, laid by the « + »'s menu at the caret or by typing its key. A click puts the caret
+/// where it is, nothing selected.
+pub(crate) fn badge_field(ui: &mut egui::Ui, id: egui::Id, text: &mut String, badges: &[Badge], look: FieldLook) -> egui::Response {
+    let handle = look.handle.clone();
+    let mut typed = badges::edited(text, badges);
+    let (shown, cleared) = draw_field_as(ui, id, &mut typed, look, Kind::Badges(badges));
+    if cleared {
+        typed.clear();
+        ui.memory_mut(|m| m.request_focus(id));
+    }
+    let caret = |ui: &egui::Ui, at: usize| {
+        let mut state = egui::TextEdit::load_state(ui.ctx(), id).unwrap_or_default();
+        state.cursor.set_char_range(Some(egui::text::CCursorRange::one(egui::text::CCursor::new(at))));
+        state.store(ui.ctx(), id);
+        ui.ctx().request_repaint();
+    };
+    let selection = |ui: &egui::Ui, typed: &str| {
+        let len = typed.chars().count();
+        let range = egui::TextEdit::load_state(ui.ctx(), id).and_then(|s| s.cursor.char_range()).map(|r| r.as_sorted_char_range());
+        range.map_or((len, len), |r| (usize::from(r.start).min(len), usize::from(r.end).min(len)))
+    };
+    // A key typed whole became a badge: the caret after it.
+    let again = badges::edited(&badges::kept(&typed, badges), badges);
+    if again != typed {
+        let before: String = typed.chars().take(selection(ui, &typed).1).collect();
+        caret(ui, badges::edited(&badges::kept(&before, badges), badges).chars().count());
+        typed = again;
+    }
+    if let Some(insert) = shown.tool(ToolKind::Insert) {
+        egui::Popup::menu(insert).style(crate::kit::style::menu).show(|ui| {
+            for (k, badge) in badges.iter().enumerate().filter(|(_, b)| b.offered) {
+                let entry = handle.iter().fold(MenuEntry::new(&badge.label), |e, h| e.handle(format!("{h}:insert:{k}")));
+                if entry.show(ui) {
+                    let (from, to) = selection(ui, &typed);
+                    let chars = typed.chars();
+                    typed = chars.clone().take(from).chain([badges::stand_in(k)]).chain(chars.skip(to)).collect();
+                    caret(ui, from + 1);
+                    ui.memory_mut(|m| m.request_focus(id));
+                }
+            }
+        });
+    }
+    // Copied: the keys, not what stands for them.
+    if shown.inner.has_focus() {
+        ui.output_mut(|o| {
+            for command in &mut o.commands {
+                if let egui::OutputCommand::CopyText(copied) = command {
+                    *copied = badges::kept(copied, badges);
+                }
+            }
+        });
+    }
+    *text = badges::kept(&typed, badges);
+    shown.inner
 }
 
 /// A row's name (a body's, a component's) edited in place in its navigator row (docs/model/bodies.md#body-names), under the key

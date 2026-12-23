@@ -10,6 +10,7 @@ locale:
   name: "English"
 
 common:
+  insert_badge: "Insert a variable"
   # A field's link opened in the browser (its « ↗ »).
   open_link: "Open the link"
   # A field emptied by its « × ».
@@ -644,13 +645,12 @@ flat_layers:
   name: "Layer name"
   stroke: "Stroke"
   fill: "Fill"
-  # %{diameter} and %{depth}: the variables below, in braces.
-  variables: "In a name, %{diameter} and %{depth} are replaced by the machining's."
+  variables: "A name's “+” puts the machining's diameter or depth in it."
   dxf_note: "A DXF has no fill, and its strokes take the nearest of AutoCAD's 255 colours."
   bad_name: "A name is needed, with this line's variables only: a bore has a diameter and a depth, a pocket a depth"
-  # Typed between braces in a layer's name: one word each.
-  var_diameter: "diameter"
-  var_depth: "depth"
+  # A variable's badge in a layer's name: one word each.
+  var_diameter: "Diameter"
+  var_depth: "Depth"
   line:
     outline: "Outline"
     outline_tip: "The part's edge all round"
