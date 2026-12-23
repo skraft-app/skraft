@@ -24,7 +24,8 @@ returns `false`. A still view costs no GPU work.
 ### Render statistics
 
 *View › Statistiques de rendu* (command `view.render_stats`, a preference): a card in the view's
-top right corner — frames painted over the last second (egui repaints on demand: a still view
+top right corner — the GPU drawn with and wgpu's backend (a computer may have two GPUs; a browser
+does not name its own), frames painted over the last second (egui repaints on demand: a still view
 paints none), the interval between the last two, the CPU time of the editor's view and of the
 picture's preparation, whether the picture was redrawn, and `Renderer::stats` (draw calls,
 triangles, instances, the occurrences left out off the view — [In view](display.md#in-view) —,

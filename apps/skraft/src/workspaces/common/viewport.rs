@@ -125,6 +125,9 @@ pub struct Viewport {
     /// The device cannot draw with the renderer ([`render::missing`]): the view says so in
     /// place of its picture, and no renderer is made (docs/render/display.md#desktop).
     unsupported: bool,
+    /// The GPU drawn with, for the render statistics: its name and wgpu's backend; empty where
+    /// its name is not known (in a browser).
+    gpu: String,
     texture: Option<(egui::TextureId, u64)>,
     /// The tags of the open part's bodies shown this frame.
     tags: Vec<skraft_tools::BodyTag>,
@@ -547,7 +550,10 @@ impl Viewport {
         ];
         let label_width = rows.iter().map(|(l, _)| l.chars().count()).max().unwrap_or(0);
         let value_width = rows.iter().map(|(_, v)| v.chars().count()).max().unwrap_or(0);
-        let text: Vec<String> = rows.iter().map(|(l, v)| format!("{l:<label_width$}  {v:>value_width$}")).collect();
+        // The GPU above the figures, on a line of its own: its name is longer than any of them.
+        let named = (!self.gpu.is_empty()).then(|| self.gpu.clone());
+        let figures = rows.iter().map(|(l, v)| format!("{l:<label_width$}  {v:>value_width$}"));
+        let text: Vec<String> = named.into_iter().chain(figures).collect();
         let visuals = ui.visuals();
         let font = egui::FontId::monospace(11.0);
         let galley = ui.painter().layout_no_wrap(text.join("\n"), font, visuals.text_color());

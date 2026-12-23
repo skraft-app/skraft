@@ -38,6 +38,7 @@ pub struct GpuErrors(Arc<Seen>);
 impl GpuErrors {
     /// Takes the errors `state`'s device reports from now on.
     pub fn watch(state: &egui_wgpu::RenderState, ctx: &egui::Context) -> Self {
+        crate::system::crash::set_gpu(&state.adapter.get_info());
         let errors = GpuErrors::default();
         let (seen, ctx) = (errors.0.clone(), ctx.clone());
         state.device.on_uncaptured_error(Arc::new(move |error: wgpu::Error| {

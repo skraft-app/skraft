@@ -91,9 +91,12 @@ impl Viewport {
         if self.unsupported {
             return false;
         }
+        let info = state.adapter.get_info();
+        if !info.name.is_empty() {
+            self.gpu = format!("{} · {:?}", info.name, info.backend);
+        }
         let downlevel = state.adapter.get_downlevel_capabilities().flags;
         if let Some(lacks) = render::missing(&state.device.limits(), downlevel) {
-            let info = state.adapter.get_info();
             log::error!(
                 "the GPU cannot draw the 3D view ({} on {:?}, driver {}): it lacks {lacks}",
                 info.name,

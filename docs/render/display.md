@@ -317,7 +317,8 @@ former ones still held by the GPU at work. An integrated GPU refused the allocat
 
 wgpu panics on an error of its device. On the desktop, `system::gpu_errors` takes them: an
 allocation refused does not end the app, nor do the errors that follow from the resource missing
-(logged); any other still panics, a fault of ours. The first is written to `crash.log`. At the next frame
+(logged); any other still panics, a fault of ours. The first is written to `crash.log`, whose
+entries name the GPU drawn with: a computer may have two. At the next frame
 (`lighten_when_out_of_memory`), the renderer and every picture are freed, the [light
 mode](#light-mode) is set in the preferences, and a toast says so. In the light mode already, the
 sheets' views are no longer drawn until the quality changes, and the toast says to save. On the
