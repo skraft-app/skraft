@@ -1492,15 +1492,25 @@ pub fn triangulate(points: &[DVec2]) -> Vec<[DVec2; 3]> {
 /// kept. None for fewer than three points, a point not finite, two equal points (the outline
 /// touching itself) or sides that cross.
 pub fn triangle_indices(points: &[DVec2]) -> Vec<[usize; 3]> {
+    ring_triangles(points, &[points.len()])
+}
+
+/// [`triangle_indices`] of a face with holes: `points`, its rings end to end, each as long as
+/// `rings` says; what an odd number of them go round is inside.
+pub fn ring_triangles(points: &[DVec2], rings: &[usize]) -> Vec<[usize; 3]> {
     use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
     let n = points.len();
-    if n < 3 || points.iter().any(|p| !p.is_finite()) {
+    if rings.iter().sum::<usize>() != n || rings.iter().any(|r| *r < 3) || points.iter().any(|p| !p.is_finite()) {
         return Vec::new();
     }
     // A coordinate as tiny as 1e-47 (a point on an axis, computed) is refused by `spade`: rounded
     // to 0, as SolidCore's mesher does.
     let vertices: Vec<Point2<f64>> = points.iter().map(|p| spade::mitigate_underflow(Point2::new(p.x, p.y))).collect();
-    let sides: Vec<[usize; 2]> = (0..n).map(|i| [i, (i + 1) % n]).collect();
+    let mut sides: Vec<[usize; 2]> = Vec::with_capacity(n);
+    for &len in rings {
+        let from = sides.len();
+        sides.extend((0..len).map(|i| [from + i, from + (i + 1) % len]));
+    }
     let mut crossed = false;
     let Ok(cdt) = ConstrainedDelaunayTriangulation::<Point2<f64>>::try_bulk_load_cdt(vertices, sides, |_| crossed = true) else {
         return Vec::new();
@@ -1559,6 +1569,24 @@ mod tests {
 
     /// A comb (many notches), points along a side (kept, as a facet split's), a sliver: filled
     /// exactly; an outline that crosses or touches itself, or has no area: nothing.
+    #[test]
+    fn ring_triangles_leave_the_holes() {
+        let square = |a: f64, b: f64| [v(a, a), v(b, a), v(b, b), v(a, b)];
+        // A plate, its hole, a stud standing in the hole.
+        let points = [square(0.0, 10.0), square(2.0, 8.0), square(4.0, 6.0)].concat();
+        let covered: f64 = ring_triangles(&points, &[4, 4, 4])
+            .iter()
+            .map(|t| {
+                let [a, b, c] = t.map(|i| points[i]);
+                (b - a).perp_dot(c - a) / 2.0
+            })
+            .sum();
+        assert!((covered - (100.0 - 36.0 + 4.0)).abs() < 1e-9, "{covered}");
+        assert!(ring_triangles(&points, &[4, 4]).is_empty(), "points of no ring");
+        let crossing = [square(0.0, 10.0), square(5.0, 15.0)].concat();
+        assert!(ring_triangles(&crossing, &[4, 4]).is_empty(), "rings that cross");
+    }
+
     #[test]
     fn triangulate_fills_only_simple_outlines() {
         let area = |ts: &[[DVec2; 3]]| ts.iter().map(|[a, b, c]| (*b - *a).perp_dot(*c - *a) / 2.0).sum::<f64>();
