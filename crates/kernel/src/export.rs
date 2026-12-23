@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 /// `name` as a file may be named: the signs that part folders replaced.
 pub fn as_file_name(name: &str) -> String {
-    name.replace(['/', '\\', ':'], "-")
+    name.replace(['/', '\\', ':', '"', '<', '>', '|', '?', '*'], "-")
 }
 
 /// A part or an assembly: its own bodies and the products it places.
