@@ -135,11 +135,11 @@ impl Editor {
     }
 
     /// Asks the kernel for the parts `components` seen from `side`, a few at a time: to call
-    /// again while [`Editor::flat_part`] lacks some. Nothing while it computes an operation, a
-    /// preview or a document's meshes.
+    /// again while [`Editor::flat_part`] lacks some. Nothing while the kernel has more pressing
+    /// work ([`Editor::kernel_wanted`]).
     pub fn see_flat(&mut self, components: &[Id], side: PartShapes) {
         let Some(normal) = side.normal() else { return };
-        if self.busy() || self.previewing() || self.load.is_some() {
+        if self.kernel_wanted() {
             return;
         }
         for &c in components {

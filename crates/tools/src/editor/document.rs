@@ -344,7 +344,10 @@ impl Editor {
                 let result = super::projected(result);
                 self.write_flat(export, result.as_ref().map_err(String::as_str));
             } else if let Some(asked) = self.flat_parts.take_asked(id) {
-                self.flat_parts.answered(asked, super::projected(result));
+                // Given up on, not refused: asked again while it is still wanted.
+                if !matches!(result, Err(KernelError::Cancelled)) {
+                    self.flat_parts.answered(asked, super::projected(result));
+                }
             } else if let Some(name) = self.exporting.remove(&id) {
                 self.exported(name, result);
             } else if self.imprint_ask.as_ref().is_some_and(|a| a.job == id) {
@@ -703,13 +706,18 @@ impl Editor {
             || self.flat_parts.under_way()
     }
 
+    /// Is an operation or a preview computed, or a document's meshes? What only refines the
+    /// display is not asked meanwhile: the kernel takes them first (the web's worker runs its jobs
+    /// one at a time, in order).
+    pub(super) fn kernel_wanted(&self) -> bool {
+        self.busy() || self.previewing() || self.load.is_some()
+    }
+
     /// Draws the display tiers the view asks for that the scene has, and asks the kernel for
     /// the others (docs/decisions/0088-display-meshes-refined-by-the-view.md). Whether a part
     /// changed tier.
     fn refine_display(&mut self) -> bool {
-        // None asked while an operation or a preview is computed, nor a document's meshes: the
-        // kernel takes them first (the web's worker runs its jobs one at a time, in order).
-        let held = self.busy() || self.previewing() || self.load.is_some();
+        let held = self.kernel_wanted();
         let in_flight =
             if held { crate::display_lod::MAX_JOBS } else { self.meshing.values().filter(|(_, q)| matches!(q, Quality::Tier(_))).count() };
         let mut asks = Vec::new();
