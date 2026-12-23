@@ -685,6 +685,8 @@ keypad:
 # Shown instead of the app in a window too small for it (docs/ui/interface.md#too-small).
 # A colour box and its panel (docs/ui/interface.md#colours).
 color:
+  none: "Aucune"
+  clear: "Retirer la couleur"
   copy: "Copier la couleur"
   paste: "Coller la couleur"
   hex_tip: "Une couleur : C49862, 196 152 98 ou rgb(196, 152, 98)"

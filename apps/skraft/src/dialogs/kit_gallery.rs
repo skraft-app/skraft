@@ -12,7 +12,7 @@ use skraft_theme::Theme;
 
 use crate::commands::CommandView;
 use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
-use crate::kit::widgets::color::{Rgb, color_box, paint_swatch};
+use crate::kit::widgets::color::{Rgb, color_box, optional_color_box, paint_swatch};
 use crate::kit::widgets::{
     ActionBox, AttrEvent, AttrRow, AttrTexts, Band, BlockLook, BoxAnswer, ChoiceList, CommandRow, Corners, Face, Field, FieldLook, Fold,
     FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem, PinMenu, PinTexts,
@@ -1397,6 +1397,13 @@ fn colors(ui: &mut egui::Ui, g: &mut KitGallery) {
             });
             specimen(ui, 1, "enabled: false", |ui| color_box(ui, "gallery_color_off", g.color, egui::vec2(48.0, 22.0), false));
         });
+    });
+    entry(ui, "color::optional_color_box", |ui| {
+        let id = egui::Id::unique("gallery_optional_color");
+        let color = ui.data(|d| d.get_temp::<Option<Rgb>>(id)).unwrap_or(Some(g.color));
+        if let Some(c) = optional_color_box(ui, "gallery:optional_color", color, egui::vec2(48.0, 22.0), true) {
+            ui.data_mut(|d| d.insert_temp(id, c));
+        }
     });
     entry(ui, "color::paint_swatch", |ui| {
         row(ui, |ui| {
