@@ -11837,6 +11837,89 @@ fn a_generator_whose_parts_were_all_consumed_is_still_reached() {
     assert_eq!(e.open_generator().map(|o| o.generator), Some(g1));
 }
 
+/// A generator's source opened from a part moved aside lies where the others say, whatever opens
+/// it, and as deep as it is.
+#[test]
+fn a_source_opened_from_a_part_moved_aside_stands_where_the_others_say() {
+    use glam::DAffine3;
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 0.0), "300");
+    e.set_tool(ToolKind::Select);
+    let children = |e: &Editor, m: &EntityPath| -> Vec<Id> {
+        let d = e.document();
+        d.module(d.resolve(m).unwrap().component).unwrap().children().iter().map(|o| o.id).collect()
+    };
+    let module = EntityPath::root(a);
+    panel_faces(&mut e, module.clone(), |tags| tags.iter().take(4).map(|t| t[0].clone()).collect());
+    let panels = children(&e, &module);
+    assert_eq!(panels.len(), 4);
+    let aside = |e: &mut Editor, path: &EntityPath, by: DVec3| {
+        let context = e.document().context_of(&path.occurrences).unwrap();
+        e.apply(Operation::Transform { context, entities: vec![path.entity], transform: DAffine3::from_translation(by) }).unwrap();
+        e.poll();
+    };
+    let at = |e: &Editor| {
+        let d = e.document();
+        let open = e.open_part_path().expect("the source open");
+        let (_, source, t) = d.resolve_container(&open).unwrap();
+        (open, crate::scene::transform_bounds(&t, source.shape().vertex_bounds().unwrap()))
+    };
+    let whole = |b: &(DVec3, DVec3)| close(b.0, DVec3::ZERO) && close(b.1, DVec3::new(600.0, 400.0, 300.0));
+    let moved = EntityPath::new(vec![a], panels[3]);
+    aside(&mut e, &moved, DVec3::Y * 30.0);
+
+    // From its menu; then from its row and the source's in the navigator; then the part open.
+    let (container, body) = e.source_entry_at(&moved).unwrap();
+    assert_eq!(container, moved);
+    e.edit_node_at(&container, body, false);
+    let (open, b) = at(&e);
+    assert!(whole(&b) && open.entity != panels[3], "{open:?} {b:?}");
+    e.select_model();
+    let inside = moved.clone().in_composition(vec![body]);
+    let source: Vec<Id> = e.document().resolve_container(&inside).unwrap().1.children.iter().map(|b| b.id).collect();
+    e.toggle_body(&inside, source[0], false);
+    assert!(whole(&at(&e).1));
+    assert_eq!(e.selection(), &source[..1]);
+    // Its range added to: the source already open, the selection kept.
+    e.select_body_range(&inside, &source, true);
+    assert_eq!(e.selection().len(), source.len());
+    e.select_model();
+    e.select_path(&moved);
+    e.enter(moved.entity);
+    assert_eq!(e.open_part_path(), Some(moved.clone()), "the part itself opens where it is");
+    e.enter(body);
+    assert!(whole(&at(&e).1));
+    e.select_model();
+    // From one that was not moved: on it.
+    let still = EntityPath::new(vec![a], panels[0]);
+    let (container, body) = e.source_entry_at(&still).unwrap();
+    e.edit_node_at(&container, body, false);
+    let (open, b) = at(&e);
+    assert!(whole(&b) && open.entity == panels[0], "{open:?} {b:?}");
+    e.select_model();
+
+    // A panel sliced in three, one of its slabs moved: the first source, two sources deep.
+    let (_, p, _) = e.document().resolve_container(&still).unwrap();
+    let (lo, hi) = p.shape().vertex_bounds().unwrap();
+    let (axis, long) = if hi.x - lo.x > hi.y - lo.y { (DVec3::X, hi.x - lo.x) } else { (DVec3::Y, hi.y - lo.y) };
+    let frame = DAffine3::from_rotation_translation(glam::DQuat::from_rotation_arc(DVec3::Z, axis), lo);
+    let cuts = [1.0, 2.0].map(|k| skraft_kernel::Bound::At(long * k / 3.0)).to_vec();
+    let kind = skraft_model::GeneratorKind::Slice(skraft_model::Slice { frame, cuts, dropped: Vec::new(), reuse: false });
+    e.apply(Operation::Generate { targets: vec![(still.clone(), kind)], kept: Vec::new(), removed: Vec::new(), scope: Scope::This })
+        .unwrap();
+    e.poll();
+    let inner = children(&e, &still);
+    assert_eq!(inner.len(), 3);
+    let part = EntityPath::new(vec![a, panels[0]], inner[2]);
+    aside(&mut e, &part, DVec3::X * 50.0);
+    let (container, through) = e.source_entry_at(&part).unwrap();
+    let container = container.in_composition(vec![through]);
+    let body = e.document().resolve_container(&container).unwrap().1.children[0].id;
+    e.edit_node_at(&container, body, false);
+    let (open, b) = at(&e);
+    assert!(open.composition.len() == 2 && open.entity != inner[2] && whole(&b), "{open:?} {b:?}");
+}
+
 /// An object's menu on a node reaches it from wherever it is: its tool on it, or the node opened.
 #[test]
 fn a_node_is_reached_from_an_object_s_menu() {

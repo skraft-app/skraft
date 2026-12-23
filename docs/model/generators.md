@@ -146,14 +146,18 @@ question asked: the entry's tip counts the parts that go, and one undo brings th
 Each piece of a source says where that source lies, its own placement undone
 (`Document::source_for`); moved aside, it says wrong. The source lies **where the most pieces
 agree** (`generators/places.rs`), that of the piece asked from only among equals (two slabs, one
-of them moved: nothing says which). Two features read it:
+of them moved: nothing says which). Three features read it:
 
 - taking a generator away (`Document::source_places`), over the whole model;
 - opening it (`Document::source_seat`), among the pieces of the same module: opened from a panel
   moved aside, it opens on the first of those that were not. A whole copy of the pieces keeps its
-  own place; one piece copied alone does not.
+  own place; one piece copied alone does not;
+- opening its source, by any way in (`Editor::seated`: the menus, a double-click, a row of the
+  navigator): through a piece that was not moved, at every depth for generators chained. Closing
+  the source leaves that piece open, not the one clicked.
 
-*Why*: opened from a panel moved by 30, « Panneauter » drew the whole carcass 30 off.
+*Why*: opened from a panel moved by 30, « Panneauter », or the source, showed the whole carcass
+30 off.
 
 ## Recomputing
 

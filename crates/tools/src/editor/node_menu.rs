@@ -121,18 +121,49 @@ impl Editor {
     /// (docs/model/generators.md#reaching-the-source).
     pub fn source_entry_at(&self, path: &EntityPath) -> Option<(EntityPath, Id)> {
         let g = self.generator_at(path)?.id;
-        self.source_entry(path, g)
+        self.source_entry(path, g, &[])
     }
 
-    fn source_entry(&self, path: &EntityPath, g: Id) -> Option<(EntityPath, Id)> {
+    /// The path `path` leads to a generator's source by, or into, seen where that source lies: the
+    /// same, unless a part on the way was moved aside; then through one beside it that was not
+    /// (docs/model/generators.md#where-the-source-lies).
+    pub(super) fn seated(&self, path: &EntityPath) -> EntityPath {
+        let doc = self.document();
+        let seated = || {
+            let (g, k, _) = doc.sources_through(path).pop()?;
+            let chain: Vec<Id> = path.chain().collect();
+            let n = self.standing_on(&chain, g)?;
+            let on = EntityPath::new(chain[..n - 1].to_vec(), chain[n - 1]);
+            let seat = EntityPath::new(on.occurrences.clone(), doc.source_seat(&on, g));
+            let (container, body) = self.source_entry(&seat, g, &chain)?;
+            let mut composition = container.composition.clone();
+            composition.push(body);
+            composition.extend(&path.composition[k + 1..]);
+            let to = container.in_composition(composition);
+            let (_, _, here) = doc.resolve_container(path).ok()?;
+            let (_, _, there) = doc.resolve_container(&to).ok()?;
+            (!there.abs_diff_eq(here, 1e-6)).then_some(to)
+        };
+        seated().unwrap_or_else(|| path.clone())
+    }
+
+    /// [`Editor::source_entry_at`] for the generator `g`: through the parts on the occurrences
+    /// `by` where it goes, else the first, one not moved aside in their stead.
+    fn source_entry(&self, path: &EntityPath, g: Id, by: &[Id]) -> Option<(EntityPath, Id)> {
         let doc = self.document();
         let o = doc.resolve(path).ok()?;
         let inside = |id: Id| EntityPath::new(path.chain().collect(), id);
         let standing = |c: Id, g: Id| doc.standing_for(c).is_some_and(|(x, _)| x.id == g);
+        let through = |g: Id| {
+            let chain: Vec<Id> = path.chain().collect();
+            let next = by.strip_prefix(&chain[..]).and_then(|rest| rest.first());
+            let pieces = || doc.module(o.component).ok().into_iter().flat_map(|m| m.children()).filter(|x| standing(x.component, g));
+            let first = pieces().find(|x| Some(&x.id) == next).or_else(|| pieces().next())?.id;
+            Some(inside(doc.source_seat(&inside(first), g)))
+        };
         let Some((made, first)) = doc.standing_for(o.component).filter(|(x, _)| x.id == g) else {
             // A module of the generator's parts: through one standing for it.
-            let inner = doc.module(o.component).ok()?.children().iter().find(|x| standing(x.component, g))?.id;
-            return self.source_entry(&inside(inner), g);
+            return self.source_entry(&through(g)?, g, by);
         };
         let key = o.key.clone().unwrap_or(first.key.clone());
         let out = made.outputs.iter().find(|x| x.part == first.part && x.key == key).unwrap_or(&first);
@@ -141,8 +172,7 @@ impl Editor {
         }
         // A module standing for a part consumed by the generator `out.part`: its source holds
         // the body, reached through one of that generator's parts.
-        let inner = doc.module(o.component).ok()?.children().iter().find(|x| standing(x.component, out.part))?.id;
-        let (container, through) = self.source_entry(&inside(inner), out.part)?;
+        let (container, through) = self.source_entry(&through(out.part)?, out.part, by)?;
         let body = doc.generator(out.part)?.source.children.iter().find(|b| b.body == out.body)?.id;
         let mut composition = container.composition.clone();
         composition.push(through);
