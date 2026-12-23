@@ -161,6 +161,7 @@ pub const WORKSPACES: &[Workspace] = &[
                         .breaks(&["view.section_clear"]),
                     group("view", || t!("ribbon.group.view"), VIEWS_AND_CAPTURE, &["view.zoom_extents", "tool.capture"])
                         .breaks(&["view.top", "tool.capture"]),
+                    group("export", || t!("ribbon.group.export"), &["tool.export_flat"], &["tool.export_flat"]),
                 ],
             },
         ],

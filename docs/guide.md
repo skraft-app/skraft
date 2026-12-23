@@ -299,7 +299,7 @@ The bar's field searches the language's pages, by section: a heading starts one,
   the home page as `index`; and the names of the keys ([below](#keys)). About 220 KB for the
   French, fetched at the field's first focus only: a page read without searching never loads it.
 - **Matching**: each word typed matches the start of a word, folded as the app's searches fold
-  ([Components library](ui/components-library.md#search), `skraft_tools::search::fold`): case
+  ([Components library](ui/components-library.md#search), `skraft_i18n::fold`): case
   and accents aside, the ligatures spelt out (`conge` finds « congé », `oeil` « œil »), written
   again in the page's script, which cannot call it; a section is found when it has them all, in its heading, its page's title
   or its text. Ranked by where they are (the heading first, then the page's title for its first

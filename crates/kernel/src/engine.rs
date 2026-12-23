@@ -503,6 +503,10 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                 }
             }
             Task::Contact { source, receiver, placed } => Output::Contact(input(*receiver)?.has_contact(input(*source)?, placed)?),
+            Task::Project { solid: i, projection } => {
+                let tools = projection.tools.iter().map(|(i, _)| input(*i)).collect::<Result<Vec<_>>>()?;
+                Output::Projection(input(*i)?.project(projection, &tools).map(Box::new).map_err(|e| e.to_string()))
+            }
             Task::Congruent { solid: i, candidates } => {
                 let solid = input(*i)?;
                 let mut found = None;

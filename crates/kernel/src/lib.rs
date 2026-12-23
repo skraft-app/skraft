@@ -21,6 +21,7 @@ use skraft_i18n::t;
 use solidcore_record::brep::Brep as Record;
 
 mod bounds;
+mod clip;
 mod congruent;
 mod disjoint;
 
@@ -49,6 +50,7 @@ pub mod drawing;
 mod engine;
 mod export;
 mod fast_hash;
+pub mod flat_file;
 mod imprint;
 mod job;
 mod mesh_export;
@@ -59,6 +61,7 @@ pub mod orient;
 pub mod paneling;
 mod polyhedron;
 pub mod profile;
+pub mod projection;
 mod shared;
 mod skp;
 mod skp_export;
@@ -79,7 +82,7 @@ pub use engine::{Context, Held, Inline, parallel_map, run, run_with};
 /// overflow aborts (it is no panic).
 pub const KERNEL_STACK: usize = 256 << 20;
 pub use bounds::{PositionKey, box_corners, placed_bounds};
-pub use export::{ExportBody, ExportProduct, Facets, MIRROR, Paint, PaintTexture};
+pub use export::{ExportBody, ExportProduct, Facets, MIRROR, Paint, PaintTexture, as_file_name};
 pub use fast_hash::{FastBuild, FastHasher, FastMap, FastSet};
 pub use imprint::Clearance;
 pub use job::{Display, EARLIER, Job, JobId, JobResult, KernelService, Output, Progress, Quality, Task, Waker, decode, encode};

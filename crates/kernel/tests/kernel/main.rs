@@ -3,12 +3,14 @@
 
 mod bounds;
 mod common;
+mod flat_file;
 mod imprint;
 mod mesh_budget;
 mod node;
 mod part_model;
 mod polyhedron;
 mod prism;
+mod projection;
 mod revolution;
 mod rounds;
 mod solidcore_quirks;

@@ -140,6 +140,21 @@ pub enum Side {
 }
 
 impl Side {
+    /// The box around it, an arc's furthest points included.
+    pub fn bounds(&self) -> (DVec2, DVec2) {
+        let (mut lo, mut hi) = (self.a().min(self.b()), self.a().max(self.b()));
+        if let Side::Arc { c, r, .. } = self {
+            for k in 0..4 {
+                let q = *c + DVec2::from_angle(f64::from(k) * FRAC_PI_2) * *r;
+                if self.holds(q, SAME) {
+                    lo = lo.min(q);
+                    hi = hi.max(q);
+                }
+            }
+        }
+        (lo, hi)
+    }
+
     /// The side from `a` to `b` of `bulge`.
     pub fn new(a: DVec2, b: DVec2, bulge: f64) -> Side {
         let l = a.distance(b);
@@ -541,22 +556,7 @@ pub fn is_turnable(p: &[Corner]) -> bool {
 
 /// The box around the outline, its arcs' furthest points included.
 pub fn bounds(p: &[Corner]) -> Option<(DVec2, DVec2)> {
-    let mut lo = DVec2::INFINITY;
-    let mut hi = DVec2::NEG_INFINITY;
-    for s in sides(p) {
-        lo = lo.min(s.a());
-        hi = hi.max(s.a());
-        if let Side::Arc { c, r, .. } = s {
-            for k in 0..4 {
-                let q = c + DVec2::from_angle(k as f64 * FRAC_PI_2) * r;
-                if s.holds(q, SAME) {
-                    lo = lo.min(q);
-                    hi = hi.max(q);
-                }
-            }
-        }
-    }
-    lo.is_finite().then_some((lo, hi))
+    sides(p).iter().map(Side::bounds).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
 }
 
 /// Points along the outline, the arcs turning by `step` radians at most between two (the
@@ -621,9 +621,17 @@ pub fn offset(p: &[Corner], d: f64) -> Result<Vec<Corner>, OffsetError> {
     if d == 0.0 {
         return Ok(p);
     }
+    offset_sides(&p, &vec![d; p.len()])
+}
+
+/// [`offset`], each side of the simple counter-clockwise outline `p` by its own distance (`d`,
+/// by the corner it leaves): a side of none stays on its line or circle, carried on or cut back
+/// to where its neighbours went (a machining's open sides moved past the part's edge, its walls
+/// carried on: docs/model/projection.md#the-tools-trace).
+pub fn offset_sides(p: &[Corner], d: &[f64]) -> Result<Vec<Corner>, OffsetError> {
     // Outward is on the right of a counter-clockwise outline.
     let mut moved: Vec<Moved> = Vec::with_capacity(p.len());
-    for (s, &src) in sides(&p).into_iter().zip(&p) {
+    for ((s, &src), &d) in sides(p).into_iter().zip(p).zip(d) {
         match s {
             Side::Line { a, b } => {
                 let u = (b - a).normalize();
@@ -641,7 +649,7 @@ pub fn offset(p: &[Corner], d: f64) -> Result<Vec<Corner>, OffsetError> {
             }
         }
     }
-    let gone = || if d < 0.0 { OffsetError::Empty } else { OffsetError::Crossed };
+    let gone = || if d.iter().any(|d| *d < 0.0) { OffsetError::Empty } else { OffsetError::Crossed };
     loop {
         let m = moved.len();
         if m < 2 {

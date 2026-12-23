@@ -743,7 +743,7 @@ fn bar(ui: &mut egui::Ui, room: egui::Rect, f: &mut ViewFramer) -> (bool, bool) 
                         .map(|(d, _)| {
                             let along = Frame::of(*d).forward;
                             let on = f.look == Look::Standard(*d) || (lens.is_some() && (frame.forward - along).length() < 1e-6);
-                            Segment::new(&crate::workspaces::drawing::cards::info::direction_label(*d), "", None, on)
+                            Segment::new(&d.label(), "", None, on)
                         })
                         .collect();
                     let id = ui.make_persistent_id("view_framer_directions");

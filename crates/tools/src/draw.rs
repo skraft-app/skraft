@@ -407,6 +407,8 @@ pub struct Drawer<'a> {
     brush: Brush,
 }
 
+/// The radius of [`Drawer::waiting_arc`] (pixels).
+const WAITING_ARC_PX: f64 = 14.0;
 /// The turns a second of [`Drawer::turning_arc`], and its chords.
 pub const TURNING_ARC_TURNS: f64 = 1.5;
 const TURNING_ARC_SEGMENTS: usize = 12;
@@ -784,6 +786,12 @@ impl<'a> Drawer<'a> {
         let third = std::f64::consts::TAU / 3.0;
         let arc: Vec<DVec3> = (0..=TURNING_ARC_SEGMENTS).map(|k| at(start + third * k as f64 / TURNING_ARC_SEGMENTS as f64)).collect();
         self.segments(arc.windows(2).map(|w| (w[0], w[1])))
+    }
+
+    /// The [`Drawer::turning_arc`] of what is computed at `at`, of one size on screen.
+    pub fn waiting_arc(&mut self, at: DVec3, normal: DVec3, now: f64) -> &mut Self {
+        let radius = self.px(at, WAITING_ARC_PX);
+        self.pen(Pen::new(crate::tools::MAGENTA).width(BOLD).over()).turning_arc(at, normal, radius, now)
     }
 
     /// The faces of the box `lo`..`hi` turned to the eye (Kuix's `BoxFillMotif3d`): its back

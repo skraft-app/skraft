@@ -27,6 +27,7 @@ use crate::vcb;
 
 mod clipboard;
 mod document;
+pub(crate) use document::file_name;
 pub mod journal;
 mod library;
 mod links;
@@ -95,6 +96,8 @@ pub enum NoticeKind {
 
 /// The most notices kept for the app: an editor nobody takes them from (headless) keeps the last.
 const NOTICES: usize = 32;
+/// The last parts seen flat kept (« Exporter à plat »): going back to one shows it at once.
+const PROJECTIONS: usize = 16;
 
 pub struct Editor {
     /// What the links need the user to see, as of the current document.
@@ -139,8 +142,10 @@ pub struct Editor {
     importing: HashMap<JobId, String>,
     /// Files being written by the kernel (STEP), by job: their names (docs/io/export.md).
     exporting: HashMap<JobId, String>,
-    /// A file written, until the app takes it to save it: its name and bytes.
-    exported: Option<(String, Vec<u8>)>,
+    /// The parts seen flat whose file waits for the projection, by its job.
+    flat_exports: HashMap<JobId, tools::export_flat::FlatExport>,
+    /// The files written, until the app takes them to save them: their names and bytes.
+    exported: VecDeque<(String, Vec<u8>)>,
     /// The jobs of [`Editor::crash_kernel`] still out, and what came back of them.
     probes: HashMap<JobId, Probe>,
     probe_report: Vec<String>,
@@ -250,6 +255,11 @@ pub struct Editor {
     pub(crate) panel_known: Vec<tools::KnownPanel>,
     /// The panels of the preview the kernel failed to make: asked no more, their dots red.
     pub(crate) panel_failed: Vec<tools::FailedPanel>,
+    /// The part « Exporter à plat » shows seen flat (docs/tools/export-flat.md): what was asked,
+    /// the job computing it and since when, the last ones made (the tool draws them).
+    projection_asked: Option<tools::export_flat::ProjectionPreview>,
+    pub(crate) projection_job: Option<(JobId, f64)>,
+    pub(crate) projections: Vec<tools::export_flat::KnownProjection>,
     /// A job of several panels failed: the next asked one at a time, to find which fails.
     panel_alone: bool,
     /// The steepest taper of the faces the tool previews, else of the taper node selected
@@ -383,9 +393,15 @@ pub const TRACK_AFTER: f64 = 0.5;
 /// How many points are tracked at once.
 pub const MAX_TRACKED: usize = 2;
 
-/// The radius of the arc turning where a value typed after a tool's operation is computed
-/// (pixels, docs/tools/interaction.md#the-previous-tool).
-const REDO_ARC_PX: f64 = 14.0;
+/// The part seen flat a job of the kernel gave, or why not.
+pub(super) fn projected(result: skraft_model::kernel::JobResult) -> Result<skraft_kernel::projection::Projection, String> {
+    match result.map(|mut o| o.pop()) {
+        Ok(Some(skraft_model::kernel::Output::Projection(p))) => p.map(|p| *p),
+        Ok(_) => Err(t!("status.unexpected_reply")),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 impl Editor {
     /// An editor of `doc`, its kernel run by `kernel`.
     pub fn new(doc: Document, kernel: Box<dyn KernelService>) -> Self {
@@ -414,7 +430,8 @@ impl Editor {
             load_end: None,
             importing: HashMap::new(),
             exporting: HashMap::new(),
-            exported: None,
+            flat_exports: HashMap::new(),
+            exported: VecDeque::new(),
             probes: HashMap::new(),
             probe_report: Vec::new(),
             last: None,
@@ -465,6 +482,9 @@ impl Editor {
             slab_shown: false,
             slab_known: Vec::new(),
             panel_asked: None,
+            projection_asked: None,
+            projection_job: None,
+            projections: Vec::new(),
             panel_job: None,
             panel_known: Vec::new(),
             panel_failed: Vec::new(),
@@ -1021,6 +1041,7 @@ impl Editor {
         self.blend_job.is_some()
             || self.slab_job.is_some()
             || self.panel_job.is_some()
+            || self.projection_job.is_some()
             || self.limit_job.is_some()
             || self.steepest_failed.is_some()
             || self.node_raw_job.is_some()
@@ -1189,6 +1210,8 @@ impl Editor {
             pilot_points: &self.pilot_points,
             generator_edit: self.generator_edit.as_ref().filter(|e| kind == tools::generator_tool(&e.kind)),
             panels: &self.panel_known,
+            projections: &self.projections,
+            projecting_since: self.projection_job.map(|j| j.1),
             panels_failed: &self.panel_failed,
             taper_limit: self.limit.filter(|_| self.blend_asked.is_some()),
         }
@@ -1326,6 +1349,7 @@ impl Editor {
             },
             _ => return,
         };
+        let read = read.and_then(|v| self.tool_option_refused(key, &v).map_or(Ok(v), Err));
         match read {
             Ok(v) => self.set_tool_option(option.key, v),
             Err(e) => self.notify(NoticeKind::Error, t!("tool.vcb.refused", label = option.label, text = text.trim(), error = e), None),
@@ -1354,6 +1378,11 @@ impl Editor {
     /// is passed over): what Tab turns.
     fn first_choice(&self) -> Option<ToolOption> {
         self.tool_options().into_iter().find(|o| !o.choices.is_empty() && self.tool.option_enabled(o.key))
+    }
+
+    /// Why the active tool's option `key` cannot take `value`, if it cannot.
+    pub fn tool_option_refused(&self, key: &str, value: &OptionValue) -> Option<String> {
+        self.tool.option_refused(key, value)
     }
 
     /// Does the active tool's option `key` apply now? Not: greyed in the bar.
@@ -1472,7 +1501,7 @@ impl Editor {
     /// even without input.
     pub fn tick(&mut self, now: f64) -> bool {
         let tracking = self.track(now);
-        tracking || self.panel_job.is_some() || self.redoing_at().is_some()
+        tracking || self.panel_job.is_some() || self.projection_job.is_some() || self.redoing_at().is_some()
     }
 
     /// [`Editor::tick`]'s point hovered towards being tracked.
@@ -1614,6 +1643,7 @@ impl Editor {
             self.generator_edit = None;
         }
         self.tool = self.fresh_tool(kind);
+        self.forget_projections();
         // Erase lets the selection go when it starts: it erases what its clicks take, never
         // the selection (docs/tools/selection.md).
         if kind == ToolKind::Erase {
@@ -2270,6 +2300,7 @@ impl Editor {
     pub(super) fn update_slab_preview(&mut self) {
         self.update_panel_preview();
         let preview = self.preview();
+        self.update_projection(preview.projection.as_ref());
         self.update_stand_in(&preview);
         let wanted = preview.slab;
         if wanted == self.slab_asked {
@@ -2307,6 +2338,77 @@ impl Editor {
         let id = self.job_id();
         self.kernel.submit(id, job);
         self.slab_job = Some(id);
+    }
+
+    /// Asks the kernel for the part seen flat « Exporter à plat » shows, unless made lately.
+    fn update_projection(&mut self, wanted: Option<&tools::export_flat::ProjectionPreview>) {
+        if wanted == self.projection_asked.as_ref() {
+            return;
+        }
+        if let Some((j, _)) = self.projection_job.take() {
+            self.kernel.cancel(j);
+        }
+        self.projection_asked = wanted.cloned();
+        let Some(asked) = wanted.filter(|w| !self.projections.iter().any(|k| k.asked == **w)) else { return };
+        let id = self.project(asked);
+        self.projection_job = Some((id, self.now));
+    }
+
+    /// Has the kernel see a part flat.
+    fn project(&mut self, asked: &tools::export_flat::ProjectionPreview) -> JobId {
+        let task = skraft_model::kernel::Task::Project { solid: 0, projection: Box::new(asked.task.clone()) };
+        let inputs = std::iter::once(&asked.shape).chain(&asked.tools).cloned().collect();
+        let id = self.job_id();
+        self.kernel.submit(id, skraft_model::kernel::Job { inputs, tasks: vec![task] });
+        id
+    }
+
+    /// Writes the file of a part seen flat, at once when the preview has it, else as soon as the
+    /// kernel gives it, wherever the cursor has gone; the app takes the bytes
+    /// ([`Editor::take_exported`]).
+    fn export_flat(&mut self, export: tools::export_flat::FlatExport) {
+        if let Some(known) = self.projections.iter().find(|k| k.asked == export.asked) {
+            let result = known.result.clone();
+            self.write_flat(export, result.as_deref().map_err(String::as_str));
+            return;
+        }
+        // Clicked twice: the one file.
+        if self.flat_exports.values().any(|e| *e == export) {
+            return;
+        }
+        self.message = Some(skraft_i18n::ellipsis(t!("status.exporting", file = export.name)));
+        let id = self.project(&export.asked);
+        self.flat_exports.insert(id, export);
+    }
+
+    pub(super) fn write_flat(
+        &mut self,
+        export: tools::export_flat::FlatExport,
+        result: Result<&skraft_kernel::projection::Projection, &str>,
+    ) {
+        match result {
+            Ok(p) => self.exported.push_back((export.name.clone(), export.file(p))),
+            Err(e) => self.notify(NoticeKind::Error, t!("notice.export_failed", file = export.name), Some(e.to_owned())),
+        }
+    }
+
+    /// Lets go of the parts seen flat, and of the solids they hold.
+    fn forget_projections(&mut self) {
+        if let Some((j, _)) = self.projection_job.take() {
+            self.kernel.cancel(j);
+        }
+        self.projection_asked = None;
+        self.projections.clear();
+    }
+
+    /// The part seen flat, or why not: kept for the tool to draw, with the last ones.
+    pub(super) fn projection_done(&mut self, result: skraft_model::kernel::JobResult) {
+        let Some(asked) = self.projection_asked.clone() else { return };
+        let result = projected(result);
+        if self.projections.len() == PROJECTIONS {
+            self.projections.remove(0);
+        }
+        self.projections.push(tools::export_flat::KnownProjection::new(asked, result));
     }
 
     /// Asks the kernel for the panels « Panneauter » previews along an arc, or cut past their
@@ -2551,6 +2653,7 @@ impl Editor {
             }
             Command::PaintWith(m) => self.paint = m,
             Command::Capture(request) => self.capture = Some(request),
+            Command::ExportFlat(export) => self.export_flat(*export),
             Command::Hold(kind) => {
                 self.push_tool(kind, stack::Over::Held);
                 self.rehover();
@@ -2641,9 +2744,7 @@ impl Editor {
         // A value typed after a tool's operation, computed still: an arc turning where it is.
         if let Some(at) = self.redoing_at() {
             let cx = self.cx();
-            let mut d = cx.drawer(&mut p.drawing);
-            let radius = d.px(at, REDO_ARC_PX);
-            d.pen(crate::draw::Pen::new(tools::MAGENTA).width(3.0).over()).turning_arc(at, self.camera.forward(), radius, self.now);
+            cx.drawer(&mut p.drawing).waiting_arc(at, self.camera.forward(), self.now);
         }
         p
     }

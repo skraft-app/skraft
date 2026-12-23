@@ -10,9 +10,6 @@ use crate::ops::{Solver, is_rigid};
 use crate::{Anchor, DimKind, Error, Primitive, Refusal, Result};
 use skraft_kernel::profile;
 
-const STANDARD: [Direction; 7] =
-    [Direction::Front, Direction::Back, Direction::Left, Direction::Right, Direction::Top, Direction::Bottom, Direction::Iso];
-
 impl Document {
     /// Gives `component` new axes, `axes` going from them to the current ones: a direct rigid
     /// transform. Every occurrence stays where it stands.
@@ -186,7 +183,7 @@ fn turned_look(look: &Look, into: &DAffine3) -> Look {
     if matches!(look, Look::Standard(_)) {
         let turned = Frame::looking(forward, up);
         let same = |a: DVec3, b: DVec3| (a - b).length() < 1e-9;
-        let standard = STANDARD.into_iter().find(|d| {
+        let standard = Direction::ALL.into_iter().find(|d| {
             let f = Frame::of(*d);
             same(f.forward, turned.forward) && same(f.up, turned.up)
         });

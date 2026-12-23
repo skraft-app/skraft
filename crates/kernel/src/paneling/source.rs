@@ -5,13 +5,16 @@
 use std::collections::HashMap;
 
 use glam::DVec3;
-use solidcore_record::brep::{Brep as Record, Curve, Loop, Shell, Surface};
+use solidcore_record::brep::{Brep as Record, Curve, Loop, OrientedFace, Shell, Surface};
 
 use super::PanelMesh;
 use super::geom::TOLERANCE;
 use super::mesh::loop_normal;
 use crate::Mesh;
 use crate::snaps::is_planar;
+
+/// A face's outer ring of vertices, and its holes'.
+type Rings = (Vec<usize>, Vec<Vec<usize>>);
 
 /// Why a solid is no source the paneling reads (yet).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,7 +39,7 @@ fn straight(c: &Curve) -> bool {
 /// normal: the outer runs counter-clockwise about the natural normal, the holes clockwise — the
 /// largest positive one along any normal the loops agree on. Used reversed by its shell
 /// (`forward` false), its outward normal is against the natural one.
-fn outer_and_holes(points: &[DVec3], mut rings: Vec<Vec<usize>>, forward: bool) -> Option<(Vec<usize>, Vec<Vec<usize>>)> {
+fn outer_and_holes(points: &[DVec3], mut rings: Vec<Vec<usize>>, forward: bool) -> Option<Rings> {
     let normals: Vec<DVec3> = rings.iter().map(|ring| loop_normal(points, ring)).collect();
     let natural: DVec3 = normals.iter().sum();
     let outer =
@@ -46,6 +49,33 @@ fn outer_and_holes(points: &[DVec3], mut rings: Vec<Vec<usize>>, forward: bool) 
     }
     let outer = rings.remove(outer);
     Some((outer, rings))
+}
+
+/// The outer ring of vertices of `r`'s face `of` and its holes', turning about its outward normal
+/// (its holes the other way); none for a face without an outline, refused unless it is planar and
+/// its edges straight. `points`, the record's vertices.
+pub(crate) fn straight_face(r: &Record, of: &OrientedFace, points: &[DVec3]) -> Result<Option<Rings>, SourceError> {
+    let face = &r.faces[of.face as usize];
+    if face.nurbs.is_some() || !is_planar(&face.surface) {
+        return Err(SourceError::Curved(of.face));
+    }
+    // The loops as vertex rings, each run as stored: about the surface's natural normal.
+    let mut rings: Vec<Vec<usize>> = Vec::new();
+    for l in &face.loops {
+        let Loop::Edges { edges } = l else { continue };
+        let mut ring = Vec::with_capacity(edges.len());
+        for e in edges {
+            let edge = &r.edges[e.edge as usize];
+            if edge.nurbs.is_some() || !straight(&edge.curve) {
+                return Err(SourceError::CurvedEdge(of.face));
+            }
+            ring.push(if e.forward { edge.vertices[0] } else { edge.vertices[1] } as usize);
+        }
+        if ring.len() >= 3 {
+            rings.push(ring);
+        }
+    }
+    Ok(outer_and_holes(points, rings, of.forward))
 }
 
 impl PanelMesh {
@@ -63,27 +93,7 @@ impl PanelMesh {
                 if records.contains(&of.face) {
                     continue;
                 }
-                let face = &r.faces[of.face as usize];
-                if face.nurbs.is_some() || !is_planar(&face.surface) {
-                    return Err(SourceError::Curved(of.face));
-                }
-                // The loops as vertex rings, each run as stored: about the surface's natural normal.
-                let mut rings: Vec<Vec<usize>> = Vec::new();
-                for l in &face.loops {
-                    let Loop::Edges { edges } = l else { continue };
-                    let mut ring = Vec::with_capacity(edges.len());
-                    for e in edges {
-                        let edge = &r.edges[e.edge as usize];
-                        if edge.nurbs.is_some() || !straight(&edge.curve) {
-                            return Err(SourceError::CurvedEdge(of.face));
-                        }
-                        ring.push(if e.forward { edge.vertices[0] } else { edge.vertices[1] } as usize);
-                    }
-                    if ring.len() >= 3 {
-                        rings.push(ring);
-                    }
-                }
-                let Some((outer, inner)) = outer_and_holes(&points, rings, of.forward) else { continue };
+                let Some((outer, inner)) = straight_face(r, of, &points)? else { continue };
                 faces.push(outer);
                 holes.push(inner);
                 records.push(of.face);

@@ -36,6 +36,8 @@ pub use engine::PanelSource;
 pub use mesh::Edge;
 pub use named::{PANEL_LEVEL, PANEL_SOURCE, PANEL_ZONE, PanelMade, PanelTask, source_tags};
 pub use source::SourceError;
+#[cfg(feature = "engine")]
+pub(crate) use source::straight_face;
 pub use trims::{Side, Trims, Yield};
 
 /// The joint along an edge between two panels.

@@ -31,20 +31,27 @@ impl EdgeShape {
         }
     }
 
+    /// How far a circle's arc turns about its normal from its start to its end (a whole turn when
+    /// closed), radians; none for any other shape.
+    pub fn sweep(&self) -> f64 {
+        let &EdgeShape::Circle { centre, normal, a, b, .. } = self else { return 0.0 };
+        let x = (a - centre).normalize_or_zero();
+        let y = normal.normalize_or_zero().cross(x);
+        let end = (b - centre).normalize_or_zero();
+        let sweep = end.dot(y).atan2(end.dot(x));
+        if sweep <= 1e-9 { sweep + TAU } else { sweep }
+    }
+
     /// Its points: a circle or an arc in `n` steps from its start to its end about its normal (a
     /// whole turn when closed), any other shape its ends.
     pub fn points(&self, n: usize) -> Vec<DVec3> {
-        let &EdgeShape::Circle { centre, normal, radius, a, b } = self else {
+        let &EdgeShape::Circle { centre, normal, radius, a, .. } = self else {
             let (a, b) = self.ends();
             return vec![a, b];
         };
         let x = (a - centre).normalize_or_zero();
         let y = normal.normalize_or_zero().cross(x);
-        let end = (b - centre).normalize_or_zero();
-        let mut sweep = end.dot(y).atan2(end.dot(x));
-        if sweep <= 1e-9 {
-            sweep += TAU;
-        }
+        let sweep = self.sweep();
         (0..=n).map(|j| centre + (x * (sweep * j as f64 / n as f64).cos() + y * (sweep * j as f64 / n as f64).sin()) * radius).collect()
     }
 }
@@ -149,7 +156,7 @@ impl Turned {
 const PARALLEL: f64 = 1e-6;
 
 /// A cone's half angle under which it is a cylinder (radians).
-const CONE_FLAT: f64 = 1e-9;
+pub(crate) const CONE_FLAT: f64 = 1e-9;
 
 impl Solid {
     /// Its vertices' places.
@@ -264,8 +271,13 @@ impl Solid {
     /// Face `f` turned about an axis: a cylinder (or a cone of no angle, as the kernel gives a
     /// round blended again) or a cone, with its extent along the axis and the angles it covers.
     pub fn face_turned(&self, f: u32) -> Option<Turned> {
-        let face = self.record.faces.get(f as usize)?;
-        let (frame, radius, slope) = match &face.surface {
+        self.face_turned_as(f, &self.record.faces.get(f as usize)?.surface)
+    }
+
+    /// [`Solid::face_turned`], its surface known otherwise than the record holds it (a spline
+    /// recognised).
+    pub(crate) fn face_turned_as(&self, f: u32, surface: &Surface) -> Option<Turned> {
+        let (frame, radius, slope) = match surface {
             Surface::Cylinder { frame, radius } => (frame, *radius, 0.0),
             Surface::Cone { frame, radius_at_origin, half_angle } => (frame, *radius_at_origin, half_angle.tan()),
             _ => return None,

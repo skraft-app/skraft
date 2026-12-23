@@ -875,6 +875,9 @@ fn set_option(e: &mut Editor, o: &OptionInput) -> Result<(), Error> {
         (OptionSetting::Count(n), OptionValue::Count(_)) => OptionValue::Count(*n),
         _ => return Err(Error::BadParams(format!("{:?} takes a value like {}", o.key, json!(option.value)))),
     };
+    if let Some(why) = e.tool_option_refused(&o.key, &value) {
+        return Err(Error::BadParams(format!("{:?}: {why}", o.key)));
+    }
     e.set_tool_option(&o.key, value);
     Ok(())
 }

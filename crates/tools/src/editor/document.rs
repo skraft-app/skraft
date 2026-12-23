@@ -71,6 +71,11 @@ pub(super) struct Pending {
     pub(super) origin: super::journal::Origin,
 }
 
+/// The file offered for what is named `name`.
+pub(crate) fn file_name(name: &str, extension: &str) -> String {
+    format!("{}.{extension}", skraft_kernel::as_file_name(name))
+}
+
 impl Editor {
     // ---- document ------------------------------------------------------------------------------
 
@@ -334,6 +339,10 @@ impl Editor {
         for (id, result) in results {
             if let Some(name) = self.importing.remove(&id) {
                 self.imported(&name, result);
+            } else if let Some(export) = self.flat_exports.remove(&id) {
+                self.message = None;
+                let result = super::projected(result);
+                self.write_flat(export, result.as_ref().map_err(String::as_str));
             } else if let Some(name) = self.exporting.remove(&id) {
                 self.exported(name, result);
             } else if self.imprint_ask.as_ref().is_some_and(|a| a.job == id) {
@@ -418,6 +427,8 @@ impl Editor {
                 }
             } else if let Some((_, tasks)) = self.panel_job.take_if(|(j, _)| *j == id) {
                 self.panel_done(tasks, result);
+            } else if self.projection_job.take_if(|(j, _)| *j == id).is_some() {
+                self.projection_done(result);
             } else if self.blend_job == Some(id) {
                 self.blend_job = None;
                 self.blend_done(result);
@@ -577,7 +588,7 @@ impl Editor {
             self.notify(NoticeKind::Error, t!("notice.export_empty"), None);
             return;
         };
-        let name = format!("{}.{}", plan.name.replace(['/', '\\', ':'], "-"), format.extension());
+        let name = file_name(&plan.name, format.extension());
         let id = self.job_id();
         self.message = Some(skraft_i18n::ellipsis(t!("status.exporting", file = name)));
         self.exporting.insert(id, name);
@@ -590,14 +601,14 @@ impl Editor {
     fn exported(&mut self, name: String, result: skraft_model::kernel::JobResult) {
         self.message = None;
         match result.map(|mut o| o.pop()) {
-            Ok(Some(Output::StepFile(text))) => self.exported = Some((name, text.into_bytes())),
-            Ok(Some(Output::MeshFile(bytes))) => self.exported = Some((name, bytes)),
+            Ok(Some(Output::StepFile(text))) => self.exported.push_back((name, text.into_bytes())),
+            Ok(Some(Output::MeshFile(bytes))) => self.exported.push_back((name, bytes)),
             Ok(Some(Output::SkpFile { bytes, notes })) => {
                 // What the release chosen could not hold, said (skpwright's notes, in English).
                 if !notes.is_empty() {
                     self.notify(NoticeKind::Warning, t!("notice.export_notes", file = name), Some(notes.join("\n")));
                 }
-                self.exported = Some((name, bytes));
+                self.exported.push_back((name, bytes));
             }
             Ok(_) => self.notify(NoticeKind::Error, t!("notice.export_failed", file = name), Some(t!("status.unexpected_reply"))),
             Err(e) => self.notify(NoticeKind::Error, t!("notice.export_failed", file = name), Some(e.to_string())),
@@ -606,12 +617,12 @@ impl Editor {
 
     /// A file the kernel wrote, to save where the user says: its name and bytes.
     pub fn take_exported(&mut self) -> Option<(String, Vec<u8>)> {
-        self.exported.take()
+        self.exported.pop_front()
     }
 
     /// Is a file being written?
     pub fn is_exporting(&self) -> bool {
-        !self.exporting.is_empty()
+        !self.exporting.is_empty() || !self.flat_exports.is_empty()
     }
 
     /// Is a file being read?
@@ -835,6 +846,8 @@ impl Editor {
         self.pending = None;
         self.importing.clear();
         self.exporting.clear();
+        self.flat_exports.clear();
+        self.forget_projections();
         self.queue.clear();
         self.collected.clear();
         self.made_unique.clear();
@@ -850,6 +863,9 @@ impl Editor {
 
     /// Keeps the context, the open part and the selection valid, and the scene in step.
     pub(super) fn after_change(&mut self) {
+        // The parts seen flat may have changed: only the one shown stays, until asked again.
+        let shown = self.projection_asked.as_ref();
+        self.projections.retain(|k| Some(&k.asked) == shown);
         self.link_status = self.history.document().link_status();
         self.link_map = self.history.document().link_map();
         self.check_overlaps();

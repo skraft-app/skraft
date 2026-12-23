@@ -64,7 +64,7 @@ crosshair said nothing of the tool; one form, the system's pointer with a mark, 
 | Cuboid, Cylinder, Regular prism, Prism | `pencil-cuboid`, `pencil-cylinder`, `pencil-regular-prism`, `pencil-prism`; `pull` (badge) for the height |
 | Turn | `pencil-turn` |
 | Paint | `paint-part` (occurrences), `paint-face-1` (faces), `picker` (« Prélever ») |
-| Erase, Measure, Section, Profile, Round, Chamfer, Taper, Reorient, Imprint, Capture | the tool's badge (Imprint « ± » while gathering; Round and Chamfer refused over a linked body, Taper over a face it refuses) |
+| Erase, Measure, Section, Profile, Round, Chamfer, Taper, Reorient, Imprint, Capture, Export Flat | the tool's badge (Imprint « ± » while gathering; Round and Chamfer refused over a linked body, Taper over a face it refuses) |
 | Sheet: Rectangle, Circle, Line | `pencil-sheet-rect`, `pencil-sheet-circle`, `pencil-sheet-line` |
 | Sheet: dimensions, new view, projected view, text | the tool's badge (`dim-linear`, `dim-radius`, `dim-diameter`, `dim-angle`, `dim-chamfer`, `place-view`, `project-view`, `text`) |
 

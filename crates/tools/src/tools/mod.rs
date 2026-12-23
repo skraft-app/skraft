@@ -8,6 +8,7 @@ mod copy_grid;
 mod copy_line;
 mod distribute;
 mod erase;
+pub mod export_flat;
 mod flip;
 pub mod imprint;
 pub(crate) mod kit;
@@ -34,6 +35,7 @@ pub use copy_grid::CopyGridTool;
 pub use copy_line::CopyLineTool;
 pub use distribute::DistributeTool;
 pub use erase::EraseTool;
+pub use export_flat::ExportFlatTool;
 pub use flip::FlipTool;
 pub use kit::body_ghost::BodyGhost;
 pub use kit::generator::{GeneratorEdit, generator_edit_label, generator_remove_entry, generator_tool};
@@ -244,6 +246,8 @@ pub enum Command {
     },
     /// Asks the app for an image of the view's frame (« Capturer », docs/ui/capture.md).
     Capture(CaptureRequest),
+    /// Writes a part seen flat (« Exporter à plat »): the app saves the file.
+    ExportFlat(Box<export_flat::FlatExport>),
     /// « Capturer »'s free frame as just pulled (half size, points): it comes back so, for the
     /// document's session.
     RememberCaptureFrame(DVec2),
@@ -349,6 +353,9 @@ pub struct Preview {
     /// The panels « Panneauter » previews along an arc: the editor has the kernel make them
     /// (docs/decisions/0079-paneling-exact-curved-edges.md), the tool draws them when known.
     pub panels: Option<PanelsPreview>,
+    /// The part « Exporter à plat » shows seen flat: the editor has the kernel project it, the
+    /// tool draws it when known ([`Cx::projections`]).
+    pub projection: Option<export_flat::ProjectionPreview>,
     /// The body a drawing tool makes in an open part, drawn as the ghost it will show, in its
     /// sign's hue (docs/model/bodies.md#the-interface-of-bodies): set through [`Cx::body_ghost`].
     pub body: Option<BodyGhost>,
@@ -747,6 +754,8 @@ pub enum ToolKind {
     Paneling,
     /// Saves an image of a frame of the view (docs/ui/capture.md).
     Capture,
+    /// Writes a part seen flat (docs/tools/export-flat.md).
+    ExportFlat,
 }
 
 impl ToolKind {
@@ -759,7 +768,7 @@ impl ToolKind {
     }
 
     /// Every tool.
-    pub const ALL: [ToolKind; 31] = [
+    pub const ALL: [ToolKind; 32] = [
         ToolKind::Select,
         ToolKind::Cuboid,
         ToolKind::Cylinder,
@@ -791,6 +800,7 @@ impl ToolKind {
         ToolKind::Trim,
         ToolKind::Paneling,
         ToolKind::Capture,
+        ToolKind::ExportFlat,
     ];
 
     /// The tool named `id` ([`ToolKind::id`]).
@@ -832,6 +842,7 @@ impl ToolKind {
             ToolKind::Trim => "trim",
             ToolKind::Paneling => "paneling",
             ToolKind::Capture => "capture",
+            ToolKind::ExportFlat => "export_flat",
         }
     }
 
@@ -869,6 +880,7 @@ impl ToolKind {
             ToolKind::Trim => t!("tool.trim.name"),
             ToolKind::Paneling => t!("tool.paneling.name"),
             ToolKind::Capture => t!("tool.capture.name"),
+            ToolKind::ExportFlat => t!("tool.export_flat.name"),
         }
     }
 }
@@ -967,6 +979,10 @@ pub struct Cx<'a> {
     /// The panels of that preview the kernel failed to make: their dots red, the paneling
     /// refused while they are.
     pub panels_failed: &'a [FailedPanel],
+    /// The parts seen flat the kernel projected lately ([`Preview::projection`]).
+    pub projections: &'a [export_flat::KnownProjection],
+    /// Since when the one shown is computed ([`Cx::now`]'s clock), while it is.
+    pub projecting_since: Option<f64>,
     /// The steepest taper of the faces the tool previews, once found (docs/tools/taper.md):
     /// where the slope grip stops.
     pub taper_limit: Option<skraft_kernel::names::TaperLimit>,
@@ -1749,6 +1765,7 @@ cursors! {
     Trim,
     Paneling,
     Capture,
+    ExportFlat,
     /// The shape tools' height (OCL's `STATE_PULL`).
     Pull,
     /// The drawing sheet's tools (docs/ui/drawing.md): dimensions, views placed, texts.
@@ -1907,6 +1924,10 @@ pub trait Tool {
     /// The value its length or angle option `key` starts with, which the field's « × » puts back
     /// (none: 0, docs/ui/interface.md#widgets).
     fn option_default(&self, _key: &str) -> Option<f64> {
+        None
+    }
+    /// Why its option `key` cannot take `value`, if it cannot: said, the option left as it was.
+    fn option_refused(&self, _key: &str, _value: &OptionValue) -> Option<String> {
         None
     }
     /// Does its option `key` apply now? Not: shown greyed in the bar, kept in its place (the bar
@@ -2213,6 +2234,7 @@ pub fn make(kind: ToolKind) -> Box<dyn Tool> {
         ToolKind::Trim => Box::new(TrimTool::default()),
         ToolKind::Paneling => Box::new(PanelingTool::default()),
         ToolKind::Capture => Box::new(CaptureTool::default()),
+        ToolKind::ExportFlat => Box::new(ExportFlatTool::default()),
         ToolKind::CopyLine => Box::new(CopyLineTool::default()),
         ToolKind::CopyGrid => Box::new(CopyGridTool::default()),
         ToolKind::Distribute => Box::new(DistributeTool::default()),

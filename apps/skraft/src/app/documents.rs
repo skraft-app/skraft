@@ -348,7 +348,7 @@ impl SkraftApp {
                 let stem = std::path::Path::new(&title).file_stem().map_or_else(|| title.clone(), |s| s.to_string_lossy().into_owned());
                 let name = match drawing.presentations.len() {
                     1 => format!("{stem}.pdf"),
-                    _ => format!("{stem} - {}.pdf", presentation.name.replace(['/', '\\', ':'], "-")),
+                    _ => format!("{stem} - {}.pdf", skraft_model::kernel::as_file_name(&presentation.name)),
                 };
                 // What would go out as `{client}` is said (docs/ui/drawing.md#pdf).
                 let missing = crate::workspaces::drawing::pdf::missing_fields(&d.editor, presentation.id);

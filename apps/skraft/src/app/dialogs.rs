@@ -143,7 +143,7 @@ impl SkraftApp {
                 };
                 match bytes {
                     Ok(bytes) => {
-                        let name = format!("{stem} - {}.pdf", title.replace(['/', '\\', ':'], "-"));
+                        let name = format!("{stem} - {}.pdf", skraft_model::kernel::as_file_name(&title));
                         self.deliver_pdf(bytes, &name, output == Output::Print, frame);
                     }
                     Err(e) => self.toasts.push(Note::error(t!("toast.pdf_failed"), e)),

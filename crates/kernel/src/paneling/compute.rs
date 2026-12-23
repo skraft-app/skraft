@@ -5,11 +5,11 @@
 
 use std::collections::HashMap;
 
-use geom::clip::{Path as PathD, Paths as PathsD};
+use crate::clip::{self, Path as PathD, Paths as PathsD};
 use glam::DVec3;
 
 use super::Joint;
-use super::geom::{self, AREA_NIL, Frame, GROW, Line, NIL, Plane, ZONE_AREA, clip, same, valid, zone_radius};
+use super::geom::{self, AREA_NIL, Frame, GROW, Line, NIL, Plane, ZONE_AREA, same, valid, zone_radius};
 use super::mesh::{Edge, Mesh};
 
 /// The half space kept: X when `sign * normal · (X - point) >= 0`.

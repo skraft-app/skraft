@@ -264,6 +264,7 @@ ribbon:
     measure: "Mesurer"
     section: "Section"
     view: "Vue"
+    export: "Exporter"
   pin: "Épingler au ruban"
   unpin: "Retirer du ruban"
   menu_note: "La punaise montre la commande dans le ruban, ou l'en retire."
@@ -295,6 +296,7 @@ command_about:
     copy_grid: "Poser des copies en lignes et en colonnes, dans un plan."
     distribute: "Espacer régulièrement des copies entre deux points."
     reorient: "Changer les axes d'une pièce sans la bouger : sa longueur, sa largeur et son épaisseur dans la liste des pièces."
+    export_flat: "Écrire une pièce vue à plat, son contour et ses usinages, pour une machine ou un tracé."
     stretch: "Allonger ou raccourcir une pièce le long d'un de ses axes, sans déformer ce qui doit garder sa taille."
     slice: "Couper des pièces par des plans parallèles et garder tous les morceaux."
     trim: "Couper des pièces par un plan et n'en garder qu'un côté."
@@ -1890,6 +1892,46 @@ tool:
     say:
       validate_a: "Valider (Entrée) pour passer à la sélection de B"
       validate_b: "Valider (Entrée) pour empreindre"
+  export_flat:
+    name: "Exporter à plat"
+    hint: "Cliquer une face plane : la pièce, vue de ce côté, est enregistrée · Près d'une arête ou d'une ligne : l'axe X la suit · %{alt_key} maintenu : inverser X · Maj maintenu : garder la face et prendre une ligne n'importe où"
+    bore: "%{count} perçage"
+    bore_plural: "%{count} perçages"
+    pocket: "%{count} poche"
+    pocket_plural: "%{count} poches"
+    cutout: "%{count} découpe"
+    cutout_plural: "%{count} découpes"
+    say:
+      not_flat: "Viser une face plane"
+      failed: "Cette pièce ne peut pas être projetée de ce côté"
+      # The faces in red on the part.
+      missed: "Les faces en rouge ne sont pas lues : le contour peut être faux autour d'elles"
+      hidden: "Une partie creusée par en dessous est cachée de ce côté"
+      cross_bores: "Les perçages dans les chants ne se voient pas de ce côté"
+      negative: "Le débord ne peut pas être négatif"
+      refused: "Un débord entamerait la pièce : il est laissé de côté"
+    # The file's layers: capitals, no accents nor spaces, which some machines refuse. A depth
+    # follows the pockets' (POCHE_11.0).
+    layer:
+      outline: "CONTOUR"
+      through: "TRAVERSANT"
+      pocket: "POCHE"
+      shaped: "INDICATIF"
+    option:
+      format: "Format"
+      format_tip: "Le format du fichier écrit au clic"
+      dxf: "DXF"
+      dxf_tip: "Pour une CNC, une FAO ou un logiciel de DAO"
+      svg: "SVG"
+      svg_tip: "Pour une découpe laser, une CNC portative ou un logiciel de dessin"
+      origin: "Origine"
+      origin_tip: "Où se trouve le zéro du fichier"
+      corner: "Coin"
+      corner_tip: "Le coin en bas à gauche du contour"
+      part: "Pièce"
+      part_tip: "L'origine de la pièce"
+      overflow: "Débord calculé"
+      overflow_tip: "De combien prolonger au-delà du bord une poche ouverte dont le débord n'est pas dessiné (0 : aucun). Un corps négatif qui dépasse de la pièce, ou un perçage qui la déborde, garde sa propre forme"
   reorient:
     name: "Réorienter"
     # The part already has these axes.
