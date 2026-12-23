@@ -53,7 +53,7 @@ workspaces' (`workspaces/common/`, then one folder per workspace, each with `car
 
 - **Docs and code comments in English.** User-facing texts only in the catalogs,
   `locales/fr.yml` (the reference) and `locales/en.yml` with the same keys (a test checks it) —
-  the other languages are caught up before a version's tag only
+  the other languages (`locales/de.yml`) are caught up before a version's tag only
   ([docs/ui/texts.md](docs/ui/texts.md#catching-up)) —
   never literal strings in the code. No `…` in the catalogs: the code appends it.
 - **Action tools are named by an infinitive verb** (« Copier en ligne », « Unir »); the drawing

@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/i18n/src/lib.rs, crates/i18n/src/tests.rs, crates/i18n/build.rs, locales/fr.yml, locales/en.yml, apps/skraft/src/system/language.rs, apps/skraft/src/system/separators.rs]
+code: [crates/i18n/src/lib.rs, crates/i18n/src/tests.rs, crates/i18n/build.rs, locales/fr.yml, locales/en.yml, locales/de.yml, apps/skraft/src/system/language.rs, apps/skraft/src/system/separators.rs]
 ---
 
 # Texts and languages
@@ -12,7 +12,8 @@ whole.
 ## Catalogs
 
 Every text the user sees is in a YAML catalog, one file per locale in `/locales`: `fr.yml`,
-the reference, where the comments say where each text shows, and `en.yml` (American English).
+the reference, where the comments say where each text shows, `en.yml` (American English) and
+`de.yml` (German, which may lag: [Catching up](#catching-up)).
 The `skraft-i18n` crate compiles them in with rust-i18n and is the only way to them:
 `t!("menu.file.open")`, `t!("status.save_failed", error = e)`. The code holds no user-visible
 string. The current locale is `skraft-i18n`'s own (`set_locale`), French until one is set:
@@ -63,7 +64,7 @@ rust-i18n's starts in English.
 ### Catching up
 
 French and English are written with the code: a merge without either fails the tests. The other
-languages may lag between two versions, so that translating delays no merge nor push:
+languages (German) may lag between two versions, so that translating delays no merge nor push:
 a text missing there shows in English (`fallback` in `skraft-i18n`, then French), and
 `scripts/check.sh` only counts what is lacking. `skraft-guide catalogs` lists it. They are
 caught up before a version's tag, `scripts/check.sh --release` refusing it while they lag
@@ -71,6 +72,92 @@ caught up before a version's tag, `scripts/check.sh --release` refusing it while
 
 A French text whose meaning changed under the same key is not seen by any check: catching up
 starts with `git diff <last tag> -- locales/fr.yml`.
+
+### German glossary
+
+The German word of each notion, one per notion, used in every text. *Source*: **O** the German
+of OpenCutList's catalog, **G** the glossary of its translation site
+(localize.opencutlist.org, the word to prefer), **—** chosen here, to be
+read again first by a German speaker of the trade. Commands are in the infinitive (« Teil
+strecken »), hints too (« Klicken »); a sentence that must address the user says « Sie », as
+OpenCutList does.
+
+| French | English | German | Source |
+|---|---|---|---|
+| Pièce | Part | Teil (n.) | O G |
+| Module | Module | Modul (n.) | O |
+| Composant | Component | Komponente (f.) | O G |
+| Exemplaire | Instance | Instanz (f.) | O G |
+| Rendre unique, Faire une pièce à part | Make Unique | Eindeutig machen | O |
+| Corps | Body | Körper (m.) | — |
+| Brut | Blank | Rohling (m.) | — |
+| Usinage | Machining | Bearbeitung (f.) | O G |
+| Composition | Composition | Komposition (f.) | — |
+| Arête | Edge | Kante (f.) | O |
+| Face | Face | Fläche (f.) | O G |
+| Axe | Axis | Achse (f.) | O |
+| Longueur, largeur, épaisseur | Length, width, thickness | Länge, Breite, Dicke | O |
+| Cuboïde | Cuboid | Quader (m.) | — |
+| Cylindre | Cylinder | Zylinder (m.) | O |
+| Prisme | Prism | Prisma (n.) | O |
+| Prisme régulier | Regular Prism | Regelmäßiges Prisma | — |
+| Tournage | Lathe | Drehkörper (m.) | — |
+| Profil | Profile | Profil (n.) | — |
+| Déplacer | Move | Verschieben | O |
+| Faire pivoter | Rotate | Drehen | — |
+| Retourner | Flip | Spiegeln | O |
+| Copier en ligne | Copy Along Line | Entlang Linie kopieren | O |
+| Copier en grille | Copy on Grid | Im Raster kopieren | — |
+| Répartir | Distribute | Verteilen | O |
+| Étirer | Stretch | Strecken | O |
+| Plan de coupe (d'un étirement) | Cutting Plane | Trennebene (f.), never Schnittebene | O G |
+| Réorienter | Reorient | Neu ausrichten | — |
+| Arrondir, arrondi, congé | Round, fillet | Abrunden, Abrundung (f.) | — |
+| Chanfreiner, chanfrein | Chamfer | Anfasen, Fase (f.) | O (Fase) |
+| Effiler, effilement | Taper | Verjüngen, Verjüngung (f.) | — |
+| Trancher | Slice | Trennen | O |
+| Rogner | Trim | Stutzen | — |
+| Panneauter, panneautage | Panel, paneling | Beplanken, Beplankung (f.) | O |
+| Unir | Unite | Vereinigen | — |
+| Soustraire | Subtract | Abziehen | — |
+| Intersecter | Intersect | Verschneiden | O |
+| Empreindre, empreinte | Imprint | Einprägen, Abdruck (m.) | — |
+| Aplatir | Flatten | Zusammenführen | — |
+| Jeu | Clearance | Spiel (n.) | O (Breitenspiel) |
+| Peindre | Paint | Einfärben | O |
+| Matière | Material | Material (n.) | O G |
+| Bois massif | Solid Wood | Massivholz (n.) | O G |
+| Panneau | Sheet Goods | Platte (f.) | O G |
+| Barre | Bar | Stange (f.) | O G |
+| Chant (plaqué) | Edge Banding | Kantenband (n.) | O G |
+| Revêtement | Covering | Beschichtung (f.) | — |
+| Finition | Finish | Oberflächenbehandlung (f.) | — |
+| Fil | Grain | Faserverlauf (m.) | O G |
+| Liste des pièces | Parts List | Stückliste (f.) | — |
+| Dimensions de débit | Cutting Dimensions | Rohmaße (n. pl.) | O G |
+| Épaisseur brute | Rough Thickness | Rohdicke (f.) | G |
+| Surcote | Allowance | Übermaß (n.) | O G |
+| Calepinage | Cutting Diagram | Schnittplan (m.) | O G |
+| Chute (d'un calepinage) | Offcut | Verschnitt (m.) | O G |
+| Chute gardée, à débiter | Offcut kept, in stock | Rest (m.) | O G |
+| Mise en plan | Drawing | Zeichnung (f.) | O |
+| Feuille | Sheet | Blatt (n.) | — |
+| Cartouche | Title Block | Schriftfeld (n.) | — |
+| Vue | View | Ansicht (f.) | O |
+| Cote, coter | Dimension | Maß (n.), Bemaßen | — |
+| Échelle | Scale | Maßstab (m.) | O |
+| Plan de coupe (de la vue) | Section Plane | Schnittebene (f.) | — |
+| Guide | Guide | Hilfslinie (f.) | — |
+| Grille | Grid | Raster (n.) | O |
+| Espace de travail | Workspace | Arbeitsbereich (m.) | — |
+| Préréglage | Preset | Voreinstellung (f.) | O G |
+| Préférences | Preferences | Einstellungen (pl.) | O G |
+| Presse-papiers | Clipboard | Zwischenablage (f.) | O G |
+| Maj | Shift | Umschalttaste (f.), Umsch | G |
+| Effacer, supprimer | Erase, delete | Löschen | O |
+| Annuler (défaire) | Undo | Rückgängig | — |
+| Rétablir | Redo | Wiederholen | — |
+| Annuler (renoncer) | Cancel | Abbrechen | O |
 
 ## Numbers and locale
 

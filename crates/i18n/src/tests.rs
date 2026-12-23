@@ -296,6 +296,7 @@ fn the_systems_languages_pick_the_locale() {
     assert_eq!(system_locale(&["ja-JP", "en-GB", "fr"]), "en");
     assert_eq!(system_locale(&["ja-JP", "FR_be.UTF-8"]), "fr");
     assert_eq!(system_locale(&["ko-KR", "ja"]), SYSTEM_FALLBACK);
+    assert_eq!(system_locale(&["de-AT", "en"]), "de");
     assert_eq!(system_locale::<&str>(&[]), SYSTEM_FALLBACK);
 }
 
