@@ -306,7 +306,7 @@ impl SkraftApp {
                 docs.index_of(*doc).and_then(|i| docs.get(i)).is_some_and(|d| d.editor.naming_of(*target).is_some())
             }
             Act::Link { doc, act } => docs.index_of(*doc).and_then(|i| docs.get(i)).is_some_and(|d| d.editor.link_act_live(*act)),
-            Act::Reveal(_) | Act::Open(_) | Act::ShowUpdate => true,
+            Act::Reveal(_) | Act::Open(_) | Act::LightQuality | Act::ShowUpdate => true,
         });
         let toasts = if guide_shots() { Vec::new() } else { self.toasts.show(ctx, self.steps_top.unwrap_or(status_top)) };
         for act in toasts {
@@ -319,6 +319,8 @@ impl SkraftApp {
                 Act::Reveal(_) | Act::Open(_) | Act::ShowUpdate => {}
                 #[cfg(not(target_arch = "wasm32"))]
                 Act::ShowUpdate => self.updates.open(&self.prefs.updates),
+                // Taken at the frame's end, as from the Preferences.
+                Act::LightQuality => self.prefs.light_mode = true,
                 Act::Link { doc, act } => {
                     if let Some(d) = self.docs.by_id_mut(doc) {
                         d.editor.run_link_act(act);

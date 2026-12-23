@@ -336,6 +336,12 @@ impl SkraftApp {
         if let Some(e) = error {
             toasts.push(Note::error(t!("toast.prefs_not_loaded"), e));
         }
+        // No usable graphics card: the light quality offered, unless chosen already
+        // (docs/render/display.md#desktop).
+        if !prefs.light_mode && cc.wgpu_render_state.as_ref().is_some_and(|s| crate::system::gpu::software(&s.adapter.get_info())) {
+            let note = Note::new(crate::window::toasts::Level::Warning, t!("error.gpu.software_title"), Some(t!("error.gpu.software")));
+            toasts.push(note.with_action(t!("error.gpu.software_light"), Act::LightQuality));
+        }
         #[cfg(not(target_arch = "wasm32"))]
         let remote = {
             let ctx = cc.egui_ctx.clone();

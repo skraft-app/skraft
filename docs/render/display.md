@@ -247,6 +247,10 @@ driver not installed).
   [skraft-app/wgpu](https://github.com/skraft-app/wgpu) branch `skraft` (one commit on 30.0.2),
   has them cleared on that GPU; `Cargo.toml` patches wgpu's crates with it, by `rev`: a wgpu
   upgrade carries the commit over, until wgpu fixes it.
+- **No usable graphics card**: Windows then gives its software renderer (WARP, « Microsoft Basic
+  Render Driver »: a card older than Direct3D 12's feature level 11_0), Linux Mesa's. It draws,
+  slowly: a toast says so at launch (`system::gpu::software`) and offers the light quality, until
+  that one is chosen. Not set on its own: a fast processor copes.
 - **A device that cannot draw says so**: the shaders read storage buffers — 3 in the fragment
   stage (palette, texture entries, finishes), 1 in the vertex stage (the edges' segments),
   `render::STORAGE_BUFFERS_PER_STAGE` and `render::missing`. Where the device lacks them (an

@@ -2908,6 +2908,9 @@ error:
     unreadable: "the stretch wrote an invalid solid (%{what})"
   gpu:
     unsupported: "The graphics card or its driver cannot show the 3D view: Skraft needs Vulkan, or OpenGL 4.3 at least. On Linux, install the card's Vulkan driver (the mesa-vulkan-drivers package for Intel and AMD), then restart Skraft."
+    software_title: "No Usable Graphics Card"
+    software: "The processor draws in its place: the display is slower. The “Light” quality eases it; updating the card's driver may make it usable."
+    software_light: "Switch to Light Quality"
     memory_title: "The Graphics Card Is Out of Memory"
     memory_lightened: "The “Light” quality was chosen to go on: unsmoothed edges, coarser textures. It is changed in the Preferences, Rendering tab."
     memory_light: "The sheets' views are no longer drawn. Save your work, then restart Skraft with fewer documents open."

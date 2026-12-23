@@ -53,6 +53,11 @@ lancez `Skraft.exe`.
 Il faut Windows 10 ou plus récent. Sous Windows 7 ou 8, l'installateur refuse de s'installer
 et `Skraft.exe` ne démarre pas ; Skraft reste utilisable dans le navigateur.
 
+Il faut aussi une carte graphique compatible avec Direct3D 12, le cas de la plupart depuis 2012
+environ, et son pilote à jour. Sans elle, Windows fait dessiner le processeur : Skraft
+fonctionne, mais l'affichage est plus lent, et un message le dit au lancement, avec un bouton
+« Passer en qualité légère ».
+
 ### Linux
 
 L'AppImage est l'application entière, en un seul fichier, sans installation. Rendez-la

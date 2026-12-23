@@ -53,6 +53,8 @@ pub enum Act {
     /// Acts on what an operation left of linked bodies, in this document
     /// (docs/decisions/0055-linked-bodies-through-imprints.md).
     Link { doc: DocId, act: skraft_tools::LinkAct },
+    /// Draws in the light quality (docs/render/display.md#light-mode).
+    LightQuality,
     /// Opens the window of the new version (docs/ui/updates.md).
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     ShowUpdate,
