@@ -10,11 +10,12 @@ use std::f64::consts::{PI, TAU};
 
 use glam::DVec2;
 
+use crate::LengthUnit;
 use crate::profile::Side;
 use crate::projection::{Machining, Projection, loop_bounds, loop_points, side};
 use crate::record::Loop2;
 
-pub use layout::{DEPTH, DIAMETER, FlatFormat, FlatLayout, FlatUnit, LineStyle, Rgb};
+pub use layout::{DEPTH, DIAMETER, FlatFormat, FlatLayout, LineStyle, Rgb};
 
 /// How far the segments standing for a curve that is no arc run from it (mm).
 const SAG: f64 = 0.01;
@@ -71,7 +72,7 @@ pub struct FlatDrawing {
     /// What all of it covers.
     pub bounds: (DVec2, DVec2),
     format: FlatFormat,
-    unit: FlatUnit,
+    unit: LengthUnit,
     depth_to_z: bool,
 }
 
@@ -205,8 +206,8 @@ impl Projection {
 
 /// A length in a layer's name, in the file's unit: a decimal at least, three at most in
 /// millimetres.
-fn told(mm: f64, unit: FlatUnit) -> String {
-    let s = number(mm / unit.mm(), 3 + unit.decimals());
+fn told(mm: f64, unit: LengthUnit) -> String {
+    let s = number(mm / unit.mm(), 3 + finer(unit));
     if s.contains('.') { s } else { s + ".0" }
 }
 
@@ -221,6 +222,16 @@ fn layer_name(name: &str) -> String {
     };
     let name: String = name.trim().chars().flat_map(|c| fold(c).chars().collect::<Vec<_>>()).map(plain).collect();
     if name.is_empty() { "0".to_owned() } else { name }
+}
+
+/// The decimals to add to a number's in millimetres for it to be as exact in `unit`.
+fn finer(unit: LengthUnit) -> usize {
+    match unit {
+        LengthUnit::Millimeter => 0,
+        LengthUnit::Centimeter => 1,
+        LengthUnit::Inch => 2,
+        LengthUnit::Meter | LengthUnit::Foot => 3,
+    }
 }
 
 /// A number as the files write it: at most `decimals`, never `-0`.

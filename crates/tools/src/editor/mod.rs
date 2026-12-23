@@ -436,7 +436,7 @@ impl Editor {
             importing: HashMap::new(),
             exporting: HashMap::new(),
             flat_exports: HashMap::new(),
-            flat_layout: tools::export_flat::flat_layout(skraft_kernel::flat_file::FlatUnit::default()),
+            flat_layout: tools::export_flat::flat_layout(skraft_kernel::LengthUnit::default()),
             flat_parts: flat_parts::FlatParts::default(),
             exported: VecDeque::new(),
             probes: HashMap::new(),

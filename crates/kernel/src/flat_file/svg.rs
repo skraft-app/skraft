@@ -5,7 +5,8 @@ use std::fmt::Write;
 
 use glam::DVec2;
 
-use super::{Contour, FlatDrawing, Rgb, Vertex, number};
+use super::{Contour, FlatDrawing, Rgb, Vertex, finer, number};
+use crate::LengthUnit;
 
 /// The strokes' width (mm).
 const STROKE: f64 = 0.1;
@@ -28,14 +29,14 @@ impl Scale {
 }
 
 pub(super) fn write(d: &FlatDrawing) -> String {
-    let s = Scale { mm: d.unit.mm(), decimals: 4 + d.unit.decimals() };
+    let s = Scale { mm: d.unit.mm(), decimals: 4 + finer(d.unit) };
     let (lo, hi) = (d.bounds.0 - STROKE, d.bounds.1 + STROKE);
     let size = hi - lo;
     // An SVG has neither metres nor feet: its size is then told in one it has.
     let (named, unit) = match d.unit {
-        super::FlatUnit::Millimeter => (1.0, "mm"),
-        super::FlatUnit::Centimeter | super::FlatUnit::Meter => (10.0, "cm"),
-        super::FlatUnit::Inch | super::FlatUnit::Foot => (25.4, "in"),
+        LengthUnit::Millimeter => (1.0, "mm"),
+        LengthUnit::Centimeter | LengthUnit::Meter => (10.0, "cm"),
+        LengthUnit::Inch | LengthUnit::Foot => (25.4, "in"),
     };
     let named = |mm: f64| number(mm / named, s.decimals);
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- Skraft -->\n");

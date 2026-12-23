@@ -4,7 +4,8 @@
 //! An action box (decision 0067): kept as the last ones in the preferences, and in its presets.
 
 use skraft_i18n::{fold, t};
-use skraft_model::kernel::flat_file::{DEPTH, DIAMETER, FlatFormat, FlatLayout, FlatUnit, LineStyle, Rgb};
+use skraft_model::LengthUnit;
+use skraft_model::kernel::flat_file::{DEPTH, DIAMETER, FlatFormat, FlatLayout, LineStyle, Rgb};
 
 use crate::docs::DocId;
 use crate::kit::handles;
@@ -19,7 +20,7 @@ impl Preset for FlatLayout {
     const DICTIONARY: &'static str = "flat";
 
     fn origin(units: &skraft_model::Units) -> Self {
-        skraft_tools::flat_layout(if units.is_imperial() { FlatUnit::Inch } else { FlatUnit::Millimeter })
+        skraft_tools::flat_layout(if units.is_imperial() { LengthUnit::Inch } else { LengthUnit::Millimeter })
     }
 }
 
@@ -88,19 +89,10 @@ impl Dialog {
         {
             l.format = [FlatFormat::Dxf, FlatFormat::Svg][i];
         }
-        let units = FlatUnit::ALL.map(|u| {
-            let label = match u {
-                FlatUnit::Millimeter => t!("unit.millimeter"),
-                FlatUnit::Centimeter => t!("unit.centimeter"),
-                FlatUnit::Meter => t!("unit.meter"),
-                FlatUnit::Inch => t!("unit.inch"),
-                FlatUnit::Foot => t!("unit.foot"),
-            };
-            v(label, String::new())
-        });
-        let at = FlatUnit::ALL.iter().position(|u| *u == l.unit).unwrap_or(0);
+        let units = LengthUnit::ALL.map(|u| v(u.name(), String::new()));
+        let at = LengthUnit::ALL.iter().position(|u| *u == l.unit).unwrap_or(0);
         if let Some(i) = f.list(&t!("flat_layers.unit"), &units, at, "flat_layers:unit") {
-            l.unit = FlatUnit::ALL[i];
+            l.unit = LengthUnit::ALL[i];
         }
         let svg = l.format == FlatFormat::Svg;
         if !svg {

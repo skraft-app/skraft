@@ -71,6 +71,7 @@ mod step;
 mod step_export;
 mod stretch;
 pub mod topo;
+mod units;
 mod weight;
 
 #[cfg(all(feature = "engine", not(target_arch = "wasm32")))]
@@ -91,7 +92,7 @@ pub use names::STEEPEST;
 pub use polyhedron::{PolyFace, Polyhedron};
 pub use shared::{KernelHandle, SharedKernel};
 pub use skp::{SkpChild, SkpDefinition, SkpImport, SkpMaterial, SkpNode, SkpPart, SkpTexture};
-pub use skp_export::{SkpExport, SkpImage, SkpRelease, SkpUnit, SkpUnits};
+pub use skp_export::{SkpExport, SkpImage, SkpRelease, SkpUnits};
 pub use slab::{Bound, SLAB_CUT, SLAB_SOURCE, SlabNames};
 pub use snaps::{Plane, SnapCurve, SnapEdge, Snaps};
 /// SolidCore's record (the B-rep as data), for what reads a solid's edges and faces.
@@ -99,6 +100,7 @@ pub use solidcore_record as record;
 pub use step::{StepBody, StepExcluded, StepImport, StepInstance, StepProduct};
 pub use step_export::StepExport;
 pub use stretch::{MeshMoves, Stretch, StretchError, points_canonical};
+pub use units::LengthUnit;
 
 /// Why a kernel call failed. SolidCore's own messages stay as it words them (English).
 #[derive(Clone, Debug, Serialize, Deserialize)]

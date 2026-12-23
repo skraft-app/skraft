@@ -3,15 +3,15 @@
 use std::f64::consts::{FRAC_PI_4, PI};
 
 use glam::{DAffine3, DVec2, DVec3};
-use skraft_kernel::flat_file::{Contour, FlatDrawing, FlatFormat, FlatLayout, FlatUnit, LineStyle, Rgb};
+use skraft_kernel::flat_file::{Contour, FlatDrawing, FlatFormat, FlatLayout, LineStyle, Rgb};
 use skraft_kernel::projection::{Projection, ProjectionTask};
-use skraft_kernel::{BooleanOp, Solid};
+use skraft_kernel::{BooleanOp, LengthUnit, Solid};
 
 fn layout(format: FlatFormat) -> FlatLayout {
     let line = |name: &str, stroke: Rgb| LineStyle { written: true, name: name.into(), stroke: Some(stroke), fill: None };
     FlatLayout {
         format,
-        unit: FlatUnit::Millimeter,
+        unit: LengthUnit::Millimeter,
         depth_to_z: false,
         outline: line("CONTOUR", [0, 0, 255]),
         through: line("TRAVERSANT", [255, 0, 255]),
@@ -138,7 +138,7 @@ fn a_name_shared_keeps_both_colours() {
 #[test]
 fn a_dxf_goes_down_in_z_in_its_unit() {
     let mut l = layout(FlatFormat::Dxf);
-    (l.depth_to_z, l.unit) = (true, FlatUnit::Inch);
+    (l.depth_to_z, l.unit) = (true, LengthUnit::Inch);
     l.text.written = true;
     let dxf = written(&l, "Côté");
     // The slot's depth; the bore's and the hole's among the other heights.

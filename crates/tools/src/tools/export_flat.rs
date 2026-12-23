@@ -7,9 +7,9 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DMat3, DVec2, DVec3};
 use skraft_i18n::{t, tp};
-use skraft_kernel::Solid;
-use skraft_kernel::flat_file::{DEPTH, DIAMETER, FlatDrawing, FlatFormat, FlatLayout, FlatUnit, LineStyle, Rgb};
+use skraft_kernel::flat_file::{DEPTH, DIAMETER, FlatDrawing, FlatFormat, FlatLayout, LineStyle, Rgb};
 use skraft_kernel::projection::{Projection, ProjectionTask, Region2, ToolSource, loop_points, parted};
+use skraft_kernel::{LengthUnit, Solid};
 use skraft_model::{Direction, EntityPath, Frame};
 
 use super::kit::face::{Face, face_triangles};
@@ -89,7 +89,7 @@ impl FlatExport {
 
 /// The app's layout of the flat files, in `unit` (docs/decisions/0095-flat-files-laid-out-line-by-line.md):
 /// strokes alone, the layers named in the user's language, a depth's by it.
-pub fn flat_layout(unit: FlatUnit) -> FlatLayout {
+pub fn flat_layout(unit: LengthUnit) -> FlatLayout {
     let line = |name: String, stroke: Rgb| LineStyle { written: true, name, stroke: Some(stroke), fill: None };
     FlatLayout {
         format: FlatFormat::default(),

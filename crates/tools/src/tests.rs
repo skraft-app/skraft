@@ -13743,12 +13743,12 @@ fn export_flat_writes_the_part_clicked() {
     // A kind not written is not shown.
     let drawn = |e: &Editor| e.preview().drawing.lines.len();
     let all = drawn(&e);
-    let mut layout = crate::flat_layout(skraft_kernel::flat_file::FlatUnit::Millimeter);
+    let mut layout = crate::flat_layout(skraft_kernel::LengthUnit::Millimeter);
     layout.bore.written = false;
     e.set_flat_layout(layout);
     assert!(drawn(&e) < all);
     // Laid out as the user says, in the bar's format; the part named.
-    let mut layout = crate::flat_layout(skraft_kernel::flat_file::FlatUnit::Millimeter);
+    let mut layout = crate::flat_layout(skraft_kernel::LengthUnit::Millimeter);
     layout.bore.name = "TOURILLON".into();
     layout.text.written = true;
     e.set_flat_layout(layout);

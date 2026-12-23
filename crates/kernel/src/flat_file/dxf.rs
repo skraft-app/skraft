@@ -4,12 +4,13 @@
 
 use std::fmt::Display;
 
-use super::{Contour, FlatDrawing, FlatUnit, Layer, Rgb, number};
+use super::{Contour, FlatDrawing, Layer, Rgb, finer, number};
+use crate::LengthUnit;
 
 struct Writer {
     out: String,
     handle: u32,
-    unit: FlatUnit,
+    unit: LengthUnit,
 }
 
 impl Writer {
@@ -25,7 +26,7 @@ impl Writer {
 
     /// A length (mm), in the file's unit.
     fn length(&mut self, code: u16, mm: f64) -> &mut Self {
-        let s = number(mm / self.unit.mm(), 6 + self.unit.decimals());
+        let s = number(mm / self.unit.mm(), 6 + finer(self.unit));
         self.put(code, if s.contains('.') { s } else { s + ".0" })
     }
 
@@ -65,11 +66,11 @@ pub(super) fn write(d: &FlatDrawing) -> String {
     let (lo, hi) = d.bounds;
     let deepest = d.layers.iter().flat_map(|l| &l.areas).map(|a| z(d, a.depth)).fold(0.0, f64::min);
     let (insunits, metric) = match d.unit {
-        FlatUnit::Inch => (1, 0),
-        FlatUnit::Foot => (2, 0),
-        FlatUnit::Millimeter => (4, 1),
-        FlatUnit::Centimeter => (5, 1),
-        FlatUnit::Meter => (6, 1),
+        LengthUnit::Inch => (1, 0),
+        LengthUnit::Foot => (2, 0),
+        LengthUnit::Millimeter => (4, 1),
+        LengthUnit::Centimeter => (5, 1),
+        LengthUnit::Meter => (6, 1),
     };
     w.put(999, "Skraft");
     w.section("HEADER", |w| {
