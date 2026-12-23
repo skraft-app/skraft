@@ -41,7 +41,8 @@ The off-screen rendering tests skip themselves on a machine without a GPU.
 
 - **Language.** Code comments and documentation are in English.
 - **User-facing texts** live only in the catalogs, `locales/fr.yml` (the reference) and
-  `locales/en.yml`, with the same keys. Never write them as literals in the code, and never end
+  `locales/en.yml`, with the same keys; the other languages are caught up before a release
+  ([docs/ui/texts.md](docs/ui/texts.md#catching-up)). Never write them as literals in the code, and never end
   them with `…`: the code appends it.
 - **Tool names.** Action tools are named by an infinitive verb (« Copier en ligne », « Unir »),
   drawing tools by what they make (« Boîte », « Prisme »).

@@ -16,7 +16,8 @@
 #     --base <rev>   what the tree is compared with: by default, where the branch left main;
 #                    on main, origin/main (what is not pushed yet)
 #     --full         every check, whatever the diff
-#     --release      every check, the guide's translations held too (SKRAFT_GUIDE_STRICT):
+#     --release      every check, the translations held too, the guide's and the interface's
+#                    catalogs but English, always held (SKRAFT_GUIDE_STRICT):
 #                    before a version's tag
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -120,6 +121,13 @@ if [ "$scope" = "guide" ] || [ "$scope" = "full" ]; then
       echo "check: guide/$language lags behind the French (pages: $pages, segments: $segments — skraft-guide status $language), translated before the next tag (/sk-translate-guide $language)"
     fi
   done
+fi
+
+if [ "$scope" = "full" ]; then
+  texts="$(target/debug/skraft-guide catalogs 2>/dev/null | grep -c . || true)"
+  if [ "$texts" -gt 0 ]; then
+    echo "check: the interface's translations lag behind the French (texts: $texts — skraft-guide catalogs), caught up before the next tag (docs/ui/texts.md#catching-up)"
+  fi
 fi
 
 if [ -n "$tree" ] && [ "$scope" != "none" ]; then

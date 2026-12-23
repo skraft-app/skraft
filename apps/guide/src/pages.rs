@@ -78,17 +78,10 @@ pub fn languages() -> Vec<String> {
     skraft_guide_files::languages(&crate::guide_dir()).unwrap_or_else(|_| vec!["fr".into()])
 }
 
-/// Whether the translations are held too (docs/guide.md#translations): `SKRAFT_GUIDE_STRICT`
-/// set, as before a version's tag (`scripts/check.sh --release`). Otherwise they may lag behind
-/// the French between two versions, and are brought up to date at the tag.
-pub fn strict() -> bool {
-    std::env::var_os("SKRAFT_GUIDE_STRICT").is_some_and(|v| !v.is_empty() && v != "0")
-}
-
 /// The languages whose pages the checks hold to the app and to the French: every one when
-/// [`strict`], else French only.
+/// [`skraft_i18n::translations_held`], else French only.
 pub fn checked_languages() -> Vec<String> {
-    if strict() { languages() } else { vec!["fr".into()] }
+    if skraft_i18n::translations_held() { languages() } else { vec!["fr".into()] }
 }
 
 /// What a page of `language` quotes between its [`quotes`], with the lines they start on
