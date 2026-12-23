@@ -4,10 +4,13 @@
 
 use glam::{DAffine3, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
-use solidcore_record::Region2;
+pub use solidcore_record::Region2;
+
+pub use flat::loop_points;
 
 #[cfg(feature = "engine")]
 mod curved;
+mod flat;
 #[cfg(feature = "engine")]
 mod machinings;
 #[cfg(feature = "engine")]
@@ -20,7 +23,8 @@ mod tiling;
 /// How to project a solid.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ProjectionTask {
-    /// Seen from its Z, laid on its X and Y (a rigid frame, in the solid's axes).
+    /// Seen from its Z, laid on its X and Y (a frame of unit axes square to one another, in the
+    /// solid's axes; left-handed when the solid is placed mirrored: seen so).
     pub frame: DAffine3,
     /// How far an open pocket's tool runs past the part's edge, mm; none: not at all.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -36,6 +40,8 @@ pub struct ProjectionTask {
 pub struct Projection {
     /// What it covers, its holes through left out.
     pub outline: Vec<Region2>,
+    /// Its highest point, along the frame's Z.
+    pub top: f64,
     /// From its highest point to its lowest.
     pub thickness: f64,
     /// What is seen, flat across the view, by depth under the highest point, the shallowest first.
@@ -106,15 +112,24 @@ pub struct Round {
     pub region: Region2,
     /// Its shallowest and its deepest, by its mesh ([`DISPLAY_CHORD`](crate::DISPLAY_CHORD)).
     pub depths: [f64; 2],
+    /// That mesh, seen flat: its Z the depth.
+    pub mesh: Vec<[DVec3; 3]>,
+}
+
+impl Round {
+    /// Its depth at `p`, by its mesh.
+    pub fn depth_at(&self, p: DVec2) -> f64 {
+        flat::on_mesh(&self.mesh, p).map_or(self.depths[0], |d| d.clamp(self.depths[0], self.depths[1]))
+    }
 }
 
 /// What the projection does not tell of the solid: nothing when all are zero, the solid's volume
 /// then being its outline's less what both sides take away.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Missed {
-    /// Faces not along the view that could not be projected (a curved one turned both ways that no
-    /// plane cuts where it turns), the cross bores' apart.
-    pub faces: u32,
+    /// The faces not along the view that could not be projected, by their rank in the solid (a
+    /// curved one turned both ways that no plane cuts where it turns), the cross bores' apart.
+    pub faces: Vec<u32>,
     /// The area of the faces turned to the view that others hide (an undercut), mm².
     pub hidden: f64,
 }

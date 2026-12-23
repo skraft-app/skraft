@@ -8,6 +8,7 @@ use std::f64::consts::TAU;
 use glam::DVec2;
 use solidcore_record::{Loop2, Region2, Seg2, Vec2};
 
+use super::flat::{loop_points, point, side, v};
 use crate::clip::{self, Path, Paths};
 use crate::disjoint::DisjointSets;
 use crate::profile::Side;
@@ -17,31 +18,8 @@ pub(super) const SAME: f64 = 1e-5;
 /// How far the polygons a decision is taken on stand off the arcs (mm).
 pub(super) const SAG: f64 = 1e-3;
 
-pub(super) fn v(p: Vec2) -> DVec2 {
-    DVec2::new(p.x, p.y)
-}
-
 pub(super) fn at(p: DVec2) -> Vec2 {
     Vec2 { x: p.x, y: p.y }
-}
-
-/// A straight or circular segment as a profile's side.
-pub(super) fn side(s: &Seg2) -> Option<Side> {
-    match *s {
-        Seg2::Line { a, b } => Some(Side::Line { a: v(a), b: v(b) }),
-        Seg2::Arc { center, radius, start, sweep } => {
-            let on = |t: f64| v(center) + DVec2::from_angle(t) * radius;
-            Some(Side::Arc { a: on(start), b: on(start + sweep), c: v(center), r: radius, start, sweep })
-        }
-        _ => None,
-    }
-}
-
-fn point(s: &Seg2, t: f64) -> DVec2 {
-    match side(s) {
-        Some(s) => s.at(t),
-        None => v(solidcore_ops::prism::segment_point(s, t)),
-    }
 }
 
 /// A closed curve by itself: a whole circle.
@@ -70,33 +48,9 @@ fn between(s: &Seg2, t0: f64, t1: f64) -> Seg2 {
     }
 }
 
-/// How many even spans of a free segment stay about within [`SAG`] of it, by its control points.
-fn spans(s: &Seg2) -> u32 {
-    let points: Vec<DVec2> = match *s {
-        Seg2::Conic { a, apex, b, .. } => vec![v(a), v(apex), v(b)],
-        Seg2::Cubic { p0, p1, p2, p3 } => vec![v(p0), v(p1), v(p2), v(p3)],
-        Seg2::Bezier { n, p } => p[..=usize::from(n)].iter().map(|p| v(*p)).collect(),
-        Seg2::Line { .. } | Seg2::Arc { .. } => return 1,
-    };
-    let length: f64 = points.windows(2).map(|w| w[0].distance(w[1])).sum();
-    (length / (4.0 * SAG)).sqrt().ceil().clamp(8.0, 512.0) as u32
-}
-
 /// The loop's points, its curves within [`SAG`].
 pub(super) fn facets(l: &Loop2) -> Path {
-    let mut out = Path::new();
-    for s in &l.segs {
-        let mut points: Vec<DVec2> = match side(s) {
-            Some(s) => s.points_within(SAG),
-            None => {
-                let n = spans(s);
-                (0..=n).map(|k| point(s, f64::from(k) / f64::from(n))).collect()
-            }
-        };
-        points.pop();
-        out.extend(points.into_iter().map(|p| [p.x, p.y]));
-    }
-    out
+    loop_points(l, SAG).into_iter().map(|p| [p.x, p.y]).collect()
 }
 
 pub(super) fn polygons<'a>(regions: impl IntoIterator<Item = &'a Region2>) -> Paths {

@@ -20,7 +20,7 @@ use super::read::{cross_bores, v3, view};
 use super::slanted::{Height, LEAN, laid};
 use super::tiling::{SAG, SAME, Tiling, area, at, backwards, facets};
 use crate::snaps::plane_of;
-use crate::topo::{EdgeShape, Turned};
+use crate::topo::{CONE_FLAT, EdgeShape, Turned};
 use crate::{Result, Solid};
 
 /// How far a traced curve may run from the line or the circle it is (mm).
@@ -40,7 +40,7 @@ pub(super) struct Curved {
     /// Each with whether it is turned to the view.
     pub faces: Vec<(bool, Vec<Region2>, Height)>,
     /// Those not along the view that could not be, the whole round holes' apart.
-    pub left: usize,
+    pub left: Vec<u32>,
 }
 
 /// The triangles of a face's mesh in the frame, and the area turned to the view and away from it.
@@ -79,7 +79,10 @@ fn curved_in(solid: &Solid, frame: &DAffine3, cross: &[usize], cut: bool) -> Res
         let cut = split(solid, frame, &two, &surfaces);
         if let Some(cut) = cut {
             let cross = cross_bores(&cut, frame)?.1;
-            return curved_in(&cut, frame, &cross, false);
+            let read = curved_in(&cut, frame, &cross, false)?;
+            // By their ranks before the cut.
+            let left = same_faces(&cut, r, &read.left.iter().map(|&f| f as usize).collect::<Vec<_>>());
+            return Ok(Curved { left: left.into_iter().map(|f| f as u32).collect(), ..read });
         }
     }
 
@@ -100,7 +103,7 @@ fn curved_in(solid: &Solid, frame: &DAffine3, cross: &[usize], cut: bool) -> Res
             let axis = turned[f].map(|t| t.origin.truncate());
             let laid = if side.is_some_and(both_ways) { None } else { edges.around(f, axis) };
             let Some((turn, cover)) = laid else {
-                out.left += 1;
+                out.left.push(of.face);
                 continue;
             };
             let (up, height) = match (turned[f], side) {
@@ -115,7 +118,7 @@ fn curved_in(solid: &Solid, frame: &DAffine3, cross: &[usize], cut: bool) -> Res
                 (None, Some(s)) => {
                     // Folded over itself, or its edges misread: not what its mesh covers.
                     if (turn.abs() - s.up.max(s.down)).abs() > MESHED * turn.abs() {
-                        out.left += 1;
+                        out.left.push(of.face);
                         continue;
                     }
                     (s.up > s.down, Height::Round(Rc::new(s.triangles.clone())))
@@ -151,12 +154,25 @@ fn sides(solid: &Solid, to: &DAffine3) -> Result<Vec<Facets>> {
 /// sphere or torus SolidCore proves it is.
 fn recognised(solid: &Solid, f: usize) -> Option<Surface> {
     let face = &solid.record().faces[f];
+    if let Some(cylinder) = straight_cone(&face.surface) {
+        return Some(cylinder);
+    }
     if !matches!(face.surface, Surface::RationalSpline { .. }) {
         return Some(face.surface.clone());
     }
     let net = solidcore_convert::surface(&face.surface).ok()?;
     let label = analytic_label(&Kernel::default(), &net, face.domain).ok()??;
     solidcore_convert::record_surface(label).ok()
+}
+
+/// A cone without an angle, as some STEP files hold a cylinder, as the cylinder it is.
+pub(super) fn straight_cone(s: &Surface) -> Option<Surface> {
+    match s {
+        Surface::Cone { frame, radius_at_origin, half_angle } if half_angle.abs() < CONE_FLAT => {
+            Some(Surface::Cylinder { frame: frame.clone(), radius: radius_at_origin.abs() })
+        }
+        _ => None,
+    }
 }
 
 /// The solid with those of its `faces` that turn from the view in one plane cut there: a cylinder

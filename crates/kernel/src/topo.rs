@@ -156,7 +156,7 @@ impl Turned {
 const PARALLEL: f64 = 1e-6;
 
 /// A cone's half angle under which it is a cylinder (radians).
-const CONE_FLAT: f64 = 1e-9;
+pub(crate) const CONE_FLAT: f64 = 1e-9;
 
 impl Solid {
     /// Its vertices' places.

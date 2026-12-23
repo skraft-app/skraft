@@ -3,8 +3,9 @@
 use glam::DVec2;
 use solidcore_record::{Loop2, Region2, Seg2, Vec2};
 
+use super::flat::side;
 use super::read::LEVEL;
-use super::tiling::{Cover, Tiling, area, polygons, side, slack};
+use super::tiling::{Cover, Tiling, area, polygons, slack};
 use super::{Bore, Machining, MachiningKind, ToolSource};
 use crate::Result;
 use crate::clip::{self, Fill, Paths};
@@ -97,7 +98,10 @@ fn made(
         .collect();
     if !theirs.is_empty() {
         let regions: Vec<Region2> = theirs.iter().flat_map(|t| t.footprint.clone()).collect();
-        if alike(&clip::intersection(Fill::NonZero, &polygons(&regions), filled), &seen) {
+        let footprint = polygons(&regions);
+        // Drawn flush with the edge, they tell nothing of what the tool runs over.
+        let past = area(&clip::difference(Fill::NonZero, &footprint, filled)) > slack(&seen);
+        if past && alike(&clip::intersection(Fill::NonZero, &footprint, filled), &seen) {
             let source = ToolSource::Bodies(theirs.iter().map(|t| t.rank).collect());
             let each: Option<Vec<Vec<Bore>>> =
                 regions.iter().map(|r| bores(&Cover { region: r.clone(), open: vec![false; r.outer.segs.len()] }, filled, true)).collect();

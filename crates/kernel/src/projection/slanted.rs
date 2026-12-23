@@ -10,7 +10,8 @@ use solidcore_ops::prism::conic_ellipse;
 use solidcore_record::brep::Shell;
 use solidcore_record::{Loop2, Plane, Region2, Seg2};
 
-use super::tiling::{at, v};
+use super::flat::{on_mesh, v};
+use super::tiling::at;
 use crate::Solid;
 use crate::paneling::straight_face;
 use crate::polyhedron::newell;
@@ -55,28 +56,18 @@ impl Height {
             Height::Flat(at) => *at,
             Height::Slope { at, grade } => at + grade.dot(p),
             Height::Cone { centre, apex, rise } => apex + rise * p.distance(*centre),
-            Height::Round(mesh) => on_mesh(mesh, p),
+            Height::Round(mesh) => on_mesh(mesh, p).unwrap_or(f64::NEG_INFINITY),
         }
     }
-}
-
-/// How high the mesh is over a point, by its triangle there (or the nearest to be).
-fn on_mesh(mesh: &[[DVec3; 3]], p: DVec2) -> f64 {
-    let shares = |[a, b, c]: &[DVec3; 3]| {
-        let (u, w, q) = ((*b - *a).truncate(), (*c - *a).truncate(), p - a.truncate());
-        let d = u.perp_dot(w);
-        let (s, t) = (q.perp_dot(w) / d, u.perp_dot(q) / d);
-        ((1.0 - s - t).min(s).min(t), a.z + (b.z - a.z) * s + (c.z - a.z) * t)
-    };
-    let over = mesh.iter().map(shares).filter(|s| s.0.is_finite()).max_by(|a, b| a.0.total_cmp(&b.0));
-    over.map_or(f64::NEG_INFINITY, |s| s.1)
 }
 
 /// The solid's planar faces neither across the view nor along it.
 #[derive(Default)]
 pub(super) struct Slanted {
-    /// How many there are.
-    pub total: usize,
+    /// All of them, by their rank, each with its normal turned to the view.
+    pub all: Vec<(u32, DVec3)>,
+    /// Those whose edges go round nothing.
+    pub empty: Vec<u32>,
     /// Those of straight edges, laid on the view, each with whether it is turned to it: read from
     /// the record, a faceted shape having thousands, each in a plane of its own.
     pub straight: Vec<(bool, Region2, Height)>,
@@ -99,11 +90,11 @@ pub(super) fn slanted(solid: &Solid, frame: &DAffine3) -> Slanted {
             if n.z.abs() <= LEAN || n.z.abs() >= 1.0 - LEAN || std::mem::replace(&mut read[of.face as usize], true) {
                 continue;
             }
-            out.total += 1;
             let n = n * n.z.signum();
+            out.all.push((of.face, n));
             match straight_face(r, of, &points) {
                 Ok(Some((outer, holes))) => straight.push((n, to.transform_point3(plane.point).dot(n), outer, holes)),
-                Ok(None) => {}
+                Ok(None) => out.empty.push(of.face),
                 Err(_) if out.directions.iter().any(|d| d.dot(n) >= 1.0 - LEAN) => {}
                 Err(_) => out.directions.push(n),
             }

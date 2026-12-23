@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_kernel::profile::{Corner, bulge_of, polygon};
-use skraft_kernel::projection::{Cone, Machining, MachiningKind, Projection, ProjectionTask, Slope, ToolSource};
+use skraft_kernel::projection::{Cone, Machining, MachiningKind, Projection, ProjectionTask, Slope, ToolSource, loop_points};
 use skraft_kernel::record::{Loop2, Region2, Seg2};
 use skraft_kernel::{BooleanOp, ExportBody, ExportProduct, Job, Output, Solid, StepExport, Task, run};
 
@@ -254,7 +254,7 @@ fn what_is_missed_is_told() {
     let turn = DAffine3::from_translation(DVec3::new(300.0, 150.0, T)) * DAffine3::from_rotation_x(FRAC_PI_2);
     let ring = Solid::new_torus(DVec3::ZERO, 20.0, 5.0).unwrap().transformed(&turn).unwrap();
     let p = seen(&board_box().boolean(&ring, BooleanOp::Union).unwrap());
-    assert!(p.missed.faces >= 1, "{:?}", p.missed);
+    assert!(!p.missed.faces.is_empty(), "{:?}", p.missed);
 }
 
 /// A piece standing in a hole through another: the outline is both's, the hole less the piece.
@@ -313,7 +313,7 @@ fn bores_in_a_slope() {
     let through = Solid::new_cylinder(DVec3::new(200.0, 200.0, -5.0), 6.0, 100.0).unwrap();
     let s = wedge.boolean(&bore, BooleanOp::Difference).unwrap().boolean(&through, BooleanOp::Difference).unwrap();
     let p = seen(&s);
-    assert_eq!((p.missed, p.slopes.len(), p.machinings.len()), (Default::default(), 1, 2));
+    assert_eq!((&p.missed, p.slopes.len(), p.machinings.len()), (&Default::default(), 1, 2));
     for (m, (y, r, depth)) in p.machinings.iter().zip([(100.0, 10.0, 35.0), (200.0, 6.0, 40.0)]) {
         let MachiningKind::Bores(b) = &m.kind else { panic!("{:?}", m.kind) };
         assert!(b.len() == 1 && b[0].centre.distance(v(200.0, y)) < 1e-6 && (b[0].radius - r).abs() < 1e-6, "{b:?}");
@@ -325,7 +325,7 @@ fn bores_in_a_slope() {
     let t = DAffine3::from_translation(DVec3::new(200.0, 100.0, 25.0)) * DAffine3::from_rotation_y(-slant);
     let square = Solid::new_cylinder(DVec3::new(0.0, 0.0, -8.0), 10.0, 60.0).unwrap().transformed(&t).unwrap();
     let p = seen(&wedge.boolean(&square, BooleanOp::Difference).unwrap());
-    assert_eq!((p.cross_bores.len(), p.missed.faces), (1, 0));
+    assert_eq!((p.cross_bores.len(), p.missed.faces.len()), (1, 0));
     // Its floor is seen but where its wall hides it; nothing runs through.
     assert!(p.machinings.is_empty() && p.outline.len() == 1 && p.outline[0].holes.is_empty(), "{:?}", p.machinings);
     assert_eq!(p.slopes.len(), 2);
@@ -340,7 +340,7 @@ fn slopes_in_and_beside_a_pocket() {
     let pocket = Solid::new_box(DVec3::new(250.0, 80.0, 10.0), DVec3::new(100.0, 80.0, 20.0)).unwrap();
     let s = cut(&[pocket, pit]);
     let p = seen(&s);
-    assert_eq!((p.missed, p.slopes.len()), (Default::default(), 2));
+    assert_eq!((&p.missed, p.slopes.len()), (&Default::default(), 2));
     let m = only(&p);
     assert!((m.depth - 8.0).abs() < 1e-6 && (area(std::slice::from_ref(&m.trace)) - 8000.0).abs() < 1e-3);
     assert!(untold(&s).abs() < 1e-3);
@@ -562,6 +562,50 @@ fn a_drilled_board_is_quick() {
     assert!(spent < Duration::from_millis(500), "{spent:?}");
 }
 
+/// A part placed mirrored is seen as it stands: its Cabineo on the other side.
+#[test]
+fn a_mirrored_part_is_seen_as_it_stands() {
+    let s = cut(&cabineo(100.0));
+    let mirror = DAffine3::from_scale(DVec3::new(-1.0, 1.0, 1.0));
+    let p = s.project(&ProjectionTask { frame: mirror, ..above() }, &[]).unwrap();
+    assert_cabineo(&p, -100.0);
+    assert!((area(&p.outline) - area(&seen(&s).outline)).abs() < 1e-6);
+}
+
+/// What is drawn of a loop stays on it: a slanted bore's ellipse, closed.
+#[test]
+fn a_loop_is_drawn_along_its_curves() {
+    let p = seen(&Solid::new_cylinder(DVec3::ZERO, 5.0, 40.0).unwrap().transformed(&DAffine3::from_rotation_x(0.5)).unwrap());
+    for l in p.outline.iter().chain(&p.levels.iter().flat_map(|l| l.regions.clone()).collect::<Vec<_>>()).flat_map(|r| r.loops()) {
+        let points = loop_points(l, 0.01);
+        assert!(points.len() > 8);
+        let exact: Vec<DVec2> = (l.segs.iter())
+            .flat_map(|s| (0..200).map(move |k| solidcore_ops::prism::segment_point(s, f64::from(k) / 200.0)))
+            .map(|p| v(p.x, p.y))
+            .collect();
+        assert!(points.iter().all(|p| exact.iter().any(|q| q.distance(*p) < 0.2)));
+        let near = |q: &DVec2| (0..points.len()).any(|i| off(*q, points[i], points[(i + 1) % points.len()]) < 0.02);
+        assert!(exact.iter().all(near));
+    }
+}
+
+fn off(p: DVec2, a: DVec2, b: DVec2) -> f64 {
+    let t = ((p - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
+    p.distance(a.lerp(b, t))
+}
+
+/// A machining body without a flat face turned to the view tells nothing; the part is seen all
+/// the same.
+#[test]
+fn a_round_machining_body_does_not_stop_the_view() {
+    let board = Solid::new_box(DVec3::ZERO, DVec3::new(100.0, 100.0, 40.0)).unwrap();
+    let bore = Solid::new_cylinder(DVec3::ZERO, 5.0, 200.0).unwrap();
+    let across = DAffine3::from_translation(DVec3::new(50.0, -20.0, 20.0)) * DAffine3::from_rotation_x(-FRAC_PI_2);
+    let drilled = board.boolean(&bore.transformed(&across).unwrap(), BooleanOp::Difference).unwrap();
+    let p = drilled.project(&ProjectionTask { tools: vec![(1, across)], ..above() }, &[&bore]).unwrap();
+    assert_eq!((p.cross_bores.len(), p.machinings.len()), (1, 0));
+}
+
 /// A grille seen askew: its bars' borders, on the same lines, fall a grid step apart.
 #[test]
 fn a_grille_seen_askew_does_not_hang() {
@@ -574,4 +618,47 @@ fn a_grille_seen_askew_does_not_hang() {
     let p = grille.project(&ProjectionTask { frame: DAffine3::from_rotation_z(33f64.to_radians()), ..above() }, &[]).unwrap();
     assert_eq!(p.machinings.len(), 40);
     assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+}
+
+/// A bore some STEP files hold as a cone without an angle is a bore across the view all the same.
+#[test]
+fn a_straight_cone_is_a_cross_bore() {
+    let bore = Solid::new_cylinder(DVec3::new(50.0, 50.0, -5.0), 5.0, 60.0).unwrap();
+    let drilled = Solid::new_box(DVec3::ZERO, DVec3::new(100.0, 100.0, 40.0)).unwrap().boolean(&bore, BooleanOp::Difference).unwrap();
+    let mut json = serde_json::to_value(&drilled).unwrap();
+    let mut held = 0;
+    for face in json["faces"].as_array_mut().unwrap() {
+        let surface = face["surface"].as_object_mut().unwrap();
+        if surface["kind"] == "cylinder" {
+            let radius = surface.remove("radius").unwrap();
+            surface.insert("kind".into(), "cone".into());
+            surface.insert("radius_at_origin".into(), radius);
+            surface.insert("half_angle".into(), 0.0.into());
+            held += 1;
+        }
+    }
+    assert!(held > 0, "{}", json["faces"]);
+    let solid: Solid = serde_json::from_value(json).unwrap();
+    let front = DAffine3::from_rotation_x(FRAC_PI_2);
+    let p = solid.project(&ProjectionTask { frame: front, ..above() }, &[]).unwrap();
+    assert_eq!((p.cross_bores.len(), p.missed.faces.len()), (1, 0));
+}
+
+/// A groove drawn as a body flush with the edges tells no overflow: the one asked for is computed.
+/// Drawn past them, its own is taken, whatever is asked for.
+#[test]
+fn a_body_flush_with_the_edge_leaves_the_overflow_to_compute() {
+    let board = Solid::new_box(DVec3::ZERO, DVec3::new(100.0, 100.0, T)).unwrap();
+    let width = |past: f64| {
+        let groove = Solid::new_box(DVec3::new(-past, 40.0, T - 5.0), DVec3::new(100.0 + 2.0 * past, 10.0, 5.0)).unwrap();
+        let s = board.boolean(&groove, BooleanOp::Difference).unwrap();
+        let task = ProjectionTask { overflow: Some(8.0), tools: vec![(1, DAffine3::IDENTITY)], ..above() };
+        let p = s.project(&task, &[&groove]).unwrap();
+        let m = only(&p);
+        (m.source.clone(), area(&m.tool) / 10.0)
+    };
+    let (source, long) = width(0.0);
+    assert!(source == ToolSource::Walls && (long - 116.0).abs() < 1e-6, "{source:?} {long}");
+    let (source, long) = width(3.0);
+    assert!(source == ToolSource::Bodies(vec![0]) && (long - 106.0).abs() < 1e-6, "{source:?} {long}");
 }

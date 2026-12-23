@@ -1,5 +1,6 @@
 //! Reads a solid's faces across a view as regions, and what is seen of them.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use glam::{DAffine3, DVec2, DVec3};
@@ -8,10 +9,11 @@ use solidcore_ops::boolean::BooleanOp;
 use solidcore_ops::prism::{RegionPlace, parallel_faces, planar_regions_boolean, region_place, segment_point};
 use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec3};
 
-use super::curved::curved;
+use super::curved::{curved, straight_cone};
+use super::flat::{side, v};
 use super::machinings::{Depth, Tool, machinings};
-use super::slanted::{Height, Laying, slanted};
-use super::tiling::{Tiling, area, at, bounds, facets, inside, polygons, side, slack, v};
+use super::slanted::{Height, LEAN, Laying, slanted};
+use super::tiling::{Tiling, area, at, bounds, facets, inside, polygons, slack};
 use super::{Cone, CrossBore, Level, Missed, Projection, ProjectionTask, Round, Slope};
 use crate::clip::{self, Paths};
 use crate::engine::guarded;
@@ -53,7 +55,7 @@ pub(super) struct Seen {
     /// The faces turned away, those hidden from below with them.
     pub under: Paths,
     /// Faces not along the view that could not be laid on it, the cross bores' apart.
-    pub other: usize,
+    pub other: Vec<u32>,
     pub hidden: f64,
     pub cross_bores: Vec<CrossBore>,
 }
@@ -64,6 +66,10 @@ pub(super) fn view(frame: &DAffine3) -> Plane {
 }
 
 pub(super) fn seen(solid: &Solid, frame: &DAffine3) -> Result<Seen> {
+    if frame.matrix3.determinant() < 0.0 {
+        // The solid stands mirrored: its twin, seen from a frame no longer so.
+        return seen(&solid.transformed(&crate::MIRROR)?, &(crate::MIRROR * *frame));
+    }
     let (body, _) = Body::from_record(solid.record(), true).map_err(err)?;
     let read = parallel_faces(&body, &view(frame)).map_err(err)?;
     let mut top = read.faces.iter().filter(|f| f.up).map(|f| f.level).fold(f64::NEG_INFINITY, f64::max);
@@ -90,18 +96,21 @@ pub(super) fn seen(solid: &Solid, frame: &DAffine3) -> Result<Seen> {
         f.regions.into_iter().for_each(|r| add(f.up, r, Height::Flat(f.level)));
     }
     let (cross_bores, theirs) = cross_bores(solid, frame)?;
-    let mut other = 0;
+    let mut other = Vec::new();
     if read.other > 0 {
         let slanted = slanted(solid, frame);
-        let mut laid = slanted.straight.len();
+        let total = slanted.all.len();
+        other = slanted.empty;
         for (up, region, height) in slanted.straight {
             add(up, region, height);
         }
         for normal in slanted.directions {
             let laying = Laying::new(frame, normal);
-            // A face whose edges the kernel cannot read exactly stays among the others.
-            let Ok(read) = parallel_faces(&body, &laying.plane) else { continue };
-            laid += read.faces.len();
+            let Ok(read) = parallel_faces(&body, &laying.plane) else {
+                // An edge the kernel cannot read exactly.
+                other.extend(slanted.all.iter().filter(|(_, n)| n.dot(normal) >= 1.0 - LEAN).map(|f| f.0));
+                continue;
+            };
             for f in read.faces {
                 for r in &f.regions {
                     let (region, height) = laying.lay(r, f.level);
@@ -109,10 +118,9 @@ pub(super) fn seen(solid: &Solid, frame: &DAffine3) -> Result<Seen> {
                 }
             }
         }
-        other = slanted.total.saturating_sub(laid);
-        if read.other > slanted.total {
+        if read.other > total {
             let curved = curved(solid, frame, &theirs)?;
-            other += curved.left;
+            other.extend(curved.left);
             for (up, regions, height) in curved.faces {
                 regions.into_iter().for_each(|r| add(up, r, height.clone()));
             }
@@ -198,8 +206,9 @@ fn tool(rank: u32, solid: &Solid, placed: &DAffine3, frame: &DAffine3) -> Result
         turned = solid.transformed(placed)?;
         (&turned, *frame)
     };
-    let s = seen(solid, &frame)?;
-    if s.other > 0 || s.hidden > 0.0 || s.faces.iter().any(|f| !f.height.is_flat()) {
+    // One without a flat face turned to the view, or not read, leaves no trace of its own.
+    let Ok(s) = seen(solid, &frame) else { return Ok(None) };
+    if !s.other.is_empty() || s.hidden > 0.0 || s.faces.iter().any(|f| !f.height.is_flat()) {
         return Ok(None);
     }
     let regions: Vec<Region2> = s.faces.into_iter().map(|f| f.region).collect();
@@ -261,7 +270,8 @@ impl Solid {
                     }
                     Height::Round(mesh) => {
                         let [low, high] = heights(&mesh);
-                        rounds.push(Round { region, depths: [(s.top - high).max(0.0), s.top - low] });
+                        let mesh = mesh.iter().map(|t| t.map(|p| p.truncate().extend(s.top - p.z))).collect();
+                        rounds.push(Round { region, depths: [(s.top - high).max(0.0), s.top - low], mesh });
                         continue;
                     }
                     Height::Cone { centre, apex, rise } => {
@@ -274,8 +284,8 @@ impl Solid {
                     _ => levels.push(Level { depth, regions: vec![region] }),
                 }
             }
-            let missed = Missed { faces: s.other as u32, hidden: s.hidden };
-            Ok(Projection { outline, thickness, levels, slopes, cones, rounds, machinings, cross_bores: s.cross_bores, missed })
+            let missed = Missed { faces: s.other, hidden: s.hidden };
+            Ok(Projection { outline, top: s.top, thickness, levels, slopes, cones, rounds, machinings, cross_bores: s.cross_bores, missed })
         })
     }
 }
@@ -335,7 +345,13 @@ fn reach(region: &Region2, centre: DVec2) -> [f64; 2] {
 /// The whole round holes not along the view, in the frame, and their faces.
 pub(super) fn cross_bores(solid: &Solid, frame: &DAffine3) -> Result<(Vec<CrossBore>, Vec<usize>)> {
     let inverse = frame.inverse();
-    let found = solidcore_ops::like_features::like_features(solid.record()).map_err(err)?;
+    let mut record = Cow::Borrowed(solid.record());
+    for (i, f) in solid.record().faces.iter().enumerate() {
+        if let Some(cylinder) = straight_cone(&f.surface) {
+            record.to_mut().faces[i].surface = cylinder;
+        }
+    }
+    let found = solidcore_ops::like_features::like_features(&record).map_err(err)?;
     let (mut out, mut faces) = (Vec::new(), Vec::new());
     for f in found.into_iter().flatten().filter(|f| f.inward) {
         let axis = inverse.transform_vector3(DVec3::from_array(f.axis));
