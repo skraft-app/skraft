@@ -481,7 +481,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
 - **`tick`**, the check box: egui's, the Preferences' look, with a third state (`Covered`,
   through a row above it: egui's indeterminate mark).
 - **`warning`**, the ⚠ before an error to correct.
-- **`color::color_box`**, the one colour box ([Colours](#colours)); `paint_swatch`, the one
+- **`color::color_box`**, the one colour box ([Colours](#colours)), and **`optional_color_box`**, that
+  may have none; `paint_swatch`, the one
   colour swatch (a favourite colour, the box itself).
 - **`materials::paint_material`** and **`paint_none`**, a material as the « Matières » card
   shows it (its colour and texture, a sequence's coats in bands; none: a faint square, a stroke
@@ -722,7 +723,7 @@ looks there for the variant already made, and sees a change to the kit everywher
 ## Colours
 
 A colour is shown and edited in **one colour box** (`kit::widgets::color`), wherever it is: a
-material's, a property's.
+material's, a property's, a flat file's line's.
 
 - **A click opens its panel**: a saturation (across) and value (up) square at the hue picked,
   a hue bar, red at the top; the colour, its hex field (the entity info's `framed_field`:
@@ -737,6 +738,8 @@ material's, a property's.
   left alone. A colour is copied as `#RRGGBB` text, which other apps take; egui reads the
   system clipboard only on ⌘V, so the menu pastes the colour last copied in the app, ⌘V any
   colour the system clipboard holds as text (or pasted in the hex field).
+- **A colour that may be none** (a flat file's stroke, its fill: `optional_color_box`) shows a box
+  crossed without one; « Aucune » atop its panel, or the « × » on the box's right, takes it off.
 - **A colour that follows something else** (a texture's mean) is shown and copied, not edited:
   no panel, no paste.
 

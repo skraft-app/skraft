@@ -1,6 +1,6 @@
 # Flat files are laid out line by line: a layer's name, its stroke, its fill
 
-- Status: accepted (2026-12-23)
+- Status: accepted (2026-12-23; built for « Exporter à plat »)
 - Design: [DXF and SVG files of a part](../io/flat-export.md), [Export Flat](../tools/export-flat.md),
   [Presets and action boxes](../ui/presets.md)
 - Makes point 8 of [0094](0094-a-part-projected-its-machinings-read-on-the-final-shape.md) precise:
