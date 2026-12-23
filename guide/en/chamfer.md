@@ -32,6 +32,10 @@ editable: you find it again by opening the part, where its distance can be chang
 info, and “Edit” takes the choice of the edges up again. A double click on it also offers “Edit
 the Chamfer”, or “Edit the Body” to reach what it chamfers.
 
+<!-- src: 6ee82696f5f4 -->
+To go back to the sharp edges: with the part open, right-click the chamfer and choose “Remove the
+Chamfer”. The body gets its former shape back, in all its instances in the part.
+
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
 

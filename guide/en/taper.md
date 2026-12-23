@@ -97,6 +97,10 @@ can be changed in the entity info, and “Edit” takes the choice of the faces 
 click on it also offers “Edit the Taper”, or “Edit the Body” to reach what it leans. While
 editing, a click in the empty space outside the dotted frame confirms and closes the taper.
 
+<!-- src: af389ccb4df8 -->
+To go back to the straight faces: with the part open, right-click the taper and choose “Remove the
+Taper”. The body gets its former shape back, in all its instances in the part.
+
 <!-- src: 3b946ccce566 -->
 A taper kept by its angle may become too steep when the part is stretched: it is then in error,
 and its entity info offers the steepest slope that builds, “Take 20.5°”.

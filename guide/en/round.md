@@ -37,6 +37,10 @@ editable: you find it again by opening the part, where its radius can be changed
 info, and “Edit” takes the choice of the edges up again. A double click on it also offers “Edit
 the Round”, or “Edit the Body” to reach what it rounds.
 
+<!-- src: e3dc5f58c997 -->
+To go back to the sharp edges: with the part open, right-click the round and choose “Remove the
+Round”. The body gets its former shape back, in all its instances in the part.
+
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
 
