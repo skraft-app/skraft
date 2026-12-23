@@ -240,6 +240,13 @@ driver not installed).
 - **On OpenGL, the adapter's own limits**: egui asks WebGL2's of an OpenGL adapter, which have
   no storage buffers; the device asks for all the adapter has instead, so an OpenGL 4.3 driver
   draws.
+- **On Intel's Iris Xe, resources made zeroed**: on Direct3D 12, wgpu makes its textures without
+  clearing their memory, and this driver never writes a block whose texels are all zero, so what
+  the memory held shows — black squares in the icons, after some use
+  ([wgpu #10651](https://github.com/gfx-rs/wgpu/issues/10651)). A fork,
+  [skraft-app/wgpu](https://github.com/skraft-app/wgpu) branch `skraft` (one commit on 30.0.2),
+  has them cleared on that GPU; `Cargo.toml` patches wgpu's crates with it, by `rev`: a wgpu
+  upgrade carries the commit over, until wgpu fixes it.
 - **A device that cannot draw says so**: the shaders read storage buffers — 3 in the fragment
   stage (palette, texture entries, finishes), 1 in the vertex stage (the edges' segments),
   `render::STORAGE_BUFFERS_PER_STAGE` and `render::missing`. Where the device lacks them (an
