@@ -4,7 +4,8 @@
 
 use i_overlay::core::fill_rule::FillRule;
 use i_overlay::core::overlay_rule::OverlayRule;
-use i_overlay::float::scale::FixedScaleFloatOverlay;
+use i_overlay::core::solver::{Precision, Solver};
+use i_overlay::float::overlay::FloatOverlay;
 use i_overlay::mesh::float::outline::offset::OutlineOffset;
 use i_overlay::mesh::float::style::{LineJoin, OutlineStyle};
 
@@ -14,6 +15,10 @@ pub use i_overlay::core::fill_rule::FillRule as Fill;
 
 /// The grid: a nanometre.
 const SCALE: f64 = 1e6;
+/// Corners snap a grid step apart, then sixteen times farther at each pass that still finds
+/// crossings. **Why:** hundreds of borders along the same lines, seen askew, cross a step apart all
+/// along: at the library's own pace (twice the square), 214 rectangles take minutes.
+const SOLVER: Solver = Solver { precision: Precision { start: 0, progression: 8 }, ..Solver::AUTO };
 
 pub fn path(points: impl IntoIterator<Item = (f64, f64)>) -> Path {
     points.into_iter().map(|(x, y)| [x, y]).collect()
@@ -22,8 +27,8 @@ pub fn path(points: impl IntoIterator<Item = (f64, f64)>) -> Path {
 /// The shapes' loops, outlines counter-clockwise, holes clockwise; none if the input does not
 /// fit the grid.
 fn execute(rule: OverlayRule, fill: FillRule, subjects: &Paths, clips: &Paths) -> Paths {
-    match subjects.overlay_with_fixed_scale_as::<i64>(clips, rule, fill, SCALE) {
-        Ok(shapes) => shapes.into_iter().flatten().collect(),
+    match FloatOverlay::<[f64; 2], i64>::from_subj_and_clip_fixed_scale_custom(subjects, clips, Default::default(), SOLVER, SCALE) {
+        Ok(mut overlay) => overlay.overlay(rule, fill).into_iter().flatten().collect(),
         Err(_) => Paths::new(),
     }
 }

@@ -561,3 +561,17 @@ fn a_drilled_board_is_quick() {
     assert_eq!(p.machinings.len(), 66);
     assert!(spent < Duration::from_millis(500), "{spent:?}");
 }
+
+/// A grille seen askew: its bars' borders, on the same lines, fall a grid step apart.
+#[test]
+fn a_grille_seen_askew_does_not_hang() {
+    let mut grille = Solid::new_box(DVec3::ZERO, DVec3::new(300.0, 200.0, 5.0)).unwrap();
+    for (i, j) in (0..8).flat_map(|i| (0..5).map(move |j| (f64::from(i), f64::from(j)))) {
+        let slot = Solid::new_box(DVec3::new(12.0 + i * 35.0, 11.0 + j * 37.0, 2.0), DVec3::new(27.0, 29.0, 10.0)).unwrap();
+        grille = grille.boolean(&slot, BooleanOp::Difference).unwrap();
+    }
+    let started = Instant::now();
+    let p = grille.project(&ProjectionTask { frame: DAffine3::from_rotation_z(33f64.to_radians()), ..above() }, &[]).unwrap();
+    assert_eq!(p.machinings.len(), 40);
+    assert!(started.elapsed() < Duration::from_secs(5), "{:?}", started.elapsed());
+}
