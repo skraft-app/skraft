@@ -81,8 +81,8 @@ impl Viewport {
             .iter()
             .filter(|w| self.sheet.get(&(doc, w.slot)).is_none_or(|p| p.stamp != w.stamp || p.images != images_ready(&self.images, w)))
             .collect();
-        self.sheet_busy = !todo.is_empty();
-        if todo.is_empty() {
+        self.sheet_busy = !todo.is_empty() && !self.sheet_given_up;
+        if !self.sheet_busy {
             // All drawn: what they are drawn in goes, kept from one frame to the next until then.
             if let Some(r) = &mut self.renderer {
                 r.release_picture_targets();

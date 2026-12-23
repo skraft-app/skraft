@@ -45,6 +45,9 @@ pub struct SkraftApp {
     /// (docs/io/file-format.md).
     #[cfg(not(target_arch = "wasm32"))]
     render_state: Option<egui_wgpu::RenderState>,
+    /// What its device reports (docs/render/display.md#out-of-memory).
+    #[cfg(not(target_arch = "wasm32"))]
+    gpu_errors: crate::system::gpu_errors::GpuErrors,
     /// The recent files as last looked at: missing or not, their models' pictures (the start
     /// page, the File menu).
     start: crate::window::start::Recent,
@@ -364,6 +367,12 @@ impl SkraftApp {
             page_colors: None,
             #[cfg(not(target_arch = "wasm32"))]
             render_state: cc.wgpu_render_state.clone(),
+            #[cfg(not(target_arch = "wasm32"))]
+            gpu_errors: cc
+                .wgpu_render_state
+                .as_ref()
+                .map(|s| crate::system::gpu_errors::GpuErrors::watch(s, &cc.egui_ctx))
+                .unwrap_or_default(),
             start: Default::default(),
             docs,
             last_shown: None,
@@ -580,6 +589,9 @@ impl eframe::App for SkraftApp {
         // This frame's input: the user's, or a client's real events (`ui.*`).
         let origin = self.driving.origin();
         self.set_origin(&origin);
+        // Before anything is drawn with what the GPU refused.
+        #[cfg(not(target_arch = "wasm32"))]
+        self.lighten_when_out_of_memory(frame);
         self.apply_theme(&ctx);
         self.apply_zoom(&ctx);
         crate::kit::widgets::color::sync_favorites(&ctx, &mut self.prefs.favorite_colors);
@@ -699,6 +711,22 @@ impl eframe::App for SkraftApp {
 }
 
 impl SkraftApp {
+    /// The GPU out of memory (docs/render/display.md#out-of-memory): what the view and the
+    /// pictures hold is freed, and the light quality chosen, told by a toast. In the light
+    /// quality already, the sheets' pictures are given up.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn lighten_when_out_of_memory(&mut self, frame: &eframe::Frame) {
+        if !self.gpu_errors.take_out_of_memory() {
+            return;
+        }
+        let Some(state) = frame.wgpu_render_state() else { return };
+        let detail = if self.prefs.light_mode { t!("error.gpu.memory_light") } else { t!("error.gpu.memory_lightened") };
+        self.viewport.free_pictures(state, self.prefs.light_mode);
+        self.prefs.light_mode = true;
+        self.viewport.set_quality(quality_of(&self.prefs));
+        self.toasts.push(Note::new(crate::window::toasts::Level::Warning, t!("crash.web.memory_title"), Some(detail)));
+    }
+
     /// The editors' notices (an operation failed, a file imported), every document's, as toasts.
     fn take_notices(&mut self, ctx: &egui::Context) {
         let notes: Vec<(Option<String>, Note)> = self

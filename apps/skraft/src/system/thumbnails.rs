@@ -295,6 +295,13 @@ impl Thumbnails {
         freed
     }
 
+    /// Every picture goes, drawn again when next shown: their textures, to free.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn free(&mut self) -> Vec<egui::TextureId> {
+        let preview = self.preview.shown.take().map(|(_, t, _)| t);
+        self.shown.drain().map(|(_, t)| t.texture).chain(preview).collect()
+    }
+
     /// Document `doc` closed: its thumbnails go.
     pub fn drop_document(&mut self, doc: u64) {
         self.dropped.push(doc);

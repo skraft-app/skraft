@@ -16,6 +16,8 @@ pub mod crash;
 pub(crate) mod dates;
 pub(crate) mod driving;
 pub(crate) mod file;
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) mod gpu_errors;
 pub(crate) mod http;
 pub(crate) mod identity;
 pub(crate) mod images;

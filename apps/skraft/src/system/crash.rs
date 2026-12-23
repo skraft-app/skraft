@@ -19,6 +19,16 @@ use crate::system::dates::civil_from_days;
 /// Beyond, the log starts over: it keeps the last crashes, not years of them.
 const MAX_LOG_BYTES: u64 = 1 << 20;
 
+/// Appends to the log an error the app goes on after, without a dialog.
+pub fn note(error: &str) {
+    let details = crate::system::report::cleaned(&format!("error: {error}"));
+    if let Some(path) = log_path()
+        && let Err(e) = append(&path, &details)
+    {
+        log::warn!("{}: {e}", path.display());
+    }
+}
+
 /// The file the crashes go to.
 pub fn log_path() -> Option<PathBuf> {
     Some(dirs::data_local_dir()?.join("Skraft").join("crash.log"))

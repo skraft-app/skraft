@@ -174,6 +174,8 @@ pub struct Viewport {
     sheet_frame: u64,
     /// Pictures of a sheet still to draw at the last frame (`app.wait` `idle`).
     sheet_busy: bool,
+    /// No more of them until the quality changes: the GPU has no room ([`Viewport::free_pictures`]).
+    sheet_given_up: bool,
 }
 
 /// Measured on every frame, for the render statistics overlay.
@@ -225,12 +227,33 @@ impl Viewport {
     pub fn set_quality(&mut self, quality: render::Quality) {
         if quality != self.quality {
             self.quality = quality;
-            self.renderer = None;
-            #[cfg(not(target_arch = "wasm32"))]
-            {
-                self.making = None;
-            }
+            self.sheet_given_up = false;
+            self.drop_renderer();
             self.texture = self.texture.map(|(id, _)| (id, u64::MAX));
+        }
+    }
+
+    /// The renderer goes, with all it holds on the GPU: the next frame's is made.
+    fn drop_renderer(&mut self) {
+        self.renderer = None;
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            self.making = None;
+        }
+    }
+
+    /// Frees the renderer and every picture, the view's too, after the GPU refused some memory
+    /// (docs/render/display.md#out-of-memory): any may be the one refused, and a window drawn
+    /// with it would not show at all. The sheets' are not drawn again if `give_up`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn free_pictures(&mut self, state: &egui_wgpu::RenderState, give_up: bool) {
+        self.drop_renderer();
+        self.sheet_given_up = give_up;
+        let kept = self.sheet.drain().map(|(_, p)| p.texture).chain(self.sheet_freed.drain(..));
+        let view = self.texture.take().map(|(id, _)| id);
+        let mut egui_renderer = state.renderer.write();
+        for t in kept.chain(self.thumbnails.free()).chain(view) {
+            egui_renderer.free_texture(&t);
         }
     }
 
