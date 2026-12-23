@@ -35,7 +35,7 @@ Where: the “Build” tab, “Reshape” group. No shortcut by default.
 All the edges chosen must be of one part, or of one body in an open part. The round stays
 editable: you find it again by opening the part, where its radius can be changed in the entity
 info, and “Edit” takes the choice of the edges up again. A double click on it also offers “Edit
-the round”, or “Edit the body” to reach what it rounds.
+the Round”, or “Edit the Body” to reach what it rounds.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions

@@ -55,7 +55,7 @@ the source that comes to it. A purple mark, on the right of its row in the navig
 
 <!-- src: b319dfade868 -->
 The slicing can still be changed: the right click on a piece, in the navigator or in the view,
-offers “Edit the slicing” or “Edit the source part”, on the module too; likewise, once the piece is
+offers “Edit the Slicing” or “Edit the Source Part”, on the module too; likewise, once the piece is
 open, a double click on its body "Slice". The first takes “Slice” up again on the whole source, its
 planes shown: you move them, change their number or the reference face; a click outside the dashed
 frame, or Enter, applies the changes, Esc drops them, Undo too (a second Undo undoes what came
@@ -70,7 +70,7 @@ longer made; it no longer follows the source. Take one of its planes away, then 
 a slab again”.
 
 <!-- src: 565912f91b92 -->
-“Remove the slicing”, in the same menu, on a piece or on the module, puts the whole board back in
+“Remove the Slicing”, in the same menu, on a piece or on the module, puts the whole board back in
 its place, as its source is now. The pieces go, with what was added to them; a detached piece stays,
 a message recalls it. A sliced panel becomes the panel of its [paneling](paneling.md) again.
 
