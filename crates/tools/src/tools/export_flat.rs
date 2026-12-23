@@ -39,8 +39,6 @@ const AXES_PX: f64 = 60.0;
 const HIDDEN: f64 = 0.1;
 /// A projection taking longer than this shows that it is under way (seconds).
 const PATIENCE: f64 = 0.15;
-/// The turning arc's radius (pixels).
-const WAIT_PX: f64 = 14.0;
 
 /// OpenCutList's colours: the outline, what runs through, the depths; and the faces not read.
 const OUTLINE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
@@ -368,9 +366,7 @@ impl Aim {
         }
         let Some(k) = known else {
             if cx.projecting_since.is_some_and(|t| cx.now - t > PATIENCE) {
-                let at = self.face.centroid();
-                let radius = d.px(at, WAIT_PX);
-                d.pen(Pen::new(MAGENTA).width(BOLD).over()).turning_arc(at, self.face.normal, radius, cx.now);
+                d.waiting_arc(self.face.centroid(), self.face.normal, cx.now);
             }
             return;
         };

@@ -393,9 +393,6 @@ pub const TRACK_AFTER: f64 = 0.5;
 /// How many points are tracked at once.
 pub const MAX_TRACKED: usize = 2;
 
-/// The radius of the arc turning where a value typed after a tool's operation is computed
-/// (pixels, docs/tools/interaction.md#the-previous-tool).
-const REDO_ARC_PX: f64 = 14.0;
 /// The part seen flat a job of the kernel gave, or why not.
 pub(super) fn projected(result: skraft_model::kernel::JobResult) -> Result<skraft_kernel::projection::Projection, String> {
     match result.map(|mut o| o.pop()) {
@@ -2729,9 +2726,7 @@ impl Editor {
         // A value typed after a tool's operation, computed still: an arc turning where it is.
         if let Some(at) = self.redoing_at() {
             let cx = self.cx();
-            let mut d = cx.drawer(&mut p.drawing);
-            let radius = d.px(at, REDO_ARC_PX);
-            d.pen(crate::draw::Pen::new(tools::MAGENTA).width(3.0).over()).turning_arc(at, self.camera.forward(), radius, self.now);
+            cx.drawer(&mut p.drawing).waiting_arc(at, self.camera.forward(), self.now);
         }
         p
     }
