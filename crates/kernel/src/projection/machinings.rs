@@ -18,17 +18,27 @@ pub(super) struct Tool {
     pub footprint: Vec<Region2>,
 }
 
+/// How deep a tile is.
+#[derive(Clone, Copy)]
+pub(super) struct Depth {
+    /// Its shallowest point's.
+    pub from: f64,
+    /// Is it all at that depth? A slope is not: never a machining's floor, but part of the place
+    /// cleared above it.
+    pub floor: bool,
+}
+
 /// The machinings of the tiles `tiling`, each at its depth; none when a border does not close.
 /// `bodies` gives the machining bodies, asked for only if a machining is open.
 pub(super) fn machinings(
     tiling: &Tiling,
-    depths: &[f64],
+    depths: &[Depth],
     thickness: f64,
     top: f64,
     overflow: Option<f64>,
     bodies: impl Fn() -> Result<Vec<Tool>>,
 ) -> Result<Option<Vec<Machining>>> {
-    let mut each: Vec<f64> = depths.iter().copied().filter(|d| *d > LEVEL).collect();
+    let mut each: Vec<f64> = depths.iter().filter(|d| d.floor && d.from > LEVEL).map(|d| d.from).collect();
     each.sort_by(f64::total_cmp);
     each.dedup_by(|b, a| *b - *a <= LEVEL);
     let Some(filled) = tiling.cover(&vec![true; tiling.regions]) else { return Ok(None) };
@@ -38,9 +48,10 @@ pub(super) fn machinings(
     for depth in each {
         // What is cleared at this depth, whatever is deeper; each place in it with a floor of its
         // own there (the others are a deeper machining's).
-        let deep: Vec<bool> = depths.iter().map(|d| *d >= depth - LEVEL).collect();
+        let deep: Vec<bool> = depths.iter().map(|d| d.from >= depth - LEVEL).collect();
         let mut joined = tiling.joined(&deep);
-        let mut places: Vec<usize> = (0..depths.len()).filter(|&i| deep[i] && depths[i] <= depth + LEVEL).map(|i| joined.find(i)).collect();
+        let mut places: Vec<usize> =
+            (0..depths.len()).filter(|&i| deep[i] && depths[i].floor && depths[i].from <= depth + LEVEL).map(|i| joined.find(i)).collect();
         places.sort_unstable();
         places.dedup();
         for place in places {

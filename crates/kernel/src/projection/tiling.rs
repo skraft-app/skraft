@@ -17,11 +17,11 @@ const SAME: f64 = 1e-5;
 /// How far the polygons a decision is taken on stand off the arcs (mm).
 pub(super) const SAG: f64 = 1e-3;
 
-fn v(p: Vec2) -> DVec2 {
+pub(super) fn v(p: Vec2) -> DVec2 {
     DVec2::new(p.x, p.y)
 }
 
-fn at(p: DVec2) -> Vec2 {
+pub(super) fn at(p: DVec2) -> Vec2 {
     Vec2 { x: p.x, y: p.y }
 }
 
@@ -70,13 +70,28 @@ fn between(s: &Seg2, t0: f64, t1: f64) -> Seg2 {
     }
 }
 
-/// The loop's points, its arcs within [`SAG`].
+/// How many even spans of a free segment stay about within [`SAG`] of it, by its control points.
+fn spans(s: &Seg2) -> u32 {
+    let points: Vec<DVec2> = match *s {
+        Seg2::Conic { a, apex, b, .. } => vec![v(a), v(apex), v(b)],
+        Seg2::Cubic { p0, p1, p2, p3 } => vec![v(p0), v(p1), v(p2), v(p3)],
+        Seg2::Bezier { n, p } => p[..=usize::from(n)].iter().map(|p| v(*p)).collect(),
+        Seg2::Line { .. } | Seg2::Arc { .. } => return 1,
+    };
+    let length: f64 = points.windows(2).map(|w| w[0].distance(w[1])).sum();
+    (length / (4.0 * SAG)).sqrt().ceil().clamp(8.0, 512.0) as u32
+}
+
+/// The loop's points, its curves within [`SAG`].
 pub(super) fn facets(l: &Loop2) -> Path {
     let mut out = Path::new();
     for s in &l.segs {
         let mut points: Vec<DVec2> = match side(s) {
             Some(s) => s.points_within(SAG),
-            None => (0..=32).map(|k| point(s, f64::from(k) / 32.0)).collect(),
+            None => {
+                let n = spans(s);
+                (0..=n).map(|k| point(s, f64::from(k) / f64::from(n))).collect()
+            }
         };
         points.pop();
         out.extend(points.into_iter().map(|p| [p.x, p.y]));
@@ -96,6 +111,20 @@ pub(super) fn area(p: &Paths) -> f64 {
 pub(super) fn slack(p: &Paths) -> f64 {
     let length = |p: &Path| (0..p.len()).map(|i| DVec2::from(p[i]).distance(DVec2::from(p[(i + 1) % p.len()]))).sum::<f64>();
     1e-3 + 2.0 * SAG * p.iter().map(length).sum::<f64>()
+}
+
+/// The centroid of what the polygons cover.
+pub(super) fn centroid(p: &Paths) -> DVec2 {
+    let (mut sum, mut twice) = (DVec2::ZERO, 0.0);
+    let from = p.first().and_then(|p| p.first()).map_or(DVec2::ZERO, |q| DVec2::from(*q));
+    for p in p {
+        for i in 0..p.len() {
+            let (a, b) = (DVec2::from(p[i]) - from, DVec2::from(p[(i + 1) % p.len()]) - from);
+            sum += (a + b) * a.perp_dot(b);
+            twice += a.perp_dot(b);
+        }
+    }
+    from + sum / (3.0 * twice)
 }
 
 pub(super) fn bounds(p: &Paths) -> (DVec2, DVec2) {
@@ -208,21 +237,34 @@ impl Tiling {
         }
     }
 
-    /// Adds the holes in the whole cover as tiles of their own; their number.
+    /// Adds the holes in the whole cover as tiles of their own, less what stands in them (a piece
+    /// apart); their number.
     pub fn fill_holes(&mut self) -> Option<usize> {
         let everything = vec![true; self.regions];
-        let mut added = 0;
-        for l in self.loops(&everything)? {
-            if clip::area(&facets(&Loop2 { segs: l.iter().map(|&e| self.edges[e].seg).collect() })) >= 0.0 {
-                continue;
+        let loops: Vec<(Vec<usize>, Path)> = self
+            .loops(&everything)?
+            .into_iter()
+            .map(|l| {
+                let path = facets(&Loop2 { segs: l.iter().map(|&e| self.edges[e].seg).collect() });
+                (l, path)
+            })
+            .collect();
+        let (outers, holes): (Vec<_>, Vec<_>) = loops.into_iter().partition(|l| clip::is_positive(&l.1));
+        let around: Vec<&Path> = holes.iter().map(|h| &h.1).collect();
+        let mut tiles: Vec<Vec<usize>> = holes.iter().map(|h| h.0.clone()).collect();
+        for (l, path) in &outers {
+            if let Some(hole) = holding(path, &around) {
+                tiles[hole].extend(l);
             }
+        }
+        let added = tiles.len();
+        for (tile, l) in tiles.into_iter().enumerate() {
             for e in l {
                 let twin = self.edges.len();
                 let Edge { seg, from, to, .. } = self.edges[e];
-                self.edges.push(Edge { seg: backwards(&seg), region: self.regions + added, from: to, to: from, twin: Some(e) });
+                self.edges.push(Edge { seg: backwards(&seg), region: self.regions + tile, from: to, to: from, twin: Some(e) });
                 self.edges[e].twin = Some(twin);
             }
-            added += 1;
         }
         self.regions += added;
         Some(added)
@@ -301,21 +343,25 @@ impl Tiling {
             }
         }
         for (hole, path) in holes {
-            // The smallest outline holding it.
-            let holding = |o: &Path| {
-                area(&clip::difference(clip::Fill::NonZero, &vec![path.clone()], &vec![o.clone()])).abs() < slack(&vec![path.clone()])
-            };
-            let i = if outers.len() == 1 {
-                0
-            } else {
-                (0..outers.len())
-                    .filter(|&i| holding(&outers[i].1))
-                    .min_by(|&a, &b| clip::area(&outers[a].1).total_cmp(&clip::area(&outers[b].1)))?
-            };
+            let around: Vec<&Path> = outers.iter().map(|o| &o.1).collect();
+            let i = if outers.len() == 1 { 0 } else { holding(&path, &around)? };
             outers[i].0.region.holes.push(hole);
         }
         Some(outers.into_iter().map(|o| o.0).collect())
     }
+}
+
+/// The smallest of the loops `around` that `path` lies inside.
+fn holding(path: &Path, around: &[&Path]) -> Option<usize> {
+    let one = vec![path.clone()];
+    let (slack, own) = (slack(&one), bounds(&one));
+    let holds = |o: &Path| {
+        let (lo, hi) = bounds(&vec![o.clone()]);
+        let inside = lo.cmple(own.0 + SAG).all() && hi.cmpge(own.1 - SAG).all();
+        inside && area(&clip::difference(clip::Fill::NonZero, &one, &vec![o.clone()])).abs() < slack
+    };
+    let size = |i: usize| clip::area(around[i]).abs();
+    (0..around.len()).filter(|&i| holds(around[i])).min_by(|&a, &b| size(a).total_cmp(&size(b)))
 }
 
 /// The loop with its segments going on along one line or one circle made one, if alike open.

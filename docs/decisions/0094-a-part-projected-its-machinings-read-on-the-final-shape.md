@@ -1,7 +1,7 @@
 # A part is projected exactly, its machinings read on its final shape
 
 - Status: accepted (2026-12-23; discussed on 2026-12-23 over a throwaway trial; the
-  projection of flat faces and its machinings built)
+  projection of planar faces and its machinings built)
 - Design: [Projection and machinings](../model/projection.md),
   [Bodies](../model/bodies.md#the-cut-list-reads-the-final), [Export](../io/export.md),
   [Cutting solvers](../model/packing.md)

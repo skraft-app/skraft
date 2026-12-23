@@ -1,5 +1,5 @@
 ---
-status: under way (flat faces built, in the kernel only; no export nor nesting uses it yet)
+status: under way (planar faces built, in the kernel only; no export nor nesting uses it yet)
 code: [crates/kernel/src/projection/, crates/kernel/src/clip.rs, crates/kernel/tests/kernel/projection.rs]
 ---
 
@@ -19,16 +19,29 @@ solid that cannot be projected fails its own output, not the job.
 - **The final shape alone**: SolidCore's faces across the view (`parallel_faces`), as exact
   regions of lines, arcs, conics and splines (`Region2`), each with its level.
 - **What a higher face hides is cut off it.** Polygons tell which faces are really under another
-  (`clip`, facets within a micrometre of the arcs); only those are cut, by SolidCore's exact
-  boolean.
-- **What the projection does not tell** is said (`Missed`): the faces neither across the view nor
-  along it (a chamfer, a round), not projected yet, so that the outline may lack what they cover;
-  the area hidden (an undercut). With neither, nor a cross bore, the outline × the thickness less
-  what both sides clear is the solid's volume.
+  (`clip`, facets within a micrometre of the arcs), and the higher of two is read at the centroid
+  of what they share, a solid's faces never crossing; only those are cut, by SolidCore's exact
+  boolean, or by the polygons themselves (a nanometre's grid) when every border is straight.
+- **What the projection does not tell** is said (`Missed`): the curved faces not along the view
+  (a round, a countersink), not projected yet; the area hidden (an undercut). With neither, nor a
+  cross bore, the outline × the thickness less what both sides clear is the solid's volume.
+- **The depths run from the solid's highest point**, a slope's or a curved face's edge as well as a
+  flat face.
 - **Cross bores**: the whole round holes not along the view (a dowel's in an edge), in the frame.
 
-Not yet: slanted faces projected exactly, curved ones from their mesh. A solid with no flat face
-across the view is refused.
+Not yet: curved faces from their mesh. A solid with no planar face turned to the view is refused.
+
+## Slanted faces
+
+A slanted planar face is seen as a **slope** (`Slope`): its region, and its depth at each point (a
+depth at the frame's origin, and what it gains along X and Y). Exact: the face is read in its own
+plane and laid on the view's, an affine map, by its control points; an arc becomes conics, and a
+conic that comes out round an arc again (a bore along the view through a slope, whose floor shares
+the circle). A face of straight edges is laid by its corners, read from the record: a faceted
+shape has thousands, each in its own plane.
+
+A slope is no machining, having no depth of its own. Wholly deeper than a pocket's floor, it is in
+the place that pocket clears; else the pocket's tool must spare it.
 
 ## Side by side
 
@@ -36,7 +49,9 @@ The regions seen lie side by side: a wall between two is one border, run once ea
 cuts the borders at each other's corners, pairs the pieces lying on one another, and gives what
 any set of regions covers as the pieces without a twin inside the set, chained: exact, and
 **without a boolean**. A piece with no twin at all is the part's edge: a machining with one is
-**open**. The holes through are tiles too, once found.
+**open**. The holes are tiles too, less the pieces standing in them. One **runs through** only if no
+face turned away lies under it: else something not projected is in it (a dish, a slanted bore),
+and it is covered.
 
 **Why**: a boolean of planar regions builds two B-reps; one against a board drilled 60 times
 takes 80 ms, two discs 5. The board of the decision's trial took 2.4 s a side with them, 23 ms so;
@@ -75,4 +90,8 @@ part is; a body may be shared, moved, or cut by another.
 
 - A bore leaving no wall is known by its body only; one through the edge is a notch of the
   outline.
+- A countersink over a hole through covers it: the hole is not given until curved faces are
+  projected (`Missed::faces` tells).
+- A free curve shared by a slope and the floor under it (an oval pocket's in a slope) may be split
+  differently on each: they are then not joined.
 - A faceted shape's circles are polygons: its bores are pockets.

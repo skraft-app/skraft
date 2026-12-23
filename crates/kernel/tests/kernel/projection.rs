@@ -6,8 +6,8 @@ use std::time::{Duration, Instant};
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_kernel::profile::{Corner, bulge_of, polygon};
-use skraft_kernel::projection::{Machining, MachiningKind, Projection, ProjectionTask, ToolSource};
-use skraft_kernel::record::Region2;
+use skraft_kernel::projection::{Machining, MachiningKind, Projection, ProjectionTask, Slope, ToolSource};
+use skraft_kernel::record::{Loop2, Region2, Seg2};
 use skraft_kernel::{BooleanOp, ExportBody, ExportProduct, Job, Output, Solid, StepExport, Task, run};
 
 use crate::common::board_box;
@@ -55,10 +55,26 @@ fn area(r: &[Region2]) -> f64 {
     r.iter().map(|r| solidcore_ops::prism::region_area(r).unwrap().value).sum()
 }
 
+/// The volume over a slope inside one of its loops, its curves in small steps.
+fn under(l: &Loop2, s: &Slope) -> f64 {
+    let steps = |s: &Seg2| if matches!(s, Seg2::Line { .. }) { 1 } else { 2000 };
+    let at = |s: &Seg2, k: u32, n: u32| {
+        let p = solidcore_ops::prism::segment_point(s, f64::from(k) / f64::from(n));
+        v(p.x, p.y)
+    };
+    let points: Vec<DVec2> = l.segs.iter().flat_map(|s| (0..steps(s)).map(move |k| at(s, k, steps(s)))).collect();
+    let o = points[0];
+    let triangle = |a: DVec2, b: DVec2| (a - o).perp_dot(b - o) / 2.0 * s.depth_at((o + a + b) / 3.0);
+    (0..points.len()).map(|i| triangle(points[i], points[(i + 1) % points.len()])).sum()
+}
+
 /// The solid's volume less what its two sides tell of it.
 fn untold(s: &Solid) -> f64 {
     let (a, b) = (seen(s), s.project(&below(), &[]).unwrap());
-    let cleared = |p: &Projection| p.levels.iter().map(|l| l.depth * area(&l.regions)).sum::<f64>();
+    let flat = |p: &Projection| p.levels.iter().map(|l| l.depth * area(&l.regions)).sum::<f64>();
+    // An affine depth's volume: over the region's polygon, by triangles.
+    let slanted = |p: &Projection| p.slopes.iter().map(|s| s.region.loops().map(|l| under(l, s)).sum::<f64>()).sum::<f64>();
+    let cleared = |p: &Projection| flat(p) + slanted(p);
     area(&a.outline) * a.thickness - cleared(&a) - cleared(&b) - s.volume().unwrap()
 }
 
@@ -218,17 +234,104 @@ fn nested_opposite_and_cross_bores() {
     assert!((untold(&s) - PI * 16.0 * 30.0).abs() < 1e-3);
 }
 
-/// A groove in the edge hides its floor; a chamfer is no flat face: both told.
+/// A groove in the edge hides its floor; a round is no planar face: both told.
 #[test]
 fn what_is_missed_is_told() {
     let groove = Solid::new_box(DVec3::new(-5.0, -5.0, 6.0), DVec3::new(700.0, 15.0, 5.0)).unwrap();
     let p = seen(&cut(&[groove]));
     assert!((p.missed.hidden - 600.0 * 10.0).abs() < 0.1 && p.machinings.is_empty(), "{:?}", p.missed);
     assert!((area(&p.outline) - 600.0 * 300.0).abs() < 1e-3);
-    let chamfer =
-        Solid::new_prism(DVec3::ZERO, &polygon(&[v(0.0, 0.0), v(600.0, 0.0), v(600.0, 10.0), v(590.0, 18.0), v(0.0, 18.0)]), 300.0);
-    let s = chamfer.unwrap().transformed(&DAffine3::from_rotation_x(FRAC_PI_2)).unwrap();
-    assert_eq!(seen(&s).missed.faces, 1);
+    let ball = Solid::new_sphere(DVec3::new(300.0, 150.0, T), 20.0).unwrap();
+    let p = seen(&cut(&[ball]));
+    assert_eq!(p.missed.faces, 1);
+    // The bottom is under the dish: no hole through.
+    assert!(p.machinings.is_empty(), "{:?}", p.machinings);
+    assert!((area(&p.outline) - 600.0 * 300.0).abs() < 1e-3);
+}
+
+/// A piece standing in a hole through another: the outline is both's, the hole less the piece.
+#[test]
+fn a_piece_in_a_hole_is_kept() {
+    let ring = drill(300.0, 150.0, 60.0, 20.0).boolean(&drill(300.0, 150.0, 20.0, 30.0), BooleanOp::Difference).unwrap();
+    let s = cut(&[ring]);
+    let p = seen(&s);
+    let gone = PI * (60.0 * 60.0 - 20.0 * 20.0);
+    assert_eq!(p.outline.len(), 2);
+    assert!((area(&p.outline) - (600.0 * 300.0 - gone)).abs() < 1e-3);
+    let m = only(&p);
+    assert!(m.through && !m.open && (area(std::slice::from_ref(&m.trace)) - gone).abs() < 1e-3, "{m:?}");
+    assert!(untold(&s).abs() < 1e-3);
+}
+
+/// A board along Y of this section (x, z).
+fn along_y(section: &[DVec2]) -> Solid {
+    // A quarter turn about X takes the prism's height to -Y, its profile's Y to Z.
+    let turn = DAffine3::from_translation(DVec3::new(0.0, 300.0, 0.0)) * DAffine3::from_rotation_x(FRAC_PI_2);
+    Solid::new_prism(DVec3::ZERO, &polygon(section), 300.0).unwrap().transformed(&turn).unwrap()
+}
+
+/// A chamfer above and a mitre below: the outline is whole, each slope told on its side.
+#[test]
+fn slanted_faces_are_seen_exactly() {
+    let s = along_y(&[v(0.0, 0.0), v(582.0, 0.0), v(600.0, 18.0), v(10.0, 18.0), v(0.0, 8.0)]);
+    let p = seen(&s);
+    assert_eq!(p.missed, Default::default());
+    assert!((area(&p.outline) - 600.0 * 300.0).abs() < 1e-3 && p.machinings.is_empty());
+    let [slope] = &p.slopes[..] else { panic!("{:?}", p.slopes) };
+    assert!((area(std::slice::from_ref(&slope.region)) - 10.0 * 300.0).abs() < 1e-3);
+    assert!((slope.depth_at(v(0.0, 50.0)) - 10.0).abs() < 1e-6 && slope.depth_at(v(10.0, 50.0)).abs() < 1e-6);
+    assert!(untold(&s).abs() < 1e-3, "{}", untold(&s));
+}
+
+/// No flat face to the view: a ridge. The thickness runs to its top.
+#[test]
+fn a_ridge_has_two_slopes() {
+    let s = along_y(&[v(0.0, 0.0), v(600.0, 0.0), v(300.0, 40.0)]);
+    let p = seen(&s);
+    assert!((p.thickness - 40.0).abs() < 1e-6 && p.slopes.len() == 2 && p.levels.is_empty());
+    assert!((area(&p.outline) - 600.0 * 300.0).abs() < 1e-3 && untold(&s).abs() < 1e-3);
+}
+
+/// Bored along the view, a slope has a circle there, shared with the bore's floor; bored square to
+/// itself, an ellipse.
+#[test]
+fn bores_in_a_slope() {
+    let wedge = along_y(&[v(0.0, 0.0), v(600.0, 0.0), v(600.0, 40.0), v(400.0, 40.0), v(0.0, 10.0)]);
+    let bore = Solid::new_cylinder(DVec3::new(200.0, 100.0, 5.0), 10.0, 100.0).unwrap();
+    let through = Solid::new_cylinder(DVec3::new(200.0, 200.0, -5.0), 6.0, 100.0).unwrap();
+    let s = wedge.boolean(&bore, BooleanOp::Difference).unwrap().boolean(&through, BooleanOp::Difference).unwrap();
+    let p = seen(&s);
+    assert_eq!((p.missed, p.slopes.len(), p.machinings.len()), (Default::default(), 1, 2));
+    for (m, (y, r, depth)) in p.machinings.iter().zip([(100.0, 10.0, 35.0), (200.0, 6.0, 40.0)]) {
+        let MachiningKind::Bores(b) = &m.kind else { panic!("{:?}", m.kind) };
+        assert!(b.len() == 1 && b[0].centre.distance(v(200.0, y)) < 1e-6 && (b[0].radius - r).abs() < 1e-6, "{b:?}");
+        assert!((m.depth - depth).abs() < 1e-6 && !m.open);
+    }
+    assert!(untold(&s).abs() < 0.1, "{}", untold(&s));
+
+    let slant = (30.0f64 / 400.0).atan();
+    let t = DAffine3::from_translation(DVec3::new(200.0, 100.0, 25.0)) * DAffine3::from_rotation_y(-slant);
+    let square = Solid::new_cylinder(DVec3::new(0.0, 0.0, -8.0), 10.0, 60.0).unwrap().transformed(&t).unwrap();
+    let p = seen(&wedge.boolean(&square, BooleanOp::Difference).unwrap());
+    assert_eq!((p.cross_bores.len(), p.missed.faces), (1, 0));
+    // Its floor is seen but where its wall hides it; nothing runs through.
+    assert!(p.machinings.is_empty() && p.outline.len() == 1 && p.outline[0].holes.is_empty(), "{:?}", p.machinings);
+    assert_eq!(p.slopes.len(), 2);
+}
+
+/// A pocket's floor, a pit with slanted sides in it, then a slope beside: the pit is in the place
+/// cleared, the slope is not.
+#[test]
+fn slopes_in_and_beside_a_pocket() {
+    let pit = Solid::new_box(DVec3::ZERO, DVec3::new(20.0, 20.0, 20.0)).unwrap();
+    let pit = pit.transformed(&(DAffine3::from_translation(DVec3::new(300.0, 100.0, 5.0)) * DAffine3::from_rotation_y(-PI / 4.0))).unwrap();
+    let pocket = Solid::new_box(DVec3::new(250.0, 80.0, 10.0), DVec3::new(100.0, 80.0, 20.0)).unwrap();
+    let s = cut(&[pocket, pit]);
+    let p = seen(&s);
+    assert_eq!((p.missed, p.slopes.len()), (Default::default(), 2));
+    let m = only(&p);
+    assert!((m.depth - 8.0).abs() < 1e-6 && (area(std::slice::from_ref(&m.trace)) - 8000.0).abs() < 1e-3);
+    assert!(untold(&s).abs() < 1e-3);
 }
 
 /// Cabineos at places, angles and overflows drawn at random, the board placed anywhere.

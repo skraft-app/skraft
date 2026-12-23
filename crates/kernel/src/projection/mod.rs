@@ -11,6 +11,8 @@ mod machinings;
 #[cfg(feature = "engine")]
 mod read;
 #[cfg(feature = "engine")]
+mod slanted;
+#[cfg(feature = "engine")]
 mod tiling;
 
 /// How to project a solid.
@@ -32,10 +34,12 @@ pub struct ProjectionTask {
 pub struct Projection {
     /// What it covers, its holes through left out.
     pub outline: Vec<Region2>,
-    /// From its highest face to its lowest.
+    /// From its highest point to its lowest.
     pub thickness: f64,
-    /// What is seen, by depth under the highest face, the shallowest first.
+    /// What is seen, flat across the view, by depth under the highest point, the shallowest first.
     pub levels: Vec<Level>,
+    /// The slanted planar faces seen, each at a depth of its own at each point.
+    pub slopes: Vec<Slope>,
     /// The shallowest first, those through last.
     pub machinings: Vec<Machining>,
     /// Its whole round holes that do not run along the view.
@@ -49,12 +53,28 @@ pub struct Level {
     pub regions: Vec<Region2>,
 }
 
+/// A slanted planar face seen flat: no machining of one depth.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Slope {
+    pub region: Region2,
+    /// Its plane's depth at the frame's origin.
+    pub depth: f64,
+    /// How much deeper it gets along X and Y, mm for a mm.
+    pub grade: DVec2,
+}
+
+impl Slope {
+    pub fn depth_at(&self, p: DVec2) -> f64 {
+        self.depth + self.grade.dot(p)
+    }
+}
+
 /// What the projection does not tell of the solid: nothing when all are zero, the solid's volume
 /// then being its outline's less what both sides take away.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Missed {
-    /// Faces neither flat across the view nor along it (a chamfer, a round), the cross bores'
-    /// apart: not projected.
+    /// Faces neither planar nor along the view (a round, a countersink), the cross bores' apart:
+    /// not projected.
     pub faces: u32,
     /// The area of the faces turned to the view that others hide (an undercut), mm².
     pub hidden: f64,
