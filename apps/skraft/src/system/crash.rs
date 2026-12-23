@@ -25,7 +25,7 @@ static GPU: OnceLock<String> = OnceLock::new();
 
 /// Notes the GPU the app draws with, for the reports.
 pub fn set_gpu(info: &wgpu::AdapterInfo) {
-    let _ = GPU.set(format!("{} ({:?}, {:?}, driver {} {})", info.name, info.device_type, info.backend, info.driver, info.driver_info));
+    let _ = GPU.set(crate::system::gpu::details(info));
 }
 
 /// Appends to the log an error the app goes on after, without a dialog.
