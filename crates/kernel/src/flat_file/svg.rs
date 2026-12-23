@@ -7,6 +7,7 @@ use glam::DVec2;
 
 use super::{Contour, FlatDrawing, Rgb, Vertex, finer, number};
 use crate::LengthUnit;
+use crate::xml::escape;
 
 /// The strokes' width (mm).
 const STROKE: f64 = 0.1;
@@ -91,7 +92,7 @@ pub(super) fn write(d: &FlatDrawing) -> String {
                 s.n(t.height / 2.0 - t.at.y),
                 s.n(t.height / 0.7),
                 colour(layer.stroke),
-                escaped(&t.text),
+                escape(&t.text),
             );
         }
         out.push_str(" </g>\n");
@@ -102,20 +103,6 @@ pub(super) fn write(d: &FlatDrawing) -> String {
 
 fn colour(c: Option<Rgb>) -> String {
     c.map_or("none".to_owned(), |[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}"))
-}
-
-/// Text as XML holds it: a control character has no place in it.
-fn escaped(text: &str) -> String {
-    let mut out = String::new();
-    for c in text.chars().filter(|c| !c.is_control()) {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            c => out.push(c),
-        }
-    }
-    out
 }
 
 /// A contour as a path's data.

@@ -43,6 +43,7 @@ pub(crate) mod write {
 
     use super::{MeshExport, MeshFormat};
     use crate::export::{PaintKey, Triangles, triangles};
+    use crate::xml::escape;
     use crate::{Error, ExportBody, ExportProduct, Paint, Result, Solid};
 
     fn err(message: impl Into<String>) -> Error {
@@ -135,23 +136,6 @@ pub(crate) mod write {
     /// its noise around zero dropped.
     fn unit(x: f64) -> String {
         if x.abs() < 1e-12 { "0".into() } else { format!("{x}") }
-    }
-
-    /// `s` fit for an XML attribute or text.
-    fn escape(s: &str) -> String {
-        let mut out = String::with_capacity(s.len());
-        for c in s.chars() {
-            match c {
-                '&' => out.push_str("&amp;"),
-                '<' => out.push_str("&lt;"),
-                '>' => out.push_str("&gt;"),
-                '"' => out.push_str("&quot;"),
-                '\'' => out.push_str("&apos;"),
-                c if (c as u32) < 0x20 && !matches!(c, '\t' | '\n' | '\r') => {}
-                c => out.push(c),
-            }
-        }
-        out
     }
 
     /// The base material id: the paints' group, the objects numbered after it.

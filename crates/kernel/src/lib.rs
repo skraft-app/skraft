@@ -73,6 +73,7 @@ mod stretch;
 pub mod topo;
 mod units;
 mod weight;
+mod xml;
 
 #[cfg(all(feature = "engine", not(target_arch = "wasm32")))]
 pub use engine::Pool;
