@@ -143,8 +143,8 @@ Sur Mac, la touche de copie est Option et l'autre touche Cmd ; ailleurs, Ctrl et
   rouvre le panneautage, mais sa pastille est creuse, barrée d'une croix, et son panneau n'est pas dessiné ; survolée,
   elle dit « Panneau détaché : cette face règle encore les joints des autres, mais son panneau
   n'est plus fait. La laisser, puis la reprendre, refait un panneau ». Valider ne le refait pas.
-- Un panneau déplacé garde son décalage : le panneautage rouvert depuis ce panneau s'affiche à la
-  place des autres, et le volume y revient si on retire le panneautage.
+- Un panneau déplacé garde son décalage : le panneautage ou la pièce source ouverts depuis ce
+  panneau s'affichent à la place des autres, et le volume y revient si on retire le panneautage.
 - Les trous d'une face sont ignorés : son panneau est plein.
 - Une face courbe qui prolonge sa voisine en douceur, un arrondi, la borde d'équerre, là où
   elle commence : un côté s'arrête au début de l'arrondi.

@@ -213,7 +213,7 @@ impl Editor {
     /// for a click, they are selected in place of the selection, or `add`ed to it.
     pub fn select_body_range(&mut self, path: &EntityPath, bodies: &[Id], add: bool) {
         let Some(first) = bodies.first() else { return };
-        let was_open = self.open_part_path().as_ref() == Some(path);
+        let was_open = self.open_part_path() == Some(self.seated(path));
         if !self.open_container(path, *first) {
             return;
         }
@@ -238,12 +238,19 @@ impl Editor {
         }
     }
 
-    /// Opens the part and the composition `path` leads into, if it holds `body`: is it there?
+    /// Opens the part and the composition `path` leads into, if it holds `body`: is it there? A
+    /// generator's source, where it lies ([`Editor::seated`]).
     pub(super) fn open_container(&mut self, path: &EntityPath, body: Id) -> bool {
         let Ok((_, p, _)) = self.document().resolve_container(path) else { return false };
         if p.child(body).is_none() {
             return false;
         }
+        self.open_level(&self.seated(path));
+        true
+    }
+
+    /// The part and the composition `path` leads into open, those open before left.
+    fn open_level(&mut self, path: &EntityPath) {
         let part = path.part_path();
         if self.open_part_path().map(|p| p.part_path()).as_ref() != Some(&part) {
             self.select_path(&part);
@@ -256,7 +263,6 @@ impl Editor {
             self.listed_hover = None;
             self.sync_scene();
         }
-        true
     }
 
     /// Starts the tool of the body node `node`, of the part (or composition) open or open itself
@@ -299,11 +305,9 @@ impl Editor {
             if !p.child(id).is_some_and(opens) {
                 return;
             }
-            self.open_composition.push(id);
-            self.tool.reset();
-            self.clear_selection();
-            self.listed_hover = None;
-            self.sync_scene();
+            let mut composition = path.composition.clone();
+            composition.push(id);
+            self.open_level(&self.seated(&path.part_path().in_composition(composition)));
             return;
         }
         let doc = self.document();
