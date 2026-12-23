@@ -13423,3 +13423,135 @@ fn a_panel_with_no_room_says_so_on_its_dot() {
     e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
     assert!(e.document().generators().is_empty());
 }
+
+/// A board 600 × 400 × 18 with a bore Ø 40, 10 deep, at (100, 100), and one over the edge at
+/// (300, 0); the tool « Exporter à plat », its projections made.
+fn flat_board() -> (Editor, Id) {
+    let mut e = top_editor(Document::new());
+    let root = e.document().root();
+    let mut add = |primitive| {
+        let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None };
+        e.apply(op).unwrap().unwrap().created[0]
+    };
+    let board = add(Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(600.0, 400.0, 18.0) });
+    let bores = [DVec3::new(100.0, 100.0, 8.0), DVec3::new(300.0, 5.0, 8.0)]
+        .map(|origin| EntityPath::root(add(Primitive::Cylinder { origin, radius: 20.0, height: 20.0 })));
+    let op = Operation::Boolean {
+        targets: vec![EntityPath::root(board)],
+        tools: bores.to_vec(),
+        op: Boolean::Difference,
+        scope: Scope::All,
+        keep_targets: false,
+        keep_tools: false,
+        drop_unused: true,
+    };
+    e.apply(op).unwrap();
+    e.set_tool(ToolKind::ExportFlat);
+    (e, board)
+}
+
+/// What the tool shows once the kernel has answered: what it asked, and the projection.
+fn seen_flat(e: &mut Editor) -> (crate::tools::export_flat::ProjectionPreview, std::sync::Arc<skraft_kernel::projection::Projection>) {
+    while e.projection_job.is_some() {
+        e.poll();
+    }
+    let asked = e.preview().projection.expect("a part aimed at");
+    let known = e.projections.iter().find(|k| k.asked == asked).expect("projected");
+    (asked, known.result.clone().unwrap())
+}
+
+#[test]
+fn export_flat_shows_the_part_from_the_face_aimed_at() {
+    let (mut e, _) = flat_board();
+    hover(&mut e, DVec3::new(400.0, 200.0, 18.0));
+    // Told apart from the bar's: a drawing of its own once the kernel has answered.
+    let before = e.preview().drawing.lines.len();
+    let (asked, p) = seen_flat(&mut e);
+    assert!(asked.task.frame.matrix3.abs_diff_eq(glam::DMat3::IDENTITY, 1e-9), "{:?}", asked.task.frame);
+    assert_eq!((p.machinings.len(), p.top), (2, 18.0));
+    let shown = e.preview();
+    assert!(shown.drawing.lines.len() > before + 20);
+    let tip = shown.tip.unwrap();
+    assert!(tip.contains("(Dessus)") && tip.contains("600 × 400 × 18") && tip.contains('2'), "{tip}");
+    // What runs over the edge is drawn past it.
+    assert!(shown.drawing.lines.iter().any(|l| l.a.y < -14.9 && (l.a.x - 300.0).abs() < 5.0));
+    // Its dashes run on along the arc: each chord starts where the one before left them.
+    let arc: Vec<_> =
+        shown.drawing.lines.iter().filter(|l| l.a.y < -0.1 && l.b.y < -0.1 && (l.a.x - 300.0).abs() < 20.0 && l.a.z < 9.0).collect();
+    assert!(arc.len() > 10 && arc.iter().filter(|l| l.phase == 0.0).count() <= 1, "{}", arc.len());
+    // At its depth, as the bore 10 deep inside.
+    let at_depth = |x: f64, y: f64| shown.drawing.lines.iter().any(|l| (l.a - DVec3::new(x, y, 8.0)).length() < 5.0);
+    assert!(at_depth(300.0, -15.0) && at_depth(120.0, 100.0));
+    // Seen before: at once.
+    hover(&mut e, DVec3::new(900.0, 900.0, 0.0));
+    assert!(e.preview().projection.is_none());
+    hover(&mut e, DVec3::new(400.0, 200.0, 18.0));
+    assert!(e.projection_job.is_none());
+}
+
+#[test]
+fn export_flat_runs_x_along_the_side_aimed_at() {
+    let (mut e, _) = flat_board();
+    hover(&mut e, DVec3::new(599.0, 200.0, 18.0));
+    let (asked, _) = seen_flat(&mut e);
+    let m = asked.task.frame.matrix3;
+    assert!(m.x_axis.y.abs() > 0.999 && close(m.z_axis, DVec3::Z) && m.determinant() > 0.0, "{m:?}");
+    e.set_alt(true);
+    let (reversed, _) = seen_flat(&mut e);
+    assert!(close(reversed.task.frame.matrix3.x_axis, -m.x_axis), "{reversed:?}");
+    e.set_alt(false);
+    // Shift holds the face and its side away from the part.
+    e.set_shift(true);
+    hover(&mut e, DVec3::new(900.0, 900.0, 0.0));
+    let (held, _) = seen_flat(&mut e);
+    assert_eq!(held, asked);
+    e.set_shift(false);
+    hover(&mut e, DVec3::new(900.0, 900.0, 0.0));
+    assert!(e.preview().projection.is_none());
+}
+
+/// A part placed mirrored is projected as it stands, not as its component is.
+#[test]
+fn export_flat_sees_a_mirrored_part_as_it_stands() {
+    let (mut e, occ) = flat_board();
+    let root = e.document().root();
+    let mirror = glam::DAffine3::from_scale(DVec3::new(-1.0, 1.0, 1.0));
+    e.apply(Operation::Transform { context: root, entities: vec![occ], transform: mirror }).unwrap();
+    hover(&mut e, DVec3::new(-400.0, 200.0, 18.0));
+    let (asked, p) = seen_flat(&mut e);
+    assert!(asked.task.frame.matrix3.determinant() < 0.0);
+    // X follows the part's length, turned with it: the bore is where the part shows it.
+    let x = asked.task.frame.matrix3.x_axis.x;
+    let world = |q: glam::DVec2| q.x * -x;
+    let bore = |m: &skraft_kernel::projection::Machining| match &m.kind {
+        skraft_kernel::projection::MachiningKind::Bores(b) if !m.open => Some(b[0].centre),
+        _ => None,
+    };
+    let at = p.machinings.iter().find_map(bore).unwrap();
+    assert!((world(at) + 100.0).abs() < 1e-6 && (at.y.abs() - 100.0).abs() < 1e-6, "{at} {asked:?}");
+}
+
+#[test]
+fn export_flat_asks_again_for_an_overflow_and_refuses_a_curved_face() {
+    let (mut e, _) = flat_board();
+    hover(&mut e, DVec3::new(400.0, 200.0, 18.0));
+    seen_flat(&mut e);
+    e.set_tool_option("overflow", OptionValue::Length(5.0));
+    let (asked, _) = seen_flat(&mut e);
+    assert_eq!(asked.task.overflow, Some(5.0));
+    let root = e.document().root();
+    let ball = Primitive::Sphere { center: DVec3::new(900.0, 0.0, 0.0), radius: 50.0 };
+    e.apply(Operation::AddPrimitive { context: root, primitive: ball, placement: glam::DAffine3::IDENTITY, material: None }).unwrap();
+    hover(&mut e, DVec3::new(900.0, 0.0, 50.0));
+    assert!(e.preview().projection.is_none() && e.preview().tip_kind == crate::tools::TipKind::Error);
+}
+
+#[test]
+fn export_flat_refuses_a_negative_overflow() {
+    let (mut e, _) = flat_board();
+    let overflow = |e: &Editor| e.tool_options().into_iter().find(|o| o.key == "overflow").unwrap().value;
+    e.type_tool_length("overflow", "12");
+    e.type_tool_length("overflow", "-10");
+    assert_eq!(overflow(&e), OptionValue::Length(12.0));
+    assert!(e.tool_option_refused("overflow", &OptionValue::Length(-1.0)).is_some());
+}

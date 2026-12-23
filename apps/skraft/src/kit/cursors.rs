@@ -80,6 +80,7 @@ fn source(cursor: Cursor) -> (Drawing, &'static str, [u32; 2]) {
         Cursor::Trim => badge!("trim", "trim"),
         Cursor::Paneling => badge!("paneling", "paneling"),
         Cursor::Capture => badge!("capture", "capture"),
+        Cursor::ExportFlat => badge!("export-flat", "export_flat"),
         Cursor::Pull => badge!("pull", "extrusion"),
         Cursor::DimLinear => badge!("dim-linear", "dim_linear"),
         Cursor::DimRadius => badge!("dim-radius", "dim_radius"),

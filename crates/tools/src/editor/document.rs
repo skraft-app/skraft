@@ -417,6 +417,8 @@ impl Editor {
                 }
             } else if let Some((_, tasks)) = self.panel_job.take_if(|(j, _)| *j == id) {
                 self.panel_done(tasks, result);
+            } else if self.projection_job.take_if(|(j, _)| *j == id).is_some() {
+                self.projection_done(result);
             } else if self.blend_job == Some(id) {
                 self.blend_job = None;
                 self.blend_done(result);
