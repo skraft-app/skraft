@@ -75,7 +75,7 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   on a linked one, « Détacher » on a generated one; on a part off its linked machining, « Replacer », « Amener l'usinage ici »,
   « Séparer » ([Links](../model/bodies.md#links)); then « Grouper » from two things, « Aplatir »
   on a composition or a part with a tree, « Dégrouper » on a module or a composition,
-  « Effacer ». Separators set these groups apart. Opening it changes nothing; its row stays
+  « Effacer » (« Effacer la branche » on a body holding others). Separators set these groups apart. Opening it changes nothing; its row stays
   highlighted while it is open. Its commands act on the whole selection when the row is in it,
   else on the row alone, chosen as a click would.
 - **A body row hovered while its part is closed** (a body, a composition, a node, its

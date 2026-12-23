@@ -44,7 +44,8 @@ infobulle dit pourquoi.
 
 Un arrondi, un chanfrein ou un effilement contient aussi des corps : ceux qu'il modifie. Au clic
 droit, « Retirer l'arrondi » (« Retirer le chanfrein », « Retirer l'effilement ») l'enlève et les
-garde.
+garde. « Effacer la branche », dans le « Navigateur », efface au contraire le corps avec tout ce
+qu'il contient ; une composition la propose aussi.
 
 ## Voir un corps depuis le « Navigateur »
 

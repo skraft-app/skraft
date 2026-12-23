@@ -1635,6 +1635,8 @@ node_menu:
   # What taking a modifier away does, its copies in the part counted.
   remove_modifier_tip: "The body gets its former shape back. What it holds is kept"
   remove_modifier_tip_plural: "The %{count} instances of the body get their former shape back. What they hold is kept"
+  # Erases a body holding others with them, in the navigator.
+  erase_branch: "Erase the Branch"
   remove_slice: "Remove the Slicing"
   remove_trim: "Remove the Trimming"
   remove_paneling: "Remove the Paneling"

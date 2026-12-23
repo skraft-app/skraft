@@ -284,7 +284,9 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
         actions.extend(select.take());
         actions.push(Action::Command("edit.ungroup"));
     }
-    if entry(ui, "delete", t!("menu.edit.erase")) {
+    // In the tree, what goes with a body holding others is said.
+    let erase = if navigator && facts.holds { t!("node_menu.erase_branch") } else { t!("menu.edit.erase") };
+    if entry(ui, "delete", erase) {
         actions.extend(select.take());
         actions.push(Action::Command("edit.erase"));
     }
@@ -317,6 +319,8 @@ struct Facts {
     flattens: bool,
     /// « Dégrouper »: a module, a composition.
     ungroups: bool,
+    /// A body holding others (a composition, a modifier): erased with them.
+    holds: bool,
     /// Why the model refuses to ungroup it (a negative composition sparing material).
     ungroup_refusal: Option<String>,
     /// A part a generator made: « Détacher »; a generated body: never out of its part.
@@ -340,6 +344,7 @@ impl Facts {
                     shapes: shaping(editor, path),
                     flattens: doc.part(o.component).is_ok_and(|p| p.has_tree()),
                     ungroups: doc.module(o.component).is_ok(),
+                    holds: false,
                     ungroup_refusal: None,
                     generated: doc.generator_of(o.component).is_some(),
                 })
@@ -364,6 +369,7 @@ impl Facts {
                     flattens: def.is_composition(),
                     // A modifier has « Retirer l'arrondi » instead.
                     ungroups: def.is_composition() && def.op().is_none(),
+                    holds: def.is_composition(),
                     ungroup_refusal,
                     generated: def.is_generated(),
                 })

@@ -232,7 +232,7 @@ kit's `drop_up`, its top left corner on the cursor ([Application interface](../u
   « Retirer … » is its own); « Effacer ». Separators only between groups that have entries.
 - **The navigator row's menu is the same** (`Place::Navigator`), with « Zoom sélection » first
   and « Renommer » after the hiding: what the view leaves to the row (the row's field opens in
-  place, which the view has not).
+  place, which the view has not); « Effacer la branche » on a body holding others.
 - Hiding several is one operation (`Editor::set_hidden_all`: one `SetHidden` per module, in a
   `Batch`), one undo step.
 - A click elsewhere, Esc or an entry chosen closes it.

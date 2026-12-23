@@ -611,6 +611,9 @@ label.
   *Why not « Dégrouper » there*: it says how the body is stored, not what is wanted, and beside
   « Effacer », which takes the solid too, the doubt was costly. The command (ribbon, palette)
   still works on a node, on the one copy selected.
+- **« Effacer la branche »**: « Effacer » in the navigator's menu of a body holding others (a
+  modifier, a composition), erased with them. The view, where the tree is not seen, says
+  « Effacer ».
 
 - **Edges by name, in its children only.** A leaf's faces are named by its recipe — a
   profile's caps `Bottom` / `Top`, the face of a side by the side's id (`Corner::id`, stable

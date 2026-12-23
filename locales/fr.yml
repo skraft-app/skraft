@@ -1795,6 +1795,8 @@ node_menu:
   # What taking a modifier away does, its copies in the part counted.
   remove_modifier_tip: "Le corps retrouve sa forme d'avant. Ce qu'il contient est gardé"
   remove_modifier_tip_plural: "Les %{count} exemplaires du corps retrouvent leur forme d'avant. Ce qu'ils contiennent est gardé"
+  # Erases a body holding others with them, in the navigator.
+  erase_branch: "Effacer la branche"
   remove_slice: "Retirer le tranchage"
   remove_trim: "Retirer le rognage"
   remove_paneling: "Retirer le panneautage"
