@@ -449,10 +449,18 @@ fn title_bar_id(theme: egui::Theme) -> egui::Id {
     egui::Id::unique(("title_bar_tokens", theme == egui::Theme::Dark))
 }
 
+/// The title bar's tokens in the shown theme. The theme is read before the data, never inside its
+/// closure: egui's lock is not re-entrant, and another thread asking for a repaint between the
+/// two reads would freeze the app.
+fn title_bar_tokens(ctx: &egui::Context) -> Option<TitleBarTokens> {
+    let id = title_bar_id(ctx.theme());
+    ctx.data(|d| d.get_temp(id))
+}
+
 /// The title bar's ground and text in the shown theme (docs/ui/title-bar.md): the dark of the
 /// theme, for what heads others (a [`crate::kit::widgets::BlockLook::Strong`] block).
 pub fn title_bar_colors(ctx: &egui::Context) -> Option<(egui::Color32, egui::Color32)> {
-    let t = ctx.data(|d| d.get_temp::<TitleBarTokens>(title_bar_id(ctx.theme())))?;
+    let t = title_bar_tokens(ctx)?;
     Some((color(t.ground), color(t.text)))
 }
 
@@ -460,7 +468,7 @@ pub fn title_bar_colors(ctx: &egui::Context) -> Option<(egui::Color32, egui::Col
 /// (docs/ui/title-bar.md). The popups it opens (menus, tips) keep the window's
 /// style.
 pub fn title_bar(ctx: &egui::Context, style: &mut egui::Style) {
-    let Some(t) = ctx.data(|d| d.get_temp::<TitleBarTokens>(title_bar_id(ctx.theme()))) else { return };
+    let Some(t) = title_bar_tokens(ctx) else { return };
     let v = &mut style.visuals;
     let text = color(t.text);
     v.panel_fill = color(t.ground);
@@ -778,6 +786,27 @@ mod tests {
                 assert_eq!(v.widgets.hovered.bg_stroke.color, color(t.accent));
             }
         }
+    }
+
+    /// egui's context is never read inside a read of it: a thread asking for a repaint between the
+    /// two would freeze the app (in a debug build, egui panics after 10 s).
+    #[test]
+    fn title_bar_colours_are_read_while_another_thread_asks_for_repaints() {
+        let ctx = egui::Context::default();
+        install_palette(&ctx, Palette::Warm);
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(1);
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| {
+                    while std::time::Instant::now() < until {
+                        ctx.request_repaint();
+                    }
+                });
+            }
+            while std::time::Instant::now() < until {
+                assert!(title_bar_colors(&ctx).is_some());
+            }
+        });
     }
 
     #[test]
