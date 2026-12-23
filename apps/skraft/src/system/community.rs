@@ -10,8 +10,8 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use web_time::{SystemTime, UNIX_EPOCH};
 
+use crate::system::dates::{due, now};
 use crate::system::http::{self, Got};
 
 /// Where the site publishes the data, and the pictures beside it.
@@ -171,15 +171,6 @@ impl Data {
     pub(crate) fn all_donors(&self) -> String {
         format!("{}#section-contributors", self.collective())
     }
-}
-
-fn now() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
-}
-
-/// A read is due: none answered for `period` seconds (or the clock went back).
-fn due(last_check: u64, now: u64, period: u64) -> bool {
-    now < last_check || now - last_check >= period
 }
 
 /// Where the data is read: a debug build reads it only when told where, never by itself
@@ -399,15 +390,6 @@ mod tests {
     #[test]
     fn a_newer_format_is_let_be() {
         assert!(read(br#"{"version": 2}"#).is_err());
-    }
-
-    #[test]
-    fn a_read_is_due_after_its_period() {
-        for period in [PERIOD, OPENED_PERIOD] {
-            assert!(due(0, period, period));
-            assert!(!due(100, 100 + period - 1, period));
-            assert!(due(100, 50, period));
-        }
     }
 
     #[test]

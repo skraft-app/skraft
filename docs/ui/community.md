@@ -107,9 +107,10 @@ it keeps what the live site serves, so a deploy never takes the data away.
 - **At launch, every two hours at most** (as often as the site publishes), three seconds after
   it; **when the box opens**, if the last read is ten minutes old (GitHub Pages' cache keeps the
   file as long): who just gave looks for their name there. The box shows the data kept until the
-  answer comes. Off the interface's thread, through `system/http.rs`, the app's one way to the network (the [update check](updates.md) uses it
-  too): `ureq` on the desktop, with the last `ETag` (a 304 costs nothing), the browser's `fetch`
-  on the web (its own cache revalidates; GitHub Pages allows any origin).
+  answer comes. Off the interface's thread, through `system/http.rs`, the app's one way to the
+  network (the [update check](updates.md) uses it too): `ureq` on the desktop, with the last
+  `ETag` (a 304 costs nothing), the browser's `fetch` on the web (its own cache revalidates;
+  GitHub Pages allows any origin).
 - What was read is kept in the preferences, so a launch offline shows the last news and donors;
   data kept that cannot be read any more (a change of the site's format) is forgotten, never a
   reason to lose the other preferences. The pictures are kept in the cache folder

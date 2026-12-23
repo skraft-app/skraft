@@ -40,11 +40,6 @@ const CRASH: &str = "crash.txt";
 /// The documents the apps gone left, once looked for: none while the search runs (the web).
 pub type Found = Arc<Mutex<Option<Vec<Recovered>>>>;
 
-/// Now, in seconds since 1970.
-pub fn now() -> u64 {
-    web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
-}
-
 fn file_name(slot: DocId) -> String {
     format!("doc-{slot}.skraft")
 }
