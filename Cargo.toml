@@ -123,3 +123,16 @@ lto = "thin"
 # winit 0.30.13 with the app's cursors right on macOS (docs/ui/cursors.md): a custom cursor's
 # bitmap taken at @2x (Retina) and premultiplied. Branch `skraft` of the fork, one commit.
 winit = { git = "https://github.com/skraft-app/winit", rev = "0cb567f5a7bf32e062c8f020686eec86240a8f59" }
+# wgpu 30.0.2 without stale memory in the icons on Intel's Iris Xe (docs/render/display.md#desktop):
+# one line of wgpu-hal. Branch `skraft` of the fork, one commit; all its crates, as they depend
+# on each other by path.
+naga = { git = "https://github.com/skraft-app/wgpu", rev = "a896b1c5fddfb9490dc64b066ee8a45e78bf2962" }
+naga-types = { git = "https://github.com/skraft-app/wgpu", rev = "a896b1c5fddfb9490dc64b066ee8a45e78bf2962" }
+wgpu = { git = "https://github.com/skraft-app/wgpu", rev = "a896b1c5fddfb9490dc64b066ee8a45e78bf2962" }
+wgpu-core = { git = "https://github.com/skraft-app/wgpu", rev = "a896b1c5fddfb9490dc64b066ee8a45e78bf2962" }
+wgpu-core-deps-apple = { git = "https://github.com/skraft-app/wgpu", rev = "a896b1c5fddfb9490dc64b066ee8a45e78bf2962" }
+wgpu-core-deps-emscripten = { git = "https://github.com/skraft-app/wgpu", rev = "a896b1c5fddfb9490dc64b066ee8a45e78bf2962" }
+wgpu-core-deps-windows-linux-android = { git = "https://github.com/skraft-app/wgpu", rev = "a896b1c5fddfb9490dc64b066ee8a45e78bf2962" }
+wgpu-hal = { git = "https://github.com/skraft-app/wgpu", rev = "a896b1c5fddfb9490dc64b066ee8a45e78bf2962" }
+wgpu-naga-bridge = { git = "https://github.com/skraft-app/wgpu", rev = "a896b1c5fddfb9490dc64b066ee8a45e78bf2962" }
+wgpu-types = { git = "https://github.com/skraft-app/wgpu", rev = "a896b1c5fddfb9490dc64b066ee8a45e78bf2962" }
