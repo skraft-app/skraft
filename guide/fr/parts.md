@@ -175,14 +175,16 @@ reste visible autour, plus pâle. Sous « Affichage », dans l'onglet « Configu
 
 ![Une équerre et une planche percée dessinées dans leur rectangle de débit](../images/fr/parts-15-shapes.png)
 
-Ce choix ne change que le dessin, à l'écran comme à l'impression : les pièces sont toujours placées
+Ce choix ne change que le dessin, à l'écran, à l'impression et dans les [fichiers DXF et
+SVG](#exporter-le-calepinage-en-dxf-ou-en-svg) : les pièces sont toujours placées
 par leur rectangle. Une pièce dont la forme se calcule encore, ou ne peut pas l'être, est dessinée
 par son rectangle.
 
 ## Imprimer le calepinage
 
 Dans la barre de titre du calepinage, l'icône d'imprimante (« Imprimer le calepinage ») et
-l'icône d'export (« Exporter le calepinage en PDF ») ouvrent d'abord une boîte de réglages :
+« PDF », dans le menu de l'icône d'export (« Exporter le calepinage »), ouvrent d'abord une boîte
+de réglages :
 
 - « Papier » : A4, A3 ou Letter ;
 - « Orientation » : « Paysage », où les panneaux et les barres sont au plus grand, ou
@@ -211,6 +213,47 @@ tant qu'elles tiennent. Tous sont à la même échelle.
 
 Les pages sont faites pour l'atelier : encre noire sur fond blanc, sans aplat gris, des marges
 de 5 mm.
+
+## Exporter le calepinage en DXF ou en SVG
+
+Pour une CNC, une FAO ou une découpe laser, un calepinage de panneaux s'enregistre avec ses pièces en
+place, leurs contours et leurs usinages.
+
+1. Dans la barre de titre du calepinage, cliquer l'icône d'export (« Exporter le calepinage ») et
+   choisir « DXF » ou « SVG ».
+
+   ![Le menu de l'icône d'export : « PDF », « DXF » et « SVG »](../images/fr/parts-16-export-menu.png)
+
+2. Choisir ce que les fichiers contiennent, sur quels calques et dans quelles couleurs. La boîte est
+   celle d'[Exporter à plat](export-flat.md#les-calques), avec les mêmes préréglages.
+
+   ![La boîte avant d'exporter le calepinage : une ligne par sorte de tracé](../images/fr/parts-17-export-layers.png)
+
+3. Cliquer « Exporter ».
+
+Il y a un fichier par panneau ; des panneaux identiques n'en font qu'un, avec leur nombre dans son nom :
+« Panneau 01 (x2).svg ». Un seul fichier s'enregistre où l'on veut ; plusieurs vont dans un nouveau
+dossier, à l'endroit choisi. Dans le navigateur, ils sont réunis dans un fichier zip.
+
+Trois lignes s'ajoutent à celles des pièces :
+
+| Tracé | Ce que c'est | Calque au départ |
+|---|---|---|
+| « Panneau » | Le bord du panneau | `PANNEAU` |
+| « Chutes » | Les chutes gardées | `CHUTE` |
+| « Coupes » | Les traits de scie, une ligne en leur milieu | `COUPE` |
+
+« Chutes », « Coupes » et « Texte » sont décochés au départ. Le texte d'une pièce est ici sa lettre,
+celle du calepinage.
+
+- **La face écrite** est celle des [formes des pièces](#les-formes-des-pièces). Avec « Rectangle », les
+  pièces sont écrites sans leur forme ni leurs usinages.
+- **« Débord calculé »** : de combien prolonger, au-delà du bord, une rainure ou une poche dessinée
+  jusqu'au bord seulement. Au plus l'espacement entre les pièces, pour ne pas entamer la voisine.
+- **Le zéro du fichier** est au coin en bas à gauche du panneau.
+- « Fichiers à vérifier » s'affiche quand des pièces ont des usinages sur l'autre face, un débord plus
+  large que l'espacement, ou une forme qui n'a pas pu être lue.
+- Les barres ne s'exportent qu'en PDF.
 
 ## Trier
 

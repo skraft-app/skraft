@@ -64,8 +64,9 @@ Chaque machine et chaque logiciel attend ses propres noms de calques, parfois se
 
 - **La case** : décochée, le tracé n'est pas dans le fichier, et il ne se dessine plus sur la pièce.
   « Texte » est décoché au départ.
-- **« Nom du calque »** : `{diamètre}` et `{profondeur}` y sont remplacés par ceux de l'usinage, un
-  calque pour chaque valeur. Sans eux, tous vont sur le même calque : `TOURILLON`.
+- **« Nom du calque »** : les badges « Diamètre » et « Profondeur » y sont remplacés par ceux de
+  l'usinage, un calque pour chaque valeur. Le « + » du champ en place un au curseur ; il s'efface
+  comme une lettre. Sans badge, tous vont sur le même calque : `TOURILLON`.
 - **« Trait » et « Remplissage »** : cliquer la pastille pour choisir la couleur, sa croix pour la
   retirer. Le remplissage est pour le SVG seulement : certaines machines, comme la Shaper Origin,
   y lisent le type de coupe.
@@ -110,5 +111,6 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 ## Voir aussi
 
 - [Grouper et dégrouper](bodies.md) : réunir des usinages en un seul contour.
-- [La liste des pièces](parts.md) : les dimensions et le calepinage.
+- [La liste des pièces](parts.md#exporter-le-calepinage-en-dxf-ou-en-svg) : exporter tout un
+  calepinage, les pièces en place sur leurs panneaux.
 - [Fichiers et documents](files.md) : exporter le modèle en 3D.
