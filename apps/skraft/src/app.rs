@@ -724,7 +724,7 @@ impl SkraftApp {
         self.viewport.free_pictures(state, self.prefs.light_mode);
         self.prefs.light_mode = true;
         self.viewport.set_quality(quality_of(&self.prefs));
-        self.toasts.push(Note::new(crate::window::toasts::Level::Warning, t!("crash.web.memory_title"), Some(detail)));
+        self.toasts.push(Note::new(crate::window::toasts::Level::Warning, t!("error.gpu.memory_title"), Some(detail)));
     }
 
     /// The editors' notices (an operation failed, a file imported), every document's, as toasts.

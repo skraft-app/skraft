@@ -49,7 +49,7 @@ pub fn set_texts() {
         ("message", t!("crash.web.message")),
         ("gpu_title", t!("crash.web.gpu_title")),
         ("gpu_message", t!("crash.web.gpu_message")),
-        ("memory_title", t!("crash.web.memory_title")),
+        ("memory_title", t!("error.gpu.memory_title")),
         ("memory_message", t!("crash.web.memory_message")),
         ("reload_light", t!("crash.web.reload_light")),
         ("reload_light_hint", t!("crash.web.reload_light_hint")),
