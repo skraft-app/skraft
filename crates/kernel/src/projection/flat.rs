@@ -23,7 +23,7 @@ pub(crate) fn side(s: &Seg2) -> Option<Side> {
 }
 
 /// The point of a segment at `t`, 0 its start, 1 its end.
-pub(super) fn point(s: &Seg2, t: f64) -> DVec2 {
+pub(crate) fn point(s: &Seg2, t: f64) -> DVec2 {
     match side(s) {
         Some(s) => s.at(t),
         None => {

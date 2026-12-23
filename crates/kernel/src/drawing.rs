@@ -7,6 +7,7 @@ use solidcore_ops::hlr as h;
 use solidcore_record::{Seg2, Vec3 as V};
 
 use crate::Solid;
+use crate::projection::point;
 
 /// The part's lines in the view's frame (`right`, `up`, model units): visible and hidden
 /// polylines, the hidden pieces lying under visible ones left out; and per polyline the edge it
@@ -41,8 +42,8 @@ pub fn part_lines(solid: &Solid, place: &DAffine3, right: DVec3, up: DVec3, forw
     let view = h::View::new(v(forward), v(up)).map_err(|e| format!("{e:?}"))?;
     let back = |p: V| DVec3::new(p.x, p.y, p.z);
     let (vx, vy) = (back(view.x), back(view.y));
-    let to_frame = |p: [f64; 2]| {
-        let w = vx * p[0] + vy * p[1];
+    let to_frame = |p: DVec2| {
+        let w = vx * p.x + vy * p.y;
         DVec2::new(w.dot(right), w.dot(up))
     };
     let scene = [h::Placement {
@@ -80,39 +81,9 @@ pub fn part_lines(solid: &Solid, place: &DAffine3, right: DVec3, up: DVec3, forw
 }
 
 /// Points along a segment of the drawing: its ends for a line, 24 pieces for a curve.
-fn sample(s: &Seg2) -> Vec<[f64; 2]> {
-    let p = |v: &solidcore_record::Vec2| [v.x, v.y];
-    let n = 24;
-    let lerp = |a: [f64; 2], b: [f64; 2], t: f64| [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-    let casteljau = |ctrl: &[[f64; 2]], t: f64| {
-        let mut c = ctrl.to_vec();
-        while c.len() > 1 {
-            c = c.windows(2).map(|w| lerp(w[0], w[1], t)).collect();
-        }
-        c[0]
-    };
-    match s {
-        Seg2::Line { a, b } => vec![p(a), p(b)],
-        Seg2::Arc { center, radius, start, sweep } => (0..=n)
-            .map(|i| {
-                let t = start + sweep * i as f64 / n as f64;
-                [center.x + radius * t.cos(), center.y + radius * t.sin()]
-            })
-            .collect(),
-        Seg2::Cubic { p0, p1, p2, p3 } => (0..=n).map(|i| casteljau(&[p(p0), p(p1), p(p2), p(p3)], i as f64 / n as f64)).collect(),
-        Seg2::Conic { a, apex, b, w } => (0..=n)
-            .map(|i| {
-                let t = i as f64 / n as f64;
-                let (b0, b1, b2) = ((1.0 - t) * (1.0 - t), 2.0 * t * (1.0 - t) * w, t * t);
-                let s = b0 + b1 + b2;
-                [(b0 * a.x + b1 * apex.x + b2 * b.x) / s, (b0 * a.y + b1 * apex.y + b2 * b.y) / s]
-            })
-            .collect(),
-        Seg2::Bezier { n: deg, p: ctrl } => {
-            let c: Vec<[f64; 2]> = ctrl[..=*deg as usize].iter().map(p).collect();
-            (0..=n).map(|i| casteljau(&c, i as f64 / n as f64)).collect()
-        }
-    }
+fn sample(s: &Seg2) -> impl Iterator<Item = DVec2> + '_ {
+    let n = if matches!(s, Seg2::Line { .. }) { 1 } else { 24 };
+    (0..=n).map(move |i| point(s, f64::from(i) / f64::from(n)))
 }
 
 #[cfg(test)]
