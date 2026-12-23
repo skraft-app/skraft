@@ -45,28 +45,34 @@ Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut
 <!-- src: 49ffc61fc012 -->
 ![The four pieces, one part placed four times](../images/en/slice-06-sliced.png)
 
-<!-- src: 26bc45258329 -->
+<!-- src: 37f8f3c0e8ad -->
 The board has become a module "Slicing#1" holding its four pieces. Being equal, they are one
 part, "Part#1", placed four times: it counts for four in the “Parts list” (the “Reuse Parts”
 option, below). This module is an ordinary module: you can ungroup it, the pieces stay tied to
 their source. Each piece keeps a body "Slice", dashed when the part is open: it is the share of
-the source that comes to it. A blue mark, on the right of its row in the navigator, recalls it.
+the source that comes to it. A purple mark, on the right of its row in the navigator, recalls it
+([Recognising a body that follows](bodies.md#recognising-a-body-that-follows)).
 
-<!-- src: 5776256fa863 -->
+<!-- src: b319dfade868 -->
 The slicing can still be changed: the right click on a piece, in the navigator or in the view,
-offers “Edit the Slicing” or “Edit the source part” (on the module, the first only); likewise,
-once the piece is open, a double click on its body "Slice". The first takes “Slice” up again on
-the whole source, its planes shown: you move them, change their number or the reference face; a
-click outside the dashed frame, or Enter, applies the changes, Esc drops them, Undo too (a
-second Undo undoes what came before). The second opens the source to change it as a part, with
-every tool: a machining, a stretch, a round; the pieces, hidden while it is open so as not to
-cover it, follow. Stretching the module stretches the source alike; stretching a piece alone
-detaches it first, and the tool says so on the grip. A round or a chamfer laid on a piece holds
-when the source changes. “Detach”, in the right-click menu of a piece, makes it independent of
-its source. The slicing opened again keeps its planes, but does not make the detached piece
-again, even if a plane is added: its length carries a hollow dot, crossed out, which says when
-hovered “Slab detached: its planes stay, but its part is no longer made; it no longer follows
-the source. Take one of its planes away, then put it back, to make a slab again”.
+offers “Edit the slicing” or “Edit the source part”, on the module too; likewise, once the piece is
+open, a double click on its body "Slice". The first takes “Slice” up again on the whole source, its
+planes shown: you move them, change their number or the reference face; a click outside the dashed
+frame, or Enter, applies the changes, Esc drops them, Undo too (a second Undo undoes what came
+before). The second opens the source to change it as a part, with every tool: a machining, a
+stretch, a round; the pieces, hidden while it is open so as not to cover it, follow. Stretching the
+module stretches the source alike; stretching a piece alone detaches it first, and the tool says so
+on the grip. A round or a chamfer laid on a piece holds when the source changes. “Detach”, in the
+right-click menu of a piece, makes it independent of its source. The slicing opened again keeps its
+planes, but does not make the detached piece again, even if a plane is added: its length carries a
+hollow dot, crossed out, which says when hovered “Slab detached: its planes stay, but its part is no
+longer made; it no longer follows the source. Take one of its planes away, then put it back, to make
+a slab again”.
+
+<!-- src: 565912f91b92 -->
+“Remove the slicing”, in the same menu, on a piece or on the module, puts the whole board back in
+its place, as its source is now. The pieces go, with what was added to them; a detached piece stays,
+a message recalls it. A sliced panel becomes the panel of its [paneling](paneling.md) again.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
