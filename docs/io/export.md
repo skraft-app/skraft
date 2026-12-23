@@ -9,7 +9,8 @@ code: [crates/kernel/src/export.rs, crates/kernel/src/step_export.rs, crates/ker
 **STEP** file (AP242), exact — what a CAD program reads back as the solids Skraft computed —,
 as a **SketchUp** file (`.skp`), as faces, or for a printer's slicer as an **STL** or a **3MF**
 file, as triangles. Decision record:
-[Exporters](../decisions/0059-exporters-step-exact-skp-meshed.md).
+[Exporters](../decisions/0059-exporters-step-exact-skp-meshed.md). A part seen flat, as a DXF or an
+SVG, is a tool's: [DXF and SVG files of a part](flat-export.md).
 
 ## What goes out
 

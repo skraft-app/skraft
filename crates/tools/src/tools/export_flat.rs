@@ -8,6 +8,7 @@ use std::sync::Arc;
 use glam::{DAffine3, DMat3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_kernel::Solid;
+use skraft_kernel::flat_file::{FlatDrawing, FlatFormat, LayerNames};
 use skraft_kernel::projection::{Projection, ProjectionTask, Region2, ToolSource, loop_points};
 use skraft_model::EntityPath;
 
@@ -16,14 +17,18 @@ use super::kit::face_aim::{Hold, axes_on, line_along, line_ends, side_near};
 use super::{Command, Cursor, Cx, GREEN, INK, MAGENTA, OptionChoice, OptionValue, Preview, RED, TipKind, Tool};
 use super::{ToolInput, ToolKind, ToolOption, alt_key, translucent};
 use crate::draw::{BOLD, Brush, Drawer, Drawing, Ends, Pen};
+use crate::editor::file_name;
 use crate::infer::Curve;
 
-/// The saved choices: where the file's origin is, how far an open pocket's tool runs past the
+/// The saved choices: the file's format, where the file's origin is, how far an open pocket's tool runs past the
 /// edge.
+pub const FORMAT: &str = "format";
 pub const ORIGIN: &str = "origin";
 pub const OVERFLOW: &str = "overflow";
 const CORNER: &str = "corner";
 const PART: &str = "part";
+const DXF: &str = "dxf";
+const SVG: &str = "svg";
 
 /// What is drawn of a projection stands this near its curves (mm).
 const SAG: f64 = 0.02;
@@ -64,6 +69,35 @@ impl PartialEq for ProjectionPreview {
     }
 }
 
+/// A file asked for: the part to see flat, how it is written.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FlatExport {
+    pub asked: ProjectionPreview,
+    /// The file's.
+    pub name: String,
+    format: FlatFormat,
+    /// Its origin the part's, else the outline's lower left corner.
+    from_part: bool,
+}
+
+impl FlatExport {
+    /// The file, of the projection `p` asked for.
+    pub fn file(&self, p: &Projection) -> Vec<u8> {
+        let names = LayerNames {
+            outline: t!("tool.export_flat.layer.outline"),
+            through: t!("tool.export_flat.layer.through"),
+            pocket: t!("tool.export_flat.layer.pocket"),
+            shaped: t!("tool.export_flat.layer.shaped"),
+        };
+        FlatDrawing::new(p, origin(p, self.from_part), &names).to_file(self.format)
+    }
+}
+
+/// Where the file's origin is, in the projection's axes.
+fn origin(p: &Projection, from_part: bool) -> DVec2 {
+    p.bounds().filter(|_| !from_part).map_or(DVec2::ZERO, |b| b.0)
+}
+
 /// A projection the kernel made, or why not, with what is drawn of it.
 #[derive(Clone, Debug)]
 pub struct KnownProjection {
@@ -92,8 +126,6 @@ struct Lines {
     over: Vec<Vec<DVec3>>,
     /// The same, computed ([`OVERFLOW`]).
     computed: Vec<Vec<DVec3>>,
-    /// The outline's extent.
-    bounds: Option<(DVec2, DVec2)>,
 }
 
 fn rings(region: &Region2) -> impl Iterator<Item = Vec<DVec2>> + '_ {
@@ -112,16 +144,10 @@ fn sides(ring: &[DVec2]) -> impl Iterator<Item = (DVec2, DVec2)> + '_ {
 impl Lines {
     fn of(p: &Projection) -> Lines {
         let borders: Vec<Vec<DVec2>> = p.outline.iter().flat_map(rings).collect();
-        let points = || borders.iter().flatten().copied();
-        let mut out = Lines {
-            bounds: points().next().map(|first| points().fold((first, first), |(lo, hi), q| (lo.min(q), hi.max(q)))),
-            ..Lines::default()
-        };
+        let mut out = Lines::default();
         for r in &p.outline {
-            let mut loops = sunk(r, |_| 0.0).into_iter();
-            out.outline.extend(loops.next());
-            // The holes are drawn as what runs through.
-            out.through.extend(sunk(r, |_| p.thickness).into_iter().skip(1));
+            // Its holes are drawn as what runs through.
+            out.outline.extend(sunk(r, |_| 0.0).into_iter().take(1));
         }
         for s in &p.slopes {
             out.shaped.extend(sunk(&s.region, |q| s.depth_at(q)));
@@ -134,15 +160,23 @@ impl Lines {
         }
         for m in &p.machinings {
             let depth = if m.through { p.thickness } else { m.depth };
-            for c in m.cuts.iter().filter(|c| m.open && !matches!(c.source, ToolSource::Trace | ToolSource::Refused)) {
-                let past_edge = if c.source == ToolSource::Walls { &mut out.computed } else { &mut out.over };
-                for ring in rings(&c.region) {
-                    let beyond = chained(sides(&ring).flat_map(|s| past(s, &borders)));
-                    past_edge.extend(beyond.into_iter().map(|l| l.into_iter().map(|q| q.extend(-depth)).collect()));
+            // As written: what the tool runs over, apart where it runs past the edge.
+            let within = if m.through { &mut out.through } else { &mut out.depths };
+            let sunk = |lines: Vec<Vec<DVec2>>| {
+                lines.into_iter().map(|l| l.into_iter().map(|q| q.extend(-depth)).collect::<Vec<_>>()).collect::<Vec<_>>()
+            };
+            for (cut, ring) in m.cuts.iter().flat_map(|c| rings(&c.region).map(move |r| (c, r))) {
+                let runs_over = m.open && !matches!(cut.source, ToolSource::Trace | ToolSource::Refused);
+                let past_edge = if cut.source == ToolSource::Walls { &mut out.computed } else { &mut out.over };
+                if runs_over {
+                    let pieces: Vec<_> = sides(&ring).flat_map(|s| parted(s, &borders)).collect();
+                    let lines = |out: bool| chained(pieces.iter().filter(|p| p.2 == out).map(|p| (p.0, p.1)));
+                    past_edge.extend(sunk(lines(true)));
+                    within.extend(sunk(lines(false)));
+                } else {
+                    let closed = ring.iter().chain(ring.first()).copied().collect();
+                    within.extend(sunk(vec![closed]));
                 }
-            }
-            if !m.through {
-                out.depths.extend(sunk(&m.trace, |_| depth));
             }
         }
         out
@@ -169,8 +203,8 @@ fn chained(segments: impl Iterator<Item = (DVec2, DVec2)>) -> Vec<Vec<DVec2>> {
     out
 }
 
-/// What of the segment `s` lies outside the rings `all`.
-fn past((a, b): (DVec2, DVec2), all: &[Vec<DVec2>]) -> Vec<(DVec2, DVec2)> {
+/// The segment `s` cut where it crosses the rings `all`, each piece with whether it is outside them.
+fn parted((a, b): (DVec2, DVec2), all: &[Vec<DVec2>]) -> Vec<(DVec2, DVec2, bool)> {
     let u = b - a;
     let mut cuts = vec![0.0, 1.0];
     for (p, q) in all.iter().flat_map(|r| sides(r)) {
@@ -189,7 +223,16 @@ fn past((a, b): (DVec2, DVec2), all: &[Vec<DVec2>]) -> Vec<(DVec2, DVec2)> {
         all.iter().flat_map(|r| sides(r)).filter(|s| crossed(*s)).count() % 2 == 0
     };
     let pieces = cuts.windows(2).filter(|w| w[1] - w[0] > 1e-9);
-    pieces.filter(|w| outside(a + u * (w[0] + w[1]) / 2.0)).map(|w| (a + u * w[0], a + u * w[1])).collect()
+    pieces.map(|w| (a + u * w[0], a + u * w[1], outside(a + u * (w[0] + w[1]) / 2.0))).collect()
+}
+
+fn format(cx: &Cx<'_>) -> FlatFormat {
+    if cx.choice(FORMAT) == Some(SVG) { FlatFormat::Svg } else { FlatFormat::Dxf }
+}
+
+/// Is the file's origin the part's?
+fn from_part(cx: &Cx<'_>) -> bool {
+    cx.choice(ORIGIN) == Some(PART)
 }
 
 /// What the cursor aims at.
@@ -262,35 +305,43 @@ impl Aim {
         cx.projections.iter().find(|k| k.asked == self.asked)
     }
 
+    fn part_name(&self, cx: &Cx<'_>) -> String {
+        let part = cx.doc.resolve_part(&self.path).ok();
+        part.and_then(|(id, ..)| cx.doc.component(id).ok()).map(|c| c.name.clone()).unwrap_or_default()
+    }
+
+    /// The file asked for now.
+    fn export(&self, cx: &Cx<'_>) -> FlatExport {
+        let format = format(cx);
+        let name = match self.view {
+            Some(v) => format!("{} - {}", self.part_name(cx), view_label(v).to_uppercase()),
+            None => self.part_name(cx),
+        };
+        FlatExport { asked: self.asked.clone(), name: file_name(&name, format.extension()), format, from_part: from_part(cx) }
+    }
+
     /// The part's name and side, its size so seen, its machinings, then what is to be known of
     /// what the file leaves out.
     fn tip(&self, known: Option<&KnownProjection>, cx: &Cx<'_>) -> (String, TipKind) {
-        let name = cx.doc.resolve_part(&self.path).ok().and_then(|(id, ..)| cx.doc.component(id).ok()).map(|c| c.name.clone());
-        let mut lines = vec![match (name.unwrap_or_default(), self.view) {
-            (name, Some(v)) => format!("{name} ({})", view_label(v)),
-            (name, None) => name,
-        }];
-        let p = match known.map(|k| (&k.result, &k.lines)) {
+        let name = self.part_name(cx);
+        let mut lines = vec![self.view.map_or(name.clone(), |v| format!("{name} ({})", view_label(v)))];
+        let p = match known.map(|k| &k.result) {
             None => return (lines.join("\n"), TipKind::Note),
-            Some((Err(_), _)) => {
+            Some(Err(_)) => {
                 lines.push(t!("tool.export_flat.say.failed"));
                 return (lines.join("\n"), TipKind::Error);
             }
-            Some((Ok(p), l)) => {
-                if let Some((lo, hi)) = l.bounds {
-                    lines.push(cx.units().size3((hi - lo).extend(p.thickness)));
-                }
-                p
-            }
+            Some(Ok(p)) => p,
         };
+        if let Some((lo, hi)) = p.bounds() {
+            lines.push(cx.units().size3((hi - lo).extend(p.thickness)));
+        }
         let count = |n: usize, one: String, many: String| match n {
             0 => None,
             1 => Some(one),
             _ => Some(many),
         };
-        let bored: usize = p.machinings.iter().flat_map(|m| &m.cuts).filter(|c| c.bore.is_some()).count();
-        let pockets = p.machinings.iter().filter(|m| !m.through).flat_map(|m| &m.cuts).filter(|c| c.bore.is_none()).count();
-        let cutouts = p.machinings.iter().filter(|m| m.through).flat_map(|m| &m.cuts).filter(|c| c.bore.is_none()).count();
+        let [bored, pockets, cutouts] = p.machinings_told();
         let told: Vec<String> = [
             count(bored, t!("tool.export_flat.bore"), t!("tool.export_flat.bores", count = bored)),
             count(pockets, t!("tool.export_flat.pocket"), t!("tool.export_flat.pockets", count = pockets)),
@@ -332,15 +383,15 @@ impl Aim {
         self.draw_missed(&p.missed.faces, d, cx);
         let l = &k.lines;
         let d = &mut cx.drawer(out).with_frame(self.axes * DAffine3::from_translation(DVec3::Z * p.top));
-        for (rings, pen) in [
-            (&l.shaped, Pen::new(DEPTH).dotted()),
-            (&l.depths, Pen::new(DEPTH).width(2.0)),
-            (&l.through, Pen::new(THROUGH).width(2.0)),
-            (&l.outline, Pen::new(OUTLINE).width(2.5)),
+        for (lines, closed, pen) in [
+            (&l.shaped, true, Pen::new(DEPTH).dotted()),
+            (&l.depths, false, Pen::new(DEPTH).width(2.0)),
+            (&l.through, false, Pen::new(THROUGH).width(2.0)),
+            (&l.outline, true, Pen::new(OUTLINE).width(2.5)),
         ] {
             d.pen(pen.over());
-            for ring in rings {
-                d.curve(ring, true);
+            for line in lines {
+                d.curve(line, closed);
             }
         }
         for (lines, color) in [(&l.over, MAGENTA), (&l.computed, COMPUTED)] {
@@ -349,11 +400,11 @@ impl Aim {
                 d.curve(line, false);
             }
         }
-        if let Some((lo, hi)) = l.bounds {
+        if let Some((lo, hi)) = p.bounds() {
             let off = DVec2::splat(d.px(((lo + hi) / 2.0).extend(0.0), FRAME_PX));
             let (from, size) = (lo - off, hi - lo + 2.0 * off);
             d.pen(Pen::new(INK).dashed()).rectangle(from.extend(0.0), DVec3::X * size.x, DVec3::Y * size.y);
-            let origin = if cx.choice(ORIGIN) == Some(PART) { DVec3::ZERO } else { lo.extend(0.0) };
+            let origin = origin(p, from_part(cx)).extend(0.0);
             let length = d.px(origin, AXES_PX);
             for (axis, color) in [(DVec3::X, RED), (DVec3::Y, GREEN)] {
                 d.pen(Pen::new(color).width(BOLD).over()).edge(origin, origin + axis * length, Ends::End);
@@ -411,6 +462,11 @@ impl Tool for ExportFlatTool {
                 if self.curved {
                     return vec![super::refuse(t!("tool.export_flat.say.not_flat"))];
                 }
+                let Some(a) = &self.aim else { return vec![] };
+                if a.known(cx).is_some_and(|k| k.result.is_err()) {
+                    return vec![super::refuse(t!("tool.export_flat.say.failed"))];
+                }
+                return vec![Command::ExportFlat(Box::new(a.export(cx)))];
             }
             _ => {}
         }
@@ -434,8 +490,22 @@ impl Tool for ExportFlatTool {
 
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
         let choice = |value, label, tip| OptionChoice { value, label, tip, icon: None };
-        let origin = if cx.choice(ORIGIN) == Some(PART) { PART } else { CORNER };
+        let origin = if from_part(cx) { PART } else { CORNER };
+        let format = if format(cx) == FlatFormat::Svg { SVG } else { DXF };
         vec![
+            ToolOption {
+                key: FORMAT,
+                label: t!("tool.export_flat.option.format"),
+                tip: t!("tool.export_flat.option.format_tip"),
+                value: OptionValue::Choice(format.into()),
+                choices: vec![
+                    choice(DXF, t!("tool.export_flat.option.dxf"), t!("tool.export_flat.option.dxf_tip")),
+                    choice(SVG, t!("tool.export_flat.option.svg"), t!("tool.export_flat.option.svg_tip")),
+                ],
+                saved: true,
+                icon: None,
+                swatch: None,
+            },
             ToolOption {
                 key: ORIGIN,
                 label: t!("tool.export_flat.option.origin"),

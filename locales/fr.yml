@@ -1886,7 +1886,7 @@ tool:
       validate_b: "Valider (Entrée) pour empreindre"
   export_flat:
     name: "Exporter à plat"
-    hint: "Viser une face plane : la pièce est vue de ce côté · Près d'une arête ou d'une ligne : l'axe X la suit · %{alt_key} maintenu : inverser X · Maj maintenu : garder la face et prendre une ligne n'importe où"
+    hint: "Cliquer une face plane : la pièce, vue de ce côté, est enregistrée · Près d'une arête ou d'une ligne : l'axe X la suit · %{alt_key} maintenu : inverser X · Maj maintenu : garder la face et prendre une ligne n'importe où"
     bore: "1 perçage"
     bores: "%{count} perçages"
     pocket: "1 poche"
@@ -1902,7 +1902,20 @@ tool:
       cross_bores: "Les perçages dans les chants ne se voient pas de ce côté"
       negative: "Le débord ne peut pas être négatif"
       refused: "Un débord entamerait la pièce : il est laissé de côté"
+    # The file's layers: capitals, no accents nor spaces, which some machines refuse. A depth
+    # follows the pockets' (POCHE_11.0).
+    layer:
+      outline: "CONTOUR"
+      through: "TRAVERSANT"
+      pocket: "POCHE"
+      shaped: "INDICATIF"
     option:
+      format: "Format"
+      format_tip: "Le format du fichier écrit au clic"
+      dxf: "DXF"
+      dxf_tip: "Pour une CNC, une FAO ou un logiciel de DAO"
+      svg: "SVG"
+      svg_tip: "Pour une découpe laser, une CNC portative ou un logiciel de dessin"
       origin: "Origine"
       origin_tip: "Où se trouve le zéro du fichier"
       corner: "Coin"

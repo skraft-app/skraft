@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/marquee.rs, crates/tools/src/tools/kit/protractor.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/carried.rs, crates/tools/src/tools/kit/again.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/face_dots.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
+code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/marquee.rs, crates/tools/src/tools/kit/protractor.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/carried.rs, crates/tools/src/tools/kit/again.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/face_aim.rs, crates/tools/src/tools/kit/face_dots.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
 ---
 
 # The tools' kit
@@ -90,6 +90,10 @@ Prism's fillet grips, until they were shared).
   `cut_replays!`). « Trancher » and
   « Rogner »; each keeps its steps past the plane, its texts and what it makes
   ([Slice](slice.md), [Trim](trim.md)).
+- **Axes aimed at on a face** (`face_aim.rs`): the side near the cursor (`side_near`), the straight
+  line anywhere in the face's plane (`line_along`), the axes they give (`axes_on`), and what Shift
+  holds of it (`Hold`) — « Réorienter », « Exporter à plat »
+  ([Reorient](reorient.md), [Export Flat](export-flat.md)).
 
 ## Options
 

@@ -13552,3 +13552,27 @@ fn export_flat_refuses_a_negative_overflow() {
     assert_eq!(overflow(&e), OptionValue::Length(12.0));
     assert!(e.tool_option_refused("overflow", &OptionValue::Length(-1.0)).is_some());
 }
+
+/// A click writes the file, even gone elsewhere before the kernel has answered.
+#[test]
+fn export_flat_writes_the_part_clicked() {
+    let (mut e, _) = flat_board();
+    click(&mut e, DVec3::new(400.0, 200.0, 18.0));
+    hover(&mut e, DVec3::new(900.0, 900.0, 0.0));
+    while e.is_exporting() {
+        e.poll();
+    }
+    let (name, bytes) = e.take_exported().expect("a file");
+    assert!(name.ends_with(" - DESSUS.dxf"), "{name}");
+    let dxf = String::from_utf8(bytes).unwrap();
+    assert!(["CONTOUR", "POCHE_10.0", "CIRCLE"].iter().all(|x| dxf.contains(x)) && !dxf.contains("TRAVERSANT"));
+    // Known now, as an SVG: at once, from the part's origin.
+    e.set_tool_option("format", OptionValue::Choice("svg".into()));
+    e.set_tool_option("origin", OptionValue::Choice("part".into()));
+    hover(&mut e, DVec3::new(400.0, 200.0, 18.0));
+    seen_flat(&mut e);
+    click(&mut e, DVec3::new(400.0, 200.0, 18.0));
+    assert!(!e.is_exporting());
+    let (name, bytes) = e.take_exported().expect("a file");
+    assert!(name.ends_with(" - DESSUS.svg") && String::from_utf8(bytes).unwrap().contains("<circle cx=\"300\" cy=\"-5\" r=\"20\"/>"));
+}

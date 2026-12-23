@@ -1,12 +1,12 @@
 ---
-status: under way (planar and curved faces built; no export nor nesting uses it yet)
+status: under way (built, and written as DXF and SVG; nesting does not use it yet)
 code: [crates/kernel/src/projection/, crates/kernel/src/clip.rs, crates/kernel/tests/kernel/projection.rs]
 ---
 
 # Projection and machinings
 
 A solid seen flat along a direction: its outline, the regions seen at each depth, and the
-machinings read on them. For nesting, the DXF and SVG files of a CNC, a CAM later. Decision
+machinings read on them. For the [DXF and SVG files](../io/flat-export.md) of a CNC, nesting and a CAM later. Decision
 record: [0094](../decisions/0094-a-part-projected-its-machinings-read-on-the-final-shape.md).
 
 `Task::Project { solid, projection }` gives an `Output::Projection`; `Solid::project` is the same

@@ -71,6 +71,11 @@ pub(super) struct Pending {
     pub(super) origin: super::journal::Origin,
 }
 
+/// The file offered for what is named `name`.
+pub(crate) fn file_name(name: &str, extension: &str) -> String {
+    format!("{}.{extension}", name.replace(['/', '\\', ':'], "-"))
+}
+
 impl Editor {
     // ---- document ------------------------------------------------------------------------------
 
@@ -333,6 +338,10 @@ impl Editor {
         for (id, result) in results {
             if let Some(name) = self.importing.remove(&id) {
                 self.imported(&name, result);
+            } else if let Some(export) = self.flat_exports.remove(&id) {
+                self.message = None;
+                let result = super::projected(result);
+                self.write_flat(export, result.as_ref().map_err(String::as_str));
             } else if let Some(name) = self.exporting.remove(&id) {
                 self.exported(name, result);
             } else if self.imprint_ask.as_ref().is_some_and(|a| a.job == id) {
@@ -578,7 +587,7 @@ impl Editor {
             self.notify(NoticeKind::Error, t!("notice.export_empty"), None);
             return;
         };
-        let name = format!("{}.{}", plan.name.replace(['/', '\\', ':'], "-"), format.extension());
+        let name = file_name(&plan.name, format.extension());
         let id = self.job_id();
         self.message = Some(skraft_i18n::ellipsis(t!("status.exporting", file = name)));
         self.exporting.insert(id, name);
@@ -612,7 +621,7 @@ impl Editor {
 
     /// Is a file being written?
     pub fn is_exporting(&self) -> bool {
-        !self.exporting.is_empty()
+        !self.exporting.is_empty() || !self.flat_exports.is_empty()
     }
 
     /// Is a file being read?
@@ -836,6 +845,7 @@ impl Editor {
         self.pending = None;
         self.importing.clear();
         self.exporting.clear();
+        self.flat_exports.clear();
         self.queue.clear();
         self.collected.clear();
         self.made_unique.clear();

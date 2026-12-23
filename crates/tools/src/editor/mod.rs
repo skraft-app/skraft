@@ -27,6 +27,7 @@ use crate::vcb;
 
 mod clipboard;
 mod document;
+pub(crate) use document::file_name;
 pub mod journal;
 mod library;
 mod links;
@@ -141,6 +142,8 @@ pub struct Editor {
     importing: HashMap<JobId, String>,
     /// Files being written by the kernel (STEP), by job: their names (docs/io/export.md).
     exporting: HashMap<JobId, String>,
+    /// The parts seen flat whose file waits for the projection, by its job.
+    flat_exports: HashMap<JobId, tools::export_flat::FlatExport>,
     /// A file written, until the app takes it to save it: its name and bytes.
     exported: Option<(String, Vec<u8>)>,
     /// The jobs of [`Editor::crash_kernel`] still out, and what came back of them.
@@ -393,6 +396,15 @@ pub const MAX_TRACKED: usize = 2;
 /// The radius of the arc turning where a value typed after a tool's operation is computed
 /// (pixels, docs/tools/interaction.md#the-previous-tool).
 const REDO_ARC_PX: f64 = 14.0;
+/// The part seen flat a job of the kernel gave, or why not.
+pub(super) fn projected(result: skraft_model::kernel::JobResult) -> Result<skraft_kernel::projection::Projection, String> {
+    match result.map(|mut o| o.pop()) {
+        Ok(Some(skraft_model::kernel::Output::Projection(p))) => p.map(|p| *p),
+        Ok(_) => Err(t!("status.unexpected_reply")),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 impl Editor {
     /// An editor of `doc`, its kernel run by `kernel`.
     pub fn new(doc: Document, kernel: Box<dyn KernelService>) -> Self {
@@ -421,6 +433,7 @@ impl Editor {
             load_end: None,
             importing: HashMap::new(),
             exporting: HashMap::new(),
+            flat_exports: HashMap::new(),
             exported: None,
             probes: HashMap::new(),
             probe_report: Vec::new(),
@@ -2335,21 +2348,48 @@ impl Editor {
         }
         self.projection_asked = wanted.cloned();
         let Some(asked) = wanted.filter(|w| !self.projections.iter().any(|k| k.asked == **w)) else { return };
+        let id = self.project(asked);
+        self.projection_job = Some((id, self.now));
+    }
+
+    /// Has the kernel see a part flat.
+    fn project(&mut self, asked: &tools::export_flat::ProjectionPreview) -> JobId {
         let task = skraft_model::kernel::Task::Project { solid: 0, projection: Box::new(asked.task.clone()) };
         let inputs = std::iter::once(&asked.shape).chain(&asked.tools).cloned().collect();
         let id = self.job_id();
         self.kernel.submit(id, skraft_model::kernel::Job { inputs, tasks: vec![task] });
-        self.projection_job = Some((id, self.now));
+        id
+    }
+
+    /// Writes the file of a part seen flat, at once when the preview has it, else as soon as the
+    /// kernel gives it, wherever the cursor has gone; the app takes the bytes
+    /// ([`Editor::take_exported`]).
+    fn export_flat(&mut self, export: tools::export_flat::FlatExport) {
+        if let Some(known) = self.projections.iter().find(|k| k.asked == export.asked) {
+            let result = known.result.clone();
+            self.write_flat(export, result.as_deref().map_err(String::as_str));
+            return;
+        }
+        self.message = Some(skraft_i18n::ellipsis(t!("status.exporting", file = export.name)));
+        let id = self.project(&export.asked);
+        self.flat_exports.insert(id, export);
+    }
+
+    pub(super) fn write_flat(
+        &mut self,
+        export: tools::export_flat::FlatExport,
+        result: Result<&skraft_kernel::projection::Projection, &str>,
+    ) {
+        match result {
+            Ok(p) => self.exported = Some((export.name.clone(), export.file(p))),
+            Err(e) => self.notify(NoticeKind::Error, t!("notice.export_failed", file = export.name), Some(e.to_owned())),
+        }
     }
 
     /// The part seen flat, or why not: kept for the tool to draw, with the last ones.
     pub(super) fn projection_done(&mut self, result: skraft_model::kernel::JobResult) {
         let Some(asked) = self.projection_asked.clone() else { return };
-        let result = match result.map(|mut o| o.pop()) {
-            Ok(Some(skraft_model::kernel::Output::Projection(p))) => p.map(|p| *p),
-            Ok(_) => Err(t!("status.unexpected_reply")),
-            Err(e) => Err(e.to_string()),
-        };
+        let result = projected(result);
         if self.projections.len() == PROJECTIONS {
             self.projections.remove(0);
         }
@@ -2598,6 +2638,7 @@ impl Editor {
             }
             Command::PaintWith(m) => self.paint = m,
             Command::Capture(request) => self.capture = Some(request),
+            Command::ExportFlat(export) => self.export_flat(*export),
             Command::Hold(kind) => {
                 self.push_tool(kind, stack::Over::Held);
                 self.rehover();

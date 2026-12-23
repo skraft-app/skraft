@@ -246,6 +246,8 @@ pub enum Command {
     },
     /// Asks the app for an image of the view's frame (« Capturer », docs/ui/capture.md).
     Capture(CaptureRequest),
+    /// Writes a part seen flat (« Exporter à plat »): the app saves the file.
+    ExportFlat(Box<export_flat::FlatExport>),
     /// « Capturer »'s free frame as just pulled (half size, points): it comes back so, for the
     /// document's session.
     RememberCaptureFrame(DVec2),

@@ -60,7 +60,7 @@ decision replaced. What is not built yet is not described here.
 [Copy, cut and paste](tools/copy-paste.md) · [Copy arrays](tools/copy-array.md) ·
 [Solid tools](tools/solid-tools.md) · [Rounds and chamfers](tools/rounds.md) ·
 [Tapers](tools/taper.md) ·
-[Reorient](tools/reorient.md) · [Slice](tools/slice.md) · [Trim](tools/trim.md) · [Paneling](tools/paneling.md) · [Flip](tools/flip.md) ·
+[Reorient](tools/reorient.md) · [Export Flat](tools/export-flat.md) · [Slice](tools/slice.md) · [Trim](tools/trim.md) · [Paneling](tools/paneling.md) · [Flip](tools/flip.md) ·
 [Quick tools](tools/quick-tools.md)
 
 **Interface** — [Application interface](ui/interface.md) · [Commands](ui/commands.md) ·
@@ -74,7 +74,7 @@ decision replaced. What is not built yet is not described here.
 
 **Files and driving** — [File format](io/file-format.md) · [Autosave and recovery](io/autosave.md) ·
 [SketchUp import](io/skp-import.md) · [STEP import](io/step-import.md) ·
-[Export](io/export.md) · [Printing](io/printing.md) ·
+[Export](io/export.md) · [DXF and SVG of a part](io/flat-export.md) · [Printing](io/printing.md) ·
 [Control protocol](control-protocol.md) · [User guide](guide.md) · [Tests](tests.md)
 
 **Why** — [Decision records](decisions/README.md)

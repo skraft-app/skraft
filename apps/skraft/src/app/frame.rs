@@ -16,6 +16,8 @@ impl SkraftApp {
                     "skp" => "SketchUp",
                     "stl" => "STL",
                     "3mf" => "3MF",
+                    "dxf" => "DXF",
+                    "svg" => "SVG",
                     _ => "STEP",
                 };
                 file::export_file(bytes, &name, kind, &ext, &self.inbox, &self.ctx);
