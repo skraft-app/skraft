@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, apps/skraft/src/workspaces/common/dialogs/component.rs]
+code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, crates/model/src/cutlist.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, crates/tools/src/editor/flat_parts.rs, apps/skraft/src/workspaces/common/dialogs/component.rs]
 ---
 
 # Parts list
@@ -154,7 +154,7 @@ the list shows, sorted by its strategy ([Sorting](#sorting)), and from which the
 built ([decision 0066](../decisions/0066-cutting-plans-in-the-parts-list.md)). A group's diagram
 settings (`skraft_model::cutting::CuttingSettings`: spacing, margin, stages, first cuts, offcuts
 to keep, the formats offered and their quantities, the offcuts on the shelf, and how the diagram is
-drawn: its origin, its first cuts lit; by default a
+drawn: its origin, its parts' shapes, its first cuts lit; by default a
 spacing of 3.2, a margin of 10, three stages, every offcut kept) are kept per group in the document
 (`Document::cutting`, `Operation::SetCutting`), its dimension matched at the document's precision
 as the group's is (whichever of its parts gives it), and go with their material when it is deleted.
@@ -203,7 +203,8 @@ and a 10 mm margin, ⅛″ and ½″ in inches):
   « Affichage », how the diagram is drawn, which never computes it again: « Origine »
   (`cutting:origin`), the sheet's corner it is measured and drawn from (« En haut à gauche »,
   « En bas à gauche », « En haut à droite », « En bas à droite »; a bar's end, « À gauche » or
-  « À droite »: `Origin`, OpenCutList's `origin_corner`), and for the guillotine « Mise en
+  « À droite »: `Origin`, OpenCutList's `origin_corner`), a sheet's « Formes des pièces »
+  (`cutting:shapes`, [The parts' shapes](#the-parts-shapes)), and for the guillotine « Mise en
   évidence » (`cutting:highlight`): « Aucune », the cuts lit when hovered only, or « Premières
   coupes », the first stage's lit always (OpenCutList's `highlight_primary_cuts`). **Why** the
   origin in the group's settings and its presets, not the user's preferences: OpenCutList's, and
@@ -304,6 +305,29 @@ bar's two ends). On it:
   drawn once): the copies of an item are alike to the solver, so they are dealt in the diagram's
   order, sheet by sheet, the n-th piece of a row its n-th occurrence (`copies`, OpenCutList's
   `position_in_batch`); clicked, its box opens.
+
+### The parts' shapes
+
+A sheet's parts are drawn by **their own shape seen flat, in the rectangle they are cut in**
+(`PartShapes`, OpenCutList's « Formes des pièces »): « Face » (the default) from the top of their
+thickness, « Contre-face » from under it, « Rectangle » the rectangle alone. For the guillotine
+as for « Rectangle »; bars keep their rectangles. The setting changes the drawing only: the
+solvers lay rectangles whatever it is.
+
+- **The shape** is the kernel's [projection](../model/projection.md), without the machining
+  bodies: its outline and holes, filled in the part's colour, and the traces of the machinings that
+  do not run through, darker; a thumbnail leaves these out. The rectangle stays around it, faint,
+  the shape in its middle: what shows between is waste, the allowances included.
+- **Its hand is kept**: turned with the part, it is mirrored for a part's other hand alone
+  (`Row::mirrored`), never to the diagram's origin (`draw::laid`). « Contre-face » turns the part over
+  in its width, its length kept along X, as « Exporter à plat » does (`along_part`).
+- **Seen in the background** (`editor/flat_parts.rs`): the diagram shown asks for the parts it
+  lacks (`Action::SeeFlat`, `Editor::see_flat`), a few at a time and none while an operation or a
+  preview is computed; each is kept by its shape and side, as points and triangles, while the
+  document has that shape.
+- **The rectangle is drawn** until the shape has come, when it cannot be made, or when it is
+  more than half a millimetre off the part's dimensions: something of it was missed. A PDF
+  waits for the shapes as for the solution.
 
 **Laid freely** (« Rectangle »), a diagram has no cut tree: neither offcuts kept nor cuts in its
 summary, none hatched. **Why**: its solver's solution is each sheet's placements only, the toolpaths

@@ -60,12 +60,12 @@ and shows its own preview; Skraft lays out the pages, the system sends them.
 ## The canvas
 
 What is printed is drawn once (`kit::paper`): a `Canvas` takes rectangles (a fill, an outline
-centred on their edges), discs, polylines, dashed ones, and texts laid out in a font, turned
-about their top left; in points, y down. Two implement it:
+centred on their edges), discs, areas with holes, polylines, dashed ones, and texts laid out in a
+font, turned about their top left; in points, y down. Two implement it:
 
 - **egui's `Painter`**, for the screen;
 - **`PdfCanvas`**, a page of a `PdfDocument` (`krilla`): colours and their opacity as the PDF's,
-  a disc as four cubic quarters, each text row drawn as real text (selectable, searchable) at
+  a disc as four cubic quarters, an area by its borders (the screen's by its triangles), each text row drawn as real text (selectable, searchable) at
   its glyphs' baseline, in runs of one font — IBM Plex Sans at the weight egui laid it in (400,
   or 600 for the kit's semibold), the key symbols' font for the characters Plex lacks (`↻`), as
   egui falls back. The fonts are embedded, subset.
