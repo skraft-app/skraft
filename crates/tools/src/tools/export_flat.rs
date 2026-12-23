@@ -234,7 +234,7 @@ fn view_of(z: DVec3) -> Option<Direction> {
 }
 
 /// X along the part's length laid on the face, or its width on a face across it.
-fn along_part(normal: DVec3, to_world: &DAffine3, reversed: bool) -> DMat3 {
+pub(crate) fn along_part(normal: DVec3, to_world: &DAffine3, reversed: bool) -> DMat3 {
     let laid = |axis: DVec3| to_world.transform_vector3(axis).normalize_or_zero().reject_from_normalized(normal);
     let length = laid(DVec3::X);
     let x = if length.length() > 0.1 { length } else { laid(DVec3::Y) }.normalize_or(normal.any_orthonormal_vector());

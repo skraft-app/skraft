@@ -6,21 +6,23 @@
 
 use std::collections::hash_map::DefaultHasher;
 use std::hash::{Hash, Hasher};
+use std::sync::Arc;
 
 mod draw;
 mod print;
 
 use egui::{Sense, vec2};
+use glam::DVec2;
 use skraft_i18n::t;
 use skraft_model::cutlist::{Group, GroupKind, Row, RowKey, Total};
-use skraft_model::cutting::{CuttingSettings, Instance, NoDiagram, instance};
-use skraft_model::{FastMap, Units};
+use skraft_model::cutting::{CuttingSettings, Instance, NoDiagram, PartShapes, instance};
+use skraft_model::{FastMap, Id, Units};
 use skraft_packing::linear::{self, Linear};
 use skraft_packing::sheet::guillotine::{self, Guillotine, Offcut, SawCut};
 use skraft_packing::sheet::rectangle::Rectangle;
 use skraft_packing::sheet::{Placement, RectItem, SheetStock};
 use skraft_packing::{Reason, Solution, Unplaced};
-use skraft_tools::Editor;
+use skraft_tools::{Editor, FlatPart};
 
 use super::table::{Cell, total_value};
 use crate::commands::Action;
@@ -302,18 +304,53 @@ pub fn show(
             return;
         }
     };
+    let shapes = shapes(editor, &group, &inst, settings.shapes);
+    if !shapes.missing.is_empty() {
+        actions.push(Action::SeeFlat(shapes.missing, settings.shapes));
+    }
+    let shapes = shapes.flat;
     let Some(solved) = solutions.get(inst, ui.ctx()) else {
         computing(ui);
         return;
     };
     let currency = doc.settings().currency.symbol().to_owned();
-    let ctx = Ctx { group: &group, units, settings: &settings, currency: &currency, lit: None };
+    let ctx = Ctx { group: &group, units, settings: &settings, currency: &currency, shapes: &shapes, lit: None };
     match solved {
         Ok(diagram) => browse(ui, diagram, ctx, hovered, actions),
         Err(e) => {
             ui.weak(t!("parts_list.diagram.failed", error = e));
         }
     }
+}
+
+/// The shapes a diagram draws its parts by.
+#[derive(Default)]
+struct Shapes {
+    /// By the group's row; none: its rectangle.
+    flat: Vec<Option<Arc<FlatPart>>>,
+    /// The parts not seen flat yet.
+    missing: Vec<Id>,
+}
+
+/// How far a part seen flat may be from its cutting dimensions (mm): past it something of it was
+/// not seen, and its rectangle is drawn.
+const SAME_SIZE: f64 = 0.5;
+
+/// The shapes of `group`'s parts seen from `side`; none for bars.
+fn shapes(editor: &Editor, group: &Group, instance: &Instance, side: PartShapes) -> Shapes {
+    let mut out = Shapes::default();
+    if side == PartShapes::Rectangle || matches!(instance, Instance::Bars { .. }) {
+        return out;
+    }
+    for r in &group.rows {
+        let flat = editor.flat_part(r.component, side);
+        if flat.is_none() {
+            out.missing.push(r.component);
+        }
+        let whole = |f: &&Arc<FlatPart>| r.dims.is_some_and(|[l, w, _]| f.size.abs_diff_eq(DVec2::new(l, w), SAME_SIZE));
+        out.flat.push(flat.flatten().filter(whole).cloned());
+    }
+    out
 }
 
 /// A solution's bins as the diagram shows them, or why there is none.
@@ -371,10 +408,13 @@ pub fn pdf(
     let settings = doc.cutting(material, dim).cloned().unwrap_or_else(|| defaults.clone());
     let tolerance = skraft_model::cutlist::tolerance(units);
     let inst = instance(doc, &group, &settings, tolerance).map_err(|_| t!("parts_list.diagram.not_cut"))?;
-    let solved = solutions.get(inst, egui_ctx).ok_or_else(|| t!("parts_list.diagram.computing"))?;
+    // What is printed is what the diagram will show: its shapes waited for as its solution.
+    let shapes = shapes(editor, &group, &inst, settings.shapes);
+    let solved = solutions.get(inst, egui_ctx).filter(|_| shapes.missing.is_empty()).ok_or_else(|| t!("parts_list.diagram.computing"))?;
+    let shapes = shapes.flat;
     let diagram = solved.as_mut().map_err(|e| t!("parts_list.diagram.failed", error = e))?;
     let currency = doc.settings().currency.symbol().to_owned();
-    let ctx = Ctx { group: &group, units, settings: &settings, currency: &currency, lit: None };
+    let ctx = Ctx { group: &group, units, settings: &settings, currency: &currency, shapes: &shapes, lit: None };
     let heading = crate::kit::paper::Heading {
         title: title(&group, units, checked),
         document: document.to_owned(),
@@ -391,8 +431,18 @@ struct Ctx<'a> {
     units: &'a Units,
     settings: &'a CuttingSettings,
     currency: &'a str,
+    /// Its rows' shapes, in their order; none: their rectangles.
+    shapes: &'a [Option<Arc<FlatPart>>],
     /// The component of the row hovered under the sheet shown (the frame before): its pieces lit.
     lit: Option<RowKey>,
+}
+
+impl Ctx<'_> {
+    /// The shape row `row` is drawn by, `turned` in its sheet; none: its rectangle.
+    fn shape(&self, row: usize, turned: bool, floors: bool) -> Option<draw::Shape<'_>> {
+        let flat = self.shapes.get(row)?.as_deref()?;
+        Some(draw::Shape { flat, turned, mirrored: self.group.rows[row].mirrored, floors })
+    }
 }
 
 /// A solution's bins, sheets or bars, as the diagram shows them.
@@ -1156,8 +1206,9 @@ impl Bins for Sheets {
     fn thumb(&self, c: &mut dyn Canvas, look: &Look, frame: &Frame, ctx: &Ctx, k: usize) {
         for p in &self.laid[k].1 {
             let (l, w) = self.items[p.item].size(p.turned);
-            let (fill, outline) = look.part(ctx.group.rows[self.rows[p.item]].number);
-            c.rect(frame.rect(p.x, p.y, l, w).shrink(0.25), fill, egui::Stroke::new(0.5, outline));
+            let row = self.rows[p.item];
+            let colors = look.part(ctx.group.rows[row].number);
+            draw::part(c, frame.rect(p.x, p.y, l, w), ctx.shape(row, p.turned, false), frame.scale, 0.5, colors);
         }
     }
 
@@ -1196,7 +1247,7 @@ impl Bins for Sheets {
             let row = &ctx.group.rows[self.rows[p.item]];
             let (fill, outline) = look.part(row.number);
             let fill = if lit.piece == Some(j) || ctx.lit == Some(row.key()) { look.hover } else { fill };
-            c.rect(r.shrink(look.line / 2.0), fill, egui::Stroke::new(look.line, outline));
+            draw::part(c, r, ctx.shape(self.rows[p.item], p.turned, true), frame.scale, look.line, (fill, outline));
             let at = draw::label(c, look, r, &row.letter());
             // Along the screen's x, its length, or its width when turned.
             let (x_cut, y_cut) = if p.turned { (cut[1] != 0.0, cut[0] != 0.0) } else { (cut[0] != 0.0, cut[1] != 0.0) };
@@ -1463,11 +1514,12 @@ mod tests {
         let tolerance = skraft_model::cutlist::tolerance(&units);
         let group = groups(&doc, rows(&doc, |s| s.vertex_bounds()), tolerance).into_iter().next().unwrap();
         assert_eq!(group.rows.iter().map(Row::quantity).sum::<usize>(), 600);
-        let editor = Editor::new(doc, Box::new(skraft_kernel::Inline::default()));
+        let mut editor = Editor::new(doc, Box::new(skraft_kernel::Inline::default()));
         let ctx = crate::kit::paper::tests::context();
         let defaults = CuttingSettings::default();
         let mut solutions = Solutions::default();
-        let frame = |solutions: &mut Solutions| {
+        let mut frame = |solutions: &mut Solutions| {
+            let mut asked = Vec::new();
             let input = egui::RawInput {
                 screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, vec2(1200.0, 900.0))),
                 ..Default::default()
@@ -1475,8 +1527,15 @@ mod tests {
             let mut out = ctx.run_ui(input, |ui| {
                 let (mut hovered, mut actions) = (None, Vec::new());
                 show(ui, &editor, group.clone(), solutions, &units, &defaults, &mut hovered, &mut actions);
+                asked = actions;
             });
             out.textures_delta.clear();
+            for a in asked {
+                if let Action::SeeFlat(parts, side) = a {
+                    editor.see_flat(&parts, side);
+                    editor.poll();
+                }
+            }
         };
         // Solved first, on its thread.
         let start = std::time::Instant::now();

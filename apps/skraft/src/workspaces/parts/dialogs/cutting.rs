@@ -8,7 +8,7 @@
 
 use skraft_i18n::t;
 use skraft_model::cutting::{
-    Bars, CuttingSettings, FirstCuts, FormatUse, Guillotine, Origin, Problem, ShelfOffcut, StageOrder, problem_of, problems,
+    Bars, CuttingSettings, FirstCuts, FormatUse, Guillotine, Origin, PartShapes, Problem, ShelfOffcut, StageOrder, problem_of, problems,
 };
 use skraft_model::{Document, Id, MaterialSpec, Spec, StdDim, Units, measure};
 
@@ -189,8 +189,8 @@ impl Dialog {
         let (spacing, margin, guillotine, bars) = self.read_config(units)?;
         let (formats, lengths, offcuts) = self.read_material(units)?;
         let problem = self.settings.problem;
-        let origin = self.settings.origin;
-        let read = CuttingSettings { problem, spacing, margin, guillotine, bars, origin, formats, lengths, offcuts };
+        let (origin, shapes) = (self.settings.origin, self.settings.shapes);
+        let read = CuttingSettings { problem, spacing, margin, guillotine, bars, origin, shapes, formats, lengths, offcuts };
         read.is_valid().then_some(read)
     }
 
@@ -413,6 +413,16 @@ impl Dialog {
                 let at = Origin::ALL.iter().position(|o| *o == settings.origin).unwrap_or(0);
                 if let Some(k) = f.list(&t!("cutting.origin"), &corners, at, "cutting:origin") {
                     settings.origin = Origin::ALL[k];
+                }
+                let shapes = [
+                    (t!("cutting.shapes_rectangle"), t!("cutting.shapes_rectangle_tip")),
+                    (t!("cutting.shapes_face"), t!("cutting.shapes_face_tip")),
+                    (t!("cutting.shapes_back_face"), t!("cutting.shapes_back_face_tip")),
+                ]
+                .map(|(label, help)| FormValue { label, help, enabled: true });
+                let at = PartShapes::ALL.iter().position(|s| *s == settings.shapes).unwrap_or(0);
+                if let Some(k) = f.list(&t!("cutting.shapes"), &shapes, at, "cutting:shapes") {
+                    settings.shapes = PartShapes::ALL[k];
                 }
             }
             if settings.problem == Problem::Guillotine {
