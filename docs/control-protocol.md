@@ -156,6 +156,14 @@ elsewhere — a table leg's corner 50 mm from the origin snapped onto the red ax
 a stool's seat clicked in the air built on the ground (2026-12-19). A pilot means its numbers;
 picks (an edge, a face) still take what the camera sees at the pixel.
 
+The shape tools' own snaps follow the same rule (`Cx::exact_at`, `Cx::within`): the Cuboid's
+square, a round base's axes and the Prism's foot of a corner leave an exact point alone; a
+corner of the Prism closes its outline, and a grip of it is taken, only by the point itself, in
+space, not by one near it on screen. A pointer moved by `offset_px` means a pixel, not its
+point: it takes the grip drawn there. **Why:** in a new document's view a pixel is 5.5 mm: a
+40 mm side of a prism closed the outline a corner too soon, a 400 × 430 base came out square
+(issue #66, 2026-12-23).
+
 ### Journal and recording
 
 The editor keeps a **journal** (`crates/tools/src/editor/journal.rs`, `Editor::journal`): a ring

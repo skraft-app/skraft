@@ -29,7 +29,9 @@ world points you computed, and check every stage against those numbers with `mod
   first input refused stops the call and names its index.
 - **Points are exact**: a pointer at `at` (world, mm) is taken as given, even next to an axis
   or a vertex, even in empty space. Add `"snap": true` only to have it snap as a user's cursor
-  would (to the endpoint, middle or face near it) — then read where it went.
+  would (to the endpoint, middle or face near it) — then read where it went. The zoom does not
+  change what the drawing tools make of exact points; it does with a pixel (`px`) or `snap`.
+- **Closing a prism's outline**: click its first corner again, at the same point, or Enter.
 - **A point on a face's plane is on that face**: a cuboid whose first corner is on a top face
   is drawn on it, its height going out of the face. A point in empty space draws on the
   ground's orientation at its own height.

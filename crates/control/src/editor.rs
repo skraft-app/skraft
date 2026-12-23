@@ -842,14 +842,15 @@ fn expand(e: &Editor, input: &Input) -> Result<Vec<ToolInput>, Error> {
 
 /// The world points `input` gives (`at`), with their pixels: inferred there, they are taken
 /// exactly, not as the pixel's round trip or a snap near them gives them back, unless they
-/// snap (docs/control-protocol.md).
+/// snap (docs/control-protocol.md). Not one moved by `offset_px`: it means a pixel.
 fn pilot_points(e: &Editor, input: &Input) -> Vec<PilotPoint> {
     let pointers: Vec<&Pointer> = match input {
         Input::Hover(p) | Input::Click(p) | Input::DoubleClick(p) => vec![p],
         Input::Drag(d) => vec![&d.from, &d.to],
         _ => Vec::new(),
     };
-    pointers.into_iter().filter_map(|p| Some(PilotPoint { px: pixel(e, p).ok()?, at: DVec3::from_array(p.at?), snap: p.snap })).collect()
+    let meant = pointers.into_iter().filter(|p| p.offset_px.is_none_or(|o| o == [0.0, 0.0]));
+    meant.filter_map(|p| Some(PilotPoint { px: pixel(e, p).ok()?, at: DVec3::from_array(p.at?), snap: p.snap })).collect()
 }
 
 /// An option of the active tool set, as its bar does: refused when the tool has no such
@@ -1406,6 +1407,59 @@ mod tests {
             json!({ "inputs": [{ "tool": "cylinder" }, { "click": { "at": [3000, 0, 420] } }, { "vcb": "175;30" }] }),
         );
         assert!(near(first_bounds(&mut e), [[2825.0, -175.0, 420.0], [3175.0, 175.0, 450.0]]), "{:?}", first_bounds(&mut e));
+    }
+
+    /// The part drawn by `tool` clicking `points`, then `typed`, in a new document seen as one
+    /// opens in the window (5.5 mm per pixel): its volume.
+    fn drawn_volume(tool: &str, before: Value, points: &[[f64; 3]], typed: &str) -> f64 {
+        let mut e = editor();
+        e.set_viewport_size(DVec2::new(1280.0, 800.0));
+        json_of(&mut e, "view.camera", json!({ "perspective": true, "eye": [3325.5, -3325.5, 3325.5], "target": [0, 0, 0] }));
+        let mut inputs = vec![json!({ "tool": tool })];
+        inputs.extend(before.as_array().unwrap().iter().cloned());
+        inputs.extend(points.iter().map(|p| json!({ "click": { "at": p } })));
+        if tool == "prism" {
+            inputs.push(json!({ "hover": { "at": [200, 0, 0] } }));
+        }
+        inputs.push(json!({ "vcb": typed }));
+        json_of(&mut e, "tool.input", json!({ "inputs": inputs }));
+        let g = json_of(&mut e, "model.geometry", Value::Null);
+        assert_eq!(g["total"], 1, "{tool} {points:?}: {g}");
+        g["parts"][0]["volume"].as_f64().unwrap()
+    }
+
+    /// Issue #66: the shape tools' own snaps, in pixels, took a pilot's points seen from afar.
+    #[test]
+    fn world_points_are_not_taken_by_the_shape_tools_snaps() {
+        let right = json!([{ "key": { "name": "right" } }]);
+        let prism = |outline: &[[f64; 2]]| {
+            // Closed by a click on its first corner.
+            let points: Vec<[f64; 3]> = outline.iter().chain(&outline[..1]).map(|p| [0.0, p[0], p[1]]).collect();
+            drawn_volume("prism", right.clone(), &points, "200")
+        };
+        let same = |v: f64, expected: f64| assert!((v - expected).abs() < 1e-6 * expected, "{v}, not {expected}");
+        // The last corner 7 px from the one before the first: it closed the outline there.
+        same(prism(&[[0.0, 0.0], [0.0, 40.0], [200.0, 40.0], [200.0, 0.0]]), 200.0 * 40.0 * 200.0);
+        // Sides a few pixels long.
+        same(
+            prism(&[[0.0, 0.0], [0.0, 100.0], [300.0, 100.0], [300.0, 60.0], [60.0, 60.0], [60.0, 0.0]]),
+            (300.0 * 40.0 + 60.0 * 60.0) * 200.0,
+        );
+        // The last corner near the foot of the first one: it slid onto it.
+        same(prism(&[[0.0, 0.0], [0.0, 300.0], [600.0, 300.0], [570.0, 0.0]]), 585.0 * 300.0 * 200.0);
+        // A corner near the middle of a side placed, its grip: taken instead.
+        same(
+            prism(&[[0.0, 0.0], [0.0, 300.0], [300.0, 300.0], [300.0, 0.0], [160.0, 0.0], [160.0, 280.0], [140.0, 280.0], [140.0, 0.0]]),
+            (300.0 * 300.0 - 20.0 * 280.0) * 200.0,
+        );
+        // Nearly square: made square.
+        same(drawn_volume("cuboid", json!([]), &[[0.0; 3], [400.0, 430.0, 0.0]], "200"), 400.0 * 430.0 * 200.0);
+        // The rim near an axis through the centre: brought onto it, the radius shorter.
+        let radius = json!([{ "option": { "key": "measure", "value": { "choice": "radius" } } }]);
+        same(
+            drawn_volume("cylinder", radius, &[[0.0; 3], [400.0, 30.0, 0.0]], "200"),
+            std::f64::consts::PI * (400.0 * 400.0 + 30.0 * 30.0) * 200.0,
+        );
     }
 
     #[test]

@@ -989,15 +989,14 @@ fn base(f: Frame, p2: DVec3, centered: bool) -> (Frame, DVec3) {
 
 /// The cursor's corner snapped to the square's (side the first one, as drawn) when it is
 /// near it on screen, for a corner not taken from a feature. Not on a plane seen nearly edge
-/// on: every point of it is near the cursor there.
+/// on: every point of it is near the cursor there; nor for a point a pilot means exactly.
 fn square(cx: &Cx<'_>, px: DVec2, f: &Frame, p2: DVec3) -> Option<DVec3> {
-    if cx.axes_ray(px).dir.dot(f.n).abs() < EDGE_ON {
+    if cx.exact_at(px).is_some() || cx.axes_ray(px).dir.dot(f.n).abs() < EDGE_ON {
         return None;
     }
     let d = f.local(p2);
     let sq = f.at(DVec3::new(d.x, d.x.abs() * if d.y < 0.0 { -1.0 } else { 1.0 }, 0.0));
-    let at = cx.camera.project(cx.to_world(sq), cx.size)?;
-    (d.x.abs() >= MIN && at.distance(px) <= SQUARE_PX).then_some(sq)
+    (d.x.abs() >= MIN && cx.within(px, sq, SQUARE_PX).is_some()).then_some(sq)
 }
 
 /// The rectangle `w` × `l` from its first corner, counter-clockwise.
