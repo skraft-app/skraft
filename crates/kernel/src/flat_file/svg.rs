@@ -1,43 +1,97 @@
-//! An SVG in millimetres, a group per layer (Inkscape's), strokes alone.
+//! An SVG in the file's unit, a group per layer (Inkscape's): its stroke, its fill.
 
+use std::collections::HashMap;
 use std::fmt::Write;
 
 use glam::DVec2;
 
-use super::{Contour, FlatDrawing, Vertex, number};
+use super::{Contour, FlatDrawing, Rgb, Vertex, number};
 
 /// The strokes' width (mm).
 const STROKE: f64 = 0.1;
 
+/// Lengths as this file writes them.
+struct Scale {
+    mm: f64,
+    decimals: usize,
+}
+
+impl Scale {
+    fn n(&self, mm: f64) -> String {
+        number(mm / self.mm, self.decimals)
+    }
+
+    /// A point, Y down.
+    fn at(&self, p: DVec2) -> String {
+        format!("{} {}", self.n(p.x), self.n(-p.y))
+    }
+}
+
 pub(super) fn write(d: &FlatDrawing) -> String {
-    let n = |x: f64| number(x, 4);
+    let s = Scale { mm: d.unit.mm(), decimals: 4 + d.unit.decimals() };
     let (lo, hi) = (d.bounds.0 - STROKE, d.bounds.1 + STROKE);
     let size = hi - lo;
+    // An SVG has neither metres nor feet: its size is then told in one it has.
+    let (named, unit) = match d.unit {
+        super::FlatUnit::Millimeter => (1.0, "mm"),
+        super::FlatUnit::Centimeter | super::FlatUnit::Meter => (10.0, "cm"),
+        super::FlatUnit::Inch | super::FlatUnit::Foot => (25.4, "in"),
+    };
+    let named = |mm: f64| number(mm / named, s.decimals);
     let mut out = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- Skraft -->\n");
     let _ = writeln!(
         out,
         "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\" version=\"1.1\" \
-         width=\"{w}mm\" height=\"{h}mm\" viewBox=\"{x} {y} {w} {h}\">",
-        w = n(size.x),
-        h = n(size.y),
-        x = n(lo.x),
+         width=\"{}{unit}\" height=\"{}{unit}\" viewBox=\"{} {} {} {}\">",
+        named(size.x),
+        named(size.y),
+        s.n(lo.x),
         // Y down.
-        y = n(-hi.y),
+        s.n(-hi.y),
+        s.n(size.x),
+        s.n(size.y),
     );
+    let mut ids: HashMap<&str, usize> = HashMap::new();
     for layer in &d.layers {
+        let name = &layer.name;
+        // An id is one group's.
+        let seen = ids.entry(name).or_default();
+        *seen += 1;
+        let id = if *seen == 1 { name.clone() } else { format!("{name}-{seen}") };
         let _ = writeln!(
             out,
-            " <g id=\"{name}\" inkscape:groupmode=\"layer\" inkscape:label=\"{name}\" fill=\"none\" stroke=\"{colour}\" stroke-width=\"{STROKE}\">",
-            name = layer.name,
-            colour = layer.ink.1,
+            " <g id=\"{id}\" inkscape:groupmode=\"layer\" inkscape:label=\"{name}\" fill=\"{}\" fill-rule=\"evenodd\" stroke=\"{}\" stroke-width=\"{}\">",
+            colour(layer.fill),
+            colour(layer.stroke),
+            s.n(STROKE),
         );
-        for c in &layer.contours {
-            let _ = match c {
-                Contour::Circle { centre, radius } => {
-                    writeln!(out, "  <circle cx=\"{}\" cy=\"{}\" r=\"{}\"/>", n(centre.x), n(-centre.y), n(*radius))
-                }
-                Contour::Path(p) => writeln!(out, "  <path d=\"{}\"/>", path(p)),
-            };
+        for area in &layer.areas {
+            // Filled, a hole is left out of what is around it: one path.
+            if layer.fill.is_some() && area.contours.len() > 1 {
+                let d: Vec<String> = area.contours.iter().map(|c| path(&s, c)).collect();
+                let _ = writeln!(out, "  <path d=\"{}\"/>", d.join(" "));
+                continue;
+            }
+            for c in &area.contours {
+                let _ = match c {
+                    Contour::Circle { centre, radius } => {
+                        writeln!(out, "  <circle cx=\"{}\" cy=\"{}\" r=\"{}\"/>", s.n(centre.x), s.n(-centre.y), s.n(*radius))
+                    }
+                    Contour::Path(_) => writeln!(out, "  <path d=\"{}\"/>", path(&s, c)),
+                };
+            }
+        }
+        for t in &layer.texts {
+            let _ = writeln!(
+                out,
+                // Capitals are some seven tenths of the font's size.
+                "  <text x=\"{}\" y=\"{}\" font-family=\"sans-serif\" font-size=\"{}\" text-anchor=\"middle\" fill=\"{}\" stroke=\"none\">{}</text>",
+                s.n(t.at.x),
+                s.n(t.height / 2.0 - t.at.y),
+                s.n(t.height / 0.7),
+                colour(layer.stroke),
+                escaped(&t.text),
+            );
         }
         out.push_str(" </g>\n");
     }
@@ -45,24 +99,51 @@ pub(super) fn write(d: &FlatDrawing) -> String {
     out
 }
 
-fn path(p: &[Vertex]) -> String {
-    let n = |x: f64| number(x, 4);
-    let at = |q: DVec2| format!("{} {}", n(q.x), n(-q.y));
+fn colour(c: Option<Rgb>) -> String {
+    c.map_or("none".to_owned(), |[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}"))
+}
+
+/// Text as XML holds it: a control character has no place in it.
+fn escaped(text: &str) -> String {
+    let mut out = String::new();
+    for c in text.chars().filter(|c| !c.is_control()) {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// A contour as a path's data.
+fn path(s: &Scale, c: &Contour) -> String {
+    match c {
+        Contour::Path(p) => sides(s, p),
+        Contour::Circle { centre, radius } => {
+            let half = |x: f64| Vertex { at: centre + DVec2::X * x, bulge: 1.0 };
+            sides(s, &[half(*radius), half(-radius)])
+        }
+    }
+}
+
+fn sides(s: &Scale, p: &[Vertex]) -> String {
     let mut out = String::new();
     for (i, v) in p.iter().enumerate() {
         if i == 0 {
-            let _ = write!(out, "M{}", at(v.at));
+            let _ = write!(out, "M{}", s.at(v.at));
         }
         let to = p[(i + 1) % p.len()].at;
         if v.bulge == 0.0 {
             // The last side closes the path.
             if i + 1 < p.len() {
-                let _ = write!(out, " L{}", at(to));
+                let _ = write!(out, " L{}", s.at(to));
             }
         } else {
             // Half a turn at most: never the large arc; counter-clockwise, Y down: flag 0.
-            let r = n(v.at.distance(to) * (1.0 + v.bulge * v.bulge) / (4.0 * v.bulge.abs()));
-            let _ = write!(out, " A{r} {r} 0 0 {} {}", u8::from(v.bulge < 0.0), at(to));
+            let r = s.n(v.at.distance(to) * (1.0 + v.bulge * v.bulge) / (4.0 * v.bulge.abs()));
+            let _ = write!(out, " A{r} {r} 0 0 {} {}", u8::from(v.bulge < 0.0), s.at(to));
         }
     }
     out + " Z"

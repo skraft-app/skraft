@@ -684,6 +684,43 @@ keypad:
 
 # Shown instead of the app in a window too small for it (docs/ui/interface.md#too-small).
 # A colour box and its panel (docs/ui/interface.md#colours).
+# The box of the flat files' layers (« Exporter à plat »).
+flat_layers:
+  title: "Calques"
+  ok: "Appliquer"
+  open_tip: "Choisir ce que le fichier contient, sur quels calques et dans quelles couleurs"
+  unit: "Unité"
+  depths: "Profondeurs"
+  flat: "À plat"
+  flat_tip: "Tous les contours à Z 0 ; la profondeur se lit dans le nom du calque"
+  depth_to_z: "En Z"
+  depth_to_z_tip: "Chaque contour à sa profondeur : le dessus de la pièce est à Z 0, le reste en dessous"
+  lines: "Tracés"
+  name: "Nom du calque"
+  stroke: "Trait"
+  fill: "Remplissage"
+  # %{diameter} and %{depth}: the variables below, in braces.
+  variables: "Dans un nom, %{diameter} et %{depth} sont remplacés par ceux de l'usinage."
+  dxf_note: "Un DXF n'a pas de remplissage, et ses traits prennent la couleur la plus proche parmi les 255 d'AutoCAD."
+  bad_name: "Il faut un nom, avec les seules variables de ce tracé : un perçage a un diamètre et une profondeur, une poche une profondeur"
+  # Typed between braces in a layer's name: one word each.
+  var_diameter: "diamètre"
+  var_depth: "profondeur"
+  line:
+    outline: "Contour"
+    outline_tip: "Le tour de la pièce"
+    through: "Découpe"
+    through_tip: "Ce qui traverse la pièce sans être un perçage"
+    through_bore: "Perçage traversant"
+    through_bore_tip: "Les perçages qui traversent la pièce ; leur profondeur est son épaisseur"
+    bore: "Perçage borgne"
+    bore_tip: "Les perçages qui ne traversent pas la pièce"
+    pocket: "Poche"
+    pocket_tip: "Les rainures et les autres creux à fond plat"
+    shaped: "Indicatif"
+    shaped_tip: "Les pentes, les fraisures et les arrondis : ils n'ont pas une seule profondeur"
+    text: "Texte"
+    text_tip: "Le nom de la pièce, en son milieu"
 color:
   none: "Aucune"
   clear: "Retirer la couleur"
@@ -1917,8 +1954,10 @@ tool:
     layer:
       outline: "CONTOUR"
       through: "TRAVERSANT"
+      bore: "PERCAGE"
       pocket: "POCHE"
       shaped: "INDICATIF"
+      text: "TEXTE"
     option:
       format: "Format"
       format_tip: "Le format du fichier écrit au clic"

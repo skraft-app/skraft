@@ -1,7 +1,9 @@
 //! A part seen flat as a file of closed contours by layer, a DXF or an SVG (docs/io/flat-export.md):
-//! made of its [`Projection`], without the kernel.
+//! made of its [`Projection`] as a
+//! [`FlatLayout`] says, without the kernel.
 
 mod dxf;
+mod layout;
 mod svg;
 
 use std::f64::consts::{PI, TAU};
@@ -9,48 +11,15 @@ use std::f64::consts::{PI, TAU};
 use glam::DVec2;
 
 use crate::profile::Side;
-use crate::projection::{Projection, loop_bounds, loop_points, side};
-use crate::record::{Loop2, Region2};
+use crate::projection::{Machining, Projection, loop_bounds, loop_points, side};
+use crate::record::Loop2;
+
+pub use layout::{DEPTH, DIAMETER, FlatFormat, FlatLayout, FlatUnit, LineStyle, Rgb};
 
 /// How far the segments standing for a curve that is no arc run from it (mm).
 const SAG: f64 = 0.01;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum FlatFormat {
-    #[default]
-    Dxf,
-    Svg,
-}
-
-impl FlatFormat {
-    pub fn extension(self) -> &'static str {
-        match self {
-            FlatFormat::Dxf => "dxf",
-            FlatFormat::Svg => "svg",
-        }
-    }
-}
-
-/// The layers' names, in the user's language.
-#[derive(Clone, Debug, PartialEq)]
-pub struct LayerNames {
-    pub outline: String,
-    /// What runs right through.
-    pub through: String,
-    /// A depth's, which follows it: `POCHE_11.0`.
-    pub pocket: String,
-    /// What has no one depth: slopes, countersinks, rounds. To look at, not to machine as it is.
-    pub shaped: String,
-}
-
-/// A colour: its index in a DXF, and as a web colour.
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct Ink(u8, &'static str);
-
-const OUTLINE: Ink = Ink(5, "#0000ff");
-const THROUGH: Ink = Ink(6, "#ff00ff");
-const POCKET: Ink = Ink(140, "#00bfff");
-const SHAPED: Ink = Ink(8, "#808080");
+/// The part's text, at most this high (mm).
+const TEXT: f64 = 10.0;
 
 /// A corner of a contour, and the bulge of what goes from it to the next: none when straight, an
 /// arc's quarter tangent otherwise.
@@ -67,20 +36,43 @@ pub enum Contour {
     Path(Vec<Vertex>),
 }
 
+/// What is filled as one: a contour, those of its holes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Area {
+    pub contours: Vec<Contour>,
+    /// Under the part's top (mm).
+    pub depth: f64,
+}
+
+/// A line of text, centred on a point.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Text {
+    pub at: DVec2,
+    /// Its capitals' (mm).
+    pub height: f64,
+    pub text: String,
+}
+
+/// The lines of one name and one look. Two layers may share a name, not their colours.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Layer {
     pub name: String,
-    ink: Ink,
-    pub contours: Vec<Contour>,
+    pub stroke: Option<Rgb>,
+    pub fill: Option<Rgb>,
+    pub areas: Vec<Area>,
+    pub texts: Vec<Text>,
 }
 
 /// What a flat file holds, in mm, Y up, its origin where asked.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FlatDrawing {
-    /// The outline first; none empty.
+    /// In the order they are drawn, each over the ones before it; none empty.
     pub layers: Vec<Layer>,
     /// What all of it covers.
     pub bounds: (DVec2, DVec2),
+    format: FlatFormat,
+    unit: FlatUnit,
+    depth_to_z: bool,
 }
 
 impl Contour {
@@ -109,42 +101,84 @@ impl Contour {
 }
 
 impl FlatDrawing {
-    /// The projection from `origin` (in its axes): its outline, then what runs through, what is
-    /// cleared at each depth — what the tool runs over, a bore a circle each —, and what has no
-    /// one depth.
-    pub fn new(p: &Projection, origin: DVec2, names: &LayerNames) -> FlatDrawing {
-        let mut layers: Vec<Layer> = Vec::new();
-        let mut bounds = (DVec2::INFINITY, DVec2::NEG_INFINITY);
-        let mut add = |name: String, ink: Ink, loops: &mut dyn Iterator<Item = &Loop2>| {
-            for l in loops {
-                let (lo, hi) = loop_bounds(l);
-                bounds = (bounds.0.min(lo - origin), bounds.1.max(hi - origin));
-                let contour = Contour::of(l, origin);
-                match layers.iter_mut().find(|l| l.name == name) {
-                    Some(layer) => layer.contours.push(contour),
-                    None => layers.push(Layer { name: name.clone(), ink, contours: vec![contour] }),
+    /// The projection from `origin` (in its axes), laid out as `layout` says: its outline, what is
+    /// cleared from the shallowest to the deepest — what the tool runs over, a bore a circle
+    /// each —, what has no one depth, then what runs through, `text` last. Filled, what is deeper
+    /// is so seen.
+    pub fn new(p: &Projection, origin: DVec2, layout: &FlatLayout, text: &str) -> FlatDrawing {
+        let mut d = FlatDrawing {
+            layers: Vec::new(),
+            bounds: (DVec2::INFINITY, DVec2::NEG_INFINITY),
+            format: layout.format,
+            unit: layout.unit,
+            depth_to_z: layout.depth_to_z,
+        };
+        for r in &p.outline {
+            // Its holes are what runs through.
+            d.add(&layout.outline, None, 0.0, origin, std::iter::once(&r.outer));
+        }
+        let (through, mut blind): (Vec<_>, Vec<_>) = p.machinings.iter().partition(|m| m.through);
+        blind.sort_by(|a, b| a.depth.total_cmp(&b.depth));
+        let machined = |d: &mut FlatDrawing, machinings: Vec<&Machining>| {
+            for m in machinings {
+                let depth = if m.through { p.thickness } else { m.depth };
+                for c in &m.cuts {
+                    let diameter = c.bore.as_ref().map(|b| 2.0 * b.radius);
+                    d.add(layout.cut(m.through, diameter.is_some()), diameter, depth, origin, c.region.loops());
                 }
             }
         };
-        add(layer_name(&names.outline), OUTLINE, &mut p.outline.iter().map(|r| &r.outer));
-        for m in p.machinings.iter().filter(|m| m.through) {
-            add(layer_name(&names.through), THROUGH, &mut m.cuts.iter().flat_map(|c| c.region.loops()));
-        }
-        for m in p.machinings.iter().filter(|m| !m.through) {
-            add(
-                layer_name(&format!("{}_{}", names.pocket, depth_name(m.depth))),
-                POCKET,
-                &mut m.cuts.iter().flat_map(|c| c.region.loops()),
-            );
-        }
+        machined(&mut d, blind);
         let shaped =
             (p.slopes.iter().map(|s| &s.region)).chain(p.cones.iter().map(|c| &c.region)).chain(p.rounds.iter().map(|r| &r.region));
-        add(layer_name(&names.shaped), SHAPED, &mut shaped.flat_map(Region2::loops));
-        FlatDrawing { layers, bounds }
+        for region in shaped {
+            d.add(&layout.shaped, None, 0.0, origin, region.loops());
+        }
+        machined(&mut d, through);
+        if let Some((lo, hi)) = p.bounds().filter(|_| layout.text.written && !text.is_empty()) {
+            let size = hi - lo;
+            // Within the outline: a letter is some seven tenths as wide as it is high.
+            let height = (size.y / 3.0).min(size.x / (0.8 * text.chars().count() as f64)).min(TEXT);
+            let text = Text { at: (lo + hi) / 2.0 - origin, height, text: text.to_owned() };
+            d.layer(&layout.text, None, 0.0).texts.push(text);
+            d.bounds = (d.bounds.0.min(lo - origin), d.bounds.1.max(hi - origin));
+        }
+        if d.layers.is_empty() {
+            d.bounds = (DVec2::ZERO, DVec2::ZERO);
+        }
+        d
     }
 
-    pub fn to_file(&self, format: FlatFormat) -> Vec<u8> {
-        match format {
+    /// The layer of `style`, for a machining of this diameter and depth: the one there is, or a
+    /// new one over the others.
+    fn layer(&mut self, style: &LineStyle, diameter: Option<f64>, depth: f64) -> &mut Layer {
+        let told = |mm: f64| told(mm, self.unit);
+        let name = style.name.replace(DEPTH, &told(depth)).replace(DIAMETER, &diameter.map(told).unwrap_or_default());
+        let name = layer_name(&name);
+        let same = |l: &Layer| l.name == name && l.stroke == style.stroke && l.fill == style.fill;
+        let at = self.layers.iter().position(same).unwrap_or_else(|| {
+            self.layers.push(Layer { name, stroke: style.stroke, fill: style.fill, areas: vec![], texts: vec![] });
+            self.layers.len() - 1
+        });
+        &mut self.layers[at]
+    }
+
+    fn add<'a>(&mut self, style: &LineStyle, diameter: Option<f64>, depth: f64, origin: DVec2, loops: impl Iterator<Item = &'a Loop2>) {
+        if !style.written {
+            return;
+        }
+        let contours = loops
+            .map(|l| {
+                let (lo, hi) = loop_bounds(l);
+                self.bounds = (self.bounds.0.min(lo - origin), self.bounds.1.max(hi - origin));
+                Contour::of(l, origin)
+            })
+            .collect();
+        self.layer(style, diameter, depth).areas.push(Area { contours, depth });
+    }
+
+    pub fn to_file(&self) -> Vec<u8> {
+        match self.format {
             FlatFormat::Dxf => dxf::write(self),
             FlatFormat::Svg => svg::write(self),
         }
@@ -169,17 +203,24 @@ impl Projection {
     }
 }
 
-/// A depth in a layer's name: a decimal at least, three at most.
-fn depth_name(depth: f64) -> String {
-    let s = format!("{depth:.3}");
-    let s = s.trim_end_matches('0');
-    if s.ends_with('.') { format!("{s}0") } else { s.to_owned() }
+/// A length in a layer's name, in the file's unit: a decimal at least, three at most in
+/// millimetres.
+fn told(mm: f64, unit: FlatUnit) -> String {
+    let s = number(mm / unit.mm(), 3 + unit.decimals());
+    if s.contains('.') { s } else { s + ".0" }
 }
 
-/// A name every reader takes: letters without accents, digits, `.`, `_` and `-`.
+/// A name every reader takes: letters without accents, digits, `.`, `_` and `-`; the DXF's own
+/// layer when nothing is left.
 fn layer_name(name: &str) -> String {
     let plain = |c: char| if c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-') { c } else { '_' };
-    skraft_i18n::fold(name).chars().map(plain).collect::<String>().to_uppercase()
+    // Folded apart: the capitals typed are kept.
+    let fold = |c: char| {
+        let folded = skraft_i18n::fold(c.encode_utf8(&mut [0; 4]));
+        if c.is_uppercase() { folded.to_uppercase() } else { folded }
+    };
+    let name: String = name.trim().chars().flat_map(|c| fold(c).chars().collect::<Vec<_>>()).map(plain).collect();
+    if name.is_empty() { "0".to_owned() } else { name }
 }
 
 /// A number as the files write it: at most `decimals`, never `-0`.
@@ -195,7 +236,9 @@ mod tests {
 
     #[test]
     fn a_layer_is_named_without_accents_nor_spaces() {
-        assert_eq!(layer_name("Durchgängig groß"), "DURCHGANGIG_GROSS");
-        assert_eq!(layer_name("Évidé_11.0"), "EVIDE_11.0");
+        assert_eq!(layer_name("Durchgängig groß"), "Durchgangig_gross");
+        assert_eq!(layer_name("Évidé_11.0"), "Evide_11.0");
+        assert_eq!(layer_name("TOURILLON 5"), "TOURILLON_5");
+        assert_eq!(layer_name("  "), "0");
     }
 }

@@ -78,6 +78,8 @@ pub struct SkraftApp {
     /// The box before the cutting diagram shown is printed (docs/io/printing.md).
     print_cutting: Option<crate::workspaces::parts::dialogs::print::Dialog>,
     /// The parts list's options' box open (decision 0081).
+    /// The flat files' layers' box open (docs/io/flat-export.md#the-layers).
+    flat_layers: Option<crate::workspaces::common::dialogs::flat_layers::Dialog>,
     parts_options: Option<crate::workspaces::parts::dialogs::options::Dialog>,
     /// A material's box open (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     material_box: Option<crate::workspaces::common::dialogs::material::Dialog>,
@@ -371,6 +373,7 @@ impl SkraftApp {
             naming: None,
             export: None,
             print_cutting: None,
+            flat_layers: None,
             parts_options: None,
             cutting: None,
             material_box: None,
@@ -449,10 +452,15 @@ impl SkraftApp {
         app
     }
 
-    /// Readies a document's editor: the tools' settings, the user's.
+    /// Readies a document's editor: the tools' settings, the flat files' layout, the user's.
     fn setup(prefs: &Preferences) -> impl FnOnce(&mut Editor) + use<> {
         let tools = prefs.tool_options.clone();
-        move |e: &mut Editor| e.set_tool_settings(tools)
+        let presets = prefs.presets.clone();
+        move |e: &mut Editor| {
+            e.set_tool_settings(tools);
+            let layout = presets.last(&e.document().settings().units);
+            e.set_flat_layout(layout);
+        }
     }
 
     // ---- commands ------------------------------------------------------------------------------
@@ -672,6 +680,7 @@ impl eframe::App for SkraftApp {
         self.zoom_label.show(&ctx, self.prefs.zoom);
         self.naming_dialog(&ctx);
         self.export_dialog(&ctx);
+        self.flat_layers_dialog(&ctx);
         self.cutting_dialog(&ctx);
         self.print_cutting_dialog(&ctx, frame);
         self.parts_options_dialog(&ctx);
@@ -725,6 +734,8 @@ impl SkraftApp {
             // A newly shown document takes the tools' settings as they are now.
             if let Some(d) = self.docs.active_mut() {
                 d.editor.set_tool_settings(self.prefs.tool_options.clone());
+                let layout = self.prefs.presets.last(&d.editor.document().settings().units);
+                d.editor.set_flat_layout(layout);
             }
             self.last_shown = shown;
         } else if let Some(d) = self.docs.active()

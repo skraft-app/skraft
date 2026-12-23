@@ -8,7 +8,7 @@ use std::sync::Arc;
 use glam::{DAffine3, DMat3, DVec2, DVec3};
 use skraft_i18n::{t, tp};
 use skraft_kernel::Solid;
-use skraft_kernel::flat_file::{FlatDrawing, FlatFormat, LayerNames};
+use skraft_kernel::flat_file::{DEPTH, DIAMETER, FlatDrawing, FlatFormat, FlatLayout, FlatUnit, LineStyle, Rgb};
 use skraft_kernel::projection::{Projection, ProjectionTask, Region2, ToolSource, loop_points, parted};
 use skraft_model::{Direction, EntityPath, Frame};
 
@@ -43,7 +43,7 @@ const PATIENCE: f64 = 0.15;
 /// OpenCutList's colours: the outline, what runs through, the depths; and the faces not read.
 const OUTLINE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 const THROUGH: [f32; 4] = [0.68, 0.227, 1.0, 1.0];
-const DEPTH: [f32; 4] = [0.212, 0.212, 1.0, 1.0];
+const CLEARED: [f32; 4] = [0.212, 0.212, 1.0, 1.0];
 /// An overflow computed, apart from one drawn (magenta).
 const COMPUTED: [f32; 4] = [1.0, 0.25, 0.0, 1.0];
 const MISSED: [f32; 4] = [1.0, 0.03, 0.02, 0.45];
@@ -73,7 +73,9 @@ pub struct FlatExport {
     pub asked: ProjectionPreview,
     /// The file's.
     pub name: String,
-    format: FlatFormat,
+    /// The part's, written in it when the layout says so.
+    part: String,
+    layout: FlatLayout,
     /// Its origin the part's, else the outline's lower left corner.
     from_part: bool,
 }
@@ -81,13 +83,28 @@ pub struct FlatExport {
 impl FlatExport {
     /// The file, of the projection `p` asked for.
     pub fn file(&self, p: &Projection) -> Vec<u8> {
-        let names = LayerNames {
-            outline: t!("tool.export_flat.layer.outline"),
-            through: t!("tool.export_flat.layer.through"),
-            pocket: t!("tool.export_flat.layer.pocket"),
-            shaped: t!("tool.export_flat.layer.shaped"),
-        };
-        FlatDrawing::new(p, origin(p, self.from_part), &names).to_file(self.format)
+        FlatDrawing::new(p, origin(p, self.from_part), &self.layout, &self.part).to_file()
+    }
+}
+
+/// The app's layout of the flat files, in `unit` (docs/decisions/0095-flat-files-laid-out-line-by-line.md):
+/// strokes alone, the layers named in the user's language, a depth's by it.
+pub fn flat_layout(unit: FlatUnit) -> FlatLayout {
+    let line = |name: String, stroke: Rgb| LineStyle { written: true, name, stroke: Some(stroke), fill: None };
+    FlatLayout {
+        format: FlatFormat::default(),
+        unit,
+        depth_to_z: false,
+        outline: line(t!("tool.export_flat.layer.outline"), [0, 0, 255]),
+        through: line(t!("tool.export_flat.layer.through"), [255, 0, 255]),
+        through_bore: line(
+            format!("{}_{DIAMETER}_{}", t!("tool.export_flat.layer.bore"), t!("tool.export_flat.layer.through")),
+            [255, 0, 255],
+        ),
+        bore: line(format!("{}_{DIAMETER}_{DEPTH}", t!("tool.export_flat.layer.bore")), [0, 191, 255]),
+        pocket: line(format!("{}_{DEPTH}", t!("tool.export_flat.layer.pocket")), [0, 191, 255]),
+        shaped: line(t!("tool.export_flat.layer.shaped"), [128, 128, 128]),
+        text: LineStyle { written: false, ..line(t!("tool.export_flat.layer.text"), [0, 160, 0]) },
     }
 }
 
@@ -117,9 +134,14 @@ struct Lines {
     outline: Vec<Vec<DVec3>>,
     /// The slopes, cones and rounds, of no one depth.
     shaped: Vec<Vec<DVec3>>,
-    /// At the part's bottom.
-    through: Vec<Vec<DVec3>>,
-    depths: Vec<Vec<DVec3>>,
+    /// By kind ([`cut_kind`]): what runs through, at the part's bottom.
+    cuts: [CutLines; 4],
+}
+
+/// The lines of the cuts of a kind, a row of the layout's.
+#[derive(Debug, Default)]
+struct CutLines {
+    within: Vec<Vec<DVec3>>,
     /// What of the tools' traces runs past the part's edge, as drawn or found again.
     over: Vec<Vec<DVec3>>,
     /// The same, computed ([`OVERFLOW`]).
@@ -133,6 +155,11 @@ fn rings(region: &Region2) -> impl Iterator<Item = Vec<DVec2>> + '_ {
 /// The region's loops, each point at the depth `depth` gives there.
 fn sunk(region: &Region2, depth: impl Fn(DVec2) -> f64) -> Vec<Vec<DVec3>> {
     rings(region).map(|r| r.into_iter().map(|p| p.extend(-depth(p))).collect()).collect()
+}
+
+/// The place of a cut's kind in [`Lines::cuts`].
+fn cut_kind(through: bool, bore: bool) -> usize {
+    usize::from(through) * 2 + usize::from(bore)
 }
 
 impl Lines {
@@ -155,13 +182,13 @@ impl Lines {
         for m in &p.machinings {
             let depth = if m.through { p.thickness } else { m.depth };
             // As written: what the tool runs over, apart where it runs past the edge.
-            let within = if m.through { &mut out.through } else { &mut out.depths };
             let laid = |lines: Vec<Vec<DVec2>>| {
                 lines.into_iter().map(|l| l.into_iter().map(|q| q.extend(-depth)).collect::<Vec<_>>()).collect::<Vec<_>>()
             };
             for (cut, ring) in m.cuts.iter().flat_map(|c| rings(&c.region).map(move |r| (c, r))) {
                 let runs_over = m.open && !matches!(cut.source, ToolSource::Trace | ToolSource::Refused);
-                let past_edge = if cut.source == ToolSource::Walls { &mut out.computed } else { &mut out.over };
+                let CutLines { within, over, computed } = &mut out.cuts[cut_kind(m.through, cut.bore.is_some())];
+                let past_edge = if cut.source == ToolSource::Walls { computed } else { over };
                 if runs_over {
                     let pieces = parted(&ring, &borders);
                     let lines = |out: bool| chained(pieces.iter().filter(|p| p.2 == out).map(|p| (p.0, p.1)));
@@ -197,7 +224,7 @@ fn chained(segments: impl Iterator<Item = (DVec2, DVec2)>) -> Vec<Vec<DVec2>> {
     out
 }
 
-fn format(cx: &Cx<'_>) -> FlatFormat {
+pub(crate) fn format(cx: &Cx<'_>) -> FlatFormat {
     if cx.choice(FORMAT) == Some(SVG) { FlatFormat::Svg } else { FlatFormat::Dxf }
 }
 
@@ -270,12 +297,15 @@ impl Aim {
 
     /// The file asked for now.
     fn export(&self, cx: &Cx<'_>) -> FlatExport {
-        let format = format(cx);
+        // The bar's format is the layout's.
+        let layout = FlatLayout { format: format(cx), ..cx.flat_layout.clone() };
+        let part = self.part_name(cx);
         let name = match self.view {
-            Some(v) => format!("{} - {}", self.part_name(cx), v.label().to_uppercase()),
-            None => self.part_name(cx),
+            Some(v) => format!("{part} - {}", v.label().to_uppercase()),
+            None => part.clone(),
         };
-        FlatExport { asked: self.asked.clone(), name: file_name(&name, format.extension()), format, from_part: from_part(cx) }
+        let name = file_name(&name, layout.format.extension());
+        FlatExport { asked: self.asked.clone(), name, part, layout, from_part: from_part(cx) }
     }
 
     /// The part's name and side, its size so seen, its machinings, then what is to be known of
@@ -334,22 +364,28 @@ impl Aim {
         self.draw_missed(&p.missed.faces, d, cx);
         let l = &k.lines;
         let d = &mut cx.drawer(out).with_frame(self.axes * DAffine3::from_translation(DVec3::Z * p.top));
-        for (lines, closed, pen) in [
-            (&l.shaped, true, Pen::new(DEPTH).dotted()),
-            (&l.depths, false, Pen::new(DEPTH).width(2.0)),
-            (&l.through, false, Pen::new(THROUGH).width(2.0)),
-            (&l.outline, true, Pen::new(OUTLINE).width(2.5)),
-        ] {
+        let mut draw = |lines: &[Vec<DVec3>], closed: bool, pen: Pen| {
             d.pen(pen.over());
             for line in lines {
                 d.curve(line, closed);
             }
+        };
+        // What the file leaves out is not shown.
+        let layout = cx.flat_layout;
+        if layout.shaped.written {
+            draw(&l.shaped, true, Pen::new(CLEARED).dotted());
         }
-        for (lines, color) in [(&l.over, MAGENTA), (&l.computed, COMPUTED)] {
-            d.pen(Pen::new(color).width(2.0).dashed().over());
-            for line in lines {
-                d.curve(line, false);
-            }
+        let kinds = [(false, false), (false, true), (true, false), (true, true)];
+        let cuts = kinds.map(|(through, bore)| (through, layout.cut(through, bore).written, &l.cuts[cut_kind(through, bore)]));
+        for (through, _, cut) in cuts.iter().filter(|c| c.1) {
+            draw(&cut.within, false, Pen::new(if *through { THROUGH } else { CLEARED }).width(2.0));
+        }
+        if layout.outline.written {
+            draw(&l.outline, true, Pen::new(OUTLINE).width(2.5));
+        }
+        for (_, _, cut) in cuts.iter().filter(|c| c.1) {
+            draw(&cut.over, false, Pen::new(MAGENTA).width(2.0).dashed());
+            draw(&cut.computed, false, Pen::new(COMPUTED).width(2.0).dashed());
         }
         if let Some((lo, hi)) = p.bounds() {
             let off = DVec2::splat(d.px(((lo + hi) / 2.0).extend(0.0), FRAME_PX));

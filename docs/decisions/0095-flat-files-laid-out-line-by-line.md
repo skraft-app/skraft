@@ -25,15 +25,16 @@ names fixed.
    | Kind | Default name |
    |---|---|
    | Outline | `CONTOUR` |
-   | Through | `TRAVERSANT` |
+   | Cutout (through, no bore) | `TRAVERSANT` |
+   | Through bore | `PERCAGE_{diamètre}_TRAVERSANT` |
    | Blind bore | `PERCAGE_{diamètre}_{profondeur}` |
    | Pocket | `POCHE_{profondeur}` |
    | Shaped (slopes, countersinks, rounds) | `INDICATIF` |
    | Part's text | `TEXTE`, not written |
    | Sheet, offcuts, cuts | the cutting diagram's only |
 
-3. **A blind bore is not a pocket**: another tool makes it. Its layer tells its diameter and its
-   depth. A name without a variable puts them all on one layer.
+3. **A bore is neither a pocket nor a cutout**: another tool makes it. Its layer tells its
+   diameter, a blind one's its depth too. A name without a variable puts them all on one layer.
 4. **The default colours are today's**: strokes, no fill.
 5. **Filled, what is deeper is drawn over**: the outline, the pockets and bores from the shallowest,
    what runs through last. A hole is seen by its own fill, as OpenCutList's.
@@ -42,7 +43,9 @@ names fixed.
 7. **Beside the table**: the format, the unit, and for a DXF the contours flat or at their depth in
    Z. The origin, the overflow and the side stay with each export: they are the part's or the
    sheet's.
-8. **The tool still writes on a click.** Its bar gains « Calques… », which opens the box; the tool's
+8. **The tool's preview shows what is written**, in its own colours, read better on a part than the
+   file's; a kind left out of the file is not drawn.
+9. **The tool still writes on a click.** Its bar gains « Calques… », which opens the box; the tool's
    format is the layout's.
 
 **In steps**: the layout and its box, in « Exporter à plat »; then the cutting diagram's files.

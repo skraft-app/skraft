@@ -191,6 +191,8 @@ enum Group<'a> {
     Field(&'a ToolOption),
     Choice(&'a ToolOption),
     Toggles(Vec<&'a ToolOption>),
+    /// « Calques », the flat files' box (docs/io/flat-export.md#the-layers).
+    Layers,
 }
 
 /// The tool's options as its card's groups: the fields and the choices in the tool's order (a
@@ -231,7 +233,10 @@ fn shown_groups(widths: &[f32], room: f32, more: f32) -> usize {
 /// two, drawn like the ribbon's buttons; those past `room` points in its « » » menu.
 pub fn tool_options(ui: &mut egui::Ui, editor: &Editor, room: f32, actions: &mut Vec<Action>) {
     let options: Vec<_> = editor.tool_options().into_iter().filter(|o| !is_context_option(o)).collect();
-    let groups = groups(&options);
+    let mut groups = groups(&options);
+    if editor.tool_kind() == ToolKind::ExportFlat {
+        groups.push(Group::Layers);
+    }
     // Each group's width as last drawn, under the tool's options' keys: another tool, other
     // groups.
     let keys: Vec<_> = options.iter().map(|o| o.key).collect();
@@ -303,7 +308,20 @@ fn group_bar(ui: &mut egui::Ui, editor: &Editor, g: &Group, actions: &mut Vec<Ac
                 }
             });
         }
+        Group::Layers => {
+            let (label, tip) = layers_texts();
+            if option_button(ui, LAYERS, false, &label, &tip, None, None) {
+                actions.push(Action::FlatLayers);
+            }
+        }
     }
+}
+
+const LAYERS: &str = "option:layers";
+
+/// « Calques… » and what it does.
+fn layers_texts() -> (String, String) {
+    (skraft_i18n::ellipsis(t!("flat_layers.title")), t!("flat_layers.open_tip"))
 }
 
 /// A group in the card's « » » menu, as a small upright bar: each field on a row after its
@@ -350,6 +368,13 @@ fn group_menu(ui: &mut egui::Ui, editor: &Editor, g: &Group, actions: &mut Vec<A
                     ui.close();
                     actions.push(Action::ToolOption(o.key, OptionValue::Toggle(!on)));
                 }
+            }
+        }
+        Group::Layers => {
+            let (label, tip) = layers_texts();
+            if MenuEntry::new(&label).tip(&tip).handle(LAYERS.to_owned()).show(ui) {
+                ui.close();
+                actions.push(Action::FlatLayers);
             }
         }
     }

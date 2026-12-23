@@ -171,6 +171,48 @@ impl SkraftApp {
         }
     }
 
+    /// Opens the box of the flat files' layers, on the last ones and the format of the tool's bar.
+    pub(super) fn open_flat_layers(&mut self) {
+        use skraft_model::kernel::flat_file::FlatLayout;
+        let Some(d) = self.docs.active() else { return };
+        let mut layout: FlatLayout = self.prefs.presets.last(&d.editor.document().settings().units);
+        if let Some(format) = d.editor.flat_format() {
+            layout.format = format;
+        }
+        self.flat_layers = Some(crate::workspaces::common::dialogs::flat_layers::Dialog::new(d.id, layout));
+    }
+
+    /// The flat files' layers' box: what it validates is the user's, for every document.
+    pub(super) fn flat_layers_dialog(&mut self, ctx: &egui::Context) {
+        use crate::presets::Handled;
+        use crate::workspaces::common::dialogs::flat_layers::Answer;
+        use skraft_model::kernel::flat_file::FlatLayout;
+        let Some(dialog) = &mut self.flat_layers else { return };
+        let Some(d) = self.docs.by_id_mut(dialog.doc) else {
+            self.flat_layers = None;
+            return;
+        };
+        let names = self.prefs.presets.names::<FlatLayout>();
+        match dialog.show(ctx, &names) {
+            Answer::Open => {}
+            Answer::Cancel => self.flat_layers = None,
+            Answer::Run(layout) => {
+                self.prefs.presets.set_last(&layout);
+                d.editor.set_flat_format(layout.format);
+                d.editor.set_flat_layout(layout);
+                self.flat_layers = None;
+            }
+            Answer::Preset(event, layout) => {
+                let units = d.editor.document().settings().units.clone();
+                match self.prefs.presets.handle(event, &layout, &units) {
+                    Handled::Fill(layout) => dialog.layout = layout,
+                    Handled::Changed(said) => self.toasts.push(Note::success(said)),
+                    Handled::Refused(why) => self.toasts.push(Note::info(why)),
+                }
+            }
+        }
+    }
+
     /// Opens the parts list's options' box on the shown document's sort strategy (decision 0081).
     pub(super) fn open_parts_options(&mut self) {
         let Some(d) = self.docs.active() else { return };
