@@ -21,6 +21,7 @@ use skraft_i18n::t;
 use solidcore_record::brep::Brep as Record;
 
 mod bounds;
+mod clip;
 mod congruent;
 mod disjoint;
 
