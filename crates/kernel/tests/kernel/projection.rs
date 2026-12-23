@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_kernel::profile::{Corner, bulge_of, polygon};
-use skraft_kernel::projection::{Machining, MachiningKind, Projection, ProjectionTask, Slope, ToolSource};
+use skraft_kernel::projection::{Cone, Machining, MachiningKind, Projection, ProjectionTask, Slope, ToolSource};
 use skraft_kernel::record::{Loop2, Region2, Seg2};
 use skraft_kernel::{BooleanOp, ExportBody, ExportProduct, Job, Output, Solid, StepExport, Task, run};
 
@@ -74,7 +74,12 @@ fn untold(s: &Solid) -> f64 {
     let flat = |p: &Projection| p.levels.iter().map(|l| l.depth * area(&l.regions)).sum::<f64>();
     // An affine depth's volume: over the region's polygon, by triangles.
     let slanted = |p: &Projection| p.slopes.iter().map(|s| s.region.loops().map(|l| under(l, s)).sum::<f64>()).sum::<f64>();
-    let cleared = |p: &Projection| flat(p) + slanted(p);
+    // A whole cone's ring, its depth affine along its radius.
+    let conical = |c: &Cone| {
+        let [a, b] = c.radii;
+        PI * (c.apex * (b * b - a * a) + c.grade * 2.0 / 3.0 * (b.powi(3) - a.powi(3)))
+    };
+    let cleared = |p: &Projection| flat(p) + slanted(p) + p.cones.iter().map(conical).sum::<f64>();
     area(&a.outline) * a.thickness - cleared(&a) - cleared(&b) - s.volume().unwrap()
 }
 
@@ -108,8 +113,8 @@ fn a_cabineo_is_three_bores_one_over_the_edge() {
     assert!(untold(&s).abs() < 1e-3);
 }
 
-#[test]
-fn a_cabineo_read_back_from_step_is_the_same() {
+/// The solid written to STEP and read back.
+fn through_step(s: Solid) -> Solid {
     let body = ExportBody { name: "P".into(), solid: 0, mirrored: false, color: None, faces: vec![] };
     let export = StepExport {
         products: vec![ExportProduct { name: "P".into(), bodies: vec![body], children: vec![] }],
@@ -117,12 +122,16 @@ fn a_cabineo_read_back_from_step_is_the_same() {
         file_name: "p.step".into(),
         program: "Skraft".into(),
     };
-    let job = Job { inputs: vec![Arc::new(cut(&cabineo(100.0)))], tasks: vec![Task::ExportStep { export: Box::new(export) }] };
+    let job = Job { inputs: vec![Arc::new(s)], tasks: vec![Task::ExportStep { export: Box::new(export) }] };
     let Some(Output::StepFile(text)) = run(&job).unwrap().pop() else { panic!() };
     let read = run(&Job { inputs: vec![], tasks: vec![Task::ImportStep { bytes: text.into_bytes() }] }).unwrap().pop();
     let Some(Output::Step(read)) = read else { panic!() };
-    let s = read.products.iter().flat_map(|p| &p.bodies).next().unwrap().solid.clone();
-    assert_cabineo(&seen(&s), 100.0);
+    read.products.iter().flat_map(|p| &p.bodies).next().unwrap().solid.clone()
+}
+
+#[test]
+fn a_cabineo_read_back_from_step_is_the_same() {
+    assert_cabineo(&seen(&through_step(cut(&cabineo(100.0)))), 100.0);
 }
 
 /// The machining body gives the trace, through the job; one moved since would bite the part: the
@@ -332,6 +341,86 @@ fn slopes_in_and_beside_a_pocket() {
     let m = only(&p);
     assert!((m.depth - 8.0).abs() < 1e-6 && (area(std::slice::from_ref(&m.trace)) - 8000.0).abs() < 1e-3);
     assert!(untold(&s).abs() < 1e-3);
+}
+
+/// A countersink from the top's `r` at `depth` down to its apex, as deep as it is wide.
+fn countersink(x: f64, y: f64, r: f64, depth: f64) -> Solid {
+    let up = 3.0;
+    Solid::new_cone(DVec3::new(x, y, T - depth - r), 0.0, r + up, r + up).unwrap()
+}
+
+/// Countersunk, a hole through is a bore of its own radius, the countersink told beside; from
+/// below, only the hole is seen.
+#[test]
+fn a_countersunk_hole_is_a_bore_and_a_cone() {
+    let s = cut(&[drill(100.0, 100.0, 2.5, 20.0), countersink(100.0, 100.0, 6.0, 0.0)]);
+    assert_countersunk(&s);
+    // Its turned faces held as splines, as many STEP files hold them.
+    let mut r = s.record().clone();
+    let turned: Vec<usize> = (0..r.faces.len()).filter(|&f| s.face_turned(f as u32).is_some()).collect();
+    for f in &turned {
+        r.faces[*f].surface = r.faces[*f].nurbs.take().unwrap();
+    }
+    let splined = Solid::from_record(r);
+    assert!(turned.len() == 2 && turned.iter().all(|&f| splined.face_turned(f as u32).is_none()));
+    assert_countersunk(&splined);
+    assert_countersunk(&through_step(s));
+}
+
+#[track_caller]
+fn assert_countersunk(s: &Solid) {
+    let p = seen(s);
+    assert_eq!(p.missed, Default::default());
+    let m = only(&p);
+    let MachiningKind::Bores(b) = &m.kind else { panic!("{:?}", m.kind) };
+    assert!(m.through && !m.open && b.len() == 1 && (b[0].radius - 2.5).abs() < 1e-6);
+    let [c] = &p.cones[..] else { panic!("{:?}", p.cones) };
+    assert!(c.is_hollow() && c.centre.distance(v(100.0, 100.0)) < 1e-6);
+    assert!((c.radii[0] - 2.5).abs() < 1e-6 && (c.radii[1] - 6.0).abs() < 1e-6);
+    assert!(c.depth_at(c.radii[1]).abs() < 1e-6 && (c.depth_at(c.radii[0]) - 3.5).abs() < 1e-6);
+    assert!((area(&p.outline) - (600.0 * 300.0 - PI * 2.5 * 2.5)).abs() < 1e-3);
+    let q = s.project(&below(), &[]).unwrap();
+    assert!(q.cones.is_empty() && only(&q).through && q.missed == Default::default(), "{q:?}");
+    assert!(untold(s).abs() < 1e-3, "{}", untold(s));
+}
+
+/// Under a counterbore, the countersink starts at its floor and stays in its place.
+#[test]
+fn a_countersink_in_a_counterbore() {
+    let s = cut(&[drill(100.0, 100.0, 12.0, 5.0), drill(100.0, 100.0, 2.0, 20.0), countersink(100.0, 100.0, 6.0, 5.0)]);
+    let p = seen(&s);
+    let of: Vec<_> = p.machinings.iter().map(|m| (m.depth.round(), m.through, m.kind.clone())).collect();
+    let [(5.0, false, MachiningKind::Bores(a)), (18.0, true, MachiningKind::Bores(b))] = &of[..] else { panic!("{of:?}") };
+    assert!((a[0].radius - 12.0).abs() < 1e-6 && (b[0].radius - 2.0).abs() < 1e-6);
+    assert!((p.cones[0].depth_at(6.0) - 5.0).abs() < 1e-6 && untold(&s).abs() < 1e-3);
+}
+
+/// A blind bore with a drill's tip is as deep as its full width.
+#[test]
+fn a_drill_s_tip_ends_a_bore() {
+    let bore = drill(100.0, 100.0, 4.0, 8.0);
+    let tip = Solid::new_cone(DVec3::new(100.0, 100.0, T - 10.0), 0.0, 4.0, 2.0).unwrap();
+    let s = cut(&[bore.boolean(&tip, BooleanOp::Union).unwrap()]);
+    let p = seen(&s);
+    let m = only(&p);
+    assert!((m.depth - 8.0).abs() < 1e-6 && !m.through && matches!(&m.kind, MachiningKind::Bores(b) if b.len() == 1), "{m:?}");
+    assert!(p.cones[0].radii[0] == 0.0 && (p.cones[0].apex - 10.0).abs() < 1e-6);
+    assert!(p.missed == Default::default() && untold(&s).abs() < 1e-3);
+}
+
+/// Cut by the part's edge, a countersink is seen to it; standing, a cone hides nothing.
+#[test]
+fn cones_cut_and_standing() {
+    let s = cut(&[drill(100.0, 4.0, 2.0, 20.0), countersink(100.0, 4.0, 6.0, 0.0)]);
+    let p = seen(&s);
+    assert_eq!(p.missed, Default::default());
+    assert!(p.cones.len() == 1 && only(&p).through && !only(&p).open);
+    assert!((area(&p.outline) - (600.0 * 300.0 - PI * 4.0)).abs() < 1e-3, "{}", area(&p.outline));
+    let pin = Solid::new_cone(DVec3::new(300.0, 150.0, T), 10.0, 6.0, 4.0).unwrap();
+    let s = board_box().boolean(&pin, BooleanOp::Union).unwrap();
+    let p = seen(&s);
+    assert!(p.cones.len() == 1 && !p.cones[0].is_hollow() && p.missed == Default::default());
+    assert!((p.thickness - 22.0).abs() < 1e-6 && untold(&s).abs() < 1e-3);
 }
 
 /// Cabineos at places, angles and overflows drawn at random, the board placed anywhere.

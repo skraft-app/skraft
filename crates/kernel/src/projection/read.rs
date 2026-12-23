@@ -1,17 +1,19 @@
 //! Reads a solid's faces across a view as regions, and what is seen of them.
 
-use glam::{DAffine3, DVec3};
+use glam::{DAffine3, DVec2, DVec3};
 use solidcore_ops::body::Body;
 use solidcore_ops::boolean::BooleanOp;
-use solidcore_ops::prism::{parallel_faces, planar_regions_boolean};
+use solidcore_ops::prism::{RegionPlace, parallel_faces, planar_regions_boolean, region_place, segment_point};
 use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec3};
 
+use super::cones::cones;
 use super::machinings::{Depth, Tool, machinings};
 use super::slanted::{Height, Laying, slanted};
-use super::tiling::{Tiling, area, at, bounds, centroid, facets, polygons, slack};
-use super::{CrossBore, Level, Missed, Projection, ProjectionTask, Slope};
+use super::tiling::{Tiling, area, at, bounds, facets, inside, polygons, side, slack, v};
+use super::{Cone, CrossBore, Level, Missed, Projection, ProjectionTask, Slope};
 use crate::clip::{self, Paths};
 use crate::engine::guarded;
+use crate::profile::Side;
 use crate::{Error, Result, Solid};
 
 const CALL: &str = "projection";
@@ -77,7 +79,7 @@ pub(super) fn seen(solid: &Solid, frame: &DAffine3) -> Result<Seen> {
         }
     };
     for f in read.faces {
-        f.regions.into_iter().for_each(|r| add(f.up, r, Height::flat(f.level)));
+        f.regions.into_iter().for_each(|r| add(f.up, r, Height::Flat(f.level)));
     }
     if other > 0 {
         let slanted = slanted(solid, frame);
@@ -98,10 +100,17 @@ pub(super) fn seen(solid: &Solid, frame: &DAffine3) -> Result<Seen> {
             }
         }
     }
-    if faces.is_empty() {
-        return Err(err("no planar face turned to the view"));
+    if other > 0 {
+        for (up, regions, height) in cones(solid, frame) {
+            other = other.saturating_sub(1);
+            regions.into_iter().for_each(|r| add(up, r, height));
+        }
     }
-    faces.sort_by(|a, b| b.height.is_flat().cmp(&a.height.is_flat()).then(b.height.at.total_cmp(&a.height.at)));
+    if faces.is_empty() {
+        return Err(err("no face to project turned to the view"));
+    }
+    let level = |f: &Face| if let Height::Flat(at) = f.height { at } else { f64::NEG_INFINITY };
+    faces.sort_by(|a, b| level(b).total_cmp(&level(a)));
     let (faces, hidden) = uncovered(faces)?;
     Ok(Seen { top, bottom, faces, under, other, hidden })
 }
@@ -126,9 +135,8 @@ fn uncovered(faces: Vec<Face>) -> Result<(Vec<Face>, f64)> {
             if area(&common) <= slack(&paths[i]).min(slack(&paths[j])) {
                 continue;
             }
-            // A solid's faces do not cross: the one higher at a point between them all is so over
-            // all they share, and their heights being affine, the centroid is as good as one.
-            let p = centroid(&common);
+            // A solid's faces do not cross: the one higher at a point is so over all they share.
+            let Some(p) = inside(&common) else { continue };
             if faces[j].height.over(p) >= faces[i].height.over(p) {
                 over[i].push(j);
             } else {
@@ -161,13 +169,11 @@ fn less(region: &Region2, others: &[Region2]) -> Result<Vec<Region2>> {
     if left.is_empty() {
         return Ok(vec![]);
     }
-    // One tile of all its loops: its cover sorts them into regions.
-    let mut loops = left.iter().map(|p| {
+    let loops = left.iter().map(|p| {
         let p: Vec<_> = p.iter().map(|q| at((*q).into())).collect();
         Loop2 { segs: (0..p.len()).map(|i| Seg2::Line { a: p[i], b: p[(i + 1) % p.len()] }).collect() }
     });
-    let all = Region2 { outer: loops.next().unwrap_or_default(), holes: loops.collect() };
-    Ok(Tiling::new(&[all]).cover(&[true]).ok_or_else(unclosed)?.into_iter().map(|c| c.region).collect())
+    Tiling::sorted(loops.collect()).ok_or_else(unclosed)
 }
 
 /// A machining body's footprint, when it is a plain prism along the view.
@@ -226,13 +232,19 @@ impl Solid {
             let machinings = machinings(&tiling, &depths, thickness, s.top, task.overflow, bodies)?.ok_or_else(unclosed)?;
 
             let mut levels: Vec<Level> = Vec::new();
-            let mut slopes = Vec::new();
+            let (mut slopes, mut cones) = (Vec::new(), Vec::new());
             for Face { region, height } in s.faces {
-                if !height.is_flat() {
-                    slopes.push(Slope { region, depth: s.top - height.at, grade: -height.grade });
-                    continue;
-                }
-                let depth = (s.top - height.at).max(0.0);
+                let depth = match height {
+                    Height::Flat(at) => (s.top - at).max(0.0),
+                    Height::Slope { at, grade } => {
+                        slopes.push(Slope { region, depth: s.top - at, grade: -grade });
+                        continue;
+                    }
+                    Height::Cone { centre, apex, rise } => {
+                        cones.push(Cone { radii: reach(&region, centre), region, centre, apex: s.top - apex, grade: -rise });
+                        continue;
+                    }
+                };
                 match levels.last_mut() {
                     Some(l) if depth - l.depth <= LEVEL => l.regions.push(region),
                     _ => levels.push(Level { depth, regions: vec![region] }),
@@ -240,18 +252,37 @@ impl Solid {
             }
             let (cross_bores, theirs) = cross_bores(self, &task.frame)?;
             let missed = Missed { faces: s.other.saturating_sub(theirs) as u32, hidden: s.hidden };
-            Ok(Projection { outline, thickness, levels, slopes, machinings, cross_bores, missed })
+            Ok(Projection { outline, thickness, levels, slopes, cones, machinings, cross_bores, missed })
         })
     }
 }
 
+/// A face's shallowest depth. A drill's tip, a cone down to its apex, is a floor: a bore's depth is
+/// where its tip starts.
 fn depth(f: &Face, top: f64) -> Depth {
-    let highest = if f.height.is_flat() {
-        f.height.at
-    } else {
-        facets(&f.region.outer).iter().map(|p| f.height.over((*p).into())).fold(f64::NEG_INFINITY, f64::max)
+    let corners = || facets(&f.region.outer).into_iter().map(|p| f.height.over(p.into())).fold(f64::NEG_INFINITY, f64::max);
+    let (highest, floor) = match f.height {
+        Height::Flat(at) => (at, true),
+        Height::Slope { .. } => (corners(), false),
+        Height::Cone { centre, apex, rise } => {
+            let [near, far] = reach(&f.region, centre);
+            (apex + rise * if rise > 0.0 { far } else { near }, rise > 0.0 && near == 0.0)
+        }
     };
-    Depth { from: (top - highest).max(0.0), floor: f.height.is_flat() }
+    Depth { from: (top - highest).max(0.0), floor }
+}
+
+/// The nearest and the farthest a cone's region gets from its axis.
+fn reach(region: &Region2, centre: DVec2) -> [f64; 2] {
+    let near = |s: &Seg2| match side(s) {
+        Some(Side::Arc { c, r, .. }) if c.distance(centre) <= LEVEL => r,
+        Some(s) => s.distance(centre),
+        None => 0.0,
+    };
+    let nearest = region.loops().flat_map(|l| &l.segs).map(near).fold(f64::INFINITY, f64::min);
+    let farthest = region.outer.segs.iter().map(|s| v(segment_point(s, 0.0)).distance(centre)).fold(0.0, f64::max);
+    let over_apex = matches!(region_place(region, at(centre)), Ok(RegionPlace::Inside));
+    [if over_apex { 0.0 } else { nearest }, farthest]
 }
 
 /// The whole round holes not along the view, in the frame, and how many faces they have.

@@ -7,6 +7,8 @@ use serde::{Deserialize, Serialize};
 use solidcore_record::Region2;
 
 #[cfg(feature = "engine")]
+mod cones;
+#[cfg(feature = "engine")]
 mod machinings;
 #[cfg(feature = "engine")]
 mod read;
@@ -40,6 +42,8 @@ pub struct Projection {
     pub levels: Vec<Level>,
     /// The slanted planar faces seen, each at a depth of its own at each point.
     pub slopes: Vec<Slope>,
+    /// The cones along the view seen: countersinks, chamfered rims, drills' tips.
+    pub cones: Vec<Cone>,
     /// The shallowest first, those through last.
     pub machinings: Vec<Machining>,
     /// Its whole round holes that do not run along the view.
@@ -69,11 +73,36 @@ impl Slope {
     }
 }
 
+/// A face on a cone along the view, seen flat.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Cone {
+    pub region: Region2,
+    pub centre: DVec2,
+    /// The nearest and the farthest it gets from its axis: none at a drill's tip.
+    pub radii: [f64; 2],
+    /// Its cone's depth at the axis.
+    pub apex: f64,
+    /// How much deeper it gets away from the axis, mm for a mm: negative for a hollow one.
+    pub grade: f64,
+}
+
+impl Cone {
+    /// Its depth at `radius` from its axis.
+    pub fn depth_at(&self, radius: f64) -> f64 {
+        self.apex + self.grade * radius
+    }
+
+    /// Is it hollow (a countersink), rather than standing (a pin's chamfered end)?
+    pub fn is_hollow(&self) -> bool {
+        self.grade < 0.0
+    }
+}
+
 /// What the projection does not tell of the solid: nothing when all are zero, the solid's volume
 /// then being its outline's less what both sides take away.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Missed {
-    /// Faces neither planar nor along the view (a round, a countersink), the cross bores' apart:
+    /// Faces neither planar, nor along the view, nor on a cone along it (a round), the cross bores' apart:
     /// not projected.
     pub faces: u32,
     /// The area of the faces turned to the view that others hide (an undercut), mm².

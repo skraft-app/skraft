@@ -1,5 +1,5 @@
 ---
-status: under way (planar faces built, in the kernel only; no export nor nesting uses it yet)
+status: under way (planar faces and cones along the view built; no export nor nesting uses it yet)
 code: [crates/kernel/src/projection/, crates/kernel/src/clip.rs, crates/kernel/tests/kernel/projection.rs]
 ---
 
@@ -22,14 +22,15 @@ solid that cannot be projected fails its own output, not the job.
   (`clip`, facets within a micrometre of the arcs), and the higher of two is read at the centroid
   of what they share, a solid's faces never crossing; only those are cut, by SolidCore's exact
   boolean, or by the polygons themselves (a nanometre's grid) when every border is straight.
-- **What the projection does not tell** is said (`Missed`): the curved faces not along the view
-  (a round, a countersink), not projected yet; the area hidden (an undercut). With neither, nor a
-  cross bore, the outline × the thickness less what both sides clear is the solid's volume.
+- **What the projection does not tell** is said (`Missed`): the curved faces neither along the view
+  nor on a cone along it (a round), not projected yet; the area hidden (an undercut). With
+  neither, nor a cross bore, the outline × the thickness less what both sides clear is the solid's
+  volume.
 - **The depths run from the solid's highest point**, a slope's or a curved face's edge as well as a
   flat face.
 - **Cross bores**: the whole round holes not along the view (a dowel's in an edge), in the frame.
 
-Not yet: curved faces from their mesh. A solid with no planar face turned to the view is refused.
+Not yet: the other curved faces. A solid with no face to project turned to the view is refused.
 
 ## Slanted faces
 
@@ -42,6 +43,23 @@ shape has thousands, each in its own plane.
 
 A slope is no machining, having no depth of its own. Wholly deeper than a pocket's floor, it is in
 the place that pocket clears; else the pocket's tool must spare it.
+
+## Cones
+
+A face on a cone along the view is turned one way all over: seen flat, it covers what its edges go
+round, exactly, nothing sampled but the edges a boolean traced. It is a countersink, a chamfered
+rim, a drill's tip, or standing, a pin's end (`Cone`: its region, its centre, the radii it runs
+between, its depth by the radius).
+
+- **Its edges**: a circle about the view, an arc; a line, a line; a curve traced by a boolean, by
+  where it runs: on a bore's wall, the bore's circle; about the cone's axis, a circle; in a plane
+  along the view (a countersink cut by the part's edge), a line. With any other, the face is
+  missed.
+- **A cone held as a spline**, as many STEP files hold them (half of one, even), is the one
+  SolidCore proves it is (`analytic_label`).
+- Like a slope, it is **no machining**: a countersunk hole is a bore of its own radius, the
+  countersink told beside. But **a drill's tip**, a cone down to its apex, is the floor of its bore,
+  whose depth is where the tip starts.
 
 ## Side by side
 
@@ -90,8 +108,8 @@ part is; a body may be shared, moved, or cut by another.
 
 - A bore leaving no wall is known by its body only; one through the edge is a notch of the
   outline.
-- A countersink over a hole through covers it: the hole is not given until curved faces are
-  projected (`Missed::faces` tells).
+- A hole through whose rims are rounded on both sides is seen as wide as its rounds, until they are
+  projected (`Missed::faces` tells); rounded on one side, it is not given.
 - A free curve shared by a slope and the floor under it (an oval pocket's in a slope) may be split
   differently on each: they are then not joined.
 - A faceted shape's circles are polygons: its bores are pockets.

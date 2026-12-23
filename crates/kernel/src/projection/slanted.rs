@@ -16,34 +16,43 @@ use crate::polyhedron::newell;
 use crate::snaps::plane_of;
 
 /// Under this lean a plane is across the view or along it, as SolidCore's `parallel_faces` has it.
-const LEAN: f64 = 1e-9;
+pub(super) const LEAN: f64 = 1e-9;
 /// An ellipse as near to a circle (mm) is one: a bore along the view through a slanted face.
 const ROUND: f64 = 1e-6;
 
-/// The height of a planar face over the view's plane, at a point of it.
+/// The height of a face over the view's plane, at a point of it.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Height {
-    pub at: f64,
-    /// What it gains along X and Y; none for a flat face.
-    pub grade: DVec2,
+pub(super) enum Height {
+    Flat(f64),
+    /// At the frame's origin, and what it gains along X and Y.
+    Slope {
+        at: f64,
+        grade: DVec2,
+    },
+    /// At its axis, and what it gains away from it: a countersink's rises.
+    Cone {
+        centre: DVec2,
+        apex: f64,
+        rise: f64,
+    },
 }
 
 impl Height {
-    pub fn flat(at: f64) -> Height {
-        Height { at, grade: DVec2::ZERO }
-    }
-
     /// Of the plane at `level` along `normal`, turned to the view.
     fn slanted(normal: DVec3, level: f64) -> Height {
-        Height { at: level / normal.z, grade: -normal.truncate() / normal.z }
+        Height::Slope { at: level / normal.z, grade: -normal.truncate() / normal.z }
     }
 
     pub fn is_flat(&self) -> bool {
-        self.grade == DVec2::ZERO
+        matches!(self, Height::Flat(_))
     }
 
     pub fn over(&self, p: DVec2) -> f64 {
-        self.at + self.grade.dot(p)
+        match *self {
+            Height::Flat(at) => at,
+            Height::Slope { at, grade } => at + grade.dot(p),
+            Height::Cone { centre, apex, rise } => apex + rise * p.distance(centre),
+        }
     }
 }
 
