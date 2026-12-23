@@ -348,6 +348,9 @@ impl Editor {
                 if !matches!(result, Err(KernelError::Cancelled)) {
                     self.flat_parts.answered(asked, super::projected(result));
                 }
+            } else if let Some(k) = self.file_parts.take_asked(id) {
+                self.file_parts.answered(k, super::projected(result));
+                self.ask_file_parts();
             } else if let Some(name) = self.exporting.remove(&id) {
                 self.exported(name, result);
             } else if self.imprint_ask.as_ref().is_some_and(|a| a.job == id) {
@@ -627,7 +630,7 @@ impl Editor {
 
     /// Is a file being written?
     pub fn is_exporting(&self) -> bool {
-        !self.exporting.is_empty() || !self.flat_exports.is_empty()
+        !self.exporting.is_empty() || !self.flat_exports.is_empty() || self.file_parts.under_way()
     }
 
     /// Is a file being read?
@@ -861,6 +864,7 @@ impl Editor {
         self.flat_exports.clear();
         self.forget_projections();
         self.flat_parts = Default::default();
+        self.drop_file_parts();
         self.queue.clear();
         self.collected.clear();
         self.made_unique.clear();

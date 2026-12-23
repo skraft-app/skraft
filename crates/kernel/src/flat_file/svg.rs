@@ -79,15 +79,16 @@ pub(super) fn write(d: &FlatDrawing) -> String {
                     Contour::Circle { centre, radius } => {
                         writeln!(out, "  <circle cx=\"{}\" cy=\"{}\" r=\"{}\"/>", s.n(centre.x), s.n(-centre.y), s.n(*radius))
                     }
-                    Contour::Path(_) => writeln!(out, "  <path d=\"{}\"/>", path(&s, c)),
+                    Contour::Path(_) | Contour::Line(_) => writeln!(out, "  <path d=\"{}\"/>", path(&s, c)),
                 };
             }
         }
         for t in &layer.texts {
+            let turn = if t.turned { format!(" transform=\"rotate(-90 {})\"", s.at(t.at)) } else { String::new() };
             let _ = writeln!(
                 out,
                 // Capitals are some seven tenths of the font's size.
-                "  <text x=\"{}\" y=\"{}\" font-family=\"sans-serif\" font-size=\"{}\" text-anchor=\"middle\" fill=\"{}\" stroke=\"none\">{}</text>",
+                "  <text x=\"{}\" y=\"{}\" font-family=\"sans-serif\" font-size=\"{}\" text-anchor=\"middle\" fill=\"{}\" stroke=\"none\"{turn}>{}</text>",
                 s.n(t.at.x),
                 s.n(t.height / 2.0 - t.at.y),
                 s.n(t.height / 0.7),
@@ -109,6 +110,7 @@ fn colour(c: Option<Rgb>) -> String {
 fn path(s: &Scale, c: &Contour) -> String {
     match c {
         Contour::Path(p) => sides(s, p),
+        Contour::Line([a, b]) => format!("M{} L{}", s.at(*a), s.at(*b)),
         Contour::Circle { centre, radius } => {
             let half = |x: f64| Vertex { at: centre + DVec2::X * x, bulge: 1.0 };
             sides(s, &[half(*radius), half(-radius)])

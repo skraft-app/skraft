@@ -49,7 +49,7 @@ mod view;
 pub use clipboard::{Clip, Content};
 pub use document::cap_histories;
 use document::{After, Pending, Probe};
-pub use flat_parts::{FlatArea, FlatPart};
+pub use flat_parts::{FilePart, FlatArea, FlatPart};
 pub use links::LinkAct;
 pub use loading::{LoadEnd, LoadKind, Loading};
 pub use naming::{NameTarget, Naming};
@@ -149,6 +149,8 @@ pub struct Editor {
     flat_layout: skraft_kernel::flat_file::FlatLayout,
     /// The parts the cutting diagrams draw.
     flat_parts: flat_parts::FlatParts,
+    /// Those a cutting diagram's files wait for.
+    file_parts: flat_parts::FileParts,
     /// The files written, until the app takes them to save them: their names and bytes.
     exported: VecDeque<(String, Vec<u8>)>,
     /// The jobs of [`Editor::crash_kernel`] still out, and what came back of them.
@@ -438,6 +440,7 @@ impl Editor {
             flat_exports: HashMap::new(),
             flat_layout: tools::export_flat::flat_layout(skraft_kernel::LengthUnit::default()),
             flat_parts: flat_parts::FlatParts::default(),
+            file_parts: flat_parts::FileParts::default(),
             exported: VecDeque::new(),
             probes: HashMap::new(),
             probe_report: Vec::new(),

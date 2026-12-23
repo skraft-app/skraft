@@ -10,7 +10,7 @@ use skraft_i18n::{t, tp};
 use skraft_kernel::flat_file::{DEPTH, DIAMETER, FlatDrawing, FlatFormat, FlatLayout, LineStyle, Rgb};
 use skraft_kernel::projection::{Projection, ProjectionTask, Region2, ToolSource, loop_points, parted};
 use skraft_kernel::{LengthUnit, Solid};
-use skraft_model::{Direction, EntityPath, Frame};
+use skraft_model::{Direction, EntityPath, Frame, Part};
 
 use super::kit::face::{Face, face_triangles};
 use super::kit::face_aim::{Hold, axes_on, line_along, line_ends, side_near};
@@ -55,6 +55,15 @@ pub struct ProjectionPreview {
     /// In the order of the task's.
     pub tools: Vec<Arc<Solid>>,
     pub task: ProjectionTask,
+}
+
+impl ProjectionPreview {
+    /// `part` seen in `frame` (its axes), its open pockets run `overflow` past its edge (mm).
+    pub(crate) fn of(part: &Part, frame: DAffine3, overflow: f64) -> Self {
+        let (tools, placed) = (part.negatives().enumerate()).map(|(i, b)| (part.solid_of(b).clone(), (i as u32 + 1, b.placement))).unzip();
+        let task = ProjectionTask { frame, overflow: Some(overflow).filter(|o| *o > 0.0), tools: placed };
+        ProjectionPreview { shape: part.shape().clone(), tools, task }
+    }
 }
 
 impl PartialEq for ProjectionPreview {
@@ -105,6 +114,9 @@ pub fn flat_layout(unit: LengthUnit) -> FlatLayout {
         pocket: line(format!("{}_{DEPTH}", t!("tool.export_flat.layer.pocket")), [0, 191, 255]),
         shaped: line(t!("tool.export_flat.layer.shaped"), [128, 128, 128]),
         text: LineStyle { written: false, ..line(t!("tool.export_flat.layer.text"), [0, 160, 0]) },
+        sheet: line(t!("tool.export_flat.layer.sheet"), [0, 104, 255]),
+        offcut: LineStyle { written: false, ..line(t!("tool.export_flat.layer.offcut"), [170, 170, 170]) },
+        cut: LineStyle { written: false, ..line(t!("tool.export_flat.layer.cut"), [255, 0, 0]) },
     }
 }
 
@@ -279,10 +291,7 @@ impl Aim {
         };
         let axes = DAffine3::from_mat3_translation(axes, to_world.translation);
         let frame = DAffine3::from_mat3(to_world.matrix3.inverse() * axes.matrix3);
-        let (tools, placed) = (part.negatives().enumerate()).map(|(i, b)| (part.solid_of(b).clone(), (i as u32 + 1, b.placement))).unzip();
-        let overflow = Some(cx.length(OVERFLOW)).filter(|o| *o > 0.0);
-        let task = ProjectionTask { frame, overflow, tools: placed };
-        let asked = ProjectionPreview { shape: part.shape().clone(), tools, task };
+        let asked = ProjectionPreview::of(part, frame, cx.length(OVERFLOW));
         Some(Aim { path, face, along, axes, view: view_of(frame.matrix3.z_axis), asked })
     }
 
@@ -376,7 +385,7 @@ impl Aim {
             draw(&l.shaped, true, Pen::new(CLEARED).dotted());
         }
         let kinds = [(false, false), (false, true), (true, false), (true, true)];
-        let cuts = kinds.map(|(through, bore)| (through, layout.cut(through, bore).written, &l.cuts[cut_kind(through, bore)]));
+        let cuts = kinds.map(|(through, bore)| (through, layout.machining(through, bore).written, &l.cuts[cut_kind(through, bore)]));
         for (through, _, cut) in cuts.iter().filter(|c| c.1) {
             draw(&cut.within, false, Pen::new(if *through { THROUGH } else { CLEARED }).width(2.0));
         }

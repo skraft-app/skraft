@@ -1959,6 +1959,9 @@ tool:
       pocket: "POCHE"
       shaped: "RELIEF"
       text: "TEXTE"
+      sheet: "PANNEAU"
+      offcut: "CHUTE"
+      cut: "COUPE"
     option:
       format: "Format"
       format_tip: "Le format du fichier écrit au clic"

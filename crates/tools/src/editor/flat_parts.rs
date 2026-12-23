@@ -159,3 +159,87 @@ impl Editor {
         }
     }
 }
+
+/// A part as a cutting diagram's file has it.
+#[derive(Clone, Debug)]
+pub struct FilePart {
+    pub seen: Projection,
+    /// Is there something to machine from its other side, that the file does not tell?
+    pub behind: bool,
+}
+
+/// The parts seen for a cutting diagram's files, each from its two sides, in turn.
+#[derive(Default)]
+pub(super) struct FileParts {
+    asked: Vec<ProjectionPreview>,
+    /// By their place in `asked`, as the answers.
+    jobs: HashMap<JobId, usize>,
+    next: usize,
+    seen: Vec<Option<Result<Projection, String>>>,
+}
+
+impl FileParts {
+    pub fn under_way(&self) -> bool {
+        self.seen.iter().any(Option::is_none)
+    }
+
+    pub fn take_asked(&mut self, id: JobId) -> Option<usize> {
+        self.jobs.remove(&id)
+    }
+
+    pub fn answered(&mut self, k: usize, result: Result<Projection, String>) {
+        self.seen[k] = Some(result);
+    }
+}
+
+impl Editor {
+    /// Asks the kernel for the parts `components` as the files of a cutting diagram have them:
+    /// seen from `side`, their machinings run `overflow` past their edge (mm). In place of those
+    /// asked before.
+    pub fn see_for_files(&mut self, components: &[Id], side: PartShapes, overflow: f64) {
+        self.drop_file_parts();
+        let Some(normal) = side.normal() else { return };
+        for part in components.iter().filter_map(|c| self.history.document().part(*c).ok()) {
+            let from = |normal| DAffine3::from_mat3(along_part(normal, &DAffine3::IDENTITY, false));
+            self.file_parts.asked.push(ProjectionPreview::of(part, from(normal), overflow));
+            self.file_parts.asked.push(ProjectionPreview::of(part, from(-normal), 0.0));
+        }
+        self.file_parts.seen = vec![None; self.file_parts.asked.len()];
+        self.ask_file_parts();
+    }
+
+    /// Has the kernel see the next ones, a few at a time.
+    pub(super) fn ask_file_parts(&mut self) {
+        while self.file_parts.jobs.len() < MAX_JOBS
+            && let Some(asked) = self.file_parts.asked.get(self.file_parts.next).cloned()
+        {
+            let id = self.project(&asked);
+            self.file_parts.jobs.insert(id, self.file_parts.next);
+            self.file_parts.next += 1;
+        }
+    }
+
+    /// The parts asked for ([`Editor::see_for_files`]), in their order, once all have come;
+    /// `Err`, why one could not be seen.
+    pub fn take_file_parts(&mut self) -> Option<Vec<Result<FilePart, String>>> {
+        if self.file_parts.under_way() {
+            return None;
+        }
+        let mut seen = std::mem::take(&mut self.file_parts).seen.into_iter().flatten();
+        let mut out = Vec::new();
+        while let (Some(front), Some(back)) = (seen.next(), seen.next()) {
+            let machined = |p: &Projection| {
+                p.machinings.iter().any(|m| !m.through) || !(p.slopes.is_empty() && p.cones.is_empty() && p.rounds.is_empty())
+            };
+            out.push(front.map(|seen| FilePart { seen, behind: back.is_ok_and(|p| machined(&p)) }));
+        }
+        Some(out)
+    }
+
+    /// Gives up on the parts asked for.
+    pub(super) fn drop_file_parts(&mut self) {
+        for id in std::mem::take(&mut self.file_parts).jobs.into_keys() {
+            self.kernel.cancel(id);
+        }
+    }
+}

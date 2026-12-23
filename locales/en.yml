@@ -1782,6 +1782,9 @@ tool:
       pocket: "POCKET"
       shaped: "RELIEF"
       text: "TEXT"
+      sheet: "SHEET"
+      offcut: "OFFCUT"
+      cut: "CUT"
     option:
       format: "Format"
       format_tip: "The format of the file a click writes"

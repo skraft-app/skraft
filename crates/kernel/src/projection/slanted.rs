@@ -109,7 +109,7 @@ pub(super) fn slanted(solid: &Solid, frame: &DAffine3) -> Slanted {
             if !up {
                 p.reverse();
             }
-            Loop2 { segs: (0..p.len()).map(|i| Seg2::Line { a: at(p[i]), b: at(p[(i + 1) % p.len()]) }).collect() }
+            super::polygon(&p)
         };
         let region = Region2 { outer: one(&outer), holes: holes.iter().map(one).collect() };
         out.straight.push((up, region, Height::slanted(n, level)));

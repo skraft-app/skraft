@@ -2,8 +2,8 @@
 
 use std::f64::consts::{FRAC_PI_4, PI};
 
-use glam::{DAffine3, DVec2, DVec3};
-use skraft_kernel::flat_file::{Contour, FlatDrawing, FlatFormat, FlatLayout, LineStyle, Rgb};
+use glam::{DAffine2, DAffine3, DVec2, DVec3};
+use skraft_kernel::flat_file::{Contour, FlatDrawing, FlatFormat, FlatLayout, Laid, LineStyle, Rgb, Sheet};
 use skraft_kernel::projection::{Projection, ProjectionTask};
 use skraft_kernel::{BooleanOp, LengthUnit, Solid};
 
@@ -20,6 +20,9 @@ fn layout(format: FlatFormat) -> FlatLayout {
         pocket: line("POCHE_{depth}", [0, 191, 255]),
         shaped: line("INDICATIF", [128, 128, 128]),
         text: LineStyle { written: false, ..line("TEXTE", [0, 160, 0]) },
+        sheet: line("PANNEAU", [0, 104, 255]),
+        offcut: line("CHUTE", [170, 170, 170]),
+        cut: line("COUPE", [255, 0, 0]),
     }
 }
 
@@ -163,4 +166,51 @@ fn an_island_is_not_filled() {
     assert_eq!(paths(&l), 3);
     l.pocket.fill = Some([200, 200, 200]);
     assert_eq!(paths(&l), 2);
+}
+
+/// Two boards on a sheet, one turned a quarter, the other its other hand.
+#[test]
+fn a_sheet_lays_its_parts() {
+    let p = board();
+    let (lo, hi) = p.bounds().unwrap();
+    let size = hi - lo;
+    let turned = DAffine2::from_angle_translation(std::f64::consts::FRAC_PI_2, DVec2::new(size.y, 0.0) - DVec2::new(-lo.y, lo.x));
+    let mirrored = DAffine2::from_scale_angle_translation(DVec2::new(1.0, -1.0), 0.0, DVec2::new(1000.0 - lo.x, hi.y));
+    let sheet = Sheet {
+        size: DVec2::new(3000.0, 2000.0),
+        parts: vec![Laid { part: &p, at: turned, text: "A" }, Laid { part: &p, at: mirrored, text: "B" }],
+        offcuts: vec![(DVec2::new(2000.0, 0.0), DVec2::new(1000.0, 2000.0))],
+        cuts: vec![[DVec2::new(1990.0, 0.0), DVec2::new(1990.0, 2000.0)]],
+    };
+    let mut l = layout(FlatFormat::Dxf);
+    l.text.written = true;
+    let d = FlatDrawing::of_sheet(&sheet, &l);
+    assert_eq!(d.bounds, (DVec2::ZERO, sheet.size));
+    let names: Vec<&str> = d.layers.iter().map(|l| l.name.as_str()).collect();
+    assert_eq!((names[0], names[1], names[2], names[names.len() - 1]), ("PANNEAU", "CHUTE", "CONTOUR", "COUPE"));
+    let outlines = &d.layers[2].areas;
+    let one = drawn(&p, DVec2::ZERO);
+    assert_eq!(outlines.len(), 2 * one.layers[0].areas.len());
+    let texts = &d.layers.iter().find(|l| l.name == "TEXTE").unwrap().texts;
+    assert_eq!(texts.iter().map(|t| t.turned).collect::<Vec<_>>(), [true, false]);
+    assert!(texts[0].at.abs_diff_eq(DVec2::new(size.y, size.x) / 2.0, 1e-9), "{:?}", texts[0].at);
+    let dxf = String::from_utf8(d.to_file()).unwrap();
+    assert_eq!(values(&dxf, "0").iter().filter(|k| **k == "LINE").count(), 1);
+    // Mirrored, the arcs turn the other way; turned, as they did.
+    let bulges = |d: &FlatDrawing| -> Vec<f64> {
+        let paths = d.layers.iter().flat_map(|l| &l.areas).flat_map(|a| &a.contours);
+        paths
+            .filter_map(|c| if let Contour::Path(p) = c { Some(p) } else { None })
+            .flatten()
+            .map(|v| v.bulge)
+            .filter(|b| *b != 0.0)
+            .collect()
+    };
+    let cutter = Solid::new_box(DVec3::new(0.0, -20.0, -1.0), DVec3::new(20.0, 40.0, 12.0)).unwrap();
+    let half = Solid::new_cylinder(DVec3::ZERO, 10.0, 10.0).unwrap().boolean(&cutter, BooleanOp::Difference).unwrap();
+    let half = half.project(&ProjectionTask { frame: DAffine3::IDENTITY, overflow: None, tools: vec![] }, &[]).unwrap();
+    let laid = |at| FlatDrawing::of_sheet(&Sheet { parts: vec![Laid { part: &half, at, text: "" }], ..Sheet::default() }, &l);
+    let (plain, over) = (bulges(&laid(DAffine2::IDENTITY)), bulges(&laid(DAffine2::from_scale(DVec2::new(1.0, -1.0)))));
+    assert!(!plain.is_empty());
+    assert_eq!(over, plain.iter().map(|b| -b).collect::<Vec<_>>());
 }

@@ -60,11 +60,17 @@ pub struct FlatLayout {
     pub shaped: LineStyle,
     /// The part's name, in its stroke's colour.
     pub text: LineStyle,
+    /// A cutting diagram's only, as the two below: the sheet's edge.
+    pub sheet: LineStyle,
+    /// The offcuts kept.
+    pub offcut: LineStyle,
+    /// The saw's cuts, a line each in the middle of its kerf.
+    pub cut: LineStyle,
 }
 
 impl FlatLayout {
     /// How a machining's cut is written.
-    pub fn cut(&self, through: bool, bore: bool) -> &LineStyle {
+    pub fn machining(&self, through: bool, bore: bool) -> &LineStyle {
         match (through, bore) {
             (true, true) => &self.through_bore,
             (true, false) => &self.through,
