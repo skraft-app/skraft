@@ -804,14 +804,14 @@ mod tests {
         }
     }
 
-    /// Every character of the catalog and of the symbols the code writes has a glyph in every
+    /// Every character of the catalogs and of the symbols the code writes has a glyph in every
     /// family: without egui's fonts, nothing else would draw it.
     #[test]
     fn every_family_draws_the_app_texts() {
         let ctx = egui::Context::default();
         install_fonts(&ctx);
         ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
-        let catalog = include_str!("../../../../locales/fr.yml");
+        let catalog: String = skraft_i18n::available_locales().iter().flat_map(|l| skraft_i18n::texts(l).into_values()).collect();
         let code = "«»°µ·×—–•…−‹›′″’€";
         let greek = "αβγδεθλμπστφω";
         let families = [FontFamily::Proportional, FontFamily::Monospace, FontFamily::Name(SEMIBOLD.into())];

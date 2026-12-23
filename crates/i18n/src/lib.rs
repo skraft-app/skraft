@@ -11,11 +11,13 @@
 //! Nothing is cached: egui draws every frame, so [`set_locale`] changes the app at once.
 
 use std::borrow::Cow;
+use std::collections::BTreeSet;
 use std::ops::Range;
 use std::sync::RwLock;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
-rust_i18n::i18n!("../../locales", fallback = "fr");
+// A text a locale lacks is taken in English, then in French.
+rust_i18n::i18n!("../../locales", fallback = ["en", "fr"]);
 
 /// The reference locale: every other one has the same keys.
 pub const DEFAULT_LOCALE: &str = "fr";
@@ -177,6 +179,45 @@ fn language(locale: &str) -> &str {
 /// The locales there is a catalog for, sorted.
 pub fn available_locales() -> Vec<String> {
     _rust_i18n_available_locales().into_iter().map(|l| l.into_owned()).collect()
+}
+
+/// May `locale` lag behind the reference between two versions? All but French and English, the
+/// ones written with the code: what the others lack shows in English, and they are caught up at
+/// a version's tag (docs/ui/texts.md#catching-up).
+pub fn may_lag(locale: &str) -> bool {
+    ![DEFAULT_LOCALE, SYSTEM_FALLBACK].contains(&locale)
+}
+
+/// Whether the checks hold the translations too, the interface's and the guide's:
+/// `SKRAFT_GUIDE_STRICT` set, as before a version's tag (`scripts/check.sh --release`).
+/// Otherwise they may lag behind the French between two versions, and are brought up to date
+/// at the tag (docs/ui/texts.md#catching-up, docs/guide.md#translations).
+pub fn translations_held() -> bool {
+    std::env::var_os("SKRAFT_GUIDE_STRICT").is_some_and(|v| !v.is_empty() && v != "0")
+}
+
+/// The names of the placeholders `%{name}` of `text`.
+fn placeholders(text: &str) -> BTreeSet<&str> {
+    text.split("%{").skip(1).filter_map(|t| t.split_once('}')).map(|(name, _)| name).collect()
+}
+
+/// Where the catalog of `locale` differs from the reference: the keys it lacks, those it has
+/// too many, the texts with other placeholders, the references to a key it lacks. Empty: it is
+/// whole.
+pub fn lag(locale: &str) -> Vec<String> {
+    let (reference, other) = (texts(DEFAULT_LOCALE), texts(locale));
+    let mut found = Vec::new();
+    for (key, text) in &reference {
+        match other.get(key) {
+            None => found.push(format!("{locale}: `{key}` missing")),
+            // A reference left as written leads to no key of any locale read.
+            Some(t) if !references(t).is_empty() => found.push(format!("{locale}: `{key}`: a reference leads nowhere")),
+            Some(t) if placeholders(t) != placeholders(text) => found.push(format!("{locale}: `{key}`: other placeholders")),
+            _ => {}
+        }
+    }
+    found.extend(other.keys().filter(|k| !reference.contains_key(*k)).map(|k| format!("{locale}: `{k}` is not in {DEFAULT_LOCALE}.yml")));
+    found
 }
 
 /// The current locale; empty: [`DEFAULT_LOCALE`]. Ours, not rust-i18n's, which starts in

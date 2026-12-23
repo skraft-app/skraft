@@ -1,7 +1,8 @@
 //! The code and the catalogs agree: every key the code asks for is in the reference catalog
 //! with the placeholders the code fills, every key there is used (by the code or by a
 //! `$t(…)` reference), every reference leads somewhere without a cycle, and every other locale
-//! has the same keys and placeholders.
+//! has the same keys and placeholders — those that may lag (`may_lag`) under
+//! `SKRAFT_GUIDE_STRICT` only, before a version's tag.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -28,22 +29,6 @@ fn catalog(locale: &str) -> BTreeMap<String, String> {
         .map(|(k, v)| (k.into_owned(), v.into_owned()))
         .filter(|(k, _)| !k.starts_with('_')) // the file's own fields (`_version`)
         .collect()
-}
-
-/// A locale's texts with their references resolved, as the app shows them.
-fn resolved(locale: &str) -> BTreeMap<String, String> {
-    texts(locale)
-}
-
-fn placeholders(text: &str) -> BTreeSet<String> {
-    let mut found = BTreeSet::new();
-    let mut rest = text;
-    while let Some(i) = rest.find("%{") {
-        let Some(j) = rest[i..].find('}') else { break };
-        found.insert(rest[i + 2..i + j].to_owned());
-        rest = &rest[i + j..];
-    }
-    found
 }
 
 fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -153,7 +138,7 @@ fn the_scanner_reads_calls() {
 
 #[test]
 fn the_code_and_the_reference_catalog_agree() {
-    let fr = resolved(DEFAULT_LOCALE);
+    let fr = texts(DEFAULT_LOCALE);
     assert!(!fr.is_empty());
     let calls = all_calls();
     assert!(calls.len() > 100, "the sources were not found ({} calls)", calls.len());
@@ -168,10 +153,10 @@ fn the_code_and_the_reference_catalog_agree() {
                 None => problems.push(format!("{}: `{form}` is not in {DEFAULT_LOCALE}.yml", c.at)),
                 Some(text) => {
                     let given: BTreeSet<String> = c.args.iter().cloned().chain(c.plural.then(|| "count".to_owned())).collect();
-                    for p in placeholders(text).difference(&given) {
+                    for p in placeholders(text).into_iter().filter(|p| !given.contains(*p)) {
                         problems.push(format!("{}: `{form}` wants %{{{p}}}, not given", c.at));
                     }
-                    wanted.extend(placeholders(text));
+                    wanted.extend(placeholders(text).into_iter().map(str::to_owned));
                 }
             }
         }
@@ -195,36 +180,36 @@ fn the_code_and_the_reference_catalog_agree() {
     assert!(problems.is_empty(), "\n{}", problems.join("\n"));
 }
 
+/// The locales held to the reference: all when [`translations_held`], else those that may not lag.
+fn held_locales() -> Vec<String> {
+    available_locales().into_iter().filter(|l| translations_held() || !may_lag(l)).collect()
+}
+
 #[test]
-fn every_locale_has_the_reference_keys_and_placeholders() {
-    let fr = resolved(DEFAULT_LOCALE);
-    let mut problems = Vec::new();
-    for locale in available_locales().iter().filter(|l| *l != DEFAULT_LOCALE) {
-        let other = resolved(locale);
-        for (k, text) in &fr {
-            match other.get(k) {
-                None => problems.push(format!("{locale}: `{k}` missing")),
-                Some(t) if placeholders(t) != placeholders(text) => problems.push(format!("{locale}: `{k}`: other placeholders")),
-                _ => {}
-            }
-        }
-        for k in other.keys().filter(|k| !fr.contains_key(*k)) {
-            problems.push(format!("{locale}: `{k}` is not in {DEFAULT_LOCALE}.yml"));
-        }
-    }
+fn every_locale_held_has_the_reference_keys_and_placeholders() {
+    let problems: Vec<String> = held_locales().iter().filter(|l| *l != DEFAULT_LOCALE).flat_map(|l| lag(l)).collect();
     assert!(problems.is_empty(), "\n{}", problems.join("\n"));
+}
+
+#[test]
+fn a_text_a_locale_lacks_shows_in_english() {
+    assert!(held_locales().contains(&"en".to_owned()) && may_lag("de"));
+    // No catalog at all: every text is lacking.
+    assert_eq!(translate_in("xx", "key.shift", None, &[]), "Shift");
+    assert!(lag("xx").contains(&"xx: `key.shift` missing".to_owned()));
 }
 
 /// Every `$t(key)` leads to a text of the same locale, and no text takes itself in, even
 /// through others.
 #[test]
 fn references_lead_somewhere_without_a_cycle() {
+    let held = held_locales();
     let mut problems = Vec::new();
     for locale in available_locales() {
         let texts = catalog(&locale);
         for (key, text) in &texts {
             for r in references(text) {
-                if !texts.contains_key(r) {
+                if !texts.contains_key(r) && held.contains(&locale) {
                     problems.push(format!("{locale}: `{key}` refers to `{r}`, which is not there"));
                 }
             }
@@ -308,9 +293,9 @@ fn a_text_in_another_locale_then_back() {
 #[test]
 fn the_systems_languages_pick_the_locale() {
     assert_eq!(system_locale(&["fr-CA", "en-US"]), "fr");
-    assert_eq!(system_locale(&["de-DE", "en-GB", "fr"]), "en");
-    assert_eq!(system_locale(&["de-DE", "FR_be.UTF-8"]), "fr");
-    assert_eq!(system_locale(&["de-DE", "ja"]), SYSTEM_FALLBACK);
+    assert_eq!(system_locale(&["ja-JP", "en-GB", "fr"]), "en");
+    assert_eq!(system_locale(&["ja-JP", "FR_be.UTF-8"]), "fr");
+    assert_eq!(system_locale(&["ko-KR", "ja"]), SYSTEM_FALLBACK);
     assert_eq!(system_locale::<&str>(&[]), SYSTEM_FALLBACK);
 }
 

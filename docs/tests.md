@@ -32,8 +32,9 @@ crate's inside), its tests through the public API in its `tests/` folder, one bi
   tree. The web's crates (`skraft`, `skraft-kernel-worker`, `skraft-packing-worker`) are
   checked for wasm with any code: code gated on the target escapes every other check, and
   `main`'s web build once broke unseen. `--full` runs everything whatever the diff;
-  `--release`, before a version's tag, holds the guide's translations too
-  ([User guide](guide.md#translations)).
+  `--release`, before a version's tag, holds the translations too, the
+  guide's ([User guide](guide.md#translations)) and the interface's
+  ([Texts](ui/texts.md#catching-up)).
 
   The merge's tree is checked where the build cache is warm: the main worktree when it is on
   `main`, else a worktree on `main` made with the cache (`scripts/new-worktree.sh merge-main

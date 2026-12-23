@@ -11,7 +11,9 @@
 //! - `skraft-guide status <language>`: what its translation lacks, page by page — the French
 //!   segments to translate, with their marks, and the translations gone stale;
 //! - `skraft-guide labels <language>`: the interface's words the French pages quote, each with
-//!   its catalog key(s) and its text in `language` — what a translation quotes instead.
+//!   its catalog key(s) and its text in `language` — what a translation quotes instead;
+//! - `skraft-guide catalogs`: what the interface's catalogs that may lag lack
+//!   (docs/ui/texts.md#catching-up).
 //!
 //! All the scenarios, or the ones named.
 
@@ -49,7 +51,7 @@ impl<T: Target> Target for Showing<T> {
     }
 }
 
-const USAGE: &str = "usage: skraft-guide check [scenario…] | skraft-guide shots --port <port> [--language <language>] [scenario…] | skraft-guide ping --port <port> | skraft-guide show <scenario> | skraft-guide save <folder> [scenario…] | skraft-guide status <language> | skraft-guide labels <language>";
+const USAGE: &str = "usage: skraft-guide check [scenario…] | skraft-guide shots --port <port> [--language <language>] [scenario…] | skraft-guide ping --port <port> | skraft-guide show <scenario> | skraft-guide save <folder> [scenario…] | skraft-guide status <language> | skraft-guide labels <language> | skraft-guide catalogs";
 
 fn main() -> ExitCode {
     match run(std::env::args().skip(1).collect()) {
@@ -68,6 +70,12 @@ fn run(args: Vec<String>) -> Result<bool, String> {
     if command == "status" || command == "labels" {
         let [language] = rest.as_slice() else { return Err(USAGE.into()) };
         return if command == "status" { translation_status(language) } else { labels_in(language) };
+    }
+    if command == "catalogs" {
+        let lag: Vec<String> =
+            skraft_i18n::available_locales().iter().filter(|l| skraft_i18n::may_lag(l)).flat_map(|l| skraft_i18n::lag(l)).collect();
+        lag.iter().for_each(|l| println!("{l}"));
+        return Ok(lag.is_empty());
     }
     if command == "save" {
         let (dir, names) = rest.split_first().ok_or(USAGE)?;

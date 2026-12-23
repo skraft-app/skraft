@@ -60,6 +60,18 @@ rust-i18n's starts in English.
   `Ctrl+Shift+Z`); the app tells `skraft-i18n` whether it runs on a Mac (`ctx.os()`, right
   in the browser too).
 
+### Catching up
+
+French and English are written with the code: a merge without either fails the tests. The other
+languages may lag between two versions, so that translating delays no merge nor push:
+a text missing there shows in English (`fallback` in `skraft-i18n`, then French), and
+`scripts/check.sh` only counts what is lacking. `skraft-guide catalogs` lists it. They are
+caught up before a version's tag, `scripts/check.sh --release` refusing it while they lag
+(`skraft_i18n::may_lag`, `lag`, `translations_held`).
+
+A French text whose meaning changed under the same key is not seen by any check: catching up
+starts with `git diff <last tag> -- locales/fr.yml`.
+
 ## Numbers and locale
 
 - **Numbers** follow the system's regional settings, not the texts' language: at start the app
@@ -88,4 +100,5 @@ rust-i18n's starts in English.
 - **Checked by the tests** (`crates/i18n`): every key the sources use is in `fr.yml` with the
   placeholders the call fills (references resolved), every key there is used by the code or by
   a reference, every `$t(…)` leads to a key of its locale without a cycle, and every other
-  locale has the same keys and placeholders. Keys are therefore always literals.
+  locale has the same keys and placeholders (those that may lag, before a tag only:
+  [Catching up](#catching-up)). Keys are therefore always literals.
