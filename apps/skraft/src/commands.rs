@@ -569,6 +569,8 @@ pub enum Action {
     HoverNavigatorBody(Option<(EntityPath, Id, bool)>),
     /// The occurrences of the parts list's row hovered, if any (docs/ui/parts-list.md).
     HoverParts(Vec<EntityPath>),
+    /// The cutting diagram shown lacks these parts seen flat from this side: asked of the kernel.
+    SeeFlat(Vec<Id>, skraft_model::cutting::PartShapes),
     /// Hide the occurrences (true) or show them again, in one operation: the navigator's eye,
     /// an object's menu.
     SetHidden(Vec<EntityPath>, bool),

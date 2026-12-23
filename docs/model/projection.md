@@ -1,5 +1,5 @@
 ---
-status: under way (built, and written as DXF and SVG; nesting does not use it yet)
+status: under way (built, written as DXF and SVG, drawn on the cutting diagrams; nesting does not use it yet)
 code: [crates/kernel/src/projection/, crates/kernel/src/clip.rs, crates/kernel/tests/kernel/projection.rs]
 ---
 

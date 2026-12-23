@@ -6,6 +6,7 @@
 
 use std::hash::{Hash, Hasher};
 
+use glam::DVec3;
 use serde::{Deserialize, Serialize};
 use skraft_packing::linear::{Linear, LinearItem, LinearStock};
 use skraft_packing::sheet::guillotine::{self, FirstCuts as SolverFirstCuts, StageOrder as SolverStageOrder};
@@ -117,6 +118,33 @@ impl Origin {
     }
 }
 
+/// How a diagram draws a sheet's parts (OpenCutList's « Formes des pièces »): the rectangle they
+/// are cut in, or, in it, their own shape seen flat from a side
+/// (docs/ui/parts-list.md#the-parts-shapes). Only the drawing: no solution is computed again.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PartShapes {
+    Rectangle,
+    /// Seen from the top of their thickness.
+    #[default]
+    Face,
+    /// Seen from under it.
+    BackFace,
+}
+
+impl PartShapes {
+    pub const ALL: [PartShapes; 3] = [PartShapes::Rectangle, PartShapes::Face, PartShapes::BackFace];
+
+    /// The side seen, by its normal in the part's axes; none: no shape.
+    pub fn normal(self) -> Option<DVec3> {
+        match self {
+            PartShapes::Rectangle => None,
+            PartShapes::Face => Some(DVec3::Z),
+            PartShapes::BackFace => Some(DVec3::NEG_Z),
+        }
+    }
+}
+
 /// The settings of « Guillotine ».
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -181,6 +209,9 @@ pub struct CuttingSettings {
     pub bars: Bars,
     /// The corner the diagram is drawn from.
     pub origin: Origin,
+    /// How its parts are drawn; bars', always their rectangle.
+    #[serde(skip_serializing_if = "is_default")]
+    pub shapes: PartShapes,
     /// The material's formats (or lengths) as the solver takes them; one not listed is offered, as
     /// many as needed.
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -204,6 +235,7 @@ impl Default for CuttingSettings {
             guillotine: Guillotine::default(),
             bars: Bars::default(),
             origin: Origin::default(),
+            shapes: PartShapes::default(),
             formats: Vec::new(),
             lengths: Vec::new(),
             offcuts: Vec::new(),

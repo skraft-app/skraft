@@ -629,6 +629,7 @@ impl SkraftApp {
                     self.ctx.request_repaint();
                 }
             }
+            Action::SeeFlat(parts, side) => e.see_flat(&parts, side),
             Action::HoverParts(paths) => {
                 if e.set_parts_hover(paths) {
                     self.ctx.request_repaint();

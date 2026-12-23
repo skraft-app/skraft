@@ -13657,6 +13657,48 @@ fn export_flat_lets_go_of_the_parts_seen() {
     assert!(e.projections.is_empty());
 }
 
+/// The parts of a cutting diagram: seen from each side once, about their middle, let go of once
+/// their shape has gone.
+#[test]
+fn a_part_is_seen_flat_for_the_cutting_diagrams() {
+    use skraft_model::cutting::PartShapes;
+    let (mut e, board) = flat_board();
+    let part = e.document().components().find(|c| c.as_part().is_some_and(|p| p.negatives().count() == 2)).expect("the board").id;
+    let see = |e: &mut Editor, side| {
+        assert!(e.flat_part(part, side).is_none(), "not asked yet");
+        e.see_flat(&[part, part], side);
+        while e.meshing() {
+            e.poll();
+        }
+        e.flat_part(part, side).expect("answered").expect("drawn").clone()
+    };
+    let area = |a: &crate::FlatArea| -> f32 {
+        a.triangles.iter().map(|t| t.map(|i| a.points[i as usize])).map(|[a, b, c]| (b - a).perp_dot(c - a) / 2.0).sum()
+    };
+    let face = see(&mut e, PartShapes::Face);
+    assert!(face.size.abs_diff_eq(glam::DVec2::new(600.0, 400.0), 1e-6), "{:?}", face.size);
+    assert!((area(&face.outline) - 600.0 * 400.0).abs() < 1.0, "blind bores leave the outline whole");
+    assert_eq!(face.floors.len(), 2);
+    let disc = |f: &crate::FlatArea| {
+        let sum: glam::Vec2 = f.points.iter().sum();
+        sum / f.points.len() as f32
+    };
+    // The bore at (100, 100), from the board's middle (300, 200).
+    assert!(face.floors.iter().any(|f| disc(f).abs_diff_eq(glam::Vec2::new(-200.0, -100.0), 0.5)));
+    let back = see(&mut e, PartShapes::BackFace);
+    assert!(back.floors.is_empty(), "the bores do not come out there");
+    e.see_flat(&[part], PartShapes::Rectangle);
+    assert!(!e.meshing(), "nothing to see");
+
+    // Moved, its shape is the same: kept. Gone, let go of.
+    let root = e.document().root();
+    let up = glam::DAffine3::from_translation(DVec3::Z);
+    e.apply(Operation::Transform { context: root, entities: vec![board], transform: up }).unwrap();
+    assert!(e.flat_part(part, PartShapes::Face).is_some());
+    e.open(Document::new());
+    assert!(!e.meshing());
+}
+
 #[test]
 fn export_flat_refuses_a_negative_overflow() {
     let (mut e, _) = flat_board();

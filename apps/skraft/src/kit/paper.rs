@@ -4,13 +4,14 @@
 //! the same fonts (IBM Plex Sans, its semibold, the key symbols), so that a text placed by its
 //! ink on the screen stands at the same spot on paper.
 
+use std::ops::Range;
 use std::sync::Arc;
 
 use egui::{Color32, FontId, Galley, Pos2, Rect, Stroke, pos2, vec2};
 use krilla::color::rgb;
 use krilla::geom::{PathBuilder, Point, Transform};
 use krilla::num::NormalizedF32;
-use krilla::paint::{Fill, LineCap, LineJoin, StrokeDash};
+use krilla::paint::{Fill, FillRule, LineCap, LineJoin, StrokeDash};
 use krilla::text::{Font, Tag, TextDirection};
 
 /// What a picture for the screen and for paper is drawn on: points, y down.
@@ -25,6 +26,9 @@ pub trait Canvas {
     fn line(&mut self, points: &[Pos2], stroke: Stroke);
     /// A polyline dashed, `dash` long, `gap` apart.
     fn dashed(&mut self, points: &[Pos2], stroke: Stroke, dash: f32, gap: f32);
+    /// An area with its holes: its closed borders `rings` in `points`, its inside `triangles`,
+    /// filled with `fill`, its borders `stroke`.
+    fn area(&mut self, points: Vec<Pos2>, rings: &[Range<usize>], triangles: &[[u32; 3]], fill: Color32, stroke: Stroke);
     /// A text laid out, its top left at `at`, turned by `angle` (radians, clockwise on the
     /// screen) about it.
     fn galley(&mut self, at: Pos2, galley: Arc<Galley>, color: Color32, angle: f32);
@@ -72,6 +76,15 @@ impl Canvas for egui::Painter {
 
     fn dashed(&mut self, points: &[Pos2], stroke: Stroke, dash: f32, gap: f32) {
         self.extend(egui::Shape::dashed_line(points, stroke, dash, gap));
+    }
+
+    fn area(&mut self, points: Vec<Pos2>, rings: &[Range<usize>], triangles: &[[u32; 3]], fill: Color32, stroke: Stroke) {
+        let borders: Vec<egui::Shape> = rings.iter().map(|r| egui::Shape::closed_line(points[r.clone()].to_vec(), stroke)).collect();
+        let mut mesh = egui::Mesh::default();
+        mesh.vertices.extend(points.into_iter().map(|pos| egui::epaint::Vertex { pos, uv: egui::epaint::WHITE_UV, color: fill }));
+        mesh.indices.extend(triangles.iter().flatten());
+        self.add(mesh);
+        self.extend(borders);
     }
 
     fn galley(&mut self, at: Pos2, galley: Arc<Galley>, color: Color32, angle: f32) {
@@ -216,7 +229,7 @@ impl PdfCanvas<'_, '_> {
         if fill.a() > 0 {
             let (paint, opacity) = paint(fill);
             self.surface.set_stroke(None);
-            self.surface.set_fill(Some(Fill { paint, opacity, ..Fill::default() }));
+            self.surface.set_fill(Some(Fill { paint, opacity, rule: FillRule::EvenOdd }));
             self.surface.draw_path(path);
         }
         if stroke.width > 0.0 && stroke.color.a() > 0 {
@@ -277,6 +290,21 @@ impl Canvas for PdfCanvas<'_, '_> {
 
     fn dashed(&mut self, points: &[Pos2], stroke: Stroke, dash: f32, gap: f32) {
         self.polyline(points, Self::stroke(stroke, Some([dash, gap])));
+    }
+
+    /// By its borders alone, a point inside where an odd number go round it.
+    fn area(&mut self, points: Vec<Pos2>, rings: &[Range<usize>], _: &[[u32; 3]], fill: Color32, stroke: Stroke) {
+        let mut pb = PathBuilder::new();
+        for r in rings {
+            let Some((first, rest)) = points[r.clone()].split_first() else { continue };
+            pb.move_to(first.x, first.y);
+            for p in rest {
+                pb.line_to(p.x, p.y);
+            }
+            pb.close();
+        }
+        let Some(path) = pb.finish() else { return };
+        self.draw(&path, fill, stroke);
     }
 
     fn galley(&mut self, at: Pos2, galley: Arc<Galley>, color: Color32, angle: f32) {

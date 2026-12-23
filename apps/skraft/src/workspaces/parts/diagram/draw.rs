@@ -9,6 +9,7 @@ use egui::{Align2, Color32, FontId, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use skraft_model::cutting::{FirstCuts, Origin};
 use skraft_packing::sheet::guillotine::SawCut;
 use skraft_theme::{Mode, part_colors, to_srgba8};
+use skraft_tools::{FlatArea, FlatPart};
 
 use crate::kit::paper::{Canvas, ink_of};
 
@@ -232,6 +233,50 @@ pub(super) fn label(c: &mut dyn Canvas, look: &Look, r: Rect, text: &str) -> Rec
     at
 }
 
+/// A part's shape as it lies in its rectangle.
+#[derive(Clone, Copy)]
+pub(super) struct Shape<'a> {
+    pub flat: &'a FlatPart,
+    /// Turned a quarter.
+    pub turned: bool,
+    /// The other hand of the part seen: its width the other way.
+    pub mirrored: bool,
+    /// Its machinings drawn too.
+    pub floors: bool,
+}
+
+/// How much of its colours the rectangle around a shape keeps.
+const AROUND: f32 = 0.35;
+/// How much of the outline's colour lies over a machining's floor.
+const FLOOR: f32 = 0.22;
+
+/// A part in `r`, the rectangle it is cut in, `scale` points a mm: filled, outlined; its `shape`
+/// in the middle, the rectangle faint around it.
+pub(super) fn part(c: &mut dyn Canvas, r: Rect, shape: Option<Shape>, scale: f32, line: f32, (fill, outline): (Color32, Color32)) {
+    let within = r.shrink(line / 2.0);
+    let Some(shape) = shape else {
+        c.rect(within, fill, Stroke::new(line, outline));
+        return;
+    };
+    c.rect(within, fill.gamma_multiply(AROUND), Stroke::new(line, outline.gamma_multiply(AROUND)));
+    let place = |a: &FlatArea| a.points.iter().map(|p| r.center() + laid(vec2(p.x, p.y), shape.turned, shape.mirrored) * scale).collect();
+    let mut area = |a: &FlatArea, fill, stroke| c.area(place(a), &a.rings, &a.triangles, fill, stroke);
+    area(&shape.flat.outline, fill, Stroke::new(line, outline));
+    if shape.floors {
+        for floor in &shape.flat.floors {
+            area(floor, outline.gamma_multiply(FLOOR), Stroke::new(line * 0.6, outline));
+        }
+    }
+}
+
+/// Where a part's point, from its middle, its width up, goes on the screen, whose Y runs down.
+/// Whatever the diagram's origin: a shape mirrored to it would be the part's other hand.
+fn laid(p: Vec2, turned: bool, mirrored: bool) -> Vec2 {
+    let p = if mirrored { vec2(p.x, -p.y) } else { p };
+    let p = if turned { vec2(-p.y, p.x) } else { p };
+    vec2(p.x, -p.y)
+}
+
 /// A turned part's mark, in its corner on the origin's side.
 pub(super) fn turned(c: &mut dyn Canvas, look: &Look, r: Rect, origin: Origin) {
     if r.width() < 24.0 || r.height() < 16.0 {
@@ -423,6 +468,22 @@ pub(super) fn hatch(c: &mut dyn Canvas, r: Rect, ink: Color32, line: f32) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A part's shape is never drawn as its other hand, unless it is the one: three corners
+    /// going round one way in its axes do so on the screen, turned or not.
+    #[test]
+    fn a_shape_keeps_its_hand() {
+        let corners = [vec2(-300.0, -200.0), vec2(300.0, -200.0), vec2(300.0, 200.0)];
+        let hand = |turned, mirrored| {
+            let [a, b, c] = corners.map(|p| laid(p, turned, mirrored));
+            let (u, v) = (b - a, c - a);
+            // The screen's Y runs down: seen counter-clockwise, negative there.
+            -(u.x * v.y - u.y * v.x)
+        };
+        assert!(hand(false, false) > 0.0 && hand(true, false) > 0.0);
+        assert!(hand(false, true) < 0.0 && hand(true, true) < 0.0);
+        assert_eq!(laid(vec2(300.0, 0.0), true, false), vec2(0.0, -300.0), "turned, its length up");
+    }
 
     fn r() -> Rect {
         Rect::from_min_size(pos2(0.0, 0.0), vec2(200.0, 100.0))

@@ -102,7 +102,8 @@ précédé de l'icône du calepinage. Il ouvre d'abord les réglages du calepina
   sens des « Premières coupes » et le « Tri des niveaux », puis, pour la guillotine et la barre,
   les « Chutes gardées » : « Toutes », « Au moins » une taille (une « Longueur minimale » pour
   la barre), ou « Aucune ». Sous « Affichage », l'« Origine » : le coin du panneau d'où le calepinage est
-  mesuré et dessiné (le bout d'une barre), et pour la guillotine la « Mise en évidence » des
+  mesuré et dessiné (le bout d'une barre), sauf pour la barre les « Formes des pièces »
+  ([plus bas](#les-formes-des-pièces)), et pour la guillotine la « Mise en évidence » des
   « Premières coupes », qui les garde éclairées.
 
 Le « Tri des niveaux » range, à chaque niveau de coupe, les bandes et les pièces côte à côte :
@@ -160,6 +161,23 @@ calculé une fois : rouvert sans que ses pièces ni ses réglages aient changé,
 aussitôt.
 
 ![Le calepinage des pièces de 18 : les vignettes à gauche, le panneau choisi en grand, ses pièces dessous](../images/fr/parts-07-diagram.png)
+
+### Les formes des pièces
+
+Sur un panneau, chaque pièce est dessinée avec sa vraie forme : son contour, ses découpes et,
+plus foncés, ses perçages et ses rainures qui ne traversent pas. Le rectangle où elle est débitée
+reste visible autour, plus pâle. Sous « Affichage », dans l'onglet « Configuration » des réglages,
+« Formes des pièces » choisit ce qui est dessiné :
+
+- « Face » : la pièce vue du dessus de son épaisseur ;
+- « Contre-face » : la pièce retournée, vue du dessous ;
+- « Rectangle » : le rectangle de débit seul.
+
+![Une équerre et une planche percée dessinées dans leur rectangle de débit](../images/fr/parts-15-shapes.png)
+
+Ce choix ne change que le dessin, à l'écran comme à l'impression : les pièces sont toujours placées
+par leur rectangle. Une pièce dont la forme se calcule encore, ou ne peut pas l'être, est dessinée
+par son rectangle.
 
 ## Imprimer le calepinage
 

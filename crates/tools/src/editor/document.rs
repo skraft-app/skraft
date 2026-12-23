@@ -343,6 +343,11 @@ impl Editor {
                 self.message = None;
                 let result = super::projected(result);
                 self.write_flat(export, result.as_ref().map_err(String::as_str));
+            } else if let Some(asked) = self.flat_parts.take_asked(id) {
+                // Given up on, not refused: asked again while it is still wanted.
+                if !matches!(result, Err(KernelError::Cancelled)) {
+                    self.flat_parts.answered(asked, super::projected(result));
+                }
             } else if let Some(name) = self.exporting.remove(&id) {
                 self.exported(name, result);
             } else if self.imprint_ask.as_ref().is_some_and(|a| a.job == id) {
@@ -690,22 +695,29 @@ impl Editor {
         }
     }
 
-    /// Are meshes asked of the kernel still on their way (or meshes missing, not asked yet)?
+    /// Are meshes asked of the kernel still on their way (or meshes missing, not asked yet), or
+    /// the shapes a cutting diagram draws?
     pub fn meshing(&self) -> bool {
         !self.meshing.is_empty()
             || self.scene.has_missing()
             || self.node_raw_job.is_some()
             || self.imprint_ask.is_some()
             || self.overlap_ask.is_some()
+            || self.flat_parts.under_way()
+    }
+
+    /// Is an operation or a preview computed, or a document's meshes? What only refines the
+    /// display is not asked meanwhile: the kernel takes them first (the web's worker runs its jobs
+    /// one at a time, in order).
+    pub(super) fn kernel_wanted(&self) -> bool {
+        self.busy() || self.previewing() || self.load.is_some()
     }
 
     /// Draws the display tiers the view asks for that the scene has, and asks the kernel for
     /// the others (docs/decisions/0088-display-meshes-refined-by-the-view.md). Whether a part
     /// changed tier.
     fn refine_display(&mut self) -> bool {
-        // None asked while an operation or a preview is computed, nor a document's meshes: the
-        // kernel takes them first (the web's worker runs its jobs one at a time, in order).
-        let held = self.busy() || self.previewing() || self.load.is_some();
+        let held = self.kernel_wanted();
         let in_flight =
             if held { crate::display_lod::MAX_JOBS } else { self.meshing.values().filter(|(_, q)| matches!(q, Quality::Tier(_))).count() };
         let mut asks = Vec::new();
@@ -848,6 +860,7 @@ impl Editor {
         self.exporting.clear();
         self.flat_exports.clear();
         self.forget_projections();
+        self.flat_parts = Default::default();
         self.queue.clear();
         self.collected.clear();
         self.made_unique.clear();
@@ -866,6 +879,7 @@ impl Editor {
         // The parts seen flat may have changed: only the one shown stays, until asked again.
         let shown = self.projection_asked.as_ref();
         self.projections.retain(|k| Some(&k.asked) == shown);
+        self.flat_parts.keep_those_of(self.history.document());
         self.link_status = self.history.document().link_status();
         self.link_map = self.history.document().link_map();
         self.check_overlaps();

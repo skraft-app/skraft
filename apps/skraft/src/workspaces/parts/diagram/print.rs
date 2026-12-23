@@ -252,8 +252,15 @@ mod tests {
     use skraft_packing::sheet::guillotine::Guillotine;
     use skraft_packing::sheet::{RectItem, SheetStock};
 
+    use std::sync::Arc;
+
+    use skraft_tools::{FlatArea, FlatPart};
+
     use super::super::{Ctx, Diagram, solve};
     use crate::presets::Preset as _;
+
+    /// By row, as [`Ctx::shapes`].
+    type Shapes = [Option<Arc<FlatPart>>];
 
     /// A group of parts `sizes` (length, width, copies), its letters in order.
     fn group(sizes: &[(f64, f64, usize)]) -> Group {
@@ -277,12 +284,29 @@ mod tests {
         Group { kind, category: Category::Sheet, cut: None, rows, total: None, mass: None, cost: None }
     }
 
+    /// A part of 720 × 560 seen flat, its corner off, a hole through it, a pocket.
+    fn corner_off() -> FlatPart {
+        let area = |rings: &[&[[f32; 2]]]| {
+            let points: Vec<glam::DVec2> = rings.concat().into_iter().map(|p| glam::Vec2::from(p).as_dvec2()).collect();
+            let sizes: Vec<usize> = rings.iter().map(|r| r.len()).collect();
+            let triangles = skraft_model::kernel::profile::ring_triangles(&points, &sizes);
+            let mut from = 0;
+            let rings = sizes.iter().map(|n| (from..from + n, from += n).0).collect();
+            let triangles = triangles.into_iter().map(|t| t.map(|i| i as u32)).collect();
+            FlatArea { points: points.iter().map(|p| p.as_vec2()).collect(), rings, triangles }
+        };
+        let outline = [[-360.0, -280.0], [360.0, -280.0], [360.0, 80.0], [160.0, 280.0], [-360.0, 280.0]];
+        let hole = [[-300.0, -200.0], [-200.0, -200.0], [-200.0, -100.0], [-300.0, -100.0]];
+        let pocket = [[100.0, -200.0], [300.0, -200.0], [300.0, -150.0], [100.0, -150.0]];
+        FlatPart { size: glam::DVec2::new(720.0, 560.0), outline: area(&[&outline, &hole]), floors: vec![area(&[&pocket])] }
+    }
+
     /// The PDF of `diagram` for `g`: its pages counted; written where `SKRAFT_PRINT_SAMPLE` says
     /// (a folder), to be looked at.
-    fn printed(g: &Group, diagram: &mut Diagram, name: &str, page: egui::Vec2, colours: bool) -> usize {
+    fn printed(g: &Group, diagram: &mut Diagram, shapes: &Shapes, name: &str, page: egui::Vec2, colours: bool) -> usize {
         let units = Units::default();
         let settings = CuttingSettings::origin(&units);
-        let ctx = Ctx { group: g, units: &units, settings: &settings, currency: "€", lit: None };
+        let ctx = Ctx { group: g, units: &units, settings: &settings, currency: "€", shapes, lit: None };
         let heading = super::Heading {
             title: "Calepinage · CP Bouleau / 18".into(),
             document: "Buffet.skraft".into(),
@@ -319,9 +343,12 @@ mod tests {
         let mut diagram = Diagram::of(solve(skraft_model::cutting::Instance::Sheets { instance, rows: vec![0, 1, 2, 3] })).unwrap();
         let layouts = diagram.sets.len();
         let a4 = crate::kit::paper::Paper::A4;
-        let pages = printed(&g, &mut diagram, "sheets.pdf", a4.points(true), true);
+        let pages = printed(&g, &mut diagram, &[], "sheets.pdf", a4.points(true), true);
         assert_eq!(pages, layouts, "a page per layout, the figures over the first");
-        printed(&g, &mut diagram, "sheets-portrait-mono.pdf", a4.points(false), false);
+        // The first part's shape, a corner off, a hole through and a pocket; the others' rectangles.
+        let shapes = [Some(Arc::new(corner_off())), None, None, None];
+        assert_eq!(printed(&g, &mut diagram, &shapes, "sheets-shapes.pdf", a4.points(true), true), layouts);
+        printed(&g, &mut diagram, &shapes, "sheets-portrait-mono.pdf", a4.points(false), false);
     }
 
     #[test]
@@ -337,7 +364,7 @@ mod tests {
             rules: Linear,
         };
         let mut diagram = Diagram::of(solve(skraft_model::cutting::Instance::Bars { instance, rows: vec![0, 1, 2] })).unwrap();
-        let pages = printed(&g, &mut diagram, "bars.pdf", crate::kit::paper::Paper::A4.points(true), true);
+        let pages = printed(&g, &mut diagram, &[], "bars.pdf", crate::kit::paper::Paper::A4.points(true), true);
         assert!(pages <= 3, "bars grouped: {pages} pages");
     }
 }

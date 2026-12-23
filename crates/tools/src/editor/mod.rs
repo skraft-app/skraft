@@ -27,6 +27,7 @@ use crate::vcb;
 
 mod clipboard;
 mod document;
+mod flat_parts;
 pub(crate) use document::file_name;
 pub mod journal;
 mod library;
@@ -48,6 +49,7 @@ mod view;
 pub use clipboard::{Clip, Content};
 pub use document::cap_histories;
 use document::{After, Pending, Probe};
+pub use flat_parts::{FlatArea, FlatPart};
 pub use links::LinkAct;
 pub use loading::{LoadEnd, LoadKind, Loading};
 pub use naming::{NameTarget, Naming};
@@ -144,6 +146,8 @@ pub struct Editor {
     exporting: HashMap<JobId, String>,
     /// The parts seen flat whose file waits for the projection, by its job.
     flat_exports: HashMap<JobId, tools::export_flat::FlatExport>,
+    /// The parts the cutting diagrams draw.
+    flat_parts: flat_parts::FlatParts,
     /// The files written, until the app takes them to save them: their names and bytes.
     exported: VecDeque<(String, Vec<u8>)>,
     /// The jobs of [`Editor::crash_kernel`] still out, and what came back of them.
@@ -431,6 +435,7 @@ impl Editor {
             importing: HashMap::new(),
             exporting: HashMap::new(),
             flat_exports: HashMap::new(),
+            flat_parts: flat_parts::FlatParts::default(),
             exported: VecDeque::new(),
             probes: HashMap::new(),
             probe_report: Vec::new(),
