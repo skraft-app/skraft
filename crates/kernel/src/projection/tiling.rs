@@ -322,8 +322,8 @@ impl Tiling {
         }
         for (hole, path) in holes {
             let around: Vec<&Path> = outers.iter().map(|o| &o.1).collect();
-            let i = match holding(&path, &around) {
-                _ if outers.len() == 1 => 0,
+            let one = (around.len() == 1).then_some(0);
+            let i = match one.or_else(|| holding(&path, &around)) {
                 Some(i) => i,
                 // Two borders a rounding apart, not paired: no hole.
                 None if clip::area(&path).abs() < slack(&vec![path.clone()]) => continue,
