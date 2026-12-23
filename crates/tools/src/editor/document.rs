@@ -170,7 +170,7 @@ impl Editor {
             After::SelectNamed | After::Unique => super::naming::made_to_name(self.document(), &document, &op, &outcome),
             _ => Vec::new(),
         };
-        let label = op.label();
+        let label = self.op_label(&op);
         let links_before = self.link_status.clone();
         let in_step = match after {
             After::InStep => self.history.amend(document.clone()),
@@ -287,10 +287,11 @@ impl Editor {
 
     /// Says why `op` failed (a step it was to replace stays). Returns the message.
     pub(super) fn fail(&mut self, op: &Operation, why: String) -> String {
-        self.journal.log(Event::Failed { op: op.label(), error: why.clone() });
-        let msg = t!("status.op_failed", op = op.label(), error = why);
+        let label = self.op_label(op);
+        self.journal.log(Event::Failed { op: label.clone(), error: why.clone() });
+        let msg = t!("status.op_failed", op = label, error = why);
         self.name_again = None;
-        self.notify(NoticeKind::Error, t!("notice.op_failed", op = op.label()), Some(why));
+        self.notify(NoticeKind::Error, t!("notice.op_failed", op = label), Some(why));
         self.follow_cursor();
         msg
     }

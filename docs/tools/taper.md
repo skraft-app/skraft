@@ -158,7 +158,9 @@ its own, its fixed face and faces loaded by name on its **children's result** an
 again; Enter applies `SetTaper` with the picks and the pull, then closes the node. **Its faces
 all let go** (its fixed face kept or let go with them), Enter, or a click on nothing off its box,
 undoes the node (`Operation::DissolveNode`), every copy of it, in one undo step, as a round whose
-last edge is let go. The navigator shows its angle after its name (« Effilement#1 6° »).
+last edge is let go. So does « Retirer l'effilement », in its object's menu
+([Body nodes](../model/bodies.md#body-nodes)). The navigator shows its angle after its name
+(« Effilement#1 6° »).
 
 **Refused as too steep** (an angle kept, the part stretched taller): selected alone in the open
 part, its steepest is sought (`Editor::refused_taper`, `Editor::node_limit`), said in its state

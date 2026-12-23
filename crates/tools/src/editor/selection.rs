@@ -276,13 +276,7 @@ impl Editor {
             if open { path.part_path().in_composition(self.open_composition[..self.open_composition.len() - 1].to_vec()) } else { path };
         let Ok((_, p, _)) = self.document().resolve_container(&holder) else { return };
         let Some(op) = p.child(node).and_then(|b| p.body_of(b).op()) else { return };
-        let kind = match op {
-            skraft_model::kernel::names::NodeOp::Blend(b) => match b.kind {
-                skraft_model::kernel::names::Blend::Round => ToolKind::Round,
-                skraft_model::kernel::names::Blend::Chamfer => ToolKind::Chamfer,
-            },
-            skraft_model::kernel::names::NodeOp::Taper(_) => ToolKind::Taper,
-        };
+        let kind = crate::tools::Modifier::of(op).tool;
         if !open {
             self.enter(node);
         }

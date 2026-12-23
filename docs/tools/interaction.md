@@ -225,10 +225,11 @@ kit's `drop_up`, its top left corner on the cursor ([Application interface](../u
   hidden flag); a generator's or a node's ways in (« Modifier le tranchage », « Éditer la pièce
   source », « Modifier l'arrondi », « Éditer le corps »:
   [Generators](../model/generators.md#in-the-editor)), and « Retirer le tranchage »
-  ([Taking one away](../model/generators.md#taking-one-away)); « Détacher » on what a generator made; « Sortir de… » (never on a generated
+  ([Taking one away](../model/generators.md#taking-one-away)) or « Retirer l'arrondi »
+  ([Body nodes](../model/bodies.md#body-nodes)); « Détacher » on what a generator made; « Sortir de… » (never on a generated
   body) and the links' entries; « Grouper » from two things; « Aplatir »
-  on a part with a tree or a composition, « Dégrouper » on a module or a composition;
-  « Effacer ». Separators only between groups that have entries.
+  on a part with a tree or a composition, « Dégrouper » on a module or a composition (not a node:
+  « Retirer … » is its own); « Effacer ». Separators only between groups that have entries.
 - **The navigator row's menu is the same** (`Place::Navigator`), with « Zoom sélection » first
   and « Renommer » after the hiding: what the view leaves to the row (the row's field opens in
   place, which the view has not).

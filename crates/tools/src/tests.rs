@@ -11920,6 +11920,96 @@ fn a_source_opened_from_a_part_moved_aside_stands_where_the_others_say() {
     assert!(open.composition.len() == 2 && open.entity != inner[2] && whole(&b), "{open:?} {b:?}");
 }
 
+/// A modifier taken away from an object's menu, whatever its kind: what it held stays, as it was
+/// before; the undo label says which.
+#[test]
+fn a_modifier_is_taken_away_from_its_menu() {
+    use skraft_model::kernel::names::Blend;
+    let blend = |target: &EntityPath, body: Id, blend: Blend| Operation::Blend {
+        target: target.clone(),
+        occurrences: vec![body],
+        blend,
+        size: 3.0,
+        picks: vec![DVec3::new(100.0, 0.0, 20.0)],
+        scope: Scope::All,
+    };
+    let taper = |target: &EntityPath, body: Id| Operation::Taper {
+        target: target.clone(),
+        occurrences: vec![body],
+        angle: 5.0,
+        inset: None,
+        pull: DVec3::Z,
+        // The fixed face first.
+        picks: vec![DVec3::new(100.0, 50.0, 0.0), DVec3::new(100.0, 0.0, 10.0)],
+        scope: Scope::All,
+    };
+    for (key, tool) in [("round", ToolKind::Round), ("chamfer", ToolKind::Chamfer), ("taper", ToolKind::Taper)] {
+        let mut e = top_editor(Document::new());
+        let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
+        e.set_tool(ToolKind::Select);
+        let path = EntityPath::root(a);
+        let volume = |e: &Editor| e.document().resolve_part(&path).unwrap().1.shape().volume().unwrap();
+        let sharp = volume(&e);
+        let board = e.document().resolve_part(&path).unwrap().1.children[0].id;
+        assert!(e.modifier_removal(&path, board, &[], Scope::All).is_none(), "a plain body is no modifier");
+        let op = match tool {
+            ToolKind::Round => blend(&path, board, Blend::Round),
+            ToolKind::Chamfer => blend(&path, board, Blend::Chamfer),
+            _ => taper(&path, board),
+        };
+        let node = e.apply(op).unwrap().unwrap().body_occurrences[0];
+        e.poll();
+        assert!((volume(&e) - sharp).abs() > 1.0, "{key} made");
+        let m = e.modifier_removal(&path, node, &[node], Scope::All).expect("its entry");
+        assert_eq!((m.refusal.clone(), e.node_menu_at(&path, node).map(|m| m.tool)), (None, Some(tool)));
+        // Under the cursor in the view, the part open: its menu is the modifier's.
+        e.enter(a);
+        let on = px(&e, DVec3::new(100.0, 60.0, 20.0));
+        assert!(e.open_object_menu(on), "{key}: a menu in the view");
+        assert_eq!(e.object_menu().unwrap().target, crate::MenuTarget::BodyOccurrence(path.clone(), node));
+        e.close_object_menu();
+        e.select_model();
+        // Open, at its children's level: closed with it.
+        e.edit_node_at(&path, node, false);
+        assert_eq!(e.open_composition(), [node]);
+        e.apply(m.op).unwrap();
+        e.poll();
+        assert!((volume(&e) - sharp).abs() < 1e-6, "{key}: the body as it was");
+        assert!(e.open_composition().is_empty() && e.selection().is_empty());
+        assert!(e.document().resolve_part(&path).unwrap().1.child(board).is_some(), "what it held kept");
+        assert_eq!(e.undo_label(), Some(m.label.clone()));
+        e.undo();
+        e.poll();
+        assert_eq!(e.redo_label(), Some(m.label));
+        assert!((volume(&e) - sharp).abs() > 1.0);
+    }
+}
+
+/// Copies of a modifier selected together: undone once; refused as « Dégrouper » would be.
+#[test]
+fn a_modifier_taken_away_goes_with_its_copies_or_is_refused() {
+    let mut e = top_editor(Document::new());
+    let (a, node) = notched_round(&mut e);
+    let path = EntityPath::root(a);
+    let shift = glam::DAffine3::from_translation(DVec3::X * 500.0);
+    let copy = Operation::DuplicateBodies { target: path.clone(), occurrences: vec![node], transform: shift, scope: Scope::All };
+    let copy = e.apply(copy).unwrap().unwrap().body_occurrences[0];
+    let m = e.modifier_removal(&path, node, &[node, copy], Scope::All).unwrap();
+    assert!(matches!(m.op, Operation::DissolveNode { .. }), "one operation for both: {:?}", m.op);
+    assert!(m.tip.contains('2'), "{}", m.tip);
+    e.apply(m.op).unwrap();
+    e.poll();
+    let (_, p, _) = e.document().resolve_part(&path).unwrap();
+    assert!(p.bodies.iter().all(|b| b.op().is_none()));
+    e.undo();
+    e.poll();
+    let negative =
+        Operation::SetSign { target: path.clone(), occurrences: vec![node], sign: skraft_model::Sign::Negative, scope: Scope::All };
+    e.apply(negative).unwrap();
+    e.poll();
+    assert!(e.modifier_removal(&path, node, &[], Scope::All).unwrap().refusal.is_some());
+}
+
 /// An object's menu on a node reaches it from wherever it is: its tool on it, or the node opened.
 #[test]
 fn a_node_is_reached_from_an_object_s_menu() {

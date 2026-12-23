@@ -175,6 +175,11 @@ pub(crate) fn entries(ui: &mut egui::Ui, editor: &Editor, target: &MenuTarget, p
                 if let Some(g) = menu.generator.and_then(|g| doc.generator(g)) {
                     actions.extend(remove_generator(ui, g, &path.part_path()));
                 }
+                if let Some(m) = editor.modifier_removal(path, *body, &facts.bodies, scope_in(editor, path))
+                    && laid_out(ui, "remove_modifier", MenuEntry::new(m.label).tip(m.tip).refused(m.refusal))
+                {
+                    actions.push(Action::Apply(m.op));
+                }
                 if laid_out(ui, "open_node", crate::workspaces::common::viewport::node_menu::open_entry(ui, &menu)) {
                     actions.push(Action::EditNode(path.clone(), *body, false));
                 }
@@ -357,7 +362,8 @@ impl Facts {
                     off: None,
                     shapes: None,
                     flattens: def.is_composition(),
-                    ungroups: def.is_composition(),
+                    // A modifier has « Retirer l'arrondi » instead.
+                    ungroups: def.is_composition() && def.op().is_none(),
                     ungroup_refusal,
                     generated: def.is_generated(),
                 })

@@ -597,6 +597,21 @@ taper's fixed face and faces) takes any; `emptied` is the same op taking nothing
 children's result is computed with. The intersection is no node but a
 sign of bodies, the mirror no node but a placement (decided 2026-11-20).
 
+**A modifier** is a node as the interface names it. What tells one kind from another there — its
+tool, « Modifier l'arrondi », « Retirer l'arrondi » — is written once, `Modifier::of`
+(`tools/kit/node_tool.rs`), an exhaustive match on `NodeOp`: a new kind gives its words there, or
+does not compile, and has the rest by it — the double-click's menu, the object's menu, the undo
+label.
+
+- **Taking one away** (`Editor::modifier_removal`, under « Modifier … » in the object's menu):
+  `Operation::DissolveNode`, every copy of it in the part, at any level, giving way to what it
+  held; with others selected beside it, those too, in one step (a `Batch`, copies of one
+  modifier once). Refused as « Dégrouper » is (`check_dissolve_node`): greyed, with why. The undo
+  label names the kind (`Editor::undo_label`, read in the document before the step).
+  *Why not « Dégrouper » there*: it says how the body is stored, not what is wanted, and beside
+  « Effacer », which takes the solid too, the doubt was costly. The command (ribbon, palette)
+  still works on a node, on the one copy selected.
+
 - **Edges by name, in its children only.** A leaf's faces are named by its recipe — a
   profile's caps `Bottom` / `Top`, the face of a side by the side's id (`Corner::id`, stable
   while the profile is edited: [Prism tool and profiled blanks](../tools/prism.md)), a

@@ -1789,6 +1789,12 @@ node_menu:
   edit_slice: "Modifier le tranchage"
   edit_trim: "Modifier le rognage"
   edit_paneling: "Modifier le panneautage"
+  remove_round: "Retirer l'arrondi"
+  remove_chamfer: "Retirer le chanfrein"
+  remove_taper: "Retirer l'effilement"
+  # What taking a modifier away does, its copies in the part counted.
+  remove_modifier_tip: "Le corps retrouve sa forme d'avant. Ce qu'il contient est gardé"
+  remove_modifier_tip_plural: "Les %{count} exemplaires du corps retrouvent leur forme d'avant. Ce qu'ils contiennent est gardé"
   remove_slice: "Retirer le tranchage"
   remove_trim: "Retirer le rognage"
   remove_paneling: "Retirer le panneautage"
@@ -2699,6 +2705,7 @@ operation:
   slice: "Trancher"
   detach: "Détacher"
   remove_generator: "Retirer le générateur"
+  remove_modifier: "Retirer le modifieur"
   # The content of parts made turned with their panel's axes, after the operation that turned them.
   turn_made: "Tourner le contenu des pièces"
   set_slice: "Modifier le tranchage"

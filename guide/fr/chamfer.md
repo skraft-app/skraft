@@ -25,6 +25,10 @@ change dans les infos sur l'entité, et « Modifier » en reprend le choix des a
 double-clic sur lui propose aussi « Modifier le chanfrein », ou « Éditer le corps » pour
 atteindre ce qu'il chanfreine.
 
+Pour revenir aux arêtes vives : pièce ouverte, faire un clic droit sur le chanfrein et choisir
+« Retirer le chanfrein ». Le corps retrouve sa forme d'avant, dans tous ses exemplaires de la
+pièce.
+
 ## Taper les cotes
 
 - **La distance** (« Distance ») : `10`, ce que le chanfrein retire de chaque face de l'arête, à

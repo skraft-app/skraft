@@ -8,12 +8,11 @@
 //! ([`Editor::node_menu_at`], [`Editor::edit_node_at`], [`Editor::edit_generator_at`]).
 
 use glam::DVec2;
-use skraft_i18n::t;
-use skraft_model::kernel::names::{Blend, NodeOp};
-use skraft_model::{EntityPath, Generator, Id};
+use skraft_i18n::tp;
+use skraft_model::{Document, EntityPath, Generator, Id, Operation, Scope};
 
 use super::Editor;
-use crate::tools::{Key, Modifiers, ToolInput, ToolKind};
+use crate::tools::{Key, Modifier, Modifiers, ToolInput, ToolKind};
 
 /// The menu open.
 #[derive(Clone, Debug, PartialEq)]
@@ -38,7 +37,75 @@ pub struct NodeMenu {
     pub generator: Option<Id>,
 }
 
+/// The entry of an object's menu taking a modifier away (docs/model/bodies.md#body-nodes).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ModifierRemoval {
+    /// « Retirer l'arrondi ».
+    pub label: String,
+    pub tip: String,
+    /// Why the model refuses it, if so.
+    pub refusal: Option<String>,
+    pub op: Operation,
+}
+
+/// `op`'s label done on `before`: a modifier taken away named by its kind (« Retirer
+/// l'arrondi »), which the operation alone does not tell.
+fn label_on(before: &Document, op: &Operation) -> String {
+    let removed = |op: &Operation| {
+        let Operation::DissolveNode { target, occurrence, .. } = op else { return None };
+        let (_, p, _) = before.resolve_container(target).ok()?;
+        p.child(*occurrence).and_then(|b| p.body_of(b).op()).map(|op| Modifier::of(op).remove)
+    };
+    let first = match op {
+        Operation::Batch(ops) => ops.first(),
+        op => Some(op),
+    };
+    first.and_then(removed).unwrap_or_else(|| op.label())
+}
+
 impl Editor {
+    /// What « Annuler » undoes, named.
+    pub fn undo_label(&self) -> Option<String> {
+        Some(label_on(self.history.previous()?, self.history.undo_op()?))
+    }
+
+    /// What « Rétablir » does again, named.
+    pub fn redo_label(&self) -> Option<String> {
+        Some(label_on(self.document(), self.history.redo_op()?))
+    }
+
+    /// `op`'s label, to be done on the document as it is.
+    pub(super) fn op_label(&self, op: &Operation) -> String {
+        label_on(self.document(), op)
+    }
+
+    /// Taking away the modifier `node` of the level `path` leads into, with the others among its
+    /// siblings `with` (those selected with it): every copy of each in the part gives way to what
+    /// it held ([`Operation::DissolveNode`]). None when `node` is no modifier.
+    pub fn modifier_removal(&self, path: &EntityPath, node: Id, with: &[Id], scope: Scope) -> Option<ModifierRemoval> {
+        let doc = self.document();
+        let (_, level, _) = doc.resolve_container(path).ok()?;
+        let label = Modifier::of(level.body_of(level.child(node)?).op()?).remove;
+        // Copies of one modifier: undone once.
+        let mut bodies: Vec<Id> = Vec::new();
+        let mut ops: Vec<Operation> = Vec::new();
+        for id in std::iter::once(node).chain(with.iter().copied()) {
+            let Some(def) = level.child(id).map(|b| level.body_of(b)).filter(|d| d.op().is_some()) else { continue };
+            if !bodies.contains(&def.id) {
+                bodies.push(def.id);
+                ops.push(Operation::DissolveNode { target: path.clone(), occurrence: id, scope });
+            }
+        }
+        let refusal = ops.iter().find_map(|op| match op {
+            Operation::DissolveNode { occurrence, .. } => doc.check_dissolve_node(path, *occurrence).err().map(|e| e.to_string()),
+            _ => None,
+        });
+        let (_, part, _) = doc.resolve_part(path).ok()?;
+        let tip = tp!("node_menu.remove_modifier_tip", bodies.iter().map(|b| part.copies_of(*b)).sum::<usize>());
+        let op = if ops.len() == 1 { ops.remove(0) } else { Operation::Batch(ops) };
+        Some(ModifierRemoval { label, tip, refusal, op })
+    }
+
     /// The node's menu, while it is open.
     pub fn node_menu(&self) -> Option<&NodeMenu> {
         self.node_menu.as_ref()
@@ -64,11 +131,7 @@ impl Editor {
             let generator = Some(g.id);
             return Some(NodeMenu { node, at, tool, edit, own: String::new(), def, auto, generated: true, generator });
         }
-        let (tool, edit) = match def.op()? {
-            NodeOp::Blend(b) if b.kind == Blend::Round => (ToolKind::Round, t!("node_menu.edit_round")),
-            NodeOp::Blend(_) => (ToolKind::Chamfer, t!("node_menu.edit_chamfer")),
-            NodeOp::Taper(_) => (ToolKind::Taper, t!("node_menu.edit_taper")),
-        };
+        let Modifier { tool, edit, .. } = Modifier::of(def.op()?);
         let own = p.child(node).map(|b| b.name.clone()).unwrap_or_default();
         Some(NodeMenu { node, at, tool, edit, own, def: def.name.clone(), auto: !def.named, generated: false, generator: None })
     }
