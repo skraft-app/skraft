@@ -360,7 +360,7 @@ In `apps/skraft/src/kit/widgets.rs`:
 - **The one text field**, drawn in one frame (`input.rs`, `TextInput`, OpenCutList's
   `abstract-textinput`): its outline telling its state, tools on its left (an axis' letter,
   `FieldLook::addon`; a list row's grip; a unit's pill) and on its right (the « × », if it has one always
-  shown, faint at rest, OpenCutList's reset button; a menu's chevron; a link's « ↗ »), what is
+  shown, faint at rest, OpenCutList's reset button; a menu's chevron; a link's « ↗ »; a badge's « + »), what is
   typed between them; a square tool the same room above, under and beside it, the text's side
   included. Every field of the
   kit is drawn in it, typed two ways: **`framed_field`** applies a value once typed (Enter or a
@@ -374,7 +374,11 @@ In `apps/skraft/src/kit/widgets.rs`:
   empty number means nothing, and a field's way back to where it started is what the « × » is
   for. **`live_area`**, a
   text of several lines (a material's description: Enter a new line, not the box's), and
-  **`live_link`**, a web address (its « ↗ » opening it). Apart, `rename_field` and
+  **`live_link`**, a web address (its « ↗ » opening it). **`badge_field`** (`badges.rs`), a text holding
+  variables (a layer's name): each `Badge`'s key (`{depth}`, the same in every language) shows as one
+  badge in the fixed-width font, its label in the app's language, moved over, selected and erased as
+  a single letter; laid at the caret by the « + »'s menu (`<handle>:insert`) or its key typed; in the
+  error's colour when the text may not have it (`Badge::offered`). Apart, `rename_field` and
   `start_rename` (a name edited in its row, as the row draws it), `cut_label`. A field whose text
   cannot be used is outlined in the error colour (`FieldLook::bad`; `Field::bad`, a tool
 option whose value the kernel refuses: a taper too steep, a round too large, why in its tip). Its frame and its tools are

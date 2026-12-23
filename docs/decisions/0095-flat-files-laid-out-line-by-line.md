@@ -1,6 +1,6 @@
 # Flat files are laid out line by line: a layer's name, its stroke, its fill
 
-- Status: accepted (2026-12-23; built for « Exporter à plat »)
+- Status: accepted (2026-12-23; built)
 - Design: [DXF and SVG files of a part](../io/flat-export.md), [Export Flat](../tools/export-flat.md),
   [Presets and action boxes](../ui/presets.md)
 - Makes point 8 of [0094](0094-a-part-projected-its-machinings-read-on-the-final-shape.md) precise:
@@ -26,9 +26,9 @@ names fixed.
    |---|---|
    | Outline | `CONTOUR` |
    | Cutout (through, no bore) | `DECOUPE` |
-   | Through bore | `PERCAGE_{diamètre}_TRAVERSANT` |
-   | Blind bore | `PERCAGE_{diamètre}_{profondeur}` |
-   | Pocket | `POCHE_{profondeur}` |
+   | Through bore | `PERCAGE_{diameter}_TRAVERSANT` |
+   | Blind bore | `PERCAGE_{diameter}_{depth}` |
+   | Pocket | `POCHE_{depth}` |
    | Shaped (slopes, countersinks, rounds) | `RELIEF` |
    | Part's text | `TEXTE`, not written |
    | Sheet, offcuts, cuts | the cutting diagram's only |
@@ -46,9 +46,8 @@ names fixed.
 8. **The tool's preview shows what is written**, in its own colours, read better on a part than the
    file's; a kind left out of the file is not drawn.
 9. **The tool still writes on a click.** Its bar gains « Calques… », which opens the box; the tool's
-   format is the layout's.
-
-**In steps**: the layout and its box, in « Exporter à plat »; then the cutting diagram's files.
+   format is the layout's. A diagram's format is chosen in its export's menu, not in the box.
+10. **A name's variables are keys**, the same in every language, shown as badges in the app's.
 
 ## Alternatives considered
 

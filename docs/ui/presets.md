@@ -34,10 +34,10 @@ over the app's values, it takes theirs.
 ## The presets
 
 `Preferences::presets` (`presets::Presets`): per **dictionary**, a kind of action's settings
-(`Preset::DICTIONARY`: `cutting`, `export`, `print`, `print_list`, `flat`), a `Dictionary` — `mine`, the user's defaults;
+(`Preset::DICTIONARY`: `cutting`, `export`, `print`, `print_list`, `flat`, `flat_sheets`), a `Dictionary` — `mine`, the user's defaults;
 `named`, the named presets by name (the cutting diagram's: `cutting`,
 [Parts list](parts-list.md#a-groups-cutting-diagram); the export's: `export`, [Export](../io/export.md); the flat files' layers': `flat`,
-[DXF and SVG of a part](../io/flat-export.md#the-layers); a diagram's print's: `print`,
+[DXF and SVG files](../io/flat-export.md#the-layers), and a diagram's overflow: `flat_sheets`, its last value only; a diagram's print's: `print`,
 [Printing](../io/printing.md#cutting-diagrams); the list's: `print_list`, [Printing](../io/printing.md#the-parts-list);
 a material type's: `material.<kind>`, [Catalog cards](catalog.md)); `last`, the last run's settings when they are not the
 project's. A dictionary may be named at run time (`Dict`, `names_in`, `mine_in`, `handle_in`), its app
