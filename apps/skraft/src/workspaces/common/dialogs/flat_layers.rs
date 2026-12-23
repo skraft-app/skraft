@@ -31,8 +31,8 @@ impl Preset for FlatLayout {
 /// The labels' columns: narrow, for the names to read whole.
 const LABELS: f32 = 2.9;
 /// A colour's column, its box (points).
-const COLOUR_COLUMN: f32 = 54.0;
-const COLOUR_BOX: egui::Vec2 = egui::vec2(34.0, 22.0);
+const COLOUR_COLUMN: f32 = 49.0;
+const COLOUR_BOX: egui::Vec2 = egui::vec2(29.0, 22.0);
 /// The check box's column.
 const TICK_COLUMN: f32 = 20.0;
 
