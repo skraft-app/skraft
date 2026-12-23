@@ -166,12 +166,50 @@ impl SkraftApp {
         if let Some(format) = d.editor.flat_format() {
             layout.format = format;
         }
-        self.flat_layers = Some(crate::workspaces::common::dialogs::flat_layers::Dialog::new(d.id, layout));
+        self.flat_layers = Some(crate::workspaces::common::dialogs::flat_layers::Dialog::new(d.id, layout, None));
+    }
+
+    /// Opens the same box on the sheets of the cutting diagram shown, to write them in `format`.
+    pub(super) fn open_sheets_export(&mut self, format: skraft_model::kernel::flat_file::FlatFormat) {
+        use crate::workspaces::common::dialogs::flat_layers::{Dialog, Sheets, SheetsChoice};
+        use skraft_model::kernel::flat_file::FlatLayout;
+        let ctx = self.ctx.clone();
+        let Some(d) = self.docs.active_mut() else { return };
+        let units = d.editor.document().settings().units.clone();
+        let defaults = self.prefs.presets.mine::<skraft_model::cutting::CuttingSettings>(&units);
+        match d.parts_list.flat_sheets(&ctx, &d.editor, &defaults) {
+            Ok(flat) => {
+                let overflow = self.prefs.presets.last::<SheetsChoice>(&units).overflow;
+                let layout = FlatLayout { format, ..self.prefs.presets.last(&units) };
+                self.flat_layers = Some(Dialog::new(d.id, layout, Some(Sheets::new(flat, units, overflow))));
+            }
+            Err(why) => self.toasts.push(Note::info(why)),
+        }
+    }
+
+    /// Writes the sheets asked for, once the kernel has seen their parts.
+    pub(super) fn write_sheets(&mut self) {
+        let Some((doc, ..)) = &self.sheets_asked else { return };
+        let Some(d) = self.docs.by_id_mut(*doc) else {
+            self.sheets_asked = None;
+            return;
+        };
+        let Some(seen) = d.editor.take_file_parts() else { return };
+        let Some((_, flat, layout)) = self.sheets_asked.take() else { return };
+        let document = d.name();
+        let stem = std::path::Path::new(&document).file_stem().map_or_else(|| document.clone(), |s| s.to_string_lossy().into_owned());
+        let written = flat.write(&seen, &layout);
+        if !written.warnings.is_empty() {
+            let level = crate::window::toasts::Level::Warning;
+            self.toasts.push(Note::new(level, t!("parts_list.diagram.flat_check"), Some(written.warnings.join("\n"))));
+        }
+        let folder = format!("{stem} - {}", skraft_model::kernel::as_file_name(&flat.title));
+        file::export_files(written.files, &folder, &self.inbox, &self.ctx);
     }
 
     /// The flat files' layers' box: what it validates is the user's, for every document.
     pub(super) fn flat_layers_dialog(&mut self, ctx: &egui::Context) {
-        use crate::workspaces::common::dialogs::flat_layers::Answer;
+        use crate::workspaces::common::dialogs::flat_layers::{Answer, SheetsChoice};
         use skraft_model::kernel::flat_file::FlatLayout;
         let Some(dialog) = &mut self.flat_layers else { return };
         let Some(d) = self.docs.by_id_mut(dialog.doc) else {
@@ -183,15 +221,31 @@ impl SkraftApp {
             Answer::Open => {}
             Answer::Cancel => self.flat_layers = None,
             Answer::Run(layout) => {
-                self.prefs.presets.set_last(&layout);
-                d.editor.set_flat_format(layout.format);
-                d.editor.set_flat_layout(layout);
+                // The sheets' format is their menu's: the tool keeps its own.
+                let units = d.editor.document().settings().units.clone();
+                let format = match dialog.sheets {
+                    Some(_) => self.prefs.presets.last::<FlatLayout>(&units).format,
+                    None => layout.format,
+                };
+                if dialog.sheets.is_none() {
+                    d.editor.set_flat_format(format);
+                }
+                let tool = FlatLayout { format, ..layout.clone() };
+                self.prefs.presets.set_last(&tool);
+                d.editor.set_flat_layout(tool);
+                if let Some(sheets) = dialog.sheets.take() {
+                    let overflow = sheets.overflow().unwrap_or_default();
+                    self.prefs.presets.set_last(&SheetsChoice { overflow });
+                    d.editor.see_for_files(&sheets.flat.parts(), sheets.flat.side, overflow);
+                    self.sheets_asked = Some((dialog.doc, sheets.flat, layout));
+                }
                 self.flat_layers = None;
             }
             Answer::Preset(event, layout) => {
                 let units = d.editor.document().settings().units.clone();
                 if let Some(layout) = self.prefs.presets.handle(event, &layout, &units).filled(&mut self.toasts) {
-                    dialog.layout = layout;
+                    let format = if dialog.sheets.is_some() { dialog.layout.format } else { layout.format };
+                    dialog.layout = FlatLayout { format, ..layout };
                 }
             }
         }

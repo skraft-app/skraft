@@ -23,6 +23,7 @@ impl SkraftApp {
                 file::export_file(bytes, &name, kind, &ext, &self.inbox, &self.ctx);
             }
         }
+        self.write_sheets();
         // Their undo histories kept within the memory allowed, the meshes just come weighed.
         self.docs.cap_histories(u64::from(self.prefs.history_memory) << 20);
     }

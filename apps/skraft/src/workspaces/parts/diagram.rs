@@ -9,6 +9,7 @@ use std::hash::{Hash, Hasher};
 use std::sync::Arc;
 
 mod draw;
+pub mod flat;
 mod print;
 
 use egui::{Sense, vec2};
@@ -28,7 +29,10 @@ use super::table::{Cell, total_value};
 use crate::commands::Action;
 use crate::kit::paper::Canvas;
 use crate::kit::style::Tip;
+use crate::kit::widgets::MenuEntry;
+use crate::workspaces::parts::dialogs::print::{Output, button};
 use draw::{Frame, Kerf, Look, mm};
+use skraft_model::kernel::flat_file::FlatFormat;
 
 /// A solution computed, or why not.
 pub enum Solved {
@@ -153,6 +157,12 @@ impl Solutions {
         self.cache.get_mut(&k).filter(|_| cached).map(|(_, d)| d)
     }
 
+    /// The diagram of `instance`'s solution, computed already; else why there is none.
+    fn solved(&mut self, instance: Instance, ctx: &egui::Context) -> Result<&mut Diagram, String> {
+        let solved = self.get(instance, ctx).ok_or_else(|| t!("parts_list.diagram.computing"))?;
+        solved.as_mut().map_err(|e| t!("parts_list.diagram.failed", error = e))
+    }
+
     /// Caches the solution being computed once it has come.
     #[cfg(not(target_arch = "wasm32"))]
     fn receive(&mut self) {
@@ -250,7 +260,13 @@ pub fn title(group: &Group, units: &Units, checked: usize) -> String {
 
 /// The tools of the diagram's title bar, laid from its right end: « Fermer », then « Calepinage »
 /// (its box again), its material's box. Whether to close it.
-pub fn tools(ui: &mut egui::Ui, group: &Group, actions: &mut Vec<Action>) -> bool {
+pub fn tools(
+    ui: &mut egui::Ui,
+    doc: &skraft_model::Document,
+    group: &Group,
+    defaults: &CuttingSettings,
+    actions: &mut Vec<Action>,
+) -> bool {
     let r = crate::kit::widgets::TextButton::new(t!("parts_list.diagram.close")).small().show(ui).tip(t!("parts_list.diagram.close_tip"));
     crate::kit::handles::publish(|| "parts_list_diagram:close".to_owned(), r.rect);
     let close = r.clicked();
@@ -266,9 +282,27 @@ pub fn tools(ui: &mut egui::Ui, group: &Group, actions: &mut Vec<Action>) -> boo
             actions.push(Action::OpenCutting(*material, *dim));
         }
     }
-    // Printed, or written as a PDF: its box first (docs/io/printing.md#cutting-diagrams).
-    let tips = [t!("parts_list.diagram.print_tip"), t!("parts_list.diagram.pdf_tip")];
-    crate::workspaces::parts::dialogs::print::buttons(ui, tips, "parts_list_diagram", Action::PrintCutting, actions);
+    // Printed, its box first (docs/io/printing.md#cutting-diagrams).
+    let print_tip = format!("{}…", t!("parts_list.diagram.print_tip"));
+    if button(ui, crate::kit::icons::PRINT, &print_tip, "parts_list_diagram:print".to_owned()).clicked() {
+        actions.push(Action::PrintCutting(Output::Print));
+    }
+    // Exported: as a PDF, or its sheets as DXF or SVG files (docs/io/flat-export.md#a-diagrams-sheets),
+    // each its box first.
+    let export = button(ui, crate::kit::icons::EXPORT, &t!("parts_list.diagram.export_tip"), "parts_list_diagram:export".to_owned());
+    egui::Popup::menu(&export).style(crate::kit::style::menu).show(|ui| {
+        let entry = |label: String, handle: &str| MenuEntry::new(format!("{label}…")).handle(format!("parts_list_diagram:{handle}"));
+        if entry(t!("parts_list.diagram.export_pdf"), "pdf").show(ui) {
+            actions.push(Action::PrintCutting(Output::Pdf));
+        }
+        let bars = (!flat::has_sheets(doc, group, defaults)).then(|| t!("parts_list.diagram.flat_bars"));
+        for (label, format) in [(t!("tool.export_flat.option.dxf"), FlatFormat::Dxf), (t!("tool.export_flat.option.svg"), FlatFormat::Svg)]
+        {
+            if entry(label, format.extension()).refused(bars.clone()).show(ui) {
+                actions.push(Action::ExportSheets(format));
+            }
+        }
+    });
     super::table::edit(ui, group, "parts_list_diagram:edit".to_owned(), None, actions);
     close
 }
@@ -387,6 +421,19 @@ fn bins_of(solved: Solved) -> Result<Box<dyn Bins>, String> {
     })
 }
 
+/// What the diagram of `group`, its rows put in their order, is computed from; or why there is
+/// none.
+fn asked(editor: &Editor, group: &mut Group, defaults: &CuttingSettings) -> Result<(CuttingSettings, Instance), String> {
+    let doc = editor.document();
+    let not_cut = || t!("parts_list.diagram.not_cut");
+    let GroupKind::Material { material, dim, .. } = group.kind else { return Err(not_cut()) };
+    group.rows.sort_by_key(|r| r.number);
+    let settings = doc.cutting(material, dim).cloned().unwrap_or_else(|| defaults.clone());
+    let tolerance = skraft_model::cutlist::tolerance(&doc.settings().units);
+    let instance = instance(doc, group, &settings, tolerance).map_err(|_| not_cut())?;
+    Ok((settings, instance))
+}
+
 /// The diagram of `group` printed (docs/io/printing.md#cutting-diagrams): its solution
 /// computed already, else `Err`. `document`, the document's name in the pages' heading.
 #[allow(clippy::too_many_arguments)]
@@ -403,16 +450,14 @@ pub fn pdf(
 ) -> Result<Vec<u8>, String> {
     let doc = editor.document();
     let units = &doc.settings().units;
-    let GroupKind::Material { material, dim, .. } = group.kind else { return Err(t!("parts_list.diagram.not_cut")) };
-    group.rows.sort_by_key(|r| r.number);
-    let settings = doc.cutting(material, dim).cloned().unwrap_or_else(|| defaults.clone());
-    let tolerance = skraft_model::cutlist::tolerance(units);
-    let inst = instance(doc, &group, &settings, tolerance).map_err(|_| t!("parts_list.diagram.not_cut"))?;
+    let (settings, inst) = asked(editor, &mut group, defaults)?;
     // What is printed is what the diagram will show: its shapes waited for as its solution.
     let shapes = shapes(editor, &group, &inst, settings.shapes);
-    let solved = solutions.get(inst, egui_ctx).filter(|_| shapes.missing.is_empty()).ok_or_else(|| t!("parts_list.diagram.computing"))?;
+    let diagram = solutions.solved(inst, egui_ctx)?;
+    if !shapes.missing.is_empty() {
+        return Err(t!("parts_list.diagram.computing"));
+    }
     let shapes = shapes.flat;
-    let diagram = solved.as_mut().map_err(|e| t!("parts_list.diagram.failed", error = e))?;
     let currency = doc.settings().currency.symbol().to_owned();
     let ctx = Ctx { group: &group, units, settings: &settings, currency: &currency, shapes: &shapes, lit: None };
     let heading = crate::kit::paper::Heading {
@@ -484,6 +529,10 @@ trait Bins {
     /// Bin `k` drawn on its ground: what its margins leave, its offcuts kept, its pieces in their
     /// colours (`lit.piece` and the row `ctx.lit` lit), its cuts (`lit.cut` lit).
     fn paint(&self, c: &mut dyn Canvas, look: &Look, frame: &Frame, ctx: &Ctx, k: usize, lit: Lit);
+    /// Sheet `k` as a flat file lays it; none for a bar.
+    fn flat(&self, _k: usize, _settings: &CuttingSettings) -> Option<flat::SheetLaid> {
+        None
+    }
 }
 
 /// What is lit on a bin drawn: the piece hovered (its index in the bin), the cut hovered.
@@ -1261,6 +1310,24 @@ impl Bins for Sheets {
         if let Some(kerfs) = self.kerfs(k, ctx.settings) {
             paint_kerfs(c, look, frame, &kerfs, true, ctx.settings.guillotine.highlight_first_cuts, lit.cut);
         }
+    }
+
+    fn flat(&self, k: usize, settings: &CuttingSettings) -> Option<flat::SheetLaid> {
+        let (stock, placements) = &self.laid[k];
+        let stock = &self.stock[*stock];
+        let on = flat::OnSheet { size: (stock.length, stock.width), origin: settings.origin };
+        let pieces = placements.iter().map(|p| {
+            let (at, size) = on.rect((p.x, p.y), self.items[p.item].size(p.turned));
+            flat::Piece { row: self.rows[p.item], middle: at + size / 2.0, turned: p.turned, size }
+        });
+        let offcuts = self.kept.iter().flatten().filter(|o| o.sheet == k).map(|o| on.rect((o.x, o.y), (o.length, o.width)));
+        let kerfs = self.kerfs(k, settings).unwrap_or_default();
+        Some(flat::SheetLaid {
+            size: DVec2::new(mm(stock.length), mm(stock.width)),
+            pieces: pieces.collect(),
+            offcuts: offcuts.collect(),
+            cuts: kerfs.iter().map(|c| on.cut(c)).collect(),
+        })
     }
 }
 

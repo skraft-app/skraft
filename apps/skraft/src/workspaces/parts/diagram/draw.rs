@@ -6,6 +6,7 @@
 //! (docs/io/printing.md).
 
 use egui::{Align2, Color32, FontId, Pos2, Rect, Stroke, Vec2, pos2, vec2};
+use glam::{DMat2, DVec2};
 use skraft_model::cutting::{FirstCuts, Origin};
 use skraft_packing::sheet::guillotine::SawCut;
 use skraft_theme::{Mode, part_colors, to_srgba8};
@@ -32,12 +33,11 @@ pub(super) struct Frame {
 impl Frame {
     /// A rectangle of the solver's, `l` along the length, `w` along the width.
     pub fn rect(&self, x: i64, y: i64, l: i64, w: i64) -> Rect {
-        let x = if self.origin.right() { self.length - x - l } else { x };
+        let (x, y) = from_origin(self.origin, (self.length, self.width.unwrap_or(w)), (x, y), (l, w));
         let left = self.rect.left() + mm(x) as f32 * self.scale;
         let size_x = mm(l) as f32 * self.scale;
         match self.width {
-            Some(width) => {
-                let y = if self.origin.bottom() { width - y - w } else { y };
+            Some(_) => {
                 let top = self.rect.top() + mm(y) as f32 * self.scale;
                 Rect::from_min_size(pos2(left, top), vec2(size_x, mm(w) as f32 * self.scale))
             }
@@ -52,6 +52,14 @@ impl Frame {
         let y = if self.origin.bottom() { r.bottom() } else { r.top() };
         pos2(x, y)
     }
+}
+
+/// The upper left corner of a rectangle of the solver's, `size` large at `at` from its own corner,
+/// on a sheet `stock` large mirrored to `origin`.
+pub(super) fn from_origin(origin: Origin, stock: (i64, i64), at: (i64, i64), size: (i64, i64)) -> (i64, i64) {
+    let x = if origin.right() { stock.0 - at.0 - size.0 } else { at.0 };
+    let y = if origin.bottom() { stock.1 - at.1 - size.1 } else { at.1 };
+    (x, y)
 }
 
 /// The colours a diagram is drawn with, in the theme's mode.
@@ -259,7 +267,9 @@ pub(super) fn part(c: &mut dyn Canvas, r: Rect, shape: Option<Shape>, scale: f32
         return;
     };
     c.rect(within, fill.gamma_multiply(AROUND), Stroke::new(line, outline.gamma_multiply(AROUND)));
-    let place = |a: &FlatArea| a.points.iter().map(|p| r.center() + laid(vec2(p.x, p.y), shape.turned, shape.mirrored) * scale).collect();
+    let laid = laid(shape.turned, shape.mirrored).as_mat2() * scale;
+    // The screen's Y runs down.
+    let place = |a: &FlatArea| a.points.iter().map(|p| laid * *p).map(|p| r.center() + vec2(p.x, -p.y)).collect();
     let mut area = |a: &FlatArea, fill, stroke| c.area(place(a), &a.rings, &a.triangles, fill, stroke);
     area(&shape.flat.outline, fill, Stroke::new(line, outline));
     if shape.floors {
@@ -269,12 +279,12 @@ pub(super) fn part(c: &mut dyn Canvas, r: Rect, shape: Option<Shape>, scale: f32
     }
 }
 
-/// Where a part's point, from its middle, its width up, goes on the screen, whose Y runs down.
-/// Whatever the diagram's origin: a shape mirrored to it would be the part's other hand.
-fn laid(p: Vec2, turned: bool, mirrored: bool) -> Vec2 {
-    let p = if mirrored { vec2(p.x, -p.y) } else { p };
-    let p = if turned { vec2(-p.y, p.x) } else { p };
-    vec2(p.x, -p.y)
+/// How a part lies on its sheet, about its middle, its width up: `mirrored`, the other hand of the
+/// part seen; then `turned` a quarter. Whatever the diagram's origin: a shape mirrored to it would
+/// be the part's other hand.
+pub(super) fn laid(turned: bool, mirrored: bool) -> DMat2 {
+    let hand = DMat2::from_diagonal(DVec2::new(1.0, if mirrored { -1.0 } else { 1.0 }));
+    if turned { DMat2::from_cols(DVec2::Y, DVec2::NEG_X) * hand } else { hand }
 }
 
 /// A turned part's mark, in its corner on the origin's side.
@@ -470,19 +480,17 @@ mod tests {
     use super::*;
 
     /// A part's shape is never drawn as its other hand, unless it is the one: three corners
-    /// going round one way in its axes do so on the screen, turned or not.
+    /// going round one way in its axes do so on its sheet, turned or not.
     #[test]
     fn a_shape_keeps_its_hand() {
-        let corners = [vec2(-300.0, -200.0), vec2(300.0, -200.0), vec2(300.0, 200.0)];
+        let corners = [(-300.0, -200.0), (300.0, -200.0), (300.0, 200.0)].map(|(x, y)| DVec2::new(x, y));
         let hand = |turned, mirrored| {
-            let [a, b, c] = corners.map(|p| laid(p, turned, mirrored));
-            let (u, v) = (b - a, c - a);
-            // The screen's Y runs down: seen counter-clockwise, negative there.
-            -(u.x * v.y - u.y * v.x)
+            let [a, b, c] = corners.map(|p| laid(turned, mirrored) * p);
+            (b - a).perp_dot(c - a)
         };
         assert!(hand(false, false) > 0.0 && hand(true, false) > 0.0);
         assert!(hand(false, true) < 0.0 && hand(true, true) < 0.0);
-        assert_eq!(laid(vec2(300.0, 0.0), true, false), vec2(0.0, -300.0), "turned, its length up");
+        assert_eq!(laid(true, false) * DVec2::new(300.0, 0.0), DVec2::new(0.0, 300.0), "turned, its length up");
     }
 
     fn r() -> Rect {

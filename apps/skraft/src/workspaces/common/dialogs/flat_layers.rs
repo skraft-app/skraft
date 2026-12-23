@@ -3,19 +3,22 @@
 //! Z, and a row for each kind of line — written or not, its layer's name, its stroke, its fill.
 //! An action box (decision 0067): kept as the last ones in the preferences, and in its presets.
 
+use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
-use skraft_model::LengthUnit;
+use skraft_model::cutting::PartShapes;
 use skraft_model::kernel::flat_file::{DEPTH, DIAMETER, FlatFormat, FlatLayout, LineStyle, Rgb};
+use skraft_model::{LengthUnit, Units, measure};
 
 use crate::docs::DocId;
 use crate::kit::handles;
 use crate::kit::style::{Tip, caption};
 use crate::kit::widgets::color::{CLEAR, optional_color_box};
 use crate::kit::widgets::{
-    ActionBox, Badge, BoxAnswer, BoxPart, FieldLook, Form, FormValue, OPTION_HEIGHT, PresetMenu, Reset, Tick, badge_field, form_columns,
-    tick,
+    ActionBox, Badge, BoxAnswer, BoxPart, FieldLook, Form, FormField, FormValue, OPTION_HEIGHT, PresetMenu, Reset, Tick, badge_field,
+    form_columns, tick,
 };
 use crate::presets::{Preset, PresetEvent};
+use crate::workspaces::parts::diagram::flat::FlatSheets;
 
 impl Preset for FlatLayout {
     const DICTIONARY: &'static str = "flat";
@@ -33,10 +36,48 @@ const COLOUR_BOX: egui::Vec2 = egui::vec2(34.0, 22.0);
 /// The check box's column.
 const TICK_COLUMN: f32 = 20.0;
 
+/// What the box asks besides, opened on a cutting diagram's sheets
+/// (docs/io/flat-export.md#a-diagrams-sheets).
+pub struct Sheets {
+    pub flat: FlatSheets,
+    pub units: Units,
+    /// How far an open pocket's tool runs past the part's edge, as typed.
+    pub overflow: String,
+}
+
+impl Sheets {
+    pub fn new(flat: FlatSheets, units: Units, overflow: f64) -> Sheets {
+        // At most what lies between two parts: beyond, the tool bites the next one.
+        let overflow = units.exact_number(overflow.min(flat.spacing));
+        Sheets { flat, units, overflow }
+    }
+
+    /// The overflow typed (mm); none when it cannot be.
+    pub fn overflow(&self) -> Option<f64> {
+        measure::length(&self.overflow, &self.units, 0.0).ok().filter(|x| (0.0..=self.flat.spacing + 1e-6).contains(x))
+    }
+}
+
+/// The last overflow asked for, kept in the preferences.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct SheetsChoice {
+    pub overflow: f64,
+}
+
+impl Preset for SheetsChoice {
+    const DICTIONARY: &'static str = "flat_sheets";
+
+    fn origin(_: &Units) -> Self {
+        SheetsChoice::default()
+    }
+}
+
 /// The box open on a document.
 pub struct Dialog {
     pub doc: DocId,
     pub layout: FlatLayout,
+    /// None: the tool's.
+    pub sheets: Option<Sheets>,
     menu: PresetMenu,
 }
 
@@ -50,23 +91,33 @@ pub enum Answer {
 }
 
 impl Dialog {
-    pub fn new(doc: DocId, layout: FlatLayout) -> Dialog {
-        Dialog { doc, layout, menu: PresetMenu::default() }
+    pub fn new(doc: DocId, layout: FlatLayout, sheets: Option<Sheets>) -> Dialog {
+        Dialog { doc, layout, sheets, menu: PresetMenu::default() }
     }
 
     /// Draws the box; `names`, the layouts' named presets.
     pub fn show(&mut self, ctx: &egui::Context, names: &[String]) -> Answer {
-        let good = rows(&mut self.layout).into_iter().all(|r| !r.line.written || name_good(r.line, r.vars));
+        let typed = self.sheets.as_ref().is_none_or(|s| s.overflow().is_some());
+        let good = typed && rows(&mut self.layout, self.sheets.is_some()).into_iter().all(|r| !r.line.written || name_good(r.line, r.vars));
+        let (title, run, subject, guide) = match &self.sheets {
+            None => (t!("flat_layers.title"), t!("flat_layers.ok"), t!("tool.export_flat.name"), "export-flat"),
+            Some(s) => (
+                t!("flat_layers.sheets_title", format = self.layout.format.extension().to_uppercase()),
+                t!("flat_layers.sheets_ok"),
+                s.flat.title.clone(),
+                "parts",
+            ),
+        };
         let mut menu = std::mem::take(&mut self.menu);
-        let (answer, event) = ActionBox::new("flat_layers", t!("flat_layers.title"), t!("flat_layers.ok"))
-            .subject(t!("tool.export_flat.name"))
-            .guide("export-flat")
-            .run_enabled(good)
-            .show(ctx, Some((&mut menu, names)), |ui, part| {
+        let (answer, event) = ActionBox::new("flat_layers", title, run).subject(subject).guide(guide).run_enabled(good).show(
+            ctx,
+            Some((&mut menu, names)),
+            |ui, part| {
                 if part == BoxPart::Tab(0) {
                     form_columns(ui, LABELS, |f| self.body(f));
                 }
-            });
+            },
+        );
         self.menu = menu;
         if let Some(event) = event {
             return Answer::Preset(event, self.layout.clone());
@@ -80,13 +131,16 @@ impl Dialog {
 
     fn body(&mut self, f: &mut Form) {
         let v = |label: String, help: String| FormValue { label, help, enabled: true };
+        let sheets = self.sheets.is_some();
         let l = &mut self.layout;
         let formats = [
             v(t!("tool.export_flat.option.dxf"), t!("tool.export_flat.option.dxf_tip")),
             v(t!("tool.export_flat.option.svg"), t!("tool.export_flat.option.svg_tip")),
         ];
-        if let Some(i) =
-            f.list(&t!("tool.export_flat.option.format"), &formats, usize::from(l.format == FlatFormat::Svg), "flat_layers:format")
+        // A diagram's sheets: chosen in its « Exporter » menu, said by the title.
+        if !sheets
+            && let Some(i) =
+                f.list(&t!("tool.export_flat.option.format"), &formats, usize::from(l.format == FlatFormat::Svg), "flat_layers:format")
         {
             l.format = [FlatFormat::Dxf, FlatFormat::Svg][i];
         }
@@ -103,6 +157,14 @@ impl Dialog {
                 l.depth_to_z = i == 1;
             }
         }
+        if let Some(s) = &mut self.sheets {
+            let bad = s.overflow().is_none();
+            let label = t!("tool.export_flat.option.overflow");
+            let help = t!("flat_layers.overflow_tip", spacing = s.units.format(s.flat.spacing));
+            let field =
+                FormField { label: &label, unit: s.units.length.symbol(), lit: false, bad, handle: "flat_layers:overflow", help: &help };
+            f.number(egui::Id::unique("flat_layers.overflow"), &mut s.overflow, field);
+        }
         f.section(&t!("flat_layers.lines"));
         f.row("", false, |ui| {
             let name = name_width(ui, svg);
@@ -114,11 +176,14 @@ impl Dialog {
                 heading(ui, COLOUR_COLUMN, &t!("flat_layers.fill"), egui::Align::Center);
             }
         });
-        for row in rows(l) {
+        for row in rows(l, sheets) {
             let label = row.label.clone();
             f.row(&label, false, |ui| line(ui, row, svg));
         }
         f.note(t!("flat_layers.variables"));
+        if self.sheets.as_ref().is_some_and(|s| s.flat.side == PartShapes::Rectangle) {
+            f.note(t!("flat_layers.rectangles_note"));
+        }
         if !svg {
             f.note(t!("flat_layers.dxf_note"));
         }
@@ -132,13 +197,14 @@ struct Row<'a> {
     tip: String,
     line: &'a mut LineStyle,
     vars: &'static [&'static str],
-    /// A text has no fill: its stroke's colour is its letters'.
+    /// Neither a text, its stroke's colour its letters', nor a line has a fill.
     filled: bool,
 }
 
-fn rows(l: &mut FlatLayout) -> Vec<Row<'_>> {
+/// The table's rows, the cutting diagram's own with `sheets`.
+fn rows(l: &mut FlatLayout, sheets: bool) -> Vec<Row<'_>> {
     let row = |id, label, tip, line, vars| Row { id, label, tip, line, vars, filled: true };
-    vec![
+    let mut rows = vec![
         row("outline", t!("flat_layers.line.outline"), t!("flat_layers.line.outline_tip"), &mut l.outline, &[]),
         row("through", t!("flat_layers.line.through"), t!("flat_layers.line.through_tip"), &mut l.through, &[]),
         row(
@@ -152,7 +218,13 @@ fn rows(l: &mut FlatLayout) -> Vec<Row<'_>> {
         row("pocket", t!("flat_layers.line.pocket"), t!("flat_layers.line.pocket_tip"), &mut l.pocket, &[DEPTH]),
         row("shaped", t!("flat_layers.line.shaped"), t!("flat_layers.line.shaped_tip"), &mut l.shaped, &[]),
         Row { filled: false, ..row("text", t!("flat_layers.line.text"), t!("flat_layers.line.text_tip"), &mut l.text, &[]) },
-    ]
+    ];
+    if sheets {
+        rows.insert(0, row("sheet", t!("flat_layers.line.sheet"), t!("flat_layers.line.sheet_tip"), &mut l.sheet, &[]));
+        rows.push(row("offcut", t!("flat_layers.line.offcut"), t!("flat_layers.line.offcut_tip"), &mut l.offcut, &[]));
+        rows.push(Row { filled: false, ..row("cut", t!("flat_layers.line.cut"), t!("flat_layers.line.cut_tip"), &mut l.cut, &[]) });
+    }
+    rows
 }
 
 /// What the colours leave to the names.

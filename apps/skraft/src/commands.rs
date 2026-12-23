@@ -534,6 +534,9 @@ pub enum Action {
     /// The cutting diagram shown, printed or written as a PDF: its box first
     /// (docs/io/printing.md#cutting-diagrams).
     PrintCutting(crate::workspaces::parts::dialogs::print::Output),
+    /// The sheets of the cutting diagram shown, written as DXF or SVG files: their box first
+    /// (docs/io/flat-export.md#a-diagrams-sheets).
+    ExportSheets(skraft_model::kernel::flat_file::FlatFormat),
     /// The parts list as shown, printed or written as a PDF: its box first
     /// (docs/io/printing.md#the-parts-list).
     PrintList(crate::workspaces::parts::dialogs::print::Output),

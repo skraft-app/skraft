@@ -82,9 +82,11 @@ pub struct SkraftApp {
     cutting: Option<crate::workspaces::parts::dialogs::cutting::Dialog>,
     /// The box before the cutting diagram shown is printed (docs/io/printing.md).
     print_cutting: Option<crate::workspaces::parts::dialogs::print::Dialog>,
-    /// The parts list's options' box open (decision 0081).
     /// The flat files' layers' box open (docs/io/flat-export.md#the-layers).
     flat_layers: Option<crate::workspaces::common::dialogs::flat_layers::Dialog>,
+    /// A cutting diagram's sheets to write, their parts being seen flat.
+    sheets_asked: Option<(DocId, crate::workspaces::parts::diagram::flat::FlatSheets, skraft_model::kernel::flat_file::FlatLayout)>,
+    /// The parts list's options' box open (decision 0081).
     parts_options: Option<crate::workspaces::parts::dialogs::options::Dialog>,
     /// A material's box open (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     material_box: Option<crate::workspaces::common::dialogs::material::Dialog>,
@@ -385,6 +387,7 @@ impl SkraftApp {
             export: None,
             print_cutting: None,
             flat_layers: None,
+            sheets_asked: None,
             parts_options: None,
             cutting: None,
             material_box: None,
