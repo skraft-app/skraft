@@ -621,9 +621,17 @@ pub fn offset(p: &[Corner], d: f64) -> Result<Vec<Corner>, OffsetError> {
     if d == 0.0 {
         return Ok(p);
     }
+    offset_sides(&p, &vec![d; p.len()])
+}
+
+/// [`offset`], each side of the simple counter-clockwise outline `p` by its own distance (`d`,
+/// by the corner it leaves): a side of none stays on its line or circle, carried on or cut back
+/// to where its neighbours went (a machining's open sides moved past the part's edge, its walls
+/// carried on: docs/model/projection.md#the-tools-trace).
+pub fn offset_sides(p: &[Corner], d: &[f64]) -> Result<Vec<Corner>, OffsetError> {
     // Outward is on the right of a counter-clockwise outline.
     let mut moved: Vec<Moved> = Vec::with_capacity(p.len());
-    for (s, &src) in sides(&p).into_iter().zip(&p) {
+    for ((s, &src), &d) in sides(p).into_iter().zip(p).zip(d) {
         match s {
             Side::Line { a, b } => {
                 let u = (b - a).normalize();
@@ -641,7 +649,7 @@ pub fn offset(p: &[Corner], d: f64) -> Result<Vec<Corner>, OffsetError> {
             }
         }
     }
-    let gone = || if d < 0.0 { OffsetError::Empty } else { OffsetError::Crossed };
+    let gone = || if d.iter().any(|d| *d < 0.0) { OffsetError::Empty } else { OffsetError::Crossed };
     loop {
         let m = moved.len();
         if m < 2 {
