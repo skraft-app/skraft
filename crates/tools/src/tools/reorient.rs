@@ -8,9 +8,10 @@
 
 use glam::{DAffine3, DMat3, DQuat, DVec2, DVec3};
 use skraft_i18n::t;
-use skraft_model::{Behavior, EntityPath, GuideShape, Id, Operation, Subject};
+use skraft_model::{Behavior, EntityPath, Id, Operation, Subject};
 
 use super::kit::face::Face;
+use super::kit::face_aim::{Hold, axes_on, line_along, line_ends, side_near};
 use super::translucent;
 use super::{
     BLUE, Command, Cursor, Cx, GREEN, INK, MAGENTA, OptionChoice, OptionValue, Preview, RED, Tool, ToolInput, ToolKind, ToolOption, WHITE,
@@ -26,8 +27,6 @@ const SWAP_FRONT_BACK: &str = "swap_front_back";
 const ADAPT: &str = "adapt";
 const ORIGIN: &str = "origin";
 
-/// An edge this close to the cursor (pixels) is the one aimed at.
-const EDGE_PX: f64 = 8.0;
 /// The arrows' line width (points), OpenCutList's.
 const ARROW_WIDTH: f32 = 2.0;
 /// The picked edge's.
@@ -97,10 +96,7 @@ pub struct ReorientTool {
     /// « Adapter » or « Origine », Shift held: what was aimed at when it was pressed (the target,
     /// « Adapter »'s face), red or the origin then taken anywhere (OpenCutList's locked picker
     /// context).
-    held: Option<Aim>,
-    /// Shift has been used for this press (a target held or none to hold, a click made): it
-    /// holds nothing more until released.
-    shift_spent: bool,
+    held: Hold<Aim>,
 }
 
 fn mode_of(value: Option<&str>) -> &'static str {
@@ -162,16 +158,6 @@ fn target_of(component: Id, known: Option<&Target>, cx: &Cx<'_>) -> Option<Targe
 /// The side of `face` red is taken from: the one nearest the cursor, else its longest (the
 /// nearest to the current red on a tie).
 fn side_aimed(face: &Face, px: DVec2, to_world: &DAffine3, cx: &Cx<'_>) -> Option<(DVec3, DVec3)> {
-    let near = |(a, b): &(DVec3, DVec3)| {
-        let (p, q) = (cx.camera.project(*a, cx.size)?, cx.camera.project(*b, cx.size)?);
-        Some(crate::segment::nearest(px, p, q).1)
-    };
-    let closest = face
-        .sides
-        .iter()
-        .filter_map(|s| near(s).filter(|d| *d < EDGE_PX).map(|d| (s, d)))
-        .min_by(|a, b| a.1.total_cmp(&b.1))
-        .map(|(s, _)| *s);
     let into = to_world.inverse();
     let direction = |(a, b): &(DVec3, DVec3)| into.transform_vector3(*b - *a).normalize_or_zero();
     let longest = || {
@@ -182,41 +168,12 @@ fn side_aimed(face: &Face, px: DVec2, to_world: &DAffine3, cx: &Cx<'_>) -> Optio
             .min_by(|p, q| direction(q).x.abs().total_cmp(&direction(p).x.abs()))
             .copied()
     };
-    closest.or_else(longest)
-}
-
-/// The axes on `face`, in the component's: blue its normal, red along `edge`, the face on
-/// green's side.
-fn axes_on(face: &Face, edge: (DVec3, DVec3), to_world: &DAffine3, reversed: bool) -> Option<DMat3> {
-    let into = to_world.inverse();
-    let z = into.transform_vector3(face.normal).normalize_or_zero();
-    let mut x = into.transform_vector3(edge.1 - edge.0).normalize_or_zero();
-    if x == DVec3::ZERO || z == DVec3::ZERO {
-        return None;
-    }
-    // The face on the side of green.
-    let centre = face.corners.iter().fold(DVec3::ZERO, |s, c| s + into.transform_point3(*c)) / face.corners.len().max(1) as f64;
-    if (centre - into.transform_point3(edge.0)).dot(z.cross(x)) < 0.0 {
-        x = -x;
-    }
-    if reversed {
-        x = -x;
-    }
-    Some(DMat3::from_cols(x, z.cross(x), z))
-}
-
-/// Two points of the straight `curve`, along it (world).
-fn ends(curve: &Curve) -> Option<(DVec3, DVec3)> {
-    match curve {
-        Curve::Segment(a, b) => Some((*a, *b)),
-        Curve::Axis { origin, dir } | Curve::Guide(GuideShape::Line { origin, dir }) => Some((*origin, *origin + *dir)),
-        _ => None,
-    }
+    side_near(face, px, cx).or_else(longest)
 }
 
 /// « Adapter » on `face` along `along`: the axes, and what shows them.
 fn adapt(face: Face, along: Curve, a: &AimBase<'_>, known: Option<&Aim>, cx: &Cx<'_>) -> Option<(DAffine3, Adapted)> {
-    let axes = DAffine3::from_mat3(axes_on(&face, ends(&along)?, a.to_world, a.reversed)?);
+    let axes = DAffine3::from_mat3(axes_on(&face, line_ends(&along)?, a.to_world, a.reversed)?);
     // The same axes on the same target: their box is known.
     let same = known.filter(|k| k.component == a.component && k.target.key == a.target.key && k.axes == axes);
     let bounds = match same.and_then(|k| k.adapted.as_ref()) {
@@ -282,8 +239,7 @@ fn origin_anywhere(px: DVec2, held: &Aim, cx: &Cx<'_>) -> Option<Aim> {
 /// else along the face's side aimed at.
 fn adapt_anywhere(px: DVec2, held: &Aim, known: Option<&Aim>, cx: &Cx<'_>) -> Option<Aim> {
     let face = held.adapted.as_ref()?.face.clone();
-    let in_plane = |c: &Curve| ends(c).is_some_and(|(a, b)| a != b && (b - a).normalize_or_zero().dot(face.normal).abs() < 1e-6);
-    let along = match cx.straight_at(px).filter(in_plane) {
+    let along = match line_along(&face, px, cx) {
         Some(c) => c,
         None => side_aimed(&face, px, &held.to_world, cx).map(|(a, b)| Curve::Segment(a, b))?,
     };
@@ -395,19 +351,12 @@ impl ReorientTool {
     /// Shift pressed in « Adapter » or « Origine » holds what is aimed at; released, it lets
     /// it go.
     fn hold(&mut self, mode: &'static str, cx: &Cx<'_>) {
-        if !cx.shift_down || !matches!(mode, ADAPT | ORIGIN) {
-            self.held = None;
-            self.shift_spent = cx.shift_down;
-            return;
-        }
-        if !self.shift_spent {
-            self.held = self.aim.clone().filter(|a| a.mode == mode);
-            self.shift_spent = true;
-        }
+        let aim = &self.aim;
+        self.held.follow(matches!(mode, ADAPT | ORIGIN), cx, || aim.clone().filter(|a| a.mode == mode));
     }
 
     fn aim_at(&self, px: DVec2, mode: &'static str, known: Option<&Aim>, cx: &Cx<'_>) -> Option<Aim> {
-        match &self.held {
+        match self.held.get() {
             Some(held) if held.mode == ADAPT => adapt_anywhere(px, held, known, cx),
             Some(held) => origin_anywhere(px, held, cx),
             None => aim(px, mode, known, cx),
@@ -450,7 +399,7 @@ impl Tool for ReorientTool {
                 self.hold(mode, cx);
                 let found = self.aim_at(*px, mode, None, cx);
                 // The target changes with the click: Shift holds it no more.
-                self.held = None;
+                self.held.let_go();
                 let Some(a) = found else {
                     self.aim = None;
                     return match (mode, cx.pick(*px)) {
@@ -570,6 +519,6 @@ impl Tool for ReorientTool {
     fn reset(&mut self) {
         self.px = None;
         self.aim = None;
-        self.held = None;
+        self.held.let_go();
     }
 }
