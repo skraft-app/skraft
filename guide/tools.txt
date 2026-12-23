@@ -32,3 +32,4 @@ tool.sample        sample
 tool.measure       measure
 tool.section       section
 tool.capture       capture
+tool.export_flat   export-flat
