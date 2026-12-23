@@ -37,9 +37,32 @@ If the shelf is moved up 100, its housing moves up with it:
 <!-- src: 0bacb719838c -->
 ![The housing followed the shelf](../images/en/imprint-04-moved.png)
 
-<!-- src: 604c557132a1 -->
-The housing is a linked machining: it is not changed directly, it follows the shelf. To make it
-independent, “Break the Link” in the menu of its row in the “Navigator” (right click).
+<!-- src: 8b2920548cc3 -->
+The housing is a linked machining: it is not changed directly, it follows the shelf. In the
+“Navigator”, both ends of the link carry the tool's icon, in green: on the left of the name in the
+housing's row, whose sign is padlocked; on the right in the shelf's. A number beside the latter says
+how many instances it hollows, from two up.
+
+<!-- src: e648e89de338 -->
+![The housing and the shelf in the “Navigator”](../images/en/imprint-05-navigator.png)
+
+<!-- src: 2827da40a26e -->
+When the upright is open, the housing is dashed, and a green tag points it out
+([Recognising a body that follows](bodies.md#recognising-a-body-that-follows)).
+
+<!-- src: 32a43f441c4a -->
+![The upright open, the imprint's tag](../images/en/imprint-06-tag.png)
+
+<!-- src: 6ab0bd57c284 -->
+To make the housing independent, right-click:
+
+<!-- src: 513bbf96977f -->
+- its row or its tag, “Break the Link”: it becomes an ordinary machining;
+- the shelf's row, “Break the Links”: all the machinings it hollowed become so, except those that
+  another part hollows too.
+
+<!-- src: f8878edc8ad9 -->
+The shapes stay as they are.
 
 <!-- src: 3a66363b15b9 -->
 To hollow a shape once and for all, with no link, use [Subtract](difference.md) with “Keep B”

@@ -66,6 +66,6 @@ way. A click on one opens it in the browser; “All the news” leads to the oth
 <!-- src: 7e8708e19e77 -->
 ![The news on the start page](../images/en/support-02-news.png)
 
-<!-- src: d8ae6e7707b0 -->
-Skraft reads them on its website, at launch, at most once a day. No personal data or document is
-sent. To stop seeing them, untick “Show the news” in the “General” tab of the preferences.
+<!-- src: daac019a15e7 -->
+Skraft reads them on its website, at launch, at most every two hours. No personal data or document
+is sent. To stop seeing them, untick “Show the news” in the “General” tab of the preferences.

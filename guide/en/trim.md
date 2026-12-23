@@ -41,10 +41,11 @@ Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut
 <!-- src: a997ca89454b -->
 ![The board trimmed to 750](../images/en/trim-05-trimmed.png)
 
-<!-- src: ac6fff91de91 -->
+<!-- src: adca25113fe6 -->
 The board is still the same part, now 750 long, in the “Parts list”. It keeps a body
-"Fragment", dashed when the part is open: it is the share of the source it keeps. A blue mark,
-on the right of its row in the navigator, recalls it.
+"Fragment", dashed when the part is open: it is the share of the source it keeps. A purple mark,
+on the right of its row in the navigator, recalls it
+([Recognising a body that follows](bodies.md#recognising-a-body-that-follows)).
 
 <!-- src: 4fc91f1b4cca -->
 The trimming can still be changed: the right click on the part, in the navigator or in the view,
@@ -55,6 +56,10 @@ a face of the source for another reference; a click outside the dashed frame, or
 the changes, Esc drops them, Undo too (a second Undo undoes what came before). The second opens
 the source to change it as a part, with every tool; the trimmed part follows. “Detach”, in the
 right-click menu of the part, makes it independent of its source.
+
+<!-- src: fe459b272a75 -->
+“Remove the Trimming”, in the same menu, gives the part its former shape back: it keeps its name and
+its place, and loses what was added to it since.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions

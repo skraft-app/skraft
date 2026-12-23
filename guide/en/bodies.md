@@ -70,3 +70,36 @@ material hides them. A composition shows what it gives, a “Profile” only its
 
 <!-- src: 4e642cca463c -->
 With the part open, its bodies are already drawn: hovering a row marks the body in the view.
+
+<!-- src: ecb470ebcee0 -->
+## Recognising a body that follows
+
+<!-- src: 898ed18ade6f -->
+Some bodies are not changed where they are: they follow something else. With the part open, their
+edges are dashed; in the “Navigator”, their sign carries a padlock. The colour and the icon say what
+they follow:
+
+<!-- src: 5adb5acb4b9b -->
+- **purple, a generated body**: [Panel](paneling.md), [Slice](slice.md) or [Trim](trim.md) made it
+  from a source part. Unfolding its row shows that source, on a purple background: changing it makes
+  every part that comes from it again. Its icon is the tool's, with a single piece filled; hovering
+  the row says how many parts come from the source;
+- **green, an imprint**: [Imprint](imprint.md) hollowed it to the shape of another part of the
+  model. That part is the one to change.
+
+<!-- src: ce7b4652cbe9 -->
+![A panel in the “Navigator”, its source unfolded](../images/en/paneling-07-navigator.png)
+
+<!-- src: 007f1f4708b0 -->
+In the view, a tag of the same colour, tied to it by a line, points out each of these bodies:
+
+<!-- src: 5e35979e1a6d -->
+![An open panel, its purple tag](../images/en/paneling-08-tag.png)
+
+<!-- src: abbdc0c2e75a -->
+- hovering it lights up the body and says what it follows;
+- clicking it selects the body, Shift adds it to the selection or takes it out;
+- a right click opens its menu, with “Break the Link” for an imprint, “Detach” for a generated body.
+
+<!-- src: e7109f4f832d -->
+The tags go away as soon as another tool than “Select” is taken.

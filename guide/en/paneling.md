@@ -45,25 +45,38 @@ among the quick tools, offered after each creation.
 <!-- src: 641fddc4f45d -->
    ![The carcass: five panels](../images/en/paneling-05-made.png)
 
-<!-- src: 60adfb97cdab -->
+<!-- src: 607f6a1e5661 -->
 The volume has become a module "Paneling#1" holding its panels, each a part of the “Parts
 list”: here the top and the bottom, of the same shape, are two instances of one part, and so are
-the sides. Each panel keeps a body "Panel", dashed when the part is open, and a blue mark, on
-the right of its row in the navigator, recalls that it follows its source.
+the sides. Each panel keeps a body "Panel", dashed when the part is open, and a purple mark, on
+the right of its row in the navigator, recalls that it follows its source
+([Recognising a body that follows](bodies.md#recognising-a-body-that-follows)).
 
-<!-- src: 4374b8737972 -->
+<!-- src: ee54acee7177 -->
 The paneling can still be changed: the right click on a panel, in the navigator or in the view,
-offers “Edit the Paneling” or “Edit the source part” (on the module, the first only); likewise,
-once the panel is open, a double click on its body "Panel". It is also the way to a panel its
-source can no longer make (its face gone): empty in the view, it keeps its row in the navigator.
-The first takes “Panel” up again on the source, its dots and its panels shown: you take or let
-go of faces, change the thickness, the direction or the joints; a click outside the dashed frame,
-or Enter, applies the changes, Esc drops them, Undo too (a second Undo undoes what came before).
-The second opens the source to change it as a part, with every tool; the panels, hidden while it
-is open, follow, with their joints. Stretching the module stretches the source alike: during
-the gesture, the stretched source shows dashed. Stretching a panel alone detaches it first, then
-stretches it as a part, in every direction, thickness included; the tool says so on the grip.
-“Detach”, in the right-click menu of a panel, makes it independent of its source.
+offers “Edit the Paneling” or “Edit the source part”, on the module too; likewise, once the panel is
+open, a double click on its body "Panel". It is also the way to a panel its source can no longer
+make (its face gone): empty in the view, it keeps its row in the navigator. The first takes “Panel”
+up again on the source, its dots and its panels shown: you take or let go of faces, change the
+thickness, the direction or the joints; a click outside the dashed frame, or Enter, applies the
+changes, Esc drops them, Undo too (a second Undo undoes what came before). The second opens the
+source to change it as a part, with every tool; the panels, hidden while it is open, follow, with
+their joints. Stretching the module stretches the source alike: during the gesture, the stretched
+source shows dashed. Stretching a panel alone detaches it first, then stretches it as a part, in
+every direction, thickness included; the tool says so on the grip. “Detach”, in the right-click menu
+of a panel, makes it independent of its source.
+
+<!-- src: 1840f2a82f27 -->
+To go back to the volume you started from, even long after: “Remove the Paneling”, in the same
+menu, on a panel or on the module.
+
+<!-- src: 1c3917848bfb -->
+![The right-click menu of a panel, “Remove the Paneling” under “Edit the Paneling”](../images/en/paneling-09-remove.png)
+
+<!-- src: 52d8973fb3b5 -->
+The volume takes its place again, as its source is now. The panels go, with the machinings added to
+them, and with them whatever was made from them afterwards, a sliced side for example. A detached
+panel stays; a message recalls it. Undo brings everything back.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -125,7 +138,7 @@ On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: 24a87e95f3dc -->
+<!-- src: 72e0159528fe -->
 - “Panel” takes a whole part: the tool is not available in an open part, of which only the
   bodies are taken.
 - “This part has no planar face to panel”: only the flat faces carry a dot; a curved face, a
@@ -153,6 +166,8 @@ On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
   is opened again, but its dot is hollow, crossed out, and its panel is not drawn; hovered, it
   says “Panel detached: this face still sets the others' joints, but its panel is no longer
   made. Leave it, then take it again, to make a panel again”. Validating does not make it again.
+- A moved panel keeps its offset: the paneling or the source part opened from this panel show where
+  the others are, and the volume comes back there if the paneling is removed.
 - The holes of a face are ignored: its panel is solid.
 - A curved face that carries on its neighbour smoothly, a round, borders it square, where it
   starts: a side stops at the start of the round.
