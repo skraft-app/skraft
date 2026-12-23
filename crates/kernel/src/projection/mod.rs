@@ -1,0 +1,120 @@
+//! A solid seen flat along a direction, exactly (docs/model/projection.md): its outline, the
+//! regions seen at each depth, and the machinings read on them, each with what is missing in the
+//! part and what a tool runs over. Computed by [`Task::Project`](crate::Task::Project).
+
+use glam::{DAffine3, DVec2, DVec3};
+use serde::{Deserialize, Serialize};
+use solidcore_record::Region2;
+
+#[cfg(feature = "engine")]
+mod machinings;
+#[cfg(feature = "engine")]
+mod read;
+#[cfg(feature = "engine")]
+mod tiling;
+
+/// How to project a solid.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct ProjectionTask {
+    /// Seen from its Z, laid on its X and Y (a rigid frame, in the solid's axes).
+    pub frame: DAffine3,
+    /// How far an open pocket's tool runs past the part's edge, mm; none: not at all.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overflow: Option<f64>,
+    /// The part's machining bodies (the job's inputs, placed in the solid's axes): what an open
+    /// machining runs over is read on them first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<(u32, DAffine3)>,
+}
+
+/// A solid seen flat, in its frame's X and Y.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Projection {
+    /// What it covers, its holes through left out.
+    pub outline: Vec<Region2>,
+    /// From its highest face to its lowest.
+    pub thickness: f64,
+    /// What is seen, by depth under the highest face, the shallowest first.
+    pub levels: Vec<Level>,
+    /// The shallowest first, those through last.
+    pub machinings: Vec<Machining>,
+    /// Its whole round holes that do not run along the view.
+    pub cross_bores: Vec<CrossBore>,
+    pub missed: Missed,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Level {
+    pub depth: f64,
+    pub regions: Vec<Region2>,
+}
+
+/// What the projection does not tell of the solid: nothing when all are zero, the solid's volume
+/// then being its outline's less what both sides take away.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Missed {
+    /// Faces neither flat across the view nor along it (a chamfer, a round), the cross bores'
+    /// apart: not projected.
+    pub faces: u32,
+    /// The area of the faces turned to the view that others hide (an undercut), mm².
+    pub hidden: f64,
+}
+
+/// A place cleared to one depth, whatever is deeper inside it.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Machining {
+    pub kind: MachiningKind,
+    pub depth: f64,
+    /// Right through the solid.
+    pub through: bool,
+    /// Does it reach the part's edge?
+    pub open: bool,
+    /// What is missing in the solid.
+    pub trace: Region2,
+    /// What the tool runs over: never what the solid keeps at that depth. They may overlap
+    /// (a bore each).
+    pub tool: Vec<Region2>,
+    pub source: ToolSource,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MachiningKind {
+    /// One bore, or several overlapping (a Cabineo's).
+    Bores(Vec<Bore>),
+    Pocket,
+}
+
+/// A round hole along the view.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Bore {
+    pub centre: DVec2,
+    pub radius: f64,
+    /// Does it run past the part's edge?
+    pub over: bool,
+}
+
+/// Where a machining's tool trace comes from.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ToolSource {
+    /// The part's own trace.
+    Trace,
+    /// The footprint of the machining bodies that cut it (by rank in [`ProjectionTask::tools`]).
+    Bodies(Vec<u32>),
+    /// The circles its arcs lie on.
+    Arcs,
+    /// Its open sides moved past the edge, its walls carried on.
+    Walls,
+    /// An overflow was asked for, none could be made without biting the part: its own trace.
+    Refused,
+}
+
+/// A round hole across the view, or at a slant (a dowel's in an edge), in the frame.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct CrossBore {
+    pub from: DVec3,
+    pub axis: DVec3,
+    pub radius: f64,
+    pub length: f64,
+}

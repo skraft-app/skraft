@@ -9,6 +9,7 @@ mod node;
 mod part_model;
 mod polyhedron;
 mod prism;
+mod projection;
 mod revolution;
 mod rounds;
 mod solidcore_quirks;

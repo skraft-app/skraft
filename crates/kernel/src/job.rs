@@ -92,6 +92,9 @@ pub enum Task {
     PanelMade { solid: u32, names: crate::SlabNames, panel: Box<crate::paneling::PanelTask> },
     /// Do `inputs[source]`, placed by `placed`, and `inputs[receiver]` share material?
     Contact { source: u32, receiver: u32, placed: DAffine3 },
+    /// `inputs[solid]` seen flat along the Z of a frame: its outline, its depths and its
+    /// machinings (docs/model/projection.md); an [`Output::Projection`].
+    Project { solid: u32, projection: Box<crate::projection::ProjectionTask> },
     /// Which of `inputs[candidates]` is equal to `inputs[solid]` (« Réutiliser les pièces » of
     /// « Trancher », docs/tools/slice.md), the first one, and the motion taking it onto it
     /// ([`Solid::congruent_to`](crate::Solid::congruent_to)); an [`Output::Congruent`].
@@ -239,6 +242,9 @@ pub enum Output {
     PanelMade(crate::paneling::PanelMade),
     /// Whether two solids share material ([`Task::Contact`]).
     Contact(bool),
+    /// A solid seen flat ([`Task::Project`]), or why it could not be: the job's other tasks
+    /// stand.
+    Projection(Result<Box<crate::projection::Projection>, String>),
     /// The first candidate equal to the solid, by its rank, and the motion taking it onto the
     /// solid ([`Task::Congruent`]).
     Congruent(Option<(u32, DAffine3)>),

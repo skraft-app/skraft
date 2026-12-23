@@ -1,0 +1,280 @@
+//! A solid seen flat, and its machinings (docs/model/projection.md).
+
+use std::f64::consts::{FRAC_PI_2, PI};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use glam::{DAffine3, DVec2, DVec3};
+use skraft_kernel::profile::{Corner, bulge_of, polygon};
+use skraft_kernel::projection::{Machining, MachiningKind, Projection, ProjectionTask, ToolSource};
+use skraft_kernel::record::Region2;
+use skraft_kernel::{BooleanOp, ExportBody, ExportProduct, Job, Output, Solid, StepExport, Task, run};
+
+use crate::common::board_box;
+
+/// The board's thickness, a Cabineo's depth, its bores' radius and their distances to the edge:
+/// the first runs over it.
+const T: f64 = 18.0;
+const DEEP: f64 = 11.0;
+const R: f64 = 7.5;
+const CENTRES: [f64; 3] = [3.6, 14.8, 26.0];
+
+fn v(x: f64, y: f64) -> DVec2 {
+    DVec2::new(x, y)
+}
+
+fn drill(x: f64, y: f64, r: f64, depth: f64) -> Solid {
+    Solid::new_cylinder(DVec3::new(x, y, T - depth), r, depth + 5.0).unwrap()
+}
+
+fn router(profile: &[Corner], depth: f64) -> Solid {
+    Solid::new_prism(DVec3::new(0.0, 0.0, T - depth), profile, depth + 5.0).unwrap()
+}
+
+fn cabineo(x: f64) -> Vec<Solid> {
+    CENTRES.iter().map(|y| drill(x, *y, R, DEEP)).collect()
+}
+
+fn cut(tools: &[Solid]) -> Solid {
+    tools.iter().fold(board_box(), |a, t| a.boolean(t, BooleanOp::Difference).unwrap())
+}
+
+fn above() -> ProjectionTask {
+    ProjectionTask { frame: DAffine3::IDENTITY, overflow: Some(5.0), tools: vec![] }
+}
+
+fn below() -> ProjectionTask {
+    ProjectionTask { frame: DAffine3::from_rotation_y(PI), ..above() }
+}
+
+fn seen(s: &Solid) -> Projection {
+    s.project(&above(), &[]).unwrap()
+}
+
+fn area(r: &[Region2]) -> f64 {
+    r.iter().map(|r| solidcore_ops::prism::region_area(r).unwrap().value).sum()
+}
+
+/// The solid's volume less what its two sides tell of it.
+fn untold(s: &Solid) -> f64 {
+    let (a, b) = (seen(s), s.project(&below(), &[]).unwrap());
+    let cleared = |p: &Projection| p.levels.iter().map(|l| l.depth * area(&l.regions)).sum::<f64>();
+    area(&a.outline) * a.thickness - cleared(&a) - cleared(&b) - s.volume().unwrap()
+}
+
+#[track_caller]
+fn only(p: &Projection) -> &Machining {
+    assert_eq!(p.machinings.len(), 1, "{:?}", p.machinings);
+    &p.machinings[0]
+}
+
+/// One machining of three bores, the first alone over the edge.
+#[track_caller]
+fn assert_cabineo(p: &Projection, x: f64) {
+    let m = only(p);
+    assert!((m.depth - DEEP).abs() < 1e-6 && !m.through && m.open);
+    let MachiningKind::Bores(b) = &m.kind else { panic!("{:?}", m.kind) };
+    let mut b = b.clone();
+    b.sort_by(|a, b| a.centre.y.total_cmp(&b.centre.y));
+    assert_eq!(b.len(), 3);
+    for (b, y) in b.iter().zip(CENTRES) {
+        assert!(b.centre.distance(v(x, y)) < 1e-6 && (b.radius - R).abs() < 1e-6, "{b:?}");
+        assert_eq!(b.over, y == CENTRES[0], "{b:?}");
+    }
+    assert_eq!(p.missed, Default::default());
+}
+
+#[test]
+fn a_cabineo_is_three_bores_one_over_the_edge() {
+    let s = cut(&cabineo(100.0));
+    assert_cabineo(&seen(&s), 100.0);
+    assert_eq!(only(&seen(&s)).source, ToolSource::Arcs);
+    assert!(untold(&s).abs() < 1e-3);
+}
+
+#[test]
+fn a_cabineo_read_back_from_step_is_the_same() {
+    let body = ExportBody { name: "P".into(), solid: 0, mirrored: false, color: None, faces: vec![] };
+    let export = StepExport {
+        products: vec![ExportProduct { name: "P".into(), bodies: vec![body], children: vec![] }],
+        root: 0,
+        file_name: "p.step".into(),
+        program: "Skraft".into(),
+    };
+    let job = Job { inputs: vec![Arc::new(cut(&cabineo(100.0)))], tasks: vec![Task::ExportStep { export: Box::new(export) }] };
+    let Some(Output::StepFile(text)) = run(&job).unwrap().pop() else { panic!() };
+    let read = run(&Job { inputs: vec![], tasks: vec![Task::ImportStep { bytes: text.into_bytes() }] }).unwrap().pop();
+    let Some(Output::Step(read)) = read else { panic!() };
+    let s = read.products.iter().flat_map(|p| &p.bodies).next().unwrap().solid.clone();
+    assert_cabineo(&seen(&s), 100.0);
+}
+
+/// The machining body gives the trace, through the job; one moved since would bite the part: the
+/// arcs are read instead.
+#[test]
+fn a_machining_body_gives_its_footprint_unless_it_bites() {
+    let c = cabineo(100.0);
+    let one = c[0].boolean(&c[1], BooleanOp::Union).unwrap().boolean(&c[2], BooleanOp::Union).unwrap();
+    let part = Arc::new(cut(std::slice::from_ref(&one)));
+    let one = Arc::new(one);
+    let through_job = |placed: DAffine3| {
+        let projection = Box::new(ProjectionTask { tools: vec![(1, placed)], ..above() });
+        let job = Job { inputs: vec![part.clone(), one.clone()], tasks: vec![Task::Project { solid: 0, projection }] };
+        match run(&job).unwrap().pop() {
+            Some(Output::Projection(Ok(p))) => *p,
+            o => panic!("{o:?}"),
+        }
+    };
+    let p = through_job(DAffine3::IDENTITY);
+    assert_cabineo(&p, 100.0);
+    assert_eq!(only(&p).source, ToolSource::Bodies(vec![0]));
+    let p = through_job(DAffine3::from_translation(DVec3::new(2.0, 0.0, 0.0)));
+    assert_cabineo(&p, 100.0);
+    assert_eq!(only(&p).source, ToolSource::Arcs);
+}
+
+/// How far a groove runs over the edge, only its body knows.
+#[test]
+fn an_open_pocket_takes_its_body_s_overflow() {
+    let groove = router(&polygon(&[v(200.0, -30.0), v(208.0, -30.0), v(208.0, 50.0), v(200.0, 50.0)]), 6.0);
+    let part = cut(std::slice::from_ref(&groove));
+    let task = ProjectionTask { tools: vec![(0, DAffine3::IDENTITY)], ..above() };
+    let p = part.project(&task, &[&groove]).unwrap();
+    assert_eq!(only(&p).source, ToolSource::Bodies(vec![0]));
+    assert!((area(&only(&p).tool) - 8.0 * 80.0).abs() < 1e-3);
+}
+
+#[test]
+fn an_open_pocket_s_walls_are_carried_on() {
+    let through = |x0: f64, x1: f64| polygon(&[v(x0, -10.0), v(x0 + 10.0, -10.0), v(x1 + 10.0, 310.0), v(x1, 310.0)]);
+    let cases = [
+        // Right through, straight then slanted; a corner's rebate, open on two sides.
+        (through(200.0, 200.0), 10.0 * 300.0, 10.0 * 310.0),
+        (through(195.0, 355.0), 10.0 * 300.0, 10.0 * 310.0),
+        (polygon(&[v(-9.0, -9.0), v(20.0, -9.0), v(20.0, 100.0), v(-9.0, 100.0)]), 20.0 * 100.0, 25.0 * 105.0),
+    ];
+    for (profile, trace, tool) in cases {
+        let s = cut(&[router(&profile, 6.0)]);
+        let p = seen(&s);
+        let m = only(&p);
+        assert_eq!((&m.kind, &m.source), (&MachiningKind::Pocket, &ToolSource::Walls));
+        assert!((area(std::slice::from_ref(&m.trace)) - trace).abs() < 1e-3);
+        assert!((area(&m.tool) - tool).abs() < 1e-3, "{}", area(&m.tool));
+        // None asked for: the part's trace.
+        let p = s.project(&ProjectionTask { overflow: None, ..above() }, &[]).unwrap();
+        assert!(only(&p).source == ToolSource::Trace && only(&p).open);
+    }
+}
+
+/// A tenon's shoulder, a raised panel: past the whole outline, the tenon spared.
+#[test]
+fn a_pocket_open_all_round_runs_over_the_whole_outline() {
+    let tenon = Solid::new_box(DVec3::new(50.0, 40.0, 10.0), DVec3::new(300.0, 200.0, 8.0)).unwrap();
+    let base = Solid::new_box(DVec3::ZERO, DVec3::new(600.0, 300.0, 10.0)).unwrap();
+    let p = seen(&base.boolean(&tenon, BooleanOp::Union).unwrap());
+    let m = only(&p);
+    assert_eq!(m.source, ToolSource::Walls);
+    assert!((area(&m.tool) - (610.0 * 310.0 - 300.0 * 200.0)).abs() < 1e-3, "{}", area(&m.tool));
+}
+
+#[test]
+fn rounded_pockets_and_slots_are_no_bores() {
+    let arc = |x, y, b| Corner::arc(v(x, y), b);
+    let quarter = bulge_of(FRAC_PI_2);
+    let (x0, x1, y0, y1, r) = (100.0, 160.0, 100.0, 140.0, 6.0);
+    let rounded = [
+        arc(x0 + r, y0, 0.0),
+        arc(x1 - r, y0, quarter),
+        arc(x1, y0 + r, 0.0),
+        arc(x1, y1 - r, quarter),
+        arc(x1 - r, y1, 0.0),
+        arc(x0 + r, y1, quarter),
+        arc(x0, y1 - r, 0.0),
+        arc(x0, y0 + r, quarter),
+    ];
+    let slot = [arc(300.0, 100.0, 0.0), arc(340.0, 100.0, 1.0), arc(340.0, 110.0, 0.0), arc(300.0, 110.0, 1.0)];
+    let p = seen(&cut(&[router(&rounded, 5.0), router(&slot, 7.0)]));
+    assert_eq!(p.machinings.len(), 2);
+    assert!(p.machinings.iter().all(|m| m.kind == MachiningKind::Pocket && m.source == ToolSource::Trace));
+}
+
+/// A counterbore and its hole through are two machinings; a hole from below is the other side's,
+/// a dowel's in the edge a cross bore.
+#[test]
+fn nested_opposite_and_cross_bores() {
+    let from_below = Solid::new_cylinder(DVec3::new(400.0, 150.0, -5.0), 4.0, 15.0).unwrap();
+    let into_edge = DAffine3::from_translation(DVec3::new(300.0, -5.0, 9.0)) * DAffine3::from_rotation_x(-FRAC_PI_2);
+    let dowel = Solid::new_cylinder(DVec3::ZERO, 4.0, 35.0).unwrap().transformed(&into_edge).unwrap();
+    let s = cut(&[drill(100.0, 100.0, 10.0, 5.0), drill(100.0, 100.0, 3.0, 20.0), from_below, dowel]);
+    let p = seen(&s);
+    let of = |p: &Projection| p.machinings.iter().map(|m| (m.depth.round(), m.through)).collect::<Vec<_>>();
+    assert_eq!(of(&p), [(5.0, false), (18.0, true)]);
+    assert!(p.machinings.iter().all(|m| matches!(&m.kind, MachiningKind::Bores(b) if b.len() == 1 && !b[0].over)));
+    assert_eq!(of(&s.project(&below(), &[]).unwrap()), [(10.0, false), (18.0, true)]);
+    let [b] = p.cross_bores[..] else { panic!("{:?}", p.cross_bores) };
+    assert!((b.radius - 4.0).abs() < 1e-9 && (b.length - 30.0).abs() < 1e-6 && b.axis.y.abs() > 1.0 - 1e-9);
+    assert_eq!(p.missed, Default::default());
+    // The two sides leave the dowel's hole untold: it is told apart.
+    assert!((untold(&s) - PI * 16.0 * 30.0).abs() < 1e-3);
+}
+
+/// A groove in the edge hides its floor; a chamfer is no flat face: both told.
+#[test]
+fn what_is_missed_is_told() {
+    let groove = Solid::new_box(DVec3::new(-5.0, -5.0, 6.0), DVec3::new(700.0, 15.0, 5.0)).unwrap();
+    let p = seen(&cut(&[groove]));
+    assert!((p.missed.hidden - 600.0 * 10.0).abs() < 0.1 && p.machinings.is_empty(), "{:?}", p.missed);
+    assert!((area(&p.outline) - 600.0 * 300.0).abs() < 1e-3);
+    let chamfer =
+        Solid::new_prism(DVec3::ZERO, &polygon(&[v(0.0, 0.0), v(600.0, 0.0), v(600.0, 10.0), v(590.0, 18.0), v(0.0, 18.0)]), 300.0);
+    let s = chamfer.unwrap().transformed(&DAffine3::from_rotation_x(FRAC_PI_2)).unwrap();
+    assert_eq!(seen(&s).missed.faces, 1);
+}
+
+/// Cabineos at places, angles and overflows drawn at random, the board placed anywhere.
+fn at_random(mut seed: u64) {
+    let mut rnd = |a: f64, b: f64| {
+        seed = seed.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        a + (b - a) * ((seed >> 33) as f64 / (1u64 << 31) as f64)
+    };
+    for i in 0..8 {
+        let (x, turn, over) = (rnd(50.0, 550.0), rnd(-0.5, 0.5), rnd(0.5, 6.5));
+        let centres: Vec<DVec2> = (0..3).map(|k| v(x, R - over) + v(turn.sin(), turn.cos()) * 11.2 * f64::from(k)).collect();
+        let tools: Vec<Solid> = centres.iter().map(|c| drill(c.x, c.y, R, DEEP)).collect();
+        let t = DAffine3::from_translation(DVec3::new(rnd(-3e3, 3e3), rnd(-3e3, 3e3), rnd(-1e3, 1e3)))
+            * DAffine3::from_rotation_z(rnd(0.0, 6.0))
+            * DAffine3::from_rotation_x(rnd(0.0, 3.0));
+        let s = cut(&tools).transformed(&t).unwrap();
+        let p = s.project(&ProjectionTask { frame: t, ..above() }, &[]).unwrap();
+        let MachiningKind::Bores(b) = &only(&p).kind else { panic!("{i}: {:?}", p.machinings) };
+        assert_eq!(b.len(), 3, "{i}");
+        for c in centres {
+            assert!(b.iter().any(|b| b.centre.distance(c) < 1e-5 && b.over == (c.y < R - 0.01)), "{i}: {c} {b:?}");
+        }
+    }
+}
+
+#[test]
+fn cabineos_at_random_1() {
+    at_random(1);
+}
+
+#[test]
+fn cabineos_at_random_2() {
+    at_random(777);
+}
+
+/// A board drilled 60 times with 6 Cabineos: the time decision 0094 asks for, with room for a busy
+/// machine.
+#[test]
+fn a_drilled_board_is_quick() {
+    let mut tools: Vec<Solid> = (0..60).map(|i| drill(37.0, 20.0 + 4.3 * f64::from(i), 1.5, 12.0)).collect();
+    tools.extend((0..6).flat_map(|i| cabineo(80.0 + 80.0 * f64::from(i))));
+    let s = cut(&tools);
+    let start = Instant::now();
+    let p = seen(&s);
+    let spent = start.elapsed();
+    println!("a drilled board: {spent:?}");
+    assert_eq!(p.machinings.len(), 66);
+    assert!(spent < Duration::from_millis(500), "{spent:?}");
+}

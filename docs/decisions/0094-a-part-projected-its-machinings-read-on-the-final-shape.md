@@ -1,7 +1,9 @@
 # A part is projected exactly, its machinings read on its final shape
 
-- Status: accepted (2026-12-23; discussed on 2026-12-23 over a throwaway trial; not built yet)
-- Design: [Bodies](../model/bodies.md#the-cut-list-reads-the-final), [Export](../io/export.md),
+- Status: accepted (2026-12-23; discussed on 2026-12-23 over a throwaway trial; the
+  projection of flat faces and its machinings built)
+- Design: [Projection and machinings](../model/projection.md),
+  [Bodies](../model/bodies.md#the-cut-list-reads-the-final), [Export](../io/export.md),
   [Cutting solvers](../model/packing.md)
 
 ## Context
@@ -68,9 +70,10 @@ On SolidCore as pinned (`4e4a075`), 2026-12-23:
 5. **A guard on every source**: the tool's trace never runs over material the final shape keeps
    at that depth. One that does is dropped for the next source; with none left, the part's
    trace stands and the machining is reported.
-6. **What the projection misses is said**: outline × thickness, less what both sides take away,
-   is the part's volume. Otherwise the part has something the two sides do not show (a bore in an
-   edge, an undercut, a slanted or curved face), and the export says so.
+6. **What the projection misses is said**: a bore in an edge, an undercut, a slanted or curved
+   face, read on the faces themselves. With none, outline × thickness less what both sides take
+   away is the part's volume: the tests check it, the app need not measure it (150 ms on the
+   trial's drilled board).
 7. **Slanted planar faces are projected exactly, curved ones from their mesh**, marked as
    approximate. Neither is given as a pocket of one depth.
 8. **DXF is laid out by the user's rules**: an ordered list, the first that matches a machining
@@ -114,8 +117,7 @@ solver's own decision in `skraft-packing`; a whole sheet's DXF with its machinin
 - **Joining the overflows to the outline wastes some material** in nesting; letting them overlap in
   the waste is the solver's, later.
 - SolidCore converts and checks a DXF's entities; writing the file looks to be ours.
-- The volume check costs a projection of the other side, which also tells the machinings left
-  there.
+- Telling the machinings left on the other side costs its projection.
 - A pocket open all round widens the part on the sheet by its overflow on every side.
 
 ## Open

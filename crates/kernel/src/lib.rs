@@ -60,6 +60,7 @@ pub mod orient;
 pub mod paneling;
 mod polyhedron;
 pub mod profile;
+pub mod projection;
 mod shared;
 mod skp;
 mod skp_export;

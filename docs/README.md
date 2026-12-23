@@ -51,7 +51,7 @@ decision replaced. What is not built yet is not described here.
 
 **Model** — [Data model](model/data-model.md) · [Bodies](model/bodies.md) · [Generators](model/generators.md) · [Twins](model/twins.md) ·
 [Opening a part](model/opening-a-part.md) · [Properties](model/properties.md) · [The kernel](model/kernel.md) ·
-[Undo / redo](model/undo.md) · [Cutting solvers](model/packing.md)
+[Undo / redo](model/undo.md) · [Projection and machinings](model/projection.md) · [Cutting solvers](model/packing.md)
 
 **Tools** — [Interaction](tools/interaction.md) · [The tools' kit](tools/kit.md) · [Inferences](tools/inferences.md) ·
 [Selection](tools/selection.md) · [Tape measure and guides](tools/tape-measure.md) ·
