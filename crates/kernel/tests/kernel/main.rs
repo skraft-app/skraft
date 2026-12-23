@@ -3,6 +3,7 @@
 
 mod bounds;
 mod common;
+mod flat_file;
 mod imprint;
 mod mesh_budget;
 mod node;

@@ -11,7 +11,7 @@ pub(super) fn v(p: Vec2) -> DVec2 {
 }
 
 /// A straight or circular segment as a profile's side.
-pub(super) fn side(s: &Seg2) -> Option<Side> {
+pub(crate) fn side(s: &Seg2) -> Option<Side> {
     match *s {
         Seg2::Line { a, b } => Some(Side::Line { a: v(a), b: v(b) }),
         Seg2::Arc { center, radius, start, sweep } => {

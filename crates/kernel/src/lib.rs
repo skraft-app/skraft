@@ -50,6 +50,7 @@ pub mod drawing;
 mod engine;
 mod export;
 mod fast_hash;
+pub mod flat_file;
 mod imprint;
 mod job;
 mod mesh_export;

@@ -6,6 +6,7 @@ use glam::{DAffine3, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 pub use solidcore_record::Region2;
 
+pub(crate) use flat::side;
 pub use flat::{loop_bounds, loop_points};
 
 #[cfg(feature = "engine")]
