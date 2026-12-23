@@ -2718,6 +2718,7 @@ crash:
   title: "Skraft Quit Unexpectedly"
   message: "Skraft ran into an error and must close.\n\n%{error}"
   message_logged: "Skraft ran into an error and must close.\n\n%{error}\n\nThe details are in %{path}"
+  gpu_lost: "The graphics card no longer responds, or its driver stopped. Updating this driver may be enough.\n\n%{reason}"
   recoverable: "Your modified documents were saved automatically: at the next launch, Skraft will offer to recover them."
   web:
     title: "Skraft Stopped"
@@ -2931,6 +2932,9 @@ error:
     unreadable: "the stretch wrote an invalid solid (%{what})"
   gpu:
     unsupported: "The graphics card or its driver cannot show the 3D view: Skraft needs Vulkan, or OpenGL 4.3 at least. On Linux, install the card's Vulkan driver (the mesa-vulkan-drivers package for Intel and AMD), then restart Skraft."
+    software_title: "No Usable Graphics Card"
+    software: "The processor draws in its place: the display is slower. The “Light” quality eases it; updating the card's driver may make it usable."
+    software_light: "Switch to Light Quality"
     memory_title: "The Graphics Card Is Out of Memory"
     memory_lightened: "The “Light” quality was chosen to go on: unsmoothed edges, coarser textures. It is changed in the Preferences, Rendering tab."
     memory_light: "The sheets' views are no longer drawn. Save your work, then restart Skraft with fewer documents open."

@@ -339,6 +339,12 @@ impl SkraftApp {
         if let Some(e) = error {
             toasts.push(Note::error(t!("toast.prefs_not_loaded"), e));
         }
+        // No usable graphics card: the light quality offered, unless chosen already
+        // (docs/render/display.md#desktop).
+        if !prefs.light_mode && cc.wgpu_render_state.as_ref().is_some_and(|s| crate::system::gpu::software(&s.adapter.get_info())) {
+            let note = Note::new(crate::window::toasts::Level::Warning, t!("error.gpu.software_title"), Some(t!("error.gpu.software")));
+            toasts.push(note.with_action(t!("error.gpu.software_light"), Act::LightQuality));
+        }
         #[cfg(not(target_arch = "wasm32"))]
         let remote = {
             let ctx = cc.egui_ctx.clone();
@@ -717,7 +723,10 @@ impl eframe::App for SkraftApp {
         self.follow_documents();
         // The rendering's quality, the preference's, changed at once (docs/render/display.md#light-mode).
         self.viewport.set_quality(quality_of(&self.prefs));
-        self.autosave_documents(&ctx);
+        self.autosave_documents(&ctx, autosave::AFTER);
+        // Before egui draws the frame, which a device lost makes panic.
+        #[cfg(not(target_arch = "wasm32"))]
+        self.end_when_gpu_lost(&ctx);
         self.store_preferences(&ctx);
         // Last: every widget has said its cursor (docs/ui/cursors.md).
         crate::kit::cursors::apply(&ctx);
@@ -742,6 +751,16 @@ impl SkraftApp {
         self.prefs.light_mode = true;
         self.viewport.set_quality(quality_of(&self.prefs));
         self.toasts.push(Note::new(crate::window::toasts::Level::Warning, t!("error.gpu.memory_title"), Some(detail)));
+    }
+
+    /// The GPU lost (docs/render/display.md#gpu-lost): the documents are written as they are,
+    /// not waiting for their pause, then the app ends, saying why.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn end_when_gpu_lost(&mut self, ctx: &egui::Context) {
+        let Some(reason) = self.gpu_errors.lost() else { return };
+        self.autosave_documents(ctx, 0.0);
+        self.autosave.finish();
+        crate::system::crash::end_gpu_lost(&reason);
     }
 
     /// The editors' notices (an operation failed, a file imported), every document's, as toasts.

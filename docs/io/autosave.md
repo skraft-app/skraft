@@ -21,7 +21,8 @@ frame, a frame asked when the next one is due). It is written as a **whole `.skr
 the one a save would write — its view and its picture too —, which the file's reader reads back
 ([File format](file-format.md)); a save making only the entries of the solids it has not met
 ([Saving again](file-format.md#saving-again)), it costs some 60 ms on a large model in the
-browser. The user's file is never written.
+browser. The user's file is never written. The GPU lost, the documents are written at once,
+without the 3 s ([GPU lost](../render/display.md#gpu-lost)).
 
 A document saved, unmodified again (undone to its saved state) or closed — whatever the answer to
 « Enregistrer les modifications ? » — has its autosave deleted. A document recovered is

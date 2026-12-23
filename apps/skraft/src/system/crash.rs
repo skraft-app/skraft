@@ -1,8 +1,8 @@
 //! What the app tells when it dies (desktop). Started from the Explorer, the Finder or a
 //! launcher, it has no console (on Windows a release build is a GUI app): a panic or a window
 //! that cannot open would make it vanish without a word. So the panic of the main thread — the
-//! one that ends the app — and the error `eframe::run_native` returns are appended to
-//! `crash.log` in the user's local data folder (`%LOCALAPPDATA%\Skraft` on Windows,
+//! one that ends the app —, the GPU lost and the error `eframe::run_native` returns are
+//! appended to `crash.log` in the user's local data folder (`%LOCALAPPDATA%\Skraft` on Windows,
 //! `~/Library/Application Support/Skraft` on macOS, `~/.local/share/Skraft` on Linux),
 //! and shown in a dialog that names the file.
 //!
@@ -26,6 +26,26 @@ static GPU: OnceLock<String> = OnceLock::new();
 /// Notes the GPU the app draws with, for the reports.
 pub fn set_gpu(info: &wgpu::AdapterInfo) {
     let _ = GPU.set(crate::system::gpu::details(info));
+}
+
+/// Why the GPU was lost, once it was.
+static GPU_LOST: OnceLock<String> = OnceLock::new();
+
+/// Notes that the GPU was lost: a panic from now on follows from it, and is told as such.
+pub fn note_gpu_lost(reason: &str) {
+    let _ = GPU_LOST.set(reason.to_owned());
+}
+
+/// Why the GPU was lost, if it was: wgpu's words.
+pub fn gpu_lost() -> Option<&'static str> {
+    GPU_LOST.get().map(String::as_str)
+}
+
+/// Ends the app, the GPU lost for `reason` (docs/render/display.md#gpu-lost): logged and told
+/// as a crash is. No quitting: the session keeps the documents to offer back.
+pub fn end_gpu_lost(reason: &str) -> ! {
+    report(&format!("gpu: {reason}"), &t!("crash.gpu_lost", reason = reason));
+    std::process::exit(1);
 }
 
 /// Appends to the log an error the app goes on after, without a dialog.
@@ -59,7 +79,12 @@ pub fn install() {
             .unwrap_or_else(|| "unknown panic".to_owned());
         let at = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column())).unwrap_or_default();
         let backtrace = std::backtrace::Backtrace::force_capture();
-        report(&format!("panic: {message}\nat {at}\n\nbacktrace:\n{backtrace}"), &message);
+        let details = format!("panic: {message}\nat {at}\n\nbacktrace:\n{backtrace}");
+        match gpu_lost() {
+            // egui, or whatever drew next, on a device gone: the loss is the cause.
+            Some(reason) => report(&format!("gpu: {reason}\n{details}"), &t!("crash.gpu_lost", reason = reason)),
+            None => report(&details, &message),
+        }
     }));
 }
 

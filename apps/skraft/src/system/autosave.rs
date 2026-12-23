@@ -228,14 +228,19 @@ mod desktop {
     }
 
     impl Store {
-        /// The app quits, its documents answered for: its session goes, once written what was
-        /// asked. Not on a drop: a panic unwinding drops the app, whose documents are then the
-        /// ones to keep.
-        pub fn close(mut self) {
+        /// Waits for what was asked to be written; nothing is any more.
+        pub fn finish(&mut self) {
             self.ops = None;
             if let Some(w) = self.writer.take() {
                 let _ = w.join();
             }
+        }
+
+        /// The app quits, its documents answered for: its session goes, once written what was
+        /// asked. Not on a drop: a panic unwinding drops the app, whose documents are then the
+        /// ones to keep.
+        pub fn close(mut self) {
+            self.finish();
             // The lock released first (Windows cannot remove a file open).
             self.lock = None;
             let _ = std::fs::remove_dir_all(&self.dir);
