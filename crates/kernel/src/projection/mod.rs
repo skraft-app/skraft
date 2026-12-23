@@ -6,7 +6,7 @@ use glam::{DAffine3, DVec2, DVec3};
 use serde::{Deserialize, Serialize};
 pub use solidcore_record::Region2;
 
-pub use flat::loop_points;
+pub use flat::{loop_bounds, loop_points};
 
 #[cfg(feature = "engine")]
 mod curved;
@@ -137,7 +137,6 @@ pub struct Missed {
 /// A place cleared to one depth, whatever is deeper inside it.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Machining {
-    pub kind: MachiningKind,
     pub depth: f64,
     /// Right through the solid.
     pub through: bool,
@@ -145,18 +144,18 @@ pub struct Machining {
     pub open: bool,
     /// What is missing in the solid.
     pub trace: Region2,
-    /// What the tool runs over: never what the solid keeps at that depth. They may overlap
-    /// (a bore each).
-    pub tool: Vec<Region2>,
-    pub source: ToolSource,
+    /// What clears it: one for each body drawn, one alone when none tells. They may overlap.
+    pub cuts: Vec<Cut>,
 }
 
+/// One go of a machining's tool.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum MachiningKind {
-    /// One bore, or several overlapping (a Cabineo's).
-    Bores(Vec<Bore>),
-    Pocket,
+pub struct Cut {
+    /// What the tool runs over: never what the solid keeps at that depth.
+    pub region: Region2,
+    /// The round hole it is, a pocket otherwise.
+    pub bore: Option<Bore>,
+    pub source: ToolSource,
 }
 
 /// A round hole along the view.
@@ -168,14 +167,14 @@ pub struct Bore {
     pub over: bool,
 }
 
-/// Where a machining's tool trace comes from.
+/// Where a cut's region comes from.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ToolSource {
     /// The part's own trace.
     Trace,
-    /// The footprint of the machining bodies that cut it (by rank in [`ProjectionTask::tools`]).
-    Bodies(Vec<u32>),
+    /// The footprint of the machining body that makes it (by rank in [`ProjectionTask::tools`]).
+    Body(u32),
     /// The circles its arcs lie on.
     Arcs,
     /// Its open sides moved past the edge, its walls carried on.

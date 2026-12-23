@@ -100,27 +100,43 @@ one file of mechanical parts apart (120 ms, median).
 
 A **machining** is a place cleared to one depth, whatever is deeper inside it: a counterbore and
 the hole at its bottom are two. A place with no floor of its own at a depth is a deeper
-machining's. Its **kind**:
+machining's. It is made of:
 
-- **Bores**: the circles its walls lie on, when their discs, cut by the outline, cover exactly the
-  place. One circle, or several overlapping (a Cabineo's three), each running past the edge or
-  not. A wall straight, or bulging in, is no bore's: a rounded pocket, a slot are pockets.
-- **Pocket**: any other.
+- **Bores**: round holes along the view, each running past the edge or not. One when its walls
+  lie on one circle whose disc, cut by the outline, covers exactly the place; several, or one
+  beside a pocket, when each was drawn as a body of its own.
+- **Pocket**: any other, overlapping bores in one shape among them.
 
-### The tool's trace
+### Its cuts
 
-Beside its **trace** (what is missing in the part), a machining has its **tool's** (what is run
-over). A closed one's is its own. An open one's is the first of these that holds (`ToolSource`):
+Beside its **trace** (what is missing in the part), a machining has its **cuts**, what its tool
+runs over: **one for each body drawn**, one alone when no body tells. Each says where it comes from
+(`ToolSource`).
 
-1. **the bodies'**: the footprints of the machining bodies reaching from the top to its floor (or
-   past), when, cut by the outline, they cover exactly the place. A body moved since, or cutting
-   only a part of it, does not;
-2. **the arcs'**: its bores' whole discs;
-3. **the walls'**, for an overflow asked for: its open sides moved out by it, its walls carried on
-   along their line or circle (`profile::offset_sides`); open all round, the whole outline is
-   moved out, what stands in the middle spared. Kept only if it runs over nothing more of the
-   part;
-4. **its own trace**, `Refused` when an overflow was asked for.
+**By the bodies**: those reaching from the top to its floor (or past), when their footprints, cut by
+the outline, cover exactly the place. A body moved since, or cutting only a part of it, does not.
+Those going deeper count in the comparison but are cuts of the deeper machining only. Each cut is:
+
+1. its body's footprint (`Body`), its overflow the one drawn;
+2. when it is drawn flush with the edge, the same with its sides along the edge moved out by the
+   overflow asked for (`Walls`, below): the other bodies of the place stay as drawn.
+
+**Else by the shape**, the first of these that holds:
+
+1. for a closed one, its own trace (`Trace`);
+2. the whole discs of the circles its walls lie on, joined in one contour of exact arcs (`Arcs`);
+3. for an overflow asked for, its trace with its open sides moved out by it (`Walls`).
+
+Sides are moved out with the walls carried on along their line or circle
+(`profile::offset_sides`); open all round, the whole outline is moved out, what stands in the
+middle spared. Kept only if it runs over nothing more of the part: else the cut stays unmoved,
+`Refused`.
+
+**Why** a contour a body: three overlapping bores (a Cabineo) are drilled one by one or milled in
+one go, and only the one drawing knows which. Drawn as three bodies they are three circles; as one
+body or grouped into a composition, or in a shape that lost its bodies (a STEP file, a part
+flattened), one contour. Finding the circles again in one shape would leave no way to ask for the
+other.
 
 **Why** the bodies are compared with the final shape rather than trusted: the shape is what the
 part is; a body may be shared, moved, or cut by another.

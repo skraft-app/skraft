@@ -52,7 +52,8 @@ On SolidCore as pinned (`4e4a075`), 2026-12-23:
    takes the top or the underside.
 2. **The final shape is the truth.** The projection is the outline, its holes, and the regions
    seen at each depth. A part modelled in one body, imported or flattened gives what the same
-   part made of machinings gives.
+   part made of machinings gives, but for one thing: overlapping machinings are written apart
+   only where they were drawn as bodies of their own (4).
 3. **The machinings are data of their own**, knowing nothing of DXF: a kind (bore, pocket,
    outline), a depth, through or not, and for a bore its axis and diameter. Bores in the edges are
    in the list from the start, though a flat DXF may not state them. Files, and a CAM later,
@@ -60,9 +61,12 @@ On SolidCore as pinned (`4e4a075`), 2026-12-23:
 4. **A machining has two traces**: the *part's*, what is missing in the final shape, and the
    *tool's*, what the tool runs over, overflow included, with where it comes from. The first
    source that holds gives the tool's:
-   1. the **negative body**'s own footprint, when there is one;
+   1. the **negative body**'s own footprint, when there is one, each body a cut of its own;
+      drawn flush with the edge, its overflow is computed (3), the others' left as drawn;
    2. **the geometry left**: the circles the pocket's arcs lie on, when their discs, cut by the
-      outline, are exactly the pocket. They are then bores, each overflowing or not;
+      outline, are exactly the pocket. The discs whole, joined in one contour. (First built as
+      a bore each, as the trial did: changed at the first use, since a Cabineo milled in one go
+      could then not be asked for. Three circles are three bodies drawn.)
    3. **an overflow computed**, when asked for: the walls carried on past the edge along
       themselves, not the border thickened. A pocket open all round
       (a tenon's shoulder, a raised panel) has no wall to carry on: it runs over the whole

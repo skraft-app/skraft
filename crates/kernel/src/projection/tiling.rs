@@ -67,13 +67,8 @@ pub(super) fn slack(p: &Paths) -> f64 {
     1e-3 + 2.0 * SAG * p.iter().map(length).sum::<f64>()
 }
 
-/// A point well inside what the polygons cover: the middle of the widest stretch on the level
-/// halfway up the tallest band without a corner.
-pub(super) fn inside(p: &Paths) -> Option<DVec2> {
-    let mut levels: Vec<f64> = p.iter().flatten().map(|q| q[1]).collect();
-    levels.sort_by(f64::total_cmp);
-    let band = levels.windows(2).max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])))?;
-    let y = f64::midpoint(band[0], band[1]);
+/// Where the polygons' borders cross the level `y`, in order.
+fn across(p: &Paths, y: f64) -> Vec<f64> {
     let mut across: Vec<f64> = p
         .iter()
         .flat_map(|p| (0..p.len()).map(move |i| (p[i], p[(i + 1) % p.len()])))
@@ -81,6 +76,22 @@ pub(super) fn inside(p: &Paths) -> Option<DVec2> {
         .map(|(a, b)| a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]))
         .collect();
     across.sort_by(f64::total_cmp);
+    across
+}
+
+/// Is the point in what the polygons cover?
+pub(super) fn covers(p: &Paths, at: DVec2) -> bool {
+    across(p, at.y).iter().filter(|x| **x < at.x).count() % 2 == 1
+}
+
+/// A point well inside what the polygons cover: the middle of the widest stretch on the level
+/// halfway up the tallest band without a corner.
+pub(super) fn inside(p: &Paths) -> Option<DVec2> {
+    let mut levels: Vec<f64> = p.iter().flatten().map(|q| q[1]).collect();
+    levels.sort_by(f64::total_cmp);
+    let band = levels.windows(2).max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])))?;
+    let y = f64::midpoint(band[0], band[1]);
+    let across = across(p, y);
     let (pairs, _) = across.as_chunks::<2>();
     let widest = pairs.iter().max_by(|a, b| (a[1] - a[0]).total_cmp(&(b[1] - b[0])))?;
     Some(DVec2::new(f64::midpoint(widest[0], widest[1]), y))

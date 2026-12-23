@@ -73,6 +73,18 @@ pub fn loop_points(l: &Loop2, sag: f64) -> Vec<DVec2> {
     out
 }
 
+/// What a closed loop covers, its arcs exactly, its other curves to a hundredth.
+pub fn loop_bounds(l: &Loop2) -> (DVec2, DVec2) {
+    let of = |s: &Seg2| match side(s) {
+        Some(s) => s.bounds(),
+        None => {
+            let points = loop_points(&Loop2 { segs: vec![*s] }, 0.01);
+            points.into_iter().fold((DVec2::INFINITY, DVec2::NEG_INFINITY), |(lo, hi), p| (lo.min(p), hi.max(p)))
+        }
+    };
+    l.segs.iter().map(of).fold((DVec2::INFINITY, DVec2::NEG_INFINITY), |a, b| (a.0.min(b.0), a.1.max(b.1)))
+}
+
 /// How high the mesh is over a point, by its triangle there (or the nearest to be).
 pub(super) fn on_mesh(mesh: &[[DVec3; 3]], p: DVec2) -> Option<f64> {
     let shares = |[a, b, c]: &[DVec3; 3]| {

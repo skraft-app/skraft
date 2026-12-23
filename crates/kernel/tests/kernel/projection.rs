@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use glam::{DAffine3, DVec2, DVec3};
 use skraft_kernel::profile::{Corner, bulge_of, polygon};
-use skraft_kernel::projection::{Cone, Machining, MachiningKind, Projection, ProjectionTask, Slope, ToolSource, loop_points};
+use skraft_kernel::projection::{Bore, Cone, Machining, Projection, ProjectionTask, Slope, ToolSource, loop_bounds, loop_points};
 use skraft_kernel::record::{Loop2, Region2, Seg2};
 use skraft_kernel::{BooleanOp, ExportBody, ExportProduct, Job, Output, Solid, StepExport, Task, run};
 
@@ -89,28 +89,101 @@ fn only(p: &Projection) -> &Machining {
     &p.machinings[0]
 }
 
-/// One machining of three bores, the first alone over the edge.
+/// The round holes among a machining's cuts.
+fn bores(m: &Machining) -> Vec<Bore> {
+    m.cuts.iter().filter_map(|c| c.bore).collect()
+}
+
+fn sources(m: &Machining) -> Vec<ToolSource> {
+    m.cuts.iter().map(|c| c.source.clone()).collect()
+}
+
+/// All that a machining's tool runs over.
+fn cleared(m: &Machining) -> Vec<Region2> {
+    m.cuts.iter().map(|c| c.region.clone()).collect()
+}
+
+/// What three discs in a row clear together.
+fn cabineo_area() -> f64 {
+    let lens = 2.0 * R * R * (11.2 / (2.0 * R)).acos() - 5.6 * (4.0 * R * R - 11.2 * 11.2).sqrt();
+    3.0 * PI * R * R - 2.0 * lens
+}
+
+/// One contour of arcs, whole over the edge: nothing says that it was drawn in three.
 #[track_caller]
 fn assert_cabineo(p: &Projection, x: f64) {
     let m = only(p);
     assert!((m.depth - DEEP).abs() < 1e-6 && !m.through && m.open);
-    let MachiningKind::Bores(b) = &m.kind else { panic!("{:?}", m.kind) };
-    let mut b = b.clone();
-    b.sort_by(|a, b| a.centre.y.total_cmp(&b.centre.y));
-    assert_eq!(b.len(), 3);
-    for (b, y) in b.iter().zip(CENTRES) {
-        assert!(b.centre.distance(v(x, y)) < 1e-6 && (b.radius - R).abs() < 1e-6, "{b:?}");
-        assert_eq!(b.over, y == CENTRES[0], "{b:?}");
-    }
+    assert_eq!((bores(m).len(), sources(m)), (0, vec![ToolSource::Arcs]));
+    let tool = &m.cuts[0].region;
+    // The middle one's two sides, the others' one arc each.
+    assert!(tool.holes.is_empty() && tool.outer.segs.len() == 4, "{tool:?}");
+    assert!((area(&cleared(m)) - cabineo_area()).abs() < 1e-3, "{}", area(&cleared(m)));
+    let (lo, hi) = loop_bounds(&tool.outer);
+    assert!(lo.distance(v(x - R, CENTRES[0] - R)) < 1e-6 && hi.distance(v(x + R, CENTRES[2] + R)) < 1e-6, "{lo} {hi}");
     assert_eq!(p.missed, Default::default());
 }
 
 #[test]
-fn a_cabineo_is_three_bores_one_over_the_edge() {
+fn a_cabineo_in_one_shape_is_one_contour_whole_over_the_edge() {
     let s = cut(&cabineo(100.0));
     assert_cabineo(&seen(&s), 100.0);
-    assert_eq!(only(&seen(&s)).source, ToolSource::Arcs);
     assert!(untold(&s).abs() < 1e-3);
+}
+
+/// Three bodies are three bores, one is one contour; within the part as over its edge.
+#[test]
+fn bores_are_as_many_as_drawn() {
+    for up in [0.0, 50.0] {
+        let up = DAffine3::from_translation(DVec3::new(0.0, up, 0.0));
+        let three: Vec<Solid> = cabineo(100.0).iter().map(|t| t.transformed(&up).unwrap()).collect();
+        let one = three[0].boolean(&three[1], BooleanOp::Union).unwrap().boolean(&three[2], BooleanOp::Union).unwrap();
+        let part = cut(&three);
+        let with = |tools: &[&Solid]| {
+            let placed = (0..tools.len() as u32).map(|i| (i, DAffine3::IDENTITY)).collect();
+            only(&part.project(&ProjectionTask { tools: placed, ..above() }, tools).unwrap()).clone()
+        };
+        let m = with(&three.iter().collect::<Vec<_>>());
+        assert_eq!(sources(&m), [0, 1, 2].map(ToolSource::Body));
+        let b = bores(&m);
+        assert_eq!((b.len(), b.iter().filter(|b| b.over).count()), (3, usize::from(m.open)));
+        let m = with(&[&one]);
+        assert_eq!((bores(&m).len(), sources(&m)), (0, vec![ToolSource::Body(0)]));
+        assert!((area(&cleared(&m)) - cabineo_area()).abs() < 1e-3);
+        // None known, one contour too.
+        assert_eq!((bores(&with(&[])).len(), with(&[]).cuts.len()), (0, 1));
+    }
+}
+
+/// A groove drawn flush with the edge, a bore across its side at the same depth: the groove alone
+/// is moved out, the bore stays a circle.
+#[test]
+fn a_flush_groove_leaves_the_bore_beside_it_whole() {
+    let groove = router(&polygon(&[v(212.0, 0.0), v(224.0, 0.0), v(224.0, 300.0), v(212.0, 300.0)]), 6.0);
+    let bore = drill(240.0, 120.0, 20.0, 6.0);
+    let part = cut(&[groove.clone(), bore.clone()]);
+    let task = ProjectionTask { tools: vec![(0, DAffine3::IDENTITY), (1, DAffine3::IDENTITY)], ..above() };
+    let p = part.project(&task, &[&groove, &bore]).unwrap();
+    let m = only(&p);
+    assert_eq!((sources(m), bores(m).len()), (vec![ToolSource::Walls, ToolSource::Body(1)], 1));
+    assert!((area(&cleared(m)[..1]) - 12.0 * 310.0).abs() < 1e-3, "{m:?}");
+    // No overflow asked for: both as drawn.
+    let p = part.project(&ProjectionTask { overflow: None, ..task }, &[&groove, &bore]).unwrap();
+    assert_eq!(sources(only(&p)), [0, 1].map(ToolSource::Body));
+}
+
+/// A bore drawn across a shallower pocket's side: each written at its depth, as drawn.
+#[test]
+fn a_deeper_body_is_not_written_twice() {
+    let pocket = router(&polygon(&[v(100.0, 100.0), v(160.0, 100.0), v(160.0, 140.0), v(100.0, 140.0)]), 6.0);
+    let bore = drill(160.0, 120.0, 10.0, 12.0);
+    let part = cut(&[pocket.clone(), bore.clone()]);
+    let task = ProjectionTask { tools: vec![(0, DAffine3::IDENTITY), (1, DAffine3::IDENTITY)], ..above() };
+    let p = part.project(&task, &[&pocket, &bore]).unwrap();
+    let [a, b] = &p.machinings[..] else { panic!("{:?}", p.machinings) };
+    let bore = bores(b);
+    assert!(sources(a) == [ToolSource::Body(0)] && bore.len() == 1 && (bore[0].radius - 10.0).abs() < 1e-6, "{a:?} {b:?}");
+    assert!((area(&cleared(a)) - 60.0 * 40.0).abs() < 1e-3);
 }
 
 /// The solid written to STEP and read back.
@@ -151,11 +224,9 @@ fn a_machining_body_gives_its_footprint_unless_it_bites() {
         }
     };
     let p = through_job(DAffine3::IDENTITY);
-    assert_cabineo(&p, 100.0);
-    assert_eq!(only(&p).source, ToolSource::Bodies(vec![0]));
+    assert_eq!(sources(only(&p)), [ToolSource::Body(0)]);
     let p = through_job(DAffine3::from_translation(DVec3::new(2.0, 0.0, 0.0)));
     assert_cabineo(&p, 100.0);
-    assert_eq!(only(&p).source, ToolSource::Arcs);
 }
 
 /// How far a groove runs over the edge, only its body knows.
@@ -165,8 +236,8 @@ fn an_open_pocket_takes_its_body_s_overflow() {
     let part = cut(std::slice::from_ref(&groove));
     let task = ProjectionTask { tools: vec![(0, DAffine3::IDENTITY)], ..above() };
     let p = part.project(&task, &[&groove]).unwrap();
-    assert_eq!(only(&p).source, ToolSource::Bodies(vec![0]));
-    assert!((area(&only(&p).tool) - 8.0 * 80.0).abs() < 1e-3);
+    assert_eq!(sources(only(&p)), [ToolSource::Body(0)]);
+    assert!((area(&cleared(only(&p))) - 8.0 * 80.0).abs() < 1e-3);
 }
 
 #[test]
@@ -182,12 +253,12 @@ fn an_open_pocket_s_walls_are_carried_on() {
         let s = cut(&[router(&profile, 6.0)]);
         let p = seen(&s);
         let m = only(&p);
-        assert_eq!((&m.kind, &m.source), (&MachiningKind::Pocket, &ToolSource::Walls));
+        assert_eq!((bores(m).len(), sources(m)), (0, vec![ToolSource::Walls]));
         assert!((area(std::slice::from_ref(&m.trace)) - trace).abs() < 1e-3);
-        assert!((area(&m.tool) - tool).abs() < 1e-3, "{}", area(&m.tool));
+        assert!((area(&cleared(m)) - tool).abs() < 1e-3, "{}", area(&cleared(m)));
         // None asked for: the part's trace.
         let p = s.project(&ProjectionTask { overflow: None, ..above() }, &[]).unwrap();
-        assert!(only(&p).source == ToolSource::Trace && only(&p).open);
+        assert!(sources(only(&p)) == [ToolSource::Trace] && only(&p).open);
     }
 }
 
@@ -198,8 +269,8 @@ fn a_pocket_open_all_round_runs_over_the_whole_outline() {
     let base = Solid::new_box(DVec3::ZERO, DVec3::new(600.0, 300.0, 10.0)).unwrap();
     let p = seen(&base.boolean(&tenon, BooleanOp::Union).unwrap());
     let m = only(&p);
-    assert_eq!(m.source, ToolSource::Walls);
-    assert!((area(&m.tool) - (610.0 * 310.0 - 300.0 * 200.0)).abs() < 1e-3, "{}", area(&m.tool));
+    assert_eq!(sources(m), [ToolSource::Walls]);
+    assert!((area(&cleared(m)) - (610.0 * 310.0 - 300.0 * 200.0)).abs() < 1e-3, "{}", area(&cleared(m)));
 }
 
 #[test]
@@ -220,7 +291,7 @@ fn rounded_pockets_and_slots_are_no_bores() {
     let slot = [arc(300.0, 100.0, 0.0), arc(340.0, 100.0, 1.0), arc(340.0, 110.0, 0.0), arc(300.0, 110.0, 1.0)];
     let p = seen(&cut(&[router(&rounded, 5.0), router(&slot, 7.0)]));
     assert_eq!(p.machinings.len(), 2);
-    assert!(p.machinings.iter().all(|m| m.kind == MachiningKind::Pocket && m.source == ToolSource::Trace));
+    assert!(p.machinings.iter().all(|m| bores(m).is_empty() && sources(m) == [ToolSource::Trace]));
 }
 
 /// A counterbore and its hole through are two machinings; a hole from below is the other side's,
@@ -234,7 +305,7 @@ fn nested_opposite_and_cross_bores() {
     let p = seen(&s);
     let of = |p: &Projection| p.machinings.iter().map(|m| (m.depth.round(), m.through)).collect::<Vec<_>>();
     assert_eq!(of(&p), [(5.0, false), (18.0, true)]);
-    assert!(p.machinings.iter().all(|m| matches!(&m.kind, MachiningKind::Bores(b) if b.len() == 1 && !b[0].over)));
+    assert!(p.machinings.iter().all(|m| matches!(bores(m)[..], [b] if !b.over)));
     assert_eq!(of(&s.project(&below(), &[]).unwrap()), [(10.0, false), (18.0, true)]);
     let [b] = p.cross_bores[..] else { panic!("{:?}", p.cross_bores) };
     assert!((b.radius - 4.0).abs() < 1e-9 && (b.length - 30.0).abs() < 1e-6 && b.axis.y.abs() > 1.0 - 1e-9);
@@ -315,7 +386,7 @@ fn bores_in_a_slope() {
     let p = seen(&s);
     assert_eq!((&p.missed, p.slopes.len(), p.machinings.len()), (&Default::default(), 1, 2));
     for (m, (y, r, depth)) in p.machinings.iter().zip([(100.0, 10.0, 35.0), (200.0, 6.0, 40.0)]) {
-        let MachiningKind::Bores(b) = &m.kind else { panic!("{:?}", m.kind) };
+        let b = bores(m);
         assert!(b.len() == 1 && b[0].centre.distance(v(200.0, y)) < 1e-6 && (b[0].radius - r).abs() < 1e-6, "{b:?}");
         assert!((m.depth - depth).abs() < 1e-6 && !m.open);
     }
@@ -375,7 +446,7 @@ fn assert_countersunk(s: &Solid) {
     let p = seen(s);
     assert_eq!(p.missed, Default::default());
     let m = only(&p);
-    let MachiningKind::Bores(b) = &m.kind else { panic!("{:?}", m.kind) };
+    let b = bores(m);
     assert!(m.through && !m.open && b.len() == 1 && (b[0].radius - 2.5).abs() < 1e-6);
     let [c] = &p.cones[..] else { panic!("{:?}", p.cones) };
     assert!(c.is_hollow() && c.centre.distance(v(100.0, 100.0)) < 1e-6);
@@ -392,8 +463,8 @@ fn assert_countersunk(s: &Solid) {
 fn a_countersink_in_a_counterbore() {
     let s = cut(&[drill(100.0, 100.0, 12.0, 5.0), drill(100.0, 100.0, 2.0, 20.0), countersink(100.0, 100.0, 6.0, 5.0)]);
     let p = seen(&s);
-    let of: Vec<_> = p.machinings.iter().map(|m| (m.depth.round(), m.through, m.kind.clone())).collect();
-    let [(5.0, false, MachiningKind::Bores(a)), (18.0, true, MachiningKind::Bores(b))] = &of[..] else { panic!("{of:?}") };
+    let of: Vec<_> = p.machinings.iter().map(|m| (m.depth.round(), m.through, bores(m))).collect();
+    let [(5.0, false, a), (18.0, true, b)] = &of[..] else { panic!("{of:?}") };
     assert!((a[0].radius - 12.0).abs() < 1e-6 && (b[0].radius - 2.0).abs() < 1e-6);
     assert!((p.cones[0].depth_at(6.0) - 5.0).abs() < 1e-6 && untold(&s).abs() < 1e-3);
 }
@@ -406,7 +477,7 @@ fn a_drill_s_tip_ends_a_bore() {
     let s = cut(&[bore.boolean(&tip, BooleanOp::Union).unwrap()]);
     let p = seen(&s);
     let m = only(&p);
-    assert!((m.depth - 8.0).abs() < 1e-6 && !m.through && matches!(&m.kind, MachiningKind::Bores(b) if b.len() == 1), "{m:?}");
+    assert!((m.depth - 8.0).abs() < 1e-6 && !m.through && bores(m).len() == 1, "{m:?}");
     assert!(p.cones[0].radii[0] == 0.0 && (p.cones[0].apex - 10.0).abs() < 1e-6);
     assert!(p.missed == Default::default() && untold(&s).abs() < 1e-3);
 }
@@ -494,7 +565,7 @@ fn a_hole_with_rounded_rims_keeps_its_radius() {
         assert_eq!(p.missed, Default::default());
         assert_round(&p, PI * (64.0 - 25.0), [0.0, 3.0]);
         let m = only(&p);
-        assert!(m.through && matches!(&m.kind, MachiningKind::Bores(b) if b.len() == 1 && (b[0].radius - 5.0).abs() < 1e-6), "{m:?}");
+        assert!(m.through && matches!(bores(m)[..], [b] if (b.radius - 5.0).abs() < 1e-6), "{m:?}");
     }
 }
 
@@ -511,7 +582,7 @@ fn bowls() {
     let p = seen(&cut(&[nose]));
     assert_eq!(p.missed, Default::default());
     let m = only(&p);
-    assert!((m.depth - 8.0).abs() < 0.01 && !m.through && matches!(&m.kind, MachiningKind::Bores(b) if b.len() == 1), "{m:?}");
+    assert!((m.depth - 8.0).abs() < 0.01 && !m.through && bores(m).len() == 1, "{m:?}");
 }
 
 /// Cabineos at places, angles and overflows drawn at random, the board placed anywhere.
@@ -529,11 +600,13 @@ fn at_random(mut seed: u64) {
             * DAffine3::from_rotation_x(rnd(0.0, 3.0));
         let s = cut(&tools).transformed(&t).unwrap();
         let p = s.project(&ProjectionTask { frame: t, ..above() }, &[]).unwrap();
-        let MachiningKind::Bores(b) = &only(&p).kind else { panic!("{i}: {:?}", p.machinings) };
-        assert_eq!(b.len(), 3, "{i}");
-        for c in centres {
-            assert!(b.iter().any(|b| b.centre.distance(c) < 1e-5 && b.over == (c.y < R - 0.01)), "{i}: {c} {b:?}");
-        }
+        let m = only(&p);
+        assert!(m.open && sources(m) == [ToolSource::Arcs] && m.cuts[0].region.outer.segs.len() == 4, "{i}: {m:?}");
+        assert!((area(&cleared(m)) - cabineo_area()).abs() < 1e-3, "{i}");
+        // Whole: round each centre, to the radius.
+        let points = loop_points(&m.cuts[0].region.outer, 1e-3);
+        let near = |c: DVec2| points.iter().map(|p| p.distance(c)).fold(f64::INFINITY, f64::min);
+        assert!(centres.iter().all(|c| (near(*c) - R).abs() < 2e-3), "{i}");
     }
 }
 
@@ -655,10 +728,10 @@ fn a_body_flush_with_the_edge_leaves_the_overflow_to_compute() {
         let task = ProjectionTask { overflow: Some(8.0), tools: vec![(1, DAffine3::IDENTITY)], ..above() };
         let p = s.project(&task, &[&groove]).unwrap();
         let m = only(&p);
-        (m.source.clone(), area(&m.tool) / 10.0)
+        (m.cuts[0].source.clone(), area(&cleared(m)) / 10.0)
     };
     let (source, long) = width(0.0);
     assert!(source == ToolSource::Walls && (long - 116.0).abs() < 1e-6, "{source:?} {long}");
     let (source, long) = width(3.0);
-    assert!(source == ToolSource::Bodies(vec![0]) && (long - 106.0).abs() < 1e-6, "{source:?} {long}");
+    assert!(source == ToolSource::Body(0) && (long - 106.0).abs() < 1e-6, "{source:?} {long}");
 }

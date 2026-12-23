@@ -1,12 +1,14 @@
 //! The machinings read on a solid's levels (docs/model/projection.md#machinings).
 
+use std::f64::consts::TAU;
+
 use glam::DVec2;
 use solidcore_record::{Loop2, Region2, Seg2, Vec2};
 
 use super::flat::side;
 use super::read::LEVEL;
-use super::tiling::{Cover, Tiling, area, polygons, slack};
-use super::{Bore, Machining, MachiningKind, ToolSource};
+use super::tiling::{Cover, Tiling, area, covers, polygons, slack};
+use super::{Bore, Cut, Machining, ToolSource};
 use crate::Result;
 use crate::clip::{self, Fill, Paths};
 use crate::profile::{self, Corner, Side};
@@ -30,7 +32,7 @@ pub(super) struct Depth {
 }
 
 /// The machinings of the tiles `tiling`, each at its depth; none when a border does not close.
-/// `bodies` gives the machining bodies, asked for only if a machining is open.
+/// `bodies` gives the machining bodies, asked for only if a machining is no lone bore.
 pub(super) fn machinings(
     tiling: &Tiling,
     depths: &[Depth],
@@ -60,70 +62,156 @@ pub(super) fn machinings(
             let Some(cover) = tiling.cover(&among) else { return Ok(None) };
             for cover in cover {
                 let open = cover.open.iter().any(|o| *o);
-                if open && tools.is_none() {
+                let bores = bores(&cover, &filled, open);
+                // One round hole within the part: no body tells more.
+                let known = !open && bores.as_ref().is_some_and(|b| b.len() == 1);
+                if !known && tools.is_none() {
                     tools = Some(bodies()?);
                 }
                 let through = depth >= thickness - LEVEL;
-                let (kind, tool, source) = made(&cover, open, &filled, top - depth, top, tools.as_deref().unwrap_or(&[]), overflow);
-                out.push(Machining { kind, depth, through, open, trace: cover.region, tool, source });
+                let place = Place { cover: &cover, open, bores, through, floor: top - depth, top };
+                let cuts = place.cuts(&filled, if known { &[] } else { tools.as_deref().unwrap_or(&[]) }, overflow);
+                out.push(Machining { depth, through, open, trace: cover.region, cuts });
             }
         }
     }
     Ok(Some(out))
 }
 
-/// What cut this place: its kind, what its tool runs over and where that comes from.
-fn made(
-    cover: &Cover,
+/// How far off a side the part is looked for (mm): more than the facets of its curves are.
+const EDGE: f64 = 0.05;
+
+/// A place cleared to one depth.
+struct Place<'a> {
+    cover: &'a Cover,
     open: bool,
-    filled: &Paths,
+    /// The bores its walls tell, when it is made of them alone.
+    bores: Option<Vec<Bore>>,
+    through: bool,
     floor: f64,
     top: f64,
-    tools: &[Tool],
-    overflow: Option<f64>,
-) -> (MachiningKind, Vec<Region2>, ToolSource) {
-    let trace = std::slice::from_ref(&cover.region);
-    if !open {
-        return match bores(cover, filled, false) {
-            Some(b) => (MachiningKind::Bores(b.clone()), b.iter().map(disc).collect(), ToolSource::Trace),
-            None => (MachiningKind::Pocket, trace.to_vec(), ToolSource::Trace),
-        };
-    }
-    let seen = polygons(trace);
-    // The bodies reaching both the top and this floor, over this place.
-    let theirs: Vec<&Tool> = tools
-        .iter()
-        .filter(|t| t.top >= top - LEVEL && t.bottom <= floor + LEVEL)
-        .filter(|t| area(&clip::intersection(Fill::NonZero, &polygons(&t.footprint), &seen)) > slack(&seen))
-        .collect();
-    if !theirs.is_empty() {
-        let regions: Vec<Region2> = theirs.iter().flat_map(|t| t.footprint.clone()).collect();
-        let footprint = polygons(&regions);
-        // Drawn flush with the edge, they tell nothing of what the tool runs over.
-        let past = area(&clip::difference(Fill::NonZero, &footprint, filled)) > slack(&seen);
-        if past && alike(&clip::intersection(Fill::NonZero, &footprint, filled), &seen) {
-            let source = ToolSource::Bodies(theirs.iter().map(|t| t.rank).collect());
-            let each: Option<Vec<Vec<Bore>>> =
-                regions.iter().map(|r| bores(&Cover { region: r.clone(), open: vec![false; r.outer.segs.len()] }, filled, true)).collect();
-            return match each {
-                Some(b) => {
-                    let b: Vec<Bore> = b.into_iter().flatten().collect();
-                    (MachiningKind::Bores(b.clone()), b.iter().map(disc).collect(), source)
+}
+
+impl Place<'_> {
+    /// What clears it: one cut for each body drawn, one alone when none tells: what was drawn in
+    /// one piece stays so.
+    fn cuts(&self, filled: &Paths, tools: &[Tool], overflow: Option<f64>) -> Vec<Cut> {
+        if let Some(theirs) = self.bodies(filled, tools, overflow) {
+            return theirs;
+        }
+        let source = if self.open { ToolSource::Arcs } else { ToolSource::Trace };
+        match self.bores.as_deref() {
+            Some([b]) => return vec![Cut { region: disc(b), bore: Some(*b), source }],
+            Some(several) if self.open => {
+                if let Some(region) = joined(several) {
+                    return vec![Cut { region, bore: None, source }];
                 }
-                None => (MachiningKind::Pocket, regions, source),
-            };
+            }
+            _ => {}
+        }
+        let (region, source) = self.moved_out(self.cover, filled, overflow, ToolSource::Trace);
+        vec![Cut { region, bore: None, source }]
+    }
+
+    /// As the machining bodies cut it, when they cover it exactly: each its own footprint.
+    fn bodies(&self, filled: &Paths, tools: &[Tool], overflow: Option<f64>) -> Option<Vec<Cut>> {
+        let seen = polygons([&self.cover.region]);
+        // Those reaching both the top and this floor, over this place.
+        let theirs: Vec<&Tool> = tools
+            .iter()
+            .filter(|t| t.top >= self.top - LEVEL && t.bottom <= self.floor + LEVEL)
+            .filter(|t| area(&clip::intersection(Fill::NonZero, &polygons(&t.footprint), &seen)) > slack(&seen))
+            .collect();
+        let footprint = polygons(theirs.iter().flat_map(|t| &t.footprint));
+        if !alike(&clip::intersection(Fill::NonZero, &footprint, filled), &seen) {
+            return None;
+        }
+        // The deeper ones are a deeper machining's.
+        let own = theirs.into_iter().filter(|t| self.through || t.bottom >= self.floor - LEVEL);
+        let cuts: Vec<Cut> = own.flat_map(|t| t.footprint.iter().map(|r| self.body(t.rank, r, filled, overflow))).collect();
+        (!cuts.is_empty()).then_some(cuts)
+    }
+
+    /// What the body `rank` clears, of footprint `region`: as drawn past the edge; flush with it,
+    /// it tells nothing of what the tool runs over there, which is computed.
+    fn body(&self, rank: u32, region: &Region2, filled: &Paths, overflow: Option<f64>) -> Cut {
+        let mut cover = Cover { region: region.clone(), open: vec![false; region.outer.segs.len()] };
+        let drawn = ToolSource::Body(rank);
+        if let Some([bore]) = bores(&cover, filled, true).as_deref() {
+            return Cut { region: region.clone(), bore: Some(*bore), source: drawn };
+        }
+        let whole = polygons([region]);
+        if self.open && area(&clip::difference(Fill::NonZero, &whole, filled)) <= slack(&whole) {
+            cover.open = region.outer.segs.iter().map(|s| along_edge(s, filled)).collect();
+        }
+        let (region, source) = self.moved_out(&cover, filled, overflow, drawn);
+        Cut { region, bore: None, source }
+    }
+
+    /// The region of `cover` with its open sides moved out by `overflow`, and where it comes from:
+    /// `drawn` when there is nothing to move.
+    fn moved_out(&self, cover: &Cover, filled: &Paths, overflow: Option<f64>, drawn: ToolSource) -> (Region2, ToolSource) {
+        let Some(by) = overflow.filter(|d| *d > 0.0 && cover.open.contains(&true)) else {
+            return (cover.region.clone(), drawn);
+        };
+        match carried_on(cover, by).filter(|t| spares(t, &polygons([&self.cover.region]), filled)) {
+            Some(t) => (t, ToolSource::Walls),
+            None => (cover.region.clone(), ToolSource::Refused),
         }
     }
-    if let Some(b) = bores(cover, filled, true) {
-        return (MachiningKind::Bores(b.clone()), b.iter().map(disc).collect(), ToolSource::Arcs);
+}
+
+/// Does the side `s` of a region, its inside on the left, run along the edge of `filled`: nothing
+/// of it on its right?
+fn along_edge(s: &Seg2, filled: &Paths) -> bool {
+    let Some(s) = side(s) else { return false };
+    [0.1, 0.3, 0.5, 0.7, 0.9].into_iter().all(|t| {
+        let ahead = (s.at(t + 1e-3) - s.at(t - 1e-3)).normalize_or_zero();
+        !covers(filled, s.at(t) - ahead.perp() * EDGE)
+    })
+}
+
+/// What overlapping bores clear together, in one contour of exact arcs; none when it does not
+/// close (two that only touch).
+fn joined(bores: &[Bore]) -> Option<Region2> {
+    let mut arcs: Vec<(Seg2, DVec2, DVec2)> = Vec::new();
+    for (i, b) in bores.iter().enumerate() {
+        let others = || bores.iter().enumerate().filter(move |(j, _)| *j != i).map(|(_, o)| o);
+        // Where the other circles cross it, as angles.
+        let mut cuts: Vec<f64> = Vec::new();
+        for o in others() {
+            let (to, d) = (o.centre - b.centre, o.centre.distance(b.centre));
+            let cos = (d * d + b.radius * b.radius - o.radius * o.radius) / (2.0 * d * b.radius);
+            if cos.abs() < 1.0 {
+                cuts.extend([-cos.acos(), cos.acos()].map(|a| (to.to_angle() + a).rem_euclid(TAU)));
+            }
+        }
+        cuts.sort_by(f64::total_cmp);
+        for (k, &start) in cuts.iter().enumerate() {
+            let end = cuts.get(k + 1).copied().unwrap_or(cuts[0] + TAU);
+            let at = |a: f64| b.centre + DVec2::from_angle(a) * b.radius;
+            if end - start > 1e-9 && others().all(|o| o.centre.distance(at((start + end) / 2.0)) > o.radius) {
+                let center = Vec2 { x: b.centre.x, y: b.centre.y };
+                arcs.push((Seg2::Arc { center, radius: b.radius, start, sweep: end - start }, at(start), at(end)));
+            }
+        }
     }
-    let Some(by) = overflow.filter(|d| *d > 0.0) else {
-        return (MachiningKind::Pocket, trace.to_vec(), ToolSource::Trace);
-    };
-    match carried_on(cover, by).filter(|t| spares(t, &seen, filled)) {
-        Some(t) => (MachiningKind::Pocket, vec![t], ToolSource::Walls),
-        None => (MachiningKind::Pocket, trace.to_vec(), ToolSource::Refused),
+    let mut loops: Vec<Loop2> = Vec::new();
+    while let Some((first, from, mut at)) = arcs.pop() {
+        let mut segs = vec![first];
+        while at.distance(from) > LEVEL {
+            let next = arcs.iter().position(|a| a.1.distance(at) <= LEVEL)?;
+            let (seg, _, to) = arcs.swap_remove(next);
+            segs.push(seg);
+            at = to;
+        }
+        loops.push(Loop2 { segs });
     }
+    // The one round all the others, which are the gaps between the bores.
+    let wide = |l: &Loop2| area(&polygons([&Region2 { outer: l.clone(), holes: vec![] }]));
+    let outer = (0..loops.len()).max_by(|&a, &b| wide(&loops[a]).total_cmp(&wide(&loops[b])))?;
+    let outer = loops.swap_remove(outer);
+    Some(Region2 { outer, holes: loops })
 }
 
 /// Do two sets of polygons cover the same, but for their facets?

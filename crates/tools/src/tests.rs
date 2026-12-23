@@ -13523,10 +13523,7 @@ fn export_flat_sees_a_mirrored_part_as_it_stands() {
     // X follows the part's length, turned with it: the bore is where the part shows it.
     let x = asked.task.frame.matrix3.x_axis.x;
     let world = |q: glam::DVec2| q.x * -x;
-    let bore = |m: &skraft_kernel::projection::Machining| match &m.kind {
-        skraft_kernel::projection::MachiningKind::Bores(b) if !m.open => Some(b[0].centre),
-        _ => None,
-    };
+    let bore = |m: &skraft_kernel::projection::Machining| m.cuts[0].bore.filter(|_| !m.open).map(|b| b.centre);
     let at = p.machinings.iter().find_map(bore).unwrap();
     assert!((world(at) + 100.0).abs() < 1e-6 && (at.y.abs() - 100.0).abs() < 1e-6, "{at} {asked:?}");
 }

@@ -8,7 +8,7 @@ use std::sync::Arc;
 use glam::{DAffine3, DMat3, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_kernel::Solid;
-use skraft_kernel::projection::{Machining, MachiningKind, Projection, ProjectionTask, Region2, ToolSource, loop_points};
+use skraft_kernel::projection::{Projection, ProjectionTask, Region2, ToolSource, loop_points};
 use skraft_model::EntityPath;
 
 use super::kit::face::{Face, face_triangles};
@@ -134,9 +134,9 @@ impl Lines {
         }
         for m in &p.machinings {
             let depth = if m.through { p.thickness } else { m.depth };
-            if m.open && !matches!(m.source, ToolSource::Trace | ToolSource::Refused) {
-                let past_edge = if m.source == ToolSource::Walls { &mut out.computed } else { &mut out.over };
-                for ring in m.tool.iter().flat_map(rings) {
+            for c in m.cuts.iter().filter(|c| m.open && !matches!(c.source, ToolSource::Trace | ToolSource::Refused)) {
+                let past_edge = if c.source == ToolSource::Walls { &mut out.computed } else { &mut out.over };
+                for ring in rings(&c.region) {
                     let beyond = chained(sides(&ring).flat_map(|s| past(s, &borders)));
                     past_edge.extend(beyond.into_iter().map(|l| l.into_iter().map(|q| q.extend(-depth)).collect()));
                 }
@@ -283,15 +283,14 @@ impl Aim {
                 p
             }
         };
-        let bores = |m: &Machining| if let MachiningKind::Bores(b) = &m.kind { b.len() } else { 0 };
         let count = |n: usize, one: String, many: String| match n {
             0 => None,
             1 => Some(one),
             _ => Some(many),
         };
-        let bored: usize = p.machinings.iter().map(bores).sum();
-        let pockets = p.machinings.iter().filter(|m| bores(m) == 0 && !m.through).count();
-        let cutouts = p.machinings.iter().filter(|m| bores(m) == 0 && m.through).count();
+        let bored: usize = p.machinings.iter().flat_map(|m| &m.cuts).filter(|c| c.bore.is_some()).count();
+        let pockets = p.machinings.iter().filter(|m| !m.through).flat_map(|m| &m.cuts).filter(|c| c.bore.is_none()).count();
+        let cutouts = p.machinings.iter().filter(|m| m.through).flat_map(|m| &m.cuts).filter(|c| c.bore.is_none()).count();
         let told: Vec<String> = [
             count(bored, t!("tool.export_flat.bore"), t!("tool.export_flat.bores", count = bored)),
             count(pockets, t!("tool.export_flat.pocket"), t!("tool.export_flat.pockets", count = pockets)),
@@ -307,7 +306,7 @@ impl Aim {
             (!p.missed.faces.is_empty(), t!("tool.export_flat.say.missed")),
             (p.missed.hidden > HIDDEN, t!("tool.export_flat.say.hidden")),
             (!p.cross_bores.is_empty(), t!("tool.export_flat.say.cross_bores")),
-            (p.machinings.iter().any(|m| m.source == ToolSource::Refused), t!("tool.export_flat.say.refused")),
+            (p.machinings.iter().flat_map(|m| &m.cuts).any(|c| c.source == ToolSource::Refused), t!("tool.export_flat.say.refused")),
         ];
         let kind = if warned.iter().any(|w| w.0) { TipKind::Warning } else { TipKind::Note };
         lines.extend(warned.into_iter().filter(|w| w.0).map(|w| w.1));
