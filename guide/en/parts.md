@@ -103,7 +103,7 @@ The title of a sheet's or a profile's table carries, on the right, the “Cuttin
 preceded by the cutting diagram's icon. It first opens the settings of that group's cutting
 diagram:
 
-<!-- src: 1e19631e40bd -->
+<!-- src: 29f77c2a6775 -->
 - the type: “Guillotine”, parts cut from a sheet by cuts running right through it, “Rectangle”,
   parts laid freely on the sheet, cut out without running through it (a CNC, a laser), or
   “Bar”, lengths cut from bars (a profile, or a sheet cut in strips);
@@ -116,8 +116,9 @@ diagram:
   (the trim), for the guillotine the number of “Stages” of cuts, the way of the “First cuts” and
   the “Stage sorting”, then, for the guillotine and the bar, the “Offcuts kept”: “All”, “At
   least” a size (a “Shortest length” for the bar), or “None”. Under “Display”, the “Origin”: the
-  sheet's corner the cutting diagram is measured and drawn from (a bar's end), and for the
-  guillotine the “Highlight” of the “First cuts”, which keeps them lit.
+  sheet's corner the cutting diagram is measured and drawn from (a bar's end), except for the bar
+  the “Part shapes” ([below](#the-parts-shapes)), and for the guillotine the “Highlight” of the
+  “First cuts”, which keeps them lit.
 
 <!-- src: 30d18a140565 -->
 The “Stage sorting” orders, at each stage of cuts, the strips and the parts side by side: “By
@@ -184,12 +185,33 @@ shows at once.
 <!-- src: 080b25a68203 -->
 ![The cutting diagram of the 18 thick parts: the thumbnails on the left, the sheet chosen large, its parts under it](../images/en/parts-07-diagram.png)
 
+<!-- src: d8dc0b306b5c -->
+### The parts' shapes
+
+<!-- src: ec62673819b0 -->
+On a sheet, each part is drawn with its true shape: its outline, its cutouts and, darker, its bores
+and its grooves that do not go through. The rectangle it is cut in stays visible around it, paler.
+Under “Display”, in the settings' “Settings” tab, “Part shapes” chooses what is drawn:
+
+<!-- src: 8830d923968d -->
+- “Face”: the part seen from the top of its thickness;
+- “Back face”: the part turned over, seen from below;
+- “Rectangle”: the cutting rectangle alone.
+
+<!-- src: 1f88fb9c3035 -->
+![A bracket and a drilled board drawn in their cutting rectangle](../images/en/parts-15-shapes.png)
+
+<!-- src: d414ce2ab1ea -->
+This choice changes the drawing only, on screen, in print and in the [DXF and SVG
+files](#exporting-the-cutting-diagram-as-dxf-or-svg): the parts are always placed by their rectangle. A
+part whose shape is still being computed, or cannot be, is drawn as its rectangle.
+
 <!-- src: 378e285b97b7 -->
 ## Printing the cutting diagram
 
-<!-- src: 97bfbd76f07a -->
-In the cutting diagram's title bar, the printer icon (“Print the cutting diagram”) and the export
-icon (“Export the cutting diagram as PDF”) first open a box of settings:
+<!-- src: 3a3520450f8d -->
+In the cutting diagram's title bar, the printer icon (“Print the cutting diagram”) and “PDF”, in the
+menu of the export icon (“Export the cutting diagram”), first open a box of settings:
 
 <!-- src: b8b37953d7c9 -->
 - “Paper”: A4, A3 or Letter;
@@ -222,6 +244,59 @@ takes a page; the bars follow one another as long as they fit. All are at the sa
 
 <!-- src: 48220dc13a58 -->
 The pages are made for the workshop: black ink on a white ground, no grey fill, 5 mm margins.
+
+<!-- src: 8cf7db50b0e1 -->
+## Exporting the cutting diagram as DXF or SVG
+
+<!-- src: a5e9dcc7cdb2 -->
+For a CNC, a CAM or a laser cutter, a cutting diagram of sheets is saved with its parts in place, their
+outlines and their machinings.
+
+<!-- src: b2153b4bd032 -->
+1. In the cutting diagram's title bar, click the export icon (“Export the cutting diagram”) and choose
+   “DXF” or “SVG”.
+
+<!-- src: 57dd50cba16f -->
+   ![The menu of the export icon: “PDF”, “DXF” and “SVG”](../images/en/parts-16-export-menu.png)
+
+<!-- src: 616d4d4120b4 -->
+2. Choose what the files hold, on which layers and in which colours. The box is that of the [export of a
+   part](export-flat.md#the-layers), with the settings and the presets of the format chosen.
+
+<!-- src: 9163fb448b4f -->
+   ![The box before exporting the cutting diagram: one row per kind of line](../images/en/parts-17-export-layers.png)
+
+<!-- src: a65cfc39c683 -->
+3. Click “Export”.
+
+<!-- src: d5cffa98330c -->
+There is one file per sheet; identical sheets make a single one, with their number in its name: “Sheet
+01 (x2).svg”. A single file is saved where you like; several go to a new folder, in the place chosen.
+In the browser, they are gathered in a zip file.
+
+<!-- src: de9f2141b0e3 -->
+Three rows are added to those of the parts:
+
+<!-- src: 71e7170205ec -->
+| Line | What it is | Layer to start with |
+|---|---|---|
+| “Sheet” | The sheet's edge | `SHEET` |
+| “Offcuts” | The offcuts kept | `OFFCUT` |
+| “Cuts” | The saw's cuts, a line in the middle of each | `CUT` |
+
+<!-- src: a803663b1c6a -->
+“Offcuts”, “Cuts” and “Text” are unticked to start with. A part's text is here its letter, the cutting
+diagram's.
+
+<!-- src: c6be0c69fd8f -->
+- **The face written** is that of the [parts' shapes](#the-parts-shapes). With “Rectangle”, the parts are
+  written without their shape or their machinings.
+- **“Computed overflow”**: how far to extend, past the edge, a groove or a pocket drawn only up to the
+  edge. At most the spacing between the parts, not to cut into the next one.
+- **The file's zero** is at the sheet's bottom left corner.
+- “Files to check” shows when parts have machinings on the other face, an overflow wider than the
+  spacing, or a shape that could not be read.
+- The bars are exported as PDF only.
 
 <!-- src: 1abdbc9323f3 -->
 ## Sorting

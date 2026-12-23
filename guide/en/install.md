@@ -69,6 +69,11 @@ To try Skraft without installing it, take the `.zip` file instead: unzip it and 
 It needs Windows 10 or later. On Windows 7 or 8, the installer refuses to install and
 `Skraft.exe` does not start; Skraft can still be used in the browser.
 
+<!-- src: b787aa17e00b -->
+It also needs a graphics card that supports Direct3D 12, as most have since about 2012, and its
+driver up to date. Without one, Windows has the processor draw: Skraft works, but the display is
+slower, and a message says so at launch, with a “Switch to Light Quality” button.
+
 <!-- src: 0b6ef14ce4b9 -->
 ### Linux
 
