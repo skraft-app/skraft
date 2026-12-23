@@ -277,7 +277,7 @@ wasm (naga's WGSL → GLSL translation, wgpu-core, the GLES hal: ~1.7 MB of code
 
 What the renderer holds on the GPU, by kind (`Renderer::gpu_memory`, `GpuMemory`): the
 viewport's **target** (its multisampled colour and depth, its resolved picture), the
-multisampled colour and depth kept for **pictures**, the **textures**' array, the **meshes**,
+target kept for **pictures** ([below](#pictures)), the **textures**' array, the **meshes**,
 every document's, and the **buffers** rewritten each frame (grown to the next power of two,
 shrunk back once four times too large for 120 frames running, `Dynamic`). Each is computed from its
 resources' size, format, samples, layers and mip levels (`texture_bytes`): what they need at
@@ -298,6 +298,20 @@ full layer took 5.6 MB for nothing.
 
 **Why:** an integrated GPU sharing a few GB of memory (an Intel UHD 620 beside 4 GB, in Firefox)
 refused an allocation at that scale; knowing what takes what comes before cutting it.
+
+### Pictures
+
+A picture apart from the view (a thumbnail, a sheet's view, a capture, a PDF's view) keeps its
+resolved texture only. It is drawn by **tiles** of 2 048 pixels a side at most
+(`Renderer::render_picture`): each in one target the renderer keeps, its projection narrowed to
+the tile (`tile_window`), then copied to its place. The target only grows, by steps of 256
+pixels, so that it serves pictures of every size; it takes 151 MB at most, and goes once a
+sheet's views are drawn, after a capture and after each of a PDF's pictures
+(`release_picture_targets`).
+
+**Why:** a target of the picture's own size took 537 MB for a sheet's view zoomed in (4 096
+pixels a side), beside the view's; and views of different sizes each had it made again, the
+former ones still held by the GPU at work. An integrated GPU refused the allocation.
 
 ### Light mode
 

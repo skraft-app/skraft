@@ -1320,6 +1320,71 @@ fn a_picture_leaves_the_viewport_as_it_was() {
     assert_eq!(view_before, view_after);
 }
 
+/// A picture larger than a tile (docs/render/display.md#pictures) is the one drawn at once: its
+/// faces, edges and lines run across the tiles without a seam.
+#[test]
+fn a_large_picture_is_drawn_by_tiles_without_a_seam() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let mut r = Renderer::new(&device);
+    let cube = Solid::new_box(DVec3::splat(-5.0), DVec3::splat(10.0)).unwrap().mesh().unwrap();
+    r.set_mesh(&device, 1, 1, &[Part { id: 1, mesh: &cube, face_paint: &[] }]);
+    let batches = [Batch::new(1, vec![Placement::new(DMat4::IDENTITY)])];
+    let across = |z: f64, dash| Line {
+        a: DVec3::new(-15.0, -9.0, z),
+        b: DVec3::new(15.0, -9.0, z + 2.0),
+        color: [0.8, 0.0, 0.0, 1.0],
+        dash,
+        width: 3.0,
+    };
+    let dash = Dash { pattern: [12.0, 6.0, 0.0, 0.0], lay: Lay::Screen(0.0) };
+    let overlay = [across(0.0, None), across(3.0, Some(dash))];
+    // Two tiles across, two down.
+    let size = [2600, 2100];
+    let frame = Frame {
+        view: front_view(),
+        proj: glam::camera::rh::proj::directx::perspective_infinite_reverse(0.5, size[0] as f32 / size[1] as f32, 1.0),
+        batches: &batches,
+        overlay: &overlay,
+        ..flat_frame(&[], &[], &[], &[])
+    };
+    let picture = r.new_picture(&device, size);
+    r.render_picture(&device, &queue, &frame, &picture);
+    let tiled = Readback::wait(&device, &queue, picture.texture()).unwrap().1;
+    save(&tiled, size, "tiled");
+    let whole = draw(&mut r, &device, &queue, size, &frame);
+    let ground = pixel(&whole, size[0], 0, 0);
+    let drawn = whole.chunks(4).filter(|p| *p != ground).count();
+    assert!(drawn > 500_000, "{drawn} pixels drawn");
+    let differing = tiled.chunks(4).zip(whole.chunks(4)).filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 48)).count();
+    assert!(differing < 200, "{differing} pixels differ");
+}
+
+/// What pictures are drawn in is bounded whatever their size, shared by those of every size, and
+/// freed once asked.
+#[test]
+fn pictures_share_a_bounded_target() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let mut r = Renderer::new(&device);
+    let mut held = |size: [u32; 2]| {
+        let picture = r.new_picture(&device, size);
+        r.render_picture(&device, &queue, &flat_frame(&[], &[], &[], &[]), &picture);
+        r.gpu_memory().pictures
+    };
+    let bytes = |w: u64, h: u64| 36 * w * h;
+    assert_eq!(held([700, 300]), bytes(768, 512));
+    assert_eq!(held([300, 500]), bytes(768, 512), "the same serves a smaller one");
+    assert_eq!(held([300, 600]), bytes(768, 768), "grown on one side");
+    assert_eq!(held([4096, 4096]), bytes(2048, 2048), "bounded");
+    r.release_picture_targets();
+    assert_eq!(r.gpu_memory().pictures, 0);
+}
+
 #[test]
 fn a_texture_is_laid_on_the_faces_at_its_real_size() {
     let Some((device, queue)) = device() else {

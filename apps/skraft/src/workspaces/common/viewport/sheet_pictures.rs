@@ -83,6 +83,10 @@ impl Viewport {
             .collect();
         self.sheet_busy = !todo.is_empty();
         if todo.is_empty() {
+            // All drawn: what they are drawn in goes, kept from one frame to the next until then.
+            if let Some(r) = &mut self.renderer {
+                r.release_picture_targets();
+            }
             return;
         }
         let colours = self.sync(state, editor, theme);
@@ -163,6 +167,7 @@ impl Viewport {
         };
         let picture = renderer.new_picture(&state.device, w.size);
         draw_sheet_picture(renderer, state, editor.scene(), &look, w, &picture);
+        renderer.release_picture_targets();
         let ([pw, ph], mut px) = render::Readback::wait(&state.device, &state.queue, picture.texture())?;
         if w.clear {
             unpremultiply(&mut px);
