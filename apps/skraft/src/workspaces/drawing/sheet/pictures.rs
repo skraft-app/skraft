@@ -29,6 +29,22 @@ pub fn over_budget<K: Copy>(pictures: impl Iterator<Item = (K, u64, u64)>, now: 
     out
 }
 
+/// The sizes to draw pictures asked for at `sizes` pixels, to take `budget` bytes together: the
+/// largest halved on each side, the last asked first, until they fit.
+pub fn within_budget(mut sizes: Vec<[u32; 2]>, budget: u64) -> Vec<[u32; 2]> {
+    let bytes = |s: &[u32; 2]| s[0] as u64 * s[1] as u64 * 4;
+    let mut total: u64 = sizes.iter().map(bytes).sum();
+    while total > budget
+        && let Some(largest) = sizes.iter_mut().max_by_key(|s| bytes(s))
+        && largest[0].max(largest[1]) > 1
+    {
+        total -= bytes(largest);
+        *largest = largest.map(|side| side.div_ceil(2));
+        total += bytes(largest);
+    }
+    sizes
+}
+
 /// A view's picture the 3D renderer is asked for: its subject's parts seen in its frame (the
 /// *Rendered* and *Hybrid* styles) and its lines over them (*Lines*, *Hybrid*), framed exactly
 /// on its box (what its frame on the sheet shows), at `size` pixels; drawn again when `stamp`

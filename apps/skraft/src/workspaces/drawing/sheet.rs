@@ -1483,6 +1483,15 @@ mod tests {
     }
 
     #[test]
+    fn pictures_on_screen_over_the_budget_are_drawn_coarser() {
+        let asked = vec![[100, 100], [40, 20], [100, 100]];
+        assert_eq!(within_budget(asked.clone(), 83_200), asked, "they fit");
+        assert_eq!(within_budget(asked.clone(), 60_000), [[100, 100], [40, 20], [50, 50]], "the last of the largest first");
+        assert_eq!(within_budget(asked, 30_000), [[50, 50], [40, 20], [50, 50]]);
+        assert_eq!(within_budget(vec![[3, 2]], 0), [[1, 1]], "it ends");
+    }
+
+    #[test]
     fn pictures_over_the_budget_go_the_least_recently_seen_first() {
         let pictures = [('a', 40, 3), ('b', 40, 1), ('c', 40, 5), ('d', 40, 2)];
         assert!(over_budget(pictures.into_iter(), 5, 160).is_empty(), "they fit");
