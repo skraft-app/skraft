@@ -156,7 +156,7 @@ pub(crate) mod write {
                 // material on the instance, no placement per face.
                 Some((t, image)) => {
                     let ext = if image.bytes.starts_with(b"\x89PNG") { "png" } else { "jpg" };
-                    let file = name.replace(['/', '\\', ':'], "-");
+                    let file = crate::as_file_name(&name);
                     Material::Textured {
                         name,
                         texture: Some(format!("{file}.{ext}")),

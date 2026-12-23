@@ -82,7 +82,7 @@ pub use engine::{Context, Held, Inline, parallel_map, run, run_with};
 /// overflow aborts (it is no panic).
 pub const KERNEL_STACK: usize = 256 << 20;
 pub use bounds::{PositionKey, box_corners, placed_bounds};
-pub use export::{ExportBody, ExportProduct, Facets, MIRROR, Paint, PaintTexture};
+pub use export::{ExportBody, ExportProduct, Facets, MIRROR, Paint, PaintTexture, as_file_name};
 pub use fast_hash::{FastBuild, FastHasher, FastMap, FastSet};
 pub use imprint::Clearance;
 pub use job::{Display, EARLIER, Job, JobId, JobResult, KernelService, Output, Progress, Quality, Task, Waker, decode, encode};

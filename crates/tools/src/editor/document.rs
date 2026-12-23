@@ -73,7 +73,7 @@ pub(super) struct Pending {
 
 /// The file offered for what is named `name`.
 pub(crate) fn file_name(name: &str, extension: &str) -> String {
-    format!("{}.{extension}", name.replace(['/', '\\', ':'], "-"))
+    format!("{}.{extension}", skraft_kernel::as_file_name(name))
 }
 
 impl Editor {
