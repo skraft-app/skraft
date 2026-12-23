@@ -1887,12 +1887,12 @@ tool:
   export_flat:
     name: "Exporter à plat"
     hint: "Cliquer une face plane : la pièce, vue de ce côté, est enregistrée · Près d'une arête ou d'une ligne : l'axe X la suit · %{alt_key} maintenu : inverser X · Maj maintenu : garder la face et prendre une ligne n'importe où"
-    bore: "1 perçage"
-    bores: "%{count} perçages"
-    pocket: "1 poche"
-    pockets: "%{count} poches"
-    cutout: "1 découpe"
-    cutouts: "%{count} découpes"
+    bore: "%{count} perçage"
+    bore_plural: "%{count} perçages"
+    pocket: "%{count} poche"
+    pocket_plural: "%{count} poches"
+    cutout: "%{count} découpe"
+    cutout_plural: "%{count} découpes"
     say:
       not_flat: "Viser une face plane"
       failed: "Cette pièce ne peut pas être projetée de ce côté"

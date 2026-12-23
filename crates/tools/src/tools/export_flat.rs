@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use glam::{DAffine3, DMat3, DVec2, DVec3};
-use skraft_i18n::t;
+use skraft_i18n::{t, tp};
 use skraft_kernel::Solid;
 use skraft_kernel::flat_file::{FlatDrawing, FlatFormat, LayerNames};
 use skraft_kernel::projection::{Projection, ProjectionTask, Region2, ToolSource, loop_points};
@@ -336,16 +336,11 @@ impl Aim {
         if let Some((lo, hi)) = p.bounds() {
             lines.push(cx.units().size3((hi - lo).extend(p.thickness)));
         }
-        let count = |n: usize, one: String, many: String| match n {
-            0 => None,
-            1 => Some(one),
-            _ => Some(many),
-        };
         let [bored, pockets, cutouts] = p.machinings_told();
         let told: Vec<String> = [
-            count(bored, t!("tool.export_flat.bore"), t!("tool.export_flat.bores", count = bored)),
-            count(pockets, t!("tool.export_flat.pocket"), t!("tool.export_flat.pockets", count = pockets)),
-            count(cutouts, t!("tool.export_flat.cutout"), t!("tool.export_flat.cutouts", count = cutouts)),
+            (bored > 0).then(|| tp!("tool.export_flat.bore", bored)),
+            (pockets > 0).then(|| tp!("tool.export_flat.pocket", pockets)),
+            (cutouts > 0).then(|| tp!("tool.export_flat.cutout", cutouts)),
         ]
         .into_iter()
         .flatten()
