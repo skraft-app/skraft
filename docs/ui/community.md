@@ -79,7 +79,7 @@ The site's repository (`skraft-app.github.io`) publishes it with the site, by Gi
 at each push and every two hours: `scripts/community.py` asks Open Collective's GraphQL API once
 and writes `community/community.json`, the news' pictures (`news/<slug>.jpg`, 480 pixels wide)
 and the donors' (`avatars/<slug>.png`, 64 pixels) beside it. If Open Collective does not answer,
-it keeps what the live site serves, so a deploy never takes the data away.
+it keeps what the live site serves, the pictures too, so a deploy never takes the data away.
 
 ```json
 {
@@ -101,6 +101,19 @@ it keeps what the live site serves, so a deploy never takes the data away.
   (the box shows six). An anonymous one has an empty name; a guest account (`guest-…`) and an
   anonymous one have no profile; Open Collective's default drawing is no picture.
 - The app reads only the format versions it knows (`version`), and lets a newer one be.
+
+## The site's page
+
+`skraft.app/donate/` (`/fr/donate/` in French) is the box as a web page, for who does not have
+the app open: the same tiers, the middle one suggested, the free gift and the donors. The home
+page's pink button leads to it. It lives in the site's repository (`donate/`, `fr/donate/`,
+`donate.js`, `donate.css`) and reads the same `community.json`, so an amount changed on Open
+Collective reaches it by itself; without that file it keeps the amounts and links of its HTML,
+and shows no donors.
+
+**Its texts are copies** of the catalogs' `support.*`, in its HTML and `donate.js`: the site has
+no build that could read the catalogs. A text of the box changed here is changed there too, and
+so is a tier added, which needs its tile in both pages.
 
 ## Reading it
 
