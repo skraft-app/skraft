@@ -611,11 +611,8 @@ impl PartsListState {
     /// The tools of the list's title bar, from its right end: its options' (decision 0081), then
     /// the printer's and the export's icons (docs/io/printing.md#the-parts-list).
     pub fn list_tools(&self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        let r = crate::kit::widgets::IconButton::new(crate::kit::icons::SETTINGS, 18.0, 14.0)
-            .show(ui)
-            .tip(format!("{}…", t!("parts_list.options_tip")));
-        crate::kit::handles::publish(|| "parts_list:options".to_owned(), r.rect);
-        if r.clicked() {
+        let tip = format!("{}…", t!("parts_list.options_tip"));
+        if crate::kit::widgets::title_button(ui, crate::kit::icons::SETTINGS, &tip, "parts_list:options".to_owned()).clicked() {
             actions.push(Action::PartsOptions);
         }
         let tips = [t!("parts_list.print_tip"), t!("parts_list.pdf_tip")];
@@ -654,6 +651,19 @@ impl PartsListState {
         super::diagram::pdf(ctx, editor, g, &mut self.solutions, defaults, document, page, colours, checked)
     }
 
+    /// The sheets of the diagram shown, for their files: `Err` while it is computed, or when there
+    /// is none.
+    pub fn flat_sheets(
+        &mut self,
+        ctx: &egui::Context,
+        editor: &Editor,
+        defaults: &skraft_model::cutting::CuttingSettings,
+    ) -> Result<super::diagram::flat::FlatSheets, String> {
+        let g = self.shown_group(editor).ok_or_else(|| t!("parts_list.diagram.none"))?;
+        let checked = self.shown.map_or(0, |k| self.checked.count(k));
+        super::diagram::flat::sheets(ctx, editor, g, &mut self.solutions, defaults, checked)
+    }
+
     /// The title of the diagram's face (« Calepinage · CP Bouleau / 18 »), and how many parts are
     /// checked when it lays out theirs alone.
     pub fn diagram_title(&mut self, editor: &Editor) -> String {
@@ -664,9 +674,15 @@ impl PartsListState {
 
     /// The tools of the diagram's title bar, from its right end; « Fermer » closes it (it then
     /// slides out).
-    pub fn diagram_tools(&mut self, ui: &mut egui::Ui, editor: &Editor, actions: &mut Vec<Action>) {
+    pub fn diagram_tools(
+        &mut self,
+        ui: &mut egui::Ui,
+        editor: &Editor,
+        defaults: &skraft_model::cutting::CuttingSettings,
+        actions: &mut Vec<Action>,
+    ) {
         if let Some(g) = self.shown_group(editor)
-            && super::diagram::tools(ui, &g, actions)
+            && super::diagram::tools(ui, editor.document(), &g, defaults, actions)
         {
             self.slide = None;
         }

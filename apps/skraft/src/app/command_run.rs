@@ -542,6 +542,7 @@ impl SkraftApp {
             Action::PrintCutting(output) => return self.open_print(output, false),
             Action::PrintList(output) => return self.open_print(output, true),
             Action::FlatLayers => return self.open_flat_layers(),
+            Action::ExportSheets(format) => return self.open_sheets_export(format),
             Action::PartsOptions => return self.open_parts_options(),
             Action::EditMaterial(m) => return self.open_material(m),
             Action::EditComponent(c) => return self.open_component(c),
@@ -566,6 +567,7 @@ impl SkraftApp {
             | Action::PrintCutting(_)
             | Action::PrintList(_)
             | Action::FlatLayers
+            | Action::ExportSheets(_)
             | Action::PartsOptions
             | Action::EditMaterial(_)
             | Action::EditComponent(_)

@@ -1,16 +1,19 @@
-# Exporter à plat
+# Exporter en DXF ou en SVG
 
-« Exporter à plat » enregistre une pièce vue d'un côté, à plat, en DXF ou en SVG : son contour et
-ses usinages, rangés par profondeur. C'est le fichier que demandent une CNC, une FAO ou une
-découpe laser.
+« Exporter en DXF » et « Exporter en SVG » enregistrent une pièce vue d'un côté, à plat : son contour
+et ses usinages, rangés par profondeur. Les deux outils s'utilisent de la même façon ; seul le
+fichier change :
+
+- **DXF** : pour une CNC, une FAO ou un logiciel de DAO ;
+- **SVG** : pour une découpe laser, une CNC portative ou un logiciel de dessin.
 
 Où : onglet « Inspecter », groupe « Exporter ». Pas de raccourci par défaut.
 
 ## Pas à pas
 
-1. Choisir « Exporter à plat ».
+1. Choisir « Exporter en DXF » ou « Exporter en SVG ».
 
-   ![« Exporter à plat » dans le groupe « Exporter » du ruban](../images/fr/export-flat-01-tool.png)
+   ![« Exporter en DXF » et « Exporter en SVG » dans le groupe « Exporter » du ruban](../images/fr/export-flat-01-tool.png)
 
 2. Viser la face plane d'une pièce : la pièce est vue de ce côté. Le contour et les usinages se
    dessinent sur elle, chacun à sa profondeur, comme ils seront dans le fichier.
@@ -35,40 +38,40 @@ Une valeur tapée règle le « Débord calculé ».
 Elles s'affichent dans la carte de l'outil, sous le ruban, et se gardent d'une fois sur
 l'autre.
 
-![Les options d'« Exporter à plat », numérotées comme ci-dessous](../images/fr/export-flat-03-options.png)
+![Les options des deux outils, numérotées comme ci-dessous](../images/fr/export-flat-03-options.png)
 
-1. **« Format » : « DXF »** : pour une CNC, une FAO ou un logiciel de DAO.
-2. **« Format » : « SVG »** : pour une découpe laser, une CNC portative ou un logiciel de dessin.
-3. **« Origine » : « Coin »** : le zéro du fichier est au coin en bas à gauche du contour.
-4. **« Origine » : « Pièce »** : le zéro du fichier est à l'origine de la pièce.
-5. **« Débord calculé »** : de combien prolonger, au-delà du bord, une rainure ou une poche
+1. **« Origine » : « Coin »** : le zéro du fichier est au coin en bas à gauche du contour.
+2. **« Origine » : « Pièce »** : le zéro du fichier est à l'origine de la pièce.
+3. **« Débord calculé »** : de combien prolonger, au-delà du bord, une rainure ou une poche
    dessinée jusqu'au bord seulement. À 0, elle s'arrête au bord.
-6. **« Calques… »** : choisir ce que le fichier contient, sur quels calques et dans quelles couleurs.
+4. **« Calques… »** : choisir ce que le fichier contient, sur quels calques et dans quelles couleurs.
 
 ### Les calques
 
 Chaque machine et chaque logiciel attend ses propres noms de calques, parfois ses propres couleurs.
-« Calques… » ouvre une boîte où les régler, une ligne par sorte de tracé.
+« Calques… » ouvre une boîte où les régler, une ligne par sorte de tracé. Le DXF et le SVG ont chacun
+leurs réglages et leurs préréglages.
 
-![La boîte « Calques » : le format, l'unité, puis une ligne par sorte de tracé](../images/fr/export-flat-04-layers.png)
+![La boîte « Calques » d'un SVG : l'unité, puis une ligne par sorte de tracé](../images/fr/export-flat-04-layers.png)
 
 | Tracé | Ce que c'est | Calque au départ |
 |---|---|---|
 | « Contour » | Le tour de la pièce | `CONTOUR` |
-| « Découpe » | Ce qui traverse la pièce sans être un perçage | `TRAVERSANT` |
+| « Découpe » | Ce qui traverse la pièce sans être un perçage | `DECOUPE` |
 | « Perçage traversant » | Un perçage de part en part | `PERCAGE_15.0_TRAVERSANT` |
 | « Perçage borgne » | Un perçage qui s'arrête dans la pièce | `PERCAGE_15.0_11.0` |
 | « Poche » | Une rainure ou un autre creux à fond plat | `POCHE_11.0` |
-| « Indicatif » | Les pentes, les fraisures et les arrondis, qui n'ont pas une seule profondeur | `INDICATIF` |
+| « Relief » | Les pentes, les fraisures et les arrondis, qui n'ont pas une seule profondeur | `RELIEF` |
 | « Texte » | Le nom de la pièce, en son milieu | `TEXTE` |
 
 - **La case** : décochée, le tracé n'est pas dans le fichier, et il ne se dessine plus sur la pièce.
   « Texte » est décoché au départ.
-- **« Nom du calque »** : `{diamètre}` et `{profondeur}` y sont remplacés par ceux de l'usinage, un
-  calque pour chaque valeur. Sans eux, tous vont sur le même calque : `TOURILLON`.
-- **« Trait » et « Remplissage »** : cliquer la pastille pour choisir la couleur, sa croix pour la
-  retirer. Le remplissage est pour le SVG seulement : certaines machines, comme la Shaper Origin,
-  y lisent le type de coupe.
+- **« Nom du calque »** : les badges « Diamètre » et « Profondeur » y sont remplacés par ceux de
+  l'usinage, un calque pour chaque valeur. Le « + » du champ en place un au curseur ; il s'efface
+  comme une lettre. Sans badge, tous vont sur le même calque : `TOURILLON`.
+- **« Trait »** : cliquer la pastille pour choisir la couleur, sa croix pour la retirer.
+- **« Remplissage »**, pour le SVG : la couleur de l'intérieur. Certaines machines, comme la Shaper
+  Origin, y lisent le type de coupe.
 - **« Unité »** : celle des nombres du fichier.
 - **« Profondeurs »**, pour le DXF : « À plat », tout à la même hauteur, ou « En Z », chaque contour à
   sa profondeur sous le dessus de la pièce.
@@ -82,7 +85,7 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 
 | Étape | Touche | Effet |
 |---|---|---|
-| Visée | Tab | Passer au « Format » suivant |
+| Visée | Tab | Passer à l'« Origine » suivante |
 | Visée | Cmd maintenue | Inverser le sens de X |
 | Visée | Maj maintenue | Garder la face visée, et prendre une arête ou une ligne n'importe où pour X |
 
@@ -110,5 +113,6 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 ## Voir aussi
 
 - [Grouper et dégrouper](bodies.md) : réunir des usinages en un seul contour.
-- [La liste des pièces](parts.md) : les dimensions et le calepinage.
+- [La liste des pièces](parts.md#exporter-le-calepinage-en-dxf-ou-en-svg) : exporter tout un
+  calepinage, les pièces en place sur leurs panneaux.
 - [Fichiers et documents](files.md) : exporter le modèle en 3D.

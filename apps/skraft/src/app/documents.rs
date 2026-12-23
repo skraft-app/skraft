@@ -259,8 +259,7 @@ impl SkraftApp {
             && let Some(request) = d.editor.take_capture()
             && self.shot.is_none()
         {
-            let title = d.name();
-            let stem = std::path::Path::new(&title).file_stem().map_or_else(|| title.clone(), |s| s.to_string_lossy().into_owned());
+            let stem = super::dialogs::model_stem(&d.name());
             match self.viewport.start_shot(state, ctx, &d.editor, &self.theme, &request) {
                 Some(shot) => self.shot = Some((shot, stem)),
                 None => self.toasts.push(Note::error(t!("toast.capture_failed"), String::new())),
@@ -345,7 +344,7 @@ impl SkraftApp {
         });
         match bytes {
             Ok(bytes) => {
-                let stem = std::path::Path::new(&title).file_stem().map_or_else(|| title.clone(), |s| s.to_string_lossy().into_owned());
+                let stem = super::dialogs::model_stem(&title);
                 let name = match drawing.presentations.len() {
                     1 => format!("{stem}.pdf"),
                     _ => format!("{stem} - {}.pdf", skraft_model::kernel::as_file_name(&presentation.name)),

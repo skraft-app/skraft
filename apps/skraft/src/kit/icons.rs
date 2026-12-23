@@ -51,7 +51,8 @@ icon!(SAMPLE, "sample");
 icon!(SECTION, "section");
 icon!(MEASURE, "measure");
 icon!(CAPTURE, "capture");
-icon!(EXPORT_FLAT, "export_flat");
+icon!(EXPORT_DXF, "export_dxf");
+icon!(EXPORT_SVG, "export_svg");
 icon!(STRETCH, "stretch");
 icon!(REORIENT, "reorient");
 icon!(SLICE, "slice");
@@ -188,7 +189,8 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "tool.flip" => FLIP,
         "tool.stretch" => STRETCH,
         "tool.reorient" => REORIENT,
-        "tool.export_flat" => EXPORT_FLAT,
+        "tool.export_dxf" => EXPORT_DXF,
+        "tool.export_svg" => EXPORT_SVG,
         "tool.slice" => SLICE,
         "tool.trim" => TRIM,
         "tool.paneling" => PANELING,

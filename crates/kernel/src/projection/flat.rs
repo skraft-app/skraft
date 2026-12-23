@@ -10,7 +10,6 @@ pub(super) fn v(p: Vec2) -> DVec2 {
     DVec2::new(p.x, p.y)
 }
 
-#[cfg(feature = "engine")]
 pub(super) fn at(p: DVec2) -> Vec2 {
     Vec2 { x: p.x, y: p.y }
 }
@@ -64,6 +63,12 @@ fn spans(s: &Seg2, sag: f64) -> u32 {
 
 /// How far apart a ring and a border are not looked at (mm).
 const NEAR: f64 = 1e-6;
+
+/// The closed contour through `points`, straight from one to the next.
+pub fn polygon(points: &[DVec2]) -> Loop2 {
+    let to_next = |i: usize| Seg2::Line { a: at(points[i]), b: at(points[(i + 1) % points.len()]) };
+    Loop2 { segs: (0..points.len()).map(to_next).collect() }
+}
 
 /// The points around a closed loop, the first not said again at the end, its curves within `sag`.
 pub fn loop_points(l: &Loop2, sag: f64) -> Vec<DVec2> {

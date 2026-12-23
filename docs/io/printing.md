@@ -127,7 +127,7 @@ large (a diagram's efficiency).
 
 The diagram shown in the parts list ([Parts list](../ui/parts-list.md#a-groups-cutting-diagram))
 has, in its title bar, the printer's icon (`parts_list_diagram:print`, « Imprimer le calepinage »)
-and the export's (`parts_list_diagram:pdf`, « Exporter le calepinage en PDF »). Each opens **the
+and the export's, whose menu has « PDF » (`parts_list_diagram:pdf`). Each opens **the
 print box** (`parts/dialogs/print.rs`, an action box of
 [Presets and action boxes](../ui/presets.md), its dictionary `print`): « Papier » (A4, A3,
 Letter), « Orientation » (« Paysage », « Portrait »), « Couleurs » (« Couleurs », « Noir et

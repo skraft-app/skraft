@@ -103,7 +103,11 @@ pub(super) fn write(d: &FlatDrawing) -> String {
                 .map(|_| index(layer.stroke));
             for area in &layer.areas {
                 for c in &area.contours {
-                    let kind = if matches!(c, Contour::Circle { .. }) { "CIRCLE" } else { "LWPOLYLINE" };
+                    let kind = match c {
+                        Contour::Circle { .. } => "CIRCLE",
+                        Contour::Path(_) => "LWPOLYLINE",
+                        Contour::Line(_) => "LINE",
+                    };
                     entity(w, kind, &layer.name, own, &spaces[0]);
                     contour(w, c, z(d, area.depth));
                 }
@@ -112,7 +116,11 @@ pub(super) fn write(d: &FlatDrawing) -> String {
                 entity(w, "TEXT", &layer.name, own, &spaces[0]);
                 // Centred both ways on its point.
                 w.put(100, "AcDbText").length(10, t.at.x).length(20, t.at.y).real(30, 0.0).length(40, t.height);
-                w.put(1, escaped(&t.text)).put(72, 1).length(11, t.at.x).length(21, t.at.y).real(31, 0.0);
+                w.put(1, escaped(&t.text));
+                if t.turned {
+                    w.real(50, 90.0);
+                }
+                w.put(72, 1).length(11, t.at.x).length(21, t.at.y).real(31, 0.0);
                 w.put(100, "AcDbText").put(73, 2);
             }
         }
@@ -197,6 +205,9 @@ fn contour(w: &mut Writer, c: &Contour, z: f64) {
     match c {
         Contour::Circle { centre, radius } => {
             w.put(100, "AcDbCircle").length(10, centre.x).length(20, centre.y).length(30, z).length(40, *radius);
+        }
+        Contour::Line([a, b]) => {
+            w.put(100, "AcDbLine").length(10, a.x).length(20, a.y).length(30, z).length(11, b.x).length(21, b.y).length(31, z);
         }
         Contour::Path(p) => {
             // Closed.

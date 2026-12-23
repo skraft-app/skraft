@@ -7,7 +7,7 @@ use glam::{DAffine3, DVec2, DVec3};
 use solidcore_ops::body::Body;
 use solidcore_ops::boolean::BooleanOp;
 use solidcore_ops::prism::{RegionPlace, parallel_faces, planar_regions_boolean, region_place, segment_point};
-use solidcore_record::{Loop2, Plane, Region2, Seg2, Vec3};
+use solidcore_record::{Plane, Region2, Seg2, Vec3};
 
 use super::curved::{curved, straight_cone};
 use super::flat::{at, side, v};
@@ -190,8 +190,8 @@ fn less(region: &Region2, others: &[Region2]) -> Result<Vec<Region2>> {
         return Ok(vec![]);
     }
     let loops = left.iter().map(|p| {
-        let p: Vec<_> = p.iter().map(|q| at((*q).into())).collect();
-        Loop2 { segs: (0..p.len()).map(|i| Seg2::Line { a: p[i], b: p[(i + 1) % p.len()] }).collect() }
+        let p: Vec<DVec2> = p.iter().map(|q| (*q).into()).collect();
+        super::polygon(&p)
     });
     Tiling::sorted(loops.collect()).ok_or_else(unclosed)
 }

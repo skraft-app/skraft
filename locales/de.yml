@@ -1151,7 +1151,6 @@ parts_list:
   diagram:
     again_tip: "Den Schnittplan neu berechnen, zuerst seine Einstellungen"
     print_tip: "Schnittplan drucken"
-    pdf_tip: "Schnittplan als PDF exportieren"
     none: "Kein Schnittplan angezeigt"
     open: "Schnittplan"
     open_tip: "Der Schnittplan dieser Gruppe"

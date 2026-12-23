@@ -26,6 +26,7 @@ use crate::window::tabs::{MenuRow, Tab, TabAction};
 use crate::window::titlebar;
 use crate::window::toasts::{Act, Note, Toasts};
 use crate::workspaces::common::cards;
+use crate::workspaces::common::dialogs::flat_layers;
 #[cfg(not(target_arch = "wasm32"))]
 use crate::workspaces::common::viewport::GivenUp;
 use crate::workspaces::common::viewport::Viewport;
@@ -82,9 +83,11 @@ pub struct SkraftApp {
     cutting: Option<crate::workspaces::parts::dialogs::cutting::Dialog>,
     /// The box before the cutting diagram shown is printed (docs/io/printing.md).
     print_cutting: Option<crate::workspaces::parts::dialogs::print::Dialog>,
-    /// The parts list's options' box open (decision 0081).
     /// The flat files' layers' box open (docs/io/flat-export.md#the-layers).
     flat_layers: Option<crate::workspaces::common::dialogs::flat_layers::Dialog>,
+    /// A cutting diagram's sheets to write, their parts being seen flat.
+    sheets_asked: Option<(DocId, crate::workspaces::parts::diagram::flat::FlatSheets, skraft_model::kernel::flat_file::FlatLayout)>,
+    /// The parts list's options' box open (decision 0081).
     parts_options: Option<crate::workspaces::parts::dialogs::options::Dialog>,
     /// A material's box open (docs/decisions/0069-resource-editors-in-modal-boxes.md).
     material_box: Option<crate::workspaces::common::dialogs::material::Dialog>,
@@ -385,6 +388,7 @@ impl SkraftApp {
             export: None,
             print_cutting: None,
             flat_layers: None,
+            sheets_asked: None,
             parts_options: None,
             cutting: None,
             material_box: None,
@@ -469,8 +473,7 @@ impl SkraftApp {
         let presets = prefs.presets.clone();
         move |e: &mut Editor| {
             e.set_tool_settings(tools);
-            let layout = presets.last(&e.document().settings().units);
-            e.set_flat_layout(layout);
+            flat_layers::lay_out(e, &presets);
         }
     }
 
@@ -767,8 +770,7 @@ impl SkraftApp {
             // A newly shown document takes the tools' settings as they are now.
             if let Some(d) = self.docs.active_mut() {
                 d.editor.set_tool_settings(self.prefs.tool_options.clone());
-                let layout = self.prefs.presets.last(&d.editor.document().settings().units);
-                d.editor.set_flat_layout(layout);
+                flat_layers::lay_out(&mut d.editor, &self.prefs.presets);
             }
             self.last_shown = shown;
         } else if let Some(d) = self.docs.active()

@@ -30,7 +30,11 @@ pub(super) fn help(ui: &mut egui::Ui, text: &str) {
         return;
     }
     let ink = ui.visuals().weak_text_color();
-    IconButton::new(icons::HELP, TOOL, 14.0).inert(true).ink(ink).show(ui).tip(text);
+    ui.scope(|ui| {
+        // As wide as a « − »: with a button's margins it ran past the form's width.
+        ui.spacing_mut().button_padding = egui::Vec2::ZERO;
+        IconButton::new(icons::HELP, TOOL, 14.0).inert(true).ink(ink).show(ui).tip(text);
+    });
 }
 
 /// A row of a [`size_list`]: one size, and how many there are.
