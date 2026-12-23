@@ -22,8 +22,8 @@ use crate::kit::widgets::{
     confirm_buttons, count_badge, cut_label, drop_up, fold_chevron, form, form_columns, framed_field, icon_pill, info_mark, info_separator,
     key_toggle, keycaps, keypad, link, link_mark, live_area, live_field, live_link, locked_badge, mark_count, modal_list, option_button,
     picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented, segmented_sized, size_input, size_list, sort_list,
-    source_mark, source_rail, start_rename, std_attributes, tick, tile_outline, tree_line, tree_row, unpin_menu, veiled_area, warning,
-    warning_box, warning_flag, warning_mark,
+    source_mark, source_rail, start_rename, std_attributes, tick, tile_outline, title_button, tree_line, tree_row, unpin_menu, veiled_area,
+    warning, warning_box, warning_flag, warning_mark,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -346,6 +346,9 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
             specimen(ui, 1, ".show_at(rect, id)", |ui| {
                 let rect = space(ui, egui::Vec2::splat(BAR_BUTTON));
                 IconButton::new(icons::CLOSE, BAR_BUTTON, 12.0).show_at(ui, rect, window_id().with("show_at"))
+            });
+            specimen(ui, 1, "title_button", |ui| {
+                title_button(ui, icons::EXPORT, &t!("gallery.sample.tip"), "gallery:title_button".to_owned())
             });
         });
     });

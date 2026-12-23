@@ -611,11 +611,8 @@ impl PartsListState {
     /// The tools of the list's title bar, from its right end: its options' (decision 0081), then
     /// the printer's and the export's icons (docs/io/printing.md#the-parts-list).
     pub fn list_tools(&self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
-        let r = crate::kit::widgets::IconButton::new(crate::kit::icons::SETTINGS, 18.0, 14.0)
-            .show(ui)
-            .tip(format!("{}…", t!("parts_list.options_tip")));
-        crate::kit::handles::publish(|| "parts_list:options".to_owned(), r.rect);
-        if r.clicked() {
+        let tip = format!("{}…", t!("parts_list.options_tip"));
+        if crate::kit::widgets::title_button(ui, crate::kit::icons::SETTINGS, &tip, "parts_list:options".to_owned()).clicked() {
             actions.push(Action::PartsOptions);
         }
         let tips = [t!("parts_list.print_tip"), t!("parts_list.pdf_tip")];

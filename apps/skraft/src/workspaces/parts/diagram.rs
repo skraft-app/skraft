@@ -30,7 +30,8 @@ use crate::commands::Action;
 use crate::kit::paper::Canvas;
 use crate::kit::style::Tip;
 use crate::kit::widgets::MenuEntry;
-use crate::workspaces::parts::dialogs::print::{Output, button};
+use crate::kit::widgets::title_button;
+use crate::workspaces::parts::dialogs::print::Output;
 use draw::{Frame, Kerf, Look, mm};
 use skraft_model::kernel::flat_file::FlatFormat;
 
@@ -284,12 +285,12 @@ pub fn tools(
     }
     // Printed, its box first (docs/io/printing.md#cutting-diagrams).
     let print_tip = format!("{}…", t!("parts_list.diagram.print_tip"));
-    if button(ui, crate::kit::icons::PRINT, &print_tip, "parts_list_diagram:print".to_owned()).clicked() {
+    if title_button(ui, crate::kit::icons::PRINT, &print_tip, "parts_list_diagram:print".to_owned()).clicked() {
         actions.push(Action::PrintCutting(Output::Print));
     }
     // Exported: as a PDF, or its sheets as DXF or SVG files (docs/io/flat-export.md#a-diagrams-sheets),
     // each its box first.
-    let export = button(ui, crate::kit::icons::EXPORT, &t!("parts_list.diagram.export_tip"), "parts_list_diagram:export".to_owned());
+    let export = title_button(ui, crate::kit::icons::EXPORT, &t!("parts_list.diagram.export_tip"), "parts_list_diagram:export".to_owned());
     egui::Popup::menu(&export).style(crate::kit::style::menu).show(|ui| {
         let entry = |label: String, handle: &str| MenuEntry::new(format!("{label}…")).handle(format!("parts_list_diagram:{handle}"));
         if entry(t!("parts_list.diagram.export_pdf"), "pdf").show(ui) {

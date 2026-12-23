@@ -291,7 +291,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   compact title bar); `inert`, a `Plain` one only tells, neither clicked, veiled nor dimmed (a
   size list's « ? »). `Mini { hot }`, a table row's mini-tool, OpenCutList's: no frame, its icon
   fainter than the faint text, the strong text's when hovered or while its row is (`hot`: the
-  tool a click on the row runs; the parts list's).
+  tool a click on the row runs; the parts list's). `title_button`, one of a
+  panel's title bar, with its tip and handle (the parts list's, its diagram's).
 - **`TextButton`**, the one text button: egui's framed button, an icon before its label when it
   has one (« + Nouvelle propriété »), a chevron after it when it opens a menu (`menu`:
   « Préréglages »), enabled or not, lit (a toggle on: a gesture's modifier

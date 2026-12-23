@@ -189,17 +189,10 @@ impl Dialog {
 /// `handles`, their handles' prefix (`<handles>:print`, `<handles>:pdf`).
 pub fn buttons(ui: &mut egui::Ui, tips: [String; 2], handles: &str, action: impl Fn(Output) -> Action, actions: &mut Vec<Action>) {
     let [print_tip, pdf_tip] = tips;
-    if button(ui, crate::kit::icons::PRINT, &format!("{print_tip}…"), format!("{handles}:print")).clicked() {
+    if crate::kit::widgets::title_button(ui, crate::kit::icons::PRINT, &format!("{print_tip}…"), format!("{handles}:print")).clicked() {
         actions.push(action(Output::Print));
     }
-    if button(ui, crate::kit::icons::EXPORT, &format!("{pdf_tip}…"), format!("{handles}:pdf")).clicked() {
+    if crate::kit::widgets::title_button(ui, crate::kit::icons::EXPORT, &format!("{pdf_tip}…"), format!("{handles}:pdf")).clicked() {
         actions.push(action(Output::Pdf));
     }
-}
-
-/// An icon of a title bar's.
-pub fn button(ui: &mut egui::Ui, icon: egui::ImageSource<'static>, tip: &str, handle: String) -> egui::Response {
-    let r = crate::kit::widgets::IconButton::new(icon, 18.0, 14.0).show(ui).tip(tip);
-    crate::kit::handles::publish(|| handle, r.rect);
-    r
 }
