@@ -56,6 +56,11 @@ tooltip says why.
 <!-- src: ba0c47ee2863 -->
 ![“Ungroup” greyed on a pocket that spares an island](../images/en/bodies-06-ungroup-refused.png)
 
+<!-- src: cb68888b1235 -->
+A round, a chamfer or a taper holds bodies too: those it changes. On a right click, “Remove the
+Round” (“Remove the Chamfer”, “Remove the Taper”) takes it away and keeps them. “Erase the Branch”,
+in the “Navigator”, erases instead the body with everything it holds; a composition offers it too.
+
 <!-- src: 67afc8caedac -->
 ## Seeing a body from the “Navigator”
 
