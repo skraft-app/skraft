@@ -7,6 +7,39 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/changelog` in Claude Code, from
 `scripts/changelog.sh`); the release workflow publishes it as the GitHub Release's text.
 
+## [0.0.21] - 2026-12-23
+
+### Added
+- **Export as DXF** and **Export as SVG** (**Inspect** tab): click a flat face of a part to save it seen from that side, its outline and its machinings sorted by depth, for a CNC, a CAM program or a laser cutter. The part shows what the file will hold before the click.
+- **Layers…**, for these files: choose what is written, the name of each layer (with the diameter and the depth of the machining), the colours and the unit; an SVG also takes fills, a DXF depths in Z. The settings can be kept as presets, for each format.
+- Cutting diagram: its sheets are exported as DXF or SVG too, one file per sheet with the parts in place. The export icon now opens a menu: PDF, DXF, SVG.
+- Cutting diagram: the parts are drawn with their true shape, their holes and grooves included, on screen, in print and in PDFs. **Part shapes**, in the settings, chooses the face, the back face or the rectangle alone.
+- **Remove the Paneling**, **Remove the Slicing**, **Remove the Trimming**: a right click takes one away long after it was made, and the source part takes its place again.
+- **Remove the Round**, **Remove the Chamfer**, **Remove the Taper**: a right click gives a body its former shape back.
+- **Break the Links**: a right click on a source part frees all the bodies that take its shape at once.
+- The interface in German. The user guide stays in English and French.
+
+### Changed
+- Bodies that follow another part are told apart in the navigator, by their icon and colour: violet for those made by a paneling or a slicing, green for those shaped by another part. In an open part, a tag in the view says which.
+- **Erase the Branch** replaces **Erase**, in the navigator, for a body that holds others, as they go with it.
+- Opening a paneling, or its source part, from a panel that was moved shows it where the other panels are, no longer off by as much.
+- Drawings: two fingers on a trackpad pan the sheet instead of zooming; pinch, or Cmd or Ctrl with a scroll, zooms.
+- Drawings: the mouse wheel zooms the same way as in the 3D view, following the navigation style.
+- Command palette: a click beside it closes it, without acting on the view behind.
+- The window no longer freezes at the first launch while the 3D view is prepared.
+- Without a usable graphics card, Skraft says so at launch and offers the light quality.
+- The start page's news and the list of supporters are refreshed more often.
+
+### Fixed
+- Drawings: a view zoomed in could use up the graphics card's memory; it now takes much less. When the memory still runs out, Skraft goes on in the light quality instead of crashing.
+- When the graphics card stops responding, Skraft saves the modified documents and says what happened. In the browser, it offers to start again in light mode.
+- Windows: black squares in the icons on some Intel graphics cards (Iris Xe).
+- The app could freeze at random while the title bar was drawn.
+- **Panel**: Esc no longer loses the changes under way when editing a paneling.
+- Drawings: while framing a view, a slide made right after a zoom is no longer undone.
+- Remote control: a shape drawn from exact points keeps them, instead of snapping them to points nearby.
+- Exported files: signs that Windows refuses in a file name are replaced by a dash.
+
 ## [0.0.20] - 2026-12-22
 
 ### Added
