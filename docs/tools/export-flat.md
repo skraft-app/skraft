@@ -25,7 +25,8 @@ is read of the part: [Projection and machinings](../model/projection.md); what i
 ## What it shows
 
 Asked of the kernel as the aim changes (`Preview::projection`, `Editor::update_projection`), the
-last 16 kept, so that going back to a face shows it at once. A part that takes long shows a wait
+last 16 kept, so that going back to a face shows it at once, until the tool is left or the
+document changes: they hold their parts' solids. A part that takes long shows a wait
 mark on its face.
 
 | Drawn | Look |

@@ -846,6 +846,7 @@ impl Editor {
         self.importing.clear();
         self.exporting.clear();
         self.flat_exports.clear();
+        self.forget_projections();
         self.queue.clear();
         self.collected.clear();
         self.made_unique.clear();
@@ -861,6 +862,9 @@ impl Editor {
 
     /// Keeps the context, the open part and the selection valid, and the scene in step.
     pub(super) fn after_change(&mut self) {
+        // The parts seen flat may have changed: only the one shown stays, until asked again.
+        let shown = self.projection_asked.as_ref();
+        self.projections.retain(|k| Some(&k.asked) == shown);
         self.link_status = self.history.document().link_status();
         self.link_map = self.history.document().link_map();
         self.check_overlaps();

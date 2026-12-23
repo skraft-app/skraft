@@ -1639,6 +1639,7 @@ impl Editor {
             self.generator_edit = None;
         }
         self.tool = self.fresh_tool(kind);
+        self.forget_projections();
         // Erase lets the selection go when it starts: it erases what its clicks take, never
         // the selection (docs/tools/selection.md).
         if kind == ToolKind::Erase {
@@ -2381,6 +2382,15 @@ impl Editor {
             Ok(p) => self.exported = Some((export.name.clone(), export.file(p))),
             Err(e) => self.notify(NoticeKind::Error, t!("notice.export_failed", file = export.name), Some(e.to_owned())),
         }
+    }
+
+    /// Lets go of the parts seen flat, and of the solids they hold.
+    fn forget_projections(&mut self) {
+        if let Some((j, _)) = self.projection_job.take() {
+            self.kernel.cancel(j);
+        }
+        self.projection_asked = None;
+        self.projections.clear();
     }
 
     /// The part seen flat, or why not: kept for the tool to draw, with the last ones.

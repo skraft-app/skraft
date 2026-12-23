@@ -13543,6 +13543,30 @@ fn export_flat_asks_again_for_an_overflow_and_refuses_a_curved_face() {
     assert!(e.preview().projection.is_none() && e.preview().tip_kind == crate::tools::TipKind::Error);
 }
 
+/// The parts seen hold their solids: let go with the tool, and once the document has changed.
+#[test]
+fn export_flat_lets_go_of_the_parts_seen() {
+    let (mut e, board) = flat_board();
+    let see_two = |e: &mut Editor| {
+        for overflow in [5.0, 6.0] {
+            e.set_tool_option("overflow", OptionValue::Length(overflow));
+            hover(e, DVec3::new(400.0, 200.0, 18.0));
+            seen_flat(e);
+        }
+        assert_eq!(e.projections.len(), 2);
+    };
+    see_two(&mut e);
+    let root = e.document().root();
+    let up = glam::DAffine3::from_translation(DVec3::Z);
+    e.apply(Operation::Transform { context: root, entities: vec![board], transform: up }).unwrap();
+    assert!(e.projections.len() <= 1);
+    e.apply(Operation::Transform { context: root, entities: vec![board], transform: up.inverse() }).unwrap();
+    e.set_tool(ToolKind::ExportFlat);
+    see_two(&mut e);
+    e.set_tool(ToolKind::Select);
+    assert!(e.projections.is_empty());
+}
+
 #[test]
 fn export_flat_refuses_a_negative_overflow() {
     let (mut e, _) = flat_board();
