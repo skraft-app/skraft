@@ -140,6 +140,15 @@ OpenCutList does.
 | Calepinage | Cutting Diagram | Schnittplan (m.) | O G |
 | Chute (d'un calepinage) | Offcut | Verschnitt (m.) | O G |
 | Chute gardée, à débiter | Offcut kept, in stock | Rest (m.) | O G |
+| Contour | Outline | Kontur (f.) | O |
+| Perçage, perçage borgne, traversant | Bore, blind bore, through bore | Bohrung (f.), Sackloch (n.), Durchgangsloch (n.) | O (Bohrung) |
+| Poche | Pocket | Tasche (f.) | — |
+| Découpe | Cutout | Ausschnitt (m.) | — |
+| Débord (d'un usinage) | Overflow | Zugabe (f.) | O (Bearbeitungszugabe) |
+| Calque | Layer | Layer (m.) | O |
+| Trait, remplissage | Stroke, fill | Linie (f.), Füllung (f.) | — |
+| Formes des pièces | Part shapes | Formen der Teile | O |
+| Face, contre-face (d'une pièce) | Face, back face | Vorderseite, Rückseite (f.) | O |
 | Mise en plan | Drawing | Zeichnung (f.) | O |
 | Feuille | Sheet | Blatt (n.) | — |
 | Cartouche | Title Block | Schriftfeld (n.) | — |

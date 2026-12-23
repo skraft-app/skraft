@@ -10,6 +10,7 @@ locale:
   name: "Deutsch"
 
 common:
+  insert_badge: "Variable einfügen"
   # A field's link opened in the browser (its « ↗ »).
   open_link: "Link öffnen"
   # A field emptied by its « × ».
@@ -228,6 +229,7 @@ ribbon:
     measure: "Messen"
     section: "Schnitt"
     view: "Ansicht"
+    export: "Exportieren"
   pin: "Ans Menüband anheften"
   unpin: "Vom Menüband lösen"
   menu_note: "Die Pinnnadel zeigt den Befehl im Menüband oder entfernt ihn daraus."
@@ -256,6 +258,8 @@ command_about:
     copy_grid: "Kopien in Zeilen und Spalten in einer Ebene anordnen."
     distribute: "Kopien gleichmäßig zwischen zwei Punkten verteilen."
     reorient: "Die Achsen eines Teils ändern, ohne es zu bewegen: seine Länge, Breite und Dicke in der Stückliste."
+    export_dxf: "Ein flach gesehenes Teil als DXF schreiben, mit Kontur und Bearbeitungen, für eine CNC, ein CAM- oder CAD-Programm."
+    export_svg: "Ein flach gesehenes Teil als SVG schreiben, mit Kontur und Bearbeitungen, für einen Laserschneider, eine handgeführte CNC oder ein Zeichenprogramm."
     stretch: "Ein Teil entlang einer seiner Achsen verlängern oder kürzen, ohne zu verformen, was seine Größe behalten soll."
     slice: "Teile mit parallelen Ebenen schneiden und alle Stücke behalten."
     trim: "Teile mit einer Ebene schneiden und nur eine Seite behalten."
@@ -624,10 +628,60 @@ compact:
 # The measurements box's keypad under a finger (docs/ui/touch.md#the-keypad).
 keypad:
   enter: "Bestätigen"
+# The box of the flat files' layers (docs/io/flat-export.md#the-layers).
+flat_layers:
+  dxf: "DXF"
+  svg: "SVG"
+  title: "Layers"
+  ok: "Anwenden"
+  sheets_title: "Als %{format} exportieren"
+  sheets_ok: "Exportieren"
+  overflow_tip: "Wie weit eine offene Tasche, deren Zugabe nicht gezeichnet ist, über den Rand hinaus verlängert wird: höchstens der Abstand zwischen den Teilen, %{spacing}"
+  open_tip: "Wählen, was die Datei enthält, auf welchen Layers und in welchen Farben"
+  unit: "Einheit"
+  depths: "Tiefen"
+  flat: "Flach"
+  flat_tip: "Alle Konturen auf Z 0; die Tiefe steht im Namen des Layers"
+  depth_to_z: "In Z"
+  depth_to_z_tip: "Jede Kontur auf ihrer Tiefe: Die Oberseite des Teils liegt auf Z 0, der Rest darunter"
+  lines: "Linien"
+  name: "Name des Layers"
+  stroke: "Linie"
+  fill: "Füllung"
+  variables: "Das „+“ eines Namens fügt den Durchmesser oder die Tiefe der Bearbeitung ein."
+  dxf_note: "Eine Linie erhält die nächstliegende der 255 Farben von AutoCAD."
+  rectangles_note: "„Formen der Teile“ steht in den Einstellungen des Schnittplans auf „Rechteck“: Die Teile werden ohne ihre Form und ohne ihre Bearbeitungen geschrieben."
+  bad_name: "Ein Name ist nötig, nur mit den Variablen dieser Linienart: Eine Bohrung hat einen Durchmesser und eine Tiefe, eine Tasche eine Tiefe"
+  # A variable's badge in a layer's name: one word each.
+  var_diameter: "Durchmesser"
+  var_depth: "Tiefe"
+  line:
+    outline: "Kontur"
+    outline_tip: "Der Rand des Teils ringsum"
+    through: "Ausschnitt"
+    through_tip: "Was durch das Teil geht und keine Bohrung ist"
+    through_bore: "Durchgangsloch"
+    through_bore_tip: "Die Bohrungen, die durch das Teil gehen; ihre Tiefe ist seine Dicke"
+    bore: "Sackloch"
+    bore_tip: "Die Bohrungen, die nicht durch das Teil gehen"
+    pocket: "Tasche"
+    pocket_tip: "Die Nuten und anderen Vertiefungen mit ebenem Grund"
+    shaped: "Relief"
+    shaped_tip: "Schrägen, Senkungen und Abrundungen: Sie haben keine einheitliche Tiefe"
+    text: "Text"
+    text_tip: "Der Name des Teils, in seiner Mitte"
+    sheet: "Platte"
+    sheet_tip: "Der Rand der Platte"
+    offcut: "Reste"
+    offcut_tip: "Die behaltenen Reste"
+    cut: "Schnitte"
+    cut_tip: "Die Sägeschnitte, je eine Linie in ihrer Mitte"
 
 # Shown instead of the app in a window too small for it (docs/ui/interface.md#too-small).
 # A colour box and its panel (docs/ui/interface.md#colours).
 color:
+  none: "Keine"
+  clear: "Farbe entfernen"
   copy: "Farbe kopieren"
   paste: "Farbe einfügen"
   hex_tip: "Eine Farbe: C49862, 196 152 98 oder rgb(196, 152, 98)"
@@ -1151,6 +1205,16 @@ parts_list:
   diagram:
     again_tip: "Den Schnittplan neu berechnen, zuerst seine Einstellungen"
     print_tip: "Schnittplan drucken"
+    export_tip: "Schnittplan exportieren"
+    export_pdf: "PDF"
+    flat_bars: "Nur Platten werden als DXF oder SVG exportiert, keine Stangen"
+    flat_check: "Zu prüfende Dateien"
+    flat_rectangles: "%{count} Teil wird als sein Rechteck geschrieben: Seine Form konnte nicht gelesen werden"
+    flat_rectangles_plural: "%{count} Teile werden als ihr Rechteck geschrieben: Ihre Form konnte nicht gelesen werden"
+    flat_behind: "%{count} Teil hat Bearbeitungen auf der anderen Seite, die in den Dateien fehlen"
+    flat_behind_plural: "%{count} Teile haben Bearbeitungen auf der anderen Seite, die in den Dateien fehlen"
+    flat_over: "%{count} Teil hat eine Bearbeitung, die weiter als der Abstand hinausragt: Sie kann das benachbarte Teil anschneiden"
+    flat_over_plural: "%{count} Teile haben eine Bearbeitung, die weiter als der Abstand hinausragt: Sie kann das benachbarte Teil anschneiden"
     none: "Kein Schnittplan angezeigt"
     open: "Schnittplan"
     open_tip: "Der Schnittplan dieser Gruppe"
@@ -1712,6 +1776,50 @@ tool:
     say:
       validate_a: "Bestätigen (Eingabe), um zur Auswahl von B überzugehen"
       validate_b: "Bestätigen (Eingabe), um einzuprägen"
+  export_dxf:
+    name: "Als DXF exportieren"
+  export_svg:
+    name: "Als SVG exportieren"
+  # Both tools' texts.
+  export_flat:
+    hint: "Eine ebene Fläche anklicken: Das von dieser Seite gesehene Teil wird gespeichert · Nahe einer Kante oder Linie: Die X-Achse folgt ihr · %{alt_key} gehalten: X umkehren · Umsch gehalten: Fläche behalten und eine beliebige Linie nehmen"
+    bore: "%{count} Bohrung"
+    bore_plural: "%{count} Bohrungen"
+    pocket: "%{count} Tasche"
+    pocket_plural: "%{count} Taschen"
+    cutout: "%{count} Ausschnitt"
+    cutout_plural: "%{count} Ausschnitte"
+    say:
+      not_flat: "Auf eine ebene Fläche zeigen"
+      failed: "Dieses Teil kann von dieser Seite nicht projiziert werden"
+      # The faces in red on the part.
+      missed: "Die roten Flächen werden nicht gelesen: Die Kontur kann um sie herum falsch sein"
+      hidden: "Ein von unten ausgehöhlter Bereich ist von dieser Seite verdeckt"
+      cross_bores: "Die Bohrungen in den Schmalflächen sind von dieser Seite nicht zu sehen"
+      negative: "Die Zugabe darf nicht negativ sein"
+      refused: "Eine Zugabe würde das Teil anschneiden: Sie wird weggelassen"
+    # The file's layers: capitals, no accents nor spaces, which some machines refuse. A depth
+    # follows the pockets' (POCHE_11.0).
+    layer:
+      outline: "KONTUR"
+      through: "AUSSCHNITT"
+      through_bore: "DURCH"
+      bore: "BOHRUNG"
+      pocket: "TASCHE"
+      shaped: "RELIEF"
+      text: "TEXT"
+      sheet: "PLATTE"
+      offcut: "REST"
+      cut: "SCHNITT"
+    option:
+      origin: "Ursprung"
+      origin_tip: "Wo der Nullpunkt der Datei liegt"
+      corner: "Ecke"
+      corner_tip: "Die linke untere Ecke der Kontur"
+      part: "Teil"
+      part_tip: "Der Ursprung des Teils"
+      overflow: "Berechnete Zugabe"
+      overflow_tip: "Wie weit eine offene Tasche, deren Zugabe nicht gezeichnet ist, über den Rand hinaus verlängert wird (0: gar nicht). Ein negativer Körper, der über das Teil hinausragt, oder eine Bohrung über seinen Rand behält ihre eigene Form"
   reorient:
     name: "Neu ausrichten"
     # The part already has these axes.
@@ -2610,6 +2718,8 @@ crash:
   title: "Skraft wurde beendet"
   message: "In Skraft ist ein Fehler aufgetreten, das Programm muss geschlossen werden.\n\n%{error}"
   message_logged: "In Skraft ist ein Fehler aufgetreten, das Programm muss geschlossen werden.\n\n%{error}\n\nEinzelheiten stehen in %{path}"
+  # In place of the error, the GPU lost (docs/render/display.md#gpu-lost).
+  gpu_lost: "Die Grafikkarte antwortet nicht mehr, oder ihr Treiber wurde beendet. Diesen Treiber zu aktualisieren kann genügen.\n\n%{reason}"
   recoverable: "Ihre geänderten Dokumente wurden automatisch gesichert: Beim nächsten Start bietet Skraft an, sie wiederherzustellen."
   web:
     title: "Skraft wurde angehalten"
@@ -2823,7 +2933,17 @@ error:
     unreadable: "das Strecken hat einen ungültigen Volumenkörper geschrieben (%{what})"
   gpu:
     unsupported: "Die Grafikkarte oder ihr Treiber kann die 3D-Ansicht nicht anzeigen: Skraft benötigt Vulkan oder mindestens OpenGL 4.3. Installieren Sie unter Linux den Vulkan-Treiber der Karte (das Paket mesa-vulkan-drivers für Intel und AMD) und starten Sie Skraft neu."
+    # No usable graphics card, the processor draws (docs/render/display.md#desktop): a toast at
+    # launch, its button.
+    software_title: "Keine nutzbare Grafikkarte"
+    software: "Der Prozessor zeichnet an ihrer Stelle: Die Anzeige ist langsamer. Die Qualität „Einfach“ entlastet ihn; den Treiber der Karte zu aktualisieren kann sie nutzbar machen."
+    software_light: "Zur Qualität „Einfach“ wechseln"
     memory_title: "Der Grafikkarte fehlt Speicher"
+    # The GPU out of memory (docs/render/display.md#out-of-memory): under the toast's title, the light
+    # quality chosen; in the light quality already, the sheets' views given up; then the 3D view too.
+    memory_lightened: "Die Qualität „Einfach“ wurde gewählt, um weiterzuarbeiten: ungeglättete Kanten, gröbere Texturen. Sie lässt sich in den Einstellungen im Tab „Rendern“ ändern."
+    memory_light: "Die Ansichten der Blätter werden nicht mehr gezeichnet. Die Arbeit speichern und Skraft dann mit weniger geöffneten Dokumenten neu starten."
+    memory_view: "Die 3D-Ansicht und die Ansichten der Blätter werden nicht mehr gezeichnet. Die Arbeit speichern und Skraft dann mit weniger geöffneten Dokumenten neu starten."
   web:
     webgpu: "Skraft benötigt WebGPU, das dieser Browser nicht bietet oder deaktiviert hat. Öffnen Sie es in einem aktuellen Browser, der WebGPU unterstützt."
     adapter: "Dieser Browser bietet WebGPU, hat es aber für die Grafikkarte dieses Geräts deaktiviert. Öffnen Sie Skraft in einem anderen Browser oder auf einem anderen Gerät."
@@ -3030,6 +3150,14 @@ cutting:
   origin_bottom_right: "Unten rechts"
   origin_left: "Links"
   origin_right: "Rechts"
+  # How the diagram draws the parts in their rectangles.
+  shapes: "Formen der Teile"
+  shapes_rectangle: "Rechteck"
+  shapes_rectangle_tip: "Das Rechteck, in dem das Teil zugeschnitten wird"
+  shapes_face: "Vorderseite"
+  shapes_face_tip: "Das Teil von der Oberseite seiner Dicke gesehen, mit seinen Bearbeitungen"
+  shapes_back_face: "Rückseite"
+  shapes_back_face_tip: "Das Teil von der Unterseite seiner Dicke gesehen, mit seinen Bearbeitungen"
   highlight: "Hervorhebung"
   highlight_none: "Keine"
   highlight_none_tip: "Die Schnitte leuchten beim Darüberfahren auf"

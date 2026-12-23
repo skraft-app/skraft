@@ -188,7 +188,7 @@ page is in a part and every heading's French is its keys'.
 - [Mesurer](fr/measure.md) · [Measure](en/measure.md)
 - [Plan de coupe](fr/section.md) · [Section Plane](en/section.md)
 - [Capturer](fr/capture.md) · [Capture](en/capture.md)
-- [Exporter en DXF ou en SVG](fr/export-flat.md)
+- [Exporter en DXF ou en SVG](fr/export-flat.md) · [Export as DXF or SVG](en/export-flat.md)
 
 ### Liste des pièces · `ribbon.workspace.parts`
 
