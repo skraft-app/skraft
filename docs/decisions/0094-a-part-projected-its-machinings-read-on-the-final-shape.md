@@ -1,7 +1,7 @@
 # A part is projected exactly, its machinings read on its final shape
 
 - Status: accepted (2026-12-23; discussed on 2026-12-23 over a throwaway trial; the
-  projection of planar faces and cones, and its machinings, built)
+  projection and its machinings, built)
 - Design: [Projection and machinings](../model/projection.md),
   [Bodies](../model/bodies.md#the-cut-list-reads-the-final), [Export](../io/export.md),
   [Cutting solvers](../model/packing.md)
@@ -74,9 +74,10 @@ On SolidCore as pinned (`4e4a075`), 2026-12-23:
    face, read on the faces themselves. With none, outline × thickness less what both sides take
    away is the part's volume: the tests check it, the app need not measure it (150 ms on the
    trial's drilled board).
-7. **Slanted planar faces are projected exactly, so is a cone along the view (a countersink); the
-   other curved ones from their mesh**, marked as approximate. None is given as a pocket of one
-   depth.
+7. **Slanted and curved faces are projected exactly**, by their edges, a curved one first cut where
+   it turns from the view; a round's depths alone come from its mesh. One that no plane cuts so is
+   said missed (point 6), not approximated: its silhouette by the mesh would pair with no
+   neighbour's border. None is given as a pocket of one depth.
 8. **DXF is laid out by the user's rules**: an ordered list, the first that matches a machining
    (kind, diameter, depth, side) giving its layer, by a name with variables, and its drawing
    (circle, centre point, polyline). Beside it, the unit, Z flat or at depth, arcs kept or cut in

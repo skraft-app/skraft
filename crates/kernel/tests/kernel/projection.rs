@@ -243,19 +243,18 @@ fn nested_opposite_and_cross_bores() {
     assert!((untold(&s) - PI * 16.0 * 30.0).abs() < 1e-3);
 }
 
-/// A groove in the edge hides its floor; a round is no planar face: both told.
+/// A groove in the edge hides its floor; a ring standing is not read: both told.
 #[test]
 fn what_is_missed_is_told() {
     let groove = Solid::new_box(DVec3::new(-5.0, -5.0, 6.0), DVec3::new(700.0, 15.0, 5.0)).unwrap();
     let p = seen(&cut(&[groove]));
     assert!((p.missed.hidden - 600.0 * 10.0).abs() < 0.1 && p.machinings.is_empty(), "{:?}", p.missed);
     assert!((area(&p.outline) - 600.0 * 300.0).abs() < 1e-3);
-    let ball = Solid::new_sphere(DVec3::new(300.0, 150.0, T), 20.0).unwrap();
-    let p = seen(&cut(&[ball]));
-    assert_eq!(p.missed.faces, 1);
-    // The bottom is under the dish: no hole through.
-    assert!(p.machinings.is_empty(), "{:?}", p.machinings);
-    assert!((area(&p.outline) - 600.0 * 300.0).abs() < 1e-3);
+    // A ring standing on its edge turns from the view on no plane.
+    let turn = DAffine3::from_translation(DVec3::new(300.0, 150.0, T)) * DAffine3::from_rotation_x(FRAC_PI_2);
+    let ring = Solid::new_torus(DVec3::ZERO, 20.0, 5.0).unwrap().transformed(&turn).unwrap();
+    let p = seen(&board_box().boolean(&ring, BooleanOp::Union).unwrap());
+    assert!(p.missed.faces >= 1, "{:?}", p.missed);
 }
 
 /// A piece standing in a hole through another: the outline is both's, the hole less the piece.
@@ -274,9 +273,13 @@ fn a_piece_in_a_hole_is_kept() {
 
 /// A board along Y of this section (x, z).
 fn along_y(section: &[DVec2]) -> Solid {
+    section_along_y(&polygon(section))
+}
+
+fn section_along_y(section: &[Corner]) -> Solid {
     // A quarter turn about X takes the prism's height to -Y, its profile's Y to Z.
     let turn = DAffine3::from_translation(DVec3::new(0.0, 300.0, 0.0)) * DAffine3::from_rotation_x(FRAC_PI_2);
-    Solid::new_prism(DVec3::ZERO, &polygon(section), 300.0).unwrap().transformed(&turn).unwrap()
+    Solid::new_prism(DVec3::ZERO, section, 300.0).unwrap().transformed(&turn).unwrap()
 }
 
 /// A chamfer above and a mitre below: the outline is whole, each slope told on its side.
@@ -421,6 +424,94 @@ fn cones_cut_and_standing() {
     let p = seen(&s);
     assert!(p.cones.len() == 1 && !p.cones[0].is_hollow() && p.missed == Default::default());
     assert!((p.thickness - 22.0).abs() < 1e-6 && untold(&s).abs() < 1e-3);
+}
+
+/// One region of this area, between these depths.
+#[track_caller]
+fn assert_round(p: &Projection, covers: f64, depths: [f64; 2]) {
+    let [r] = &p.rounds[..] else { panic!("{:?}", p.rounds) };
+    assert!((area(std::slice::from_ref(&r.region)) - covers).abs() < 1e-3, "{}", area(std::slice::from_ref(&r.region)));
+    assert!(r.depths.iter().zip(depths).all(|(a, b)| (a - b).abs() < 0.02), "{:?}", r.depths);
+}
+
+/// An edge rounded, a quarter turn, is seen on its width; a half round, on both sides.
+#[test]
+fn rounded_edges_are_seen_to_their_silhouette() {
+    let quarter = [
+        Corner::new(v(0.0, 0.0)),
+        Corner::new(v(600.0, 0.0)),
+        Corner::arc(v(600.0, 12.0), bulge_of(FRAC_PI_2)),
+        Corner::new(v(594.0, 18.0)),
+        Corner::new(v(0.0, 18.0)),
+    ];
+    let half = [Corner::new(v(0.0, 0.0)), Corner::arc(v(591.0, 0.0), 1.0), Corner::new(v(591.0, 18.0)), Corner::new(v(0.0, 18.0))];
+    for (profile, r, below_too) in [(&quarter[..], 6.0, false), (&half[..], 9.0, true)] {
+        let s = section_along_y(profile);
+        let p = seen(&s);
+        assert_eq!(p.missed, Default::default());
+        assert_round(&p, r * 300.0, [0.0, r]);
+        assert!((area(&p.outline) - 600.0 * 300.0).abs() < 1e-3 && p.outline.len() == 1 && p.machinings.is_empty());
+        let q = s.project(&below(), &[]).unwrap();
+        assert!(q.missed == Default::default() && q.rounds.len() == usize::from(below_too));
+        assert!((area(&q.outline) - 600.0 * 300.0).abs() < 1e-3);
+    }
+}
+
+/// A dowel lying down, straight or askew, and a ball: their outlines are exact.
+#[test]
+fn round_solids_are_seen_whole() {
+    for turn in [DAffine3::from_rotation_y(FRAC_PI_2), DAffine3::from_rotation_z(0.4) * DAffine3::from_rotation_y(FRAC_PI_2)] {
+        let p = seen(&Solid::new_cylinder(DVec3::ZERO, 5.0, 40.0).unwrap().transformed(&turn).unwrap());
+        assert_eq!(p.missed, Default::default());
+        assert_round(&p, 400.0, [0.0, 5.0]);
+        assert!((area(&p.outline) - 400.0).abs() < 1e-3 && (p.thickness - 10.0).abs() < 1e-6);
+    }
+    let p = seen(&Solid::new_sphere(DVec3::new(10.0, 0.0, 0.0), 8.0).unwrap());
+    assert_eq!(p.missed, Default::default());
+    assert_round(&p, PI * 64.0, [0.0, 8.0]);
+    assert!((area(&p.outline) - PI * 64.0).abs() < 1e-3);
+}
+
+/// A hole's rims rounded on both sides leave its own radius.
+#[test]
+fn a_hole_with_rounded_rims_keeps_its_radius() {
+    let quarter = bulge_of(FRAC_PI_2);
+    let c = |x, y| Corner::new(v(x, y));
+    // The tool's half section, (radius, height): it swells to 8 round the rims of a bore of 5.
+    let profile = [
+        c(0.0, -1.0),
+        c(8.0, -1.0),
+        Corner::arc(v(8.0, 0.0), -quarter),
+        c(5.0, 3.0),
+        Corner::arc(v(5.0, 15.0), -quarter),
+        c(8.0, 18.0),
+        c(8.0, 19.0),
+        c(0.0, 19.0),
+    ];
+    let s = cut(&[Solid::new_revolution(DVec3::new(100.0, 100.0, 0.0), &profile).unwrap()]);
+    for s in [&s, &through_step(s.clone())] {
+        let p = seen(s);
+        assert_eq!(p.missed, Default::default());
+        assert_round(&p, PI * (64.0 - 25.0), [0.0, 3.0]);
+        let m = only(&p);
+        assert!(m.through && matches!(&m.kind, MachiningKind::Bores(b) if b.len() == 1 && (b[0].radius - 5.0).abs() < 1e-6), "{m:?}");
+    }
+}
+
+/// A dish from the top is no machining; a ball-nosed bore is one, as deep as its full width.
+#[test]
+fn bowls() {
+    let ball = |z: f64, r: f64| Solid::new_sphere(DVec3::new(300.0, 150.0, z), r).unwrap();
+    let p = seen(&cut(&[ball(T, 12.0)]));
+    assert_eq!(p.missed, Default::default());
+    assert_round(&p, PI * 144.0, [0.0, 12.0]);
+    // The bottom is under the dish: no hole through.
+    assert!(p.machinings.is_empty() && (area(&p.outline) - 600.0 * 300.0).abs() < 1e-3);
+    let nose = drill(300.0, 150.0, 5.0, 8.0).boolean(&ball(T - 8.0, 5.0), BooleanOp::Union).unwrap();
+    let p = seen(&cut(&[nose]));
+    assert_eq!(p.missed, Default::default());
+    let m = only(&p);
+    assert!((m.depth - 8.0).abs() < 0.01 && !m.through && matches!(&m.kind, MachiningKind::Bores(b) if b.len() == 1), "{m:?}");
 }
 
 /// Cabineos at places, angles and overflows drawn at random, the board placed anywhere.

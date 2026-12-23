@@ -3,6 +3,7 @@
 //! edges are straight.
 
 use std::f64::consts::FRAC_PI_2;
+use std::rc::Rc;
 
 use glam::{DAffine3, DMat2, DVec2, DVec3};
 use solidcore_ops::prism::conic_ellipse;
@@ -21,7 +22,7 @@ pub(super) const LEAN: f64 = 1e-9;
 const ROUND: f64 = 1e-6;
 
 /// The height of a face over the view's plane, at a point of it.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub(super) enum Height {
     Flat(f64),
     /// At the frame's origin, and what it gains along X and Y.
@@ -29,6 +30,8 @@ pub(super) enum Height {
         at: f64,
         grade: DVec2,
     },
+    /// Another curved face's, by its mesh.
+    Round(Rc<Vec<[DVec3; 3]>>),
     /// At its axis, and what it gains away from it: a countersink's rises.
     Cone {
         centre: DVec2,
@@ -48,17 +51,32 @@ impl Height {
     }
 
     pub fn over(&self, p: DVec2) -> f64 {
-        match *self {
-            Height::Flat(at) => at,
+        match self {
+            Height::Flat(at) => *at,
             Height::Slope { at, grade } => at + grade.dot(p),
-            Height::Cone { centre, apex, rise } => apex + rise * p.distance(centre),
+            Height::Cone { centre, apex, rise } => apex + rise * p.distance(*centre),
+            Height::Round(mesh) => on_mesh(mesh, p),
         }
     }
+}
+
+/// How high the mesh is over a point, by its triangle there (or the nearest to be).
+fn on_mesh(mesh: &[[DVec3; 3]], p: DVec2) -> f64 {
+    let shares = |[a, b, c]: &[DVec3; 3]| {
+        let (u, w, q) = ((*b - *a).truncate(), (*c - *a).truncate(), p - a.truncate());
+        let d = u.perp_dot(w);
+        let (s, t) = (q.perp_dot(w) / d, u.perp_dot(q) / d);
+        ((1.0 - s - t).min(s).min(t), a.z + (b.z - a.z) * s + (c.z - a.z) * t)
+    };
+    let over = mesh.iter().map(shares).filter(|s| s.0.is_finite()).max_by(|a, b| a.0.total_cmp(&b.0));
+    over.map_or(f64::NEG_INFINITY, |s| s.1)
 }
 
 /// The solid's planar faces neither across the view nor along it.
 #[derive(Default)]
 pub(super) struct Slanted {
+    /// How many there are.
+    pub total: usize,
     /// Those of straight edges, laid on the view, each with whether it is turned to it: read from
     /// the record, a faceted shape having thousands, each in a plane of its own.
     pub straight: Vec<(bool, Region2, Height)>,
@@ -81,6 +99,7 @@ pub(super) fn slanted(solid: &Solid, frame: &DAffine3) -> Slanted {
             if n.z.abs() <= LEAN || n.z.abs() >= 1.0 - LEAN || std::mem::replace(&mut read[of.face as usize], true) {
                 continue;
             }
+            out.total += 1;
             let n = n * n.z.signum();
             match straight_face(r, of, &points) {
                 Ok(Some((outer, holes))) => straight.push((n, to.transform_point3(plane.point).dot(n), outer, holes)),
@@ -137,7 +156,7 @@ impl Laying {
 }
 
 /// A segment through an affine map: its control points', an arc first made conics.
-fn laid(s: &Seg2, to: &impl Fn(DVec2) -> DVec2) -> Vec<Seg2> {
+pub(super) fn laid(s: &Seg2, to: &impl Fn(DVec2) -> DVec2) -> Vec<Seg2> {
     let map = |p| at(to(v(p)));
     match *s {
         Seg2::Line { a, b } => vec![Seg2::Line { a: map(a), b: map(b) }],

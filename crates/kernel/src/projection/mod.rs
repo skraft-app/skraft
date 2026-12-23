@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use solidcore_record::Region2;
 
 #[cfg(feature = "engine")]
-mod cones;
+mod curved;
 #[cfg(feature = "engine")]
 mod machinings;
 #[cfg(feature = "engine")]
@@ -44,6 +44,8 @@ pub struct Projection {
     pub slopes: Vec<Slope>,
     /// The cones along the view seen: countersinks, chamfered rims, drills' tips.
     pub cones: Vec<Cone>,
+    /// The other curved faces seen, rounds most often.
+    pub rounds: Vec<Round>,
     /// The shallowest first, those through last.
     pub machinings: Vec<Machining>,
     /// Its whole round holes that do not run along the view.
@@ -98,12 +100,20 @@ impl Cone {
     }
 }
 
+/// A curved face on no cone along the view, seen flat.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Round {
+    pub region: Region2,
+    /// Its shallowest and its deepest, by its mesh ([`DISPLAY_CHORD`](crate::DISPLAY_CHORD)).
+    pub depths: [f64; 2],
+}
+
 /// What the projection does not tell of the solid: nothing when all are zero, the solid's volume
 /// then being its outline's less what both sides take away.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Missed {
-    /// Faces neither planar, nor along the view, nor on a cone along it (a round), the cross bores' apart:
-    /// not projected.
+    /// Faces not along the view that could not be projected (a curved one turned both ways that no
+    /// plane cuts where it turns), the cross bores' apart.
     pub faces: u32,
     /// The area of the faces turned to the view that others hide (an undercut), mm².
     pub hidden: f64,
