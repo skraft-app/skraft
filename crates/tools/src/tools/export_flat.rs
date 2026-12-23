@@ -10,7 +10,7 @@ use skraft_i18n::{t, tp};
 use skraft_kernel::Solid;
 use skraft_kernel::flat_file::{FlatDrawing, FlatFormat, LayerNames};
 use skraft_kernel::projection::{Projection, ProjectionTask, Region2, ToolSource, loop_points};
-use skraft_model::EntityPath;
+use skraft_model::{Direction, EntityPath, Frame};
 
 use super::kit::face::{Face, face_triangles};
 use super::kit::face_aim::{Hold, axes_on, line_along, line_ends, side_near};
@@ -243,7 +243,7 @@ struct Aim {
     /// The projection's axes, at the part's origin (world).
     axes: DAffine3,
     /// The part's axes the face looks along, as a view of it is named.
-    view: Option<&'static str>,
+    view: Option<Direction>,
     asked: ProjectionPreview,
 }
 
@@ -255,22 +255,9 @@ pub struct ExportFlatTool {
     curved: bool,
 }
 
-/// The name of the part's side facing `z` (its axes), when it is one.
-fn view_of(z: DVec3) -> Option<&'static str> {
-    let named =
-        [(DVec3::Z, "top"), (-DVec3::Z, "bottom"), (-DVec3::Y, "front"), (DVec3::Y, "back"), (DVec3::X, "right"), (-DVec3::X, "left")];
-    named.into_iter().find(|(d, _)| d.dot(z) > 1.0 - 1e-9).map(|(_, v)| v)
-}
-
-fn view_label(view: &str) -> String {
-    match view {
-        "top" => t!("drawing.direction.top"),
-        "bottom" => t!("drawing.direction.bottom"),
-        "front" => t!("drawing.direction.front"),
-        "back" => t!("drawing.direction.back"),
-        "right" => t!("drawing.direction.right"),
-        _ => t!("drawing.direction.left"),
-    }
+/// The part's side facing `z` (its axes), when it is one.
+fn view_of(z: DVec3) -> Option<Direction> {
+    Direction::ALL.into_iter().find(|d| *d != Direction::Iso && Frame::of(*d).forward.dot(z) < 1e-9 - 1.0)
 }
 
 /// X along the part's length laid on the face, or its width on a face across it.
@@ -312,7 +299,7 @@ impl Aim {
     fn export(&self, cx: &Cx<'_>) -> FlatExport {
         let format = format(cx);
         let name = match self.view {
-            Some(v) => format!("{} - {}", self.part_name(cx), view_label(v).to_uppercase()),
+            Some(v) => format!("{} - {}", self.part_name(cx), v.label().to_uppercase()),
             None => self.part_name(cx),
         };
         FlatExport { asked: self.asked.clone(), name: file_name(&name, format.extension()), format, from_part: from_part(cx) }
@@ -322,7 +309,7 @@ impl Aim {
     /// what the file leaves out.
     fn tip(&self, known: Option<&KnownProjection>, cx: &Cx<'_>) -> (String, TipKind) {
         let name = self.part_name(cx);
-        let mut lines = vec![self.view.map_or(name.clone(), |v| format!("{name} ({})", view_label(v)))];
+        let mut lines = vec![self.view.map_or(name.clone(), |v| format!("{name} ({})", v.label()))];
         let p = match known.map(|k| &k.result) {
             None => return (lines.join("\n"), TipKind::Note),
             Some(Err(_)) => {

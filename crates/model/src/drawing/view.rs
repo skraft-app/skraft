@@ -3,6 +3,7 @@
 
 use glam::{DVec2, DVec3};
 use serde::{Deserialize, Serialize};
+use skraft_i18n::t;
 
 use super::is_default;
 use crate::{EntityPath, Id, TangentEdges};
@@ -144,6 +145,25 @@ pub enum Direction {
     Top,
     Bottom,
     Iso,
+}
+
+impl Direction {
+    /// Every direction, in the order they are offered.
+    pub const ALL: [Direction; 7] =
+        [Direction::Front, Direction::Back, Direction::Left, Direction::Right, Direction::Top, Direction::Bottom, Direction::Iso];
+
+    /// Its name.
+    pub fn label(self) -> String {
+        match self {
+            Direction::Front => t!("drawing.direction.front"),
+            Direction::Back => t!("drawing.direction.back"),
+            Direction::Left => t!("drawing.direction.left"),
+            Direction::Right => t!("drawing.direction.right"),
+            Direction::Top => t!("drawing.direction.top"),
+            Direction::Bottom => t!("drawing.direction.bottom"),
+            Direction::Iso => t!("drawing.direction.iso"),
+        }
+    }
 }
 
 /// The side of its base a projected view goes to, on the sheet.

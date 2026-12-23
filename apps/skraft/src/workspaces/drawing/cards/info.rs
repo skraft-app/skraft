@@ -483,12 +483,12 @@ fn base_view_rows(
     };
     field_label(ui, t!("panel.entity_info.direction"));
     let shown = match look {
-        Look::Standard(d) => direction_label(*d),
+        Look::Standard(d) => d.label(),
         Look::Camera { .. } => t!("drawing.direction.camera"),
     };
     crate::kit::widgets::ChoiceList::new(("drawing_direction", id.0), shown).width(field).handle("drawing_direction").show(ui, |list| {
-        for d in [Direction::Front, Direction::Back, Direction::Left, Direction::Right, Direction::Top, Direction::Bottom, Direction::Iso] {
-            if list.item(*look == Look::Standard(d), direction_label(d)) {
+        for d in Direction::ALL {
+            if list.item(*look == Look::Standard(d), d.label()) {
                 actions.push(set(base(Look::Standard(d), *scale)));
             }
         }
@@ -824,20 +824,6 @@ fn field_name(f: &str) -> String {
         "sheet.count" => t!("drawing.field.sheet_count"),
         "scale" => t!("drawing.field.scale"),
         other => other.to_owned(),
-    }
-}
-
-/// A standard direction's name.
-pub(crate) fn direction_label(d: skraft_model::Direction) -> String {
-    use skraft_model::Direction;
-    match d {
-        Direction::Front => t!("drawing.direction.front"),
-        Direction::Back => t!("drawing.direction.back"),
-        Direction::Left => t!("drawing.direction.left"),
-        Direction::Right => t!("drawing.direction.right"),
-        Direction::Top => t!("drawing.direction.top"),
-        Direction::Bottom => t!("drawing.direction.bottom"),
-        Direction::Iso => t!("drawing.direction.iso"),
     }
 }
 
