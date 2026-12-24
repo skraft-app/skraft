@@ -55,9 +55,10 @@ They show in the tool's card, under the ribbon, and are kept from one time to th
 <!-- src: 30c3de009c76 -->
 ![The options of both tools, numbered as below](../images/en/export-flat-03-options.png)
 
-<!-- src: 1a9b20d6f58b -->
+<!-- src: a9a5f281366b -->
 1. **“Origin”: “Corner”**: the file's zero is at the outline's bottom left corner.
-2. **“Origin”: “Part”**: the file's zero is at the part's origin.
+2. **“Origin”: “Part”**: the file's zero is at the part's origin. An SVG also carries a small red
+   triangle there, shown on the part too: the Shaper Origin puts its own origin on it.
 3. **“Computed overflow”**: how far to extend, past the edge, a groove or a pocket drawn only up to
    the edge. At 0, it stops at the edge.
 4. **“Layers…”**: choose what the file holds, on which layers and in which colours.

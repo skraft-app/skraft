@@ -57,9 +57,11 @@ nächsten erhalten.
 <!-- src: 30c3de009c76 -->
 ![Die Optionen beider Werkzeuge, nummeriert wie unten](../images/de/export-flat-03-options.png)
 
-<!-- src: 1a9b20d6f58b -->
+<!-- src: a9a5f281366b -->
 1. **“Ursprung”: “Ecke”**: Der Nullpunkt der Datei liegt an der linken unteren Ecke der Kontur.
-2. **“Ursprung”: “Teil”**: Der Nullpunkt der Datei liegt am Ursprung des Teils.
+2. **“Ursprung”: “Teil”**: Der Nullpunkt der Datei liegt am Ursprung des Teils. Eine SVG-Datei
+   trägt dort zusätzlich ein kleines rotes Dreieck, das auch am Teil zu sehen ist: Die Shaper Origin
+   setzt ihren Ursprung dorthin.
 3. **“Berechnete Zugabe”**: wie weit eine Nut oder eine Tasche, die nur bis zum Rand gezeichnet ist,
    über diesen hinaus verlängert wird. Bei 0 endet sie am Rand.
 4. **“Layers…”**: wählen, was die Datei enthält, auf welchen Layern und in welchen Farben.

@@ -1823,6 +1823,7 @@ tool:
       corner_tip: "Die linke untere Ecke der Kontur"
       part: "Teil"
       part_tip: "Der Ursprung des Teils"
+      part_svg_tip: "Der Ursprung des Teils, mit einem kleinen roten Dreieck markiert: Die Shaper Origin setzt ihren Ursprung dorthin"
       overflow: "Berechnete Zugabe"
       overflow_tip: "Wie weit eine offene Tasche, deren Zugabe nicht gezeichnet ist, über den Rand hinaus verlängert wird (0: gar nicht). Ein negativer Körper, der über das Teil hinausragt, oder eine Bohrung über seinen Rand behält ihre eigene Form"
   reorient:
