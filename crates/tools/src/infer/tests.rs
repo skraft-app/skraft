@@ -883,6 +883,52 @@ fn guides_are_inferred_on() {
 }
 
 #[test]
+fn a_locked_line_snaps_on_the_guides() {
+    let mut e = top_editor(DVec3::ZERO);
+    let from = DVec3::new(50.0, 50.0, 0.0);
+    let lock = Some((DVec3::X, LineKind::Axis(0)));
+    let guide = |x: f64, z: f64, dir: DVec3| GuideShape::Line { origin: DVec3::new(x, -300.0, z), dir };
+    add_guide(&mut e, guide(300.0, 0.0, DVec3::Y));
+    // Where it crosses the line (issue #71), the cursor near it or beside the line.
+    for y in [53.0, 50.0] {
+        let i = at_from(&e, DVec3::new(304.0, y, 0.0), from, None, lock);
+        assert_eq!(i.kind, InferKind::OnTwoLines(LineKind::Axis(0), LineKind::Guide), "{i:?}");
+        assert!(near(i.point, DVec3::new(300.0, 50.0, 0.0)), "{}", i.point);
+    }
+    // At another height, hovered: aligned with it, on the line.
+    add_guide(&mut e, guide(-300.0, 80.0, DVec3::Y));
+    let i = at_from(&e, DVec3::new(-303.0, 200.0, 80.0), from, None, lock);
+    assert_eq!(i.kind, InferKind::OnLine(LineKind::Axis(0)), "{i:?}");
+    assert!(near(i.point, DVec3::new(-300.0, 50.0, 0.0)), "{}", i.point);
+    // Askew at another height: the point runs with the cursor.
+    let askew = DVec3::new(1.0, 1.0, 0.0).normalize();
+    add_guide(&mut e, GuideShape::Line { origin: DVec3::new(-150.0, 200.0, 80.0), dir: askew });
+    let over = DVec3::new(-150.0, 200.0, 80.0) + DVec3::new(3.0, 0.0, 0.0);
+    let i = at_from(&e, over, from, None, lock);
+    assert_eq!(i.kind, InferKind::OnLine(LineKind::Axis(0)), "{i:?}");
+    let free = e.camera.ray(px(&e, over), e.viewport_size()).closest_on_line(from, DVec3::X);
+    assert!(near(i.point, free), "{} {free}", i.point);
+}
+
+#[test]
+fn a_locked_line_along_an_edge_snaps_on_a_guide_seen_only() {
+    let mut e = top_editor(DVec3::ZERO);
+    add_box(&mut e, DVec3::new(-400.0, 0.0, 0.0), DVec3::new(800.0, 200.0, 50.0));
+    let from = DVec3::new(-400.0, 0.0, 50.0);
+    let lock = Some((DVec3::X, LineKind::Axis(0)));
+    let across = |x: f64, z: f64| GuideShape::Line { origin: DVec3::new(x, 0.0, z), dir: DVec3::Y };
+    // The line runs along the box's edge, hovered: the guide's crossing comes first.
+    add_guide(&mut e, across(120.0, 50.0));
+    let i = at_from(&e, DVec3::new(124.0, 2.0, 50.0), from, None, lock);
+    assert_eq!(i.kind, InferKind::OnTwoLines(LineKind::Axis(0), LineKind::Guide), "{i:?}");
+    assert!(near(i.point, DVec3::new(120.0, 0.0, 50.0)), "{}", i.point);
+    // Hidden under the box: nothing to align on.
+    add_guide(&mut e, across(-120.0, 20.0));
+    let i = at_from(&e, DVec3::new(-124.0, 100.0, 50.0), from, None, lock);
+    assert!(about(i.point, DVec3::new(-124.0, 0.0, 50.0)), "{i:?}");
+}
+
+#[test]
 fn guide_circles_are_arcs() {
     let mut e = top_editor(DVec3::ZERO);
     let c = DVec3::new(400.0, 400.0, 0.0);

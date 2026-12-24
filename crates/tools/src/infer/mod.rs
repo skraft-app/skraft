@@ -487,24 +487,66 @@ pub struct Query<'a> {
     pub grid: Option<crate::grid::Grid>,
 }
 
-/// Where an axis of a tracked point (or of a point the tool placed) crosses the locked line
-/// `l`, nearest on screen within the aperture to `at` (the cursor's point on the line, so
-/// that it runs along it): the point, and that axis.
-fn locked_crossing(camera: &Camera, size: DVec2, screen: &Projector, at: DVec2, q: &Query<'_>, l: &Line) -> Option<(DVec3, Line)> {
-    let tracked = lines(q, &[]).into_iter().filter(|t| matches!(t.kind, LineKind::TrackedAxis(_)));
+/// Where one of `others` (a line of the scene, an axis of a tracked point or of a point the
+/// tool placed) crosses the locked line `l` and is `seen`, nearest on screen within the
+/// aperture to `at` (the cursor's point on the line, so that it runs along it): the point,
+/// and that other line.
+fn locked_crossing<'a>(
+    camera: &Camera,
+    size: DVec2,
+    screen: &Projector,
+    at: DVec2,
+    l: &Line,
+    others: impl Iterator<Item = &'a Line>,
+    seen: impl Fn(&Line, DVec3) -> bool,
+) -> Option<(DVec3, Line)> {
     let tol = |p: DVec3| camera.world_per_pixel(size, p) * CROSSING_PX;
-    tracked
-        .filter_map(|t| {
+    others
+        .filter_map(|&t| {
             let p = lines::lines_meet(l, &t, tol)?;
             // Through the locked line's origin: the start point, nothing to align on.
             if l.starts_at(p, tol(p)) {
                 return None;
             }
             let dist = screen.project(p)?.distance(at);
-            (dist <= APERTURE_PX).then_some((dist, p, t))
+            (dist <= APERTURE_PX && seen(&t, p)).then_some((dist, p, t))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|(_, p, t)| (p, t))
+}
+
+/// The one of `lines` nearest the cursor on screen, within the aperture, where it is `seen`:
+/// the point it gives, and that line.
+fn line_under<'a>(
+    camera: &Camera,
+    size: DVec2,
+    screen: &Projector,
+    px: DVec2,
+    hit: Option<&Hit>,
+    lines: impl Iterator<Item = &'a Line>,
+    seen: impl Fn(&Line, DVec3) -> bool,
+) -> Option<(DVec3, Line)> {
+    let ray = camera.ray(px, size);
+    let mut best: Option<(f64, DVec3, Line)> = None;
+    // A line seen nearly end on is a point on screen: its "nearest point" runs off anywhere.
+    for l in lines.filter(|l| !end_on(&ray, l)) {
+        let p = on_line(&ray, screen, px, l, hit);
+        let Some(s) = screen.project(p) else { continue };
+        // Every line a point gives passes through its origin: there, none means anything.
+        if !l.kind.is_fixed() && screen.project(l.origin).is_some_and(|o| o.distance(s) < APERTURE_PX) {
+            continue;
+        }
+        let dist = s.distance(px);
+        if dist <= APERTURE_PX && seen(l, p) && best.as_ref().is_none_or(|b| dist < b.0) {
+            best = Some((dist, p, *l));
+        }
+    }
+    best.map(|(_, p, l)| (p, l))
+}
+
+/// Is the line `l` seen nearly end on along `ray`?
+fn end_on(ray: &Ray, l: &Line) -> bool {
+    l.dir.dot(ray.dir).abs() > 0.995
 }
 
 /// The point inferred at `px`; `None` only when nothing is under the cursor and the ray
@@ -514,6 +556,8 @@ pub fn infer(scene: &DisplayScene, camera: &Camera, size: DVec2, px: DVec2, q: &
     let ray = camera.ray(px, size);
     let screen = camera.projector(size);
     let hit = base.as_ref().and_then(|b| b.hit.clone());
+    // The lines of the scene are drawn depth-tested: not inferred on where they are hidden.
+    let seen = |l: &Line, p: DVec3| !l.kind.is_fixed() || visible(scene, camera, size, &screen, p, q);
 
     if let Some(lock) = q.lock
         && let Some(origin) = lock.origin.or(q.from)
@@ -523,16 +567,39 @@ pub fn infer(scene: &DisplayScene, camera: &Camera, size: DVec2, px: DVec2, q: &
         if let Some(c) = crossing(scene, camera, size, &screen, px, q, &[l]) {
             return Some(c.inference(&l, hit));
         }
+        let others = lines(q, &kept_guides(scene, q));
+        let scene_lines = || others.iter().filter(|t| t.kind.is_fixed());
+        let tracked_axes = || others.iter().filter(|t| matches!(t.kind, LineKind::TrackedAxis(_)));
+        let at = screen.project(on_line(&ray, &screen, px, &l, hit.as_ref()));
+        let aligned = |p: DVec3| origin + l.dir * (p - origin).dot(l.dir);
+        let crossed = |p: DVec3, t: Line, hit| Some(Inference::on_lines(p, InferKind::OnTwoLines(l.kind, t.kind), None, hit, &l, Some(&t)));
+        // Where a guide or an axis as drawn crosses the locked line, near the cursor.
+        let on_scene = at.and_then(|at| locked_crossing(camera, size, &screen, at, &l, scene_lines(), seen));
+        let dist = |p: DVec3| screen.project(p).map_or(f64::INFINITY, |s| s.distance(px));
+        // In the order of the ranks: a crossing ranks with the points built (a third…), the
+        // nearer wins; the lines of the scene come before the edges.
         let point = match &base {
-            // A feature hovered: the point of the line nearest to it.
-            Some(b) if b.kind.is_feature() => origin + l.dir * (b.point - origin).dot(l.dir),
+            // A point hovered: the point of the line nearest to it.
+            Some(b)
+                if b.kind.rank() < InferKind::Third.rank()
+                    || b.kind.rank() == InferKind::Third.rank() && on_scene.is_none_or(|(p, _)| dist(b.point) <= dist(p)) =>
+            {
+                aligned(b.point)
+            }
+            _ if let Some((p, t)) = on_scene => return crossed(p, t, hit),
+            // One hovered across the locked line, passing beside it: aligned with it. Not
+            // askew: the point would only slide with the cursor.
+            _ if let Some((p, _)) =
+                line_under(camera, size, &screen, px, hit.as_ref(), scene_lines().filter(|t| t.dir.dot(l.dir).abs() < 1e-6), seen) =>
+            {
+                aligned(p)
+            }
+            // An edge or a guide circle hovered.
+            Some(b) if b.kind.is_feature() => aligned(b.point),
             // Where a tracked point's axis crosses the locked line, near the cursor: aligned
             // with that point.
-            _ if let Some((p, t)) = screen
-                .project(on_line(&ray, &screen, px, &l, hit.as_ref()))
-                .and_then(|at| locked_crossing(camera, size, &screen, at, q, &l)) =>
-            {
-                return Some(Inference::on_lines(p, InferKind::OnTwoLines(l.kind, t.kind), None, hit, &l, Some(&t)));
+            _ if let Some((p, t)) = at.and_then(|at| locked_crossing(camera, size, &screen, at, &l, tracked_axes(), seen)) => {
+                return crossed(p, t, hit);
             }
             // Where the locked line pierces the face under the cursor.
             _ if let Some(h) = &hit
@@ -552,8 +619,7 @@ pub fn infer(scene: &DisplayScene, camera: &Camera, size: DVec2, px: DVec2, q: &
     // lines, the nearer on screen wins; better than any point on a line.
     let built = base.as_ref().filter(|b| b.kind.rank() == InferKind::OnGuideAndEdge.rank());
     let built_dist = built.and_then(|b| screen.project(b.point)).map_or(f64::INFINITY, |s| s.distance(px));
-    // A line seen nearly end on is a point on screen: its "nearest point" runs off anywhere.
-    let lines: Vec<Line> = lines(q, &kept_guides(scene, q)).into_iter().filter(|l| l.dir.dot(ray.dir).abs() <= 0.995).collect();
+    let lines: Vec<Line> = lines(q, &kept_guides(scene, q)).into_iter().filter(|l| !end_on(&ray, l)).collect();
     if lines.is_empty() {
         return base;
     }
@@ -582,31 +648,10 @@ pub fn infer(scene: &DisplayScene, camera: &Camera, size: DVec2, px: DVec2, q: &
 
     // An edge hovered beats the lines a point gives, not those drawn in the scene.
     let on_edge = base.as_ref().is_some_and(|b| b.kind == InferKind::OnEdge);
-    let mut best: Option<(f64, DVec3, usize)> = None;
-    for (k, l) in lines.iter().enumerate() {
-        if on_edge && !l.kind.is_fixed() {
-            continue;
-        }
-        let p = on_line(&ray, &screen, px, l, hit.as_ref());
-        let Some(s) = screen.project(p) else { continue };
-        if l.kind.is_fixed() {
-            // Drawn depth-tested: not inferred where it is hidden.
-            if !visible(scene, camera, size, &screen, p, q) {
-                continue;
-            }
-        } else if screen.project(l.origin).is_some_and(|o| o.distance(s) < APERTURE_PX) {
-            // Every line passes through its origin: there, none means anything.
-            continue;
-        }
-        let dist = s.distance(px);
-        if dist <= APERTURE_PX && best.as_ref().is_none_or(|b| dist < b.0) {
-            best = Some((dist, p, k));
-        }
-    }
-    match best {
-        Some((_, p, k)) => {
-            let l = &lines[k];
-            let mut i = Inference::on_lines(p, InferKind::OnLine(l.kind), None, hit, l, None);
+    let offered = lines.iter().filter(|l| !on_edge || l.kind.is_fixed());
+    match line_under(camera, size, &screen, px, hit.as_ref(), offered, seen) {
+        Some((p, l)) => {
+            let mut i = Inference::on_lines(p, InferKind::OnLine(l.kind), None, hit, &l, None);
             // A guide or an axis is an edge to refer to (parallel, perpendicular; a guide offset
             // from it).
             if let Some((edge, curve)) = l.as_ref() {
