@@ -332,8 +332,13 @@ The rules in `tools/shapes.rs`, after OpenCutList's `SmartDrawShapeActionHandler
   sides being drawn get their lengths written (`Drawing::lengths`, painted by egui like the
   tooltip, last, above everything). A length is written at the middle of its side; when that
   covers the cursor, a marker, the inference tooltip, a cross (`Drawing::marks`, a centre or a
-  start, drawn by the app as a flat `+`) or a length placed before, it slides along its side,
-  then off it on either side (the first spot free, else the middle).
+  start, drawn by the app as a flat `+`), a length placed before or the 60 px square about the
+  pointer and the point inferred, it slides along its side, then goes in the side's line past
+  the end farther from the pointer, then off the side, further and further, kept in the view
+  (the first spot free, else the one covering the least; `place`, `viewport/marks.rs`). *Why*:
+  on a short side nothing is free along it, and what the gesture aims at next is about the
+  pointer; behind the start is where it moves away from. The lengths of a tool at rest
+  (`PreviewLabel::stays`) do not move for the pointer.
 - **Cuboid**: the opposite corner snaps to the square's within 10 px (not on a feature, nor on a
   plane seen edge on), its diagonal then drawn; its saved option "Centred" (the bar, or a tap
   of the copy modifier, through `Command::SetOption`) takes the first click as the centre of
