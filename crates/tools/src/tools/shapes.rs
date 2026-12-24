@@ -481,13 +481,16 @@ fn base_at(cx: &Cx<'_>, px: DVec2, f: &Frame, dir: Option<DVec3>) -> Option<(Fra
     }
     // Nothing under the cursor: the ground through the first corner.
     let inf = cx.infer(px, |_| true, Some((cx.to_world(o), dir_to_world(cx, DVec3::Z))))?;
-    Some(second_plane(cx, px, f, dir, inf))
+    // A crossing (guides, edges…) as a vertex: the plane so far kept.
+    let point = inf.kind.is_place();
+    Some(second_plane(cx, px, f, dir, inf, point))
 }
 
 /// The plane a second point inferred as `inf` sets through the first one, `f.o` (§ module doc:
 /// the cuboid's second corner, the prism's second corner), and the point on it: `f` is the plane
-/// so far, `dir` the direction the first click gave.
-fn second_plane(cx: &Cx<'_>, px: DVec2, f: &Frame, dir: Option<DVec3>, inf: Inference) -> (Frame, DVec3, Option<Inference>) {
+/// so far, `dir` the direction the first click gave. A `point` off the axis planes through the
+/// first one keeps the plane so far; anything else sets the upright one through both.
+fn second_plane(cx: &Cx<'_>, px: DVec2, f: &Frame, dir: Option<DVec3>, inf: Inference, point: bool) -> (Frame, DVec3, Option<Inference>) {
     let o = f.o;
     let ray = cx.axes_ray(px).dir;
     let q = cx.to_axes(inf.point);
@@ -511,7 +514,7 @@ fn second_plane(cx: &Cx<'_>, px: DVec2, f: &Frame, dir: Option<DVec3>, inf: Infe
                 None => *f,
             },
         },
-        None if inf.kind.is_point() => axes.into_iter().find(|&a| on(a)).map_or(*f, axis),
+        None if point => axes.into_iter().find(|&a| on(a)).map_or(*f, axis),
         None if inf.kind == InferKind::OnFace => match hit_face(cx, &inf) {
             Some((n, p)) if (o - p).dot(n).abs() < ON => Frame::new(o, n, dir),
             _ => upright(o, q, ray, dir).unwrap_or(*f),
@@ -564,7 +567,9 @@ fn segment_plane(
     if (q - a).length() >= MIN && (q - a - n * (q - a).dot(n)).length() < ON {
         return (q, edge_plane(n, ray), Some(inf));
     }
-    let (g, p, snap) = second_plane(cx, px, &Frame::new(a, n, dir), dir, inf);
+    // A crossing off the ground is reached, a segment's end being the point itself.
+    let point = inf.kind.is_point();
+    let (g, p, snap) = second_plane(cx, px, &Frame::new(a, n, dir), dir, inf, point);
     (p, g.n, snap)
 }
 
