@@ -16,6 +16,8 @@ pub mod crash;
 pub(crate) mod dates;
 pub(crate) mod driving;
 pub(crate) mod file;
+#[cfg(windows)]
+pub(crate) mod focus;
 pub(crate) mod gpu;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod gpu_errors;

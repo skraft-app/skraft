@@ -978,6 +978,13 @@ takes them out for the tool): egui would focus the first widget, then keep every
 tool. In a text field they move between fields; a shortcut being captured or a modal dialog gets
 them as they are.
 
+### Window focus
+
+egui draws a text field's caret, and says a widget has the focus (`Response::has_focus`), only
+while it takes the window for the active one, which winit tells it by an event. On Windows that
+event may be missing after the launch: each frame's input takes the answer from the system
+instead (`system/focus.rs`, called by `App::raw_input_hook`).
+
 ### Context card
 
 The choices common to every tool that shows them, not the tool's own, are in a **card of their
