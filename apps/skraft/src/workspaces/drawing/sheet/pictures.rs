@@ -159,16 +159,26 @@ fn lens_near(r: &Resolved<'_>, (lo, hi): (DVec3, DVec3)) -> f64 {
     skraft_model::Perspective::near(from_eye, hi.z - lo.z)
 }
 
+/// The camera of a perspective view looking along `frame` through `lens`, from its near plane
+/// `near`, seeing `window` of the paper (millimetres from its frame's middle), its own frame by
+/// default: the sheet's, the PDF's and the framing's.
+pub fn lens_camera(
+    frame: &skraft_model::Frame,
+    lens: &skraft_model::Perspective,
+    near: f64,
+    window: Option<skraft_model::Crop>,
+) -> (DMat4, glam::Mat4) {
+    let view = glam::dcamera::rh::view::look_to_mat4(lens.eye, frame.forward, frame.up);
+    let aspect = lens.size.x / lens.size.y;
+    let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(lens.fov_y as f32, aspect as f32, near as f32);
+    (view, cropped_proj(window, proj, lens.size / 2.0))
+}
+
 /// The camera seeing the box `(lo, hi)` (in `r`'s frame: x, y, depth) exactly across, parallel.
 fn picture_camera(r: &Resolved<'_>, (lo, hi): (DVec3, DVec3)) -> (DMat4, glam::Mat4) {
     let f = &r.frame;
     if let Some(p) = r.perspective {
-        // Its eye and opening, across its own frame; the near plane short of the subject.
-        let view = glam::dcamera::rh::view::look_to_mat4(p.eye, f.forward, f.up);
-        let near = lens_near(r, (lo, hi));
-        let aspect = p.size.x / p.size.y;
-        let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(p.fov_y as f32, aspect as f32, near as f32);
-        return (view, cropped_proj(r.crop, proj, p.size / 2.0));
+        return lens_camera(f, &p, lens_near(r, (lo, hi)), r.crop);
     }
     let c = (lo + hi) / 2.0;
     let half = ((hi - lo) / 2.0).max(DVec3::splat(1e-3));
