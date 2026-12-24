@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use glam::{DAffine3, DMat3, DVec2, DVec3};
 use skraft_i18n::{t, tp};
-use skraft_kernel::flat_file::{DEPTH, DIAMETER, FlatDrawing, FlatFormat, FlatLayout, LineStyle, Rgb};
+use skraft_kernel::flat_file::{ANCHOR, DEPTH, DIAMETER, FlatDrawing, FlatFormat, FlatLayout, LineStyle, Rgb};
 use skraft_kernel::projection::{Projection, ProjectionTask, Region2, ToolSource, loop_points, parted};
 use skraft_kernel::{LengthUnit, Solid};
 use skraft_model::{Direction, EntityPath, Frame, Part};
@@ -88,7 +88,9 @@ pub struct FlatExport {
 impl FlatExport {
     /// The file, of the projection `p` asked for.
     pub fn file(&self, p: &Projection) -> Vec<u8> {
-        FlatDrawing::new(p, origin(p, self.from_part), &self.layout, &self.part).to_file()
+        let drawing = FlatDrawing::new(p, origin(p, self.from_part), &self.layout, &self.part);
+        // The corner is where a machine puts the origin by itself.
+        if self.from_part { drawing.anchored() } else { drawing }.to_file()
     }
 }
 
@@ -393,6 +395,9 @@ impl Aim {
             let (from, size) = (lo - off, hi - lo + 2.0 * off);
             d.pen(Pen::new(INK).dashed()).rectangle(from.extend(0.0), DVec3::X * size.x, DVec3::Y * size.y);
             let origin = origin(p, from_part(cx)).extend(0.0);
+            if from_part(cx) && layout.format == FlatFormat::Svg {
+                d.brush(Brush::new(RED).over()).fill_triangles(&ANCHOR.map(|p| origin + p.extend(0.0)));
+            }
             let length = d.px(origin, AXES_PX);
             for (axis, color) in [(DVec3::X, RED), (DVec3::Y, GREEN)] {
                 d.pen(Pen::new(color).width(BOLD).over()).edge(origin, origin + axis * length, Ends::End);
@@ -489,6 +494,10 @@ impl Tool for ExportFlatTool {
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
         let choice = |value, label, tip| OptionChoice { value, label, tip, icon: None };
         let origin = if from_part(cx) { PART } else { CORNER };
+        let part_tip = match self.format {
+            FlatFormat::Dxf => t!("tool.export_flat.option.part_tip"),
+            FlatFormat::Svg => t!("tool.export_flat.option.part_svg_tip"),
+        };
         vec![
             ToolOption {
                 key: ORIGIN,
@@ -497,7 +506,7 @@ impl Tool for ExportFlatTool {
                 value: OptionValue::Choice(origin.into()),
                 choices: vec![
                     choice(CORNER, t!("tool.export_flat.option.corner"), t!("tool.export_flat.option.corner_tip")),
-                    choice(PART, t!("tool.export_flat.option.part"), t!("tool.export_flat.option.part_tip")),
+                    choice(PART, t!("tool.export_flat.option.part"), part_tip),
                 ],
                 saved: true,
                 icon: None,

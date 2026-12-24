@@ -41,7 +41,8 @@ l'autre.
 ![Les options des deux outils, numérotées comme ci-dessous](../images/fr/export-flat-03-options.png)
 
 1. **« Origine » : « Coin »** : le zéro du fichier est au coin en bas à gauche du contour.
-2. **« Origine » : « Pièce »** : le zéro du fichier est à l'origine de la pièce.
+2. **« Origine » : « Pièce »** : le zéro du fichier est à l'origine de la pièce. Un SVG y porte en
+   plus un petit triangle rouge, visible aussi sur la pièce : la Shaper Origin y place son origine.
 3. **« Débord calculé »** : de combien prolonger, au-delà du bord, une rainure ou une poche
    dessinée jusqu'au bord seulement. À 0, elle s'arrête au bord.
 4. **« Calques… »** : choisir ce que le fichier contient, sur quels calques et dans quelles couleurs.

@@ -115,3 +115,8 @@ extents and contours the projection's.
 Its `viewBox` in the file's unit, its size in millimetres, centimetres or inches (an SVG has neither
 metres nor feet), Y turned down; a group per layer, one Inkscape takes as its layer, with its
 stroke and its fill; arcs as arcs. The view covers the overflows.
+
+**The part's own origin is marked** (`FlatDrawing::anchored`, `ANCHOR`): a red right triangle over the
+rest, in no layer, its right angle at the origin, 5 mm along X and 10 along Y, as OpenCutList's; the
+view covers it. **Why**: a Shaper Origin takes it for the design's own origin; without it, it takes the lower
+left corner. So neither a file from the corner nor a sheet has one; a DXF, whose zero is read, neither.
