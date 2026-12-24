@@ -1044,6 +1044,32 @@ fn rectangle_selection_window_or_crossing_by_direction() {
 }
 
 #[test]
+fn move_held_on_an_axis_snaps_on_a_guide() {
+    // Issue #71: held by Shift, then by the arrow.
+    for shift in [true, false] {
+        let mut e = top_editor(Document::new());
+        let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
+        let shape = skraft_model::GuideShape::Line { origin: DVec3::new(400.0, 0.0, 50.0), dir: DVec3::Y };
+        let component = e.document().root();
+        e.apply(Operation::AddGuide { component, shape }).unwrap();
+        click(&mut e, DVec3::new(50.0, 50.0, 50.0));
+        e.set_tool(ToolKind::Move);
+        click(&mut e, DVec3::new(100.0, 100.0, 50.0));
+        e.input(ToolInput::Hover { px: px(&e, DVec3::new(250.0, 101.0, 50.0)) });
+        if shift {
+            e.set_shift(true);
+        } else {
+            e.input(ToolInput::Key { key: Key::Right, mods: Modifiers::default() });
+        }
+        let to = px(&e, DVec3::new(403.0, 130.0, 50.0));
+        e.input(ToolInput::Hover { px: to });
+        e.input(ToolInput::Click { px: to, mods: Modifiers::default() });
+        let (lo, _) = bounds_of(&e, &EntityPath::root(a));
+        assert!(close(lo, DVec3::new(300.0, 0.0, 0.0)), "shift {shift}: {lo}");
+    }
+}
+
+#[test]
 fn move_with_axis_lock_and_typed_distance_then_copy() {
     let mut e = top_editor(Document::new());
     let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "50");
