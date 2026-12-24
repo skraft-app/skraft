@@ -1998,6 +1998,7 @@ tool:
       corner_tip: "Le coin en bas à gauche du contour"
       part: "Pièce"
       part_tip: "L'origine de la pièce"
+      part_svg_tip: "L'origine de la pièce, marquée d'un petit triangle rouge : la Shaper Origin y place son origine"
       overflow: "Débord calculé"
       overflow_tip: "De combien prolonger au-delà du bord une poche ouverte dont le débord n'est pas dessiné (0 : aucun). Un corps négatif qui dépasse de la pièce, ou un perçage qui la déborde, garde sa propre forme"
   reorient:

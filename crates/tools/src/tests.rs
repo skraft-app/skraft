@@ -13824,6 +13824,8 @@ fn export_flat_writes_the_part_clicked() {
     assert!(e.take_exported().is_none());
     files.sort();
     assert!(files[1].0.ends_with(" - DESSUS.svg"), "{}", files[1].0);
+    // From the corner: its origin is not marked.
+    assert!(!String::from_utf8_lossy(&files[1].1).contains("<polygon"));
     let [(name, bytes), _] = files;
     assert!(name.ends_with(" - DESSUS.dxf"), "{name}");
     let dxf = String::from_utf8(bytes).unwrap();
@@ -13835,7 +13837,8 @@ fn export_flat_writes_the_part_clicked() {
     click(&mut e, DVec3::new(400.0, 200.0, 18.0));
     assert!(!e.is_exporting());
     let (name, bytes) = e.take_exported().expect("a file");
-    assert!(name.ends_with(" - DESSUS.svg") && String::from_utf8(bytes).unwrap().contains("<circle cx=\"300\" cy=\"-5\" r=\"20\"/>"));
+    let svg = String::from_utf8(bytes).unwrap();
+    assert!(name.ends_with(" - DESSUS.svg") && svg.contains("<circle cx=\"300\" cy=\"-5\" r=\"20\"/>") && svg.contains("<polygon"));
     // A kind not written is not shown.
     let drawn = |e: &Editor| e.preview().drawing.lines.len();
     let all = drawn(&e);

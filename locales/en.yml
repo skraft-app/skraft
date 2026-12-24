@@ -1821,6 +1821,7 @@ tool:
       corner_tip: "The outline's bottom left corner"
       part: "Part"
       part_tip: "The part's origin"
+      part_svg_tip: "The part's origin, marked with a small red triangle: a Shaper Origin puts its own there"
       overflow: "Computed overflow"
       overflow_tip: "How far to carry on past the edge an open pocket whose overflow is not drawn (0: not at all). A negative body running past the part, or a bore over its edge, keeps its own shape"
   reorient:

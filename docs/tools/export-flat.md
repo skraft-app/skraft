@@ -41,6 +41,7 @@ mark on its face.
 | An overflow computed | orange, dashed |
 | Faces not read | red |
 | The file's origin and axes; its extent | red and green arrows; dashed box |
+| The mark of the part's origin, in an SVG | red triangle, at its size |
 
 **The cuts are drawn as written**, each contour whole: what is seen is the file. **Why** at their
 depth and not laid on the face: a depth read wrong is seen at once.
@@ -57,7 +58,7 @@ In the option bar, remembered by each tool; Tab turns the origin.
 
 | Option | Key | |
 |---|---|---|
-| « Origine » | `origin` | The outline's lower left corner, or the part's origin |
+| « Origine » | `origin` | The outline's lower left corner, or the part's origin, [marked in an SVG](../io/flat-export.md#svg) |
 | « Débord calculé » | `overflow` | How far an open pocket whose overflow is not drawn is carried past the edge; 0: none. Typed too. A negative one is refused (`Tool::option_refused`) |
 
 « Calques… » (handle `option:layers`), last in the bar, opens the box of the layers of the

@@ -106,6 +106,23 @@ fn an_svg_is_in_millimetres_y_down() {
     assert!(svg.contains("<g id=\"PERCAGE_15.0_11.0\"") && svg.contains("<circle cx=\"50\" cy=\"-2\" r=\"7.5\"/>"), "{svg}");
 }
 
+/// An origin chosen is marked for a Shaper Origin, in an SVG only; the view covers the mark.
+#[test]
+fn an_origin_is_marked_in_an_svg() {
+    let p = board();
+    let file = |l: &FlatLayout| String::from_utf8(FlatDrawing::new(&p, DVec2::ZERO, l, "").anchored().to_file()).unwrap();
+    let mut l = layout(FlatFormat::Svg);
+    let svg = file(&l);
+    assert!(svg.contains("<polygon points=\"0,0 5,0 0,-10\" fill=\"#ff0000\" stroke=\"none\"/>"), "{svg}");
+    // The board ends at (110, 80), the mark starts at the origin.
+    assert!(svg.contains("viewBox=\"-0.1 -80.1 110.2 80.2\""), "{svg}");
+    l.unit = LengthUnit::Centimeter;
+    assert!(file(&l).contains("points=\"0,0 0.5,0 0,-1\""));
+    assert!(!written(&l, "").contains("<polygon"));
+    l = layout(FlatFormat::Dxf);
+    assert_eq!(file(&l), String::from_utf8(drawn(&p, DVec2::ZERO).to_file()).unwrap());
+}
+
 #[test]
 fn a_line_is_written_as_its_row_says() {
     let mut l = layout(FlatFormat::Svg);

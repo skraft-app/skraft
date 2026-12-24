@@ -21,6 +21,11 @@ const SAG: f64 = 0.01;
 /// The part's text, at most this high (mm).
 const TEXT: f64 = 10.0;
 
+/// The mark of an origin chosen, in an SVG (mm): a Shaper Origin takes a red right triangle for the
+/// design's own origin, its right angle there, its short side along X, its long one along Y.
+/// OpenCutList's size.
+pub const ANCHOR: [DVec2; 3] = [DVec2::ZERO, DVec2::new(5.0, 0.0), DVec2::new(0.0, 10.0)];
+
 /// A corner of a contour, and the bulge of what goes from it to the next: none when straight, an
 /// arc's quarter tangent otherwise.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -80,6 +85,8 @@ pub struct FlatDrawing {
     format: FlatFormat,
     unit: LengthUnit,
     depth_to_z: bool,
+    /// Its origin marked ([`ANCHOR`]).
+    anchored: bool,
 }
 
 impl Contour {
@@ -170,7 +177,19 @@ impl FlatDrawing {
             format: layout.format,
             unit: layout.unit,
             depth_to_z: layout.depth_to_z,
+            anchored: false,
         }
+    }
+
+    /// The same, its origin marked in an SVG ([`ANCHOR`]); a DXF states its own.
+    pub fn anchored(mut self) -> FlatDrawing {
+        if self.format == FlatFormat::Svg {
+            self.anchored = true;
+            for p in ANCHOR {
+                self.cover([p, p]);
+            }
+        }
+        self
     }
 
     /// The parts, a kind of line after the other: their outlines, what is cleared from the

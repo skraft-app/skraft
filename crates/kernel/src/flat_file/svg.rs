@@ -5,7 +5,7 @@ use std::fmt::Write;
 
 use glam::DVec2;
 
-use super::{Contour, FlatDrawing, Rgb, Vertex, finer, number};
+use super::{ANCHOR, Contour, FlatDrawing, Rgb, Vertex, finer, number};
 use crate::LengthUnit;
 use crate::xml::escape;
 
@@ -97,6 +97,10 @@ pub(super) fn write(d: &FlatDrawing) -> String {
             );
         }
         out.push_str(" </g>\n");
+    }
+    if d.anchored {
+        let points = ANCHOR.map(|p| format!("{},{}", s.n(p.x), s.n(-p.y))).join(" ");
+        let _ = writeln!(out, " <polygon points=\"{points}\" fill=\"#ff0000\" stroke=\"none\"/>");
     }
     out.push_str("</svg>\n");
     out
