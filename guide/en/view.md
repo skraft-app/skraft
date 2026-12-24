@@ -11,7 +11,7 @@ according to the navigation style chosen in the “Preferences”.
 <!-- src: 494b3ba3e818 -->
 With the default navigation style, SketchUp's:
 
-<!-- src: 209cddff5a5e -->
+<!-- src: 0b4703ce0a47 -->
 | Gesture | Effect |
 |---|---|
 | Drag with the middle button | Turn around the point aimed at (orbit) |
@@ -20,7 +20,7 @@ With the default navigation style, SketchUp's:
 | Wheel | Zoom towards the cursor |
 | Double-click with the middle button | Centre on the point aimed at |
 | Two fingers on the trackpad | Orbit; with Shift, pan; with ⌥ (Alt), free orbit |
-| Pinch on the trackpad | Zoom |
+| Pinch on the trackpad, or ⌃ or ⌘ + two fingers (Ctrl off the Mac) | Zoom |
 
 <!-- src: 4cfe947e5eb5 -->
 The orbit keeps the model's vertical upright on the screen. It has no stop: going on past the
@@ -52,6 +52,11 @@ Each of the button's gestures takes one line there, where you choose the keys to
 it does (“Orbit”, “Pan”, “Zoom Extents”, “Previous View”…). “Add a gesture” adds a line, the
 cross removes it. As soon as a gesture changes, the style becomes “Custom (Onshape)”, for
 instance; “Restore Onshape” goes back to the original.
+
+<!-- src: 3ab9c321008e -->
+The zoom's direction is reversed separately for each: “Wheel”, “reverse direction” for the
+mouse; in the “Trackpad” section, the same box on the “⌃ / ⌘ + two fingers” line (“Ctrl + two
+fingers” off the Mac). Pinching always keeps its direction.
 
 <!-- src: 6d231e1e3fa5 -->
 To test your mouse, press one of its buttons with the pointer over the drawing: the button
