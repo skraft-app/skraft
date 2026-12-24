@@ -24,7 +24,7 @@
     { "call": "model.components.list", "expect": {"/components/0/count": 3, "/components/1/unused": true} },
     { "call": "tool.input", "params": {"inputs": [{"key": {"name": "escape"}}]} },
     { "shot": "library-03-replaced", "around": "card:view.library" },
-    { "note": "« Purger »: gone.", "call": "app.run", "params": {"id": "model.components.purge"}, "window": true },
+    { "note": "« Purger »: gone.", "call": "app.run", "params": {"id": "components.purge"}, "window": true },
     { "call": "app.wait", "params": {"idle": true}, "window": true },
     { "call": "model.components.list", "expect": {"/components/1": null}, "window": true },
     { "shot": "library-04-purged", "around": "card:view.library" },
