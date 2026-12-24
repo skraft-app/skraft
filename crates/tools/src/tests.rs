@@ -1552,6 +1552,33 @@ fn context_box_stands_as_many_pixels_off_near_and_far() {
 }
 
 #[test]
+fn an_open_part_s_bodies_past_its_shape_are_in_the_scene_s_bounds() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(600.0, 300.0, 0.0), "18");
+    let add = Operation::AddBody {
+        target: EntityPath::root(a),
+        primitive: Primitive::Box { origin: DVec3::new(500.0, 100.0, -200.0), size: DVec3::new(900.0, 100.0, 700.0) },
+        placement: glam::DAffine3::IDENTITY,
+        sign: skraft_model::Sign::Negative,
+        scope: skraft_model::Scope::All,
+    };
+    e.apply(add).unwrap().unwrap();
+    // Closed: the shape cut, alone.
+    let (lo, hi) = e.scene().bounds().unwrap();
+    assert!(close(lo, DVec3::ZERO) && close(hi, DVec3::new(600.0, 300.0, 18.0)), "{lo} {hi}");
+    // Open: the machining's tool too, drawn whole; a parallel view's depth holds it.
+    e.enter(a);
+    let (lo, hi) = e.scene().bounds().unwrap();
+    assert!(close(lo, DVec3::new(0.0, 0.0, -200.0)) && close(hi, DVec3::new(1400.0, 300.0, 500.0)), "{lo} {hi}");
+    e.camera.set_parallel(true);
+    let clip = e.camera.proj(1.0, e.scene().bounds()).as_dmat4() * e.camera.view();
+    for c in skraft_model::kernel::box_corners(DVec3::new(500.0, 100.0, -200.0), DVec3::new(1400.0, 200.0, 500.0)) {
+        let z = clip.project_point3(c).z;
+        assert!((0.0..=1.0).contains(&z), "{c} cut off: depth {z}");
+    }
+}
+
+#[test]
 fn component_occurrences_and_scene_caches() {
     let doc = Document::new();
     let root = doc.root();

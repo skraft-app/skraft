@@ -884,8 +884,9 @@ pièce », ⇧W, off by default) hides it instead: neither drawn nor inferred on
 - `display.hide_rest_of_model` stays the part's surroundings', the part's shape around a
   composition no longer included. Both together, zoom extents and the standard views frame
   what is left: the composition's bodies, the open body's box (`Editor::framed_bounds`,
-  `DisplayScene::framed_bounds`); `DisplayScene::bounds` stays the whole part's, which the
-  projection's depth needs.
+  `DisplayScene::framed_bounds`); `DisplayScene::bounds` stays the whole part's, its
+  bodies past its shape included (the tool of an imprint, whole), which the projection's depth
+  needs: a parallel view would cut them off.
 - **How**: the scene meshes every body of the part with the recipe of a composition
   open, and places the bodies around it with its own (`RecipeMeshes::around`, in the part's
   axes); it knows the level whose surroundings are hidden (`scene::Level`,
