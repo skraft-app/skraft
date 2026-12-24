@@ -38,7 +38,7 @@ impl Crossing {
 }
 
 /// The visible crossing nearest the cursor (within the aperture) of one of `lines` with an
-/// edge of the scene; the point is taken on the line.
+/// edge of the scene or of what the tool draws itself; the point is taken on the line.
 pub(super) fn crossing(
     scene: &DisplayScene,
     camera: &Camera,
@@ -50,29 +50,31 @@ pub(super) fn crossing(
 ) -> Option<Crossing> {
     let ray = camera.ray(px, size);
     let mut found: Vec<(f64, Crossing)> = Vec::new();
-    for (place, part, piece) in scene.inferable_where(|b| near_ray(camera, size, &ray, *b)) {
-        let path = place.entity_path();
-        if !(q.keep)(&Owner { path: &path, piece }) {
-            continue;
-        }
-        let t = &place.transform;
-        for e in &part.snaps.edges {
-            for (k, l) in lines.iter().enumerate() {
-                let tol = |p: DVec3| camera.world_per_pixel(size, p) * CROSSING_PX;
-                for p in line_meets_curve(l.origin, l.dir, &e.curve, t, tol) {
-                    // A line meets the edge its origin lies on there: no crossing.
-                    if l.starts_at(p, tol(p)) {
-                        continue;
-                    }
-                    let Some(s) = screen.project(p) else { continue };
-                    let dist = s.distance(px);
-                    if dist <= APERTURE_PX {
-                        let curve = curve_ref(&e.curve, t, p).map(|r| (r, drawn(&e.curve, t)));
-                        found.push((dist, Crossing { point: p, line: k, path: Some(path.clone()), guide: false, curve }));
-                    }
+    let mut meet = |curve: &SnapCurve, t: &DAffine3, path: Option<&EntityPath>| {
+        for (k, l) in lines.iter().enumerate() {
+            let tol = |p: DVec3| camera.world_per_pixel(size, p) * CROSSING_PX;
+            for p in line_meets_curve(l.origin, l.dir, curve, t, tol) {
+                // A line meets the edge its origin lies on there: no crossing.
+                if l.starts_at(p, tol(p)) {
+                    continue;
+                }
+                let Some(s) = screen.project(p) else { continue };
+                let dist = s.distance(px);
+                if dist <= APERTURE_PX {
+                    let edge = curve_ref(curve, t, p).map(|r| (r, drawn(curve, t)));
+                    found.push((dist, Crossing { point: p, line: k, path: path.cloned(), guide: false, curve: edge }));
                 }
             }
         }
+    };
+    for (place, part, piece) in scene.inferable_where(|b| near_ray(camera, size, &ray, *b)) {
+        let path = place.entity_path();
+        if (q.keep)(&Owner { path: &path, piece }) {
+            part.snaps.edges.iter().for_each(|e| meet(&e.curve, &place.transform, Some(&path)));
+        }
+    }
+    for e in q.tool_snaps.iter().flat_map(|s| &s.edges) {
+        meet(&e.curve, &DAffine3::IDENTITY, None);
     }
     for (shape, arc) in guide_arcs(&kept_guides(scene, q)) {
         for (k, l) in lines.iter().enumerate() {

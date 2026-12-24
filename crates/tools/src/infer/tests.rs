@@ -951,6 +951,114 @@ fn a_locked_line_along_an_edge_snaps_on_a_guide_seen_only() {
 }
 
 #[test]
+fn a_locked_line_is_aligned_on_the_crossings_beside_it() {
+    let mut e = top_editor(DVec3::ZERO);
+    let from = DVec3::new(50.0, 50.0, 0.0);
+    let lock = Some((DVec3::X, LineKind::Axis(0)));
+    let line = |x: f64, y: f64, dir: DVec3| GuideShape::Line { origin: DVec3::new(x, y, 0.0), dir };
+    // An askew guide across the level one at (400, 400): neither tells a place, their crossing does.
+    let askew = DVec3::new(1.0, 1.0, 0.0).normalize();
+    add_guide(&mut e, line(0.0, 400.0, DVec3::X));
+    add_guide(&mut e, line(0.0, 0.0, askew));
+    let over = |x: f64, y: f64| DVec3::new(x + 4.0, y + 3.0, 0.0);
+    let i = at_from(&e, over(400.0, 400.0), from, None, lock);
+    assert!(near(i.point, DVec3::new(400.0, 50.0, 0.0)), "{i:?}");
+    assert!(matches!(i.aligned, Some((_, InferKind::OnTwoLines(LineKind::Guide, LineKind::Guide)))), "{i:?}");
+    assert_eq!(i.kind.aligned_label(i.aligned.unwrap().1), "Sur l'axe rouge, aligné sur le croisement");
+    // A guide across an edge along the line, two edges, off the line.
+    add_box(&mut e, DVec3::new(600.0, -400.0, 0.0), DVec3::new(500.0, 200.0, 100.0));
+    add_guide(&mut e, GuideShape::Line { origin: DVec3::new(720.0, -200.0, 100.0), dir: askew });
+    let i = at_from(&e, DVec3::new(722.0, -202.0, 100.0), from, None, lock);
+    assert!(near(i.point, DVec3::new(720.0, 50.0, 0.0)), "{i:?}");
+    assert!(matches!(i.aligned, Some((_, InferKind::OnEdgeAndLine(LineKind::Guide)))), "{i:?}");
+    add_box(&mut e, DVec3::new(970.0, -700.0, 0.0), DVec3::new(60.0, 800.0, 100.0));
+    let i = at_from(&e, DVec3::new(972.0, -202.0, 100.0), from, None, lock);
+    assert!(near(i.point, DVec3::new(970.0, 50.0, 0.0)), "{i:?}");
+    assert!(matches!(i.aligned, Some((_, InferKind::OnTwoEdges))), "{i:?}");
+}
+
+#[test]
+fn two_guides_crossing_behind_a_solid_are_not_inferred() {
+    let mut e = top_editor(DVec3::ZERO);
+    add_guide(&mut e, GuideShape::Line { origin: DVec3::new(0.0, 100.0, 0.0), dir: DVec3::X });
+    add_guide(&mut e, GuideShape::Line { origin: DVec3::new(120.0, 0.0, 0.0), dir: DVec3::Y });
+    let over = DVec3::new(123.0, 102.0, 0.0);
+    assert_eq!(at(&e, over).kind, InferKind::OnTwoLines(LineKind::Guide, LineKind::Guide));
+    add_box(&mut e, DVec3::new(-300.0, -300.0, 0.0), DVec3::new(900.0, 900.0, 50.0));
+    assert_eq!(at(&e, over.with_z(50.0)).kind, InferKind::OnFace);
+}
+
+#[test]
+fn an_upright_guide_seen_end_on_still_crosses() {
+    let mut e = top_editor(DVec3::ZERO);
+    add_guide(&mut e, GuideShape::Line { origin: DVec3::new(0.0, 400.0, 0.0), dir: DVec3::X });
+    add_guide(&mut e, GuideShape::Line { origin: DVec3::new(300.0, 400.0, -50.0), dir: DVec3::Z });
+    let i = at(&e, DVec3::new(303.0, 402.0, 0.0));
+    assert_eq!(i.kind, InferKind::OnTwoLines(LineKind::Guide, LineKind::Guide), "{i:?}");
+    assert!(near(i.point, DVec3::new(300.0, 400.0, 0.0)), "{}", i.point);
+}
+
+#[test]
+fn a_line_crosses_what_the_tool_draws() {
+    let e = top_editor(DVec3::ZERO);
+    let curve = skraft_kernel::SnapCurve::Segment { a: DVec3::new(300.0, -400.0, 0.0), b: DVec3::new(300.0, 900.0, 0.0) };
+    let own = skraft_kernel::Snaps { edges: vec![skraft_kernel::SnapEdge { id: 0, curve }], ..Default::default() };
+    let keep = |_: &Owner<'_>| true;
+    let q = Query {
+        keep: &keep,
+        plane: (DVec3::ZERO, DVec3::Z),
+        origin: Some(DVec3::ZERO),
+        model_axes: false,
+        from: Some(DVec3::new(0.0, 50.0, 0.0)),
+        tracked: &[],
+        in_plane: false,
+        axes: [DVec3::X, DVec3::Y, DVec3::Z],
+        reference: None,
+        lock: None,
+        tool_line: None,
+        box_corners: &[],
+        tool_points: &[],
+        tool_snaps: Some(&own),
+        grid: None,
+    };
+    let i = infer(e.scene(), &e.camera, e.viewport_size(), px(&e, DVec3::new(303.0, 53.0, 0.0)), &q).unwrap();
+    assert_eq!(i.kind, InferKind::OnEdgeAndLine(LineKind::Axis(0)), "{i:?}");
+    assert!(near(i.point, DVec3::new(300.0, 50.0, 0.0)), "{}", i.point);
+}
+
+#[test]
+fn a_protractor_takes_the_crossings_off_its_plane() {
+    let mut e = top_editor(DVec3::ZERO);
+    let guide = |origin: DVec3, dir: DVec3| GuideShape::Line { origin, dir };
+    add_guide(&mut e, guide(DVec3::new(0.0, 400.0, 60.0), DVec3::X));
+    add_guide(&mut e, guide(DVec3::new(300.0, 0.0, 60.0), DVec3::Y));
+    let keep = |_: &Owner<'_>| true;
+    let q = Query {
+        keep: &keep,
+        plane: (DVec3::ZERO, DVec3::Z),
+        origin: Some(DVec3::ZERO),
+        model_axes: false,
+        from: Some(DVec3::ZERO),
+        tracked: &[],
+        in_plane: true,
+        axes: [DVec3::X, DVec3::Y, DVec3::Z],
+        reference: None,
+        lock: None,
+        tool_line: None,
+        box_corners: &[],
+        tool_points: &[],
+        tool_snaps: None,
+        grid: None,
+    };
+    let at = |p: DVec3| infer(e.scene(), &e.camera, e.viewport_size(), px(&e, p), &q).unwrap();
+    let i = at(DVec3::new(303.0, 402.0, 60.0));
+    assert_eq!(i.kind, InferKind::OnTwoLines(LineKind::Guide, LineKind::Guide), "{i:?}");
+    assert!(near(i.point, DVec3::new(300.0, 400.0, 60.0)), "{}", i.point);
+    // Along one, off the plane: nothing, it gives another angle at each point.
+    assert_eq!(at(DVec3::new(600.0, 402.0, 60.0)).kind, InferKind::OnPlane);
+}
+
+#[test]
 fn guide_circles_are_arcs() {
     let mut e = top_editor(DVec3::ZERO);
     let c = DVec3::new(400.0, 400.0, 0.0);
