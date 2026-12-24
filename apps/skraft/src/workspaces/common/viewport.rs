@@ -620,7 +620,8 @@ impl Viewport {
         let zoom_at =
             |p: egui::Pos2| if nav.zoom_to_cursor { local(p) } else { DVec2::new(rect.width() as f64, rect.height() as f64) / 2.0 };
         let zoom_steps = nav.zoom_rate() * sign(style.wheel_reversed);
-        let (mods, events, time, zoom) = ui.input(|i| (i.modifiers, i.events.clone(), i.time, i.zoom_delta()));
+        let (mods, events, time) = ui.input(|i| (i.modifiers, i.events.clone(), i.time));
+        let zoom = crate::kit::scroll::zoom(ctx, nav.zoom_reversed());
         let nav_mods = Mods { shift: mods.shift, ctrl: mods.ctrl, alt: mods.alt, cmd: mac && mods.mac_cmd };
 
         // The style's gestures (docs/ui/navigation-styles.md). A drag starts past egui's threshold: a right

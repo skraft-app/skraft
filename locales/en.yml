@@ -968,6 +968,9 @@ prefs:
       shift_scroll: "%{shift} + two fingers"
       # {alt}: ⌥ on macOS, the key's name elsewhere.
       alt_scroll: "%{alt} + two fingers"
+      # {zoom}: ⌃ / ⌘ on macOS, Ctrl elsewhere.
+      zoom_scroll: "%{zoom} + two fingers"
+      zoom_reversed: "$t(prefs.navigation.mouse.wheel_reversed)"
       pinch: "Pinch"
       orbit: "Orbit"
     speeds:

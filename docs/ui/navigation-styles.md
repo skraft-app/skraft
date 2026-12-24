@@ -31,7 +31,12 @@ Decision records: [Navigation styles: presets of other programs, each gesture ed
 - The speeds and the orbit's directions (mouse and trackpad separately, [Interaction](../tools/interaction.md)) stay global
   preferences, outside the style. The wheel's direction is the style's
   (`NavStyle::wheel_reversed`), in the 3D view, a component's preview, the drawing's board and a
-  view being framed. **Why:** it is part of a program's habit.
+  view being framed, with Ctrl or ⌘ held too. **Why:** it is part of a program's habit.
+- **Two fingers with Ctrl or ⌘ zoom**, in every style; their direction is a global preference of
+  its own (`Navigation::trackpad_invert_zoom`), in the same four places. **Why:** it depends on
+  the system's scroll direction, not on a program, and one may want the mouse and the trackpad
+  apart. A pinch is never reversed: spreading the fingers comes closer. `kit::scroll::zoom`
+  tells the three apart, egui's `zoom_delta` mixing them.
 
 ## Model
 
@@ -197,7 +202,8 @@ section, each section a semibold title and a thin line (`style::settings_section
   side buttons) with the first modifiers it does not have yet, so it applies at once. The
   framed editor ends the section.
 - **Trackpad**: « Deux doigts », « ⇧ + deux doigts » and « ⌥ + deux doigts » (Orbite / Orbite
-  libre / Panoramique; Maj and Alt named off macOS), « Pincer » (Zoom, fixed), the trackpad's
+  libre / Panoramique; Maj and Alt named off macOS), « ⌃ / ⌘ + deux doigts » (Zoom, fixed, with
+  « inverser le sens »; Ctrl off macOS), « Pincer » (Zoom, fixed), the trackpad's
   orbit inversions.
 - **Vitesses**: orbit and zoom speeds, « Cible du zoom » (vers le curseur); then, under a line,
   « Valeurs par défaut ».

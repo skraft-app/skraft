@@ -344,7 +344,8 @@ impl Dialog {
         let mouse = glam::DVec2::new(sign(nav.mouse_invert_x), sign(nav.mouse_invert_y)) * nav.orbit_rate();
         let trackpad = glam::DVec2::new(sign(nav.trackpad_invert_x), sign(nav.trackpad_invert_y)) * nav.orbit_rate();
         let mac = ui.ctx().os() == egui::os::OperatingSystem::Mac;
-        let (mods, events, pinch) = ui.input(|i| (i.modifiers, i.events.clone(), i.zoom_delta()));
+        let (mods, events) = ui.input(|i| (i.modifiers, i.events.clone()));
+        let pinch = crate::kit::scroll::zoom(ui.ctx(), nav.zoom_reversed());
         let zoom_steps = nav.zoom_rate() * sign(nav.style.wheel_reversed);
         let nav_mods = Mods { shift: mods.shift, ctrl: mods.ctrl, alt: mods.alt, cmd: mac && mods.mac_cmd };
         let drag = |this: &mut Self, action: NavAction, d: egui::Vec2, rate: glam::DVec2| match action {
