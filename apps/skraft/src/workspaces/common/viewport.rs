@@ -1127,7 +1127,6 @@ impl Viewport {
     ) -> Option<R> {
         let doc = editor.document();
         let mut colours = self.sync(state, editor, theme);
-        let scene = editor.scene();
 
         let display = &doc.settings().display;
         // The palette's, not the document's (docs/render/look.md).
@@ -1278,7 +1277,7 @@ impl Viewport {
         self.overlays.clone_from(&overlays);
         let frame = render::Frame {
             view: cam.view(),
-            proj: cam.proj(aspect, scene.bounds()),
+            proj: cam.proj(aspect, view.bounds),
             background,
             style,
             batches: &batches,

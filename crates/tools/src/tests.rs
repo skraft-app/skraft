@@ -1579,6 +1579,28 @@ fn an_open_part_s_bodies_past_its_shape_are_in_the_scene_s_bounds() {
 }
 
 #[test]
+fn a_part_moved_or_copied_is_in_the_view_s_bounds() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(100.0, 100.0, 0.0), "20");
+    // At rest: the scene's.
+    assert_eq!(e.view().bounds, e.scene().bounds());
+    let grab = DVec3::new(100.0, 100.0, 20.0);
+    for copy in [false, true] {
+        e.set_tool(ToolKind::Move);
+        if copy {
+            e.input(ToolInput::Key { key: Key::Copy, mods: Modifiers::default() });
+        }
+        click(&mut e, grab);
+        hover(&mut e, grab + DVec3::new(600.0, 400.0, 0.0));
+        // Under way: where the preview is too, the scene's own unchanged.
+        let (_, hi) = e.view().bounds.unwrap();
+        assert!((hi - DVec3::new(700.0, 500.0, 20.0)).length() < 5.0, "copy {copy}: {hi}");
+        assert!(close(e.scene().bounds().unwrap().1, grab));
+        e.set_tool(ToolKind::Select);
+    }
+}
+
+#[test]
 fn component_occurrences_and_scene_caches() {
     let doc = Document::new();
     let root = doc.root();

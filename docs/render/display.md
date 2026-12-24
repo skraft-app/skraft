@@ -444,6 +444,11 @@ Decision record: [Dashes laid on the segment](../decisions/0032-dashes-laid-on-t
 
 ### Depth of lines
 
+- A parallel projection's depth range is that of what is drawn (`View::bounds`,
+  `Editor::drawn_bounds`): the scene's bounds, the open part's bodies included, grown by what a
+  tool previews out of them (a part moved, its copies, a shape drawn), which would be cut off
+  otherwise. Zoom extents keeps the scene's own. In perspective the depth has no end: not
+  worked out.
 - Lines that run past a parallel projection's depth range (infinite guides and axes) are
   clamped to it, not cut: the line pipeline uses `unclipped_depth` where the device has
   `DEPTH_CLIP_CONTROL` (`render::OPTIONAL_FEATURES`, which the app asks egui's device for).
