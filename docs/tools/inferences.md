@@ -34,7 +34,8 @@ every tool. A tool calls `cx.infer(px, keep, plane)`, `cx.infer_from(…)` or
   any), `hit` (what the ray hits, whatever was inferred: tools orient themselves on its
   face), `line` / `line2` (the line(s) the point is on: origin and unit direction; the app
   draws the guides from them), `edge` (the edge at the point, the next reference), `curve`
-  (the curve `edge` is taken from, as drawn: `infer::Curve`), `crossed` (where two curves
+  (the curve `edge` is taken from, as drawn: `infer::Curve`), `aligned` (what a point on a
+  locked line is aligned on, off it: its point and kind — [Locks](#locks)), `crossed` (where two curves
   cross, each of them there — [Tape measure and guides](tape-measure.md)).
 
 Decision record: [One inference engine on the exact B-rep](../decisions/0002-central-inference-engine.md).
@@ -242,7 +243,13 @@ aperture of the cursor's point on the line, the point snaps there (`OnTwoLines`)
 it without hovering it. A line of the scene that passes beside the locked one, at another
 height, is aligned with when hovered, if perpendicular to it; askew, the point would only slide
 with the cursor. As without a lock, the lines of the scene come after the points and before the
-edges: a part slid along an edge stops at the guides across it. Locks drop on every applied
+edges: a part slid along an edge stops at the guides across it.
+
+The feature aligned on is kept (`Inference::aligned`) when it fixes the place along the line: a
+point, a crossing, an edge, a guide or an axis across it (`Inference::tells_place_along`), not
+an edge askew. It is [marked too](#visual-feedback).
+
+Locks drop on every applied
 operation, on Esc, on a change of tool and on undo.
 
 Depending on the tool, the axis lock gives the direction (Move), the rotation axis (Rotate) or
@@ -283,6 +290,12 @@ gallery):
 - temporary, violet on a light edge: a ring for a tracked point (wide enough to surround the marker
   of the point hovered there), the middle of two tracked points (a small dot; aimed at, a wide
   ring around the dot, with a dashed line between the two points).
+
+A point on a locked line **aligned on a feature off it** shows both: its own marker on the line,
+the feature's marker where it is, the tracked points' dashed violet line between them, and a
+tooltip naming the two ("On red axis, aligned with endpoint", `InferKind::aligned_label`). Seen
+one on the other, the feature's marker alone. *Why:* the line's marker alone looked the same
+aligned or sliding freely (issue #71).
 
 A tool marks the points of its own with the same markers (`Drawer::marker`, a `PointMarker`):
 the Prism's corner it aligns on is ringed as a tracked point, with the dashed line to the

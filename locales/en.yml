@@ -2558,6 +2558,21 @@ infer:
     tangent: "Tangent to arc"
     radial: "Perpendicular to arc"
     tool: "On revolution axis"
+  aligned: "%{line}, aligned with %{feature}"
+  aligned_on:
+    endpoint: "endpoint"
+    guide_point: "guide point"
+    midpoint: "midpoint"
+    third: "third"
+    tracked_middle: "middle of tracked points"
+    box_corner: "box corner"
+    center: "center"
+    origin: "origin"
+    crossing: "crossing"
+    edge: "edge"
+    guide: "guide"
+    axis: "%{axis} axis"
+    tool: "revolution axis"
 
 operation:
   # A component given new axes (decision 0054).

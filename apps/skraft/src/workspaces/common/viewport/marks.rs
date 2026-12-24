@@ -114,8 +114,8 @@ pub(super) fn paint_tool_markers(painter: &egui::Painter, rect: egui::Rect, edit
     }
 }
 
-/// The dashed violet line of the tracked points from `a` to `b` (screen), stopped at the
-/// rings of the markers on both.
+/// The dashed violet line of the temporary references (tracked points, what a held line is
+/// aligned on) from `a` to `b` (screen), stopped at the rings of the markers on both.
 fn tracked_dash(painter: &egui::Painter, a: egui::Pos2, b: egui::Pos2, theme: &Theme) {
     if a.distance(b) > 14.0 {
         let u = (b - a).normalized();
@@ -287,6 +287,35 @@ fn place(
         .unwrap_or_else(|| at(a + d * 0.5))
 }
 
+/// The marker of a point inferred as `kind`, in its colour (docs/tools/inferences.md#visual-feedback).
+fn inference_marker(kind: InferKind, theme: &Theme) -> Option<Marker> {
+    // The line's ink (linear, the light mode's), in the mode's inks, to sRGB.
+    let line_color = |k: InferKind| color(theme.ink(skraft_tools::tools::guide_color(k)));
+    let (edge, face, guide) = (color(theme.on_edge), color(theme.on_face), line_color(InferKind::OnGuide));
+    match kind {
+        InferKind::Endpoint => Some(Marker::Point(color(theme.endpoint))),
+        InferKind::Midpoint => Some(Marker::Point(color(theme.midpoint))),
+        InferKind::Third => Some(Marker::Third(color(theme.third))),
+        InferKind::TrackedMiddle => Some(Marker::TrackedMiddle { aimed: true }),
+        InferKind::BoxCorner => Some(Marker::Point(color(theme.endpoint))),
+        InferKind::Center => Some(Marker::Center(color(theme.center))),
+        InferKind::Origin => Some(Marker::Point(color(theme.origin))),
+        InferKind::GuidePoint => Some(Marker::Point(guide)),
+        // Where two cross: a line's colour when one is there (the first of two, the start
+        // point's), else a guide circle's, else the edges'.
+        InferKind::OnTwoLines(..) | InferKind::OnEdgeAndLine(_) | InferKind::OnGuideAndLine(_) | InferKind::OnFaceAndLine(_) => {
+            Some(Marker::Cross(line_color(kind)))
+        }
+        InferKind::OnGuideAndEdge | InferKind::OnTwoGuides => Some(Marker::Cross(guide)),
+        InferKind::OnTwoEdges | InferKind::OnEdgeAndFace => Some(Marker::Cross(edge)),
+        InferKind::OnEdge => Some(Marker::OnCurve(edge)),
+        InferKind::OnFace => Some(Marker::OnFace(face)),
+        InferKind::OnLine(_) | InferKind::OnGuide => Some(Marker::OnCurve(line_color(kind))),
+        InferKind::OnGrid => Some(Marker::Cross(color(theme.grid))),
+        InferKind::OnPlane => None,
+    }
+}
+
 /// The inferred point's marker, coloured by kind, and its tooltip by the cursor (docs/tools/inferences.md).
 /// What it draws (screen), for the lengths to keep clear of.
 pub(super) fn paint_inference(
@@ -334,35 +363,21 @@ pub(super) fn paint_inference(
     if kind != InferKind::OnPlane {
         mark(at);
     }
-    // The line's ink (linear, the light mode's), in the mode's inks, to sRGB.
-    let line_color = |k: InferKind| color(theme.ink(skraft_tools::tools::guide_color(k)));
-    let (edge, face, guide) = (color(theme.on_edge), color(theme.on_face), line_color(InferKind::OnGuide));
-    let marker = match kind {
-        InferKind::Endpoint => Some(Marker::Point(color(theme.endpoint))),
-        InferKind::Midpoint => Some(Marker::Point(color(theme.midpoint))),
-        InferKind::Third => Some(Marker::Third(color(theme.third))),
-        InferKind::TrackedMiddle => Some(Marker::TrackedMiddle { aimed: true }),
-        InferKind::BoxCorner => Some(Marker::Point(color(theme.endpoint))),
-        InferKind::Center => Some(Marker::Center(color(theme.center))),
-        InferKind::Origin => Some(Marker::Point(color(theme.origin))),
-        InferKind::GuidePoint => Some(Marker::Point(guide)),
-        // Where two cross: a line's colour when one is there (the first of two, the start
-        // point's), else a guide circle's, else the edges'.
-        InferKind::OnTwoLines(..) | InferKind::OnEdgeAndLine(_) | InferKind::OnGuideAndLine(_) | InferKind::OnFaceAndLine(_) => {
-            Some(Marker::Cross(line_color(kind)))
-        }
-        InferKind::OnGuideAndEdge | InferKind::OnTwoGuides => Some(Marker::Cross(guide)),
-        InferKind::OnTwoEdges | InferKind::OnEdgeAndFace => Some(Marker::Cross(edge)),
-        InferKind::OnEdge => Some(Marker::OnCurve(edge)),
-        InferKind::OnFace => Some(Marker::OnFace(face)),
-        InferKind::OnLine(_) | InferKind::OnGuide => Some(Marker::OnCurve(line_color(kind))),
-        InferKind::OnGrid => Some(Marker::Cross(color(theme.grid))),
-        InferKind::OnPlane => None,
-    };
-    if let Some(m) = marker {
+    // Held on a line, aligned on a feature off it: that feature marked as it is alone, a dashed
+    // line from it to the point.
+    let aligned = editor.inference_aligned();
+    let feature = aligned.and_then(|(p, k)| Some((to_screen(p)?, inference_marker(k, theme)?)));
+    // Seen one on the other, the feature's marker alone tells more.
+    if let Some(m) = inference_marker(kind, theme).filter(|_| feature.is_none_or(|(f, _)| f.distance(at) > 1.0)) {
         overlay::marker(painter, at, m, theme);
     }
-    let label = match (kind.label(), editor.inference_tip()) {
+    if let Some((f, m)) = feature {
+        tracked_dash(painter, f, at, theme);
+        overlay::marker(painter, f, m, theme);
+        mark(f);
+    }
+    let name = aligned.map_or_else(|| kind.label(), |(_, on)| kind.aligned_label(on));
+    let label = match (name, editor.inference_tip()) {
         (label, None) => label,
         (label, Some(tip)) if label.is_empty() => tip,
         (label, Some(tip)) => format!("{label}\n{tip}"),

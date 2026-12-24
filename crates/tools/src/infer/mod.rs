@@ -306,6 +306,36 @@ impl InferKind {
             InferKind::OnPlane => String::new(),
         }
     }
+
+    /// The tooltip of a point of this kind on a locked line, aligned on a feature of the kind
+    /// `on` ([`Inference::aligned`]).
+    pub fn aligned_label(self, on: InferKind) -> String {
+        let feature = match on {
+            InferKind::Endpoint => t!("infer.aligned_on.endpoint"),
+            InferKind::GuidePoint => t!("infer.aligned_on.guide_point"),
+            InferKind::Midpoint => t!("infer.aligned_on.midpoint"),
+            InferKind::Third => t!("infer.aligned_on.third"),
+            InferKind::TrackedMiddle => t!("infer.aligned_on.tracked_middle"),
+            InferKind::BoxCorner => t!("infer.aligned_on.box_corner"),
+            InferKind::Center => t!("infer.aligned_on.center"),
+            InferKind::Origin => t!("infer.aligned_on.origin"),
+            InferKind::OnEdgeAndLine(_)
+            | InferKind::OnTwoLines(..)
+            | InferKind::OnGuideAndLine(_)
+            | InferKind::OnGuideAndEdge
+            | InferKind::OnTwoGuides
+            | InferKind::OnTwoEdges
+            | InferKind::OnEdgeAndFace
+            | InferKind::OnFaceAndLine(_) => t!("infer.aligned_on.crossing"),
+            InferKind::OnEdge => t!("infer.aligned_on.edge"),
+            InferKind::OnGuide | InferKind::OnLine(LineKind::Guide) => t!("infer.aligned_on.guide"),
+            InferKind::OnLine(LineKind::Tool) => t!("infer.aligned_on.tool"),
+            InferKind::OnLine(l) if let Some(k) = l.axis() => t!("infer.aligned_on.axis", axis = axis_name(k)),
+            // Nothing a line aligns on.
+            InferKind::OnLine(_) | InferKind::OnFace | InferKind::OnGrid | InferKind::OnPlane => return self.label(),
+        };
+        t!("infer.aligned", line = self.label(), feature = feature)
+    }
 }
 
 /// The edge a point was inferred on, as a reference for the next lines (world, unit vectors).
@@ -351,6 +381,10 @@ pub struct Inference {
     pub edge: Option<EdgeRef>,
     /// The curve `edge` is taken from, as drawn (an edge, a guide, an axis).
     pub curve: Option<Curve>,
+    /// For a point on a locked line, taken from a feature hovered off it: that feature's point
+    /// and kind, marked too. None where it fixes no place along the line (an edge askew to it:
+    /// the point slides with the cursor).
+    pub aligned: Option<(DVec3, InferKind)>,
     /// For a point where two curves cross — edges, guides, the axes as drawn —: each of them
     /// there, as `edge` would give it, with the curve itself (the tape's guide from a crossing
     /// picks one). Not a reference for the next lines: `edge` stays empty.
@@ -423,7 +457,7 @@ impl Inference {
     /// A point on no line: of the geometry, of a face or of the fallback plane.
     fn at(point: DVec3, kind: InferKind, path: Option<EntityPath>, hit: Option<Hit>, edge: Option<(EdgeRef, Curve)>) -> Self {
         let (edge, curve) = edge.unzip();
-        Inference { point, kind, path, hit, line: None, line2: None, edge, curve, crossed: Vec::new() }
+        Inference { point, kind, path, hit, line: None, line2: None, edge, curve, aligned: None, crossed: Vec::new() }
     }
 
     /// A point of the box of what the tool takes, `hit` being what the ray hits.
@@ -435,7 +469,7 @@ impl Inference {
     fn on_lines(point: DVec3, kind: InferKind, path: Option<EntityPath>, hit: Option<Hit>, a: &Line, b: Option<&Line>) -> Self {
         let crossed = b.map_or_else(Vec::new, |b| [a, b].iter().filter_map(|l| l.as_ref()).collect());
         let (line, line2) = (Some((a.origin, a.dir)), b.map(|b| (b.origin, b.dir)));
-        Inference { point, kind, path, hit, line, line2, edge: None, curve: None, crossed }
+        Inference { point, kind, path, hit, line, line2, edge: None, curve: None, aligned: None, crossed }
     }
 }
 
@@ -571,31 +605,36 @@ pub fn infer(scene: &DisplayScene, camera: &Camera, size: DVec2, px: DVec2, q: &
         let scene_lines = || others.iter().filter(|t| t.kind.is_fixed());
         let tracked_axes = || others.iter().filter(|t| matches!(t.kind, LineKind::TrackedAxis(_)));
         let at = screen.project(on_line(&ray, &screen, px, &l, hit.as_ref()));
-        let aligned = |p: DVec3| origin + l.dir * (p - origin).dot(l.dir);
+        // The point of the line nearest to `p`, a point of the feature `on` when that fixes it.
+        let aligned = |p: DVec3, on: Option<InferKind>| {
+            let point = origin + l.dir * (p - origin).dot(l.dir);
+            let i = Inference::on_lines(point, InferKind::OnLine(l.kind), None, hit.clone(), &l, None);
+            Some(Inference { aligned: on.map(|k| (p, k)), ..i })
+        };
         let crossed = |p: DVec3, t: Line, hit| Some(Inference::on_lines(p, InferKind::OnTwoLines(l.kind, t.kind), None, hit, &l, Some(&t)));
         // Where a guide or an axis as drawn crosses the locked line, near the cursor.
         let on_scene = at.and_then(|at| locked_crossing(camera, size, &screen, at, &l, scene_lines(), seen));
         let dist = |p: DVec3| screen.project(p).map_or(f64::INFINITY, |s| s.distance(px));
         // In the order of the ranks: a crossing ranks with the points built (a third…), the
         // nearer wins; the lines of the scene come before the edges.
-        let point = match &base {
+        match &base {
             // A point hovered: the point of the line nearest to it.
             Some(b)
                 if b.kind.rank() < InferKind::Third.rank()
                     || b.kind.rank() == InferKind::Third.rank() && on_scene.is_none_or(|(p, _)| dist(b.point) <= dist(p)) =>
             {
-                aligned(b.point)
+                return aligned(b.point, Some(b.kind));
             }
             _ if let Some((p, t)) = on_scene => return crossed(p, t, hit),
             // One hovered across the locked line, passing beside it: aligned with it. Not
             // askew: the point would only slide with the cursor.
-            _ if let Some((p, _)) =
+            _ if let Some((p, t)) =
                 line_under(camera, size, &screen, px, hit.as_ref(), scene_lines().filter(|t| t.dir.dot(l.dir).abs() < 1e-6), seen) =>
             {
-                aligned(p)
+                return aligned(p, Some(InferKind::OnLine(t.kind)));
             }
-            // An edge or a guide circle hovered.
-            Some(b) if b.kind.is_feature() => aligned(b.point),
+            // An edge or a guide circle hovered: askew, the point slides with the cursor.
+            Some(b) if b.kind.is_feature() => return aligned(b.point, b.tells_place_along(l.dir).then_some(b.kind)),
             // Where a tracked point's axis crosses the locked line, near the cursor: aligned
             // with that point.
             _ if let Some((p, t)) = at.and_then(|at| locked_crossing(camera, size, &screen, at, &l, tracked_axes(), seen)) => {
@@ -607,8 +646,9 @@ pub fn infer(scene: &DisplayScene, camera: &Camera, size: DVec2, px: DVec2, q: &
             {
                 return Some(on_face_and_line(p, &l, hit.clone()));
             }
-            _ => on_line(&ray, &screen, px, &l, hit.as_ref()),
-        };
+            _ => {}
+        }
+        let point = on_line(&ray, &screen, px, &l, hit.as_ref());
         return Some(Inference::on_lines(point, InferKind::OnLine(l.kind), None, hit, &l, None));
     }
     // Points of the geometry beat what lines give; a third only ranks with the points they build.
