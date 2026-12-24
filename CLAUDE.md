@@ -11,7 +11,8 @@ A simple, intuitive 3D modeller on real solids: exact B-reps computed by the Sol
   scratch); a program runs with `cargo run --bin <name>`, its dependencies' features its own
   package's (a worktree clones a `cargo build --workspace`'s cache: after a `cargo clean`,
   build main so, not only `cargo run`). While working, only the topic's tests, by name; before
-  a merge, `scripts/check.sh` once, on the tree that lands on `main`: the checks the diff calls
+  a merge, `scripts/check.sh` once, on the tree that lands on `main` (`main` moved: merge it
+  into the branch first): the checks the diff calls
   for, none for docs, the guide's for the guide, all for code
   ([docs/tests.md](docs/tests.md#running-them)).
 - Run the app from the debug build, `cargo run --bin skraft` (`target/debug/skraft`); never

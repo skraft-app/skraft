@@ -127,9 +127,9 @@ measured by its parts, not by the offcut it holds; the offcuts go last, and a st
 runs along the sheet's edge stays there, so that this offcut stays whole. The sorting changes
 neither the cuts nor the offcuts, only their order.
 
-<!-- src: 2c827d8e8c53 -->
+<!-- src: 7ba12f73cf41 -->
 The group keeps its settings. The “Presets” menu saves them to “My defaults”, which a group
-without its own takes, or to a named preset (“Table saw”, “CNC”), taken back in one click; the
+without its own takes, or to a named preset ("Table saw", "CNC"), taken back in one click; the
 formats and offcuts stay the group's.
 
 <!-- src: 03caeb6abca2 -->
@@ -269,7 +269,7 @@ outlines and their machinings.
 <!-- src: a65cfc39c683 -->
 3. Click “Export”.
 
-<!-- src: d5cffa98330c -->
+<!-- src: 3015b0a00f5b -->
 There is one file per sheet; identical sheets make a single one, with their number in its name: “Sheet
 01 (x2).svg”. A single file is saved where you like; several go to a new folder, in the place chosen.
 In the browser, they are gathered in a zip file.
@@ -347,9 +347,9 @@ The other way, hovering a row with the pointer marks every copy of that part in 
 <!-- src: b4e3d9d5ccf2 -->
 ## Finding a part
 
-<!-- src: 497bcb70bad3 -->
+<!-- src: 0a0d3780db55 -->
 The search field, at the top of the list, keeps only the parts whose name or material holds each
-word typed, ignoring capitals and accents: “oak stil” keeps the oak stiles. Like a selection, the
+word typed, ignoring capitals and accents: "oak stil" keeps the oak stiles. Like a selection, the
 search holds for the whole list: the “Summary”, the totals, the print and the cutting diagrams
 count only those parts. A line says so at the top of the list. Esc or the cross at the end of the
 field clears it.
@@ -358,8 +358,8 @@ field clears it.
 With a selection or a search, each part keeps its letter, the one it has in the list of the
 whole model: its cutting diagrams carry the same letters as the full list.
 
-<!-- src: 972d55349bde -->
-![“Part#2” searched: the list keeps only it, with its letter B](../images/en/parts-11-search.png)
+<!-- src: 57c1eca5d359 -->
+!["Part#2" searched: the list keeps only it, with its letter B](../images/en/parts-11-search.png)
 
 
 <!-- src: d24356072132 -->
@@ -441,7 +441,7 @@ A click on a row, or on the pencil at the end of its name, opens the part's box.
 with “Edit…” in the “Entity Info”, and in the [library](library.md) with a double-click or with
 “Edit” in its menu.
 
-<!-- src: 1d39ff4f2da2 -->
+<!-- src: e40793a2e215 -->
 At the top, the part in 3D. Drag to turn it, with Shift to pan it; the other gestures are the 3D
 view's, set in the preferences. The buttons on the left show it in isometric, top, front or right
 view; “Zoom Extents”, or a double-click, frames it again.

@@ -32,7 +32,7 @@ pièce ouverte, il en devient un solide, qui ajoute ou enlève de la matière
 
 ### Mesurer sur plats
 
-Un pied ou un écrou hexagonal se mesure souvent d'un côté à l'autre, « sur plats ». Avec
+Un pied ou un écrou hexagonal se mesure souvent d'un côté à l'autre, "sur plats". Avec
 « Point » sur « Milieu », le point cliqué est le milieu d'un côté ; avec « Mesure » sur
 « Diamètre », la longueur tapée va d'un côté au côté opposé. Ici, un poteau octogonal de 80 sur
 plats, ses arêtes arrondies d'un « Congé » de 4 : `8s`, `4r`, puis le centre et `80;300`.

@@ -12,7 +12,7 @@ pièce effacée ou remplacée reste là, prête à être reposée.
 ![La bibliothèque : deux pièces dans le modèle](../images/fr/library-01-panel.png)
 
 Le champ « Rechercher » ne garde que les noms qui contiennent ce qui est tapé, sans tenir compte
-des majuscules ni des accents : `etag` trouve « Étagère ». À sa droite, « Vignettes » montre
+des majuscules ni des accents : `etag` trouve "Étagère". À sa droite, « Vignettes » montre
 chaque pièce en image, « Liste » une ligne par pièce.
 
 ## Placer une pièce

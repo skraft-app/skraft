@@ -21,7 +21,7 @@ Où : onglet « Inspecter », groupe « Exporter ». Pas de raccourci par défau
    ![Un panneau vu de dessus : son contour en bleu, ses usinages à leur profondeur, leurs débords en tirets](../images/fr/export-flat-02-preview.png)
 
 3. Cliquer : le système demande où enregistrer le fichier. Il porte le nom de la pièce et celui
-   du côté, « Pièce#1 - DESSUS.dxf ».
+   du côté, "Pièce#1 - DESSUS.dxf".
 
 L'outil reste actif, pour un autre côté ou une autre pièce.
 

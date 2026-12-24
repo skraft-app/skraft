@@ -15,9 +15,9 @@ to be placed again.
 <!-- src: 19f0c90fd570 -->
 ![The library: two parts in the model](../images/en/library-01-panel.png)
 
-<!-- src: 18cb09b89a54 -->
+<!-- src: 77cee49c372f -->
 The “Search” field keeps only the names holding what is typed, ignoring case and accents:
-`etag` finds “Étagère”. On its right, “Thumbnails” shows each part as a picture, “List” one row
+`etag` finds "Étagère". On its right, “Thumbnails” shows each part as a picture, “List” one row
 per part.
 
 <!-- src: 7be3e1b69aac -->

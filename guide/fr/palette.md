@@ -22,7 +22,7 @@ Taper quelques lettres de son nom : la liste ne garde que les commandes dont le 
 tous les mots tapés, dans n'importe quel ordre. Les accents et les majuscules ne comptent pas :
 `panneau` trouve « Panneau Infos sur l'entité », « Panneau Navigateur » et les autres panneaux.
 
-![« panneau » tapé : les commandes qui montrent ou masquent les panneaux](../images/fr/palette-02-search.png)
+!["panneau" tapé : les commandes qui montrent ou masquent les panneaux](../images/fr/palette-02-search.png)
 
 On peut aussi taper un raccourci pour retrouver sa commande : `e`, `⇧⌘Z`, ou `maj+cmd+z` (les
 touches dans n'importe quel ordre, par leur nom ou leur symbole). Les commandes qui ont ce

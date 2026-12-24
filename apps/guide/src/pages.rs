@@ -160,8 +160,32 @@ pub fn images(text: &str, language: &str) -> Vec<(usize, String)> {
 
 /// Whether `label` is one of `texts`, as the app shows it: a text's `%{…}` (the app's name, a
 /// count) standing for any words (« À propos de Skraft » is `À propos de %{app}`).
+/// The last one may stand for none (« Éditer le corps » is `Éditer le corps %{name}`), and the
+/// ellipsis the code adds is let go. A text of placeholders only (`%{title} : %{detail}`) is no
+/// label's: it would fit any.
 pub fn is_text<'a>(label: &str, texts: impl IntoIterator<Item = &'a String>) -> bool {
-    texts.into_iter().any(|t| fits(label, t))
+    let label = label.strip_suffix('…').unwrap_or(label);
+    texts.into_iter().any(|t| label == t || (has_words(t) && (fits(label, t) || without_last(t) == Some(label))))
+}
+
+/// Whether `label` has words the catalog can hold: not « + », « 16:9 » nor « Ø 24 », nor the
+/// acronyms no language translates (« PNG »).
+pub fn is_worded(label: &str) -> bool {
+    label.split(|c: char| !c.is_alphabetic()).any(|w| w.chars().count() > 1 && w.chars().any(char::is_lowercase))
+}
+
+/// `text` without the placeholder that ends it, its only one.
+fn without_last(text: &str) -> Option<&str> {
+    let (fixed, placeholder) = text.split_once("%{")?;
+    (placeholder.find('}') == Some(placeholder.len() - 1)).then(|| fixed.trim_end())
+}
+
+/// Whether `text` has words of its own, outside its placeholders.
+fn has_words(text: &str) -> bool {
+    text.split("%{").enumerate().any(|(i, p)| {
+        let fixed = if i == 0 { p } else { p.split_once('}').map_or(p, |(_, rest)| rest) };
+        fixed.chars().any(char::is_alphabetic)
+    })
 }
 
 /// Does `label` fit the template `text`: its fixed parts in order, each `%{…}` any words.
@@ -213,6 +237,12 @@ mod tests {
         assert!(fits("3 pièces", "%{count} pièces"));
         assert!(!fits("À propos", "À propos de %{app}"));
         assert!(fits("Cuboïde", "Cuboïde") && !fits("Cuboïde", "Cuboïdes"));
+        let texts = ["%{title} : %{detail}", "%{size}", "%{count} pièces", "+"].map(String::from);
+        assert!(is_text("3 pièces", &texts) && is_text("+", &texts));
+        assert!(!is_text("No such : label", &texts));
+        let texts = ["Modifier", "Éditer le corps %{name}"].map(String::from);
+        assert!(is_text("Modifier…", &texts) && is_text("Éditer le corps", &texts) && !is_text("Éditer", &texts));
+        assert!(is_worded("Cuboïde") && !is_worded("16:9") && !is_worded("Ø 24") && !is_worded("+") && !is_worded("PNG"));
     }
 
     #[test]

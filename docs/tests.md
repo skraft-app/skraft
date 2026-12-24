@@ -18,8 +18,9 @@ crate's inside), its tests through the public API in its `tests/` folder, one bi
   `cargo nextest run --workspace --test model stretch`: only that binary is built, not every
   crate above the one changed. Unit tests have no such selector short of `-p`: the name alone.
 - **Before a merge**: `scripts/check.sh`, once, on the tree that lands on `main` — the
-  branch's when `main` has not moved since the branch left it (the script says when it has),
-  else the merge's, before pushing. It runs what the diff from the branch's base calls for:
+  branch's. When `main` has moved since the branch left it (the script says so), merge `main`
+  into the branch first, then check: the `merge --no-ff` lands that same tree, and the
+  branch's worktree has the cache warm. It runs what the diff from the branch's base calls for:
 
   | The diff touches | Runs | Takes (warm cache) |
   |---|---|---|
@@ -34,12 +35,18 @@ crate's inside), its tests through the public API in its `tests/` folder, one bi
   `main`'s web build once broke unseen. `--full` runs everything whatever the diff;
   `--release`, before a version's tag, holds the translations too, the
   guide's ([User guide](guide.md#translations)) and the interface's
-  ([Texts](ui/texts.md#catching-up)).
+  ([Texts](ui/texts.md#catching-up)). On a tree already checked in full, it runs those two
+  only: Clippy, the suite and wasm would say the same again.
 
-  The merge's tree is checked where the build cache is warm: the main worktree when it is on
-  `main`, else a worktree on `main` made with the cache (`scripts/new-worktree.sh merge-main
+  A merge's tree checked after all on `main` is checked where the build cache is warm: the main
+  worktree when it is on `main`, else a worktree on `main` made with the cache (`scripts/new-worktree.sh merge-main
   main`, removed, `main` kept, by `scripts/drop-worktree.sh merge-main`) — never a bare `git
   worktree add`, which builds everything again (several minutes).
+
+  A new worktree compiles only what differs from main's last build: its files the same as
+  main's take main's times (`scripts/same-times.py`), Cargo judging by them. `main`'s cache is
+  brought up to date in the background once a merged worktree is dropped
+  (`scripts/warm-main.sh`); a worktree asked for meanwhile waits for it.
 - **On a pull request**: every check, in CI (`.github/workflows/checks.yml`), the guide's
   translations left to lag.
 

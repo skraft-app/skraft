@@ -29,8 +29,8 @@ Type a few letters of its name: the list keeps only the commands whose name hold
 typed, in any order. Accents and capitals do not count: `panel` finds “Entity Info Panel”,
 “Navigator Panel” and the other panels.
 
-<!-- src: 8f3c96484acc -->
-![“panel” typed: the commands that show or hide the panels](../images/en/palette-02-search.png)
+<!-- src: 332e7db503b9 -->
+!["panel" typed: the commands that show or hide the panels](../images/en/palette-02-search.png)
 
 <!-- src: 3eea49f3491d -->
 You can also type a shortcut to find its command: `e`, `⇧⌘Z`, or `shift+cmd+z` (the keys in any

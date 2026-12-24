@@ -166,8 +166,10 @@ The pages hold to the app and to their scenarios (`apps/guide/tests/guide/pages.
 
 - **The interface's words**: what a page quotes between « » is a text of `locales/fr.yml`
   exactly, its `$t(…)` references resolved (`skraft_i18n::texts`), a `%{…}` standing for the
-  words the app puts there (« À propos de Skraft » is `À propos de %{app}`). « » are kept for the
-  interface's words; other quotes are "…". A label renamed in the catalog fails the page that
+  words the app puts there (« À propos de Skraft » is `À propos de %{app}`), or for none at the
+  text's end (« Éditer le corps »). A text of placeholders only fits no label, it would fit
+  any; a label without a word to translate (« 16:9 », « + », « PNG ») is not checked. « » are kept for the
+  interface's words; other quotes (what one types, a file's name) are "…". A label renamed in the catalog fails the page that
   quotes it, named with its line.
 - **The images**: every image a page shows (`![…](../images/<language>/<shot>.png)`) is a
   scenario's shot and is made; every shot is shown by a page; every file of

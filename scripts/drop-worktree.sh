@@ -11,6 +11,9 @@
 # A worktree on main (scripts/new-worktree.sh <name> main, to merge into main while the main
 # worktree is on another branch, with the build cache) is removed, main kept.
 #
+# Main's build cache is then brought up to date in the background (scripts/warm-main.sh), for the
+# next worktree; not after --unmerged, main being what it was.
+#
 # Refused, nothing removed: changes not committed in the worktree (commit them, or remove it
 # by hand with `git worktree remove --force`), or a process running from it (an app, a build,
 # an MCP server: stop it first).
@@ -103,3 +106,4 @@ git -C "$main" worktree remove "$dest"
 # main worktree is on another branch) leaves main where it is.
 [ -z "$branch" ] || [ "$branch" = "main" ] || git -C "$main" branch -D "$branch"
 echo "$dest removed."
+$unmerged || "$main/scripts/warm-main.sh"

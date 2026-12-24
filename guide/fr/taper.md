@@ -103,7 +103,7 @@ l'autre.
 1. **« Mesure » : Angle** : la pente se donne et se garde par son angle.
 2. **« Mesure » : Retrait** : la pente se donne et se garde par le retrait au pied des faces.
 3. **« Retrait »** (ou **« Angle »**) : la valeur de la pente. Son `×` remet 2 mm (ou 3°).
-4. **« max »** : la plus forte pente qui se construit ; un clic la prend.
+4. **« 35° max »**, par exemple : la plus forte pente qui se construit ; un clic la prend.
 
 ## Les touches
 

@@ -79,10 +79,10 @@ The standard dimensions, the ones found in shops:
 <!-- src: efe827ea721b -->
 ![A sheet and its standard dimensions](../images/en/materials-01-standards.png)
 
-<!-- src: b1f85113b423 -->
+<!-- src: 5bd80a9eb6da -->
 A new category starts from that category's **defaults**: at first, OpenCutList's. At the end of
 the tabs' row, the “Presets” menu saves the material's values to its category's “My defaults”,
-or to a named preset (“Supplier A plywood”), and gives them back in one click; “Original values”
+or to a named preset ("Supplier A plywood"), and gives them back in one click; “Original values”
 takes OpenCutList's back.
 
 <!-- src: a995fc00c69e -->

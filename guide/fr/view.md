@@ -40,7 +40,8 @@ dessin. Chaque geste du bouton y tient sur une ligne, où l'on choisit les touch
 ⌃, ⌥, ⌘ sur Mac ; Maj, Ctrl, Alt ailleurs), le déclencheur (« Glisser », « Clic » ou
 « Double-clic ») et ce qu'il fait (« Orbite », « Panoramique », « Zoom étendu », « Vue
 précédente »…). « Ajouter un geste » en ajoute une ligne, la croix la supprime.
-Dès qu'un geste change, le style devient « Personnalisé » ; « Rétablir » revient à l'original.
+Dès qu'un geste change, le style devient « Personnalisé (Onshape) », par
+exemple ; « Rétablir Onshape » revient à l'original.
 
 Pour tester sa souris, on appuie sur l'un de ses boutons, le pointeur au-dessus du dessin : le
 bouton reçu s'allume et devient celui qu'on règle. Si rien ne s'allume, Skraft ne reçoit pas ce
@@ -51,7 +52,7 @@ bouton. Si un raccourci clavier arrive à sa place, la ligne sous le dessin le d
 C'est alors le pilote de la souris qui l'envoie à la place du bouton : c'est le cas de certaines
 souris de CAO (3Dconnexion, Logitech…), dont le logiciel règle les boutons application par
 application. Dans ce logiciel, faire envoyer à Skraft un clic du bouton du milieu, ou les
-boutons « Précédent » et « Suivant » du navigateur pour les boutons de côté. Skraft ne reconnaît
+boutons "Précédent" et "Suivant" du navigateur pour les boutons de côté. Skraft ne reconnaît
 pas d'autres boutons que ces cinq-là.
 
 ## La barre de vue
