@@ -48,6 +48,8 @@ common:
   module: "Module"
   materials: "Materials"
 
+date: "%{month}/%{day}/%{year}"
+
 key:
   option: "Option"
   ctrl: "Ctrl"

@@ -1,5 +1,6 @@
 //! The clock and calendar dates without a date library, native and web.
 
+use skraft_i18n::t;
 use web_time::{SystemTime, UNIX_EPOCH};
 
 /// Now, in seconds since 1970.
@@ -54,13 +55,14 @@ pub fn days(t: SystemTime) -> i64 {
     t.duration_since(UNIX_EPOCH).map_or(0, |d| (d.as_secs() / 86_400) as i64)
 }
 
-/// The day `days` from 1970-01-01, day/month/year (« 17/12/2026 »).
+/// The day `days` from 1970-01-01 in figures, as the texts' language writes it: « 17/12/2026 »,
+/// « 12/17/2026 » in American English, « 17.12.2026 » in German.
 pub fn format(days: i64) -> String {
     let (y, m, d) = civil_from_days(days);
-    format!("{d:02}/{m:02}/{y}")
+    t!("date", day = format!("{d:02}"), month = format!("{m:02}"), year = y)
 }
 
-/// Today's date, day/month/year (UTC): a drawing's `{date}`, a printed page's.
+/// Today's date ([`format`], UTC): a drawing's `{date}`, a printed page's.
 pub fn today() -> String {
     format(days(SystemTime::now()))
 }
@@ -112,7 +114,9 @@ mod tests {
         assert_eq!(civil_from_days(0), (1970, 1, 1));
         assert_eq!(civil_from_days(11_016), (2000, 2, 29));
         assert_eq!(civil_from_days(20_774), (2026, 11, 17));
-        assert_eq!(format(20_774), "17/11/2026");
+        for (locale, text) in [("fr", "17/11/2026"), ("en", "11/17/2026"), ("de", "17.11.2026")] {
+            assert_eq!(skraft_i18n::in_locale(locale, || format(20_774)), text);
+        }
         assert_eq!(days(UNIX_EPOCH + std::time::Duration::from_secs(20_774 * 86_400 + 3_600)), 20_774);
     }
 
