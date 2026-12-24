@@ -16,7 +16,7 @@ use skraft_tools::camera::{Camera, Projection};
 use crate::kit::scroll::Reversed;
 use crate::kit::widgets::{Confirm, confirm_buttons};
 use crate::workspaces::drawing::dialogs::view_picker::first_path;
-use crate::workspaces::drawing::sheet::{Placed, SCALES, SheetState, ViewSlot, Wanted, nearest_scale, scale_label};
+use crate::workspaces::drawing::sheet::{Placed, SCALES, SheetState, ViewSlot, Wanted, lens_camera, nearest_scale, scale_label};
 
 /// The picture's slot: no view has this id, so the view's own picture stays as it is.
 const SLOT: ViewSlot = (Id(u64::MAX), None);
@@ -304,10 +304,7 @@ impl ViewFramer {
             let along = self.corners.iter().map(|c| (*c - p.eye).dot(frame.forward));
             let (nearest, farthest) = along.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, z), d| (a.min(d), z.max(d)));
             let near = if nearest.is_finite() { Perspective::near(nearest, farthest - nearest) } else { 1e-3 };
-            let view = glam::dcamera::rh::view::look_to_mat4(p.eye, frame.forward, frame.up);
-            let aspect = p.size.x / p.size.y;
-            let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(p.fov_y as f32, aspect as f32, near as f32);
-            return (view, skraft_render::window_matrix(lo / (p.size / 2.0), hi / (p.size / 2.0)) * proj);
+            return lens_camera(&frame, &p, near, Some(Crop { lo, hi }));
         }
         let at = self.box_mid(&frame) + (lo + hi) / 2.0 / self.scale;
         let half = (hi - lo) / 2.0 / self.scale;
