@@ -191,10 +191,11 @@ fn render(markdown: &str) -> Page {
     let mut in_title = false;
     let events: Vec<Event> = Parser::new_ext(markdown, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH)
         .map(|event| match event {
-            // A link to a page of the guide: to its HTML.
+            // A link to a page of the guide, or to a section of it: to its HTML.
             Event::Start(Tag::Link { link_type, dest_url, title, id }) => {
-                let dest_url = match dest_url.strip_suffix(".md") {
-                    Some(page) if !dest_url.contains("://") => CowStr::from(format!("{page}.html")),
+                let (page, section) = dest_url.split_at(dest_url.find('#').unwrap_or(dest_url.len()));
+                let dest_url = match page.strip_suffix(".md") {
+                    Some(page) if !dest_url.contains("://") => CowStr::from(format!("{page}.html{section}")),
                     _ => dest_url,
                 };
                 Event::Start(Tag::Link { link_type, dest_url, title, id })
@@ -375,17 +376,18 @@ fn numbered(body: &str) -> String {
     out
 }
 
-/// Words as an id: lowercase, letters and digits kept, the rest a single `-`.
+/// A heading's words as its id, as GitHub makes it, where the pages are read too, so that one
+/// link leads to the section in both: lowercase, a space a `-`, the punctuation dropped.
 fn slug(words: &str) -> String {
-    let mut out = String::new();
-    for c in words.chars().flat_map(char::to_lowercase) {
-        if c.is_alphanumeric() {
-            out.push(c);
-        } else if !out.ends_with('-') {
-            out.push('-');
-        }
-    }
-    out.trim_matches('-').to_string()
+    words
+        .chars()
+        .flat_map(char::to_lowercase)
+        .filter_map(|c| match c {
+            c if c.is_whitespace() => Some('-'),
+            c if c.is_alphanumeric() || c == '-' || c == '_' => Some(c),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Text for HTML.
@@ -1042,10 +1044,16 @@ mod tests {
         assert_eq!(page.title, "Le principe");
         assert!(page.body.contains(r#"href="screen.html""#), "{}", page.body);
         assert!(page.body.contains(r#"href="https://skraft.app/a.md""#));
+        // To a section of another page, or of its own.
+        let links = render("# Vue\n\n[a](view.md#le-menu) [b](#le-menu) [c](https://skraft.app/a.md#b)\n");
+        for href in ["view.html#le-menu", "#le-menu", "https://skraft.app/a.md#b"] {
+            assert!(links.body.contains(&format!(r#"href="{href}""#)), "{href}: {}", links.body);
+        }
         assert!(page.body.contains(r#"src="../images/fr/a.png""#));
         assert!(page.body.contains(r#"<h1 id="le-principe">"#), "{}", page.body);
         assert_eq!(unbreakable("« Vue », puis : 2 ; ok ?"), "«\u{a0}Vue\u{a0}», puis\u{a0}: 2\u{a0}; ok\u{a0}?");
-        assert_eq!(slug("2. Les copies d'une pièce restent liées"), "2-les-copies-d-une-pièce-restent-liées");
+        assert_eq!(slug("2. Les copies d'une pièce restent liées"), "2-les-copies-dune-pièce-restent-liées");
+        assert_eq!(slug("Où\u{a0}: l'avant-corps"), "où--lavant-corps");
         assert_eq!(numbered(r#"<h2 id="a">3. Placer</h2><h2>Assembler</h2>"#), r#"<h2 id="a"><b>3</b> Placer</h2><h2>Assembler</h2>"#);
     }
 
@@ -1061,6 +1069,26 @@ mod tests {
                 Section { title: "2. Taper 600".into(), anchor: "2-taper-600".into(), text: "un deux a b c d".into() },
             ]
         );
+    }
+
+    /// A link's `%C3%A8` back to its letters.
+    fn unescaped(link: &str) -> String {
+        let mut bytes = Vec::new();
+        let mut rest = link.as_bytes();
+        while let [first, tail @ ..] = rest {
+            match (first, tail) {
+                (b'%', [a, b, after @ ..]) => {
+                    let hex = [*a, *b];
+                    bytes.push(u8::from_str_radix(std::str::from_utf8(&hex).unwrap(), 16).unwrap());
+                    rest = after;
+                }
+                _ => {
+                    bytes.push(*first);
+                    rest = tail;
+                }
+            }
+        }
+        String::from_utf8(bytes).unwrap()
     }
 
     #[test]
@@ -1079,7 +1107,23 @@ mod tests {
                     continue;
                 }
                 let html = std::fs::read_to_string(out.join(&language).join(format!("{name}.html"))).unwrap();
-                assert!(!html.contains(".md\""), "{language}/{name}: a link still to Markdown");
+                // Every link inside the guide leads to a page made, and to a heading it has.
+                let written = html.split("<script").map(|part| part.split_once("</script>").map_or(part, |(_, after)| after));
+                for link in written.flat_map(|part| part.split("href=\"").skip(1)).map(|part| &part[..part.find('"').unwrap()]) {
+                    let (page, anchor) = link.split_once('#').unwrap_or((link, ""));
+                    if page.contains('/') || page.contains(".css") || page.contains(".svg") {
+                        continue;
+                    }
+                    let to = if page.is_empty() { format!("{name}.html") } else { page.to_string() };
+                    let to = std::fs::read_to_string(out.join(&language).join(&to))
+                        .unwrap_or_else(|_| panic!("{language}/{name}: {link} leads to no page"));
+                    // The Markdown writer percent-encodes what a link holds beyond ASCII.
+                    let anchor = unescaped(anchor);
+                    assert!(
+                        anchor.is_empty() || to.contains(&format!(r#" id="{anchor}""#)),
+                        "{language}/{name}: {link} leads to no heading"
+                    );
+                }
                 // Its footer leads out of the guide: the home page, the source code.
                 assert!(
                     html.contains(&format!(r#"<a href="{SITE}">"#)) && html.contains(&format!(r#"<a href="{REPOSITORY}">"#)),
