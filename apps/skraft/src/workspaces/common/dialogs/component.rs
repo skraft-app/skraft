@@ -345,11 +345,12 @@ impl Dialog {
         let trackpad = glam::DVec2::new(sign(nav.trackpad_invert_x), sign(nav.trackpad_invert_y)) * nav.orbit_rate();
         let mac = ui.ctx().os() == egui::os::OperatingSystem::Mac;
         let (mods, events, pinch) = ui.input(|i| (i.modifiers, i.events.clone(), i.zoom_delta()));
+        let zoom_steps = nav.zoom_rate() * sign(nav.style.wheel_reversed);
         let nav_mods = Mods { shift: mods.shift, ctrl: mods.ctrl, alt: mods.alt, cmd: mac && mods.mac_cmd };
         let drag = |this: &mut Self, action: NavAction, d: egui::Vec2, rate: glam::DVec2| match action {
             NavAction::Orbit | NavAction::FreeOrbit => this.turn(glam::DVec2::new(f64::from(d.x), f64::from(d.y)) * rate),
             NavAction::Pan => this.pan += glam::DVec2::new(f64::from(d.x / rect.width()), f64::from(d.y / rect.height())),
-            NavAction::ZoomDrag => this.zoom_by(-f64::from(d.y) / 20.0 * nav.zoom_rate()),
+            NavAction::ZoomDrag => this.zoom_by(-f64::from(d.y) / 20.0 * zoom_steps),
             _ => {}
         };
         if response.dragged_by(egui::PointerButton::Primary) {
@@ -379,7 +380,7 @@ impl Dialog {
                     }
                 }
                 Scroll::Wheel(notches) => {
-                    self.zoom_by(f64::from(notches) * nav.zoom_rate() * sign(nav.style.wheel_reversed));
+                    self.zoom_by(f64::from(notches) * zoom_steps);
                 }
             }
         }
