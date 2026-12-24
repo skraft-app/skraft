@@ -120,6 +120,10 @@ pub struct View {
     /// What it leaves out of the editing state (« Capturer », docs/ui/capture.md): the app
     /// leaves out the grid with the axes.
     pub left_out: tools::LeftOut,
+    /// World bounds of what is drawn, for a parallel projection's depth range: the scene's and
+    /// what a tool previews out of them (a part moved, its copies, a shape drawn). In
+    /// perspective, whose depth has no end, the scene's alone.
+    pub bounds: Option<(DVec3, DVec3)>,
 }
 
 /// A segment of a section's cut line, in the world.
@@ -525,6 +529,7 @@ impl Editor {
             v.section_cuts = self.section_cuts_of(&v, &s);
         }
         self.observe_display_lod(&v);
+        v.bounds = self.drawn_bounds(&v);
         v
     }
 
@@ -1149,6 +1154,34 @@ impl Editor {
                 }
             }
         }
+    }
+
+    /// The bounds of what `v` draws ([`View::bounds`]): the scene's, grown by the placements, the
+    /// highlights and the fills out of them. Most placements are the scene's own, so each is
+    /// first tried by its mesh's sphere, its box worked out only when that reaches out.
+    fn drawn_bounds(&self, v: &View) -> Option<(DVec3, DVec3)> {
+        let mut out = self.scene.bounds();
+        if !self.camera.is_parallel() {
+            return out;
+        }
+        let mut grow = |def: Id, transforms: &mut dyn Iterator<Item = DAffine3>| {
+            let Some(dm) = self.scene.definition_mesh(def) else { return };
+            let Some((lo, hi)) = dm.parts.iter().filter_map(|p| p.bounds).reduce(|a, b| crate::scene::union(Some(a), b)) else { return };
+            let (centre, radius) = ((lo + hi) * 0.5, DVec3::splat((hi - lo).length() * 0.5));
+            for t in transforms {
+                let c = t.transform_point3(centre);
+                if out.is_none_or(|(l, h)| (c - radius).cmplt(l).any() || (c + radius).cmpgt(h).any()) {
+                    out = Some(crate::scene::union(out, crate::scene::transform_bounds(&t, (lo, hi))));
+                }
+            }
+        };
+        for (def, places) in &v.batches {
+            grow(*def, &mut places.iter().map(|p| p.transform));
+        }
+        for h in &v.highlights {
+            grow(h.definition, &mut std::iter::once(h.transform));
+        }
+        v.drawing.fills.iter().flat_map(|f| &f.corners).fold(out, |out, c| Some(crate::scene::union(out, (*c, *c))))
     }
 
     /// What is drawn, for the display tiers (docs/decisions/0088).
