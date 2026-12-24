@@ -302,10 +302,13 @@ bar's two ends). On it:
   The summary counts the cuts as drawn. **Why** no trim on the far sides: what lies there is an
   offcut, its margin with it (`skraft-packing` joins the far margin to the offcuts that touch
   it); a cut is never made there;
-- a part hovered lights and **marks its own occurrence in the view** (on each identical sheet
-  drawn once): the copies of an item are alike to the solver, so they are dealt in the diagram's
-  order, sheet by sheet, the n-th piece of a row its n-th occurrence (`copies`, OpenCutList's
-  `position_in_batch`); clicked, its box opens.
+- a part hovered lights — **outlined in the accent, its fill kept** (`draw::lit`), inwards on its
+  cutting rectangle whatever its shape, a thin line of the ground's colour within, but on a small
+  part. **Why** not a fill: it would read as another letter's colour, and hide the part's own —
+  and **marks its own occurrence in the view** (on each identical sheet drawn once): the copies
+  of an item are alike to the solver, so they are dealt in the diagram's order, sheet by sheet,
+  the n-th piece of a row its n-th occurrence (`copies`, OpenCutList's `position_in_batch`);
+  clicked, its box opens.
 
 ### The parts' shapes
 

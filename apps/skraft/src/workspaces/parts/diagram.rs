@@ -1295,8 +1295,10 @@ impl Bins for Sheets {
             let r = frame.rect(p.x, p.y, l, w);
             let row = &ctx.group.rows[self.rows[p.item]];
             let (fill, outline) = look.part(row.number);
-            let fill = if lit.piece == Some(j) || ctx.lit == Some(row.key()) { look.hover } else { fill };
             draw::part(c, r, ctx.shape(self.rows[p.item], p.turned, true), frame.scale, look.line, (fill, outline));
+            if lit.piece == Some(j) || ctx.lit == Some(row.key()) {
+                draw::lit(c, look, r);
+            }
             let at = draw::label(c, look, r, &row.letter());
             // Along the screen's x, its length, or its width when turned.
             let (x_cut, y_cut) = if p.turned { (cut[1] != 0.0, cut[0] != 0.0) } else { (cut[0] != 0.0, cut[1] != 0.0) };
@@ -1464,8 +1466,10 @@ impl Bins for Bars {
             let r = frame.rect(p.offset, 0, length, 0);
             let row = &ctx.group.rows[self.rows[p.item]];
             let (fill, outline) = look.part(row.number);
-            let fill = if lit.piece == Some(j) || ctx.lit == Some(row.key()) { look.hover } else { fill };
             c.rect(r.shrink(look.line / 2.0), fill, egui::Stroke::new(look.line, outline));
+            if lit.piece == Some(j) || ctx.lit == Some(row.key()) {
+                draw::lit(c, look, r);
+            }
             draw::label(c, look, r, &row.letter());
             under(c, r, dim(units, length), if cut[0] != 0.0 { look.error } else { look.ink });
         }
