@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Creates a worktree beside the repository, ../skraft-<name>, on a new branch from main,
-# with main's build cache cloned so its first build compiles our crates only, not the
-# dependencies:
+# with main's build cache cloned so its first build compiles what differs from main's last
+# build only:
 #
 #   scripts/new-worktree.sh <name> [branch] [--build]
 #
@@ -14,10 +14,10 @@
 # shared: each worktree builds on its own, in parallel with the others. Three traps:
 #   - main's target/ is cloned only while nothing compiles there (else the cache is half
 #     written): the script waits for that build to end.
-#   - Cargo judges freshness by modification times, and the clone keeps main's: it must be made
-#     before any file of the worktree is edited (here, right after the checkout, whose files
-#     are all newer), else a file edited earlier than main's last build looks built already.
-#     Build scripts are touched all the same.
+#   - Cargo judges freshness by modification times: a checkout's are all new, and every crate
+#     of ours would be compiled again. Files and folders the same as main's take main's times
+#     (scripts/same-times.py); those that differ stay new. The sources naming their own folder
+#     (CARGO_MANIFEST_DIR) are touched: built in main, they would read main's files.
 #   - The cache is as fresh as main's last build: Cargo.lock or Cargo.toml changed since (a
 #     branch updating the dependencies merged without building main), the dependencies are
 #     compiled again, SolidCore included. The script warns; build main first to avoid it.
@@ -108,8 +108,7 @@ if [ -d "$main/target" ]; then
       *) cp -a --reflink=auto "$entry" "$dest/target/" ;;
     esac
   done
-  # Build scripts run again (the catalog of texts, the build's identity), whatever the times.
-  (cd "$dest" && find . -name build.rs -not -path "./target/*" -exec touch {} +)
+  python3 "$(dirname "$0")/same-times.py" "$main" "$dest"
   echo "main's build cache cloned into $dest/target"
 else
   echo "main has no target/ yet: nothing to clone, the first build compiles everything"
