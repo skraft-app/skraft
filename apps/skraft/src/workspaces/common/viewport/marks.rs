@@ -155,10 +155,16 @@ const DETACHED_ROOM: f32 = DETACHED_DOT + 4.0;
 const RESULT_INK: egui::Color32 = egui::Color32::from_gray(140);
 /// The gap (points) between a length moved off its side and the side.
 const LABEL_GAP: f32 = 4.0;
+/// The square around the pointer and the point inferred (points) the lengths leave to the
+/// gesture: what it may aim at next shows.
+const ACTION_CLEAR: f32 = 60.0;
+/// How much further (points) a length off its side is tried, step by step.
+const LABEL_STEPS: [f32; 6] = [0.0, 10.0, 20.0, 30.0, 40.0, 50.0];
 
 /// The lengths a tool writes by what it draws, framed in their axis's colour, on white with
-/// square corners: at the middle of their side, else slid along it or off it to keep clear of
-/// `clear` (the cursor, the markers, the tooltip), the crosses and the lengths placed before.
+/// square corners: at the middle of their side, else moved ([`place`]) to keep clear of
+/// `clear` (the cursor, the markers, the tooltip), the crosses, the lengths placed before and
+/// what the gesture may aim at next ([`ACTION_CLEAR`]).
 /// A length whose value is being typed (in `typed`) shows it, framed bolder, with a caret after
 /// it; the one typing goes to, nothing typed yet, is framed bolder only.
 /// Those that stay ([`PreviewLabel::stays`]) keep clear of all but what the cursor draws
@@ -170,7 +176,7 @@ pub(super) fn paint_labels(
     editor: &Editor,
     typed: &str,
     mut clear: Vec<egui::Rect>,
-    by_cursor: Vec<egui::Rect>,
+    mut by_cursor: Vec<egui::Rect>,
     pointer: Option<(egui::Pos2, egui::Rect)>,
     theme: &Theme,
 ) {
@@ -179,6 +185,11 @@ pub(super) fn paint_labels(
     let screen = |p: DVec3| editor.camera.project(p, size).map(|at| rect.min + vec2(at.x as f32, at.y as f32));
     let marked = editor.marks().into_iter().chain(editor.tool_markers().into_iter().map(|m| m.at));
     clear.extend(marked.filter_map(screen).map(|at| egui::Rect::from_center_size(at, vec2(MARK_CLEAR, MARK_CLEAR))));
+    if let Some((at, _)) = pointer {
+        let inferred = editor.inference().and_then(|(p, _)| screen(p));
+        by_cursor
+            .extend([Some(at), inferred].into_iter().flatten().map(|p| egui::Rect::from_center_size(p, egui::Vec2::splat(ACTION_CLEAR))));
+    }
     let mut tip = None;
     for l in editor.labels(typed) {
         // A side half behind the eye: its middle only.
@@ -197,9 +208,9 @@ pub(super) fn paint_labels(
         let height = typed.size().y;
         let size = vec2(lead + typed.size().x + caret + result.as_ref().map_or(0.0, |r| r.size().x), height);
         let bg = if l.stays {
-            place(size + vec2(10.0, 4.0), a, b, &clear)
+            place(rect, size + vec2(10.0, 4.0), a, b, None, &clear)
         } else {
-            place(size + vec2(10.0, 4.0), a, b, &[clear.as_slice(), by_cursor.as_slice()].concat())
+            place(rect, size + vec2(10.0, 4.0), a, b, pointer.map(|(at, _)| at), &[clear.as_slice(), by_cursor.as_slice()].concat())
         };
         if let (Some(t), Some((at, _))) = (&l.tip, pointer)
             && bg.contains(at)
@@ -237,20 +248,42 @@ pub(super) fn paint_labels(
 
 /// Where a length of `size` (its frame) goes for the side `a`–`b` (screen): the first spot,
 /// in order, that overlaps nothing of `clear` — the middle, then along the side towards either
-/// end, then off it on either side; with none free, the middle.
-fn place(size: egui::Vec2, a: egui::Pos2, b: egui::Pos2, clear: &[egui::Rect]) -> egui::Rect {
+/// end, then in its line past the end the gesture leaves (the farther from `pointer`), then off
+/// it on either side, those two kept in `view`; with none free, the one covering the least.
+fn place(
+    view: egui::Rect,
+    size: egui::Vec2,
+    a: egui::Pos2,
+    b: egui::Pos2,
+    pointer: Option<egui::Pos2>,
+    clear: &[egui::Rect],
+) -> egui::Rect {
     let at = |p: egui::Pos2| egui::Rect::from_center_size(p, size);
     let d = b - a;
-    // Off the side: along its normal, far enough for the frame to leave it.
-    let n = if d.length() > 1e-3 { egui::vec2(-d.y, d.x).normalized() } else { egui::vec2(0.0, -1.0) };
-    let off = (n.x.abs() * size.x + n.y.abs() * size.y) / 2.0 + LABEL_GAP;
+    let sided = d.length() > 1e-3;
+    let n = if sided { egui::vec2(-d.y, d.x).normalized() } else { egui::vec2(0.0, -1.0) };
+    // Moved along `v`, far enough for the frame to leave where it was.
+    let off = |v: egui::Vec2| (v.x.abs() * size.x + v.y.abs() * size.y) / 2.0 + LABEL_GAP;
+    // One leaving the view, brought back in.
+    let inside = |r: egui::Rect| {
+        let low = (view.min - r.min).max(egui::Vec2::ZERO);
+        let high = (view.max - r.max).min(egui::Vec2::ZERO);
+        r.translate(low + high)
+    };
     let along = [0.5, 0.3, 0.7, 0.15, 0.85];
-    along
+    let past = pointer.filter(|_| sided).into_iter().flat_map(|p| {
+        let (end, v) = if p.distance(a) >= p.distance(b) { (a, -d.normalized()) } else { (b, d.normalized()) };
+        LABEL_STEPS.map(|s| end + v * (off(v) + s))
+    });
+    let beside = LABEL_STEPS.iter().flat_map(|s| along.iter().flat_map(move |&t| [n, -n].map(|v| a + d * t + v * (off(v) + s))));
+    let spots: Vec<egui::Rect> =
+        along.iter().map(|&t| at(a + d * t)).chain(past.chain(beside).map(at).filter(|r| view.intersects(*r)).map(inside)).collect();
+    let covered = |r: &egui::Rect| clear.iter().map(|c| c.intersect(*r)).filter(|i| i.is_positive()).map(|i| i.area()).sum::<f32>().round();
+    spots
         .iter()
-        .map(|&t| a + d * t)
-        .chain(along.iter().flat_map(|&t| [a + d * t + n * off, a + d * t - n * off]))
-        .map(at)
-        .find(|r| !clear.iter().any(|c| c.intersects(*r)))
+        .find(|r| !clear.iter().any(|c| c.intersects(**r)))
+        .or_else(|| spots.iter().min_by(|r, s| covered(r).total_cmp(&covered(s))))
+        .copied()
         .unwrap_or_else(|| at(a + d * 0.5))
 }
 
@@ -407,21 +440,48 @@ mod tests {
     use super::{place, tip_place};
     use egui::{Rect, pos2, vec2};
 
+    const VIEW: Rect = Rect { min: pos2(-400.0, -300.0), max: pos2(400.0, 300.0) };
+
     #[test]
     fn a_length_keeps_clear() {
         let size = vec2(40.0, 16.0);
         let (a, b) = (pos2(0.0, 100.0), pos2(200.0, 100.0));
+        let place = |clear: &[Rect]| place(VIEW, size, a, b, None, clear);
         // Nothing in the way: the middle.
-        assert_eq!(place(size, a, b, &[]).center(), pos2(100.0, 100.0));
+        assert_eq!(place(&[]).center(), pos2(100.0, 100.0));
         // The middle taken: along the side.
         let mid = Rect::from_center_size(pos2(100.0, 100.0), vec2(16.0, 16.0));
-        assert_eq!(place(size, a, b, &[mid]).center(), pos2(60.0, 100.0));
+        assert_eq!(place(&[mid]).center(), pos2(60.0, 100.0));
         // The whole side taken: off it, the frame clear of the side.
         let side = Rect::from_min_max(pos2(-50.0, 99.0), pos2(250.0, 101.0));
-        let r = place(size, a, b, &[side]);
+        let r = place(&[side]);
         assert!(!r.intersects(side) && r.center().x == 100.0, "{r:?}");
-        // Nowhere free: the middle.
+        // Nowhere free, all alike: the middle.
         let all = Rect::from_min_max(pos2(-500.0, -500.0), pos2(500.0, 500.0));
-        assert_eq!(place(size, a, b, &[all]).center(), pos2(100.0, 100.0));
+        assert_eq!(place(&[all]).center(), pos2(100.0, 100.0));
+    }
+
+    /// A side too short for its length, whatever its direction: written past the end the
+    /// gesture leaves, never over what it aims at; there out of the view, beside the side.
+    #[test]
+    fn a_short_length_leaves_the_action_in_sight() {
+        let size = vec2(60.0, 19.0);
+        let start = pos2(0.0, 0.0);
+        for turn in 0..24 {
+            let way = egui::Vec2::angled(turn as f32 * std::f32::consts::TAU / 24.0);
+            for run in [2.0, 10.0, 25.0, 40.0] {
+                let at = start + way * run;
+                let action = Rect::from_center_size(at, egui::Vec2::splat(super::ACTION_CLEAR));
+                let clear = [action, Rect::from_center_size(start, vec2(16.0, 16.0))];
+                let r = place(VIEW, size, start, at, Some(at), &clear);
+                assert!(!clear.iter().any(|c| c.intersects(r)), "{turn} {run}: {r:?}");
+                assert!((r.center() - start).normalized().dot(way) < -0.99, "{turn} {run}: {r:?}");
+            }
+        }
+        // The start by the view's left edge.
+        let (a, b) = (pos2(-395.0, 0.0), pos2(-375.0, 0.0));
+        let action = Rect::from_center_size(b, egui::Vec2::splat(super::ACTION_CLEAR));
+        let r = place(VIEW, size, a, b, Some(b), &[action]);
+        assert!(VIEW.contains_rect(r) && !r.intersects(action), "{r:?}");
     }
 }
