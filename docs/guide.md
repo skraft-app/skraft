@@ -263,7 +263,8 @@ the version the web runs. `apps/guide-site` (`skraft-guide-site <out>`, run by
 `scripts/build-web.sh` into `dist/web/guide/`) writes:
 
 - each page of each language as HTML, `guide/<language>/<page>.html`: the Markdown as it is
-  (`pulldown-cmark`), a link to another page (`screen.md`) to its HTML, the images beside them
+  (`pulldown-cmark`), a link to another page or its section (`screen.md`,
+  `view.md#le-menu-dune-pièce`) to its HTML, the images beside them
   (`guide/images/<language>/`), a translation's marks left as HTML comments;
 - around each page, a bar, the top row of its sheet, kept at the top of the window while the
   page scrolls: the logo and the guide's name leading to its
@@ -277,8 +278,8 @@ the version the web runs. `apps/guide-site` (`skraft-guide-site <out>`, run by
 - the look of skraft.app, the home page: its paper, ink and accent (dark mode too), its fonts
   (IBM Plex Sans and Mono, OFL, kept in `web/fonts/` and served beside the pages), the page as
   a sheet in its double frame, a section's number in a box, the images framed by a rule;
-- an id on every heading, from its words (`#3-placer-les-tablettes`): a link leads to a
-  section;
+- an id on every heading, from its words as GitHub makes it (`#3-placer-les-tablettes`), so
+  that a link to a section works in both; a test follows every link of every page;
 - the contents, by part: `guide/README.md`'s « Pages » in parts, the ribbon's (a workspace,
   then a tab and its group), each heading's words from the catalog keys it names, so in each
   language (`ribbon.workspace.modelling`, `ribbon.tab.build` › `ribbon.group.draw`;
