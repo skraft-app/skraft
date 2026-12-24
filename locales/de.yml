@@ -968,6 +968,9 @@ prefs:
       shift_scroll: "%{shift} + zwei Finger"
       # {alt}: ⌥ on macOS, the key's name elsewhere.
       alt_scroll: "%{alt} + zwei Finger"
+      # {zoom}: ⌃ / ⌘ on macOS, Ctrl elsewhere.
+      zoom_scroll: "%{zoom} + zwei Finger"
+      zoom_reversed: "$t(prefs.navigation.mouse.wheel_reversed)"
       pinch: "Zwei-Finger-Zoom"
       orbit: "Rotieren"
     speeds:
@@ -2555,6 +2558,22 @@ infer:
     tangent: "Tangential zum Bogen"
     radial: "Senkrecht zum Bogen"
     tool: "Auf der Drehachse"
+  # Each feature with its preposition, contracted or not: « am Endpunkt », « an der Kante ».
+  aligned: "%{line}, ausgerichtet %{feature}"
+  aligned_on:
+    endpoint: "am Endpunkt"
+    guide_point: "am Hilfspunkt"
+    midpoint: "am Mittelpunkt"
+    third: "am Drittel"
+    tracked_middle: "an der Mitte der verfolgten Punkte"
+    box_corner: "an der Ecke des Rahmens"
+    center: "am Zentrum"
+    origin: "am Ursprung"
+    crossing: "am Schnittpunkt"
+    edge: "an der Kante"
+    guide: "an der Hilfslinie"
+    axis: "an Achse %{axis}"
+    tool: "an der Drehachse"
 
 operation:
   # A component given new axes (decision 0054).
