@@ -302,8 +302,8 @@ impl ViewFramer {
         if let Some(p) = lens {
             // Short of the subject, as the sheet's picture.
             let along = self.corners.iter().map(|c| (*c - p.eye).dot(frame.forward));
-            let (lo, hi) = along.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), d| (lo.min(d), hi.max(d)));
-            let near = if lo.is_finite() { Perspective::near(lo, hi - lo) } else { 1e-3 };
+            let (nearest, farthest) = along.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, z), d| (a.min(d), z.max(d)));
+            let near = if nearest.is_finite() { Perspective::near(nearest, farthest - nearest) } else { 1e-3 };
             let view = glam::dcamera::rh::view::look_to_mat4(p.eye, frame.forward, frame.up);
             let aspect = p.size.x / p.size.y;
             let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(p.fov_y as f32, aspect as f32, near as f32);
@@ -935,6 +935,32 @@ mod tests {
             tight = tight.max(reach);
         }
         assert!(tight > 0.8, "and not far off: {tight}");
+    }
+
+    #[test]
+    fn the_picture_shows_the_subject_where_the_frame_has_it() {
+        for perspective in [false, true] {
+            let mut f = cube_framer(Look::Standard(Direction::Iso));
+            if perspective {
+                f.switch_to_perspective();
+            }
+            f.slide(DVec2::new(30.0, 10.0), &Stage::of(f.crop, room()));
+            let stage = Stage::of(f.crop, room());
+            let (view, proj) = f.camera(&stage);
+            let (mut lo, mut hi) = (DVec2::INFINITY, DVec2::NEG_INFINITY);
+            for c in &f.corners {
+                let q = proj.as_dmat4() * view * c.extend(1.0);
+                let clip = q.truncate() / q.w;
+                assert!((0.0..=1.0).contains(&clip.z), "within the depths drawn: {clip}");
+                // The picture is laid over the whole room.
+                let (size, min) = (stage.room.size(), stage.room.min);
+                let on_screen = min + egui::vec2((clip.x as f32 + 1.0) / 2.0 * size.x, (1.0 - clip.y as f32) / 2.0 * size.y);
+                let q = stage.to_paper(on_screen);
+                (lo, hi) = (lo.min(q), hi.max(q));
+            }
+            let (a, z) = f.subject_on_paper().unwrap();
+            assert!((lo - a).length() < 0.01 && (hi - z).length() < 0.01, "perspective {perspective}: {lo} {hi}, not {a} {z}");
+        }
     }
 
     #[test]
