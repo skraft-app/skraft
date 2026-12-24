@@ -604,6 +604,28 @@ fn a_base_whose_second_corner_is_on_a_guide_runs_along_it() {
 }
 
 #[test]
+fn a_base_keeps_its_plane_under_a_crossing_as_under_a_vertex() {
+    use skraft_model::GuideShape;
+    let mut e = top_editor(Document::new());
+    let root = e.document().root();
+    // Two guides crossing 200 above the ground.
+    let q = DVec3::new(400.0, 300.0, 200.0);
+    for dir in [DVec3::X, DVec3::Y] {
+        e.apply(Operation::AddGuide { component: root, shape: GuideShape::Line { origin: q - dir * 150.0, dir } }).unwrap();
+    }
+    e.set_tool(ToolKind::Cuboid);
+    let from = DVec3::new(-100.0, -50.0, 0.0);
+    click(&mut e, from);
+    hover(&mut e, q);
+    let guide = crate::LineKind::Guide;
+    assert_eq!(e.inference().map(|i| i.1), Some(crate::InferKind::OnTwoLines(guide, guide)));
+    click(&mut e, q);
+    e.input(ToolInput::Vcb("20".into()));
+    let (lo, hi) = bounds_of(&e, &EntityPath::root(drawn(&e)));
+    assert!(close(lo, from) && close(hi, DVec3::new(400.0, 300.0, 20.0)), "{lo} {hi}");
+}
+
+#[test]
 fn a_base_started_on_a_guide_runs_along_it() {
     use skraft_model::GuideShape;
     let mut e = top_editor(Document::new());

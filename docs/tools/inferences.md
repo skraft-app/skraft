@@ -348,7 +348,9 @@ The rules in `tools/shapes.rs`, after OpenCutList's `SmartDrawShapeActionHandler
   likewise, taken as an edge; a guide circle by its tangent there, in its plane off a face).
 - **The box's second corner** sets the plane again: an axis plane through the first corner it
   lies in, the plane through an edge aimed at and the first corner, the plane of a face the
-  first corner lies on, else the upright plane through both corners; a guide aimed at (a line,
+  first corner lies on, else the upright plane through both corners. A point or a crossing off
+  the axis planes keeps the plane so far, the corner brought onto it (the prism's first side
+  goes up to a crossing instead, in the upright plane). A guide aimed at (a line,
   a circle by its tangent there) acts as an edge and always turns the base's sides along it
   (even locked plane). The cylinder keeps the plane of its centre.
 - The height runs along the normal, towards the eye. Esc goes back one step.
