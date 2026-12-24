@@ -106,6 +106,14 @@ fn settings(ui: &mut egui::Ui, nav: &mut Navigation) {
         ui.label(t!("prefs.navigation.trackpad.alt_scroll", alt = Modifier::Alt.name(mac)));
         trackpad_combo(ui, "nav_alt_scroll", &mut nav.style.trackpad.alt_scroll);
         ui.end_row();
+        // ⌃ or ⌘ on macOS, Ctrl elsewhere: what egui zooms with.
+        let zoom = crate::kit::keys::modifier_names(mac, |m| matches!(m, Modifier::Ctrl | Modifier::Cmd)).join(" / ");
+        ui.label(t!("prefs.navigation.trackpad.zoom_scroll", zoom = zoom));
+        ui.horizontal(|ui| {
+            ui.label(egui::RichText::new(action_name(NavAction::ZoomDrag)).weak());
+            ui.checkbox(&mut nav.trackpad_invert_zoom, t!("prefs.navigation.trackpad.zoom_reversed"));
+        });
+        ui.end_row();
         ui.label(t!("prefs.navigation.trackpad.pinch"));
         ui.label(egui::RichText::new(action_name(NavAction::ZoomDrag)).weak());
         ui.end_row();

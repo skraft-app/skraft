@@ -15,7 +15,7 @@ Avec le style de navigation par défaut, celui de SketchUp :
 | Molette | Zoomer vers le curseur |
 | Double-clic du bouton du milieu | Recentrer sur le point visé |
 | Deux doigts sur le trackpad | Orbite ; avec Maj, panoramique ; avec ⌥ (Alt), orbite libre |
-| Pincer sur le trackpad | Zoomer |
+| Pincer sur le trackpad, ou ⌃ ou ⌘ + deux doigts (Ctrl hors du Mac) | Zoomer |
 
 L'orbite garde la verticale du modèle debout à l'écran. Elle n'a pas de butée : en continuant
 au-delà du dessus, on passe par-dessus le modèle et la vue se retrouve à l'envers.
@@ -42,6 +42,10 @@ dessin. Chaque geste du bouton y tient sur une ligne, où l'on choisit les touch
 précédente »…). « Ajouter un geste » en ajoute une ligne, la croix la supprime.
 Dès qu'un geste change, le style devient « Personnalisé (Onshape) », par
 exemple ; « Rétablir Onshape » revient à l'original.
+
+Le sens du zoom s'inverse à part pour chacun : « Molette », « inverser le sens » pour la
+souris ; dans la partie « Trackpad », la même case sur la ligne « ⌃ / ⌘ + deux doigts »
+(« Ctrl + deux doigts » hors du Mac). Pincer garde toujours son sens.
 
 Pour tester sa souris, on appuie sur l'un de ses boutons, le pointeur au-dessus du dessin : le
 bouton reçu s'allume et devient celui qu'on règle. Si rien ne s'allume, Skraft ne reçoit pas ce

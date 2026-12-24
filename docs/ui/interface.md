@@ -542,9 +542,10 @@ Elsewhere:
 - **`kit::touch::TwoFingers`**: two fingers panning and pinching a stage, hidden from its tools
   (the 3D view's, the sheet's; [Touch screens](touch.md)).
 - **`kit::scroll`**: the wheel and a trackpad's two fingers told apart (`scrolls`, the frame's
-  events; `stage_scroll`, a flat stage's: fingers pan, the smoothed wheel zooms), for the 3D
+  events; `stage_scroll`, a flat stage's: fingers pan, the smoothed wheel zooms; `zoom`, a
+  pinch's and the scrolls' with Ctrl or ⌘, each in its direction), for the 3D
   view, a component's preview, the drawing's board and a view being framed. Never
-  `smooth_scroll_delta` for a stage: it mixes the two.
+  `smooth_scroll_delta` nor `zoom_delta` for a stage: they mix them.
 - **`kit::list_select`**: a list's or a tree's selection by the system's gestures, its anchor
   and its arrow keys ([Selecting in a list](#selecting-in-a-list)).
 - **The shared slots**: the « Navigateur » and « Infos sur l'entité » cards take their content
@@ -932,7 +933,7 @@ Two levels, after SketchUp's styles.
   a file never sets how the app looks. Lengths stay stored in mm: the unit only serves for input
   (a bare number is in the document's unit) and display.
 - **User preferences** (`apps/skraft/src/prefs.rs`): language ([Texts and languages](texts.md)),
-  navigation (orbit speed and direction, mouse and trackpad separately; zoom speed and target;
+  navigation (orbit speed and direction, mouse and trackpad separately; the trackpad's zoom direction; zoom speed and target;
   the navigation style, [Navigation styles](navigation-styles.md)), the interface (theme,
   palette, zoom, panels, ribbon labels), the tools' settings and the settings of new models. A
   versioned JSON file of our own, `preferences.json` in the OS's configuration folder

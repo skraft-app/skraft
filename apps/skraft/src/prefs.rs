@@ -168,6 +168,8 @@ pub struct Navigation {
     pub mouse_invert_y: bool,
     pub trackpad_invert_x: bool,
     pub trackpad_invert_y: bool,
+    /// Two fingers sliding with Ctrl or ⌘ zoom the other way (a pinch never does).
+    pub trackpad_invert_zoom: bool,
     /// Zoom speed factor (1: `ZOOM_BASE` times a 15 % zoom per wheel notch).
     pub zoom_speed: f64,
     /// Zoom towards the cursor (else towards the centre of the view).
@@ -188,6 +190,11 @@ impl Navigation {
         self.orbit_speed * Self::ORBIT_BASE
     }
 
+    /// Which scrolls zoom the other way: the wheel by the style, the trackpad by its preference.
+    pub fn zoom_reversed(&self) -> crate::kit::scroll::Reversed {
+        crate::kit::scroll::Reversed { wheel: self.style.wheel_reversed, fingers: self.trackpad_invert_zoom }
+    }
+
     /// The zoom rate the speed preference gives, in 15 % steps per wheel notch.
     pub fn zoom_rate(&self) -> f64 {
         self.zoom_speed * Self::ZOOM_BASE
@@ -202,6 +209,7 @@ impl Default for Navigation {
             mouse_invert_y: false,
             trackpad_invert_x: false,
             trackpad_invert_y: false,
+            trackpad_invert_zoom: false,
             zoom_speed: 1.0,
             zoom_to_cursor: true,
             style: NavStyle::default(),

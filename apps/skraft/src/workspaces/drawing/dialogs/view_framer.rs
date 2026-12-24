@@ -13,6 +13,7 @@ use skraft_model::{Crop, Direction, Document, ElementKind, Frame, Id, Look, Oper
 use skraft_tools::Editor;
 use skraft_tools::camera::{Camera, Projection};
 
+use crate::kit::scroll::Reversed;
 use crate::kit::widgets::{Confirm, confirm_buttons};
 use crate::workspaces::drawing::dialogs::view_picker::first_path;
 use crate::workspaces::drawing::sheet::{Placed, SCALES, SheetState, ViewSlot, Wanted, nearest_scale, scale_label};
@@ -615,7 +616,7 @@ impl ViewFramer {
 
 /// Steers the framed view by the pointer over `room`: a drag turns it, the right button or a
 /// trackpad's two fingers slide it, Shift moves the eye, the wheel zooms (docs/ui/drawing.md#framing-a-view).
-fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer, wheel_reversed: bool) {
+fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer, reversed: Reversed) {
     let response = ui.interact(room, egui::Id::unique("view_framer"), egui::Sense::click_and_drag());
     crate::kit::handles::publish(|| "view_framer".into(), room);
     let stage = Stage::of(f.crop, room);
@@ -633,12 +634,13 @@ fn steer(ui: &mut egui::Ui, room: egui::Rect, e: &Editor, f: &mut ViewFramer, wh
             f.turn(delta);
         }
     }
-    let scroll = crate::kit::scroll::stage_scroll(ui.ctx(), wheel_reversed);
+    let scroll = crate::kit::scroll::stage_scroll(ui.ctx(), reversed);
     if response.hovered() {
         if scroll.fingers != egui::Vec2::ZERO {
             f.slide(DVec2::new(scroll.fingers.x as f64, scroll.fingers.y as f64), &stage);
         }
-        let (pinch, at) = ui.input(|i| (i.zoom_delta() as f64, i.pointer.hover_pos()));
+        let pinch = crate::kit::scroll::zoom(ui.ctx(), reversed) as f64;
+        let at = ui.input(|i| i.pointer.hover_pos());
         let wheel = scroll.wheel as f64 + pinch.ln() * WHEEL_DOUBLES / std::f64::consts::LN_2;
         if wheel != 0.0
             && let Some(p) = at
@@ -812,13 +814,13 @@ pub fn ui(
     e: &mut Editor,
     st: &mut SheetState,
     ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
-    wheel_reversed: bool,
+    reversed: Reversed,
 ) -> Vec<Wanted> {
     let Some(mut f) = st.framer.take() else { return Vec::new() };
     if base_of(e, f.view) != Some(f.view) {
         return Vec::new();
     }
-    steer(ui, room, e, &mut f, wheel_reversed);
+    steer(ui, room, e, &mut f, reversed);
     let stage = Stage::of(f.crop, room);
     let camera = f.camera(&stage);
 

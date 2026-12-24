@@ -1,6 +1,7 @@
 //! The stage: the board on screen, its camera, and what the pointer does on it.
 
 use super::*;
+use crate::kit::scroll::Reversed;
 
 /// The least room (points, each way) the sheet is framed in.
 const MIN_FIT_ROOM: f32 = 160.0;
@@ -73,12 +74,12 @@ fn move_camera(
     st: &mut SheetState,
     centre: egui::Pos2,
     pinch: Option<crate::kit::touch::Pinch>,
-    wheel_reversed: bool,
+    reversed: Reversed,
 ) {
     if st.zoom <= 0.0 {
         return;
     }
-    let scroll = crate::kit::scroll::stage_scroll(ui.ctx(), wheel_reversed);
+    let scroll = crate::kit::scroll::stage_scroll(ui.ctx(), reversed);
     // The board follows a move of `d` points.
     let pan_by = |st: &mut SheetState, d: egui::Vec2| st.pan -= DVec2::new(d.x as f64, -d.y as f64) / st.zoom;
     // The board's point under `at` stays there as the zoom changes by `factor`.
@@ -105,7 +106,7 @@ fn move_camera(
     }
     if let Some(at) = response.hover_pos() {
         pan_by(st, scroll.fingers);
-        let pinch = ui.input(|i| i.zoom_delta());
+        let pinch = crate::kit::scroll::zoom(ui.ctx(), reversed);
         let factor = (scroll.wheel as f64 * 0.002).exp() * pinch as f64;
         if factor != 1.0 {
             zoom_about(st, at, factor);
@@ -161,8 +162,8 @@ pub(super) fn activate(response: &egui::Response, st: &mut SheetState, board: &B
 
 /// The stage: the board of every sheet over `rect`, the active one edited, panned (a drag, a
 /// trackpad's two fingers) and zoomed (the wheel, about the pointer); what is framed is framed in `fit`, what the ribbon and
-/// the side panels leave free: none while it is not known yet. `wheel_reversed`: the navigation
-/// style's.
+/// the side panels leave free: none while it is not known yet. `reversed`: the navigation
+/// preferences'.
 #[allow(clippy::too_many_arguments)]
 pub fn ui(
     ui: &mut egui::Ui,
@@ -174,7 +175,7 @@ pub fn ui(
     theme: &Theme,
     ready: &HashMap<ViewSlot, crate::workspaces::drawing::sheet::ReadyPicture>,
     title: &str,
-    wheel_reversed: bool,
+    reversed: Reversed,
 ) -> Vec<Wanted> {
     let mut wanted = Vec::new();
     let ink = crate::kit::style::color(theme.ui.view_text);
@@ -183,7 +184,7 @@ pub fn ui(
     crate::kit::handles::publish(|| "sheet".into(), rect);
     if st.framer.is_some() {
         let room = fit.filter(|r| r.width() >= MIN_FIT_ROOM && r.height() >= MIN_FIT_ROOM).unwrap_or(rect);
-        return crate::workspaces::drawing::dialogs::view_framer::ui(ui, room, e, st, ready, wheel_reversed);
+        return crate::workspaces::drawing::dialogs::view_framer::ui(ui, room, e, st, ready, reversed);
     }
     let paper_room = rect;
     let centre = paper_room.center();
@@ -203,7 +204,7 @@ pub fn ui(
     let active = st.shown(e.document().drawing()).map(|s| s.id);
     follow_active(st, &board, active);
     apply_framing(st, &board, fit.is_some(), fit_room, paper_room);
-    move_camera(ui, &response, st, centre, pinch, wheel_reversed);
+    move_camera(ui, &response, st, centre, pinch, reversed);
     // A click that made another sheet active, or framed it, is not the tool's.
     let taken = activate(&response, st, &board, centre, active);
     let (clicked, double) = (response.clicked() && !taken, response.double_clicked() && !taken);
@@ -1053,7 +1054,7 @@ mod tests {
 
     /// The board after a wheel event of `delta` in `unit` at (300, 200), the stage's middle at
     /// (400, 300): its pan and zoom, from none and 2 points a millimetre.
-    fn scrolled(unit: egui::MouseWheelUnit, delta: egui::Vec2, modifiers: egui::Modifiers, reversed: bool) -> (DVec2, f64) {
+    fn scrolled(unit: egui::MouseWheelUnit, delta: egui::Vec2, modifiers: egui::Modifiers, reversed: Reversed) -> (DVec2, f64) {
         let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
         let ctx = egui::Context::default();
         let mut st = SheetState { zoom: 2.0, pan: DVec2::ZERO, ..Default::default() };
@@ -1076,9 +1077,9 @@ mod tests {
     fn a_trackpad_pans_the_board_and_the_wheel_zooms_it() {
         use egui::{Modifiers, MouseWheelUnit::*};
         // The board follows the fingers: right and down, what is seen goes left and up.
-        assert_eq!(scrolled(Point, egui::vec2(20.0, 10.0), Modifiers::NONE, false), (DVec2::new(-10.0, 5.0), 2.0));
+        assert_eq!(scrolled(Point, egui::vec2(20.0, 10.0), Modifiers::NONE, Reversed::default()), (DVec2::new(-10.0, 5.0), 2.0));
         for (unit, mods) in [(Line, Modifiers::NONE), (Point, Modifiers::COMMAND)] {
-            let (pan, zoom) = scrolled(unit, egui::vec2(0.0, 5.0), mods, false);
+            let (pan, zoom) = scrolled(unit, egui::vec2(0.0, 5.0), mods, Reversed::default());
             assert!(zoom > 2.0, "{unit:?} {mods:?}");
             // The point under the pointer, 50 mm left and up of the middle, stays there.
             assert!((pan + DVec2::new(-100.0, 100.0) / zoom - DVec2::new(-50.0, 50.0)).length() < 1e-9);
@@ -1086,12 +1087,20 @@ mod tests {
     }
 
     #[test]
-    fn a_reversed_wheel_zooms_out_forward_and_nothing_else_changes() {
+    fn the_wheel_and_the_fingers_zoom_are_reversed_apart() {
         use egui::{Modifiers, MouseWheelUnit::*};
         let d = egui::vec2(0.0, 5.0);
-        assert!(scrolled(Line, d, Modifiers::NONE, true).1 < 2.0);
-        for mods in [Modifiers::NONE, Modifiers::COMMAND] {
-            assert_eq!(scrolled(Point, d, mods, true), scrolled(Point, d, mods, false), "{mods:?}");
+        let (wheel, fingers) = (Reversed { wheel: true, fingers: false }, Reversed { wheel: false, fingers: true });
+        for (unit, mods, its, other) in [
+            (Line, Modifiers::NONE, wheel, fingers),
+            (Line, Modifiers::COMMAND, wheel, fingers),
+            (Point, Modifiers::COMMAND, fingers, wheel),
+        ] {
+            assert!(scrolled(unit, d, mods, its).1 < 2.0, "{unit:?} {mods:?}");
+            assert_eq!(scrolled(unit, d, mods, other), scrolled(unit, d, mods, Reversed::default()), "{unit:?} {mods:?}");
         }
+        // The pan follows the fingers, whatever is reversed.
+        let both = Reversed { wheel: true, fingers: true };
+        assert_eq!(scrolled(Point, d, Modifiers::NONE, both), scrolled(Point, d, Modifiers::NONE, Reversed::default()));
     }
 }

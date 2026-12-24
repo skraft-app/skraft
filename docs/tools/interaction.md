@@ -120,7 +120,7 @@ Decision record: [The previous tool](../decisions/0090-the-previous-tool-takes-w
 SketchUp's navigation: middle button = orbit around the point aimed at, Shift+middle = pan,
 ⌥+middle (Ctrl+middle off macOS) = free orbit, wheel = zoom towards the cursor, middle
 double-click = recentre; trackpad: two fingers = orbit, Shift+two fingers = pan, ⌥ (Alt)+two
-fingers = free orbit, pinch = zoom. This is the default **navigation style**: the mouse's and
+fingers = free orbit, Ctrl or ⌘+two fingers or pinch = zoom. This is the default **navigation style**: the mouse's and
 the trackpad's gestures can take another program's habits ([Navigation styles](../ui/navigation-styles.md)).
 Perspective projection by default, switch to parallel, standard views (top, front, right,
 back, left, iso) and zoom extents.

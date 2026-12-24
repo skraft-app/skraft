@@ -324,7 +324,7 @@ A drag with the middle or right button pans the board (the first button's drag n
 selects, moves or draws), the wheel (or a pinch) zooms about the pointer, in the navigation style's
 direction ([Navigation styles](navigation-styles.md)). On a trackpad, **two
 fingers pan it** both ways, whatever the navigation style (a flat board has no orbit), and with ⌘
-(Ctrl) they zoom. A Magic Mouse's surface scrolls as a trackpad. The board is framed
+(Ctrl) they zoom, in the trackpad's own direction. A Magic Mouse's surface scrolls as a trackpad. The board is framed
 whole when first shown and by zoom extents. Whatever is framed is **framed in what the panels
 leave**: below the ribbon, between the side columns (`sheet::ui`, `fit`; the whole stage if they
 leave under 160 pt).
