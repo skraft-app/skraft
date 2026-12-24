@@ -707,11 +707,14 @@ pub(super) fn material_preset_op(
     Some(skraft_model::Operation::SetMaterialSpec { material: m, spec })
 }
 
+/// The languages the user guide is read in: the folders of `guide/`.
+const GUIDE_LANGUAGES: [&str; 3] = ["de", "en", "fr"];
+
 /// The user guide on the web (docs/guide.md#on-the-web), in the interface's language if the
-/// guide has it (French, English), else English: published with the web app, the latest
-/// version's.
+/// guide has it, else English: published with the web app, the latest version's.
 fn guide_url(locale: &str) -> String {
-    let language = if locale.starts_with("fr") { "fr" } else { "en" };
+    let asked = locale.split(['-', '_']).next().unwrap_or_default();
+    let language = GUIDE_LANGUAGES.into_iter().find(|&l| l == asked).unwrap_or("en");
     format!("https://try.skraft.app/guide/{language}/")
 }
 
@@ -726,8 +729,20 @@ mod guide_tests {
     fn the_guide_opens_in_the_interfaces_language() {
         assert_eq!(super::guide_url("fr"), "https://try.skraft.app/guide/fr/");
         assert_eq!(super::guide_url("en"), "https://try.skraft.app/guide/en/");
+        assert_eq!(super::guide_url("de-AT"), "https://try.skraft.app/guide/de/");
         // A language the guide does not have: English.
-        assert_eq!(super::guide_url("de"), "https://try.skraft.app/guide/en/");
+        assert_eq!(super::guide_url("it"), "https://try.skraft.app/guide/en/");
         assert_eq!(super::guide_page_url("fr-FR", "parts"), "https://try.skraft.app/guide/fr/parts.html");
+    }
+
+    #[test]
+    fn the_guides_languages_are_its_folders() {
+        let guide = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../guide");
+        for language in super::GUIDE_LANGUAGES {
+            assert!(guide.join(language).is_dir(), "guide/{language}");
+        }
+        let folders = std::fs::read_dir(&guide).unwrap().filter(|e| e.as_ref().unwrap().path().is_dir()).count();
+        // Beside the languages: images/ and scenarios/.
+        assert_eq!(folders, super::GUIDE_LANGUAGES.len() + 2);
     }
 }
