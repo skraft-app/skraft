@@ -677,7 +677,6 @@ impl DisplayScene {
         }
         paths.sort_unstable();
         let by_path = paths.into_iter().map(|(_, i)| i).collect();
-        self.bounds = shown_bounds(&self.placements, &self.shown_under, self.show_hidden, &entries);
         // The same entries as before but for their boxes (occurrences moved, materials or
         // visibility changed): the hierarchy refit, unless it grew loose.
         let old = &self.index.entries;
@@ -691,6 +690,17 @@ impl DisplayScene {
             bvh = Bvh::build(entries.iter().enumerate().filter_map(|(i, e)| e.bounds.map(|b| (i as u32, b))));
         }
         self.index = SceneIndex { entries, runs, by_path, bvh };
+        self.bounds = self.drawn_bounds();
+    }
+
+    /// The bounds of the parts shown and of the open part's bodies, whatever is hidden of
+    /// them: a machining's tool, a blank cut away reach past the part's shape.
+    fn drawn_bounds(&self) -> Option<(DVec3, DVec3)> {
+        let shapes = shown_bounds(&self.placements, &self.shown_under, self.show_hidden, &self.index.entries);
+        self.recipe_places
+            .iter()
+            .filter_map(|(p, key, _)| placed_bounds(&p.transform, self.definitions.get(key)?.parts.first()?))
+            .fold(shapes, |out, b| Some(union(out, b)))
     }
 
     /// An entry's placement and mesh.
@@ -881,7 +891,7 @@ impl DisplayScene {
         if rebuild || !self.index.bvh.refit(|i| entries[i as usize].bounds.expect("only boxes are in the hierarchy")) {
             self.index.bvh = Bvh::build(entries.iter().enumerate().filter_map(|(i, e)| e.bounds.map(|b| (i as u32, b))));
         }
-        self.bounds = shown_bounds(&self.placements, &self.shown_under, self.show_hidden, entries);
+        self.bounds = self.drawn_bounds();
     }
 
     /// Meshes the recipe of the part the occurrence `path` places (its bodies) from the next
@@ -1299,7 +1309,7 @@ impl DisplayScene {
         self.generation
     }
 
-    /// World bounds of everything drawn.
+    /// World bounds of everything drawn, the open part's bodies included.
     pub fn bounds(&self) -> Option<(DVec3, DVec3)> {
         self.bounds
     }
