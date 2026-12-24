@@ -181,6 +181,9 @@ OpenCutList does.
   `;`, and with `,` too when it is the list separator (then not a decimal point). Lists are
   written with the list separator, the hints' examples too (`%{list}` in the catalogs,
   `tools::list_separator`), so a hint shows what the measurements box shows.
+- **Dates** follow the texts' language: the catalogs' `date` orders the day, the month and the
+  year (`17/12/2026`, `12/17/2026` in American English, `17.12.2026` in German), read by
+  `system::dates::format` alone.
 - **Locale**: the system's by default — the first of its preferred languages with a catalog,
   matched by language (`fr-CA` takes `fr`), else English (`skraft_i18n::system_locale`,
   `SYSTEM_FALLBACK`); read by `src/language.rs` with the `sys-locale` crate (macOS and Windows'

@@ -635,7 +635,8 @@ A value refused says why in a toast ([Toasts](interface.md#toasts)).
 ## Fields
 
 A text's `{…}` are filled when drawn (`sheet::Fields`): `{document}` (the document's name, its
-file's), `{date}` (today, day/month/year), `{sheet}` (the sheet's name), `{sheet.number}`,
+file's), `{date}` (today, as the texts' language writes it:
+[Numbers and locale](texts.md#numbers-and-locale)), `{sheet}` (the sheet's name), `{sheet.number}`,
 `{sheet.count}`, `{scale}` (the first base view the sheet shows, through its occurrences); an
 unknown one is left as it is.
 The entity info's « Insérer un champ » menu puts one at the text's end.

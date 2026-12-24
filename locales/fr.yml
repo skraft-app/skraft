@@ -56,6 +56,9 @@ common:
   module: "Module"
   materials: "Matières"
 
+# A day in figures: a drawing's `{date}`, a printed page's, the start page's.
+date: "%{day}/%{month}/%{year}"
+
 # Key names, in hints and shortcuts.
 key:
   option: "Option"
