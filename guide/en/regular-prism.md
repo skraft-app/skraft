@@ -40,8 +40,8 @@ becomes a solid of it, which adds or removes material ([How Skraft models](model
 <!-- src: c6a60ed109f8 -->
 ### Measuring across flats
 
-<!-- src: 82269cc02bef -->
-A hexagonal leg or nut is often measured from one side to the other, “across flats”. With
+<!-- src: 9fca3f9c7292 -->
+A hexagonal leg or nut is often measured from one side to the other, "across flats". With
 “Point” on “Middle”, the point clicked is the middle of a side; with “Measure” on “Diameter”, the
 length typed runs from a side to the opposite side. Here, an octagonal post 80 across flats, its
 edges rounded by a “Fillet” of 4: `8s`, `4r`, then the centre and `80;300`.

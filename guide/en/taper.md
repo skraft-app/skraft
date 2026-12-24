@@ -123,11 +123,11 @@ They show in the tool's card, under the ribbon, and are kept from one time to th
 <!-- src: 6323ebca45d4 -->
 ![“Taper”'s options, numbered as below](../images/en/taper-04-options.png)
 
-<!-- src: 0b801f8c8585 -->
+<!-- src: a831e1f6eca4 -->
 1. **“Measure”: Angle**: the slope is given and kept by its angle.
 2. **“Measure”: Inset**: the slope is given and kept by the inset at the faces' foot.
 3. **“Inset”** (or **“Angle”**): the slope's value. Its `×` puts back 2 mm (or 3°).
-4. **“max”**: the steepest slope that builds; a click takes it.
+4. **“35° max”**, for instance: the steepest slope that builds; a click takes it.
 
 <!-- src: 033ee144f2c9 -->
 ## The keys

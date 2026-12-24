@@ -113,8 +113,8 @@ chutes passent à la fin, et une bande dont la chute longe le bord du panneau y 
 cette chute reste entière. Le tri ne change ni les coupes ni les chutes, seulement leur ordre.
 
 Le groupe garde ses réglages. Le menu « Préréglages » les enregistre dans « Mes valeurs par
-défaut », que reprend un groupe qui n'a pas les siens, ou dans un préréglage nommé (« Scie sur
-table », « CNC »), à reprendre d'un clic ; les formats et les chutes, eux, restent ceux du
+défaut », que reprend un groupe qui n'a pas les siens, ou dans un préréglage nommé ("Scie sur
+table", "CNC"), à reprendre d'un clic ; les formats et les chutes, eux, restent ceux du
 groupe.
 
 ![Les réglages du calepinage des pièces de 18](../images/fr/parts-06-settings.png)
@@ -233,7 +233,7 @@ place, leurs contours et leurs usinages.
 3. Cliquer « Exporter ».
 
 Il y a un fichier par panneau ; des panneaux identiques n'en font qu'un, avec leur nombre dans son nom :
-« Panneau 01 (x2).svg ». Un seul fichier s'enregistre où l'on veut ; plusieurs vont dans un nouveau
+"Panneau 01 (x2).svg". Un seul fichier s'enregistre où l'on veut ; plusieurs vont dans un nouveau
 dossier, à l'endroit choisi. Dans le navigateur, ils sont réunis dans un fichier zip.
 
 Trois lignes s'ajoutent à celles des pièces :
@@ -296,7 +296,7 @@ cette pièce.
 ## Chercher une pièce
 
 Le champ de recherche, en haut de la liste, ne garde que les pièces dont le nom ou la matière
-contient chaque mot tapé, sans tenir compte des majuscules ni des accents : « chene mont » garde
+contient chaque mot tapé, sans tenir compte des majuscules ni des accents : "chene mont" garde
 les montants en chêne. Comme une sélection, la recherche vaut pour toute la liste : le
 « Récapitulatif », les totaux, l'impression et les calepinages ne comptent que ces pièces. Une
 ligne le rappelle en tête de liste. Échap ou la croix au bout du champ l'effacent.
@@ -304,7 +304,7 @@ ligne le rappelle en tête de liste. Échap ou la croix au bout du champ l'effac
 Avec une sélection ou une recherche, chaque pièce garde sa lettre, celle qu'elle a dans la liste
 de tout le modèle : ses calepinages portent les mêmes lettres que la liste complète.
 
-![« Pièce#2 » cherchée : la liste ne garde qu'elle, avec sa lettre B](../images/fr/parts-11-search.png)
+!["Pièce#2" cherchée : la liste ne garde qu'elle, avec sa lettre B](../images/fr/parts-11-search.png)
 
 ## Cocher des pièces
 
@@ -373,7 +373,7 @@ s'ouvre aussi par « Modifier… » dans les « Infos sur l'entité », et dans 
 
 En haut, la pièce en 3D. On la tourne en glissant, on la déplace avec Maj, et les autres gestes
 sont ceux de la vue 3D, réglés dans les préférences. Les boutons à gauche la montrent en vue
-isométrique, de dessus, de face ou de droite ; « Tout voir », ou un double-clic, la recadre.
+isométrique, de dessus, de face ou de droite ; "Tout voir", ou un double-clic, la recadre.
 
 Dessous :
 

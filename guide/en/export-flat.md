@@ -28,9 +28,9 @@ Where: the “Inspect” tab, “Export” group. No shortcut by default.
 <!-- src: d9800831c7b3 -->
    ![A board seen from above: its outline in blue, its machinings at their depth, their overflows dashed](../images/en/export-flat-02-preview.png)
 
-<!-- src: faccec9f9e6c -->
+<!-- src: e70a07528de3 -->
 3. Click: the system asks where to save the file. It bears the part's name and the side's,
-   “Part#1 - TOP.dxf”.
+   "Part#1 - TOP.dxf".
 
 <!-- src: 7b221d5a405a -->
 The tool stays on, for another side or another part.

@@ -65,7 +65,7 @@ Les dimensions standard, celles que l'on trouve dans le commerce :
 Une nouvelle catégorie part des **valeurs par défaut** de celle-ci : au début, celles
 d'OpenCutList. Au bout de la ligne des onglets, le menu « Préréglages » enregistre les valeurs du
 matériau dans « Mes valeurs par défaut » de sa catégorie, ou dans un préréglage nommé
-(« CP du fournisseur A »), et les lui rend d'un clic ; « Valeurs d'origine » reprend celles
+("CP du fournisseur A"), et les lui rend d'un clic ; « Valeurs d'origine » reprend celles
 d'OpenCutList.
 
 ### Attributs
