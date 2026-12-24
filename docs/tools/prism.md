@@ -237,8 +237,8 @@ radii](../decisions/0076-profiles-as-corners-with-radii.md)):
   into it, said at the cursor (« Fusionner les coins ») before the drop: the corner goes with the side between
   them, the neighbour keeps its place, its fillet and its sides' ids (the names downstream
   nodes hold). On a corner that is not a neighbour, the outline pinches: refused, as any
-  crossing. Unless the cursor is on a point already inferred (an endpoint, a middle…), the
-  corner snaps within 10 px onto a **guide** where it crosses a side of the outline as it
+  crossing. Unless the cursor is on a point already inferred (an endpoint, a middle…) or nearer
+  to another crossing, the corner snaps within 10 px onto a **guide** where it crosses a side of the outline as it
   was, one of the corner's two sides run on, or the line the corner is held on — or onto a
   guide point —, the guides taken as the fillet grip takes them, parallel to the plane brought
   onto it whatever their height ([Fillet grip](#fillet-grip)): shown as the inference

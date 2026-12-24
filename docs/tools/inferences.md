@@ -21,8 +21,9 @@ every tool. A tool calls `cx.infer(px, keep, plane)`, `cx.infer_from(…)` or
   moving), `plane` (fallback plane, world point and normal), `origin` (a point offered as
   `Origin`), `model_axes` (the axes are drawn: their lines through `origin` are inferred on),
   `from` (the tool's start point), `tracked` (the tracked points), `in_plane` (only lines
-  lying in `plane`: the rotate tool's protractor, which then takes only the points and the
-  lines through its centre, those that fix an angle), `axes` (the context's, in the world),
+  lying in `plane`: the rotate tool's protractor, which then takes only the points, the
+  crossings — of the scene's lines off the plane too — and the lines through its centre, those
+  that fix an angle), `axes` (the context's, in the world),
   `reference` (the last edge hovered, `EdgeRef`), `lock`, `tool_line` (a line the tool draws
   itself, the « Tournage » axis: inferred on as the axes as drawn, its origin as an endpoint,
   [Turned bodies](turned-bodies.md)), `box_corners`, `tool_points` (the points the tool
@@ -140,7 +141,8 @@ no point of its own: a guide drawn from an axis, an edge or a face crosses it wh
 - **Line × line**: two lines of different origins crossing within half a pixel give
   `InferKind::OnTwoLines(a, b)`, the point taken on the first (the start point's, if any).
   Strict 3D crossing: two lines at different heights do not cross, even when they overlap on
-  screen.
+  screen. Both must be seen there. An upright guide seen from above, a point on screen, still
+  crosses the others; the other lines seen end on do not.
 - **Line × face**: `InferKind::OnFaceAndLine(l)` where a line pierces the planar face under the
   cursor near it, the point in the face (below); under a lock too, unless a feature is hovered.
   Marker: an × in the line's colour; tooltip "Face × red axis".
@@ -165,7 +167,8 @@ to depth, and the point kept on one line so it stays exactly on it.
 
 **A place along a way**: a point dragged along a line (Stretch's grips and handles, Taper's
 slope grip) takes an inference that tells a place along it (`Inference::tells_place_along`,
-OCL's `_stretch_ip_stable_along?`): a point (of the geometry, or where curves cross), an edge, a
+OCL's `_stretch_ip_stable_along?`): a place by itself (`InferKind::is_place`: a point of the
+geometry, or where two things cross, whatever they are), an edge, a
 guide or a line across it, a face facing it — projected on the line; elsewhere it slides with
 the cursor.
 
@@ -195,7 +198,7 @@ the cursor could rest on.
 
 A tool's **own geometry** (`Query::tool_snaps`, a `Snaps` in the world; `Cx::infer_from_geometry`)
 is inferred on as a solid's features: endpoints, middles, thirds, centres and points on its
-edges, an edge hovered the next reference; its points are tracked only when hovered a while,
+edges, an edge hovered the next reference, and the lines cross its edges; its points are tracked only when hovered a while,
 as the geometry's. The Profile tool offers the corners and sides of the profile that stay
 while a corner or a side moves ([Editing the profile](prism.md#editing-the-profile)). *Why:*
 the profile is what its corners align on, with the rest of the part hidden as well (its body
@@ -236,14 +239,21 @@ the cursor unless the cursor is nearer to the arrow.
 
 Held by the editor for every tool: arrows → / ← / ↑ = red / green / blue axis, ↓ = free;
 holding Shift locks the current linear inference. The lock (`Lock`) remembers its line's
-origin: Shift also holds a line from a tracked point. A point hovered during a lock is
-projected onto the line (alignment); where a line of the scene (a guide, an axis as drawn,
-where it is seen) or a tracked point's axis (or a tool point's) crosses the line, within the
-aperture of the cursor's point on the line, the point snaps there (`OnTwoLines`): aligned with
-it without hovering it. A line of the scene that passes beside the locked one, at another
-height, is aligned with when hovered, if perpendicular to it; askew, the point would only slide
-with the cursor. As without a lock, the lines of the scene come after the points and before the
-edges: a part slid along an edge stops at the guides across it.
+origin: Shift also holds a line from a tracked point. The point stays on the line, placed by the
+first of:
+
+1. an edge or a guide circle the line crosses near the cursor;
+2. a point hovered, projected onto the line (alignment);
+3. a crossing at the cursor, the nearest: of the line with one of the scene (a guide, an axis as
+   drawn) or a tracked point's axis (or a tool point's), or, beside the line, any crossing of the
+   scene alone — guide × axis, guide × edge, edge × edge… —, a third: aligned with it;
+4. a guide or an axis as drawn hovered, perpendicular to the line: where it crosses it, else
+   aligned with it; then an edge or a guide circle across it, aligned with it;
+5. a crossing of the line near the cursor's point on it (`OnTwoLines`), without aiming at it;
+6. an edge askew: the point nearest to it, sliding with the cursor; the face the line pierces;
+   the cursor's point on the line.
+
+What is hidden is not aligned on. A part slid along an edge stops at the guides across it.
 
 The feature aligned on is kept (`Inference::aligned`) when it fixes the place along the line: a
 point, a crossing, an edge, a guide or an axis across it (`Inference::tells_place_along`), not
