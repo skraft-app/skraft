@@ -172,6 +172,9 @@ pub struct SkraftApp {
     pending_keys: Vec<egui::Event>,
     /// Tab and Shift+Tab taken from egui this frame, for the tool ([`Self::raw_input_hook`]).
     tabs: Vec<egui::Event>,
+    /// Whether the window is the active one, asked of Windows ([`Self::raw_input_hook`]).
+    #[cfg(windows)]
+    window_focus: Option<crate::system::focus::WindowFocus>,
     /// The documents loading, and since when (egui's time): the window comes after
     /// [`LOAD_WINDOW_AFTER`].
     loads_seen: std::collections::HashMap<DocId, (f64, LoadKind)>,
@@ -448,6 +451,8 @@ impl SkraftApp {
             native_menu: None,
             pending_keys: Vec::new(),
             tabs: Vec::new(),
+            #[cfg(windows)]
+            window_focus: crate::system::focus::WindowFocus::new(cc),
             loads_seen: std::collections::HashMap::new(),
             painting: false,
             clipboard: None,
@@ -548,6 +553,10 @@ impl eframe::App for SkraftApp {
     }
 
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw_input: &mut egui::RawInput) {
+        #[cfg(windows)]
+        if let Some(focus) = &mut self.window_focus {
+            focus.correct(raw_input);
+        }
         raw_input.events.append(&mut self.pending_keys);
         // Real input asked over the control channel: one frame's events (docs/control-protocol.md).
         self.driving.feed(raw_input);
