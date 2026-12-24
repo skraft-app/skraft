@@ -71,7 +71,6 @@ pub(super) struct Look {
     /// A cutting dimension that is not the part's (its allowances added).
     pub error: Color32,
     pub accent: Color32,
-    pub hover: Color32,
     pub ground: Color32,
     /// Printed in black and white: the parts not filled, outlined in the ink.
     pub mono: bool,
@@ -99,7 +98,6 @@ impl Look {
             strong: v.strong_text_color(),
             error: v.error_fg_color,
             accent: v.selection.stroke.color,
-            hover: v.selection.bg_fill,
             ground: v.faint_bg_color,
             mono: false,
             line: 1.0,
@@ -119,7 +117,6 @@ impl Look {
             strong: Color32::BLACK,
             error: Color32::from_rgb(0xd0, 0x20, 0x20),
             accent: Color32::from_rgb(0x20, 0x60, 0xd0),
-            hover: Color32::TRANSPARENT,
             ground: Color32::WHITE,
             mono: !colours,
             // Finer than the screen's pixels: a point is a third of a millimetre on paper.
@@ -276,6 +273,23 @@ pub(super) fn part(c: &mut dyn Canvas, r: Rect, shape: Option<Shape>, scale: f32
         for floor in &shape.flat.floors {
             area(floor, outline.gamma_multiply(FLOOR), Stroke::new(line * 0.6, outline));
         }
+    }
+}
+
+/// A lit part's outline, and the line of the ground's colour within it (points).
+const LIT: f32 = 2.5;
+const LIT_GAP: f32 = 1.0;
+/// The least side of a part whose lit outline has that line: a smaller one keeps its fill.
+const LIT_GAP_MIN: f32 = 14.0;
+
+/// A part lit, in its rectangle `r`: outlined, its fill kept, as it tells its letter. Inwards, off
+/// its neighbours and the cuts; a line of the ground's colour sets it off a fill of its own hue.
+pub(super) fn lit(c: &mut dyn Canvas, look: &Look, r: Rect) {
+    let side = r.width().min(r.height());
+    let width = LIT.min(side / 3.0);
+    c.rect(r.shrink(width / 2.0), Color32::TRANSPARENT, Stroke::new(width, look.accent));
+    if side >= LIT_GAP_MIN {
+        c.rect(r.shrink(width + LIT_GAP / 2.0), Color32::TRANSPARENT, Stroke::new(LIT_GAP, look.ground));
     }
 }
 
