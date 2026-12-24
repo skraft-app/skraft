@@ -10,7 +10,8 @@
 #
 # A tree checked (clean, committed) is noted in the repository's git folder, shared by its
 # worktrees, and never checked again at the same scope: the merge --no-ff of a branch checked
-# when main had not moved lands that same tree.
+# when main had not moved lands that same tree. A tree checked in full needs only the
+# translations' checks for a release: the rest is the same.
 #
 #   scripts/check.sh [--base <rev>] [--full] [--release]
 #     --base <rev>   what the tree is compared with: by default, where the branch left main;
@@ -67,11 +68,16 @@ fi
 tree=""
 if [ -z "$(git status --porcelain)" ]; then tree="$(git rev-parse 'HEAD^{tree}')"; fi
 stamps="$(git rev-parse --git-common-dir)/skraft-checked"
+translations_only=""
 if [ -n "$tree" ] && [ -f "$stamps" ]; then
   done_at="$(awk -v t="$tree" '$1 == t { print $2 }' "$stamps" | tail -1)"
   if [ -n "$done_at" ] && [ "$(level "$done_at")" -ge "$(level "$scope")" ]; then
     echo "check: tree ${tree:0:12} already checked ($done_at): nothing to run"
     exit 0
+  fi
+  if [ "$scope" = "release" ] && awk -v t="$tree" '$1 == t && $2 == "full" { found = 1 } END { exit !found }' "$stamps"; then
+    echo "check: tree ${tree:0:12} already checked (full): the translations only"
+    translations_only=1
   fi
 fi
 
@@ -87,6 +93,16 @@ step() {
 # app's coverage of the guide (apps/skraft/src/guide_coverage.rs).
 guide_tests='binary_id(skraft-guide::guide) | (package(skraft) & test(/^guide_coverage::/))'
 
+# All that --release adds to a full check: the guide's translations (its test binary alone
+# built) and the interface's catalogs (what the strict tests of crates/i18n hold).
+check_translations() {
+  step "the guide's translations" env SKRAFT_GUIDE_STRICT=1 cargo nextest run --workspace --test guide
+  step "the interface's catalogs" cargo run --quiet --bin skraft-guide -- catalogs
+}
+
+if [ -n "$translations_only" ]; then
+  check_translations
+else
 case "$scope" in
   none)
     echo "check: nothing to run (docs, notes, scripts, CI)" ;;
@@ -108,6 +124,7 @@ case "$scope" in
       step "$web_crate, wasm" cargo check --lib --target wasm32-unknown-unknown -p "$web_crate"
     done ;;
 esac
+fi
 
 # How far the translations lag behind the French: caught up at the version's tag.
 if [ "$scope" = "guide" ] || [ "$scope" = "full" ]; then
