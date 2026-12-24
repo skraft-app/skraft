@@ -7,6 +7,29 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/changelog` in Claude Code, from
 `scripts/changelog.sh`); the release workflow publishes it as the GitHub Release's text.
 
+## [0.0.22] - 2026-12-24
+
+### Added
+- The user guide in German. The help opens it when the interface is in German.
+- **Export as SVG**: with **Origin** set to **Part**, the file marks the part's origin with a small red triangle, which a Shaper Origin takes as its own. The preview shows it.
+- A line locked with Shift or an arrow key shows what it is aligned on: a marker, a dashed line to the point, and its name in the tooltip.
+- Preferences, **Navigation**: the direction of the zoom with two fingers and Ctrl or Cmd on a trackpad can be reversed, apart from the mouse wheel's.
+
+### Changed
+- A line locked with Shift or an arrow key snaps on the guides and the axes, as a free one does.
+- **Stretch**, **Taper**, **Rotate**, **Profile** and locked lines snap on every crossing, whatever crosses there: guides, axes, edges or faces.
+- **Cuboid**: a second corner placed on a crossing above the ground keeps the base flat, as it does on a vertex.
+- Cutting diagram: the part under the cursor is outlined instead of filled, so that its own colour stays visible.
+- The mouse wheel with Ctrl or Cmd follows the zoom direction of the navigation style, and so does the zoom by dragging in a component's preview.
+- Dates are written the way of the interface's language: month/day/year in English.
+
+### Fixed
+- The length shown while drawing a short side no longer covers the point aimed at.
+- Drawings: the preview was blank while framing a perspective view.
+- In a parallel view, a part moved or copied far from the model was cut off in the preview, and so was a body reaching past the open part.
+- Windows: the text cursor could be missing from the fields after launch, until you left the app and came back.
+- User guide: the links to a section of another page lead to it again.
+
 ## [0.0.21] - 2026-12-23
 
 ### Added
