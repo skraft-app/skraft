@@ -41,6 +41,11 @@ crate's inside), its tests through the public API in its `tests/` folder, one bi
   `main`, else a worktree on `main` made with the cache (`scripts/new-worktree.sh merge-main
   main`, removed, `main` kept, by `scripts/drop-worktree.sh merge-main`) — never a bare `git
   worktree add`, which builds everything again (several minutes).
+
+  A new worktree compiles only what differs from main's last build: its files the same as
+  main's take main's times (`scripts/same-times.py`), Cargo judging by them. `main`'s cache is
+  brought up to date in the background once a merged worktree is dropped
+  (`scripts/warm-main.sh`); a worktree asked for meanwhile waits for it.
 - **On a pull request**: every check, in CI (`.github/workflows/checks.yml`), the guide's
   translations left to lag.
 

@@ -61,6 +61,8 @@ dest="$(dirname "$main")/$(basename "$main")-$name"
 # 1. Nothing compiling in main: rustc writing into its target/, or a build script of it (not
 #    the app or the MCP server running from target/debug).
 compiling() {
+  # scripts/warm-main.sh at work, between two compilations too.
+  { [ -f "$main/target/warm-main.pid" ] && kill -0 "$(cat "$main/target/warm-main.pid")" 2>/dev/null; } ||
   pgrep -f "rustc .*$main/target/" >/dev/null || pgrep -f "$main/target/[^ ]*/build/[^ ]*/build-script-build" >/dev/null
 }
 waited=false
