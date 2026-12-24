@@ -61,7 +61,7 @@ if [ -n "$want" ]; then scope="$want"; fi
 count="$(printf '%s' "$changed" | grep -c . || true)"
 echo "check: $count files changed since $(git rev-parse --short "$base") — scope: $scope"
 if [ "$branch" != "main" ] && [ "$(git merge-base main HEAD)" != "$(git rev-parse main)" ]; then
-  echo "check: main moved since this branch left it — what lands is the merge's tree: check it after the merge, before pushing"
+  echo "check: main moved since this branch left it — what lands is the merge's tree: git merge main first, then check, once"
 fi
 
 # The tree checked, when there is one to note: a clean, committed tree.

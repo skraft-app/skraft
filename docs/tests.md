@@ -18,8 +18,9 @@ crate's inside), its tests through the public API in its `tests/` folder, one bi
   `cargo nextest run --workspace --test model stretch`: only that binary is built, not every
   crate above the one changed. Unit tests have no such selector short of `-p`: the name alone.
 - **Before a merge**: `scripts/check.sh`, once, on the tree that lands on `main` — the
-  branch's when `main` has not moved since the branch left it (the script says when it has),
-  else the merge's, before pushing. It runs what the diff from the branch's base calls for:
+  branch's. When `main` has moved since the branch left it (the script says so), merge `main`
+  into the branch first, then check: the `merge --no-ff` lands that same tree, and the
+  branch's worktree has the cache warm. It runs what the diff from the branch's base calls for:
 
   | The diff touches | Runs | Takes (warm cache) |
   |---|---|---|
@@ -37,8 +38,8 @@ crate's inside), its tests through the public API in its `tests/` folder, one bi
   ([Texts](ui/texts.md#catching-up)). On a tree already checked in full, it runs those two
   only: Clippy, the suite and wasm would say the same again.
 
-  The merge's tree is checked where the build cache is warm: the main worktree when it is on
-  `main`, else a worktree on `main` made with the cache (`scripts/new-worktree.sh merge-main
+  A merge's tree checked after all on `main` is checked where the build cache is warm: the main
+  worktree when it is on `main`, else a worktree on `main` made with the cache (`scripts/new-worktree.sh merge-main
   main`, removed, `main` kept, by `scripts/drop-worktree.sh merge-main`) — never a bare `git
   worktree add`, which builds everything again (several minutes).
 
