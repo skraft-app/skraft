@@ -63,6 +63,7 @@
       "call": "ui.click", "params": { "where": { "handle": "parts_list:search" } }, "window": true },
     { "call": "ui.text", "params": { "text": "pièce#2" }, "window": true, "language": "fr" },
     { "call": "ui.text", "params": { "text": "part#2" }, "window": true, "language": "en" },
+    { "call": "ui.text", "params": { "text": "teil#2" }, "window": true, "language": "de" },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "shot": "parts-11-search", "around": "parts_list", "mark": ["parts_list:search"] },
     { "call": "ui.key", "params": { "key": "Escape" }, "window": true },
