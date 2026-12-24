@@ -2778,6 +2778,23 @@ infer:
     tangent: "Tangente à l'arc"
     radial: "Perpendiculaire à l'arc"
     tool: "Sur l'axe de révolution"
+  # On a line held (Maj, an arrow), aligned on what is hovered off it: « Sur l'axe rouge, aligné
+  # sur l'extrémité ».
+  aligned: "%{line}, aligné sur %{feature}"
+  aligned_on:
+    endpoint: "l'extrémité"
+    guide_point: "le point guide"
+    midpoint: "le milieu"
+    third: "le tiers"
+    tracked_middle: "le milieu des points suivis"
+    box_corner: "le coin de la boîte"
+    center: "le centre"
+    origin: "l'origine"
+    crossing: "le croisement"
+    edge: "l'arête"
+    guide: "le guide"
+    axis: "l'axe %{axis}"
+    tool: "l'axe de révolution"
 
 # The operations, in Annuler / Rétablir and in the messages about them.
 operation:

@@ -154,6 +154,11 @@ le croisement : sur l'arête, et aligné sur le point.
 pointeur ne la quitte plus, même en survolant autre chose. Les flèches bloquent un axe : → le
 rouge, ← le vert, ↑ le bleu ; ↓ libère.
 
+Survoler alors un sommet, un milieu, une arête ou un guide à l'écart de la ligne **aligne** le
+point dessus. Ce qui est visé porte sa marque, un pointillé violet le relie au point, et la
+bulle nomme les deux : « Sur l'axe rouge, aligné sur l'extrémité ». Une arête ou un guide en
+biais n'aligne rien. Là où un guide croise la ligne, le pointeur s'arrête sur le croisement.
+
 ## Pas d'historique, mais rien n'est figé
 
 Chaque opération s'applique tout de suite : il n'y a pas d'arbre de construction à rejouer,

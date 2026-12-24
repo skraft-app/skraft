@@ -139,6 +139,7 @@ pub fn inference(i: &Inference) -> Value {
         "line": i.line.map(|(o, d)| json!({ "origin": v3(o), "direction": v3(d) })),
         "line2": i.line2.map(|(o, d)| json!({ "origin": v3(o), "direction": v3(d) })),
         "edge": i.edge.as_ref().map(debug),
+        "aligned": i.aligned.map(|(p, k)| json!({ "point": v3(p), "kind": debug(&k) })),
         "crossed": i.crossed.len(),
     })
 }

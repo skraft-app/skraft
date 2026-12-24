@@ -259,7 +259,17 @@ fn start_at(cx: &Cx<'_>, px: DVec2) -> Option<StartAt> {
     if cx.copy_down
         && let Some(c) = face.as_ref().map(Face::centroid)
     {
-        inf = Inference { point: c, kind: InferKind::Center, line: None, line2: None, edge: None, curve: None, crossed: Vec::new(), ..inf };
+        inf = Inference {
+            point: c,
+            kind: InferKind::Center,
+            line: None,
+            line2: None,
+            edge: None,
+            curve: None,
+            aligned: None,
+            crossed: Vec::new(),
+            ..inf
+        };
     }
     let o = cx.to_axes(inf.point);
     // A guide line gives its direction as an edge does.

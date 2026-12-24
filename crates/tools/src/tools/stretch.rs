@@ -1807,6 +1807,7 @@ mod tests {
             line2: None,
             edge,
             curve: None,
+            aligned: None,
             crossed: Vec::new(),
         };
         let x = DVec3::X;

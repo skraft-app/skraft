@@ -345,9 +345,28 @@ fn a_lock_projects_the_feature_hovered() {
     // The corner at (300, 200, 50), far from the red line: aligned with it on the line.
     let i = at_from(&e, DVec3::new(302.0, 203.0, 50.0), from, None, lock);
     assert_eq!((i.kind, i.point), (InferKind::OnLine(LineKind::Axis(0)), DVec3::new(300.0, 50.0, 50.0)));
+    // What it is aligned on, told apart (issue #71).
+    assert_eq!(i.aligned, Some((DVec3::new(300.0, 200.0, 50.0), InferKind::Endpoint)));
+    assert_eq!(i.kind.aligned_label(InferKind::Endpoint), "Sur l'axe rouge, aligné sur l'extrémité");
     // Nothing hovered: the line's point nearest the cursor.
     let i = at_from(&e, DVec3::new(-500.0, 600.0, 50.0), from, None, lock);
     assert!(about(i.point, DVec3::new(-500.0, 50.0, 50.0)), "{}", i.point);
+    assert_eq!(i.aligned, None);
+}
+
+#[test]
+fn a_lock_is_aligned_on_an_edge_across_it_only() {
+    let mut e = top_editor(DVec3::ZERO);
+    add_box(&mut e, DVec3::new(300.0, 200.0, 0.0), DVec3::new(1000.0, 1000.0, 50.0));
+    let from = DVec3::new(50.0, 50.0, 50.0);
+    let lock = Some((DVec3::X, LineKind::Axis(0)));
+    let i = at_from(&e, DVec3::new(302.0, 400.0, 50.0), from, None, lock);
+    assert!(near(i.point, DVec3::new(300.0, 50.0, 50.0)), "{i:?}");
+    assert!(matches!(i.aligned, Some((_, InferKind::OnEdge))), "{i:?}");
+    // One along the line: the point slides with the cursor.
+    let i = at_from(&e, DVec3::new(500.0, 202.0, 50.0), from, None, lock);
+    assert!(about(i.point, DVec3::new(500.0, 50.0, 50.0)), "{i:?}");
+    assert_eq!(i.aligned, None);
 }
 
 #[test]
@@ -900,6 +919,8 @@ fn a_locked_line_snaps_on_the_guides() {
     let i = at_from(&e, DVec3::new(-303.0, 200.0, 80.0), from, None, lock);
     assert_eq!(i.kind, InferKind::OnLine(LineKind::Axis(0)), "{i:?}");
     assert!(near(i.point, DVec3::new(-300.0, 50.0, 0.0)), "{}", i.point);
+    let (on, kind) = i.aligned.unwrap();
+    assert!(kind == InferKind::OnLine(LineKind::Guide) && about(on, DVec3::new(-300.0, 200.0, 80.0)), "{on} {kind:?}");
     // Askew at another height: the point runs with the cursor.
     let askew = DVec3::new(1.0, 1.0, 0.0).normalize();
     add_guide(&mut e, GuideShape::Line { origin: DVec3::new(-150.0, 200.0, 80.0), dir: askew });
@@ -908,6 +929,7 @@ fn a_locked_line_snaps_on_the_guides() {
     assert_eq!(i.kind, InferKind::OnLine(LineKind::Axis(0)), "{i:?}");
     let free = e.camera.ray(px(&e, over), e.viewport_size()).closest_on_line(from, DVec3::X);
     assert!(near(i.point, free), "{} {free}", i.point);
+    assert_eq!(i.aligned, None);
 }
 
 #[test]

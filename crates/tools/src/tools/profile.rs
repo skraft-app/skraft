@@ -619,6 +619,7 @@ impl ProfileTool {
                         line2: None,
                         edge: None,
                         curve: None,
+                        aligned: None,
                         crossed: Vec::new(),
                     };
                     return Some((self.placed(grip, from, base, g)?, Some(inf)));

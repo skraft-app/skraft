@@ -2812,6 +2812,11 @@ impl Editor {
         self.with_preview(|p| p.inference.as_ref().map(|i| (i.point, i.kind)))
     }
 
+    /// What a point on a locked line is aligned on, off the line, with its kind (marked too).
+    pub fn inference_aligned(&self) -> Option<(DVec3, InferKind)> {
+        self.with_preview(|p| p.inference.as_ref().and_then(|i| i.aligned))
+    }
+
     /// More lines the active tool adds to the inference's tooltip, if any.
     pub fn inference_tip(&self) -> Option<String> {
         self.with_preview(|p| p.tip.clone())
