@@ -33,6 +33,11 @@ impl Line {
         Some((EdgeRef::Straight(dir), curve))
     }
 
+    /// Does it lie in `plane` (a point, a normal)?
+    pub(super) fn lies_in(&self, (o, n): (DVec3, DVec3)) -> bool {
+        self.dir.dot(n).abs() < 1e-9 && (self.origin - o).dot(n).abs() < 1e-6
+    }
+
     /// `p` is the line's origin (within `tol`) and that is a point of its own (the start point,
     /// a tracked point, the origin), offered itself: what crosses the line there gives nothing
     /// more. Not a guide's origin, no point of its own: a guide drawn from an axis, an edge or
@@ -91,9 +96,8 @@ pub(super) fn lines(q: &Query<'_>, guides: &[&SceneGuide]) -> Vec<Line> {
         out.push(Line { origin, dir, kind: LineKind::Tool, source: first + 1 + guides.len() });
     }
     if q.in_plane {
-        // A line of the scene, only lying in the plane.
-        let (o, n) = q.plane;
-        out.retain(|l| l.dir.dot(n).abs() < 1e-9 && (!l.kind.is_fixed() || (l.origin - o).dot(n).abs() < 1e-6));
+        // The lines of the scene stay, for their crossings: points as any other.
+        out.retain(|l| l.kind.is_fixed() || l.dir.dot(q.plane.1).abs() < 1e-9);
     }
     out
 }
@@ -114,9 +118,16 @@ pub(super) fn on_line(ray: &Ray, screen: &Projector, px: DVec2, l: &Line, hit: O
 }
 
 /// Where two lines of different origins cross near the cursor (within half a pixel of each
-/// other at that depth): (screen distance, the point on the first line, both indices). The
+/// other at that depth), both `seen` there: (screen distance, the point on the first line, both indices). The
 /// first line is the start point's when one is: its point stays exactly on it.
-pub(super) fn two_lines(camera: &Camera, size: DVec2, screen: &Projector, px: DVec2, lines: &[Line]) -> Option<(f64, DVec3, usize, usize)> {
+pub(super) fn two_lines(
+    camera: &Camera,
+    size: DVec2,
+    screen: &Projector,
+    px: DVec2,
+    lines: &[Line],
+    seen: impl Fn(&Line, DVec3) -> bool,
+) -> Option<(f64, DVec3, usize, usize)> {
     let mut best: Option<(f64, DVec3, usize, usize)> = None;
     for (i, a) in lines.iter().enumerate() {
         for (j, b) in lines.iter().enumerate().skip(i + 1) {
@@ -131,7 +142,7 @@ pub(super) fn two_lines(camera: &Camera, size: DVec2, screen: &Projector, px: DV
             }
             let Some(s) = screen.project(p) else { continue };
             let dist = s.distance(px);
-            if dist <= APERTURE_PX && best.as_ref().is_none_or(|x| dist < x.0) {
+            if dist <= APERTURE_PX && best.as_ref().is_none_or(|x| dist < x.0) && seen(a, p) && seen(b, p) {
                 best = Some((dist, p, i, j));
             }
         }

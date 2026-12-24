@@ -1815,6 +1815,9 @@ mod tests {
         assert!(at(InferKind::OnTwoLines(LineKind::Guide, LineKind::Guide), Some(DVec3::Y), None).tells_place_along(x));
         assert!(at(InferKind::OnEdgeAndLine(LineKind::Guide), Some(x), None).tells_place_along(x));
         assert!(at(InferKind::OnGuideAndEdge, None, None).tells_place_along(x));
+        for kind in [InferKind::OnTwoEdges, InferKind::OnEdgeAndFace, InferKind::OnFaceAndLine(LineKind::Guide)] {
+            assert!(at(kind, None, None).tells_place_along(x), "{kind:?}");
+        }
         // A guide line across the axis, not along it.
         assert!(at(InferKind::OnLine(LineKind::Guide), Some(DVec3::Y), Some(EdgeRef::Straight(DVec3::Y))).tells_place_along(x));
         assert!(!at(InferKind::OnLine(LineKind::Guide), Some(x), Some(EdgeRef::Straight(x))).tells_place_along(x));

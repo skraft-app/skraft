@@ -379,6 +379,11 @@ fn per_px(cx: &Cx<'_>, b: &BodyProfile) -> Vec<f64> {
     b.profile.iter().map(|c| cx.camera.world_per_pixel(cx.size, cx.to_world(c.p.extend(z)))).collect()
 }
 
+/// How far from the cursor at `px` the point `q` (the axes' coordinates) is seen.
+fn seen_at(cx: &Cx<'_>, q: DVec3, px: DVec2) -> f64 {
+    cx.camera.project(cx.to_world(q), cx.size).map_or(f64::INFINITY, |s| s.distance(px))
+}
+
 impl ProfileTool {
     /// The tool on the body `id` of the open part.
     pub fn of_body(id: Id) -> Self {
@@ -603,10 +608,11 @@ impl ProfileTool {
                 let inf = cx.infer_from_geometry(px, |_| true, Some(plane), cx.to_world(from), lock, &own)?;
                 let (q, inf) = cx.onto_plane(px, inf, DVec3::new(0.0, 0.0, z), DVec3::Z);
                 // A corner on a guide where it crosses a side or the line it is held on, the
-                // guide off the profile's plane as well.
+                // guide off the profile's plane as well, unless on a crossing nearer to the cursor.
                 if let Grip::Corner(i) = grip
                     && !inf.as_ref().is_some_and(|f| f.kind.is_point())
                     && let Some(g) = self.on_guide(cx, base, i, from, z, inf.as_ref(), px)
+                    && !inf.as_ref().is_some_and(|f| f.kind.is_place() && seen_at(cx, q, px) < seen_at(cx, g.extend(z), px) - 1e-6)
                 {
                     let at = cx.to_world(g.extend(z));
                     let hit = inf.and_then(|f| f.hit);

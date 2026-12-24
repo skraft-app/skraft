@@ -90,11 +90,13 @@ impl BoxGrips {
         self.aim = None;
         let Some(face) = &self.face else { return inf };
         let Some(screen) = cx.camera.project(face.center, cx.size) else { return inf };
-        // A point of the geometry keeps the cursor unless it is nearer to an arrow.
-        let point = inf.as_ref().filter(|i| i.kind.is_point()).map(|i| cx.camera.project(i.point, cx.size).map_or(0.0, |s| s.distance(px)));
-        let mut best = point.unwrap_or(f64::INFINITY);
-        if point.is_none() && screen.distance(px) <= APERTURE_PX {
-            best = screen.distance(px);
+        // A point of the geometry, a crossing, keeps the cursor unless it is nearer to an arrow;
+        // a crossing (the axis of a round part through its face), to the centre as well.
+        let place = inf.as_ref().filter(|i| i.kind.is_place());
+        let mut best = place.map_or(f64::INFINITY, |i| cx.camera.project(i.point, cx.size).map_or(0.0, |s| s.distance(px)));
+        let center = screen.distance(px);
+        if center <= APERTURE_PX && !place.is_some_and(|i| i.kind.is_point() || best < center - 1e-6) {
+            best = center;
             self.aim = Some(Aim::Center);
         }
         // An axis locked keeps the rotation on it: no grip gives another.
