@@ -106,7 +106,7 @@ workspaces' (`workspaces/common/`, then one folder per workspace, each with `car
   in a page nor listed in `guide/undocumented.txt`, a list that only goes down
   ([docs/guide.md](docs/guide.md#coverage)); its files (page, scenario, shots) named in
   English, the French being the text only, its images made again for the scenarios it
-  touches only. French is written; the other languages (`guide/en/`) catch up before a
+  touches only. French is written; the other languages (`guide/en/`, `guide/de/`) catch up before a
   version's tag, with `/sk-translate-guide <language>` and their images: between two tags they
   may lag, `scripts/check.sh --release` refusing a tag while they do
   ([docs/guide.md](docs/guide.md#translations)).

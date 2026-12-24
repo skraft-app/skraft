@@ -3,13 +3,13 @@
 How to use Skraft, for its users — not how it is built (that is [docs/](../docs/README.md)).
 Read here, or on the web: [try.skraft.app/guide](https://try.skraft.app/guide/).
 French is the reference (`fr/`); the other languages are translated from it, segment by
-segment, with `/sk-translate-guide <language>` (`en/`). How the guide is checked and its images
+segment, with `/sk-translate-guide <language>` (`en/`, `de/`). How the guide is checked and its images
 made: [docs/guide.md](../docs/guide.md).
 
 ```
 guide/
   fr/<page>.md            a page, plain Markdown, readable as it is
-  en/<page>.md            its translation, each segment under its French one's mark
+  en/<page>.md, de/<page>.md  its translations, each segment under its French one's mark
   scenarios/<name>.json   what a page shows, played over the control protocol
   images/<lang>/<shot>.png  the images, made from the scenarios, never by hand
   undocumented.txt        the commands still waiting for their page

@@ -11,6 +11,7 @@
     { "note": "« panneau » typed: the panels' commands.",
       "call": "ui.text", "params": { "text": "panneau" }, "window": true, "language": "fr" },
     { "call": "ui.text", "params": { "text": "panel" }, "window": true, "language": "en" },
+    { "call": "ui.text", "params": { "text": "bedienfeld" }, "window": true, "language": "de" },
     { "call": "app.wait", "params": { "idle": true }, "window": true },
     { "shot": "palette-02-search", "around": "palette" },
     { "call": "ui.key", "params": { "key": "Escape" }, "window": true }

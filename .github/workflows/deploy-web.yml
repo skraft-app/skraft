@@ -69,7 +69,7 @@ jobs:
             pkg/skraft.js pkg/skraft_bg.wasm \
             worker/skraft_kernel_worker.js worker/skraft_kernel_worker_bg.wasm \
             packing/skraft_packing_worker.js packing/skraft_packing_worker_bg.wasm \
-            guide/index.html guide/guide.css guide/fr/index.html guide/en/index.html; do
+            guide/index.html guide/guide.css guide/fr/index.html guide/en/index.html guide/de/index.html; do
             test -s "dist/web/$file" || { echo "::error::dist/web/$file is missing"; exit 1; }
           done
           du -ah dist/web

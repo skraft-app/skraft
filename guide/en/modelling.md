@@ -195,6 +195,12 @@ edge, and lined up with the point.
 leaves it, even over something else. The arrows lock an axis: → the red one, ← the green one, ↑
 the blue one; ↓ frees it.
 
+<!-- src: 83fa723adab2 -->
+Hovering a vertex, a midpoint, a crossing, an edge or a guide away from the line then **aligns**
+the point with it. What is aimed at has its marker, a purple dashed line links it to the point,
+and the tooltip names both: “On red axis, aligned with endpoint”. An edge or a guide at a slant
+aligns nothing. Where a guide crosses the line, the pointer stops on the crossing.
+
 <!-- src: 8a209589b5be -->
 ## No history, yet nothing is set in stone
 
