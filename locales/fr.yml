@@ -2840,7 +2840,7 @@ operation:
   remove_generator: "Retirer le générateur"
   remove_modifier: "Retirer le modifieur"
   # The content of parts made turned with their panel's axes, after the operation that turned them.
-  turn_made: "Tourner le contenu des pièces"
+  follow_made: "Mettre à jour les pièces générées"
   set_slice: "Modifier le tranchage"
   trim: "Rogner"
   set_trim: "Modifier le rognage"

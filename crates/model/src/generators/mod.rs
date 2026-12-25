@@ -75,7 +75,7 @@ impl PartialEq for Generator {
 /// A part made whose axes turned in its panel's plane with its key's frame
 /// (docs/model/generators.md#recomputing): what it holds besides its generated body, turned by
 /// `turn` into its new axes, keeps its orientation on the panel. Left by the operation that turned
-/// them to the one following it, in the same undo step ([`crate::Operation::TurnMade`]): the turn
+/// them to the one following it, in the same undo step ([`crate::Operation::FollowMade`]): the turn
 /// known only once the kernel gave the panel, both passes of the first make the same calls.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MadeTurn {

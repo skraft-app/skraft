@@ -2612,7 +2612,7 @@ operation:
   remove_generator: "Remove the Generator"
   remove_modifier: "Remove the Modifier"
   # The content of parts made turned with their panel's axes, after the operation that turned them.
-  turn_made: "Turn the Parts' Content"
+  follow_made: "Update the Generated Parts"
   set_slice: "Edit the Slicing"
   trim: "Trim"
   set_trim: "Edit the Trimming"

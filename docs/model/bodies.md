@@ -217,7 +217,9 @@ Link     { id, source: path, receiver: path, body, seat: T }
   where it now is, in every copy, their seats with them, even past the receiver's former box (a
   shelf raised by legs stretched taller). A move alone keeps the tool rigid: what newly enters
   the receiver has no clearance until the next change of shape; a source moved out of its
-  receiver leaves the tool as it was, where it was.
+  receiver leaves the tool as it was, where it was. When a generator made the source or the
+  receiver again, they are built by the operation following, in the same undo step
+  ([Generators](generators.md#recomputing)).
 - **Stretch never touches a linked body**: neither moved nor stretched, nor counted in what it
   measures. It is built again from its source, so a stretch carrying a receiver and lengthening
   its source leaves the mortise around the tenon. Each link takes its own pose as its seat:

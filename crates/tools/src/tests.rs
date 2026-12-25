@@ -13514,7 +13514,7 @@ fn each_tool_shows_its_own_axes_by_default() {
 
 /// A box panelled on all its faces, a block in a side panel's part, the box made 400 higher: the
 /// side's longest edge another, its panel's axes turn in its plane. The block, turned into the
-/// new axes by the operation following the stretch ([`Operation::TurnMade`]), keeps its
+/// new axes by the operation following the stretch ([`Operation::FollowMade`]), keeps its
 /// orientation on the panel; the part's shape is made with it there; both are one undo step
 /// (docs/model/generators.md#recomputing).
 #[test]
@@ -13584,6 +13584,86 @@ fn a_panel_turned_in_its_plane_turns_its_bodies_in_the_same_step() {
     assert!(held(&e).abs_diff_eq(before, 1e-9));
     let (lo, hi) = bounds_of(&e, &path);
     assert!((hi.z - lo.z - 300.0).abs() < 1e-6, "the stretch undone with its turn: {lo} {hi}");
+}
+
+/// The operation following a stretch in its step ([`Operation::FollowMade`]) abandoned, or the
+/// kernel failing it: the whole step taken back — the document, what was undone before still to
+/// redo —, the stretch said (docs/decisions/0092-an-operation-s-second-pass-checks-its-calls.md).
+#[test]
+fn a_step_whose_following_operation_does_not_land_is_taken_back() {
+    use glam::DAffine3;
+    let (mut e, k) = deferred_editor(Document::new());
+    let root = e.document().root();
+    let settle = |e: &mut Editor| {
+        while e.busy() {
+            k.run_all();
+            e.poll();
+        }
+    };
+    let add = |e: &mut Editor, origin: DVec3, size: DVec3| {
+        let primitive = Primitive::Box { origin, size };
+        e.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap();
+        settle(e);
+        e.document().root_module().children().last().unwrap().id
+    };
+    let a = add(&mut e, DVec3::ZERO, DVec3::new(600.0, 400.0, 300.0));
+    let shelf = add(&mut e, DVec3::new(9.0, 50.0, 100.0), DVec3::new(300.0, 300.0, 20.0));
+    panel_faces(&mut e, EntityPath::root(a), |tags| tags.iter().map(|t| t[0].clone()).collect());
+    settle(&mut e);
+    let module = e.document().resolve(&EntityPath::root(a)).unwrap().component;
+    let side = {
+        let d = e.document();
+        let holds = |id| {
+            let (lo, hi) = bounds_of(&e, &EntityPath::new(vec![a], id));
+            lo.x < 1e-6 && hi.x < 20.0
+        };
+        d.module(module).unwrap().children().iter().map(|x| x.id).find(|id| holds(*id)).unwrap()
+    };
+    let pairs = vec![skraft_model::ImprintPair { source: vec![shelf], receiver: vec![a, side] }];
+    e.apply(Operation::Imprint { context: root, pairs, around: 0.0, deep: 0.0 }).unwrap();
+    settle(&mut e);
+    // A step undone, still to redo.
+    e.apply(Operation::RenameComponent { component: module, name: "Caisson".into() }).unwrap();
+    e.undo();
+    assert!(e.history().can_redo());
+
+    let stretch = Operation::Stretch {
+        context: Vec::new(),
+        occurrences: vec![a, shelf],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::Z,
+        cuts: vec![200.0],
+        moves: vec![0.0, 400.0],
+        scope: Scope::All,
+        cutters: None,
+    };
+    let (before, revision) = (e.document().clone(), e.history().revision());
+    let steps = e.history().journal().count();
+    for crash in [false, true] {
+        notices(&mut e);
+        assert_eq!(e.apply(stretch.clone()), Ok(None));
+        k.run_all();
+        e.poll();
+        assert!(e.busy() && *e.document() != before, "the stretch landed, what follows it under way");
+        if crash {
+            k.crash_all();
+            e.poll();
+        } else {
+            e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+        }
+        assert!(!e.busy());
+        assert!(*e.document() == before, "the whole step taken back");
+        assert_eq!((e.history().revision(), e.history().journal().count()), (revision, steps));
+        assert!(e.history().can_redo(), "the step undone before still there");
+        let said = notices(&mut e);
+        assert!(said.contains(&stretch.label()), "{said}");
+    }
+    // Let through: one step, its links seated.
+    e.apply(stretch).unwrap();
+    settle(&mut e);
+    let d = e.document();
+    assert_eq!(d.link_state(root, &d.root_module().links()[0]), skraft_model::LinkState::Seated);
+    assert_eq!(e.history().journal().count(), steps + 1);
 }
 
 /// A box narrower than two panels: its later side's panel, asked of the kernel, is refused there;

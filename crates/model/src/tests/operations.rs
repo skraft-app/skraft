@@ -459,7 +459,7 @@ fn samples() -> Vec<Sample> {
             h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All })
                 .unwrap();
             let turn = glam::DMat3::from_rotation_z(std::f64::consts::FRAC_PI_2);
-            Operation::TurnMade { turns: vec![MadeTurn { part: o.part, body: o.body, turn }] }
+            Operation::FollowMade { turns: vec![MadeTurn { part: o.part, body: o.body, turn }], imprints: Vec::new() }
         },
         // Stretching (docs/tools/stretch.md) and profiles (docs/tools/prism.md).
         |h| {

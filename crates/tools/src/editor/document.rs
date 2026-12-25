@@ -95,7 +95,7 @@ impl Editor {
             return Err(msg);
         }
         match self.base(replaces).prepare(&op) {
-            Err(e) => Err(self.fail(&op, e.to_string())),
+            Err(e) => Err(self.failed(op, after, e.to_string())),
             Ok(Prepared::Done(applied)) => {
                 let outcome = self.finish(op, *applied, after, replaces);
                 // What it left to the operation following it, started now as the kernel's are.
@@ -177,6 +177,7 @@ impl Editor {
         };
         let label = self.op_label(&op);
         let links_before = self.link_status.clone();
+        self.unfinished = then.is_some().then(|| self.unfinished.take().unwrap_or_else(|| self.history.mark()));
         let in_step = match after {
             After::InStep => self.history.amend(document.clone()),
             _ => replaces && self.history.replace_last(document.clone(), op.clone()),
@@ -301,6 +302,27 @@ impl Editor {
         msg
     }
 
+    /// `op`, followed by `after`, failed: [`Editor::fail`]. The one following another
+    /// ([`After::InStep`]) takes that one's step back, and it is that one said to have failed.
+    fn failed(&mut self, op: Operation, after: After, why: String) -> String {
+        let op = self.take_step_back(after).unwrap_or(op);
+        self.fail(&op, why)
+    }
+
+    /// The operation following another, in its step ([`After::InStep`]), will not land: that step
+    /// taken back whole — half done, its machinings would be off their links for good
+    /// (docs/decisions/0092-an-operation-s-second-pass-checks-its-calls.md). The operation of the
+    /// step; none, nothing done, for another `after`.
+    fn take_step_back(&mut self, after: After) -> Option<Operation> {
+        let mark = self.unfinished.take_if(|_| after == After::InStep)?;
+        let op = self.history.undo_op().cloned();
+        self.go_back(|h| {
+            h.take_back(mark);
+            true
+        });
+        op
+    }
+
     /// Takes in what the kernel finished: the pending operation, meshes. Call every frame;
     /// returns whether anything came.
     pub fn poll(&mut self) -> bool {
@@ -418,7 +440,7 @@ impl Editor {
                     Ok(a) => Ok(self.finish(p.op, a, p.after, p.replaces)),
                     Err(e) => {
                         self.seek_steepest(&p.op, &e);
-                        Err(self.fail(&p.op, e.to_string()))
+                        Err(self.failed(p.op, p.after, e.to_string()))
                     }
                 });
                 // The operations queued after it (a batch) are theirs too.
@@ -521,7 +543,8 @@ impl Editor {
         self.collected.clear();
         self.made_unique.clear();
         self.name_again = None;
-        self.notify(NoticeKind::Info, t!("notice.abandoned", op = p.op.label()), None);
+        let op = self.take_step_back(p.after).unwrap_or(p.op);
+        self.notify(NoticeKind::Info, t!("notice.abandoned", op = op.label()), None);
     }
 
     /// The debug menu: makes the kernel panic on purpose, a job queued right behind, to check that a
@@ -789,10 +812,16 @@ impl Editor {
             self.update_slab_preview();
             return;
         }
+        self.go_back(History::undo);
+    }
+
+    /// The history taken back by `back` (whether it was): the tool at its first step, what
+    /// follows the document following it.
+    fn go_back(&mut self, back: impl FnOnce(&mut History) -> bool) {
         self.tool.reset();
         self.previous = None;
         self.clear_locks();
-        if self.history.undo() {
+        if back(&mut self.history) {
             self.after_change();
             self.settle_generator_edit(true);
         }
@@ -861,6 +890,7 @@ impl Editor {
         self.has_hidden.set(None);
         // What the kernel was doing for the previous document is dropped when it comes.
         self.pending = None;
+        self.unfinished = None;
         self.importing.clear();
         self.exporting.clear();
         self.flat_exports.clear();

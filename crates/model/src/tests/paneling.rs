@@ -1490,3 +1490,134 @@ fn a_panel_whose_face_tilts_carries_its_bodies_with_it() {
     assert!(held(&h).abs_diff_eq(was, 1e-9), "held as it was: {:?} for {:?}", held(&h), was);
     assert!(shape_follows(&h, &path, body), "the part's shape made with the block where it is held");
 }
+
+/// The carcass's two sides sharing a part and its top, a shelf let into both sides: the carcass, its module, the top's part, the shelf's part.
+fn sides_holding_a_shelf(h: &mut History) -> (Id, Id, Id, Id) {
+    let (o, module, _) = two_sides(h, &[DVec3::Z]);
+    let root = h.document().root();
+    let primitive = Primitive::Box { origin: DVec3::new(9.0, 50.0, 100.0), size: DVec3::new(582.0, 300.0, 20.0) };
+    let shelf =
+        h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0];
+    let sides = h.document().module(module).unwrap().children().to_vec();
+    let top = at(&panels(h, o), [18.0, 0.0, 282.0], [582.0, 400.0, 300.0]);
+    let pairs: Vec<ImprintPair> =
+        sides.iter().filter(|x| x.component != top).map(|x| ImprintPair { source: vec![shelf], receiver: vec![o, x.id] }).collect();
+    assert_eq!(pairs.len(), 2);
+    h.apply(Operation::Imprint { context: root, pairs, around: 0.0, deep: 0.0 }).unwrap();
+    (o, module, top, shelf)
+}
+
+/// Each side holds the shelf's housing, 9 deep, where the shelf lies, its links seated.
+fn housings_hold(h: &History, o: Id, module: Id, top: Id, shelf: (DVec3, DVec3)) {
+    let d = h.document();
+    let root = d.root();
+    let links = d.root_module().links();
+    assert_eq!(links.len(), 2);
+    for l in links {
+        assert_eq!(d.link_state(root, l), LinkState::Seated);
+    }
+    let sides: Vec<_> = d.module(module).unwrap().children().iter().filter(|x| x.component != top).cloned().collect();
+    assert_eq!(sides.len(), 2);
+    for x in sides {
+        let p = d.part(x.component).unwrap();
+        let (mut housings, mut whole) = (0, 0.0);
+        for b in &p.children {
+            let t = d.transform_of(&[o]).unwrap() * x.transform * b.placement;
+            let (lo, hi) = placed_box(&p.body_of(b).solid, &t);
+            if b.sign == Sign::Positive {
+                whole = (hi - lo).element_product();
+                continue;
+            }
+            housings += 1;
+            assert!(lo.y >= shelf.0.y - 1e-6 && hi.y <= shelf.1.y + 1e-6 && lo.z >= shelf.0.z - 1e-6 && hi.z <= shelf.1.z + 1e-6);
+            let shape: Vec<DVec3> = p.shape().record().vertices.iter().map(|v| DVec3::from_array(v.point)).collect();
+            // The tool is the whole shelf: its corners in the panel are the housing's bottom.
+            let panel = p.children.iter().find(|x| p.body_of(x).is_generated()).unwrap();
+            let (lo, hi) = placed_box(&p.body_of(panel).solid, &panel.placement);
+            let corners = p.body_of(b).solid.record().vertices.iter().map(|v| b.placement.transform_point3(DVec3::from_array(v.point)));
+            let bottom: Vec<DVec3> = corners.filter(|q| q.cmpgt(lo + 1e-6).all() && q.cmplt(hi - 1e-6).all()).collect();
+            assert_eq!(bottom.len(), 4);
+            for q in bottom {
+                assert!(shape.iter().any(|v| v.distance(q) < 1e-6), "the shape made with the housing where it lies");
+            }
+        }
+        assert_eq!(housings, 1);
+        let size = shelf.1 - shelf.0;
+        let volume = p.shape().volume().unwrap();
+        assert!((whole - volume - 9.0 * size.y * size.z).abs() < 1e-3, "{volume} of {whole}");
+    }
+}
+
+const SHELF: (DVec3, DVec3) = (DVec3::new(9.0, 50.0, 100.0), DVec3::new(591.0, 350.0, 120.0));
+
+/// « Détacher » the top while the two sides, equal, share a part holding linked machinings: the
+/// sides made again share it still, their machinings built again by the operation following, in
+/// one undo step (docs/model/generators.md#recomputing).
+#[test]
+fn a_panel_is_detached_beside_equal_panels_holding_linked_machinings() {
+    let mut h = History::new(Document::new());
+    let (o, module, top, _) = sides_holding_a_shelf(&mut h);
+    housings_hold(&h, o, module, top, SHELF);
+    let sides = |h: &History| {
+        let d = h.document();
+        d.module(module).unwrap().children().iter().map(|x| x.component).filter(|c| *c != top).collect::<std::collections::BTreeSet<_>>()
+    };
+    let shared = sides(&h);
+    assert_eq!(shared.len(), 1);
+    h.apply(Operation::Detach { parts: vec![top] }).unwrap();
+    assert!(h.document().generator_of(top).is_none());
+    assert_eq!(sides(&h), shared, "one part still");
+    housings_hold(&h, o, module, top, SHELF);
+    assert!(h.undo());
+    assert!(h.document().generator_of(top).is_some(), "one step");
+}
+
+/// The carcass and the shelf in it widened, then made higher: the panels' axes move, their
+/// housings follow.
+#[test]
+fn panels_holding_linked_machinings_follow_a_stretch() {
+    let mut h = History::new(Document::new());
+    let (o, module, top, shelf) = sides_holding_a_shelf(&mut h);
+    let stretch = |axis: DVec3, cut: f64, by: f64| Operation::Stretch {
+        context: Vec::new(),
+        occurrences: vec![o, shelf],
+        frame: DAffine3::IDENTITY,
+        axis,
+        cuts: vec![cut],
+        moves: vec![0.0, by],
+        scope: Scope::All,
+        cutters: None,
+    };
+    h.apply(stretch(DVec3::X, 300.0, 200.0)).unwrap();
+    housings_hold(&h, o, module, top, (SHELF.0, SHELF.1 + DVec3::X * 200.0));
+    // Past its depth: the sides' longest edge another, their axes turn.
+    h.apply(stretch(DVec3::Z, 200.0, 400.0)).unwrap();
+    housings_hold(&h, o, module, top, (SHELF.0, SHELF.1 + DVec3::X * 200.0));
+}
+
+/// Equal panels imprinting a part: the panels made again, the machinings they shape follow.
+#[test]
+fn equal_panels_imprinting_a_part_are_made_again() {
+    let mut h = History::new(Document::new());
+    let (o, module, _) = two_sides(&mut h, &[DVec3::Z]);
+    let root = h.document().root();
+    let primitive = Primitive::Box { origin: DVec3::new(-50.0, -50.0, -20.0), size: DVec3::new(700.0, 500.0, 30.0) };
+    let base =
+        h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0];
+    let top = at(&panels(&h, o), [18.0, 0.0, 282.0], [582.0, 400.0, 300.0]);
+    let sides: Vec<Id> = h.document().module(module).unwrap().children().iter().filter(|x| x.component != top).map(|x| x.id).collect();
+    let pairs = sides.iter().map(|x| ImprintPair { source: vec![o, *x], receiver: vec![base] }).collect();
+    h.apply(Operation::Imprint { context: root, pairs, around: 0.0, deep: 0.0 }).unwrap();
+    let volume = |h: &History| {
+        let c = h.document().resolve(&EntityPath::root(base)).unwrap().component;
+        h.document().part(c).unwrap().shape().volume().unwrap()
+    };
+    let grooved = |thickness: f64| 700.0 * 500.0 * 30.0 - 2.0 * thickness * 400.0 * 10.0;
+    assert!((volume(&h) - grooved(18.0)).abs() < 1e-3);
+    h.apply(Operation::Detach { parts: vec![top] }).unwrap();
+    assert!((volume(&h) - grooved(18.0)).abs() < 1e-3);
+    let g = h.document().generators()[0].clone();
+    let GeneratorKind::Paneling(p) = g.kind.clone() else { panic!("a paneling") };
+    h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Paneling(Paneling { thickness: 25.0, ..p }) }).unwrap();
+    assert!((volume(&h) - grooved(25.0)).abs() < 1e-3, "{} for {}", volume(&h), grooved(25.0));
+}

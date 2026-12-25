@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use skraft_kernel::{Clearance, Job, Output, Solid, Stretch};
 
 use crate::document::{Body, BodyOccurrence, BodySource, ComponentKind, Document, Id, MAX_DEPTH, Part, Sign};
-use crate::links::{Link, LinkState, same_place};
+use crate::links::{Link, LinkState, SEATED, same_place};
 use crate::ops::{Operation, Outcome, Recorder, Solver};
 use crate::{Error, FastSet, Refusal, Result};
 
@@ -23,6 +23,30 @@ const SAME: f64 = 1e-6;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct ImprintRecipe {
     pub clearance: Clearance,
+}
+
+/// A linked body to build again from its source, where that source now is: what an operation
+/// finds, and leaves to the one following it when parts made by a generator are at either end
+/// ([`crate::Operation::FollowMade`]).
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MadeImprint {
+    /// The part shaping it.
+    pub source: Id,
+    /// The part holding it, and its body occurrence there.
+    pub part: Id,
+    pub body: Id,
+    /// The source's axes in the part's.
+    pub pose: DAffine3,
+    /// The links it stands for, each with its seat.
+    pub seats: Vec<LinkSeat>,
+}
+
+/// The seat a link takes: its module, its id, its source's axes in its receiver's.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct LinkSeat {
+    pub holder: Id,
+    pub link: Id,
+    pub seat: DAffine3,
 }
 
 /// A source and a part it enters, by their occurrences from the module imprinting.
@@ -460,14 +484,25 @@ impl Document {
     /// carries the sources seated in it wherever they now are: what it now is cannot be read
     /// while the job is recorded, and its box before misjudges a source a stretch carried past
     /// it (a shelf raised by legs made taller).
-    pub(crate) fn update_imprints(&mut self, before: &Document, solver: &mut dyn Solver) -> Result<()> {
+    ///
+    /// Those between parts a generator made again in this operation (`remade`) are not built
+    /// here but given back, for the operation following ([`Operation::FollowMade`]): which part an
+    /// occurrence places (equal panels share one) and where are known only once the kernel
+    /// answered, in the second pass. Their links take their seats here, so that nothing else
+    /// moves their bodies (docs/model/generators.md#recomputing).
+    pub(crate) fn update_imprints(
+        &mut self,
+        before: &Document,
+        remade: &BTreeSet<Id>,
+        solver: &mut dyn Solver,
+    ) -> Result<Vec<MadeImprint>> {
         // Nothing to do unless a part changed or a new one came (made unique).
         let touched = self
             .components
             .iter()
             .any(|(id, c)| matches!(c.kind, ComponentKind::Part(_)) && before.components.get(id).is_none_or(|b| !Arc::ptr_eq(b, c)));
         if !touched {
-            return Ok(());
+            return Ok(Vec::new());
         }
         // The part a link reaches now has other own bodies than the one it reached before: the
         // same part changed, or another one (an occurrence made unique, then reshaped).
@@ -475,28 +510,22 @@ impl Document {
             (Ok(a), Ok(b)) => !std::ptr::eq(a, b) && own_bodies(a) != own_bodies(b),
             _ => false,
         };
-        /// The link a machining is built from.
+        /// A linked body to build again, and whether by the link it was placed by.
         struct Target {
-            from: Id,
-            pose: DAffine3,
-            /// It is the one the body was placed by.
+            imprint: MadeImprint,
             on_body: bool,
+            later: bool,
         }
         let mut targets: BTreeMap<(Id, Id), Target> = BTreeMap::new();
-        /// A link a body is rebuilt for, the source where it now is in the receiver's axes.
-        struct Seated {
-            holder: Id,
-            link: Id,
-            pose: DAffine3,
-        }
-        let mut seated: BTreeMap<(Id, Id), Vec<Seated>> = BTreeMap::new();
         for holder in self.link_holders() {
             let (Ok(a), Ok(old)) = (self.module(holder), before.module(holder)) else { continue };
             for l in a.links() {
                 let Some(was) = old.links().iter().find(|o| o.id == l.id) else { continue };
                 let Ok((from, to, pose)) = self.link_pose(holder, l) else { continue };
                 let Ok((from0, to0, _)) = before.link_pose(holder, was) else { continue };
-                if !(reshaped(from0, from) || reshaped(to0, to))
+                let later = remade.contains(&from) || remade.contains(&to);
+                let changed = reshaped(from0, from) || reshaped(to0, to) || (later && !pose.abs_diff_eq(l.seat, SEATED));
+                if !changed
                     || before.link_state(holder, was) != LinkState::Seated
                     || self.part(to).map_or(true, |q| q.child(l.body).is_none())
                 {
@@ -504,34 +533,51 @@ impl Document {
                 }
                 let placed = before.part(to0).ok().and_then(|q| Some(q.child(was.body)?.placement));
                 let on_body = placed.is_some_and(|p| p.abs_diff_eq(was.seat, SAME));
-                seated.entry((to, l.body)).or_default().push(Seated { holder, link: l.id, pose });
-                let target = Target { from, pose, on_body };
-                match targets.entry((to, l.body)) {
-                    std::collections::btree_map::Entry::Vacant(e) => {
-                        e.insert(target);
-                    }
-                    std::collections::btree_map::Entry::Occupied(mut e) if on_body && !e.get().on_body => {
-                        e.insert(target);
-                    }
-                    _ => {}
+                let seat = LinkSeat { holder, link: l.id, seat: pose };
+                let target = targets.entry((to, l.body)).or_insert_with(|| Target {
+                    imprint: MadeImprint { source: from, part: to, body: l.body, pose, seats: Vec::new() },
+                    on_body,
+                    later,
+                });
+                if on_body && !target.on_body {
+                    (target.imprint.source, target.imprint.pose, target.on_body) = (from, pose, true);
                 }
+                target.later |= later;
+                target.imprint.seats.push(seat);
             }
         }
+        let (later, now): (Vec<Target>, Vec<Target>) = targets.into_values().partition(|t| t.later);
+        let now: Vec<MadeImprint> = now.into_iter().map(|t| t.imprint).collect();
+        self.build_imprints(&now, solver)?;
+        let later: Vec<MadeImprint> = later.into_iter().map(|t| t.imprint).collect();
+        for i in &later {
+            self.seat_links(&i.seats)?;
+        }
+        Ok(later)
+    }
+
+    /// The linked bodies `imprints` built again from their sources, placed where these now are,
+    /// their links seated, then the shapes of the parts holding them computed. Every link takes its
+    /// pose, decided without the solids made here: they are stand-ins while the job is recorded.
+    /// One whose source is not where the body lies reads off.
+    pub(crate) fn build_imprints(&mut self, imprints: &[MadeImprint], solver: &mut dyn Solver) -> Result<()> {
         let mut own = BTreeMap::new();
-        let mut reshaped = BTreeSet::new();
-        for ((to, body), t) in targets {
-            self.rebuild_tool((t.from, to, body), &t.pose, None, &mut own, solver)?;
-            // Every link takes its pose, decided without the solids made here: they are stand-ins
-            // while the job is recorded. One whose source is not where the body lies reads off.
-            for Seated { holder, link, pose } in seated.remove(&(to, body)).unwrap_or_default() {
-                if let Some(l) = self.module_mut(holder)?.links_mut().iter_mut().find(|l| l.id == link) {
-                    l.seat = pose;
-                }
-            }
-            reshaped.insert(to);
+        for i in imprints {
+            self.rebuild_tool((i.source, i.part, i.body), &i.pose, None, &mut own, solver)?;
+            self.seat_links(&i.seats)?;
         }
-        for part in reshaped {
+        for part in imprints.iter().map(|i| i.part).collect::<BTreeSet<_>>() {
             self.recompute(part, None, solver)?;
+        }
+        Ok(())
+    }
+
+    /// Each link of `seats` given its seat.
+    fn seat_links(&mut self, seats: &[LinkSeat]) -> Result<()> {
+        for s in seats {
+            if let Some(l) = self.module_mut(s.holder)?.links_mut().iter_mut().find(|l| l.id == s.link) {
+                l.seat = s.seat;
+            }
         }
         Ok(())
     }

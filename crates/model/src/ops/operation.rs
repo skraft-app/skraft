@@ -115,10 +115,11 @@ pub enum Operation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         at: Option<EntityPath>,
     },
-    /// Parts made whose axes an operation turned in their panel's plane: their content turned
-    /// alike, their shapes computed again — that operation's follow-up, in its undo step
-    /// ([`Outcome::then`](crate::Outcome::then)).
-    TurnMade { turns: Vec<crate::MadeTurn> },
+    /// What an operation making parts again (docs/model/generators.md#recomputing) could not do
+    /// itself, its follow-up, in its undo step ([`Outcome::then`](crate::Outcome::then)): the
+    /// content of those whose axes it turned in their panel's plane turned alike, then the linked
+    /// bodies between them and other parts built again, the shapes computed.
+    FollowMade { turns: Vec<crate::MadeTurn>, imprints: Vec<crate::MadeImprint> },
     /// A linked body's clearance: on its cheeks, on its bottom.
     SetClearance { part: Id, occurrence: Id, around: f64, deep: f64 },
     /// « Replacer »: each source goes back on its seats, when they agree
@@ -807,7 +808,7 @@ impl Operation {
             },
             Operation::Detach { .. } => t!("operation.detach"),
             Operation::RemoveGenerator { .. } => t!("operation.remove_generator"),
-            Operation::TurnMade { .. } => t!("operation.turn_made"),
+            Operation::FollowMade { .. } => t!("operation.follow_made"),
             Operation::SetGenerator { kind: crate::GeneratorKind::Slice(s), .. } if !s.dropped.is_empty() => t!("operation.set_trim"),
             Operation::SetGenerator { kind: crate::GeneratorKind::Slice(_), .. } => t!("operation.set_slice"),
             Operation::SetGenerator { kind: crate::GeneratorKind::Paneling(_), .. } => t!("operation.set_panel"),
