@@ -674,9 +674,11 @@ the caller adds none (`add_space`).
   its quantity if any (« 2440 mm x 1220 mm Qté ∞ »), each value a zone of its own (room around
   the « x » and before « Qté »), its « × » or its chevron at the right; « Aucune », clicked,
   adds the first. **Typed** (offcuts), `x` or `;` goes to the next cell, `+` adds a row, which
-  takes the focus, `-` removes this one; a row left empty is left out. **Picked** (the
-  material's formats), a click lists those no row has yet, then goes to where they are set;
-  only the quantity is typed. A size alone is a `size_input` (`x` the same, `+` and `-` typed:
+  takes the focus, `-` removes this one; a row left empty is left out. A whole size, pasted or
+  sent at once (« 2440 x 1220 », `×` too), fills the cells from the focused one; of more parts
+  than there are cells, it stays whole in its cell, in red. **Picked** (the material's
+  formats), a click lists those no row has yet, then goes to where they are set; only the
+  quantity is typed. A size alone is a `size_input` (`x` the same, `+` and `-` typed:
   `500+20`).
 - **Values at standards** are a `std_attributes` across the form (`wide`), OpenCutList's
   editor of standard attributes: the default's field against the attribute's name, then a row

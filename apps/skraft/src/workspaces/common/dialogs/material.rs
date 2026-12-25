@@ -611,12 +611,13 @@ impl Dialog {
     fn wrong(&self, tab: Tab) -> bool {
         let units = &self.draft.document().settings().units;
         let t = &self.texts;
-        let lengths_bad =
-            |rows: &[[String; 2]]| rows.iter().flatten().any(|x| !x.trim().is_empty() && length(x, units).is_none_or(|x| x <= 0.0));
         let bad_amount = |a: &String| !a.trim().is_empty() && amount(a).is_none();
         match tab {
             Tab::Formats => {
-                t.lists.iter().any(|l| lengths_bad(l)) || !t.thickness.trim().is_empty() && length(&t.thickness, units).is_none()
+                let Ok(m) = self.draft.document().material(self.material) else { return false };
+                let lists = std_lists(&m.spec.type_spec());
+                lists.iter().zip(&t.lists).any(|(l, rows)| rows.iter().any(|row| std_row(&row[..l.dims], units).is_none()))
+                    || !t.thickness.trim().is_empty() && length(&t.thickness, units).is_none()
             }
             Tab::Attributes => t.prices.iter().any(|r| bad_amount(&r.amount)) || t.densities.iter().any(|r| bad_amount(&r.amount)),
             Tab::Cutting => t.allowances.iter().any(|a| length(a, units).is_none_or(|x| x < 0.0)),
@@ -648,14 +649,9 @@ impl Dialog {
         for (l, rows) in std_lists(&spec).iter().zip(&t.lists) {
             let mut values = Vec::new();
             for row in rows {
-                let dims: Vec<Option<f64>> = row[..l.dims].iter().map(|x| length(x, &units).filter(|x| *x > 0.0)).collect();
-                if row[..l.dims].iter().all(|x| x.trim().is_empty()) {
-                    continue;
-                }
-                match dims.as_slice() {
-                    [Some(a)] => values.push([*a, 0.0]),
-                    [Some(a), Some(b)] => values.push([*a, *b]),
-                    _ => ok = false,
+                match std_row(&row[..l.dims], &units) {
+                    Some(size) => values.extend(size),
+                    None => ok = false,
                 }
             }
             (l.set)(&mut edited, values);
@@ -716,6 +712,19 @@ impl Dialog {
     }
 }
 
+/// A row of a standards' list as read, its one or two dimensions: `Some(None)` when it is empty
+/// (left out), none when it cannot be read, half filled included.
+fn std_row(dims: &[String], units: &Units) -> Option<Option<[f64; 2]>> {
+    if dims.iter().all(|x| x.trim().is_empty()) {
+        return Some(None);
+    }
+    let mut size = [0.0; 2];
+    for (value, text) in size.iter_mut().zip(dims) {
+        *value = length(text, units).filter(|x| *x > 0.0)?;
+    }
+    Some(Some(size))
+}
+
 /// A standards' list, a [`size_list`] of one or two dimensions, without quantities.
 fn std_list(f: &mut Form, l: &StdList, rows: &mut Vec<[String; 2]>, units: &Units, unit: &str) {
     let hints = l.hints.clone();
@@ -726,7 +735,7 @@ fn std_list(f: &mut Form, l: &StdList, rows: &mut Vec<[String; 2]>, units: &Unit
         let mut shown: Vec<SizeRow> = rows
             .iter_mut()
             .map(|row| {
-                let bad = row[..l.dims].iter().any(|x| !x.trim().is_empty() && length(x, units).is_none_or(|x| x <= 0.0));
+                let bad = std_row(&row[..l.dims], units).is_none();
                 let dims: Vec<&mut String> = row.iter_mut().take(l.dims).collect();
                 SizeRow { dims, quantity: None, bad: (bad, false) }
             })
@@ -1246,4 +1255,51 @@ fn density_units(spec: &TypeSpec, whole: bool) -> Offered<(MassUnit, Per)> {
     let from = kg.clone().count();
     let all = kg.chain(lb).map(|(mass, p)| ((mass, p), format!("{}/{}", if mass == MassUnit::Kg { "kg" } else { "lb" }, per_label(p))));
     (all.collect(), from)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A sheet's box, its formats typed as `rows`.
+    fn sheet_box(rows: &[[&str; 2]]) -> Dialog {
+        let mut dialog = Dialog::new_item(DocId::default(), &Document::default(), Family::Material).unwrap();
+        let material = dialog.material;
+        let spec = TypeSpec::Material(MaterialSpec::Sheet {
+            thicknesses: Vec::new(),
+            formats: Vec::new(),
+            directed: false,
+            allowances: Default::default(),
+        });
+        dialog.apply(Operation::SetMaterialSpec { material, spec });
+        dialog.sync();
+        let k = std_lists(&dialog.draft().material(material).unwrap().spec.type_spec()).iter().position(|l| l.key == "formats");
+        dialog.texts.lists[k.unwrap()] = rows.iter().map(|row| row.map(str::to_owned)).collect();
+        dialog
+    }
+
+    fn formats(dialog: &Dialog) -> Vec<[f64; 2]> {
+        match dialog.draft().material(dialog.material).unwrap().spec.type_spec() {
+            TypeSpec::Material(MaterialSpec::Sheet { formats, .. }) => formats,
+            _ => panic!("not a sheet"),
+        }
+    }
+
+    #[test]
+    fn a_half_filled_format_is_wrong() {
+        for half in [["2500", ""], ["", "1250"], ["2500", "0"], ["2500x1250", ""]] {
+            let mut dialog = sheet_box(&[["2500", "1250"], half]);
+            assert!(dialog.wrong(Tab::Formats), "{half:?} stops the box");
+            dialog.read();
+            assert!(formats(&dialog).is_empty(), "nothing is applied while a row is wrong");
+        }
+    }
+
+    #[test]
+    fn an_empty_format_is_left_out() {
+        let mut dialog = sheet_box(&[["2500", "1250"], ["", " "]]);
+        assert!(!dialog.wrong(Tab::Formats));
+        dialog.read();
+        assert_eq!(formats(&dialog), [[2500.0, 1250.0]]);
+    }
 }
