@@ -107,6 +107,25 @@ impl Document {
         }
     }
 
+    /// The pieces of the source of the generator `generator` the occurrence `asked` of the module
+    /// `module` is one of: the occurrences there saying the source lies where it does. And whether
+    /// others stand elsewhere for what these do: another copy of that source.
+    pub(super) fn image_at(&self, module: Id, asked: Id, generator: Id) -> (Vec<Id>, bool) {
+        let mut walk = Walk { generator, asked: &[], standing: FastMap::default(), holding: FastMap::default(), pieces: Vec::new() };
+        for id in self.components.keys().filter(|id| self.module(**id).is_ok()) {
+            self.gather_pieces(*id, DAffine3::IDENTITY, &mut Vec::new(), &mut walk);
+        }
+        // Each module's own: those met through another module are that one's.
+        walk.pieces.retain(|p| p.depth == 1);
+        let own = |p: &Piece| p.holder == module;
+        let Some(at) = walk.pieces.iter().find(|p| own(p) && p.occurrence == asked).map(|p| p.local) else {
+            return (vec![asked], false);
+        };
+        let (image, others): (Vec<Piece>, Vec<Piece>) = walk.pieces.into_iter().partition(|p| own(p) && p.local.abs_diff_eq(at, SAME));
+        let elsewhere = others.iter().any(|p| image.iter().any(|i| i.what == p.what));
+        (image.into_iter().map(|p| p.occurrence).collect(), elsewhere)
+    }
+
     /// The occurrence to open the generator `generator` on, from the one `path` leads to, a piece
     /// of its source: itself, unless it was moved aside — more of the pieces beside it, others of
     /// that source, agree on another place —; then the first of those, where the source lies.

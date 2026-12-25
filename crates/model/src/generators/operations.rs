@@ -276,7 +276,7 @@ impl Document {
     /// `content`, a part's, as the source of the generator `generator`: a generated body no
     /// generator makes there any more (the part made copied, or left to the occurrences not
     /// changed) a body of its own, what it is, frozen.
-    fn own_source(&self, content: &Part, generator: Id) -> Part {
+    pub(super) fn own_source(&self, content: &Part, generator: Id) -> Part {
         let made = |def: Id| self.generators.iter().any(|g| g.outputs.iter().any(|o| o.part == generator && o.body == def));
         let mut p = content.clone();
         for d in p.bodies.iter_mut().filter(|d| d.source == BodySource::Generated && !made(d.id)) {

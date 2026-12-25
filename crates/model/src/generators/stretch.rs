@@ -342,7 +342,7 @@ impl Document {
     /// The occurrence `path` leads to from the module `context` leads into placing the copy
     /// of its part (`copies`), or the first module on the way still placed elsewhere too
     /// copied onto them.
-    fn place_copies(&mut self, context: &[Id], path: &[Id], copies: &BTreeMap<Id, Id>) -> Result<()> {
+    pub(super) fn place_copies(&mut self, context: &[Id], path: &[Id], copies: &BTreeMap<Id, Id>) -> Result<()> {
         let mut at = self.context_of(context)?;
         for (k, &occurrence) in path.iter().enumerate() {
             let component = self.module(at)?.child(occurrence).ok_or(Error::NotFound(occurrence))?.component;

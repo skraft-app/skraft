@@ -10,10 +10,6 @@ FlattenPart All /Caisson/Panneautage#1/Pièce#1: its file does not read back
 FlattenPart All /Caisson/Panneautage#1/Pièce#2: its file does not read back
 MoveBodies All /Caisson/Panneautage#1/Pièce#2, Arrondi#1 +: its file does not read back
 
-# « Celle-ci » on the source of a slab others share: the same.
-StretchBodies This /Tranchage#2/Pièce#6 (2), Tranche +, its source: its file does not read back
-StretchBodies This /Tranchage#2/Pièce#6, Tranche +, its source: its file does not read back
-
 # « Celle-ci » on a slab others share: the two passes differ.
 Blend This /Tranchage#2/Pièce#6 (2), Tranche +: out of step
 Blend This /Tranchage#2/Pièce#6, Tranche +: out of step

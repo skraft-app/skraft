@@ -31,9 +31,16 @@ impl Document {
         let mut inner = op.clone();
         // Through a part made, by its generated body: into its generator's source
         // (docs/decisions/0078-generators-parts-made-from-a-source.md).
-        if let Some((target, _)) = inner.body_target_mut()
-            && let Some((generator, k, _)) = self.source_through(target)
+        if let Some((target, scope)) = inner.body_target_mut()
+            && self.source_through(target).is_some()
         {
+            // « Celle-ci »: the source of the parts standing there alone, then changed whole.
+            if *scope == Scope::This {
+                let path = target.clone();
+                *scope = Scope::All;
+                self.separate_source(&path)?;
+            }
+            let Some((generator, k, _)) = self.source_through(target) else { return Err(Error::NotFound(target.entity)) };
             target.composition.drain(..=k);
             let path = target.clone();
             return self.apply_in_source(&path, generator, &inner, solver);
@@ -42,7 +49,7 @@ impl Document {
             && !target.composition.is_empty()
         {
             let group = std::mem::take(&mut target.composition);
-            let path = target.clone();
+            let (path, scope) = (target.clone(), *scope);
             return self.apply_in_composition(&path, &group, scope, &inner, solver);
         }
         match op {

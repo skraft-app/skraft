@@ -71,6 +71,37 @@ impl Document {
         })
     }
 
+    /// The deepest source `path` leads into made that of the parts standing there alone
+    /// (« Celle-ci »): the modules on the way made their own, then, its parts placed elsewhere
+    /// too, its generator copied for those there, as a stretch under « Celle-ci » copies it
+    /// ([`Document::stretch_made`]). `path` stays valid.
+    pub(crate) fn separate_source(&mut self, path: &EntityPath) -> Result<()> {
+        let Some(&(generator, ..)) = self.sources_through(path).last() else { return Ok(()) };
+        // The deepest occurrence on the way standing for one of its keys.
+        let chain: Vec<Id> = path.chain().collect();
+        let stands = |n: &usize| {
+            let o = self.resolve(&EntityPath::new(chain[..n - 1].to_vec(), chain[n - 1]));
+            o.is_ok_and(|o| self.source_for(o, generator).is_some())
+        };
+        let n = (1..=chain.len()).rev().find(stands).unwrap_or(chain.len());
+        let (way, asked) = (&chain[..n - 1], chain[n - 1]);
+        if let Some((last, first)) = way.split_last() {
+            self.separate(&EntityPath::new(first.to_vec(), *last))?;
+        }
+        let (image, elsewhere) = self.image_at(self.context_of(way)?, asked, generator);
+        if !elsewhere {
+            return Ok(());
+        }
+        let (copy, parts) = self.copy_generator(generator)?;
+        // Chained: the copy's source is no longer made by the generator before it.
+        let source = self.own_source(&self.generator(copy).ok_or(Error::NotFound(copy))?.source, copy);
+        self.generator_mut(copy)?.source = Arc::new(source);
+        for occurrence in image {
+            self.place_copies(way, &[occurrence], &parts)?;
+        }
+        Ok(())
+    }
+
     /// `op`, an operation on bodies whose target `path` led through the part made it names into
     /// its generator's source (`path` without its generated body now, maybe into a composition of
     /// the source): applied to the source standing in the part's place, as a composition is
