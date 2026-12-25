@@ -105,8 +105,9 @@ group of the [parts list](parts-list.md) and of its cutting diagram's title bar;
   texture —, but for a finish its « Texture » (its image, clicked for another, its badges turning
   it a quarter or taking it off; a dashed frame offering one), its « Taille réelle » under it; a
   coat's « Mode » (« Couvrant », « Teintant ») and « Intensité » (%).
-- **What cannot be read** is outlined in red, its tab and its page marked, said above the foot,
-  « Valider » greyed; it is never applied to the draft.
+- **What cannot be read**, a format without its width included, is outlined in red, its tab and
+  its page marked, said above the foot, « Valider » greyed; it is never applied to the draft. An
+  empty row is left out.
 - Handles: `material_box:<field>` (`name`, `description`, `url`, `kind`, `directed`,
   `thickness`, `allowance_length`…), `material_box:<list>:…` (the lists' and the values' own,
   `docs/ui/interface.md#forms`), `material_box:tab:<formats|attributes|cutting|properties>`,
