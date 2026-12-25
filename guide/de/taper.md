@@ -142,10 +142,19 @@ nächsten erhalten.
 4. **“max. 35°”**, zum Beispiel: die stärkste Neigung, die sich erzeugen lässt; ein Klick
    übernimmt sie.
 
+<!-- src: 9c814576de4b -->
+Hat das Teil mehrere Instanzen, legt der **“Umfang”** fest, welche sich ändern: “Alle Instanzen”
+(Voreinstellung) verjüngt das Teil selbst; “Nur diese” ändert nur die angeklickte Instanz, die zu
+einem eigenen Teil wird. In einem geöffneten Teil gilt der “Umfang” dieses Teils, in der linken
+Karte.
+
 <!-- src: 033ee144f2c9 -->
 ## Die Tasten
 
-<!-- src: 28c0d7c651b7 -->
+<!-- src: f727f17f62bf -->
+Auf dem Mac ist die andere Taste Cmd, sonst Alt.
+
+<!-- src: 9aebdc1281cd -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
 | Auswahl der festen Fläche | Klick | Die feste Fläche wählen |
@@ -157,6 +166,7 @@ nächsten erhalten.
 | Auswahl der Flächen | den blauen Punkt ziehen oder anklicken und dann bewegen | Die Neigung mit der Maus ändern |
 | Blauer Punkt gezogen | Esc | Die vorherige Neigung wiederherstellen |
 | Auswahl der Flächen | Tab | Zwischen Winkel und Einzug wechseln |
+| Auswahl der Flächen | Cmd, kurz drücken | Den “Umfang” umschalten: “Nur diese” |
 | Auswahl der Flächen | Eingabe | Die Verjüngung anwenden |
 | Auswahl der Flächen | Esc | Die gewählten Flächen entfernen, dann die feste Fläche |
 

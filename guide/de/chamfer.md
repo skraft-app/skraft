@@ -56,18 +56,30 @@ nächsten erhalten.
 <!-- src: a676ea3ad6be -->
 ![Die Optionen von “Anfasen”, nummeriert wie unten](../images/de/chamfer-03-options.png)
 
-<!-- src: 0abf90bd5330 -->
+<!-- src: 2cf09a78eaef -->
 1. **“Abstand”**: der Abstand der Fasen, auf beiden Flächen gleich: eine Fase von 45° zwischen zwei
    rechtwinkligen Flächen. Sein `×` stellt wieder 2 mm ein.
+2. **“Umfang”: “Alle Instanzen”**: Das Teil selbst wird angefast, und alle seine Instanzen
+   ändern sich; die anderen sind farbig hervorgehoben, während Sie die Kanten wählen.
+3. **“Umfang”: “Nur diese”**: Nur die angeklickte Instanz ändert sich; sie wird zu einem
+   eigenen Teil.
+
+<!-- src: cd8a6e484f82 -->
+Bei einem Teil mit nur einer Instanz erscheint der “Umfang” nicht. In einem geöffneten Teil gilt
+der Umfang dieses Teils, in der linken Karte.
 
 <!-- src: 033ee144f2c9 -->
 ## Die Tasten
 
-<!-- src: b8665ad7fb0c -->
+<!-- src: f727f17f62bf -->
+Auf dem Mac ist die andere Taste Cmd, sonst Alt.
+
+<!-- src: 04eaa003366d -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
 | Wahl der Kanten | Klick | Eine Kante hinzufügen oder eine schon gewählte Kante entfernen |
 | Wahl der Kanten | Doppelklick | Die ganze Folge von Kanten nehmen, die ohne Knick ineinander übergehen |
+| Wahl der Kanten | Cmd, kurz drücken | Den “Umfang” umschalten: “Nur diese” |
 | Wahl der Kanten | Eingabe | Die Fase anwenden |
 | Wahl der Kanten | Esc | Alle gewählten Kanten entfernen |
 
