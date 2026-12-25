@@ -100,7 +100,7 @@ impl Editor {
             Operation::DissolveNode { occurrence, .. } => doc.check_dissolve_node(path, *occurrence).err().map(|e| e.to_string()),
             _ => None,
         });
-        let (_, part, _) = doc.resolve_part(path).ok()?;
+        let (_, part, _) = doc.holder_of(path).ok()?;
         let tip = tp!("node_menu.remove_modifier_tip", bodies.iter().map(|b| part.copies_of(*b)).sum::<usize>());
         let op = if ops.len() == 1 { ops.remove(0) } else { Operation::Batch(ops) };
         Some(ModifierRemoval { label, tip, refusal, op })

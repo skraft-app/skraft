@@ -58,6 +58,21 @@ impl Document {
         levels
     }
 
+    /// What holds the level `path` leads to, whole: the part it places or, through a part made,
+    /// the deepest generator whose source it enters. Its id (the part's, the generator's), its
+    /// content, and how many of the path's compositions lead into it — those after are its own.
+    pub fn holder_of(&self, path: &EntityPath) -> Result<(Id, &Part, usize)> {
+        match self.sources_through(path).last() {
+            Some(&(generator, k, _)) => Ok((generator, self.content(generator)?, k + 1)),
+            None => self.resolve_part(path).map(|(id, p, _)| (id, p, 0)),
+        }
+    }
+
+    /// The content of `holder` ([`Document::holder_of`]): a generator's source, or a part.
+    pub(crate) fn content(&self, holder: Id) -> Result<&Part> {
+        self.source_of(holder).map_or_else(|| self.part(holder), Ok)
+    }
+
     /// The frame of the output of `g` whose part is the generator `holder`, for the key the
     /// deepest occurrence on `path` standing for one of its keys stands for (the module standing
     /// where the part made it consumed was); none when no occurrence on the way does.

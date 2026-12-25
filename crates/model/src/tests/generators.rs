@@ -1611,6 +1611,22 @@ fn a_slab_moved_aside_follows_its_source_changed_for_one_copy() {
     }
 }
 
+/// A board cut in two and its copy, a block standing on its source: the board's occurrence, the
+/// path into the source, and the block there.
+fn cut_board_with_a_block(h: &mut History) -> (Id, EntityPath, Id) {
+    let o = board(h);
+    slice(h, o, along_x(vec![Bound::At(500.0)], vec![]), Scope::This).unwrap();
+    let transform = DAffine3::from_translation(DVec3::Y * 1000.0);
+    let root = h.document().root();
+    h.apply(Operation::Duplicate { context: root, entities: vec![o], transform }).unwrap();
+    let target = into_source(h, o);
+    let primitive = Primitive::Box { origin: DVec3::new(0.0, 0.0, 20.0), size: DVec3::new(100.0, 200.0, 20.0) };
+    let add =
+        Operation::AddBody { target: target.clone(), primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All };
+    let block = h.apply(add).unwrap().body_occurrences[0];
+    (o, target, block)
+}
+
 /// The volumes of the slabs the model's occurrence `occurrence` holds, in sections' lengths.
 fn slab_lengths(h: &History, occurrence: Id) -> Vec<f64> {
     let d = h.document();
@@ -1622,9 +1638,43 @@ fn alike(a: &[f64], b: &[f64]) -> bool {
     a.len() == b.len() && a.iter().zip(b).all(|(a, b)| close(*a, *b))
 }
 
+/// The other occurrence of the model.
+fn other(h: &History, occurrence: Id) -> Id {
+    let d = h.document();
+    d.module(d.root()).unwrap().children().iter().map(|o| o.id).find(|o| *o != occurrence).unwrap()
+}
+
 fn reopens(h: &History) {
     let back = Document::from_file(&h.document().to_file().unwrap()).unwrap();
     assert!(back == *h.document(), "read back otherwise");
+}
+
+/// A round of a source is taken away there: the slabs follow, for every copy or for this one.
+#[test]
+fn a_node_of_a_source_is_dissolved_there() {
+    for scope in [Scope::All, Scope::This] {
+        let mut h = History::new(Document::new());
+        let (o, target, block) = cut_board_with_a_block(&mut h);
+        let copy = other(&h, o);
+        let plain = slab_lengths(&h, o);
+        let blend = Operation::Blend {
+            target: target.clone(),
+            occurrences: vec![block],
+            blend: skraft_kernel::names::Blend::Chamfer,
+            size: 5.0,
+            picks: vec![DVec3::new(50.0, 0.0, 40.0)],
+            scope: Scope::All,
+        };
+        let node = h.apply(blend).unwrap().body_occurrences[0];
+        let cut = slab_lengths(&h, o);
+        assert!(!alike(&cut, &plain), "the chamfer cut the slabs");
+        h.document().check_dissolve_node(&target, node).unwrap();
+        let done = h.apply(Operation::DissolveNode { target: target.clone(), occurrence: node, scope }).unwrap();
+        assert_eq!(done.created, vec![block], "what it held, back at its level");
+        assert!(alike(&slab_lengths(&h, o), &plain));
+        assert!(alike(&slab_lengths(&h, copy), if scope == Scope::All { &plain } else { &cut }));
+        reopens(&h);
+    }
 }
 
 /// A source left with no body, its last one deleted: its slabs are empty, the file

@@ -905,6 +905,16 @@ impl Operation {
         }
     }
 
+    /// The path an operation follows into a generator's source, and what it reaches: that of the
+    /// operations on bodies, and of the one undoing a node, which acts on the whole part — or
+    /// source —, never on a composition alone.
+    pub(super) fn source_target_mut(&mut self) -> Option<(&mut EntityPath, &mut Scope)> {
+        match self {
+            Operation::DissolveNode { target, scope, .. } => Some((target, scope)),
+            op => op.body_target_mut(),
+        }
+    }
+
     /// Does this step fold into the previous one `prev` in the undo history? (Settings
     /// changed in a row, e.g. while dragging a colour, undo in one go.)
     pub fn merges_into(&self, prev: &Operation) -> bool {
