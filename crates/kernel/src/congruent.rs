@@ -12,7 +12,7 @@
 #![cfg_attr(not(feature = "engine"), allow(dead_code))]
 
 use glam::{DAffine3, DMat3, DVec3};
-use solidcore_record::brep::{Curve, Surface};
+use solidcore_record::brep::{Curve, Loop, Surface};
 
 use crate::Solid;
 
@@ -51,6 +51,18 @@ impl Edge {
     }
 }
 
+/// A face's kind, as compared.
+fn kind(surface: &Surface) -> u8 {
+    match surface {
+        Surface::Plane { .. } | Surface::PlaneThrough { .. } => 0,
+        Surface::Cylinder { .. } => 1,
+        Surface::Cone { .. } => 2,
+        Surface::Sphere { .. } | Surface::BallPatch { .. } => 3,
+        Surface::Torus { .. } => 4,
+        _ => 5,
+    }
+}
+
 /// A solid as compared: its vertices and circles' centres (the points its alignments are
 /// read on), its edges, its faces' kinds.
 struct Shape {
@@ -78,18 +90,7 @@ impl Shape {
                 _ => Edge::Other(a, b),
             });
         }
-        let mut kinds: Vec<u8> = r
-            .faces
-            .iter()
-            .map(|f| match f.surface {
-                Surface::Plane { .. } | Surface::PlaneThrough { .. } => 0,
-                Surface::Cylinder { .. } => 1,
-                Surface::Cone { .. } => 2,
-                Surface::Sphere { .. } | Surface::BallPatch { .. } => 3,
-                Surface::Torus { .. } => 4,
-                _ => 5,
-            })
-            .collect();
+        let mut kinds: Vec<u8> = r.faces.iter().map(|f| kind(&f.surface)).collect();
         kinds.sort_unstable();
         let centre = points.iter().copied().sum::<DVec3>() / points.len().max(1) as f64;
         Shape { points, centre, edges, kinds }
@@ -179,6 +180,50 @@ fn edges_superpose(onto: &[Edge], from: &[Edge], t: &DAffine3) -> bool {
             None => false,
         }
     })
+}
+
+impl Solid {
+    /// The face of `other`, equal to it, each of its faces lies on once moved by `t` (a mirror
+    /// too): of the same kind, their edges' middles and spreads nearer than `tolerance`. None
+    /// when one lies on none.
+    pub fn faces_on(&self, other: &Solid, t: &DAffine3, tolerance: f64) -> Option<Vec<usize>> {
+        let (from, onto) = (self.face_edges(t), other.face_edges(&DAffine3::IDENTITY));
+        let same = |a: &(u8, Vec<(DVec3, f64)>), b: &(u8, Vec<(DVec3, f64)>)| {
+            let near = |x: &(DVec3, f64), y: &(DVec3, f64)| x.0.distance(y.0) < tolerance && (x.1 - y.1).abs() < tolerance;
+            let mut left = b.1.clone();
+            a.0 == b.0
+                && a.1.len() == b.1.len()
+                && a.1.iter().all(|x| left.iter().position(|y| near(x, y)).map(|i| left.swap_remove(i)).is_some())
+        };
+        let mut taken = vec![false; onto.len()];
+        from.iter()
+            .map(|a| {
+                let f = (0..onto.len()).find(|&f| !taken[f] && same(a, &onto[f]))?;
+                taken[f] = true;
+                Some(f)
+            })
+            .collect()
+    }
+
+    /// Each face, moved by `t`: its kind, and for each edge around it the mean of its points and
+    /// how far they lie from it, on average (a circle's centre and radius).
+    fn face_edges(&self, t: &DAffine3) -> Vec<(u8, Vec<(DVec3, f64)>)> {
+        let mean = |edge: u32| {
+            let mut points: Vec<DVec3> = self.edge_points(edge).iter().map(|p| t.transform_point3(*p)).collect();
+            // Closed: its start once, wherever it lies on it.
+            if points.len() > 2 && points.first() == points.last() {
+                points.pop();
+            }
+            let n = points.len().max(1) as f64;
+            let centre = points.iter().copied().sum::<DVec3>() / n;
+            (centre, points.iter().map(|p| p.distance(centre)).sum::<f64>() / n)
+        };
+        let edges = |l: &Loop| match l {
+            Loop::Edges { edges } => edges.iter().map(|e| mean(e.edge)).collect(),
+            _ => Vec::new(),
+        };
+        self.record().faces.iter().map(|f| (kind(&f.surface), f.loops.iter().flat_map(edges).collect())).collect()
+    }
 }
 
 #[cfg(feature = "engine")]
@@ -304,6 +349,25 @@ mod tests {
         let moved = a.transformed(&DAffine3::from_rotation_translation(DQuat::from_rotation_x(0.7), DVec3::Y * 300.0)).unwrap();
         assert!(a.congruent_to(&moved).is_some());
         assert!(a.congruent_to(&tetra(-1.0)).is_none());
+    }
+
+    /// The faces of a drilled board on those of the same turned round, or mirrored: each by where
+    /// it lies, the hole by its circles, wherever they start.
+    #[test]
+    fn faces_lie_on_an_equal_solid_s() {
+        let drill = Solid::new_cylinder(DVec3::new(300.0, 50.0, -5.0), 8.0, 40.0).unwrap();
+        let s = board().boolean(&drill, crate::BooleanOp::Difference).unwrap();
+        let turn = DAffine3::from_rotation_translation(DQuat::from_rotation_z(std::f64::consts::PI), DVec3::new(1000.0, 200.0, 0.0));
+        let other = s.transformed(&turn).unwrap();
+        let on = s.faces_on(&other, &turn, 1e-3).expect("each on one");
+        assert_eq!(on, (0..s.record().faces.len()).collect::<Vec<_>>(), "moved, its faces in the same order");
+        // The board alone, turned onto itself: its ends change places.
+        let b = board();
+        let on = b.faces_on(&b, &turn, 1e-3).unwrap();
+        assert!(on.iter().enumerate().filter(|(i, f)| *i != **f).count() == 4 && on.iter().enumerate().all(|(i, &f)| on[f] == i));
+        let mirror = DAffine3::from_scale_rotation_translation(DVec3::new(-1.0, 1.0, 1.0), DQuat::IDENTITY, DVec3::X * 1000.0);
+        assert_eq!(b.faces_on(&b, &mirror, 1e-3).unwrap().iter().enumerate().filter(|(i, f)| *i != **f).count(), 2);
+        assert!(s.faces_on(&b, &DAffine3::IDENTITY, 1e-3).is_none());
     }
 
     #[test]

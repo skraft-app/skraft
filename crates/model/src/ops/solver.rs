@@ -439,7 +439,12 @@ impl Solver for Recorder {
 
     fn transform(&mut self, solid: &Arc<Solid>, transform: &DAffine3) -> Result<Arc<Solid>> {
         let task = transform_task(self, solid, transform);
-        self.task(task)
+        let moved = self.task(task)?;
+        // Its faces in the same order: named as those of the solid moved.
+        if self.named_later(solid) {
+            self.nodes.insert(Arc::as_ptr(&moved));
+        }
+        Ok(moved)
     }
 
     fn imprint(

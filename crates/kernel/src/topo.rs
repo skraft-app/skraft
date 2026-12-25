@@ -329,7 +329,7 @@ impl Solid {
 
     /// Edge `e`'s points from its start to its end: a circle's or an ellipse's arc sampled
     /// about its normal (a whole turn when closed), its ends for another curve.
-    fn edge_points(&self, e: u32) -> Vec<DVec3> {
+    pub(crate) fn edge_points(&self, e: u32) -> Vec<DVec3> {
         if let Some(Curve::Ellipse { frame, radii }) = self.record.edges.get(e as usize).map(|x| &x.curve) {
             let (o, x, y) = (v3(frame.origin), v3(frame.x_axis), v3(frame.y_axis));
             let Some(EdgeShape::Other { a, b }) = self.edge_shape(e) else { return Vec::new() };

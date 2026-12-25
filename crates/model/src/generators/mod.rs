@@ -21,6 +21,7 @@ use crate::ops::{Outcome, Scope, Solver, is_rigid};
 use crate::twins::Twins;
 use crate::{Error, FastMap, Refusal, Result};
 
+mod names;
 mod operations;
 mod places;
 mod remove;

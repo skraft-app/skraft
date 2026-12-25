@@ -1,9 +1,3 @@
 # What the crossed operations (docs/tests.md#crossed-operations) are known to do wrong, a line
 # each: <play>: <what is wrong>. A list that only goes down: a play mended is taken off, a new
 # one is mended rather than added.
-
-# « Celle-ci » on a slab others share: the two passes differ.
-Blend This /Tranchage#2/Pièce#6 (2), Tranche +: out of step
-Blend This /Tranchage#2/Pièce#6, Tranche +: out of step
-Taper This /Tranchage#2/Pièce#6 (2), Tranche +: out of step
-Taper This /Tranchage#2/Pièce#6, Tranche +: out of step

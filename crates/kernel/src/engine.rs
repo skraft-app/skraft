@@ -363,9 +363,9 @@ fn input<'a>(job: &'a Job, out: &'a [Output], i: u32) -> Result<&'a Solid> {
 /// the tasks before have run. Named by an earlier task's map, a source it gave none is an empty
 /// one (a node whose bodies all went): any other, the job out of step — refused, not named by
 /// its faces' ranks, which a round over the slab would follow to other edges.
-fn slab_input_names(names: &crate::SlabNames, out: &[Output], i: u32, solid: &Solid) -> Result<crate::names::InputNames> {
+fn slab_input_names(names: &crate::SlabNames, job: &Job, out: &[Output], i: u32, solid: &Solid) -> Result<crate::names::InputNames> {
     use crate::names::InputNames;
-    let earlier = || match earlier_faces(out, i) {
+    let earlier = || match earlier_faces(job, out, i) {
         Some(m) => Ok(Some(m)),
         None if solid.is_empty() => Ok(None),
         None => Err(Error::Convert { call: "job".into(), message: format!("no face map from {i:#x}") }),
@@ -381,12 +381,16 @@ fn slab_input_names(names: &crate::SlabNames, out: &[Output], i: u32, solid: &So
 }
 
 /// The face map of what the earlier task `i` (an [`EARLIER`] input) produced, when it gave one:
-/// a node's, or a recipe's named.
-fn earlier_faces(out: &[Output], i: u32) -> Option<crate::names::FaceMap> {
+/// a node's, or a recipe's named; a solid moved, its faces in the same order, that of the solid.
+fn earlier_faces(job: &Job, out: &[Output], i: u32) -> Option<crate::names::FaceMap> {
     if i & EARLIER == 0 {
         return None;
     }
-    match out.get((i & !EARLIER) as usize)? {
+    let task = (i & !EARLIER) as usize;
+    if let Some(Task::Transform { solid, .. }) = job.tasks.get(task) {
+        return earlier_faces(job, out, *solid);
+    }
+    match out.get(task)? {
         Output::Node { faces, .. } if !faces.is_empty() => Some(faces.clone()),
         Output::Recipe { faces: Some(faces), .. } | Output::Panel { faces: Some(faces), .. } if !faces.is_empty() => Some(faces.clone()),
         _ => None,
@@ -485,13 +489,13 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
             // Named: its face map with it, as a recipe's.
             Task::Slab { solid: i, frame, lower, upper, names: Some(names) } => {
                 // Its solid made earlier in the job: named by the map that task gave.
-                let names = slab_input_names(names, &out, *i, input(*i)?)?;
+                let names = slab_input_names(names, job, &out, *i, input(*i)?)?;
                 let (shape, faces) = input(*i)?.slab_named(frame, *lower, *upper, &names)?;
                 let display = shape.display().map_err(|e| e.to_string());
                 Output::Recipe { solid: shape, display, failed: Vec::new(), faces }
             }
             Task::Panel { solid: i, names, panel } | Task::PanelMade { solid: i, names, panel } => {
-                let names = slab_input_names(names, &out, *i, input(*i)?)?;
+                let names = slab_input_names(names, job, &out, *i, input(*i)?)?;
                 let source = input(*i)?;
                 let paneled = panel_sources.entry(*i).or_insert_with(|| source.panel_source());
                 if matches!(task, Task::PanelMade { .. }) {
@@ -527,7 +531,7 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                     (at.len() - 1) as u32
                 });
                 // A group or a node an earlier task computed: named by that task's face map.
-                crate::names::resolve_earlier(&mut children, &mut |i| earlier_faces(&out, at[i as usize]));
+                crate::names::resolve_earlier(&mut children, &mut |i| earlier_faces(job, &out, at[i as usize]));
                 let inputs = at.iter().map(|&i| input(i)).collect::<Result<Vec<_>>>()?;
                 let steepest = matches!(task, Task::Steepest { .. });
                 let r = crate::node::node(&inputs, &children, op, picks, steepest)?;
