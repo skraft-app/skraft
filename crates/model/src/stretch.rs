@@ -535,9 +535,7 @@ impl Document {
                     if in_place {
                         self.detach(&[id])?;
                     } else {
-                        for d in self.part_mut(id)?.bodies.iter_mut().filter(|d| d.is_generated()) {
-                            d.source = crate::BodySource::Local;
-                        }
+                        self.part_mut(id)?.freeze_generated(|_| false);
                     }
                 }
                 // Below the top, or with several stretched, the refusal names the part.
