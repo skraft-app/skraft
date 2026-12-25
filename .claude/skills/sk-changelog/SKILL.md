@@ -46,6 +46,8 @@ differently, what was broken and works now. Not how it was done.
    - **One item per thing the user notices**, not per branch or commit: several branches on
      one subject make one item; internal work (refactors, tests, scripts, CI, docs, perf with
      no felt effect, dependency bumps) is left out unless the user feels it.
+   - Natural English, as `docs/english.md` says (read it first): the commits' wording is raw
+     material, never copied.
    - Plain words any user of the app understands: Skraft is a simple and intuitive general 3D
      modeller on real solids (SolidCore), not a woodworking-only tool. Commands in bold, by
      their name in the English UI (`locales/en.yml`) when there is one; while the UI is French
