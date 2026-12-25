@@ -67,8 +67,9 @@ Decision record: [The kernel runs off the UI thread, as stateless jobs](../decis
      leaves; how faces are named, and a level of its tree computed already on either side, are
      left out: the first pass decides them before the kernel answers, the shapes the same
      (`same_call`, `same_tree`). What the second pass would do that the first cannot know (a part
-     made turned with its panel's frame) it leaves to an operation following it, in its undo
-     step (`Outcome::then`; [0092](../decisions/0092-an-operation-s-second-pass-checks-its-calls.md)).
+     made turned with its panel's frame, the machinings linked to a part made again) it leaves to
+     an operation following it, in its undo step
+     (`Outcome::then`; [0092](../decisions/0092-an-operation-s-second-pass-checks-its-calls.md)).
 
   The document, the history and the scene stay on the UI thread; the service is stateless.
 - **One service, three executions** (`kernel::KernelService`: `submit(id, job)`, `poll()`,
