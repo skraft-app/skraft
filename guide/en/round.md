@@ -58,18 +58,29 @@ the tool.
 <!-- src: fc0e9fc9e96f -->
 ![The options of “Round”, numbered as in the list below](../images/en/round-04-options.png)
 
-<!-- src: ff12fe79811c -->
+<!-- src: 8f614a3f7515 -->
 1. **“Radius”**: the radius of the rounds. Each round is a circular arc tangent to both faces, like
    the shape left by a round-over bit. Click `×` to reset the radius to 2 mm.
+2. **“Scope”: “All Instances”**: the tool rounds the part itself, so all its instances change. The
+   other instances are highlighted while you select edges.
+3. **“Scope”: “This One”**: only the instance you click changes. It becomes a separate part.
+
+<!-- src: cd8a6e484f82 -->
+“Scope” does not appear if the part has only one instance. When a part is open, the tool uses the
+scope of that part, which is in the card on the left.
 
 <!-- src: 033ee144f2c9 -->
 ## Keys
 
-<!-- src: cb3f7eaea4a0 -->
+<!-- src: f727f17f62bf -->
+The alternate key is Cmd on a Mac and Alt on other systems.
+
+<!-- src: 230f15bd925e -->
 | Step | Key | Effect |
 |---|---|---|
 | Selecting edges | Click | Add an edge, or remove an edge that is already selected |
 | Selecting edges | Double-click | Select the whole chain of edges that continue smoothly from this one |
+| Selecting edges | Tap Cmd | Switch the “Scope” to or from “This One” |
 | Selecting edges | Enter | Apply the round |
 | Selecting edges | Esc | Deselect all the edges |
 

@@ -135,10 +135,19 @@ the tool.
 3. **“Inset”** (or **“Angle”**): the value of the slope. Click `×` to reset it to 2 mm (or 3°).
 4. **“35° max”**, for example: the steepest slope that can be built. Click it to use it.
 
+<!-- src: 9c814576de4b -->
+If the part has several instances, **“Scope”** sets which of them change. “All Instances” (the
+default) tapers the part itself. “This One” only changes the instance you click, which becomes a
+separate part. When a part is open, the tool uses the “Scope” of that part, which is in the card on
+the left.
+
 <!-- src: 033ee144f2c9 -->
 ## Keys
 
-<!-- src: 28c0d7c651b7 -->
+<!-- src: f727f17f62bf -->
+The alternate key is Cmd on a Mac and Alt on other systems.
+
+<!-- src: 9aebdc1281cd -->
 | Step | Key | Effect |
 |---|---|---|
 | Selecting the fixed face | Click | Select the fixed face |
@@ -150,6 +159,7 @@ the tool.
 | Selecting faces | Drag the blue dot, or click it and move | Change the slope with the pointer |
 | Dragging the blue dot | Esc | Restore the previous slope |
 | Selecting faces | Tab | Switch between the angle and the inset |
+| Selecting faces | Tap Cmd | Switch the “Scope” to or from “This One” |
 | Selecting faces | Enter | Apply the taper |
 | Selecting faces | Esc | Deselect the faces to tilt, then the fixed face |
 
