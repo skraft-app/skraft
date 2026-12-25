@@ -45,7 +45,7 @@ This example uses a 600 mm rail with a hole near each end.
 <!-- src: 3d0b8301ca28 -->
    ![The rail stretched to 800 mm: each hole is still 50 mm from its end](../images/en/stretch-04-stretched.png)
 
-<!-- src: 35a341bc0d49 -->
+<!-- src: 66ca43a3641c -->
 Cutting planes divide the part into sections. Each section moves by its share of the stretch, and
 only the material that crosses a plane gets longer. Drag a plane to move it, hold the copy key to
 add one, or hold the alternate key to remove one. A grip between two planes moves the material

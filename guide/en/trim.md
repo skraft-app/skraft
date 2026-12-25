@@ -86,7 +86,7 @@ the tool.
 <!-- src: 6bf035f76567 -->
 ![The options of “Trim”, numbered as in the list below](../images/en/trim-02-options.png)
 
-<!-- src: 8aa4f87f8127 -->
+<!-- src: 91fc5906242b -->
 1. **“Selection”: “Context”**: a click selects the part or module under the pointer, at the level of
    the open context.
 2. **“Selection”: “Parts”**: a click selects the part under the pointer, no matter how deeply it is
@@ -96,7 +96,7 @@ the tool.
    you click. A line appears after the first point, then a triangle. The third point confirms the
    plane.
 5. **“Axes”: “Model”**: the arrow keys use the axes of the model.
-6. **“Axes”: “Context”**: the arrow keys use the axes of the module or part you have opened.
+6. **“Axes”: “Context”**: the arrow keys use the axes of the module you have opened.
 7. **“Axes”: “Instance”**: the arrow keys use the axes of the part itself.
 8. **“Scope”: “This One”**: only the instance you trim changes. The others remain whole.
 9. **“Scope”: “All Instances”**: all the instances of the part are trimmed.

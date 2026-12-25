@@ -93,7 +93,7 @@ the radius, distance, angle or thickness of the next operation. It does not redo
 <!-- src: d6f1f9d3e532 -->
 ## Typing in fields
 
-<!-- src: 3e7a18f1cb81 -->
+<!-- src: 289f46721d33 -->
 You can type the same things in the fields of the tool's card, the “Entity Info” and the dialogs. In
 the tool's card and the “Entity Info”, press Enter or click elsewhere to apply the value, or press
 Esc to restore the previous one. Some fields have a `×` at the end. In a number field, click it to

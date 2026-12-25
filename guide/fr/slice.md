@@ -91,7 +91,7 @@ l'autre.
    cliqués. Le tracé apparaît dès le premier point, puis le triangle ; le troisième point valide
    le plan.
 5. **« Axes » : « Modèle »** : les flèches prennent les axes du modèle.
-6. **« Axes » : « Contexte »** : les axes du module ou de la pièce ouverte.
+6. **« Axes » : « Contexte »** : les axes du module ouvert.
 7. **« Axes » : « Exemplaire »** : les axes propres de la pièce.
 8. **« Portée » : « Celui-ci »** : seul l'exemplaire tranché change ; les autres gardent la
    pièce entière.

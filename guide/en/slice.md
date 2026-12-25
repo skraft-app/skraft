@@ -107,7 +107,7 @@ the tool.
 <!-- src: ca91adf7135c -->
 ![The options of “Slice”, numbered as in the list below](../images/en/slice-02-options.png)
 
-<!-- src: b0d97476916f -->
+<!-- src: f38c2756f911 -->
 1. **“Selection”: “Context”**: a click selects the part or module under the pointer, at the level of
    the open context.
 2. **“Selection”: “Parts”**: a click selects the part under the pointer, no matter how deeply it is
@@ -117,7 +117,7 @@ the tool.
    points you click. A line appears after the first point, then a triangle. The third point confirms
    the plane.
 5. **“Axes”: “Model”**: the arrow keys use the axes of the model.
-6. **“Axes”: “Context”**: the arrow keys use the axes of the module or part you have opened.
+6. **“Axes”: “Context”**: the arrow keys use the axes of the module you have opened.
 7. **“Axes”: “Instance”**: the arrow keys use the axes of the part itself.
 8. **“Scope”: “This One”**: only the instance you slice changes. The others remain whole.
 9. **“Scope”: “All Instances”**: all the instances of the part are sliced.

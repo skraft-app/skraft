@@ -62,7 +62,7 @@ Esc to cancel the change in progress. Once made, each change is a single step to
 <!-- src: bc67e09b0c23 -->
   ![A corner moved along the bottom side, snapped to the guide point](../images/en/profile-05-corner-guide.png)
 
-<!-- src: 31d1cacf7fe5 -->
+<!-- src: 8fa70cea111b -->
 - **A side** can be picked up anywhere along its length. It moves parallel to itself, and the sides
   next to it get longer or shorter. A bent side keeps its bulge.
 - **A side with Shift held** offsets the whole outline: all the sides move out or in by the same
