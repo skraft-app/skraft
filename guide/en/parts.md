@@ -229,7 +229,7 @@ first open a dialog with these settings:
 - “Paper”: A4, A3 or Letter.
 - “Orientation”: “Landscape” draws the sheets and bars as large as possible, while “Portrait” leaves
   more room for the list of parts.
-- “Colours”: “Colours” draws each part in the color of its letter, as on screen. “Black and White”
+- “Colors”: “Colors” draws each part in the color of its letter, as on screen. “Black and White”
   only draws outlines, which saves ink.
 
 <!-- src: cc87a255b2f4 -->
@@ -431,7 +431,7 @@ only check parts that are shown in the list.
 <!-- src: 6af24bc35e8a -->
 In the “Parts list” title bar, the printer icon (“Print the parts list”) and the export icon (“Export
 the parts list as PDF”) open the same dialog as for the cutting diagram, but with separate settings.
-The default is A4 portrait, there is no “Colours” setting, and there is a “One Group per Page”
+The default is A4 portrait, there is no “Colors” setting, and there is a “One Group per Page”
 checkbox.
 
 <!-- src: e1949a277b60 -->
