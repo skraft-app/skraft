@@ -746,6 +746,10 @@ part, at its level `path.composition`).
 - **Into another part** (`BodiesTo::Part`): bodies pasted into it at that level
   (`PasteBodies`, new ids there), each keeping what it does, then taken away. Another
   occurrence of the same part: its level, as `Level`.
+- **In a generator's source** ([Generators](generators.md#reaching-the-source)): a tree of its
+  own (`Document::holder_of`). Between two of its levels, the move is made in it; out of it — a
+  new part, another part, the part made it was opened through (« Sortir de la composition » at
+  its root) — as out of a part: pasted there, then taken away from the source.
 - **Parts into a part** (`Operation::MoveParts { from, occurrences, to, copy }`): as parts
   pasted into a part (`PasteParts`: one positive body each, a composition of its bodies unless it is
   one; negative where the level takes away), the occurrences then taken away; a part into

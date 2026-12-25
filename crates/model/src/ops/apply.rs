@@ -31,7 +31,7 @@ impl Document {
         let mut inner = op.clone();
         // Through a part made, by its generated body: into its generator's source
         // (docs/decisions/0078-generators-parts-made-from-a-source.md).
-        if let Some((target, scope)) = inner.body_target_mut()
+        if let Some((target, scope)) = inner.source_target_mut()
             && self.source_through(target).is_some()
         {
             // « Celle-ci »: the source of the parts standing there alone, then changed whole.
@@ -725,7 +725,7 @@ impl Document {
                 Ok(Outcome::default())
             }
             Operation::MoveBodies { from, occurrences: bodies, to, copy, scope } => {
-                let bodies = if *copy { bodies.clone() } else { self.editable(self.resolve_part(from)?.0, bodies, false)? };
+                let bodies = if *copy { bodies.clone() } else { self.editable(self.holder_of(from)?.0, bodies, false)? };
                 self.move_bodies(from, &bodies, to, *copy, *scope, solver)
             }
             Operation::MoveParts { from, occurrences, to, copy } => self.move_parts(from, occurrences, to, *copy, solver),

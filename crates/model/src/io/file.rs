@@ -653,7 +653,7 @@ impl Document {
     }
 
     /// [`Self::check`]'s generators: their parts made there (or, chained, in a source), one at
-    /// least, their source a part's content, their kind well formed (docs/model/generators.md).
+    /// least, their source a part's content (maybe emptied, as a part may be), their kind well formed (docs/model/generators.md).
     fn check_generators(&self) -> Result<()> {
         let mut here = HashSet::new();
         for g in &self.generators {
@@ -663,7 +663,7 @@ impl Document {
                 Err(_) => self.generator(o.part).is_some_and(|x| x.source.body(o.body).is_some_and(generated)),
             };
             let source = &g.source;
-            let sound = !source.children.is_empty() && source.descendants().all(|b| source.body(b.body).is_some());
+            let sound = source.descendants().all(|b| source.body(b.body).is_some());
             if g.id.0 >= self.next_id
                 || self.components.contains_key(&g.id)
                 || !here.insert(g.id)

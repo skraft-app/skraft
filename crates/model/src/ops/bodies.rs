@@ -275,10 +275,11 @@ impl Document {
         }
     }
 
-    /// Can the node `body` of the level `target` names be undone, every copy of it in the part?
+    /// Can the node `body` of the level `target` names be undone, every copy of it in the part
+    /// (or in the source it leads into)?
     pub fn check_dissolve_node(&self, target: &EntityPath, body: Id) -> Result<()> {
         let def = self.resolve_container(target)?.1.child(body).ok_or(Error::NotFound(body))?.body;
-        let (_, p, _) = self.resolve_part(target)?;
+        let (_, p, _) = self.holder_of(target)?;
         if p.body(def).and_then(|d| d.op()).is_none() {
             return Err(Error::Invalid(Refusal::NotANode));
         }

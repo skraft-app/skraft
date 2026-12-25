@@ -4,7 +4,9 @@
 //! and the names of the body nodes above both levels follow it (`[g1, b]` becomes `[g2, b]`);
 //! a node it leaves loses the edges it took on it (in error, said). A composition shared by several
 //! copies, left or entered, is made unique first. A body keeps what it does: its sign is
-//! changed when the signs on its way differ (out of a machining composition, into one).
+//! changed when the signs on its way differ (out of a machining composition, into one). A
+//! generator's source, entered through a part it made, is a tree of its own: a move inside it is
+//! made there; into it or out of it, as into or out of a part.
 
 use std::cmp::Reverse;
 use std::collections::BTreeSet;
@@ -89,37 +91,56 @@ impl Document {
         if bodies.is_empty() {
             return Err(Error::Invalid(Refusal::NoBodies));
         }
-        self.resolve_part(from)?;
-        if scope == Scope::This {
-            self.separate(from)?;
-        }
-        let (part, p, _) = self.resolve_part(from)?;
-        let here = level(p, &from.composition)?;
+        // « Celle-ci »: the part, or the source, of the occurrence alone, then changed whole.
+        let scope = match scope {
+            Scope::This if self.holder_of(from)?.2 > 0 => {
+                self.separate_source(from)?;
+                Scope::All
+            }
+            Scope::This => {
+                self.separate(from)?;
+                scope
+            }
+            Scope::All => scope,
+        };
+        let (holder, p, n) = self.holder_of(from)?;
+        let here = level(p, &from.composition[n..])?;
         if let Some(b) = bodies.iter().find(|b| !here.iter().any(|h| h.id == **b)) {
             return Err(Error::NotFound(*b));
         }
         // Out of its part, a generated body under a node would leave its generator making nothing
         // there (« Détacher » first, docs/model/generators.md#the-parts-made).
-        let leaves = match to {
-            BodiesTo::Level(_) => false,
-            BodiesTo::NewPart(_) => true,
-            BodiesTo::Part(to) => self.resolve_part(to)?.0 != part,
+        let beside = |level: &[Id]| EntityPath { composition: level.to_vec(), ..from.clone() };
+        let there = match to {
+            BodiesTo::Level(to) => Some(beside(to)),
+            BodiesTo::NewPart(_) => None,
+            BodiesTo::Part(to) => Some(to.clone()),
         };
-        if leaves && !copy && here.iter().any(|b| bodies.contains(&b.id) && p.holds_generated(b)) {
+        // The level it goes to in the same tree: another occurrence of the same part, or another
+        // part made from the same source, its level.
+        let within = match &there {
+            Some(to) => self.holder_of(to).map(|(h, _, n)| (h == holder).then(|| to.composition[n..].to_vec()))?,
+            None => None,
+        };
+        if within.is_none() && !copy && here.iter().any(|b| bodies.contains(&b.id) && p.holds_generated(b)) {
             return Err(Error::Invalid(Refusal::GeneratedBody));
         }
         let before = refused(p);
-        let mut outcome = match to {
-            BodiesTo::Level(to) => self.move_in_part(part, from, bodies, to, copy, solver)?,
-            BodiesTo::NewPart(occurrences) => self.move_to_new_part(from, bodies, occurrences, copy, scope, solver)?,
-            // Another occurrence of the same part: its level.
-            BodiesTo::Part(to) if self.resolve_part(to)?.0 == part => {
-                self.move_in_part(part, from, bodies, &to.composition, copy, solver)?
+        let mut outcome = match (to, within) {
+            // Inside a source: there, the source standing as a part.
+            (_, Some(level)) if n > 0 => {
+                let from = beside(&from.composition[n..]);
+                let op =
+                    Operation::MoveBodies { from: from.clone(), occurrences: bodies.to_vec(), to: BodiesTo::Level(level), copy, scope };
+                return self.apply_in_source(&from, holder, &op, solver);
             }
-            BodiesTo::Part(to) => self.move_to_part(from, bodies, to, copy, scope, solver)?,
+            (_, Some(level)) => self.move_in_part(holder, from, bodies, &level, copy, solver)?,
+            (BodiesTo::NewPart(occurrences), None) => self.move_to_new_part(from, bodies, occurrences, copy, scope, solver)?,
+            (BodiesTo::Level(to), None) => self.move_to_part(from, bodies, &beside(to), copy, scope, solver)?,
+            (BodiesTo::Part(to), None) => self.move_to_part(from, bodies, to, copy, scope, solver)?,
         };
         // The nodes it left in error, said.
-        let p = self.part(part)?;
+        let p = self.content(holder)?;
         let in_error: Vec<String> =
             p.bodies.iter().filter(|d| !before.contains(&d.id) && refused(p).contains(&d.id)).map(|d| d.name.clone()).collect();
         if let Some(Warning::Moved { in_error: e, .. }) = &mut outcome.warning {
@@ -131,6 +152,12 @@ impl Document {
             outcome.warning = None;
         }
         Ok(outcome)
+    }
+
+    /// What the level `path` leads to does to what holds it, its part or its source ([`effective`]).
+    fn effect_at(&self, path: &EntityPath) -> Result<Sign> {
+        let (_, p, n) = self.holder_of(path)?;
+        effective(p, &path.composition[n..])
     }
 
     /// The composition the bodies `path` leads to, made its own when its body is shared by
@@ -282,8 +309,7 @@ impl Document {
         scope: Scope,
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
-        let (_, p, _) = self.resolve_part(from)?;
-        let turn = effective(p, &from.composition)? == Sign::Negative;
+        let turn = self.effect_at(from)? == Sign::Negative;
         let mut fragment = self.bodies_fragment(from, bodies)?;
         if turn {
             fragment.children.iter_mut().for_each(|b| b.sign = flip(b.sign));
@@ -308,10 +334,7 @@ impl Document {
         scope: Scope,
         solver: &mut dyn Solver,
     ) -> Result<Outcome> {
-        let (_, p, _) = self.resolve_part(from)?;
-        let src = effective(p, &from.composition)?;
-        let (_, q, _) = self.resolve_part(to)?;
-        let dst = effective(q, &to.composition)?;
+        let (src, dst) = (self.effect_at(from)?, self.effect_at(to)?);
         let mut fragment = self.bodies_fragment(from, bodies)?;
         if src != dst {
             fragment.children.iter_mut().for_each(|b| b.sign = flip(b.sign));
@@ -344,14 +367,14 @@ impl Document {
         }
         let context = self.context_of(from)?;
         let moved: Vec<Id> = self.occurrences_of(context, occurrences)?.iter().map(|o| o.component).collect();
-        let (part, q, _) = self.resolve_part(to)?;
+        let (part, _, _) = self.resolve_part(to)?;
         // The target itself moved, or inside a module moved.
         let n = from.len();
         let inside = |o: &Id| to.occurrences.len() > n && to.occurrences[..n] == *from && to.occurrences[n] == *o;
         if moved.contains(&part) || occurrences.iter().any(inside) || (to.occurrences == from && occurrences.contains(&to.entity)) {
             return Err(Error::Cycle);
         }
-        let negative = effective(q, &to.composition)? == Sign::Negative;
+        let negative = self.effect_at(to)? == Sign::Negative;
         let fragment = self.entities_fragment(from, occurrences)?;
         let (_, _, world) = self.resolve_container(to)?;
         let outcome = self.apply_in_place(
