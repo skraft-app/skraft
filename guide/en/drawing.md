@@ -2,176 +2,187 @@
 # Drawing
 
 <!-- src: 949e60295f87 -->
-The “Drawing” workspace puts the model on sheets to print: front, top and side views,
-dimensioned, with a title block. The model does not change there: a view shows it as it is, and
-follows its changes.
+In the “Drawing” workspace, you lay out the model on sheets for printing: front, top and side views
+with dimensions and a title block. Nothing you do here changes the model. A view shows the model as
+it is, and is updated when the model changes.
 
 <!-- src: 8fc18122479c -->
-## Switching to drawing
+## Switching to the Drawing workspace
 
 <!-- src: f14a13cf20f1 -->
-The ribbon's first button, which bears the workspace's name, opens the list of workspaces:
-choose “Drawing”.
+Click the first button in the ribbon, labeled with the name of the current workspace, and choose
+“Drawing” from the menu.
 
 <!-- src: 5b56732cffae -->
-![The list of workspaces](../images/en/drawing-01-workspace.png)
+![The workspace menu](../images/en/drawing-01-workspace.png)
 
 <!-- src: cb18e51e90ad -->
-The ribbon has a single tab left, “Sheet”, and the 3D view gives way to the board where every
-sheet lies.
+The ribbon now has a single tab, “Sheet”, and the 3D view is replaced by a board with all your
+sheets laid out on it.
 
 <!-- src: 5378b3192728 -->
-![The drawing's ribbon](../images/en/drawing-02-ribbon.png)
+![The ribbon of the Drawing workspace](../images/en/drawing-02-ribbon.png)
 
 <!-- src: 7a6ae4fd755a -->
 ## Presentations and sheets
 
 <!-- src: 057d1325f0fa -->
-Sheets are gathered into presentations: a set of sheets for someone, the workshop or a client,
-numbered on their own. “New Presentation” makes one, with an A4 landscape sheet; “New Sheet” adds
-a sheet to the presentation shown, of the size of its last sheet. A sheet's “Size”,
-“Orientation”, “Grid” and “Border” (its “Margin”, its “Line”) are set in the entity info. A
-presentation's say on which side its projected views go: “Projection” “First angle” (the top
-view under the front view) or “Third angle” (above it).
+Sheets are organized into presentations. A presentation is a set of sheets for a particular
+audience, such as the workshop or a client, with its own sheet numbers. “New Presentation” creates
+one with an A4 landscape sheet. “New Sheet” adds a sheet to the current presentation, in the same
+size as its last sheet. You can set the “Size”, “Orientation”, “Grid” and “Border” of a sheet in the
+entity info, including the “Margin” and “Line” of the border. In the entity info of a presentation,
+“Projection” sets where projected views go: with “First angle”, the top view is below the front
+view, and with “Third angle”, it is above.
 
 <!-- src: 462f715c5ffc -->
-A single sheet is active, the one being edited: a click on another makes it active. A double
-click on another sheet makes it active and frames it; on the empty paper of the active sheet, it
-frames it; off the sheets, it frames the whole board.
+Only one sheet is active at a time: the sheet you are editing. Click another sheet to make it
+active, or double-click it to also fit it in the window. Double-click the empty paper of the active
+sheet to fit that sheet in the window, or double-click outside the sheets to fit the whole board.
 
 <!-- src: 333e6883d983 -->
-To move around the board, drag with the middle or the right button; the wheel zooms towards the
-cursor. On a trackpad, sliding two fingers scrolls the board in every direction, and pinching
-zooms, as two fingers do with ⌘ (Ctrl elsewhere than on a Mac).
+To move around the board, drag with the middle or right mouse button. Use the wheel to zoom toward
+the pointer. On a trackpad, slide two fingers to scroll the board in any direction. To zoom, pinch,
+or slide two fingers while holding ⌘ (Ctrl on other systems).
 
 <!-- src: 2d937a7c4809 -->
 ## The navigator
 
 <!-- src: b884a33be284 -->
-The “Navigator” lists the document, its presentations, their sheets and what they hold. A click
-on a sheet makes it active; on an element, selects it, entering the compositions that hold it. As
-in modeling, a coloured line runs down the left edge beside the active path: the document, the
-active presentation and sheet, the compositions you entered. A double click, or F2, renames a
-presentation, a sheet or a view.
+The “Navigator” lists the document, its presentations, their sheets and everything on them. Click a
+sheet to make it active. Click an element to select it: Skraft enters any compositions that contain
+it. As in modeling, a colored line along the left edge marks where you are: the document, the active
+presentation and sheet, and the compositions you have entered. Double-click a presentation, sheet or
+view to rename it, or press F2.
 
 <!-- src: 3239b9a5e8b9 -->
-- A sheet moves by dragging its row, to another place or another presentation; with the copy
-  key (Option on Mac, Ctrl elsewhere), a copy goes there instead.
-- An element dragged onto another sheet's row goes there, at the same place on the paper.
-- While a row is dragged, nearing the top or the bottom of the list scrolls it, and pausing on a
-  folded row unfolds it.
-- At the end of an element's row: the eye hides it, the padlock locks it (“Lock”: it can no
-  longer be selected), and the arrows put it above or under the next one.
-- A presentation's menu (right click): “Save as Template” and “Delete Presentation”; a sheet's:
+- Drag the row of a sheet to move it to another position or another presentation. Use the copy key
+  (Option on a Mac, Ctrl on other systems) to put a copy there instead.
+- Drag an element onto the row of another sheet to move it to that sheet. It keeps the same position
+  on the paper.
+- While you drag a row, move close to the top or bottom of the list to scroll it, or pause on a
+  collapsed row to expand it.
+- At the end of the row of an element, the eye hides the element, and the padlock locks it so that
+  it can no longer be selected (“Lock”). The arrows move it above or below the next element.
+- Right-click a presentation for “Save as Template” and “Delete Presentation”, or a sheet for
   “Delete Sheet”.
-- The “+” at the end of the document's row makes a presentation: blank (“Blank presentation”) or
-  from a [template](annotate.md#sheet-templates). A presentation's own “+” adds a sheet to it.
+- Click the “+” at the end of the document's row to create a presentation, either blank (“Blank
+  presentation”) or from a [template](annotate.md#sheet-templates). Click the “+” of a presentation
+  to add a sheet to it.
 
 <!-- src: 8a26da7f737f -->
 ## Placing a view
 
 <!-- src: eedd5240b1a2 -->
-1. “New View” (“View” group) asks what the view shows: “The model” whole, or parts ticked in the
-   list. The 3D view's selection comes ticked.
+1. Choose “New View” in the “View” group, then choose what the view shows: the whole model (“The
+   model”), or the parts you select in the list. Parts that are selected in the 3D view are already
+   selected here.
 
 <!-- src: 27cce4a2cbd1 -->
-   ![What the new view shows](../images/en/drawing-03-picker.png)
+   ![Choosing what the new view shows](../images/en/drawing-03-picker.png)
 
 <!-- src: c24d955029de -->
-2. “Place”: the view's frame follows the pointer on the sheet, at the largest standard scale
-   fitting half the paper.
+2. Click “Place”. The frame of the view follows the pointer on the sheet. Skraft picks the largest
+   standard scale that fits in half of the paper.
 
 <!-- src: c3f376a78c4e -->
    ![The view follows the pointer](../images/en/drawing-04-place.png)
 
 <!-- src: 235eea3c079e -->
-3. Click to put it down. It is a front view; its direction, scale and name change in the entity
-   info.
+3. Click to place the view. It is a front view. You can change its direction, scale and name in the
+   entity info.
 
 <!-- src: 7e3b1d68599a -->
-On the sheet, a view shows only its drawing. With the pointer over it and the “Select” tool
-active, its frame appears dashed with its name; selected, its frame is solid, with its name and
-its scale. An empty view keeps a pale dashed frame, so that it can be found.
+On the sheet, a view normally shows only its drawing. When you hover over it with the “Select” tool,
+a dashed frame appears with the name of the view. When the view is selected, the frame is solid and
+shows the name and scale. An empty view always has a pale dashed frame, so that you can find it.
 
 <!-- src: c2b9923053a4 -->
 ## Projected views
 
 <!-- src: 6c3cdb9beaab -->
-“Projected View”, the base view selected, in parallel projection: the pointer on one side of the
-view shows, dashed, the view projected to that side, aligned with it. A click puts it down; more
-clicks put down others, Space ends.
+Select a base view in parallel projection, then choose “Projected View”. Move the pointer to one
+side of the view to preview the view projected on that side, with a dashed frame and aligned with
+the base view. Click to place it. Click again to place others, and press Space when you have
+finished.
 
 <!-- src: b07de69ebf65 -->
-![The top view, under the front view](../images/en/drawing-05-project.png)
+![The top view, below the front view](../images/en/drawing-05-project.png)
 
 <!-- src: 5d9b073839ac -->
-A projected view stays aligned with its base view: moving the base view takes it along, and it
-moves only along its side. It takes its base view's style. Hidden edges are dashed grey.
+A projected view stays aligned with its base view. It follows when you move the base view, and you
+can only move it along its own side. It uses the style of its base view. Hidden edges are gray
+dashed lines.
 
 <!-- src: a58bdcd9ff96 -->
 ![Three views of the drilled block](../images/en/drawing-06-views.png)
 
 <!-- src: 9bf827a6fdcf -->
-## A view's style
+## The style of a view
 
 <!-- src: 72d43a1aa577 -->
-The “Style” group changes the views selected:
+Use the “Style” group to change the selected views:
 
 <!-- src: f9fdd8056674 -->
-- “Visible and hidden edges”: the edges alone, hidden ones dashed;
-- “Visible edges”: the edges you can see, alone; the parts hide what is behind them;
-- “Rendered”: a picture of the parts, as in the 3D view;
-- “Hybrid”: the picture, its edges over it.
+- “Visible and hidden edges”: only edges are drawn, with dashed lines for the hidden edges.
+- “Visible edges”: only the edges you can see are drawn. Parts hide whatever is behind them.
+- “Rendered”: an image of the parts, as in the 3D view.
+- “Hybrid”: the image, with the edges drawn over it.
 
 <!-- src: cbdba1f0e0e9 -->
 ![The top view in “Hybrid”](../images/en/drawing-07-hybrid.png)
 
 <!-- src: 746fe92f3371 -->
-![The left view in “Visible edges”: the drilled hole no longer shows](../images/en/drawing-07-visible-edges.png)
+![The left view in “Visible edges” style: the drilled hole is no longer visible](../images/en/drawing-07-visible-edges.png)
 
 <!-- src: b5db9901f389 -->
-A view hides what lies under it, on the paper's white. Ticking “Transparent background”, in its
-entity info, lets it show: a frame, a line or another view it overlaps. A projected view takes
-its base view's background when it is made.
+A view has a white background, which hides anything under it. To see a border, a line or another
+view that it overlaps, select “Transparent background” in the entity info of the view. A new
+projected view uses the same background as its base view.
 
 <!-- src: 48cecd9acb96 -->
-**Tangent edges**, between a round and the faces it joins, are drawn thin and grey, so that they
-are not mistaken for sharp edges; a tangent edge seen edge-on is still an outline, drawn thick.
-“Tangent edges”, in the view's entity info: “Visible” (as the other edges, hidden ones included),
-“Softened” (the default: thin, hidden ones left out) or “Hidden”. A projected view takes its base
-view's setting when it is made.
+**Tangent edges** are the edges between a round and the faces it joins. They are drawn as thin gray
+lines, so that they do not look like sharp edges. A tangent edge seen edge-on is still part of the
+outline, and is drawn with a thick line. In the entity info of the view, you can set “Tangent edges”
+to “Visible” (drawn like all other edges, including when hidden), “Softened” (the default: thin
+lines, with hidden tangent edges left out) or “Hidden”. A new projected view uses the same setting
+as its base view.
 
 <!-- src: c4869e5797d2 -->
-![A block with its vertical edges rounded: in the front view, the tangent edges drawn thin](../images/en/drawing-13-tangent-edges.png)
+![The front view of a block with rounded vertical edges: the tangent edges are thin lines](../images/en/drawing-13-tangent-edges.png)
 
 <!-- src: 76c787ebd9ea -->
 ## Framing a view
 
 <!-- src: d5216a5a5958 -->
-“Frame View”, or a double click on a view, shows what it sees behind its frame, which does not
-move. Dragging turns the picture, the wheel zooms, the right button (or two fingers on the
-trackpad) slides it, Shift and a drag move the point of view; the bottom bar puts it back on a
-standard direction, parallel or in perspective. “Show All” fits the scale to what it shows, “Fit
-Frame” the frame. “Validate” or Enter changes the view, “Cancel” or Esc leaves it. On a projected
-view, “Frame View” opens its base view.
+Choose “Frame View”, or double-click a view, to adjust what is visible inside its frame. The frame
+itself does not move. Drag to rotate the image, and use the wheel to zoom. Drag with the right
+button, or slide two fingers on a trackpad, to shift the image. Hold Shift and drag to move the
+viewpoint. Use the bar at the bottom to return to a standard direction, in parallel or perspective
+projection. “Show All” adjusts the scale to fit the content in the frame, while “Fit Frame” adjusts
+the frame to fit the content. Click “Validate” or press Enter to apply the changes, or click
+“Cancel” or press Esc to leave the view as it was. On a projected view, “Frame View” opens its base
+view.
 
 <!-- src: b913725f65bb -->
-A selected view has handles at the corners of its frame: dragging them crops it, the picture
-staying still; with Shift, they change its scale, to the nearest standard scale.
+A selected view has grips at the corners of its frame. Drag a grip to crop the view without moving
+the image. Hold Shift while you drag to change the scale instead: it snaps to the nearest standard
+scale.
 
 <!-- src: 8b7006621e8c -->
-![The front view turned in “Frame View”](../images/en/drawing-08-frame.png)
+![The front view, rotated in “Frame View”](../images/en/drawing-08-frame.png)
 
 <!-- src: 532ff67f4d70 -->
 ## Printing
 
 <!-- src: 1d4d0a37a534 -->
-“Export as PDF” writes the presentation shown to a PDF file, one page per sheet, to scale:
-printed at 100 %, a 1:2 measures half the real thing.
+“Export as PDF” saves the current presentation as a PDF file, with one page per sheet. The drawing
+is to scale: when printed at 100%, a 1:2 view is half the real size.
 
 <!-- src: a03ad18923e3 -->
-“Print”, beside it (shortcut Cmd+P on Mac, Ctrl+P elsewhere, and in the File menu), sends that
-same PDF to the printer: the system's print window opens, with the preview and the choice of the
-printer, the number of copies and the pages. A sheet larger than the printer's paper is scaled
-down to fit; the others are printed at their size, so to scale. In the web browser, it is the
-browser's print window; on Linux, the PDF opens in the viewer, which prints it.
+“Print” is next to it, and also in the File menu (shortcut Cmd+P on a Mac, Ctrl+P on other systems).
+It sends the same PDF to the printer. The system's print dialog opens, with a preview, and lets you
+choose the printer, the number of copies and the pages. Sheets larger than the printer's paper are
+scaled down to fit. All others are printed at their actual size, and are therefore to scale. In a
+web browser, the browser's own print dialog opens. On Linux, the PDF opens in your PDF viewer, and
+you print it from there.

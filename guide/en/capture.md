@@ -2,10 +2,10 @@
 # Capture
 
 <!-- src: 97bd59eab8ba -->
-“Capture” saves an image of the view, at the size wanted, whatever the screen's.
+“Capture” saves an image of the view at the size you want, whatever the size of your screen.
 
 <!-- src: bcb8985a5a5e -->
-Where: the “Inspect” tab, “View” group. No shortcut by default.
+Where: “Inspect” tab, “View” group. No default shortcut.
 
 <!-- src: c1c2736dcbb4 -->
 ## Step by step
@@ -17,70 +17,76 @@ Where: the “Inspect” tab, “View” group. No shortcut by default.
    ![“Capture” in the ribbon's “View” group](../images/en/capture-01-tool.png)
 
 <!-- src: b017dc3b9bc3 -->
-2. A frame lies on the view, the rest is dimmed; the image's size is written under its corner.
-   Navigate behind the frame as usual to frame what you want.
+2. A frame appears over the view, and everything outside it is dimmed. The size of the image is
+   displayed below the corner of the frame. Navigate in the view as usual until the frame contains
+   what you want.
 
 <!-- src: 31aef32b8a6f -->
-   ![The frame of “Capture” on the view](../images/en/capture-02-frame.png)
+   ![The “Capture” frame over the view](../images/en/capture-02-frame.png)
 
 <!-- src: c54f9432627f -->
-3. Choose, in the options, the frame's format, the image's size and its background (see below).
-4. ✓ or Enter saves the image: the system asks where. Escape gives it up.
+3. In the options, choose the format of the frame, the size of the image and its background (see
+   below).
+4. Click ✓ or press Enter to save the image. The system asks you where to save it. Press Esc to
+   cancel.
 
 <!-- src: 2c3fbca515b5 -->
-The tool stays on after saving, for another image.
+The tool stays active after saving, so you can capture another image.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
 
 <!-- src: af371bf24e56 -->
-“Capture” takes no typed value: the size is chosen in the options.
+You cannot type values in “Capture”. Choose the size in the options.
 
 <!-- src: a6b0c2d92780 -->
-## The options
+## Options
 
 <!-- src: 60948aeedbe1 -->
-They show in the tool's card, under the ribbon, and are kept from one time to the next.
+The options are in the tool's card, below the ribbon. Skraft remembers them for the next time you use
+the tool.
 
 <!-- src: b89ff6d12411 -->
 ![The options of “Capture”, numbered as below](../images/en/capture-03-options.png)
 
 <!-- src: 87442fd724f0 -->
-1. **“Format”**: the frame's proportions: “Free”, “16:9” (the default), “4:3”, “3:2”, “1:1”,
-   “A4 landscape”, “A4 portrait”. “Free” lets you drag the frame's corners.
-2. **“Size”**: the image's size in pixels, by its long side: “1280 × 720”, “1920 × 1080”,
-   “2560 × 1440”, “3840 × 2160” (for the 16:9 format).
-3. **“Background”**: “Theme”, the view's background; “White”; “Transparent”, in PNG only.
-4. **“Type”**: “PNG” keeps every pixel; “JPEG” is lighter.
+1. **“Format”**: the proportions of the frame: “Free”, “16:9” (the default), “4:3”, “3:2”, “1:1”,
+   “A4 landscape” or “A4 portrait”. With “Free”, you can drag the corners of the frame.
+2. **“Size”**: the size of the image in pixels, set by its longer side. For the 16:9 format, the
+   choices are “1280 × 720”, “1920 × 1080”, “2560 × 1440” and “3840 × 2160”.
+3. **“Background”**: “Theme” uses the background of the view. The other choices are “White” and
+   “Transparent”, which is only available for PNG.
+4. **“Type”**: “PNG” preserves every pixel, while “JPEG” makes smaller files.
 5. **“Selection”**: keep the selection in the image.
 6. **“Guides”**: keep the guides in the image.
 7. **“Axes”**: keep the axes and the grid in the image.
 
 <!-- src: 033ee144f2c9 -->
-## The keys
+## Keys
 
 <!-- src: 0874b736e182 -->
 | Step | Key | Effect |
 |---|---|---|
 | Framing | Enter | Save the image |
-| Framing | Escape | Give it up |
+| Framing | Esc | Cancel |
 
 <!-- src: 2d2e337fe9b8 -->
-The view is handled as usual behind the frame ([The view](view.md)); clicks take nothing.
+You can navigate in the view as usual behind the frame (see [The view](view.md)). Clicking does not
+select anything.
 
 <!-- src: af1b7967e28a -->
 ## Good to know
 
 <!-- src: 64b6443cdafe -->
-- The image is drawn again at the size chosen, not copied from the screen: a large image is not
-  blurred, and its lines are no thinner.
-- The view already shows what the image will keep: the selection, the guides and the axes go
-  away as long as their option is not ticked.
-- The file offered bears the document's name.
+- The image is redrawn at the size you choose, not copied from the screen. Large images are
+  therefore not blurry, and their lines are not thinner.
+- The view already looks like the final image. The selection, the guides and the axes are hidden
+  unless you select their option.
+- The suggested file name is the name of the document.
 
 <!-- src: 77c43a270dc4 -->
 ## See also
 
 <!-- src: e3ad6f9c1d4a -->
-- [The view](view.md): frame, orbit, the standard views.
-- [Files and documents](files.md): export the model.
+- [The view](view.md): framing, orbiting and the standard views.
+- [Files and documents](files.md): exporting the model.

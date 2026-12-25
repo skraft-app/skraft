@@ -2,11 +2,11 @@
 # Rotate
 
 <!-- src: ee9d9060b4d9 -->
-“Rotate” turns a part or a module about an axis, by an angle clicked or typed, or puts down a
-turned copy of it. Copied, it can also set several of them in a circle.
+“Rotate” turns a part or module around an axis, or places a rotated copy of it. You click the angle
+or type it. When you copy, you can also arrange several copies in a circle.
 
 <!-- src: 2acfee25de5f -->
-Where: the “Build” tab, “Manipulate” group. Shortcut: Q.
+Where: “Build” tab, “Manipulate” group. Shortcut: Q.
 
 <!-- src: c1c2736dcbb4 -->
 ## Step by step
@@ -18,105 +18,112 @@ Where: the “Build” tab, “Manipulate” group. Shortcut: Q.
    ![“Rotate” in the ribbon's “Manipulate” group](../images/en/rotate-01-tool.png)
 
 <!-- src: 2d752e22a5ce -->
-2. Click the part to rotate. When parts are already selected, the tool takes them.
-3. Click the centre of rotation. The protractor lies on the face aimed at; the arrows choose its
-   axis: → ← ↑ for the red, green and blue axes. Here, ↑ to turn flat.
+2. Click the part to rotate. If parts are already selected, the tool uses them.
+3. Click the center of rotation. The protractor lies flat on the face under the pointer. Use the
+   arrow keys to choose another axis: → ← ↑ for the red, green and blue axes. Here, press ↑ to keep
+   the board flat as it turns.
 
 <!-- src: 8aa66b374548 -->
-   ![The protractor at the board's corner: the board turns with the mouse](../images/en/rotate-02-protractor.png)
+   ![The protractor is at the corner of the board, which turns with the pointer](../images/en/rotate-02-protractor.png)
 
 <!-- src: 074bc56369cb -->
-4. Click the origin of the angle: a point in the direction you start from.
-5. Click the angle, or type it in degrees: `90`, then Enter. The part turns the way the mouse
-   turned. In the protractor, the angle snaps every 15°; beyond it, it follows the points and
-   edges aimed at.
+4. Click the origin of the angle: a point in the direction you want to measure from.
+5. Click the angle, or type it in degrees: `90`, then Enter. The part turns in the direction you
+   moved the pointer. While the pointer is inside the protractor, the angle snaps every 15°. Outside
+   it, the angle follows the points and edges you point at.
 
 <!-- src: c04383e8beca -->
-   ![The board turned a quarter turn](../images/en/rotate-03-turned.png)
+   ![The board after a quarter turn](../images/en/rotate-03-turned.png)
 
 <!-- src: 441ac6dc094f -->
-Once the part is taken, its box shows dotted. Its corners can be taken as the centre. The face of
-the box under the mouse offers its centre, the axis square to the face, and four grips, curved
-arrows: a click on one goes straight to the angle, the centre in the middle of the face and the
-origin at the grip. An arrow key locking the axis takes the grips away.
+Once you have selected the part, its bounding box appears as a dotted outline. You can click one of
+its corners to use it as the center. On the face of the bounding box under the pointer, you can also
+use the center of the face, with an axis perpendicular to it, and four grips shaped like curved
+arrows. Click a grip to go straight to the angle: the center is then the middle of the face, and the
+origin is the grip. If you lock the axis with an arrow key, the grips disappear.
 
 <!-- src: a2b1b43681aa -->
-The part stays selected: a new click is a new centre, to turn it again. Escape lets it go, and
-the tool waits for another part.
+The part stays selected. To rotate it again, click a new center. To rotate another part, press Esc
+to clear the selection, then click that part.
 
 <!-- src: 7ef6a2c29ae3 -->
-Right after, another angle typed makes the rotation again in its place, the same way: `45` after
-a quarter turn gives an eighth of a turn, in a single step to undo. This holds as long as no other
-part is selected and no new centre is clicked.
+Right after a rotation, you can type another angle to redo it in the same direction. If you type
+`45` after a quarter turn, the part ends up an eighth of a turn from where it started, and a single
+undo reverts the rotation. This works until you select another part or click a new center.
 
 <!-- src: ff5bcb9417dc -->
-To turn a copy, the original staying in place, tap the copy key (Option on Mac, Ctrl elsewhere)
-before the angle. Right after, `5x` makes five copies at the same angle, and `/6` spreads six
-copies over the angle given, the last one at the whole angle. Six chairs around a round table: a
-copy at `60`, then `5x`.
+To rotate a copy and leave the original in place, tap the copy key (Option on a Mac, Ctrl on other
+systems) before you set the angle. Right after, type `5x` to make five copies, each at the same
+angle from the previous one, or `/6` to spread six copies over the angle, with the last one at the
+full angle. To place six chairs around a round table, for example, make a copy at `60`, then type
+`5x`.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
 
 <!-- src: 8c88326791f5 -->
-Values are written in the “Measurements”, without clicking anywhere, and Enter applies them
-([Typing values](values.md)).
+Just start typing: there is no field to click first. The values appear in the “Measurements”, and
+Enter applies them (see [Typing values](values.md)).
 
 <!-- src: ce8730450daf -->
-- **The angle** (“Angle”): `90`, in degrees, the way the mouse turned from the origin; `-90`
-  turns the other way. The angle shown follows the mouse past the half turn: `200°`, not
-  `-160°`. Before the mouse has turned, the way is anticlockwise around the axis.
-- **After a rotation** (“Angle”): another angle makes the rotation again, the same way.
-- **After a copy**: another angle makes the copy again, `5x` makes five at the same angle, `/6`
-  six copies over the angle.
+- **The angle** (“Angle”): `90`, in degrees, in the direction you moved the pointer from the origin.
+  `-90` turns the other way. The angle displayed keeps following the pointer past a half turn:
+  `200°`, not `-160°`. If you have not moved the pointer yet, the part turns counterclockwise around
+  the axis.
+- **After a rotation** (“Angle”): type another angle to redo the rotation in the same direction.
+- **After a copy**: type another angle to redo the copy, `5x` to make five copies at the same angle
+  from one another, or `/6` to spread six copies over the angle.
 
 <!-- src: a6b0c2d92780 -->
-## The options
+## Options
 
 <!-- src: 69e0e9e952d1 -->
-They show in the tool's cards, under the ribbon.
+The options are in the tool's cards, below the ribbon.
 
 <!-- src: 574ece9be905 -->
 ![The options of “Rotate”, numbered as below](../images/en/rotate-04-options.png)
 
 <!-- src: d3d6672b3fef -->
-1. **“Selection”: “Context”**: a click takes the part or the module under the pointer, at the
-   level of the context open.
-2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth, without
-   going into its modules.
-3. **“Copy”**: turn a copy instead of the part. The copy key toggles it.
+1. **“Selection”: “Context”**: click to select the part or module under the pointer, at the level
+   you have opened.
+2. **“Selection”: “Parts”**: click to select the part under the pointer, no matter how deeply it is
+   nested, without opening the modules that contain it.
+3. **“Copy”**: rotate a copy instead of the part itself. Tap the copy key to turn this option on or
+   off.
 
 <!-- src: 033ee144f2c9 -->
-## The keys
+## Keys
 
 <!-- src: a48435575e3a -->
-On Mac, the copy key is Option; elsewhere, Ctrl.
+The copy key is Option on a Mac and Ctrl on other systems.
 
 <!-- src: 83810180d4aa -->
 | Step | Key | Effect |
 |---|---|---|
-| Picking the part | Shift + click | Add or remove a part; release Shift to go on |
-| Picking the part | drag | Rectangle: to the right, what it holds; to the left, what it touches |
-| Any | Tab | Switch from “Context” to “Parts”, and back |
-| Centre | → ← ↑ | Turn about the red, green or blue axis |
-| Centre, angle | Option | Toggle “Copy” |
-| Any | Escape | Back to the centre; at the centre, let the selection go |
-| Any | Enter | Apply the value typed |
+| Selecting the part | Shift + click | Add a part to the selection, or remove it. Release Shift to continue |
+| Selecting the part | Drag | Draw a selection rectangle: to the right, it selects what is entirely inside; to the left, everything it touches |
+| Any | Tab | Switch between “Context” and “Parts” |
+| Center | → ← ↑ | Rotate around the red, green or blue axis |
+| Center, angle | Option | Turn “Copy” on or off |
+| Any | Esc | Go back to the center. At the center, clear the selection |
+| Any | Enter | Apply the value you typed |
 
 <!-- src: af1b7967e28a -->
 ## Good to know
 
 <!-- src: 373f64f9331b -->
-- With no arrow, the axis of rotation is square to the face the centre aims at.
-- “Click away from the center for the origin of the angle”: the origin clicked is on the centre;
-  a point beside it is needed to give the starting direction.
-- Turned, the part stays selected to go on; copied, the selection is let go.
+- If you do not press an arrow key, the axis of rotation is perpendicular to the face you point at
+  when you choose the center.
+- “Click away from the center for the origin of the angle”: you clicked the origin on the center
+  itself. Click a point away from the center to set the starting direction.
+- After a rotation, the part stays selected so that you can continue. After a copy, the selection is
+  cleared.
 
 <!-- src: 77c43a270dc4 -->
 ## See also
 
 <!-- src: fb10ec3bdd8a -->
-- [Move](move.md): move instead of turning.
-- [Flip](flip.md): flip as in a mirror instead of turning.
-- [Reorienting](reorient.md): change a part's axes without moving it.
-- [Typing values](values.md): units, calculations, lists.
+- [Move](move.md): move instead of rotating.
+- [Flip](flip.md): mirror a part instead of rotating it.
+- [Reorient](reorient.md): change the axes of a part without moving it.
+- [Typing values](values.md): units, calculations and lists.

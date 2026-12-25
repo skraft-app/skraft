@@ -2,175 +2,184 @@
 # Slice
 
 <!-- src: c52169ae72b4 -->
-“Slice” cuts parts by parallel planes and keeps every piece: slats in a tabletop, a panel in
-pieces. To keep one side only, see [Trim](trim.md). The pieces stay tied to the original part,
-which becomes their source part: you can still move the planes, or change the source, and the
-pieces follow.
+“Slice” cuts parts with parallel planes and keeps every piece. Use it to cut a tabletop into slats
+or a panel into pieces, for example. To keep only one side, use [Trim](trim.md) instead. The pieces
+stay linked to the original part, which becomes their source part. You can still move the planes or
+edit the source, and the pieces follow.
 
 <!-- src: 8a8b2ab63116 -->
-Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut by default.
+Where: “Build” tab, the ▾ menu of the “Reshape” group. No default shortcut.
 
 <!-- src: c1c2736dcbb4 -->
 ## Step by step
 
 <!-- src: 9cbf13184be1 -->
-1. Click the name of the “Reshape” group to open its menu, then choose “Slice”. Its pin adds it
-   to the group's buttons.
+1. Click the name of the “Reshape” group to open its menu, then choose “Slice”. Click its pin to add
+   it to the buttons of the group.
 
 <!-- src: 3ed006a66c71 -->
    ![“Slice” in the menu of the ribbon's “Reshape” group](../images/en/slice-01-tool.png)
 
 <!-- src: 9b30c9ebc47d -->
-2. Click the part to slice. When parts are already selected, the tool takes them and goes on to
+2. Click the part to slice. If parts are already selected, the tool uses them and goes straight to
    the next step.
-3. Click the reference face: the planes will be parallel to it. It can be anywhere in the model;
-   here, the end of the board, outlined in magenta when hovered.
+3. Click the reference face. The planes will be parallel to it. The face can be anywhere in the
+   model. Here, it is the end of the board, which is outlined in magenta when you hover over it.
 
 <!-- src: 0414a4554306 -->
-   ![The end of the board, outlined in magenta: the reference face](../images/en/slice-03-reference.png)
+   ![The end of the board, outlined in magenta, is the reference face](../images/en/slice-03-reference.png)
 
 <!-- src: 4d68e7259373 -->
-4. Move the pointer: a plane follows, parallel to the reference, with its distance. A click
-   slices there, or type the distance: `300`, then Enter.
+4. Move the pointer. A plane parallel to the reference follows it and displays its distance. Click
+   to slice at that position, or type the distance, `300`, then press Enter.
 
 <!-- src: 2a548ebcb330 -->
-   ![A plane 300 from the end of the board](../images/en/slice-04-plane.png)
+   ![A plane 300 mm from the end of the board](../images/en/slice-04-plane.png)
 
 <!-- src: 9425cfd7f216 -->
-5. For several equal pieces, type `/4`, then Enter: the board is cut in four.
+5. To make several equal pieces, type `/4`, then press Enter. The board is cut into four.
 
 <!-- src: 436277ac6b93 -->
-   ![Three planes cut the board in four pieces of 250](../images/en/slice-05-four.png)
+   ![Three planes cut the board into four 250 mm pieces](../images/en/slice-05-four.png)
 
 <!-- src: 49ffc61fc012 -->
-![The four pieces, one part placed four times](../images/en/slice-06-sliced.png)
+![The four pieces are the same part, placed four times](../images/en/slice-06-sliced.png)
 
 <!-- src: 37f8f3c0e8ad -->
-The board has become a module "Slicing#1" holding its four pieces. Being equal, they are one
-part, "Part#1", placed four times: it counts for four in the “Parts list” (the “Reuse Parts”
-option, below). This module is an ordinary module: you can ungroup it, the pieces stay tied to
-their source. Each piece keeps a body "Slice", dashed when the part is open: it is the share of
-the source that comes to it. A purple mark, on the right of its row in the navigator, recalls it
-([Recognising a body that follows](bodies.md#recognising-a-body-that-follows)).
+The board is now a module, "Slicing#1", that contains the four pieces. Because they are equal, they
+are a single part, "Part#1", placed four times, and the “Parts list” counts four of it (see the
+“Reuse Parts” option below). The module is an ordinary module: you can ungroup it, and the pieces
+stay linked to their source. Each piece contains a body named "Slice", which is its share of the
+source. The body has dashed edges when you open the part, and a purple mark on the right of its row
+in the navigator reminds you that it follows a source (see [Recognizing a body that
+follows](bodies.md#recognizing-a-body-that-follows)).
 
 <!-- src: b319dfade868 -->
-The slicing can still be changed: the right click on a piece, in the navigator or in the view,
-offers “Edit the Slicing” or “Edit the Source Part”, on the module too; likewise, once the piece is
-open, a double click on its body "Slice". The first takes “Slice” up again on the whole source, its
-planes shown: you move them, change their number or the reference face; a click outside the dashed
-frame, or Enter, applies the changes, Esc drops them, Undo too (a second Undo undoes what came
-before). The second opens the source to change it as a part, with every tool: a machining, a
-stretch, a round; the pieces, hidden while it is open so as not to cover it, follow. Stretching the
-module stretches the source alike; stretching a piece alone detaches it first, and the tool says so
-on the grip. A round or a chamfer laid on a piece holds when the source changes. “Detach”, in the
-right-click menu of a piece, makes it independent of its source. The slicing opened again keeps its
-planes, but does not make the detached piece again, even if a plane is added: its length carries a
-hollow dot, crossed out, which says when hovered “Slab detached: its planes stay, but its part is no
+You can edit the slicing later. Right-click a piece or the module, in the navigator or in the view,
+and choose “Edit the Slicing” or “Edit the Source Part”. If the piece is open, you can also
+double-click its "Slice" body. “Edit the Slicing” opens “Slice” again on the whole source, with its
+planes displayed. You can move the planes, or change their number or the reference face. Click
+outside the dashed frame or press Enter to apply the changes. Press Esc or use Undo to discard them
+(a second Undo reverts the previous action). “Edit the Source Part” opens the source so that you can
+edit it like any part, with all the tools: add a machining, a stretch or a round, for example. The
+pieces are hidden while the source is open so that they do not cover it, and they follow your
+changes. Stretching the module also stretches the source. If you stretch a single piece, it is
+detached first, and the tool warns you when you hover over the grip. A round or chamfer added to a
+piece remains when the source changes. To make a piece independent of its source, right-click it and
+choose “Detach”. If you then edit the slicing again, its planes are still there, but the detached
+piece is not made again, even if you add a plane. Its length is marked with a hollow, crossed-out
+dot. Hover over the dot to see this message: “Slab detached: its planes stay, but its part is no
 longer made; it no longer follows the source. Take one of its planes away, then put it back, to make
 a slab again”.
 
 <!-- src: 565912f91b92 -->
-“Remove the Slicing”, in the same menu, on a piece or on the module, puts the whole board back in
-its place, as its source is now. The pieces go, with what was added to them; a detached piece stays,
-a message recalls it. A sliced panel becomes the panel of its [paneling](paneling.md) again.
+To restore the whole board, choose “Remove the Slicing” from the same menu, on a piece or on the
+module. The board returns to its place, in the current state of its source. The pieces are removed,
+along with anything you added to them. Detached pieces stay, and a message reminds you of this. If
+you sliced a panel, it becomes a panel of its [paneling](paneling.md) again.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
 
 <!-- src: de43e68064a3 -->
-([Typing values](values.md))
+See [Typing values](values.md).
 
 <!-- src: 99ec82a0a9ed -->
-- **The distance** (“Distance”): `300`, the distance from the plane to the reference face.
-- **Several planes**: `5x` places five planes, `/5` cuts in five pieces; either way, the pieces
-  are equal over the whole selection, from its end nearest the reference.
-- **Spacings** (“Spacings”): `600;` gives the first piece 600, `;300` the last one 300,
-  `600;;300` both; the others share what is left.
-- **Right after the slice**: another value makes it again in its place, on the same parts and
-  from the same reference, in a single step to undo. For example, after `/4`, type `/5`: the
-  board is cut in five instead of four. A distance after a spread puts a single plane, and `5x`
-  after a distance spreads. The next slice takes these values again.
+- **The distance** (“Distance”): for example `300`, the distance from the reference face to the
+  plane.
+- **Several planes**: `5x` places five planes, and `/5` cuts into five pieces. In both cases, the
+  pieces are equal across the whole selection, starting from the end closest to the reference.
+- **Spacings** (“Spacings”): `600;` makes the first piece 600 mm long, `;300` makes the last piece
+  300 mm long, and `600;;300` does both. The other pieces share the remaining length equally.
+- **Right after slicing**: type another value to redo the slicing in the same place, on the same
+  parts and from the same reference. A single undo reverts it. For example, if you type `/5` after
+  `/4`, the board is cut into five pieces instead of four. A distance typed after several planes
+  gives a single plane, and `5x` typed after a distance gives several. The next slicing starts with
+  these values.
 
 <!-- src: a6b0c2d92780 -->
-## The options
+## Options
 
 <!-- src: 7ccc7169c6ff -->
-They show in the tool's cards, under the ribbon, and are kept from one time to the next.
+The options are in the tool's cards, below the ribbon. Skraft remembers them for the next time you use
+the tool.
 
 <!-- src: ca91adf7135c -->
-![The options of “Slice”, numbered as below](../images/en/slice-02-options.png)
+![The options of “Slice”, numbered as in the list below](../images/en/slice-02-options.png)
 
 <!-- src: b0d97476916f -->
-1. **“Selection”: “Context”**: a click takes the part or the module under the pointer, at the
-   level of the context open.
-2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth.
-3. **“Reference”: “Face”**: the planes are parallel to a face clicked.
-4. **“Reference”: “3 points”**: the planes are parallel to the plane through three points
-   clicked. The trace shows from the first point, then the triangle; the third point validates
+1. **“Selection”: “Context”**: a click selects the part or module under the pointer, at the level of
+   the open context.
+2. **“Selection”: “Parts”**: a click selects the part under the pointer, no matter how deeply it is
+   nested.
+3. **“Reference”: “Face”**: the planes are parallel to a face you click.
+4. **“Reference”: “3 points”**: the planes are parallel to the plane that passes through three
+   points you click. A line appears after the first point, then a triangle. The third point confirms
    the plane.
-5. **“Axes”: “Model”**: the arrows take the model's axes.
-6. **“Axes”: “Context”**: the axes of the module or of the part open.
-7. **“Axes”: “Instance”**: the part's own axes.
-8. **“Scope”: “This One”**: only the instance sliced changes; the others keep the whole part.
-9. **“Scope”: “All Instances”**: every instance of the part is sliced.
-10. **“Reuse Parts”**: the pieces of identical shape are instances of one part. On by default.
+5. **“Axes”: “Model”**: the arrow keys use the axes of the model.
+6. **“Axes”: “Context”**: the arrow keys use the axes of the module or part you have opened.
+7. **“Axes”: “Instance”**: the arrow keys use the axes of the part itself.
+8. **“Scope”: “This One”**: only the instance you slice changes. The others remain whole.
+9. **“Scope”: “All Instances”**: all the instances of the part are sliced.
+10. **“Reuse Parts”**: pieces with the same shape are instances of a single part. This option is on
+    by default.
 
 <!-- src: 033ee144f2c9 -->
-## The keys
+## Keys
 
 <!-- src: f727f17f62bf -->
-On Mac, the other key is Cmd; elsewhere, Alt.
+The alternate key is Cmd on a Mac and Alt on other systems.
 
 <!-- src: 84e2c5810784 -->
 | Step | Key | Effect |
 |---|---|---|
-| Picking the parts | click | Take a part, or all those of a module |
-| Picking the parts | Shift | Add or remove a part from the selection |
-| Picking the parts | drag | Take the parts in a rectangle (→ inside, ← touched) |
-| Reference | click | Take the face, or place a point (“3 points”) |
-| Reference | → ← ↑ | Start from the selection's end, along the red, green or blue axis |
-| Reference (“3 points”) | → ← ↑, ↓ | Lock the next point on an axis, unlock it |
-| Reference (“3 points”) | Esc | Take back the last point |
-| Plane | click | Slice |
-| Plane | → ← ↑, ↓ | Change the axis, go back to the plane chosen |
-| Plane | Shift + / − | One plane more or fewer |
-| Plane | other key | Toggle the “Scope” |
-| All | Tab | Go to the other “Reference” |
-| All | Esc | Go back to the previous step |
-| Slicing edited | Enter, click outside the frame | Apply the changes |
+| Selecting parts | Click | Select a part, or all the parts of a module |
+| Selecting parts | Shift | Add a part to the selection, or remove it |
+| Selecting parts | Drag | Select the parts in a rectangle (→ fully inside, ← touched) |
+| Reference | Click | Select the face, or place a point (“3 points”) |
+| Reference | → ← ↑ | Start from the end of the selection, along the red, green or blue axis |
+| Reference (“3 points”) | → ← ↑, ↓ | Lock the next point on an axis, or unlock it |
+| Reference (“3 points”) | Esc | Remove the last point |
+| Plane | Click | Slice |
+| Plane | → ← ↑, ↓ | Change the axis, or return to the plane you chose |
+| Plane | Shift + / − | Add or remove a plane |
+| Plane | Alternate key | Switch the “Scope” |
+| Any | Tab | Switch to the other “Reference” |
+| Any | Esc | Go back to the previous step |
+| Editing the slicing | Enter, click outside the frame | Apply the changes |
 
 <!-- src: af1b7967e28a -->
 ## Good to know
 
 <!-- src: 2a21ad456610 -->
-- “Slice” takes a whole part: the tool is not available in an open part, of which only the
-  bodies are taken.
-- “The plane crosses no part”: the plane passes beside the selection.
-- “Cannot spread 12 pieces over the selection”: the spacings typed exceed the selection's
-  length.
-- “The divisor 1 is invalid”: `/` asks for two pieces at least.
-- “This point makes no plane with the previous ones”: with “3 points”, the point is in line with
-  the first two.
-- “No face under the cursor”: the click hit no face to take as the reference.
-- The planes stay in place in the part, at the distance typed, but for a split of one part in
-  equal pieces (`/4`): it follows the part when it lengthens.
-- A module is sliced as its parts: each one becomes a slicing.
-- With “Reuse Parts”, two pieces are one part only if they overlap once moved or turned, never
-  by symmetry: a piece and its reflection in a mirror are two parts to make.
-- The pieces are grouped again when you slice and when you edit the slicing: going from one cut
-  to `/4` gives a single part. A piece already touched up (a round, a body added, a covering,
-  another material, a description) keeps its own part. If the source changes and a piece no
-  longer looks like the others, it takes its own part, and keeps it.
-- After the slicing, the parts are numbered again in order ("Part#1", "Part#2"…); a part you
-  renamed keeps its name.
-- Copies of one part sliced at the same place stay so: their pieces are the same parts. A copy
-  taken that the plane does not cross keeps its shape.
+- “Slice” only works on whole parts. It is not available inside a part you have opened, where you
+  can only select bodies.
+- “The plane crosses no part”: the plane misses the selection.
+- “Cannot spread 12 pieces over the selection”: the spacings you typed are longer than the
+  selection.
+- “The divisor 1 is invalid”: `/` needs at least two pieces.
+- “This point makes no plane with the previous ones”: with “3 points”, the third point is in line
+  with the first two.
+- “No face under the cursor”: you clicked where there is no face to use as the reference.
+- The planes stay at the same place in the part, at the distance you typed. The exception is a
+  single part divided into equal pieces (`/4`): the division adapts when the part gets longer.
+- Slicing a module slices the parts inside it. Each part becomes a separate slicing.
+- With “Reuse Parts”, two pieces are the same part only if moving or rotating one makes it match the
+  other. Mirroring does not count: a piece and its mirror image are two different parts to make.
+- Pieces are grouped again each time you slice or edit the slicing. If you change a single cut to
+  `/4`, for example, you get a single part. A piece you have already modified (with a round, an
+  extra body, a covering, another material or a description) remains a separate part. If a change to
+  the source makes a piece different from the others, it becomes a separate part and stays that way.
+- After slicing, the parts are renumbered in order ("Part#1", "Part#2"…). Parts you have renamed
+  keep their names.
+- If you slice several copies of a part at the same place, they stay identical: their pieces are the
+  same parts. A selected copy that the plane does not cross keeps its shape.
 
 <!-- src: 77c43a270dc4 -->
 ## See also
 
 <!-- src: 143067c80dbc -->
-- [Trim](trim.md): cut a part and keep one side only.
+- [Trim](trim.md): cut a part and keep only one side.
 - [Stretch](stretch.md): lengthen a part, or the source of a slicing.
 - [Round](round.md): round the edges of a piece.
 - [How Skraft models](modelling.md): parts and their bodies.

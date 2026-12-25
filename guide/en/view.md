@@ -2,98 +2,101 @@
 # The view
 
 <!-- src: ee229a7f241f -->
-The view shows the model in 3D. You orbit, zoom and pan in it with the mouse or the trackpad,
-according to the navigation style chosen in the “Preferences”.
+The view shows the model in 3D. You can orbit, zoom and pan with the mouse or the trackpad. The
+gestures depend on the navigation style you choose in the “Preferences”.
 
 <!-- src: 3100d593f6b8 -->
-## Orbit, zoom, pan
+## Orbiting, zooming and panning
 
 <!-- src: 494b3ba3e818 -->
-With the default navigation style, SketchUp's:
+With the default navigation style, which is SketchUp's, the gestures are:
 
 <!-- src: 0b4703ce0a47 -->
 | Gesture | Effect |
 |---|---|
-| Drag with the middle button | Turn around the point aimed at (orbit) |
-| ⌥ + drag with the middle button (Ctrl off the Mac) | Turn freely (free orbit) |
-| Shift + drag with the middle button | Move (pan) |
-| Wheel | Zoom towards the cursor |
-| Double-click with the middle button | Centre on the point aimed at |
-| Two fingers on the trackpad | Orbit; with Shift, pan; with ⌥ (Alt), free orbit |
-| Pinch on the trackpad, or ⌃ or ⌘ + two fingers (Ctrl off the Mac) | Zoom |
+| Drag with the middle button | Rotate around the point under the pointer (orbit) |
+| ⌥ + drag with the middle button (Ctrl on other systems) | Rotate freely (free orbit) |
+| Shift + drag with the middle button | Move sideways, up or down (pan) |
+| Wheel | Zoom toward the pointer |
+| Double-click with the middle button | Center the view on the point under the pointer |
+| Two fingers on the trackpad | Orbit. With Shift, pan. With ⌥ (Alt), free orbit |
+| Pinch on the trackpad, or ⌃ or ⌘ + two fingers (Ctrl on other systems) | Zoom |
 
 <!-- src: 4cfe947e5eb5 -->
-The orbit keeps the model's vertical upright on the screen. It has no stop: going on past the
-top, you pass over the model and the view ends up upside down.
+Orbiting keeps the vertical direction of the model upright on the screen. There is no limit: if you
+keep going past the top, you pass over the model and see it upside down.
 
 <!-- src: 6146abc0f6b7 -->
-The free orbit turns the view about its own axes: it tilts, for instance to look squarely at a
-part set at a slant. You can press ⌥ or let it go during the gesture to switch from one to the
-other. Afterwards, the ordinary orbit levels the view back little by little as it turns; a
-standard view levels it at once.
+Free orbit rotates the view around its own axes, so the view can tilt. This is useful for looking
+straight at a part placed at an angle, for example. Press or release ⌥ during the gesture to switch
+between orbit and free orbit. Afterward, a normal orbit gradually straightens the view as it
+rotates. A standard view straightens it at once.
 
 <!-- src: 6532194137fd -->
-![The view tilted by the free orbit](../images/en/view-08-free-orbit.png)
+![The view tilted with free orbit](../images/en/view-08-free-orbit.png)
 
 <!-- src: 1ba1cedc17e3 -->
 ## Setting up the mouse
 
 <!-- src: d92e8a01e0c1 -->
-In the “Preferences”, “Navigation” tab, the “Like” setting follows the habits of SketchUp,
-Fusion 360, SolidWorks, Onshape, Rhino or Blender. Onshape's turns freely with the right button,
-and keeps the vertical with Alt (⌥).
+In the “Preferences”, on the “Navigation” tab, use the “Like” setting to get the same controls as
+SketchUp, Fusion 360, SolidWorks, Onshape, Rhino or Blender. With the Onshape style, the right
+button orbits freely, and holding Alt (⌥) keeps the vertical direction upright.
 
 <!-- src: 1bc14f930b97 -->
-Each gesture can then be changed. The drawing of the mouse links each button to its gestures:
-the middle button, the right button, and the two side buttons, “Button 4” and “Button 5”. The
-left button stays with the tools. Click a button on the drawing, or its tab under the drawing.
-Each of the button's gestures takes one line there, where you choose the keys to hold (⇧, ⌃, ⌥,
-⌘ on Mac; Shift, Ctrl, Alt elsewhere), the trigger (“Drag”, “Click” or “Double-click”) and what
-it does (“Orbit”, “Pan”, “Zoom Extents”, “Previous View”…). “Add a gesture” adds a line, the
-cross removes it. As soon as a gesture changes, the style becomes “Custom (Onshape)”, for
-instance; “Restore Onshape” goes back to the original.
+You can then change each gesture. The drawing of the mouse links each button to its gestures: the
+middle button, the right button and the two side buttons, “Button 4” and “Button 5”. The left button
+is reserved for the tools. Click a button on the drawing, or its tab below the drawing, to see its
+gestures, one per line. On each line, choose the keys to hold (⇧, ⌃, ⌥, ⌘ on a Mac; Shift, Ctrl, Alt
+on other systems), the trigger (“Drag”, “Click” or “Double-click”) and the action (“Orbit”, “Pan”,
+“Zoom Extents”, “Previous View”…). Click “Add a gesture” to add a line, or the cross to remove one.
+As soon as you change a gesture, the style becomes “Custom (Onshape)”, for example. Click “Restore
+Onshape” to go back to the original style.
 
 <!-- src: 3ab9c321008e -->
-The zoom's direction is reversed separately for each: “Wheel”, “reverse direction” for the
-mouse; in the “Trackpad” section, the same box on the “⌃ / ⌘ + two fingers” line (“Ctrl + two
-fingers” off the Mac). Pinching always keeps its direction.
+You can reverse the zoom direction separately for the mouse and the trackpad. For the mouse, select
+“reverse direction” next to “Wheel”. For the trackpad, select the same checkbox in the “Trackpad”
+section, on the “⌃ / ⌘ + two fingers” line (“Ctrl + two fingers” on other systems). The direction of
+the pinch gesture never changes.
 
 <!-- src: 6d231e1e3fa5 -->
-To test your mouse, press one of its buttons with the pointer over the drawing: the button
-received lights up and becomes the one being set. If nothing lights up, Skraft does not receive
-that button. If a keyboard shortcut comes in its place, the line under the drawing says so:
+To test your mouse, place the pointer over the drawing and press one of the mouse buttons. The
+button that Skraft receives is highlighted, and you can then change its settings. If nothing is
+highlighted, Skraft is not receiving that button. If Skraft receives a keyboard shortcut instead,
+the line below the drawing tells you so:
 
 <!-- src: 84ddd0ebf92f -->
-![A shortcut received in place of a button](../images/en/view-12-mouse-shortcut.png)
+![A shortcut received instead of a button](../images/en/view-12-mouse-shortcut.png)
 
 <!-- src: a905ce97a014 -->
-It is then the mouse's driver that sends it in place of the button: this is the case of some CAD
-mice (3Dconnexion, Logitech…), whose software sets the buttons application by application. In
-that software, have it send Skraft a middle button click, or the browser's "Back" and "Forward"
-buttons for the side buttons. Skraft recognises no buttons other than these five.
+In that case, the mouse driver is sending the shortcut instead of the button. This happens with some
+CAD mice (3Dconnexion, Logitech…), whose software has separate button settings for each application.
+In that software, set the buttons for Skraft: a middle button click for the middle button, and the
+browser's "Back" and "Forward" buttons for the side buttons. Skraft does not recognize any buttons
+other than these five.
 
 <!-- src: 6ed5507bf8bd -->
 ## The view bar
 
 <!-- src: 2000620efdea -->
-The view bar, against the view's left edge, gathers its settings; it moves to the right edge
-when dragged by its grip. The first button opens the “Standard Views”: “Top”, “Front”, “Right”,
-“Back”, “Left” and “Iso”. The next ones: “Zoom Extents”, “Parallel Projection”, “X-Ray” and
-“Show Section Cut”. The last button ▾ adds others, to pin in the bar; a row hovered says, at
-the bottom of its list, what the command does.
+The view bar, on the left edge of the view, contains the view settings. Drag it by its grip to move
+it to the right edge. The first button opens the “Standard Views”: “Top”, “Front”, “Right”, “Back”,
+“Left” and “Iso”. The next buttons are “Zoom Extents”, “Parallel Projection”, “X-Ray” and “Show
+Section Cut”. The last button, ▾, lists more commands that you can pin to the bar. Hover over a
+command in the list to read what it does at the bottom of the list.
 
 <!-- src: dccd19126cce -->
-At the foot of the bar, under a line, only the settings of the level open show: “Hide Rest of
-Model” in an open part or a module, “Hide Rest of Part” in a composition or a profile, “Show
-Combined Result” in a part or a composition. Elsewhere, they are greyed out in the ▾'s list,
-which says where they act.
+Below a line at the bottom of the bar are settings that depend on what you have opened. Only the
+settings that apply appear there: “Hide Rest of Model” inside a part or module, “Hide Rest of Part”
+inside a composition or profile, and “Show Combined Result” inside a part or composition. When a
+setting does not apply, it is grayed out in the ▾ list, which tells you where you can use it.
 
 <!-- src: 87980cb97171 -->
-![The foot of the bar in an open part](../images/en/view-11-bar-level.png)
+![The bottom of the view bar inside an open part](../images/en/view-11-bar-level.png)
 
 <!-- src: e91071f57e4d -->
-The standard views and the framings are also in the “Inspect” tab, “View” group, of the
-ribbon, with their shortcuts (⌘ on Mac, Ctrl elsewhere):
+The standard views and zoom commands are also in the ribbon, in the “View” group of the “Inspect”
+tab. Their shortcuts are listed below (⌘ on a Mac, Ctrl on other systems):
 
 <!-- src: b9003544df14 -->
 | Command | Shortcut |
@@ -112,7 +115,7 @@ ribbon, with their shortcuts (⌘ on Mac, Ctrl elsewhere):
 ![The view bar: “Standard Views” at the top](../images/en/view-01-bar.png)
 
 <!-- src: 93b1eeede046 -->
-The top view and the front view:
+Here are the top view and the front view:
 
 <!-- src: c782160e37f2 -->
 ![Top view](../images/en/view-02-top.png)
@@ -124,153 +127,158 @@ The top view and the front view:
 ## Framing
 
 <!-- src: 387031aea8d6 -->
-“Zoom Extents” (Shift+Z) frames the whole model. “Zoom Selection” frames the selection only,
-without changing the view's direction: in a large model, it takes you straight to a small
-part. You find it in the ribbon's “View” group, the view bar's ▾, the
-[“Command Palette”](palette.md), and by right-clicking a row of the “Navigator”, which picks
-that row if it is not selected already. With nothing selected, it is greyed out.
+“Zoom Extents” (Shift+Z) fits the whole model in the view. “Zoom Selection” fits only the selection,
+without changing the direction of the view. In a large model, this takes you straight to a small
+part. You can find it in the “View” group of the ribbon, in the ▾ list of the view bar and in the
+[“Command Palette”](palette.md). You can also right-click a row of the “Navigator”, which selects
+that row if it is not already selected. “Zoom Selection” is grayed out when nothing is selected.
 
 <!-- src: db0c39891d4c -->
-![The cylinder framed by “Zoom Selection”](../images/en/view-05-zoom-selection.png)
+![The cylinder after “Zoom Selection”](../images/en/view-05-zoom-selection.png)
 
 <!-- src: 3e87ca769870 -->
 ## Hiding the rest
 
 <!-- src: acf720c37a16 -->
-When you edit a part or a module, the rest of the model fades. “Hide Rest of Model” (W) makes it
-disappear.
+When you edit a part or a module, the rest of the model is faded. Use “Hide Rest of Model” (W) to
+hide it completely.
 
 <!-- src: 67e30cec4392 -->
-In an open part, you go down one level more by opening a [composition](bodies.md) or a
-[profile](profile.md): the rest of the part fades in turn. Around a composition, the part's other
-bodies stay visible, see-through and paler, and the tools still snap to their points and edges.
-“Hide Rest of Part” (Shift+W), at the foot of the view bar, makes it disappear. Around an open
-profile, only its outline is then left.
+Inside a part you have opened, you can go one level deeper by opening a [composition](bodies.md) or
+a [profile](profile.md). The rest of the part is then faded too. Around a composition, the other
+bodies of the part remain visible. They are transparent and paler, and the tools still snap to their
+points and edges. Use “Hide Rest of Part” (Shift+W), at the bottom of the view bar, to hide the rest
+of the part completely. Around an open profile, only the outline of the profile then remains.
 
 <!-- src: 18f2531bb9fd -->
-Both settings are saved with the document. Together, “Zoom Extents” frames what is still shown.
+Both settings are saved with the document. When both are on, “Zoom Extents” fits whatever is still
+visible.
 
 <!-- src: 2d44fa87c923 -->
 ## Show Combined Result
 
 <!-- src: 132bacbc9e03 -->
-An open part shows its [bodies](bodies.md) see-through: the blanks very light, the machinings in
-red. That is what choosing them needs, but the part they make is hard to see. Here, a board with
-a pocket and a groove.
+When you open a part, its [bodies](bodies.md) are transparent: blanks are very light and machinings
+are red. This makes them easy to select, but it is hard to see what the finished part looks like. In
+this example, a board has a pocket and a groove.
 
 <!-- src: 7dcb542ae75f -->
 ![The bodies of the open board](../images/en/view-09-bodies.png)
 
 <!-- src: 58b0d5e192d5 -->
-“Show Combined Result”, at the foot of the view bar, shows in their place the part they make,
-solid, in its material, without leaving the part: you go on drawing bodies in it, selecting
-them, moving them. The body under the pointer, or selected, shows over it see-through, its hidden
-edges dashed; so does the one being drawn, through the material. A machining that fails stays
-drawn, in solid red.
+Click “Show Combined Result”, at the bottom of the view bar, to see the part that the bodies form
+together. It replaces the bodies, and is drawn solid and in its material. You are still inside the
+part, so you can keep drawing, selecting and moving bodies. A body appears on top, transparent and
+with its hidden edges dashed, when it is selected or under the pointer. The body you are drawing is
+also visible this way, through the material. If a machining fails, it stays visible in solid red.
 
 <!-- src: 0556f1f87525 -->
-![The board as its combined result, the pocket under the pointer](../images/en/view-10-combined.png)
+![The combined result of the board, with the pocket under the pointer](../images/en/view-10-combined.png)
 
 <!-- src: 832728d76bf6 -->
-In an open [composition](bodies.md), the composition's own result is shown. The setting is saved
-with the document.
+Inside a [composition](bodies.md) you have opened, only the result of that composition is shown. The
+setting is saved with the document.
 
 <!-- src: b099260c122a -->
 ## What the view shows
 
 <!-- src: 2eed4ef13c92 -->
-In the view bar's ▾ or the [“Command Palette”](palette.md):
+The following commands are in the ▾ list of the view bar and in the [“Command Palette”](palette.md):
 
 <!-- src: 4b17a6cfed1b -->
-- “Grid” shows a grid on the ground;
-- “Axes” shows or hides the axes;
-- “Guides” shows or hides the guides;
-- “Silhouettes” draws the apparent outline of curved faces, as a cylinder's side.
+- “Grid” shows a grid on the ground.
+- “Axes” shows or hides the axes.
+- “Guides” shows or hides the guides.
+- “Silhouettes” draws the visible outline of curved faces, such as the side of a cylinder.
 
 <!-- src: 5f4c60a784f6 -->
-**Tangent edges** separate two faces that carry on from each other with no angle: a round and the
-faces it joins, for example. They are drawn softened, in a tone barely darker than the part, so
-that they are not mistaken for sharp edges.
+**Tangent edges** are edges between two faces that meet smoothly, without an angle, such as a round
+and the faces it connects. They are drawn softened, in a shade slightly darker than the part, so
+that you do not mistake them for sharp edges.
 
 <!-- src: 02e95bf4288a -->
-![A top with rounded edges, the edges of the rounds softened](../images/en/view-14-tangent-edges.png)
+![A top with rounded edges, where the edges of the rounds are softened](../images/en/view-14-tangent-edges.png)
 
 <!-- src: fd0f01392e4c -->
-“Preferences”, “Model” tab, “Tangent edges”: “Visible” (as the other edges), “Softened” (the
-default) or “Hidden”. When hidden, they stay softened on what is seen see-through (the bodies of
-an open part, “X-Ray”), or a round would lose its shape. The setting is saved with the document.
+To change how they look, open the “Preferences” and set “Tangent edges”, on the “Model” tab, to
+“Visible” (like the other edges), “Softened” (the default) or “Hidden”. Even with “Hidden”, they
+stay softened on anything transparent, such as the bodies of an open part or the model in “X-Ray”.
+Otherwise, you could no longer see the shape of a round. The setting is saved with the document.
 
 <!-- src: 982d0184bf23 -->
-**The grid** lies on the ground of what you are editing, around the place you are looking at, and
-fades towards its edges. Its divisions follow the document's units: ten by ten in metric (1, 10,
-100 mm…); in inches and feet, by quarters up to the inch (1/16", 1/4", 1"), then the foot, and ten
-by ten beyond (1', 10'…). As you zoom in, a finer division fades in when its squares get large
-enough, and the coarsest one dims as you zoom out.
+**The grid** lies on the ground of whatever you are editing, around the area you are looking at, and
+fades out toward its edges. Its divisions follow the units of the document. In metric units, each
+division is ten times the previous one (1, 10, 100 mm…). In inches and feet, the divisions go up by
+a factor of four to one inch (1/16", 1/4", 1"), then to one foot, and by a factor of ten after that
+(1', 10'…). As you zoom in, a finer division fades in once its squares are large enough. As you zoom
+out, the coarsest division becomes fainter.
 
 <!-- src: 471d8c472dad -->
-When a tool waits for a point and the pointer hovers nothing, the point snaps to the nearest
-crossing of the finest division drawn: “On grid”. To put a point freely on the ground, hide the
-grid.
+When a tool is waiting for a point and the pointer is not over anything, the point snaps to the
+nearest intersection of the finest division displayed: “On grid”. To place a point freely on the
+ground, hide the grid.
 
 <!-- src: af5817cf5986 -->
-**The grid's step** shows at the bottom right of the view: “Grid: 10 mm”, the distance between two
-crossings where the point would snap under the pointer. In perspective, the ground close by is
-divided more finely than the ground far away: the step changes as you move the pointer around. Off
-the grid, it is the step at the middle of the view.
+**The grid spacing** is displayed at the bottom right of the view: “Grid: 10 mm”. It is the distance
+between two intersections that the point could snap to under the pointer. In perspective, the ground
+close to you has finer divisions than the ground far away, so the spacing changes as you move the
+pointer. When the pointer is off the grid, the spacing is the one in the middle of the view.
 
 <!-- src: 7f13e00b0dd3 -->
-![The grid, the pointer snapped to one of its crossings, its step at the bottom right](../images/en/view-13-grid.png)
+![The grid, with the pointer snapped to an intersection and the spacing at the bottom right](../images/en/view-13-grid.png)
 
 <!-- src: e38fcab231c8 -->
 ## Hiding a part
 
 <!-- src: 40439d6b89fe -->
-“Erase”, with Shift held, hides the part clicked instead of erasing it. In the “Navigator”,
-the eye at the end of its row hides or shows it.
+With the “Erase” tool, hold Shift and click a part to hide it instead of erasing it. In the
+“Navigator”, click the eye at the end of the part's row to hide it or show it again.
 
 <!-- src: d4e34db57f0d -->
-![The cylinder hidden](../images/en/view-04-hidden.png)
+![The model with the cylinder hidden](../images/en/view-04-hidden.png)
 
 <!-- src: b0de3ef7c2de -->
-“Show Hidden Items” shows them see-through, to find them again: they can then be clicked as the
-others.
+To find hidden parts again, use “Show Hidden Items”. They appear transparent, and you can click them
+like any other part.
 
 <!-- src: b2b3e521cfae -->
-![The hidden cylinder, seen see-through](../images/en/view-06-show-hidden.png)
+![The hidden cylinder, now transparent](../images/en/view-06-show-hidden.png)
 
 <!-- src: a26aaaa9fa36 -->
-To bring one back, “Erase” with Shift held shows it again: under the pointer, while Shift is
-down, it already looks as it will come back. “Show All” makes them all visible.
+To show a hidden part again, hold Shift and click it with “Erase”. While you hold Shift and hover
+over the part, it already looks the way it will once it is back. “Show All” makes all the parts
+visible again.
 
 <!-- src: 1b6dbf5dae1a -->
 ## A part's menu
 
 <!-- src: 6735b845eb8b -->
-A right click on a part, in the view, opens its menu, whatever the tool as long as it has
-started nothing:
+Right-click a part in the view to open its menu. This works with any tool, as long as you have not
+started an operation with it. The menu contains:
 
 <!-- src: 4f60e21b4454 -->
-- “Hide”, or “Show” on a hidden part;
-- “Group”, when several parts are selected;
-- “Flatten” and “Ungroup”, on a module;
-- “Erase”.
+- “Hide”, or “Show” if the part is hidden
+- “Group”, if several parts are selected
+- “Flatten” and “Ungroup”, for a module
+- “Erase”
 
 <!-- src: 565f45f726a4 -->
-If the part is in the selection, the menu acts on the whole selection; otherwise, on it alone.
-Opening it changes nothing: the part stays highlighted while it is open.
+If the part is in the selection, the menu applies to the whole selection. Otherwise, it only applies
+to that part. Opening the menu does not change the selection. The part stays highlighted while the
+menu is open.
 
 <!-- src: 27abb9731b67 -->
-![The hidden cylinder's menu, opened by a right click](../images/en/view-07-menu.png)
+![The menu of the hidden cylinder, opened with a right-click](../images/en/view-07-menu.png)
 
 <!-- src: 78bfd64521a8 -->
-On a row of the “Navigator”, the right click opens the same menu, with “Zoom Selection” and
-“Rename” as well. On a touch screen, a long press, released without moving, opens the menu; a
-long press followed by a drag draws a selection rectangle.
+Right-click a row of the “Navigator” to open the same menu, with two more commands: “Zoom Selection”
+and “Rename”. On a touch screen, press and hold, then release without moving to open the menu. If
+you drag after pressing and holding, you draw a selection rectangle instead.
 
 <!-- src: 038fb68878f3 -->
 ## The panels
 
 <!-- src: 37de62d6a87d -->
-The panels show or hide through the “Command Palette”: “Entity Info Panel”, “Materials Panel”,
-“Navigator Panel” and “Library Panel”. They fold with a click on their title and move by
-dragging it.
+Use the “Command Palette” to show or hide the panels: “Entity Info Panel”, “Materials Panel”,
+“Navigator Panel” and “Library Panel”. Click the title of a panel to collapse it, or drag the title
+to move the panel.

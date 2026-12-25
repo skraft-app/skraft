@@ -2,23 +2,24 @@
 # Grouping and ungrouping
 
 <!-- src: ea387e500d39 -->
-An open part shows its bodies: its blanks and its machinings. The “Navigator” lists them under
-the part. Here, a rail drilled with two holes: a blank and two machinings.
+When you open a part, you see its bodies: its blanks and its machinings. The “Navigator” lists them
+under the part. The rail shown here has two holes drilled in it, so it has one blank and two
+machinings.
 
 <!-- src: a9c88d263b9d -->
-![The rail's bodies in the “Navigator”](../images/en/bodies-01-navigator.png)
+![The bodies of the rail in the “Navigator”](../images/en/bodies-01-navigator.png)
 
 <!-- src: beeee0a5dc6c -->
-Bodies can be gathered into a **composition**: they move together, copy together, and a
-machining in a composition takes material away only from the blanks of its composition.
+You can group bodies into a **composition**. They then move together and are copied together. A
+machining inside a composition only removes material from the blanks of that composition.
 
 <!-- src: 50c92dc781cd -->
-1. In the open part, select the bodies to group: here the two holes, with a rectangle dragged to
-   the right around them. It takes only what it holds whole: the holes, not the blank
-   ([Selecting](select.md)).
+1. Inside the part you have opened, select the bodies to group. Here, drag a rectangle to the right
+   around the two holes. It only selects what is entirely inside it, so it selects the holes but not
+   the blank ([Select](select.md)).
 
 <!-- src: a465d0ce02e6 -->
-   ![The two holes taken by a rectangle, the blank left out](../images/en/bodies-07-window.png)
+   ![The rectangle has selected the two holes, but not the blank](../images/en/bodies-07-window.png)
 
 <!-- src: fa29bb0e01b0 -->
 2. In the “Compose” tab, “Components” group, choose “Group” (shortcut G).
@@ -27,84 +28,89 @@ machining in a composition takes material away only from the blanks of its compo
    ![“Group” in the ribbon's “Components” group](../images/en/bodies-02-tool.png)
 
 <!-- src: 1b449ab036b0 -->
-The two holes now make a composition.
+The two holes are now a composition.
 
 <!-- src: 533fb05c8be1 -->
 ![The composition in the “Navigator”](../images/en/bodies-03-grouped.png)
 
 <!-- src: 977ec691447d -->
-“Group” is the same command everywhere: outside a part, it gathers the selected parts into a
-[module](modelling.md#grouping-the-parts-into-modules); on a sheet, the elements into a
-[composition](annotate.md#compositions). “Ungroup”, next to it, undoes what “Group” did: a
-selected composition gives its bodies back to the part, a module its parts. Both are also on
-the right click, in the view, on what is selected ([A part's menu](view.md#a-parts-menu)).
+“Group” is the same command everywhere. Outside a part, it groups the selected parts into a
+[module](modelling.md#grouping-the-parts-into-modules). On a sheet, it groups the elements into a
+[composition](annotate.md#compositions). “Ungroup”, next to it, reverses “Group”: the bodies of the
+selected composition go back to the part, and the parts of a module become separate again. You can
+also right-click the selection in the view to use both commands ([A part's
+menu](view.md#a-parts-menu)).
 
 <!-- src: 9a6bd73f3c01 -->
-To take a single body out of a composition, open it with a double-click, then right-click the
-body in the “Navigator” and choose “Move Out of Composition”. The body comes back to the part's
-level.
+To take a single body out of a composition, double-click the composition to open it. Then
+right-click the body in the “Navigator” and choose “Move Out of Composition”. The body goes back to
+the level of the part.
 
 <!-- src: 29b98740359c -->
-![A hole taken out of the composition](../images/en/bodies-04-moved-out.png)
+![One hole has been moved out of the composition](../images/en/bodies-04-moved-out.png)
 
 <!-- src: 5773854c29a6 -->
-A composed machining that holds a machining of its own cannot be ungrouped: a pocket dug around
-an island, for example. The inner machining spares material for the part; ungrouped, it would
-remove some as the pocket does, and the shape would change. “Ungroup” is then greyed, and its
-tooltip says why.
+You cannot ungroup a composition that is a machining and itself contains a machining, such as a
+pocket milled around an island. The inner machining keeps some of the part's material in place. Once
+ungrouped, it would remove material like the pocket does, and the shape would change. In this case,
+“Ungroup” is grayed out and its tooltip tells you why.
 
 <!-- src: ba0c47ee2863 -->
-![“Ungroup” greyed on a pocket that spares an island](../images/en/bodies-06-ungroup-refused.png)
+![“Ungroup” is grayed out for a pocket with an island](../images/en/bodies-06-ungroup-refused.png)
 
 <!-- src: cb68888b1235 -->
-A round, a chamfer or a taper holds bodies too: those it changes. On a right click, “Remove the
-Round” (“Remove the Chamfer”, “Remove the Taper”) takes it away and keeps them. “Erase the Branch”,
-in the “Navigator”, erases instead the body with everything it holds; a composition offers it too.
+A round, a chamfer or a taper also contains bodies: those it modifies. To remove it and keep those
+bodies, right-click it and choose “Remove the Round” (or “Remove the Chamfer”, “Remove the Taper”).
+To erase the body along with everything it contains, choose “Erase the Branch” in the “Navigator”.
+This command is also available for a composition.
 
 <!-- src: 67afc8caedac -->
 ## Seeing a body from the “Navigator”
 
 <!-- src: f7514eef818e -->
-With the part closed, unfolding its row in the “Navigator” lists its bodies. Hovering one of them
-draws it in the view, through the part: filled with the colour of what it is, red for a
-machining, the part's material for a blank; its edges plain where they are seen, dashed where the
-material hides them. A composition shows what it gives, a “Profile” only its outline.
+When a part is closed, expand its row in the “Navigator” to list its bodies. Hover over a body to
+see it through the part in the view. It is filled with a color that shows what it is: red for a
+machining, the material of the part for a blank. Its edges are solid where they are visible, and
+dashed where material hides them. For a composition, you see the resulting shape. For a “Profile”,
+you only see its outline.
 
 <!-- src: 8043c51757fb -->
-![A hole hovered in the “Navigator”, drawn through the rail](../images/en/bodies-05-hover.png)
+![Hovering over a hole in the “Navigator” shows it through the rail](../images/en/bodies-05-hover.png)
 
 <!-- src: 4e642cca463c -->
-With the part open, its bodies are already drawn: hovering a row marks the body in the view.
+When the part is open, its bodies are already visible. Hover over a row to highlight its body in the
+view.
 
 <!-- src: ecb470ebcee0 -->
-## Recognising a body that follows
+## Recognizing a body that follows
 
 <!-- src: 898ed18ade6f -->
-Some bodies are not changed where they are: they follow something else. With the part open, their
-edges are dashed; in the “Navigator”, their sign carries a padlock. The colour and the icon say what
-they follow:
+You cannot edit some bodies directly, because they follow something else. When the part is open,
+their edges are dashed. In the “Navigator”, there is a padlock on the symbol at the end of their
+row. Their color and icon tell you what they follow:
 
 <!-- src: 5adb5acb4b9b -->
-- **purple, a generated body**: [Panel](paneling.md), [Slice](slice.md) or [Trim](trim.md) made it
-  from a source part. Unfolding its row shows that source, on a purple background: changing it makes
-  every part that comes from it again. Its icon is the tool's, with a single piece filled; hovering
-  the row says how many parts come from the source;
-- **green, an imprint**: [Imprint](imprint.md) hollowed it to the shape of another part of the
-  model. That part is the one to change.
+- **Purple is a generated body**. [Panel](paneling.md), [Slice](slice.md) or [Trim](trim.md) made it
+  from a source part. Expand its row to see the source, on a purple background. When you change the
+  source, all the parts made from it are updated. It has the icon of the tool, with a single piece
+  filled in. Hover over the row to see how many parts come from the source.
+- **Green is an imprint**. [Imprint](imprint.md) hollowed it out in the shape of another part of the
+  model. To change it, edit that other part.
 
 <!-- src: ce7b4652cbe9 -->
-![A panel in the “Navigator”, its source unfolded](../images/en/paneling-07-navigator.png)
+![A panel in the “Navigator”, with its source expanded](../images/en/paneling-07-navigator.png)
 
 <!-- src: 007f1f4708b0 -->
-In the view, a tag of the same colour, tied to it by a line, points out each of these bodies:
+In the view, each of these bodies has a tag of the same color, connected to it by a line:
 
 <!-- src: 5e35979e1a6d -->
-![An open panel, its purple tag](../images/en/paneling-08-tag.png)
+![An opened panel with its purple tag](../images/en/paneling-08-tag.png)
 
 <!-- src: abbdc0c2e75a -->
-- hovering it lights up the body and says what it follows;
-- clicking it selects the body, Shift adds it to the selection or takes it out;
-- a right click opens its menu, with “Break the Link” for an imprint, “Detach” for a generated body.
+- Hover over the tag to highlight the body and see what it follows.
+- Click the tag to select the body. Hold Shift to add it to the selection or remove it.
+- Right-click the tag to open its menu, which has “Break the Link” for an imprint and “Detach” for a
+  generated body.
 
 <!-- src: e7109f4f832d -->
-The tags go away as soon as another tool than “Select” is taken.
+The tags disappear as soon as you choose a tool other than “Select”.

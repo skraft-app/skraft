@@ -3,7 +3,7 @@
 
 <!-- src: 71d881f1b3e2 -->
 The “Parts list” workspace lists every part placed in the model, with its material, its
-dimensions and the number of copies. It is the first step towards a cut list.
+dimensions and the number of copies. It is the first step toward a cut list.
 
 <!-- src: 76897de0b6e3 -->
 1. Click the first button in the ribbon, labeled with the name of the current workspace, and
@@ -49,7 +49,7 @@ A mirrored part, made with the “Mirror” option of [Copy Along Line](copy-lin
 [Flip](flip.md), counts as a different part. The left side of a cabinet, for example, can no
 longer replace the right side once it has a groove, or edge banding on one edge only. Mirrored
 copies therefore get their own row and their own letter. They keep the same name, followed by a
-blue icon. If a part is identical to its mirror image, tick “Symmetric” in
+blue icon. If a part is identical to its mirror image, select “Symmetric” in
 [its properties](#editing-a-part) to keep all its copies in one row. Bought items work the same
 way.
 
@@ -301,7 +301,7 @@ The table has three more rows than for a single part:
 | “Cuts” | The saw cuts, each drawn as a line along its center | `CUT` |
 
 <!-- src: a803663b1c6a -->
-“Offcuts”, “Cuts” and “Text” are not ticked by default. Here, the text of a part is its letter in
+“Offcuts”, “Cuts” and “Text” are not selected by default. Here, the text of a part is its letter in
 the cutting diagram.
 
 <!-- src: c6be0c69fd8f -->
@@ -474,7 +474,7 @@ Below it are the following fields:
 - “Name”.
 - “Material”, chosen from a list that shows the type icon and color of each material, and “Finish”.
 - “Source”: “Made”, “Bought” or “Existing”.
-- “Symmetric”: tick this if the part is identical to its mirror image. Its mirrored copies are then
+- “Symmetric”: select this if the part is identical to its mirror image. Its mirrored copies are then
   counted with the others.
 - “Description” and “URL”, both optional: what the part is and where it comes from.
 

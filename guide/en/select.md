@@ -2,12 +2,12 @@
 # Select
 
 <!-- src: 80cf1845acb2 -->
-“Select” takes parts and modules in the view, to act on them next: move them, copy them, erase
-them, set their material in the “Entity Info”. It is the tool you come back to after each other
-one.
+Use “Select” to select parts and modules in the view before you work on them: move them, copy them,
+erase them or set their material in the “Entity Info”. It is the tool you come back to after using
+any other.
 
 <!-- src: 8bac88fe64cc -->
-Where: the “Selection” group, on the left of the ribbon, in every tab. Shortcut: Space.
+Where: “Selection” group, on the left of the ribbon, in every tab. Shortcut: Space.
 
 <!-- src: c1c2736dcbb4 -->
 ## Step by step
@@ -19,76 +19,76 @@ Where: the “Selection” group, on the left of the ribbon, in every tab. Short
    ![“Select” in the ribbon's “Selection” group](../images/en/select-01-tool.png)
 
 <!-- src: ffbba751f34e -->
-2. Click a part: it is selected, its edges in blue.
+2. Click a part. It is now selected, and its edges are blue.
 
 <!-- src: 7da63c31fd65 -->
-   ![The middle board selected](../images/en/select-03-picked.png)
+   ![The middle board is selected](../images/en/select-03-picked.png)
 
 <!-- src: f9bf61db2d89 -->
-3. To take several, drag a rectangle. Dragged to the right, it takes what it holds wholly;
-   dragged to the left, what it touches.
+3. To select several parts, drag a rectangle. Drag to the right to select what is entirely inside
+   the rectangle, or to the left to select everything it touches.
 
 <!-- src: 54332b63ca9b -->
-   ![Seen from above, a rectangle dragged to the right took the first two boards](../images/en/select-04-window.png)
+   ![Seen from above: a rectangle dragged to the right has selected the first two boards](../images/en/select-04-window.png)
 
 <!-- src: da0f59da28f7 -->
-Shift + click adds a part to the selection, or takes it out. A click in the void empties the
+Shift + click a part to add it to the selection, or to remove it. Click an empty area to clear the
 selection.
 
 <!-- src: 39866074da0e -->
-A double click on a module goes into it: its parts are then taken one by one. A double click on
-a part opens it, to work on its solids. A click outside the item open, or a double click in the
-void, goes back out one level ([How Skraft models](modelling.md)).
+Double-click a module to open it. You can then select its parts one by one. Double-click a part to
+open it and work on its solids. To go back up one level, click outside the item you have opened, or
+double-click an empty area ([How Skraft models](modelling.md)).
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
 
 <!-- src: 16123778f40f -->
-“Select” takes no typed value.
+You cannot type a value with “Select”.
 
 <!-- src: a6b0c2d92780 -->
-## The options
+## Options
 
 <!-- src: 99d85e67f092 -->
-The option shows in the context's card, under the ribbon, and is kept from one time to the next.
-It holds for every tool that takes parts.
+The option is in the context card, below the ribbon. Skraft remembers it for the next time you use
+the tool. It applies to every tool that selects parts.
 
 <!-- src: 3c73c4e319a8 -->
 ![The “Selection” option, numbered as below](../images/en/select-02-options.png)
 
 <!-- src: 2650b3a8dd88 -->
-1. **“Selection”: “Context”**: a click takes the part or the module under the pointer, at the
-   level of the context open: in the model, a module is taken whole.
-2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth, without
-   going into its modules. A list, under the pointer, then lets you go up to one of the modules
-   holding it.
+1. **“Selection”: “Context”**: click to select the part or module under the pointer, at the level
+   you have opened. In the model, a module is selected as a whole.
+2. **“Selection”: “Parts”**: click to select the part under the pointer, no matter how deeply it is
+   nested, without opening the modules that contain it. To select one of those modules instead, use
+   the list that appears under the pointer.
 
 <!-- src: 033ee144f2c9 -->
-## The keys
+## Keys
 
 <!-- src: 56caf0124743 -->
 | Step | Key | Effect |
 |---|---|---|
-| Any | Shift + click | Add or remove a part |
-| Any | drag to the right | Window: take what the rectangle holds wholly |
-| Any | drag to the left | Crossing: take what the rectangle touches |
-| Any | double click | Go into a module, open a part, or go out of it |
-| Any | Tab | Switch from “Context” to “Parts”, and back |
+| Any | Shift + click | Add a part to the selection, or remove it |
+| Any | Drag to the right | Window: select what is entirely inside the rectangle |
+| Any | Drag to the left | Crossing: select everything the rectangle touches |
+| Any | Double-click | Open a module or a part, or leave it |
+| Any | Tab | Switch between “Context” and “Parts” |
 
 <!-- src: af1b7967e28a -->
 ## Good to know
 
 <!-- src: c7b8f0425508 -->
-- A guide near the pointer is taken before the part under it.
-- In an open part, the click and the rectangle take its bodies, blanks and machinings alike, in
-  the same way ([Grouping and ungrouping](bodies.md)).
-- “Select All” (⌘A) takes everything at the level open ([Editing](editing.md)).
-- Changing the “Selection” option empties the selection.
+- If there is a guide near the pointer, a click selects the guide rather than the part under it.
+- Inside the part you have opened, clicking and dragging a rectangle work the same way, but select
+  its bodies, both blanks and machinings ([Grouping and ungrouping](bodies.md)).
+- “Select All” (⌘A) selects everything at the level you have opened ([Editing](editing.md)).
+- Changing the “Selection” option clears the selection.
 
 <!-- src: 77c43a270dc4 -->
 ## See also
 
 <!-- src: fdd6076072a8 -->
 - [Erase](erase.md): erase with a click.
-- [Editing](editing.md): cut, copy, paste, erase the selection.
-- [How Skraft models](modelling.md): modules, open parts.
+- [Editing](editing.md): cut, copy, paste or erase the selection.
+- [How Skraft models](modelling.md): modules and opened parts.
