@@ -1621,3 +1621,39 @@ fn equal_panels_imprinting_a_part_are_made_again() {
     h.apply(Operation::SetGenerator { generator: g.id, kind: GeneratorKind::Paneling(Paneling { thickness: 25.0, ..p }) }).unwrap();
     assert!((volume(&h) - grooved(25.0)).abs() < 1e-3, "{} for {}", volume(&h), grooved(25.0));
 }
+
+/// A paneled carcass stretched under « Celle-ci » beside its copy, one of its equal sides
+/// drilled: the generator's copy makes the parts it took, none shared anew, each side what it
+/// held (docs/model/generators.md#recomputing).
+#[test]
+fn a_paneling_copied_by_a_stretch_keeps_what_its_panels_hold() {
+    let mut h = History::new(Document::new());
+    let (o, module, _) = two_sides(&mut h, &[]);
+    let root = h.document().root();
+    let sides: Vec<EntityPath> = h.document().module(module).unwrap().children().iter().map(|x| EntityPath::new(vec![o], x.id)).collect();
+    h.apply(Operation::MakeUnique { context: module, occurrence: sides[1].entity }).unwrap();
+    let hole = |h: &mut History, path: &EntityPath| {
+        let (lo, hi) = h.document().resolve_part(path).unwrap().1.shape().vertex_bounds().unwrap();
+        let primitive = Primitive::Box { origin: (lo + hi) / 2.0 - 5.0, size: DVec3::splat(10.0) };
+        let target = path.clone();
+        h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Negative, scope: Scope::All }).unwrap();
+    };
+    hole(&mut h, &sides[0]);
+    let t = DAffine3::from_translation(DVec3::Y * 1000.0);
+    h.apply(Operation::Duplicate { context: root, entities: vec![o], transform: t }).unwrap();
+    h.apply(Operation::Stretch {
+        context: Vec::new(),
+        occurrences: vec![o],
+        frame: DAffine3::IDENTITY,
+        axis: DVec3::Y,
+        cuts: vec![200.0],
+        moves: vec![0.0, 100.0],
+        scope: Scope::This,
+        cutters: None,
+    })
+    .unwrap();
+    let bodies = |path: &EntityPath| h.document().resolve_part(path).unwrap().1.children.len();
+    assert_eq!((bodies(&sides[0]), bodies(&sides[1])), (2, 1), "each side what it held");
+    assert_eq!(h.document().generators().len(), 2, "the copy left has its own");
+    no_orphan(&h);
+}

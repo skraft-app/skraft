@@ -14,29 +14,6 @@ MoveBodies All /Caisson/Panneautage#1/Pièce#2, Arrondi#1 +: its file does not r
 StretchBodies This /Tranchage#2/Pièce#6 (2), Tranche +, its source: its file does not read back
 StretchBodies This /Tranchage#2/Pièce#6, Tranche +, its source: its file does not read back
 
-# A module copied under « Celle-ci » places a part that a chained generator has consumed: the
-# file is refused.
-Stretch x This /Caisson (2): its file does not read back
-Stretch x This /Caisson/Panneautage#1: its file does not read back
-Stretch x This /Caisson: its file does not read back
-Stretch y This /Caisson (2): its file does not read back
-Stretch y This /Caisson/Panneautage#1: its file does not read back
-Stretch y This /Caisson: its file does not read back
-Stretch z This /Caisson (2): its file does not read back
-Stretch z This /Caisson/Panneautage#1: its file does not read back
-Stretch z This /Caisson: its file does not read back
-
-# The same, left by the stretch that follows.
-Array /Caisson/Panneautage#1/Pièce#1 (2): then stretched, wrong
-Array /Caisson/Panneautage#1/Pièce#1: then stretched, wrong
-Copies /Caisson/Panneautage#1/Pièce#1 (2): then stretched, wrong
-Copies /Caisson/Panneautage#1/Pièce#1: then stretched, wrong
-Duplicate /Caisson/Panneautage#1/Pièce#1 (2): then stretched, wrong
-Duplicate /Caisson/Panneautage#1/Pièce#1: then stretched, wrong
-Group /Caisson/Panneautage#1/Tranchage#1/Pièce#4 (2): then stretched, wrong
-MoveOccurrences /Caisson/Panneautage#1/Pièce#1 (2): then stretched, wrong
-MoveOccurrences /Caisson/Panneautage#1/Pièce#1: then stretched, wrong
-
 # « Celle-ci » on a slab others share: the two passes differ.
 Blend This /Tranchage#2/Pièce#6 (2), Tranche +: out of step
 Blend This /Tranchage#2/Pièce#6, Tranche +: out of step

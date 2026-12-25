@@ -246,6 +246,12 @@ impl Document {
             p.reuse && (back[k] || back[j]) && self.untouched(a) && self.untouched(b) && self.alike(a.part, b.part)
         };
         let again: Vec<Vec<usize>> = (0..g.outputs.len()).map(|k| (0..k).filter(|&j| again(k, j)).collect()).collect();
+        // One consumed by another generator has no part to share. New: made for no panel yet —
+        // those of a generator copied hold theirs, and what was added to them since.
+        let shares: Vec<bool> = g.outputs.iter().map(|o| self.part(o.part).is_ok()).collect();
+        let empty = |o: &GeneratorOutput| self.part(o.part).is_ok_and(|q| q.body(o.body).is_some_and(|d| d.solid.is_empty()));
+        let known = |o: &GeneratorOutput| was.is_some_and(|w| w.outputs.iter().any(|x| x.key == o.key));
+        let fresh: Vec<bool> = g.outputs.iter().map(|o| empty(o) && !known(o)).collect();
         let mut outputs = g.outputs.clone();
         let mut split = back.contains(&true);
         for k in 0..outputs.len() {
@@ -254,13 +260,11 @@ impl Document {
             if !self.makes(&o) {
                 continue;
             }
-            let chained = self.part(o.part).is_err();
             // The leader it had: the same in both passes, though its part went into another.
             let leader = leader_of(&g.outputs, k);
-            let fresh = was.is_none_or(|w| !w.outputs.iter().any(|x| x.key == o.key));
             let candidates: Vec<usize> = match leader {
                 Some(j) => vec![j],
-                None if fresh && p.reuse && !chained => (0..k).collect(),
+                None if fresh[k] && p.reuse => (0..k).filter(|&j| shares[j]).collect(),
                 None => again[k].clone(),
             };
             let task = p.task(key, candidates.iter().filter_map(|&j| face(&outputs[j].key)).collect());

@@ -228,6 +228,10 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   slabs goes so with all of them; a slab sharing a part, no longer equal to its first, gets one
   of its own (`split_part`), or, equal to an earlier slab of another part, goes into that one:
   the slabs leaving a part together share one again.
+- **A panel shares an earlier one's part only when new**: its generated body still empty, its key
+  not there before, and never with a key consumed by another generator, which has no part to
+  share (`update_paneling`). *Why*: the panels of a generator just copied hold their bodies and
+  what was added to them; taken for new, a plain side would get the hole drilled in its equal.
 - **Equal parts** (« Réutiliser les pièces », `crates/kernel/src/congruent.rs`): a part laid on
   another, its points one to one (`superposes`), the motion kept OpenCutList's (`Best`: a kind's
   own preference, then the nearest a translation). What is compared is each kind's: a slab, an
