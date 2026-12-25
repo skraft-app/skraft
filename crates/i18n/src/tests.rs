@@ -249,6 +249,59 @@ fn no_catalog_holds_an_ellipsis() {
     assert!(found.is_empty(), "the code adds the ellipsis (`ellipsis`), not the catalog:\n{}", found.join("\n"));
 }
 
+/// Parts of words that only British English writes so: the spellings that came back most, not a
+/// dictionary.
+const BRITISH: &[&str] = &[
+    "aluminium",
+    "analyse",
+    "behaviour",
+    "cancelled",
+    "cancelling",
+    "catalogue",
+    "centre",
+    "centring",
+    "colour",
+    "customis",
+    "favourite",
+    "grey",
+    "initialis",
+    "labelled",
+    "labelling",
+    "licence",
+    "metre",
+    "modelled",
+    "modeller",
+    "modelling",
+    "neighbour",
+    "normalis",
+    "optimis",
+    "organis",
+    "panelled",
+    "panelling",
+    "recognis",
+];
+
+/// The British spelling a text holds, its placeholders left out: their names are the code's.
+fn british(text: &str) -> Option<&'static str> {
+    let mut words = String::new();
+    let mut rest = text;
+    while let Some((before, after)) = rest.split_once("%{") {
+        words.push_str(before);
+        rest = after.split_once('}').map_or("", |(_, r)| r);
+    }
+    words.push_str(rest);
+    let words = words.to_lowercase();
+    BRITISH.iter().copied().find(|b| words.contains(b))
+}
+
+#[test]
+fn the_english_catalog_is_american() {
+    assert_eq!(british("Remove the Colour"), Some("colour"));
+    assert_eq!(british("%{colour} at the center"), None, "a placeholder is no text");
+    let found: Vec<String> = catalog("en").into_iter().filter_map(|(k, t)| british(&t).map(|b| format!("`{k}`: {b}… in {t:?}"))).collect();
+    assert!(found.is_empty(), "locales/en.yml is in American English only (docs/english.md):\n{}", found.join("\n"));
+}
+
 #[test]
 fn list_separators() {
     assert_eq!(list_separator_for(',', None), ';');

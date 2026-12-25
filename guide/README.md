@@ -113,7 +113,7 @@ theme, your preferences untouched); commit them with the page.
 
 Change the French only: the translations catch up before a version's tag, when
 `/sk-translate-guide en` translates what changed since (the tests hold them then only,
-`scripts/check.sh --release`). Never edit a translation's `<!-- src: … -->` marks by hand.
+`scripts/check.sh --release`). The English follows [docs/english.md](../docs/english.md). Never edit a translation's `<!-- src: … -->` marks by hand.
 
 ## Pages
 

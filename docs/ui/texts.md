@@ -40,7 +40,7 @@ rust-i18n's starts in English.
   coupe »: « Couper » is the clipboard's Cut; « Profil »). The drawing tools are named by what
   they make — « Cuboïde », « Cylindre », « Prisme », « Tournage » — their ribbon group,
   « Dessiner », giving the verb.
-- **English** (`en.yml`): American spelling; title case for menu items, commands, tool names,
+- **English** (`en.yml`): natural English ([Writing English](../english.md)), American spelling; title case for menu items, commands, tool names,
   buttons and option labels (« Paste in Place », « Copy Along Line »), sentence case for hints,
   tips and messages. The words of OpenCutList's English for the tools and notions they share
   (Part, Module, Blank, Machining, Stretch, Distribute, Edge to Edge…), SketchUp's for the
@@ -200,4 +200,5 @@ OpenCutList does.
   placeholders the call fills (references resolved), every key there is used by the code or by
   a reference, every `$t(…)` leads to a key of its locale without a cycle, and every other
   locale has the same keys and placeholders (those that may lag, before a tag only:
-  [Catching up](#catching-up)). Keys are therefore always literals.
+  [Catching up](#catching-up)). Keys are therefore always literals. No text of `en.yml` holds
+  one of the common British spellings.

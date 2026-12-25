@@ -46,7 +46,7 @@ pointer comes near them:
 
 <!-- src: 0584f5bd7a22 -->
 - **the round**, inside a corner, sets its fillet: pulling it rounds the corner, bringing it back
-  onto the corner makes it sharp; pulled, it snaps where it meets a neighbouring fillet or
+  onto the corner makes it sharp; pulled, it snaps where it meets a neighboring fillet or
   reaches the next corner (a green dot) and where it ends on a guide crossing a side (a red
   cross), as in the Profile tool;
 - **the diamond**, in the middle of a side, sets its bulge: pulling it bends the side, bringing it
@@ -57,7 +57,7 @@ A grip is taken by a click and dropped by another, or dragged. Under the pointer
 side that would follow the pointer: a click will take it, it will not place a point. While it is
 held, its value can be typed. Escape lets go of it without changing anything, and the drawing
 goes on where it was. A diamond held shows its measure dashed: the chord and the bulge, or the
-radius from the arc's centre; the copy key, short press, goes from one to the other.
+radius from the arc's center; the copy key, short press, goes from one to the other.
 
 <!-- src: c70364ac3167 -->
 For an ogee moulding, an S curve: draw the zigzag of its tangents, then round its two corners.
@@ -137,7 +137,7 @@ On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
 |---|---|---|
 | First point | → ← ↑ | Draw across the red, green or blue axis (↑: flat) |
 | First point | ↓ | Draw in the plane of the face aimed at |
-| First point | Option held | The first point at the centre of the face aimed at |
+| First point | Option held | The first point at the center of the face aimed at |
 | First point | Option held, then Shift | The outline of the face aimed at becomes the prism's |
 | First point | Cmd | Toggle “From a Corner” |
 | Points | → ← ↑ | Lock the side on the red, green or blue axis; ↓ frees it |
@@ -167,7 +167,7 @@ click on it closes the outline. It also aligns on the placed points, along the a
   first point sets it straight away.
 - “At least three points are needed to close the outline”.
 - “The outline crosses itself: cannot close it”: two sides cut each other.
-- “The outline turns back on itself at a corner of no angle (an arc tangent to its neighbour):
+- “The outline turns back on itself at a corner of no angle (an arc tangent to its neighbor):
   cannot close it”.
 - “Radius too small for this side: at least 20”: a radius typed with `r` on a diamond must be at
   least half the side.
