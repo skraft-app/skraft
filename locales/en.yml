@@ -249,8 +249,8 @@ command_about:
     select: "Pick parts and modules in the view, to act on them next."
     erase: "Erase what is under the pointer with a click, or all the mouse passes over while dragging. Shift: hide instead of erasing."
     cuboid: "Draw a rectangular part: its base on the ground or on a face, then its height."
-    cylinder: "Draw a round part: the centre of its base, its radius, then its height."
-    regular_prism: "Draw a part with regular sides, hexagonal or octagonal for instance: the centre of its base, a corner or the middle of a side, then its height."
+    cylinder: "Draw a round part: the center of its base, its radius, then its height."
+    regular_prism: "Draw a part with regular sides, hexagonal or octagonal for instance: the center of its base, a corner or the middle of a side, then its height."
     prism: "Draw a part from a free outline, traced point by point, then given its thickness."
     turn: "Draw a part of revolution: its axis, then half its profile, turned a full turn."
     move: "Move a part or a module from one point to another, or place a copy of it."
@@ -463,9 +463,9 @@ export:
   skp: "SKP"
   skp_tip: "Faces, read by SketchUp: curved surfaces as facets"
   stl: "STL"
-  stl_tip: "Triangles for 3D printing: everything in one mesh, no colour"
+  stl_tip: "Triangles for 3D printing: everything in one mesh, no color"
   3mf: "3MF"
-  3mf_tip: "For 3D printing: each part an object in its place, with its colour"
+  3mf_tip: "For 3D printing: each part an object in its place, with its color"
   release: "Version"
   r2017: "2017"
   r2017_tip: "Opens in SketchUp Make 2017 and every later release"
@@ -500,9 +500,9 @@ print:
   landscape_tip: "Pages wider than high: sheets and bars at their largest"
   portrait: "Portrait"
   portrait_tip: "Pages higher than wide: more room for the parts list"
-  look: "Colours"
-  colours: "Colours"
-  colours_tip: "Each part in its letter's colour, as on the screen"
+  look: "Colors"
+  colours: "Colors"
+  colours_tip: "Each part in its letter's color, as on the screen"
   mono: "Black and White"
   mono_tip: "Parts outlined in black, not filled: sparing with ink"
   per_group: "One Group per Page"
@@ -632,7 +632,7 @@ keypad:
   enter: "Enter"
 
 # Shown instead of the app in a window too small for it (docs/ui/interface.md#too-small).
-# A colour box and its panel (docs/ui/interface.md#colours).
+# A color box and its panel (docs/ui/interface.md#colours).
 # The box of the flat files' layers ("Export Flat").
 flat_layers:
   dxf: "DXF"
@@ -642,7 +642,7 @@ flat_layers:
   sheets_title: "Export as %{format}"
   sheets_ok: "Export"
   overflow_tip: "How far past the edge to extend an open pocket whose overflow is not drawn: at most the spacing between parts, %{spacing}"
-  open_tip: "Choose what the file holds, on which layers and in which colours"
+  open_tip: "Choose what the file holds, on which layers and in which colors"
   unit: "Unit"
   depths: "Depths"
   flat: "Flat"
@@ -654,7 +654,7 @@ flat_layers:
   stroke: "Stroke"
   fill: "Fill"
   variables: "A name's “+” puts the machining's diameter or depth in it."
-  dxf_note: "A stroke takes the nearest of AutoCAD's 255 colours."
+  dxf_note: "A stroke takes the nearest of AutoCAD's 255 colors."
   rectangles_note: "“Part shapes” is set to “Rectangle” in the diagram's settings: the parts are written without their shape or their machinings."
   bad_name: "A name is needed, with this line's variables only: a bore has a diameter and a depth, a pocket a depth"
   # A variable's badge in a layer's name: one word each.
@@ -683,7 +683,7 @@ flat_layers:
     cut_tip: "The saw's cuts, a line in the middle of each"
 color:
   none: "None"
-  clear: "Remove the colour"
+  clear: "Remove the color"
   copy: "Copy color"
   paste: "Paste color"
   hex_tip: "A color: C49862, 196 152 98 or rgb(196, 152, 98)"
@@ -1052,12 +1052,12 @@ drawing:
     text: "Click to place a text, to write in the entity info · Space: done"
     rect: "Click the rectangle's first corner (or drag) · Space: done"
     rect_second: "Click the opposite corner, or type its size · Esc: cancel"
-    circle: "Click the circle's centre (or drag) · Space: done"
+    circle: "Click the circle's center (or drag) · Space: done"
     circle_second: "Click a point of the circle, or type its radius · Esc: cancel"
     line: "Click the line's start (or drag) · Space: done"
     line_second: "Click the line's end, or type its length · Esc: cancel"
-    linear_first: "Click a first vertex, centre (circle, regular polygon), straight edge or outline of a cylinder or a cone of a view · Space: done"
-    linear_second: "Click the second vertex or centre, or an edge or an outline (parallel to the first)"
+    linear_first: "Click a first vertex, center (circle, regular polygon), straight edge or outline of a cylinder or a cone of a view · Space: done"
+    linear_second: "Click the second vertex or center, or an edge or an outline (parallel to the first)"
     linear_place: "Click to place the dimension: horizontal, vertical, along an axis or aligned, by the pointer"
     circle_pick: "Click a circular edge seen face on, or an edge of a round · Space: done"
     diameter_pick: "Click a circular edge seen face on, an edge of a round or the outline of a cylinder seen from its side · Space: done"
@@ -1465,7 +1465,7 @@ panel:
     coverings_tab: "Coverings"
     finishes_tab: "Finishes"
     color: "Color"
-    # A material's colour and texture side by side, the texture winning (docs/render/look.md#textures).
+    # A material's color and texture side by side, the texture winning (docs/render/look.md#textures).
     look: "Look"
     color_mean: "Mean color"
     color_locked_tip: "The image's mean color, the one of views without textures: remove the image to change it"
@@ -1937,7 +1937,7 @@ tool:
   regular_prism:
     name: "Regular prism"
     hint:
-      center: "Click the centre of the base · arrows: red, green, blue plane · ↓: the face's plane · %{copy_key} held: the face's centre, + Shift: whole disc · %{alt_key}: from a corner · type 6s: six sides"
+      center: "Click the center of the base · arrows: red, green, blue plane · ↓: the face's plane · %{copy_key} held: the face's center, + Shift: whole disc · %{alt_key}: from a corner · type 6s: six sides"
       corner: "Click a corner, or type %{length} (%{list}height) · type 6s: six sides"
       side: "Click the middle of a side, or type %{length} (%{list}height) · type 6s: six sides"
       # Drawn from a side (« Base »: « Side »): its first end, its second, then the side of it.
@@ -1950,7 +1950,7 @@ tool:
     length:
       radius: "the radius"
       diameter: "the diameter"
-      to_flat: "the distance from the centre to a flat"
+      to_flat: "the distance from the center to a flat"
       across_flats: "the distance across flats"
       side_length: "a side's length"
     vcb:
@@ -1959,19 +1959,19 @@ tool:
       side_length: "Side"
     say:
       empty: "Empty prism: a dimension is zero"
-      fillet_too_big: "Fillet too big: less than the distance from the centre to a flat"
+      fillet_too_big: "Fillet too big: less than the distance from the center to a flat"
     option:
       sides: "Sides"
       sides_tip: "The polygon's number of sides, 3 to 999 · click to type it, or type a number followed by s (6s)"
-      radius_tip: "From the centre to the point clicked: a corner, or the flat"
-      diameter_tip: "Twice that, through the centre: corner to corner, or across flats"
+      radius_tip: "From the center to the point clicked: a corner, or the flat"
+      diameter_tip: "Twice that, through the center: corner to corner, or across flats"
       side_length: "Side"
       side_length_tip: "A side's length; the point clicked turns the polygon"
       point: "Point"
       base: "Base"
       base_tip: "What the first click sets"
-      base_centre: "Centre"
-      base_centre_tip: "The first click is the centre, then a corner or a side's middle"
+      base_centre: "Center"
+      base_centre_tip: "The first click is the center, then a corner or a side's middle"
       base_side: "Side"
       base_side_tip: "The two clicks are a side's ends, then which side to build on"
       point_tip: "What the point clicked on the rim is"
@@ -1997,7 +1997,7 @@ tool:
     say:
       too_few: "At least three points are needed to close the outline"
       crossed: "The outline crosses itself: cannot close it"
-      folded: "The outline turns back on itself at a corner of no angle (an arc tangent to its neighbour): cannot close it"
+      folded: "The outline turns back on itself at a corner of no angle (an arc tangent to its neighbor): cannot close it"
       empty: "Empty prism: zero height"
       curved_face: "This face has edges neither straight nor arcs (ellipse, free curve): not supported"
       offset_crossed: "The offset would make the outline cross itself"
@@ -2262,11 +2262,11 @@ tool:
       too_few: "At least three corners are needed, or a bent side: not applied"
     kept: "Sides kept"
     offset: "Offset the outline"
-    # A corner dropped on a neighbour merges into it (docs/tools/prism.md).
+    # A corner dropped on a neighbor merges into it (docs/tools/prism.md).
     merged: "Merge the corners"
     # A fillet made smaller than its radius: the radius made, then the one asked (docs/tools/prism.md).
     asked: "%{made} · asked %{asked}"
-    # A fillet dragged to where it meets a neighbour's fillet, tangent (docs/tools/prism.md).
+    # A fillet dragged to where it meets a neighbor's fillet, tangent (docs/tools/prism.md).
     met: "Tangent to the next fillet"
     # A fillet dragged to where it reaches the sharp corner at its side's other end (docs/tools/prism.md).
     met_corner: "Up to the corner"
@@ -2351,7 +2351,7 @@ tool:
       pick: "Click a part or module to flip it, or click to flip the selection · arrows: change the direction · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
     option:
       direction: "Direction"
-      direction_tip: "The axis normal to the mirror plane, which goes through the centre"
+      direction_tip: "The axis normal to the mirror plane, which goes through the center"
       x: "Red"
       x_tip: "Flip along the red axis (right arrow)"
       y: "Green"
@@ -2469,8 +2469,8 @@ tool:
       mirrored: "Mirror Layout"
       mirrored_tip: "Mirrored layout for the parts of the same shape facing each other"
       scope_tip: "What the paneling changes (%{alt_key}: switch)"
-      this_tip: "Only the copy panelled: the others keep the volume"
-      all_tip: "Every copy of the part is panelled"
+      this_tip: "Only the copy paneled: the others keep the volume"
+      all_tip: "Every copy of the part is paneled"
   copy_line:
     name: "Copy Along Line"
     hint:
@@ -2852,7 +2852,7 @@ error:
     no_such_face: "no such face"
     material_layer: "this material does not go there"
     bad_material_spec: "a standard dimension must be positive, an allowance cannot be negative"
-    finish_texture: "a finish has no texture, only a colour"
+    finish_texture: "a finish has no texture, only a color"
     no_bodies: "no bodies given"
     # Ungrouping a negative composition holding a negative (`parent − (A − B)`): B would cut too.
     ungroup_negative: "this machining holds a machining, which spares material: ungrouped, both would remove it and the shape would change"
@@ -3008,7 +3008,7 @@ gallery:
     menus: "Menus"
     rows: "Rows"
     marks: "Marks"
-    colors: "Colours"
+    colors: "Colors"
     frames: "Frames"
     overlays: "Overlays"
   sample:
@@ -3058,10 +3058,10 @@ guide_site:
   contents: "Contents"
   home: "Home"
   open_app: "Open Skraft"
-  description: "The guide of Skraft, the 3D modeller on real solids"
+  description: "The guide of Skraft, the 3D modeler on real solids"
   # The footer's links (skraft.app beside them, as it is).
   source: "Source code"
-  license: "GPL v3 licence"
+  license: "GPL v3 license"
   # The search field in the bar, and what it says when nothing matches.
   search: "Search the guide"
   search_none: "No results"

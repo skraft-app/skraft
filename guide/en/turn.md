@@ -118,7 +118,7 @@ The profile's points snap to the axis and its origin, and to the points already 
 - “The half profile crosses the axis: cannot turn it”.
 - “At least three points are needed to close the outline”.
 - “The outline crosses itself: cannot close it”: two sides cut each other.
-- “The outline turns back on itself at a corner of no angle (an arc tangent to its neighbour):
+- “The outline turns back on itself at a corner of no angle (an arc tangent to its neighbor):
   cannot close it”.
 
 <!-- src: 77c43a270dc4 -->
