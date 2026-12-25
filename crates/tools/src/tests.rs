@@ -14017,3 +14017,61 @@ fn parts_are_seen_for_a_diagrams_files() {
     e.open(Document::new());
     assert!(!e.awaits_file_parts() && e.take_file_parts().is_none());
 }
+
+/// A round, a chamfer and a taper on a closed part placed twice: « Portée » offered, every
+/// occurrence at first, the others marked; « Celui-ci » makes the one picked a part of its own.
+/// The scope chosen in a part open before, now closed, has no say.
+#[test]
+fn node_tools_offer_the_scope_out_of_a_part() {
+    for (kind, this) in [ToolKind::Round, ToolKind::Chamfer, ToolKind::Taper].into_iter().flat_map(|k| [(k, false), (k, true)]) {
+        let tell = format!("{kind:?}, this {this}");
+        let mut e = top_editor(Document::new());
+        let root = e.document().root();
+        let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
+        let alone = draw_box(&mut e, DVec3::new(-400.0, 0.0, 0.0), DVec3::new(-200.0, 100.0, 0.0), "20");
+        let t = glam::DAffine3::from_translation(DVec3::X * 300.0);
+        let b = e.apply(Operation::Duplicate { context: root, entities: vec![a], transform: t }).unwrap().unwrap().created[0];
+        // The open part's own scope, left on « only this one ».
+        e.set_tool(ToolKind::Select);
+        e.enter(a);
+        e.set_part_scope(skraft_model::Scope::This);
+        e.exit();
+        e.select(Vec::new());
+        e.set_tool(kind);
+        let scope = |e: &Editor| e.tool_options().into_iter().find(|o| o.key == "scope").map(|o| (o.value, o.choices[0].label.clone()));
+        let volume = |e: &Editor, id| e.document().resolve_part(&EntityPath::root(id)).unwrap().1.shape().volume().unwrap();
+        let sharp = volume(&e, a);
+        // On a part placed once: none.
+        let on = |x: f64| if kind == ToolKind::Taper { DVec3::new(x + 100.0, 50.0, 20.0) } else { DVec3::new(x + 100.0, 0.0, 20.0) };
+        e.input(ToolInput::Hover { px: px(&e, on(-400.0)) });
+        assert!(scope(&e).is_none(), "{tell}: placed once");
+        let at = px(&e, on(0.0));
+        click(&mut e, on(0.0));
+        if kind == ToolKind::Taper {
+            e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+        }
+        let (value, all) = scope(&e).unwrap_or_else(|| panic!("{tell}: offered"));
+        assert_eq!(value, OptionValue::Choice("all".into()), "{tell}");
+        assert!(all.contains('2'), "{tell}: {all}");
+        let related = |e: &Editor| e.view().highlights.iter().filter(|h| h.mark == Mark::Related).count();
+        assert_eq!(related(&e), 1, "{tell}: the other one marked");
+        if this {
+            key(&mut e, Key::Alt);
+            assert_eq!(scope(&e).unwrap().0, OptionValue::Choice("this".into()), "{tell}: switched");
+            assert_eq!(related(&e), 0, "{tell}");
+        }
+        assert!(e.preview().blend.is_some(), "{tell}: {}", e.status());
+        key(&mut e, Key::Enter);
+        while e.busy() || e.blend_job.is_some() {
+            e.poll();
+        }
+        assert!(volume(&e, a) < sharp - 1.0, "{tell}: {}", e.status());
+        assert_eq!(volume(&e, b) < sharp - 1.0, !this, "{tell}: the other one");
+        assert!((volume(&e, alone) - sharp).abs() < 1e-6, "{tell}");
+        // In the part open, the context card has the scope: not the tool's.
+        e.set_tool(ToolKind::Select);
+        e.enter(b);
+        e.set_tool(kind);
+        assert!(scope(&e).is_none(), "{tell}: in a part open");
+    }
+}

@@ -3,7 +3,8 @@
 //! under one key, for every tool that has it — each its default, its texts, and whether the
 //! other modifier switches it.
 
-use skraft_model::Scope;
+use skraft_i18n::t;
+use skraft_model::{EntityPath, Scope};
 
 use crate::tools::{Command, Cx, Key, OptionChoice, OptionValue, ToolInput, ToolOption};
 
@@ -55,4 +56,41 @@ pub(in crate::tools) fn switch_scope(input: &ToolInput, cx: &Cx<'_>, default: Sc
     let ToolInput::Key { key: Key::Alt, .. } = input else { return None };
     let next = if scope(cx, default) == Scope::This { ALL } else { THIS };
     Some(vec![Command::SetOption { key: SCOPE, value: OptionValue::Choice(next.into()) }])
+}
+
+/// The scope of a tool that changes parts from outside as in one open: the open part's there
+/// (docs/model/opening-a-part.md), else the tool's, every occurrence by default.
+pub(in crate::tools) fn part_scope(cx: &Cx<'_>) -> Scope {
+    if cx.open_part.is_some() { cx.part_scope } else { scope(cx, Scope::All) }
+}
+
+/// The scope option of such a tool, `aimed` the part it would change, `tip` and `this_tip` its
+/// words. None in an open part, whose scope is in the context card; nor for a part placed once:
+/// both choices are the same (docs/model/data-model.md).
+pub(in crate::tools) fn part_scope_option(cx: &Cx<'_>, aimed: Option<&EntityPath>, tip: String, this_tip: String) -> Option<ToolOption> {
+    if cx.open_part.is_some() {
+        return None;
+    }
+    let all = match aimed.map(|p| cx.copies_shown(p)) {
+        Some(n) if n > 1 => t!("tool.boolean.option.all_count", count = n),
+        Some(_) => return None,
+        None => t!("tool.boolean.option.all"),
+    };
+    let texts = ScopeTexts {
+        label: t!("tool.boolean.option.scope"),
+        tip,
+        all,
+        all_tip: t!("tool.boolean.option.all_tip"),
+        this: t!("tool.boolean.option.this"),
+        this_tip,
+    };
+    Some(scope_option(cx, Scope::All, texts))
+}
+
+/// The other modifier tapped, out of an open part: such a tool's scope switched.
+pub(in crate::tools) fn switch_part_scope(input: &ToolInput, cx: &Cx<'_>) -> Option<Vec<Command>> {
+    if cx.open_part.is_some() {
+        return None;
+    }
+    switch_scope(input, cx, Scope::All)
 }
