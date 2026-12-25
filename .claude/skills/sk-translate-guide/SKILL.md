@@ -29,13 +29,19 @@ change of the French: between two tags they lag, and `scripts/check.sh` says by 
      segments, in the French order;
    - a stale segment: translate its new French and replace its mark; a segment whose French
      went: delete it with its mark;
-   - leave every other segment as it is, even if you would word it otherwise: it was read.
-5. **How to translate.** For anyone, as the French is: the user's words, not the code's.
-   Keep the structure (one heading for one heading, one list for one list), the values typed
+   - leave every other segment as it is, unless the user asks to rewrite a page that reads
+     badly: then rewrite its segments under their marks, unchanged (a mark follows the French,
+     not the translation).
+5. **How to translate.** The meaning, not the words: write what a native speaker would have
+   written, reordering and splitting sentences freely inside a segment. For English, read
+   `docs/english.md` first and follow it; its rules on calques hold for any language. For
+   anyone, as the French is: the user's words, not the code's. Keep the structure (one heading for one heading, one list for one list), the values typed
    (`18;300`, `<582;0;0>`, `2x`) and the code blocks unchanged. Images: the same file names,
    from `../images/<language>/`; their alt text translated. Keys named by their platform
    names (Option on Mac, Ctrl elsewhere).
-6. **Check the texts.** `target/debug/skraft-guide status <language>` says `ok` for every
+6. **Check the texts.** Read the translation alone, without the French, and rewrite what has to
+   be read twice; then check against the French that no fact was lost or added. A heading
+   reworded changes its anchor: `grep` the links to it (`<page>.md#…`, `#…`). `target/debug/skraft-guide status <language>` says `ok` for every
    page; `SKRAFT_GUIDE_STRICT=1 cargo nextest run --workspace -E 'package(skraft-guide)'`
    passes but for images not made yet (`apps/guide/tests/guide/translations.rs`, `pages.rs`:
    the quoted words, the images; without `SKRAFT_GUIDE_STRICT` they hold French only).

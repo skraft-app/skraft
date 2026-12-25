@@ -238,7 +238,9 @@ page translated, each French segment's mark there, in the French order, no mark 
 segment changed or gone, no segment without a mark. `/sk-translate-guide <language>` (the
 project's skill) translates only the segments `skraft-guide status <language>` lists, the
 interface's words given by `skraft-guide labels <language>` (each French label's key and its
-text there), then makes that language's images again.
+text there), then makes that language's images again. The English follows
+[Writing English](english.md); a page that reads badly is rewritten under the same marks, which
+follow the French only.
 
 **The translations catch up at a version's tag**, not at each change of the French. Between two
 tags they may lag: the tests hold them, and the other languages' pages to their catalog and
