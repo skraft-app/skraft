@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use skraft_kernel::{Clearance, Job, Output, Solid, Stretch};
 
 use crate::document::{Body, BodyOccurrence, BodySource, ComponentKind, Document, Id, MAX_DEPTH, Part, Sign};
-use crate::links::{Link, LinkState, same_place};
+use crate::links::{Link, LinkState, SEATED, same_place};
 use crate::ops::{Operation, Outcome, Recorder, Solver};
 use crate::{Error, FastSet, Refusal, Result};
 
@@ -524,7 +524,7 @@ impl Document {
                 let Ok((from, to, pose)) = self.link_pose(holder, l) else { continue };
                 let Ok((from0, to0, _)) = before.link_pose(holder, was) else { continue };
                 let later = remade.contains(&from) || remade.contains(&to);
-                let changed = reshaped(from0, from) || reshaped(to0, to) || (later && !pose.abs_diff_eq(l.seat, SAME));
+                let changed = reshaped(from0, from) || reshaped(to0, to) || (later && !pose.abs_diff_eq(l.seat, SEATED));
                 if !changed
                     || before.link_state(holder, was) != LinkState::Seated
                     || self.part(to).map_or(true, |q| q.child(l.body).is_none())
