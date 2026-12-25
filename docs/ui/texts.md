@@ -200,4 +200,5 @@ OpenCutList does.
   placeholders the call fills (references resolved), every key there is used by the code or by
   a reference, every `$t(…)` leads to a key of its locale without a cycle, and every other
   locale has the same keys and placeholders (those that may lag, before a tag only:
-  [Catching up](#catching-up)). Keys are therefore always literals.
+  [Catching up](#catching-up)). Keys are therefore always literals. No text of `en.yml` holds
+  one of the common British spellings.
