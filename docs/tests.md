@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [scripts/check.sh, crates/model/src/tests/operations.rs, crates/model/src/tests/unsampled.txt, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/skraft/src/kit/guard.rs, crates/i18n/src/tests.rs, crates/kernel/tests/kernel/solidcore_quirks.rs, fuzz/src/lib.rs, scripts/fuzz.sh]
+code: [scripts/check.sh, crates/model/src/tests/operations.rs, crates/model/src/tests/unsampled.txt, crates/model/src/tests/crossed.rs, crates/model/src/tests/crossed.txt, apps/skraft/src/guide_coverage.rs, guide/undocumented.txt, apps/skraft/src/kit/guard.rs, crates/i18n/src/tests.rs, crates/kernel/tests/kernel/solidcore_quirks.rs, fuzz/src/lib.rs, scripts/fuzz.sh]
 ---
 
 # Tests
@@ -106,6 +106,34 @@ Every variant of `Operation` has, or waits for, a **sample**: a small document b
 The variants are read from the enum's source, a sample's variant from its JSON: no list to keep
 by hand. A sample is the plainest case of its operation; its behaviour stays tested in the
 topic's own tests.
+
+## Crossed operations
+
+What follows an operation — the parts made again from their source, the linked machinings, the
+moved sources ([Generators](model/generators.md)) — depends on what else the document holds,
+which a sample leaves out. `crates/model/src/tests/crossed.rs` keeps **one document where it all
+meets**: a cabinet and its copy, paneled, its equal sides sharing a part, its top rounded, its
+bottom sliced, its shelf imprinted in both sides; a plank's equal slabs and a peg imprinted in
+one tapered base. Every operation that changes the model is played on every place of it
+(`plays`), about 950 cases. A refusal with a reason is an answer; else:
+
+- its two passes agree ([the kernel](model/kernel.md)), never « out of step »;
+- each part it changed has the shape its recipe gives, computed again apart;
+- the document comes back equal from its file;
+- one undo takes it back whole;
+- where it moves nothing apart (a part detached, made unique, the whole stretched), the links
+  stay seated, their sources filling what they cut.
+
+**A new operation is added once**, in `plays`, where it applies, never combined by hand with the
+others; a new mechanism following the operations joins the document. A test fails while a variant
+of `Operation` is neither played nor in `APART`, the operations changing neither shapes nor
+places.
+
+`crossed.txt` lists what is known wrong, by cause; it only goes down: a case mended and still
+listed fails too. The cases are shared among 16 tests. The long form also plays them on the
+second copy of each part, and stretches the whole after each (about 35 s on every core): run it
+after a change to what follows the operations, with
+`cargo nextest run --workspace --run-ignored only -E 'test(/crossed/)'`.
 
 ## Fuzzing
 

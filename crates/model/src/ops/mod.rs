@@ -165,7 +165,7 @@ impl Document {
     fn pass(&mut self, before: &Document, op: &Operation, solver: &mut dyn Solver) -> Result<Outcome> {
         let mut outcome = self.apply_in_place(op, solver)?;
         outcome.welds = self.weld(before, solver)?;
-        self.settle_generated(before);
+        self.settle_generated(before)?;
         let remade = self.update_generators(before, solver)?;
         let imprints = self.update_imprints(before, &remade.parts, solver)?;
         outcome.then = following(remade.turns, imprints);

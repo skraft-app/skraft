@@ -1,0 +1,34 @@
+# What the crossed operations (docs/tests.md#crossed-operations) are known to do wrong, a line
+# each: <play>: <what is wrong>. A list that only goes down: a play mended is taken off, a new
+# one is mended rather than added.
+
+# « Celle-ci » on a slab others share: the two passes differ.
+Blend This /Tranchage#2/Pièce#6 (2), Tranche +: out of step
+Blend This /Tranchage#2/Pièce#6, Tranche +: out of step
+Taper This /Tranchage#2/Pièce#6 (2), Tranche +: out of step
+Taper This /Tranchage#2/Pièce#6, Tranche +: out of step
+
+# A linked body two sources share takes the name of either: another once read back.
+AddBody Negative This /Caisson/Pièce#5: its file reads back otherwise
+AddBody Positive This /Caisson/Pièce#5: its file reads back otherwise
+ArrayBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+Blend This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+Boolean This /Caisson/Pièce#5: its file reads back otherwise
+CopyBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+DeleteBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+DuplicateBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+FlattenBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+FlattenPart This /Caisson/Pièce#5: its file reads back otherwise
+GroupBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+MakeBodiesUnique This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+MoveBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+SetProfile This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+SetSign This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+Stretch x This /Caisson/Pièce#5: its file reads back otherwise
+Stretch y This /Caisson/Pièce#5: its file reads back otherwise
+Stretch y all: its file reads back otherwise
+Stretch z This /Caisson/Pièce#5: its file reads back otherwise
+StretchBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+Taper This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+TransformBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+UngroupBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise

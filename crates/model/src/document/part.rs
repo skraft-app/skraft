@@ -162,6 +162,18 @@ impl Part {
         self.children.iter().chain(self.bodies.iter().filter(move |d| used.contains(&d.id)).flat_map(|d| d.children()))
     }
 
+    /// Is the body of `b` generated, or one under it (a node over a panel)?
+    pub(crate) fn holds_generated(&self, b: &BodyOccurrence) -> bool {
+        self.body_of(b).is_generated() || self.children_of(b.body).iter().any(|c| self.holds_generated(c))
+    }
+
+    /// Its generated bodies `made` does not keep made bodies of its own: what they are, frozen.
+    pub(crate) fn freeze_generated(&mut self, made: impl Fn(Id) -> bool) {
+        for d in self.bodies.iter_mut().filter(|d| d.is_generated() && !made(d.id)) {
+            d.source = super::BodySource::Local;
+        }
+    }
+
     /// The children of the composition `body` (none for a leaf or an unknown body).
     pub fn children_of(&self, body: Id) -> &[BodyOccurrence] {
         self.body(body).map_or(&[], |d| d.children())

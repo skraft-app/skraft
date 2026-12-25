@@ -880,7 +880,7 @@ impl Operation {
 
     /// The part (or composition, docs/model/bodies.md#compositions) an operation on bodies changes,
     /// and what it reaches; none for the other operations.
-    pub(super) fn body_target_mut(&mut self) -> Option<(&mut EntityPath, Scope)> {
+    pub(super) fn body_target_mut(&mut self) -> Option<(&mut EntityPath, &mut Scope)> {
         match self {
             Operation::AddBody { target, scope, .. }
             | Operation::DeleteBodies { target, scope, .. }
@@ -900,7 +900,7 @@ impl Operation {
             | Operation::PasteParts { target, scope, .. }
             | Operation::GroupBodies { target, scope, .. }
             | Operation::UngroupBodies { target, scope, .. }
-            | Operation::FlattenBodies { target, scope, .. } => Some((target, *scope)),
+            | Operation::FlattenBodies { target, scope, .. } => Some((target, scope)),
             _ => None,
         }
     }

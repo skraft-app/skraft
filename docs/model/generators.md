@@ -105,6 +105,11 @@ it, chained — is `Document::settle_key`'s, the same for every kind.
   (`Document::slabs_detached`, `tool.slice.say.detached`). *Why*: a key
   merely dropped from the outputs was made again over the part detached at the next
   validation, and taken out of the kind it would change the others' joints.
+- **A part made flattened with what it holds is detached** (`settle_generated`, `let_go`, which
+  « Détacher » uses): its generated body is gone in the result, and a generator naming a body no
+  longer there would leave a file refused. So is a source flattened whose generated body another
+  generator made. Taken away or out of the part under a node over it (a round on a panel), the
+  generated body is refused as it is alone (`Refusal::GeneratedBody`): detach first.
 - **A part made made unique** (« Rendre unique ») is separated, not detached, when it is shared
   by several keys and no other occurrence stands for the key its occurrence does: the copy takes
   that key, still made (`made_unique`), as a panel no longer equal gets a part of its own. Else
@@ -228,6 +233,10 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   slabs goes so with all of them; a slab sharing a part, no longer equal to its first, gets one
   of its own (`split_part`), or, equal to an earlier slab of another part, goes into that one:
   the slabs leaving a part together share one again.
+- **A panel shares an earlier one's part only when new**: its generated body still empty, its key
+  not there before, and never with a key consumed by another generator, which has no part to
+  share (`update_paneling`). *Why*: the panels of a generator just copied hold their bodies and
+  what was added to them; taken for new, a plain side would get the hole drilled in its equal.
 - **Equal parts** (« Réutiliser les pièces », `crates/kernel/src/congruent.rs`): a part laid on
   another, its points one to one (`superposes`), the motion kept OpenCutList's (`Best`: a kind's
   own preference, then the nearest a translation). What is compared is each kind's: a slab, an
@@ -349,6 +358,11 @@ then its generated body, as it enters a composition (`EntityPath::composition`).
 `Document::source_through` walks that chain — under nodes too — to the generated body, and
 `apply_in_source` applies the operation to the source standing as a part of its own, then gives
 it back and remakes the parts; `resolve_container` gives the source at the part made's place.
+Under « Celle-ci » (`Scope::This`), the source is first made that of the parts standing there
+alone (`separate_source`): the modules on the way made their own and, another copy placing the
+same keys, the generator copied for the occurrences of that image, as a stretch copies it, a
+piece moved aside with them (`image_at`, `images_of`, one piece per key); then the source is changed whole. *Why*: separating the
+part alone would leave the source's content in the place of one slab.
 « Éditer la pièce source » opens it so: every tool of bodies works there (a machining, a stretch, its
 profile, rounds), the selection kept on the source's bodies. Open so, the parts made in that
 module are hidden — the one it was opened through (its shape), the others too (the editor's

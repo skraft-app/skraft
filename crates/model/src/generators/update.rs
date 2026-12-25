@@ -246,6 +246,12 @@ impl Document {
             p.reuse && (back[k] || back[j]) && self.untouched(a) && self.untouched(b) && self.alike(a.part, b.part)
         };
         let again: Vec<Vec<usize>> = (0..g.outputs.len()).map(|k| (0..k).filter(|&j| again(k, j)).collect()).collect();
+        // One consumed by another generator has no part to share. New: made for no panel yet —
+        // those of a generator copied hold theirs, and what was added to them since.
+        let shares: Vec<bool> = g.outputs.iter().map(|o| self.part(o.part).is_ok()).collect();
+        let empty = |o: &GeneratorOutput| self.part(o.part).is_ok_and(|q| q.body(o.body).is_some_and(|d| d.solid.is_empty()));
+        let known = |o: &GeneratorOutput| was.is_some_and(|w| w.outputs.iter().any(|x| x.key == o.key));
+        let fresh: Vec<bool> = g.outputs.iter().map(|o| empty(o) && !known(o)).collect();
         let mut outputs = g.outputs.clone();
         let mut split = back.contains(&true);
         for k in 0..outputs.len() {
@@ -254,13 +260,11 @@ impl Document {
             if !self.makes(&o) {
                 continue;
             }
-            let chained = self.part(o.part).is_err();
             // The leader it had: the same in both passes, though its part went into another.
             let leader = leader_of(&g.outputs, k);
-            let fresh = was.is_none_or(|w| !w.outputs.iter().any(|x| x.key == o.key));
             let candidates: Vec<usize> = match leader {
                 Some(j) => vec![j],
-                None if fresh && p.reuse && !chained => (0..k).collect(),
+                None if fresh[k] && p.reuse => (0..k).filter(|&j| shares[j]).collect(),
                 None => again[k].clone(),
             };
             let task = p.task(key, candidates.iter().filter_map(|&j| face(&outputs[j].key)).collect());
@@ -394,7 +398,7 @@ impl Document {
 
     /// The modules placing parts the generator `generator` made: what stands, chained, for the
     /// part it consumed (the module its gesture made, or a copy of it).
-    fn modules_of_generator(&self, generator: Id) -> Vec<Id> {
+    pub(super) fn modules_of_generator(&self, generator: Id) -> Vec<Id> {
         let made: BTreeSet<Id> = self.generator(generator).map(|g| g.outputs.iter().map(|o| o.part).collect()).unwrap_or_default();
         self.modules_holding(|o| made.contains(&o.component))
     }
@@ -597,7 +601,7 @@ impl Document {
 
     /// Is the body of `o` there: in the part it names, or in the source of the generator
     /// it names (chained)?
-    fn makes(&self, o: &GeneratorOutput) -> bool {
+    pub(super) fn makes(&self, o: &GeneratorOutput) -> bool {
         match self.part(o.part) {
             Ok(p) => p.body(o.body).is_some(),
             Err(_) => self.generator(o.part).is_some_and(|g| g.source.body(o.body).is_some()),
