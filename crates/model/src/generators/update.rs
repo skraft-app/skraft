@@ -28,7 +28,12 @@ impl Document {
             let Some(g) = self.generator(id).cloned() else { continue };
             let was = before.generator(g.id).cloned();
             let moved = reshaped.contains(&g.id) || was.as_ref().is_none_or(|w| !Arc::ptr_eq(&w.source, &g.source));
-            if !moved && was.as_ref().is_some_and(|w| w.kind == g.kind && w.outputs == g.outputs) {
+            // As it was, but for parts of their own given to keys that shared one: their shape
+            // kept, what the operation put on them with it.
+            if let Some(copied) = was.as_ref().filter(|_| !moved).and_then(|w| self.copied_outputs(&g, w, before)) {
+                for k in copied {
+                    self.take_own_names(&g, k, solver)?;
+                }
                 continue;
             }
             let split = match &g.kind {

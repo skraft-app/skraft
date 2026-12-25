@@ -146,8 +146,8 @@ Link     { id, source: path, receiver: path, body, seat: T }
   (`Document::link_source_path`), where it is changed. The tools that pick what they move or copy
   (`Picker`: Move, Rotate, the copy tools) do not take it, nor Round and Chamfer its edges:
   over it, the cursor `select-refused` and a tip naming its source.
-- **Named after its source** (`Document::settle_link_names`, after each operation and on reading a
-  file): renaming the part renames it; a body that lost its source keeps the last name.
+- **Named after its source**, the first of several (`Document::settle_link_names`, after each
+  operation and on reading a file): renaming the part renames it; a body that lost its source keeps the last name.
 - **Told in the navigator** (`Document::link_map`): the icon of « Empreindre » in the links' green
   (`link_ink`), and a padlock on the corner of its sign, which is disabled; the row's tip names
   the source and says how to change it. Left of the eye of each occurrence imprinting, past a

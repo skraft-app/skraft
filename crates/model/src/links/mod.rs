@@ -335,7 +335,8 @@ impl Document {
         Ok(kept)
     }
 
-    /// Each linked body named after its source part. One that lost its source keeps the last.
+    /// Each linked body named after its source part, the first of several (a body two sources
+    /// shape). One that lost its source keeps the last.
     pub(crate) fn settle_link_names(&mut self) {
         let mut names: BTreeMap<(Id, Id), String> = BTreeMap::new();
         for holder in self.link_holders() {
@@ -344,13 +345,14 @@ impl Document {
                 let Ok((from, to, _)) = self.link_pose(holder, l) else { continue };
                 let (Ok(c), Ok(q)) = (self.component(from), self.part(to)) else { continue };
                 let Some(b) = q.child(l.body).filter(|b| q.body_of(b).source == BodySource::Linked) else { continue };
-                let d = q.body_of(b);
-                if !d.named || d.name != c.name {
-                    names.entry((to, d.id)).or_insert_with(|| c.name.clone());
-                }
+                names.entry((to, b.body)).or_insert_with(|| c.name.clone());
             }
         }
         for ((part, def), name) in names {
+            // Told apart first: naming it copies the part.
+            if self.part(part).is_ok_and(|q| q.body(def).is_some_and(|d| d.named && d.name == name)) {
+                continue;
+            }
             if let Some(d) = self.part_mut(part).ok().and_then(|q| q.bodies.iter_mut().find(|d| d.id == def)) {
                 d.set_name(Some(name));
             }

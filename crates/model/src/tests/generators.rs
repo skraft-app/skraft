@@ -1750,3 +1750,147 @@ fn a_source_emptied_reads_back() {
         assert!(alike(&slab_lengths(&h, o), &[500.0, 500.0]));
     }
 }
+
+/// One of equal slabs sharing a part rounded, chamfered or tapered alone (« Celle-ci »): it gets
+/// a part of its own, still made by the slicing, its slab not made again; the others keep theirs.
+#[test]
+fn a_slab_others_share_is_rounded_alone() {
+    use skraft_kernel::names::Blend;
+    for (which, how) in (0..3).flat_map(|w| [(w, Some(Blend::Round)), (w, Some(Blend::Chamfer)), (w, None)]) {
+        let mut h = History::new(Document::new());
+        let o = board(&mut h);
+        let cuts = vec![Bound::Extent { fraction: 1.0 / 3.0, offset: 0.0 }, Bound::Extent { fraction: 2.0 / 3.0, offset: 0.0 }];
+        slice(&mut h, o, Slice { reuse: true, ..along_x(cuts, vec![]) }, Scope::This).unwrap();
+        let (module, g) = sliced(&h, o);
+        assert!(g.outputs.iter().all(|x| x.part == g.outputs[0].part), "one part for the three");
+        let whole = volume(&h, g.outputs[0].part);
+        let slab = h.document().module(module).unwrap().children()[which].clone();
+        let target = EntityPath::new(vec![o], slab.id);
+        let p = h.document().part(slab.component).unwrap();
+        let (occurrences, (lo, hi)) = (vec![p.children[0].id], p.shape().vertex_bounds().unwrap());
+        let c = (lo + hi) / 2.0;
+        let scope = Scope::This;
+        let op = match how {
+            Some(blend) => Operation::Blend { target, occurrences, blend, size: 5.0, picks: vec![DVec3::new(c.x, lo.y, hi.z)], scope },
+            None => {
+                let picks = vec![DVec3::new(c.x, c.y, lo.z), DVec3::new(c.x, lo.y, c.z)];
+                Operation::Taper { target, occurrences, angle: 5.0, inset: None, pull: DVec3::Z, picks, scope }
+            }
+        };
+        h.apply(op).unwrap_or_else(|e| panic!("{which} {how:?}: {e:?}"));
+        let of = |h: &History| {
+            h.document().module(sliced(h, o).0).unwrap().children().iter().map(|x| volume(h, x.component)).collect::<Vec<_>>()
+        };
+        let after = of(&h);
+        assert!((0..3).all(|k| (k == which) != close(after[k], whole)), "{which} {how:?}: {whole} {after:?}");
+        let (_, g) = sliced(&h, o);
+        assert_eq!(g.outputs.len(), 3, "still made by the slicing");
+        reopens(&h);
+        // Its source changed, all follow, its node with it.
+        lengthen(&mut h, o, 300.0);
+        let longer = of(&h);
+        assert!((0..3).all(|k| longer[k] > after[k] * 1.2 && (k == which) != close(longer[k], whole * 1.3)), "{which} {how:?}: {longer:?}");
+        reopens(&h);
+    }
+}
+
+/// The round over the generated body of the part `part`, if it holds.
+fn round_holds(h: &History, part: Id) -> bool {
+    let p = h.document().part(part).unwrap();
+    p.bodies.iter().filter_map(|b| b.composition.as_ref()).any(|c| c.op.is_some() && c.refused.is_none())
+}
+
+/// A slab made unique — alone rounded (« Celle-ci »), or rounded with those sharing its part,
+/// then given its own (« Rendre unique ») — keeps its round when the source changes: on an edge
+/// along the board, and on one at its end, a cut there and the board's end on the first slab.
+#[test]
+fn a_slab_given_its_part_keeps_its_round() {
+    for (which, end, unique) in (0..3).flat_map(|w| [(w, false, false), (w, false, true), (w, true, false), (w, true, true)]) {
+        let tell = format!("slab {which}, end {end}, unique {unique}");
+        let mut h = History::new(Document::new());
+        let o = board(&mut h);
+        let cuts = vec![Bound::Extent { fraction: 1.0 / 3.0, offset: 0.0 }, Bound::Extent { fraction: 2.0 / 3.0, offset: 0.0 }];
+        slice(&mut h, o, Slice { reuse: true, ..along_x(cuts, vec![]) }, Scope::This).unwrap();
+        let (module, _) = sliced(&h, o);
+        let slab = h.document().module(module).unwrap().children()[which].clone();
+        let p = h.document().part(slab.component).unwrap();
+        let (lo, hi) = p.shape().vertex_bounds().unwrap();
+        let c = (lo + hi) / 2.0;
+        let pick = if end { DVec3::new(lo.x, c.y, hi.z) } else { DVec3::new(c.x, lo.y, hi.z) };
+        let round = Operation::Blend {
+            target: EntityPath::new(vec![o], slab.id),
+            occurrences: vec![p.children[0].id],
+            blend: skraft_kernel::names::Blend::Round,
+            size: 5.0,
+            picks: vec![pick],
+            scope: if unique { Scope::All } else { Scope::This },
+        };
+        h.apply(round).unwrap_or_else(|e| panic!("{tell}: {e:?}"));
+        if unique {
+            h.apply(Operation::MakeUnique { context: module, occurrence: slab.id }).unwrap();
+        }
+        let part = |h: &History| h.document().module(module).unwrap().child(slab.id).unwrap().component;
+        assert_ne!(part(&h), slab.component, "{tell}: a part of its own");
+        let before = volume(&h, part(&h));
+        assert!(round_holds(&h, part(&h)) && before < 1000.0 * SECTION / 3.0 - 1.0, "{tell}: rounded");
+        reopens(&h);
+        lengthen(&mut h, o, 300.0);
+        assert!(round_holds(&h, part(&h)), "{tell}: kept, the source longer");
+        assert!(volume(&h, part(&h)) < 1300.0 * SECTION / 3.0 - 1.0, "{tell}");
+        reopens(&h);
+    }
+}
+
+/// Panels alike, laid as a mirror of one another: one rounded alone keeps its round when the
+/// thickness changes, the other plain.
+#[test]
+fn a_panel_others_share_is_rounded_alone() {
+    for which in 0..4 {
+        let mut h = History::new(Document::new());
+        let c = super::paneling::carcass(&mut h);
+        let kind = super::paneling::open_carcass(&h, h.document().resolve(&EntityPath::root(c)).unwrap().component);
+        let generate = |kind: GeneratorKind| Operation::Generate {
+            kept: vec![],
+            removed: vec![],
+            targets: vec![(EntityPath::root(c), kind)],
+            scope: Scope::This,
+        };
+        h.apply(generate(GeneratorKind::Paneling(kind.clone()))).unwrap();
+        let module = h.document().resolve(&EntityPath::root(c)).unwrap().component;
+        let panels = |h: &History| h.document().module(module).unwrap().children().to_vec();
+        let all = panels(&h);
+        let twin = (0..5).find(|&k| k != which && all[k].component == all[which].component).expect("two panels one part");
+        let p = h.document().part(all[which].component).unwrap();
+        let (lo, hi) = p.shape().vertex_bounds().unwrap();
+        let round = Operation::Blend {
+            target: EntityPath::new(vec![c], all[which].id),
+            occurrences: vec![p.children[0].id],
+            blend: skraft_kernel::names::Blend::Round,
+            size: 5.0,
+            picks: vec![DVec3::new((lo.x + hi.x) / 2.0, lo.y, hi.z)],
+            scope: Scope::This,
+        };
+        h.apply(round).unwrap_or_else(|e| panic!("panel {which}: {e:?}"));
+        let holds = |h: &History, k: usize| round_holds(h, panels(h)[k].component);
+        assert!(holds(&h, which) && !holds(&h, twin), "panel {which}");
+        // Where the round is, in the module.
+        let missing = |h: &History| {
+            let x = &panels(h)[which];
+            let p = h.document().part(x.component).unwrap();
+            let (lo, hi) = p.shape().transformed(&x.transform).unwrap().vertex_bounds().unwrap();
+            let c = p.shape().transformed(&x.transform).unwrap().vertex_points();
+            (lo, hi, c.iter().copied().sum::<DVec3>() / c.len() as f64)
+        };
+        let (lo, hi, at) = missing(&h);
+        reopens(&h);
+        let g = h.document().generators()[0].id;
+        let thicker = GeneratorKind::Paneling(Paneling { thickness: 20.0, ..kind });
+        h.apply(Operation::SetGenerator { generator: g, kind: thicker }).unwrap();
+        assert!(holds(&h, which) && !holds(&h, twin), "panel {which}, thicker");
+        let (lo2, hi2, at2) = missing(&h);
+        // The vertices' mean leans off the round's edge: the same way still.
+        let lean = |lo: DVec3, hi: DVec3, at: DVec3| at - (lo + hi) / 2.0;
+        assert!(lean(lo, hi, at).dot(lean(lo2, hi2, at2)) > 0.0, "panel {which}: the round where it was");
+        reopens(&h);
+    }
+}

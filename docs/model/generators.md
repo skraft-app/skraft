@@ -245,12 +245,21 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   of its arcs, to the paneling's 0.01 mm, mirrored when « Pose en miroir » asks, its front face
   kept outside first. *Why*: a panel's exact solid costs up to hundreds of milliseconds along an
   arc, its polyhedron a millisecond, and only the key's panel is built.
+- **A key given a copy of the part it shared** (« Celle-ci » on one of equal slabs, « Rendre
+  unique »: `made_unique`) keeps its shape, equal: nothing is made again. The faces of its
+  generated body take the names its own key gives them, matched by where they lie
+  (`take_own_names`, `Solid::faces_on`), and with them what is over it: the edges a round took,
+  a taper's faces. *Why*: made again, a round just put on it would be asked twice, the second
+  time without its edges, which the first pass does not know; left with the names of the first
+  slab, whose end is the source's where its own is a cut, it would lose them at the next change
+  of the source.
 - **The parts made are numbered again** (`renumber_made`, OpenCutList's `_name_pieces`) in the
   order of their keys, from the first number free for all — the part consumed no longer holding
   one —, a part renamed keeping its name: when the generator is made or changed, or a key split
   from a shared part, whatever its kind. A generator making one part (« Rogner ») leaves its name.
 - **The faces are named**: the slab is a named recipe, the source's faces keeping their names
-  under `SLAB_SOURCE`, its two cuts the caps of a box under `SLAB_CUT`. The generated body keeps
+  under `SLAB_SOURCE`, its two cuts the caps of a box under `SLAB_CUT`. Laid in its
+  part's axes (`Task::Transform`), it keeps them, its faces in the same order. The generated body keeps
   that face map (`kept_faces`), so a round, a chamfer or a taper over it finds its edges again
   when the source changes. The source's faces are always named as a part of several bodies
   names them, under each body's id (`SlabNames`): `Leaf` for one leaf, named by the kernel on
