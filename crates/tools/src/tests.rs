@@ -13514,7 +13514,7 @@ fn each_tool_shows_its_own_axes_by_default() {
 
 /// A box panelled on all its faces, a block in a side panel's part, the box made 400 higher: the
 /// side's longest edge another, its panel's axes turn in its plane. The block, turned into the
-/// new axes by the operation following the stretch ([`Operation::TurnMade`]), keeps its
+/// new axes by the operation following the stretch ([`Operation::FollowMade`]), keeps its
 /// orientation on the panel; the part's shape is made with it there; both are one undo step
 /// (docs/model/generators.md#recomputing).
 #[test]

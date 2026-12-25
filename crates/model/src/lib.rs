@@ -56,7 +56,7 @@ pub use io::file::{Content, EXTENSION, FORMAT, FileView, SeenBoard, SeenCamera, 
 pub use io::import::{ImportError, Imported};
 pub use io::skp::ImportReport;
 pub use io::step::StepReport;
-pub use links::imprints::{ImprintPair, ImprintPlan, ImprintProbe, ImprintRecipe};
+pub use links::imprints::{ImprintPair, ImprintPlan, ImprintProbe, ImprintRecipe, LinkSeat, MadeImprint};
 pub use links::overlaps::{LinkOverlap, LinkOverlaps, OverlapMemo, OverlapProbe};
 pub use links::{Followed, Link, LinkMap, LinkSource, LinkState, LinkStatus};
 pub use ops::{

@@ -206,11 +206,17 @@ each output's solid computed (`GeneratorKind::solid`) and given to its generated
   part's bodies with it, a hole square to the panel stays so. The turn is known only once the
   kernel gave the panel's frame: the operation turns nothing, and leaves the turns found
   (`made_turn`, `MadeTurn`) to the operation following it, in its undo step
-  (`Operation::TurnMade`, `Document::turn_made`, the parts computed again;
+  (`Operation::FollowMade`, `Document::turn_made`, the parts computed again;
   [0092](../decisions/0092-an-operation-s-second-pass-checks-its-calls.md)). For a part of its
   own, its key first, its generated body not in a composition, still there once all is made;
-  not for a split part, nor for a chained one, nor for the bodies it imprints elsewhere (their
-  seats are not turned).
+  not for a split part, nor for a chained one.
+- **The machinings linked to a part made again are built by the operation following too**
+  (`Operation::FollowMade`, `MadeImprint`), the part made being their source or their receiver:
+  whether equal panels still share one part, and where each lies, are known only once the kernel
+  answered, so the first pass would ask for other machinings than the second. The operation finds
+  them (`Document::update_imprints`, given the parts `update_generators` made again), seats their
+  links and leaves them; the one following turns the contents first, then builds them
+  (`Document::build_imprints`).
 - **Slice's slab** is a kernel task (`Task::Slab`, `crates/kernel/src/slab.rs`): what of the
   source lies between two bounds along its frame's Z, each `Bound::Open`, `At(z)` or
   `Extent { fraction, offset }` — a share of the source's extent the kernel reads itself, so a

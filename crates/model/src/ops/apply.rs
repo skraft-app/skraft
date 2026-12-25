@@ -687,10 +687,11 @@ impl Document {
             Operation::Generate { targets, kept, removed, scope } => self.generate(targets, kept, removed, *scope),
             Operation::Detach { parts } => self.detach(parts),
             Operation::RemoveGenerator { generator, at } => self.remove_generator(*generator, at.as_ref(), solver),
-            Operation::TurnMade { turns } => {
+            Operation::FollowMade { turns, imprints } => {
                 for t in turns {
                     self.turn_made(t, solver)?;
                 }
+                self.build_imprints(imprints, solver)?;
                 Ok(Outcome::default())
             }
             Operation::SetGenerator { generator, kind } => self.set_generator(*generator, kind),

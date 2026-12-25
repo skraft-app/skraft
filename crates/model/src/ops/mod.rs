@@ -79,7 +79,8 @@ pub struct Outcome {
     /// « Empreindre »: the machinings it added, the links it made.
     pub imprinted: (usize, usize),
     /// The operation to apply after it, in its undo step: what it could not do itself, its two
-    /// passes making the same calls (the content of parts made whose axes turned, [`MadeTurn`](crate::MadeTurn)).
+    /// passes making the same calls ([`Operation::FollowMade`]: the content of parts made whose axes turned,
+    /// the machinings linked across parts made again).
     pub then: Option<Operation>,
 }
 
@@ -148,9 +149,10 @@ pub enum Prepared {
     Kernel(Job, FirstPass),
 }
 
-/// The operation turning the content of the parts made `turns` lists, if any.
-fn turned(turns: Vec<crate::MadeTurn>) -> Option<Operation> {
-    (!turns.is_empty()).then_some(Operation::TurnMade { turns })
+/// The operation doing what the parts made again leave to it: their content turned, the
+/// machinings linked across them built; none when nothing is left.
+fn following(turns: Vec<crate::MadeTurn>, imprints: Vec<crate::MadeImprint>) -> Option<Operation> {
+    (!turns.is_empty() || !imprints.is_empty()).then_some(Operation::FollowMade { turns, imprints })
 }
 
 /// What [`Outcome::relocated`] holds.
@@ -164,8 +166,9 @@ impl Document {
         let mut outcome = doc.apply_in_place(op, &mut recorder)?;
         outcome.welds = doc.weld(self, &mut recorder)?;
         doc.settle_generated(self);
-        outcome.then = turned(doc.update_generators(self, &mut recorder)?);
-        doc.update_imprints(self, &mut recorder)?;
+        let remade = doc.update_generators(self, &mut recorder)?;
+        let imprints = doc.update_imprints(self, &remade.parts, &mut recorder)?;
+        outcome.then = following(remade.turns, imprints);
         outcome.links = doc.follow_links(self, &mut recorder)?;
         doc.drop_dead_links();
         doc.settle_link_names();
@@ -188,8 +191,9 @@ impl Document {
         let mut outcome = doc.apply_in_place(op, &mut replayer)?;
         outcome.welds = doc.weld(self, &mut replayer)?;
         doc.settle_generated(self);
-        outcome.then = turned(doc.update_generators(self, &mut replayer)?);
-        doc.update_imprints(self, &mut replayer)?;
+        let remade = doc.update_generators(self, &mut replayer)?;
+        let imprints = doc.update_imprints(self, &remade.parts, &mut replayer)?;
+        outcome.then = following(remade.turns, imprints);
         outcome.links = doc.follow_links(self, &mut replayer)?;
         doc.drop_dead_links();
         doc.settle_link_names();

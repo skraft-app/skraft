@@ -32,7 +32,7 @@ turned a half turn.
    to keep their orientation on the panel, as before.
 2. **What an operation's second pass would do that the first could not know, it leaves to the
    operation following it** (`Outcome::then`): the turns found (`MadeTurn`) make an
-   `Operation::TurnMade`, applied right after, in the same undo step (`History::amend`; the
+   `Operation::TurnMade` (now `FollowMade`), applied right after, in the same undo step (`History::amend`; the
    editor queues it first, `After::InStep`). Its turns are data: both its passes make the same
    calls. The first operation turns nothing in either pass.
 3. **The second pass checks each call against the first's** (`Replayer`): it makes the task
@@ -67,5 +67,8 @@ turned a half turn.
 - Files saved before: a content turned by a slope change stays turned, a shape kept from before
   computed again at its next change; put back by hand (no conversion: it cannot tell a turn
   meant from one made by this).
+- Since 2026-12-25 the machinings linked to a part a generator made again are left to that
+  operation too: « Détacher » or a stretch beside equal panels holding some was refused, the
+  first pass splitting the part they share.
 - Abandoned (Esc) between the two, the operation is kept without its turn: its content as
   carried by the panel, its shape in step with it.

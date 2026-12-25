@@ -8,11 +8,12 @@ impl Document {
     /// The parts generators made after an operation (`before` the document it was applied
     /// to): those of a generator new or changed, or whose source changed — the sources first, so
     /// a part made from a part made follows (docs/decisions/0078-generators-parts-made-from-a-source.md).
-    /// Decided on the solids' identities only: the job is recorded with stand-ins.
-    pub(crate) fn update_generators(&mut self, before: &Document, solver: &mut dyn Solver) -> Result<Vec<MadeTurn>> {
+    /// Decided on the solids' identities only: the job is recorded with stand-ins. What it leaves
+    /// to what follows it: the turns, and the parts made again ([`Remade`]).
+    pub(crate) fn update_generators(&mut self, before: &Document, solver: &mut dyn Solver) -> Result<Remade> {
         let mut todo: Vec<Id> = self.generators.iter().map(|g| g.id).collect();
         if todo.is_empty() {
-            return Ok(Vec::new());
+            return Ok(Remade::default());
         }
         // The parts made, and the generators whose source holds a part made, changed here.
         let mut reshaped: BTreeSet<Id> = BTreeSet::new();
@@ -51,7 +52,7 @@ impl Document {
         // The turns of parts still holding their generated body: not of a split undone, nor of a
         // part gone into another.
         left.turns.retain(|t| self.part(t.part).is_ok_and(|p| p.children.iter().any(|b| b.body == t.body)));
-        Ok(left.turns)
+        Ok(Remade { turns: left.turns, parts: reshaped })
     }
 
     /// A split tried ([`TriedSplit`]) undone: what it made gone, the occurrences it took placing
@@ -645,6 +646,16 @@ struct Taken {
     component: Id,
     key: Option<OutputKey>,
     transform: DAffine3,
+}
+
+/// What an update of the generators tells the operation it is in: the parts made whose content is
+/// to turn, and all those it made again (with the generators chained, by their ids) — which of them
+/// an occurrence places, and where, the first pass does not know: what depends on it is left to the
+/// operation following (docs/model/generators.md#recomputing).
+#[derive(Default)]
+pub(crate) struct Remade {
+    pub(crate) turns: Vec<MadeTurn>,
+    pub(crate) parts: BTreeSet<Id>,
 }
 
 /// What an update of the generators leaves for after it: the splits tried, undone once all is
