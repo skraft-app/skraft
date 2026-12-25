@@ -49,7 +49,7 @@ pub use generators::{
     Generator, GeneratorKind, GeneratorOutput, MadeTurn, OutputKey, Paneling, Slice, SourceStretched, frame_across, own_names, slab_names,
     source_face_tags,
 };
-pub use history::History;
+pub use history::{History, Mark};
 pub use io::assets::{Asset, ImageKind};
 pub use io::export::{ExportFormat, ExportPlan};
 pub use io::file::{Content, EXTENSION, FORMAT, FileView, SeenBoard, SeenCamera, SeenProjection, VERSION};

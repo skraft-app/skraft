@@ -78,7 +78,8 @@ Decision record: [The kernel runs off the UI thread, as stateless jobs](../decis
   the jobs in `Held`, which runs them on every core when asked.
 - **During a computation**: one operation at a time; navigation and hovering stay active, tool
   clicks, editing shortcuts, undo / redo are ignored; the status bar says it is computing and
-  the cursor waits. Esc abandons: the result will be dropped. Compound actions (ungrouping
+  the cursor waits. Esc abandons: the result will be dropped, and with it the step of
+  the operation it followed (`Outcome::then`), taken back whole as when it fails. Compound actions (ungrouping
   several occurrences) go through an internal queue, one operation at a time. Replacing a copy by
   an array (`Command::Replace`) restores the copy if the array fails or is abandoned.
 - **Meshes**: the scene keeps the mesh of every solid still held by the history (undo / redo do

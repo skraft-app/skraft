@@ -70,5 +70,6 @@ turned a half turn.
 - Since 2026-12-25 the machinings linked to a part a generator made again are left to that
   operation too: « Détacher » or a stretch beside equal panels holding some was refused, the
   first pass splitting the part they share.
-- Abandoned (Esc) between the two, the operation is kept without its turn: its content as
-  carried by the panel, its shape in step with it.
+- Abandoned (Esc) between the two, or the second failing, the whole step is taken back
+  (`History::mark`, `take_back`): kept without what follows it, its machinings would be off
+  their links, which no later change puts back.

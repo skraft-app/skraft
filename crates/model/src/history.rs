@@ -35,6 +35,20 @@ struct Step {
     weight: Option<Weight>,
 }
 
+/// Where a history stands before a step ([`History::mark`]), to take it back whole
+/// ([`History::take_back`]).
+#[derive(Clone, Debug)]
+pub struct Mark {
+    doc: Document,
+    revision: u64,
+    /// How many steps before it, and the last one's operation (a step merging into it, or
+    /// replacing it, changes it).
+    steps: usize,
+    last: Option<Operation>,
+    future: Vec<Step>,
+    forgotten: u64,
+}
+
 /// The current document, the documents before it and those undone after it.
 ///
 /// Every document state carries a revision, unique within the history: undo and redo bring
@@ -80,13 +94,39 @@ impl History {
     #[cfg(any(test, feature = "engine"))]
     pub fn apply(&mut self, op: Operation) -> Result<Outcome> {
         let (next, mut outcome) = self.current.apply(&op)?;
+        // What it left to the operation following it, in its step: both, or none.
+        let next = match outcome.then.take() {
+            Some(then) => next.apply(&then)?.0,
+            None => next,
+        };
         self.push(next, op);
-        // What it left to the operation following it, in its step.
-        if let Some(then) = outcome.then.take() {
-            let (next, _) = self.current.apply(&then)?;
-            self.amend(next);
-        }
         Ok(outcome)
+    }
+
+    /// Where the history stands, to come back to with [`History::take_back`].
+    pub fn mark(&self) -> Mark {
+        Mark {
+            doc: self.current.clone(),
+            revision: self.revision,
+            steps: self.past.len(),
+            last: self.undo_op().cloned(),
+            future: self.future.clone(),
+            forgotten: self.forgotten,
+        }
+    }
+
+    /// Back to `mark`, as if the step made since had never been — pushed, merged into the one
+    /// before or in its place —, nothing of it left to redo: a step whose following operation was
+    /// abandoned or failed.
+    pub fn take_back(&mut self, mark: Mark) {
+        // What was forgotten since were steps before it: a step made leaves none undone.
+        let forgotten = (self.forgotten - mark.forgotten) as usize;
+        self.past.truncate(mark.steps.saturating_sub(forgotten));
+        if let (Some(step), Some(op)) = (self.past.last_mut(), mark.last) {
+            step.op = op;
+            step.weight = None;
+        }
+        (self.current, self.revision, self.future) = (mark.doc, mark.revision, mark.future);
     }
 
     /// Makes `next`, the current document with `op` applied, the last step; the redo steps are

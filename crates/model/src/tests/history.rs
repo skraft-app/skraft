@@ -103,3 +103,35 @@ fn a_replaced_step_undoes_to_the_state_before_it() {
     assert!(h.undo());
     assert!(!h.replace_last(Document::new(), cube_op(&Document::new(), 5.0)), "not with steps undone");
 }
+
+/// A step taken back: pushed, in place of the one before it, or after states were forgotten.
+#[test]
+fn a_step_is_taken_back_to_its_mark() {
+    let mut h = History::new(Document::new());
+    for i in 0..3 {
+        add(&mut h, cube(DVec3::X * 20.0 * i as f64, 10.0));
+    }
+    h.undo();
+    let (mark, before, revision, op) = (h.mark(), h.document().clone(), h.revision(), h.undo_op().cloned());
+    let back = |h: &History, steps: usize| {
+        assert!(*h.document() == before && h.revision() == revision && h.undo_op() == op.as_ref());
+        assert_eq!((h.journal().count(), h.can_redo()), (steps, true));
+    };
+    add(&mut h, cube(DVec3::ZERO, 5.0));
+    assert!(!h.can_redo());
+    h.take_back(mark.clone());
+    back(&h, 2);
+    // The oldest state forgotten meanwhile.
+    add(&mut h, cube(DVec3::ZERO, 5.0));
+    h.weigh(&record_bytes);
+    assert!(h.forget().is_some());
+    h.take_back(mark);
+    back(&h, 1);
+    // One in place of the last step.
+    while h.redo() {}
+    let (mark, before, op) = (h.mark(), h.document().clone(), h.undo_op().cloned());
+    let next = h.previous().unwrap().clone();
+    assert!(h.replace_last(next, Operation::RenameComponent { component: before.root(), name: "x".into() }));
+    h.take_back(mark);
+    assert!(*h.document() == before && h.undo_op() == op.as_ref());
+}

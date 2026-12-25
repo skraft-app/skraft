@@ -130,6 +130,9 @@ pub struct Editor {
     pending: Option<Pending>,
     /// Operations of one action (ungroup several modules), applied one after the other.
     queue: VecDeque<(Operation, After)>,
+    /// Where the history stood before the step whose following operation ([`Outcome::then`]) is
+    /// still to land: taken back whole if it does not.
+    unfinished: Option<skraft_model::Mark>,
     collected: Vec<Id>,
     /// What the operations of « Rendre unique » gave their own definition, offered to be named
     /// once they are all done (docs/tools/quick-tools.md#naming-what-was-just-made).
@@ -432,6 +435,7 @@ impl Editor {
             next_job: 1,
             pending: None,
             queue: VecDeque::new(),
+            unfinished: None,
             collected: Vec::new(),
             made_unique: Vec::new(),
             meshing: HashMap::new(),
