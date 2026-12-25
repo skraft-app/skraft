@@ -102,7 +102,7 @@ The copy key is Option on a Mac and Ctrl on other systems.
 - While you distribute a part, it appears as a ghost in the first position, and its copies appear in
   the others.
 - “/1: at least 2 intervals are needed”: `/1` leaves no position for a part.
-- “No distribution to repeat”: you double-clicked the first point, but there is no earlier
+- “There is no distribution to repeat”: you double-clicked the first point, but there is no earlier
   distribution to repeat.
 - Once the parts are distributed, the selection is cleared.
 

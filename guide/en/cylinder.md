@@ -123,9 +123,10 @@ under the pointer.
 <!-- src: 721a00a31e24 -->
 - The base lies on the face where you place the center, or on the ground. It stays in that plane
   while you set the radius.
-- “Empty cylinder: a dimension is zero”: the radius or the height is zero, so nothing is made.
-- “Zero radius”: the radius you entered is zero.
-- “The offset leaves nothing of the shape”: the “Offset” is negative and larger than the radius.
+- “Empty cylinder: one dimension is zero”: the radius or the height is zero, so nothing is made.
+- “The radius is zero”: the radius you entered is zero.
+- “The offset is too large: nothing is left of the shape”: the “Offset” is negative and larger than
+  the radius.
 
 <!-- src: 77c43a270dc4 -->
 ## See also

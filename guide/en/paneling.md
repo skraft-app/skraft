@@ -150,13 +150,14 @@ Alt.
 <!-- src: 72e0159528fe -->
 - “Panel” only works on whole parts. It is not available inside a part you have opened, where you
   can only select bodies.
-- “This part has no planar face to panel”: only flat faces have a dot. Curved faces, such as a
+- “This part has no flat face to panel”: only flat faces have a dot. Curved faces, such as a
   cylinder or a round, do not have one, but they still limit the panels next to them.
-- “No face to panel”: you pressed Enter without selecting a face.
+- “There is no face to panel”: you pressed Enter without selecting a face.
 - “The thickness must be positive”: you typed a thickness of zero or less.
 - If a panel cannot be computed, it is missing from the preview and its dot turns red. Hover over
   the dot to see “This panel cannot be computed with these settings”. You cannot confirm while a dot
-  is red: “A panel cannot be computed: change the thickness, the order of the faces or the joints”.
+  is red: “One of the panels cannot be computed. Change the thickness, the order of the faces or the
+  joints”.
 - In the “Inward” direction, a panel never extends outside the part. If a chamfer smaller than the
   thickness would let it stick out, the panel is cut flush with the next face. In the “Outward”
   direction, a panel never enters the part. If it faces a wall that is too close, it is notched.
@@ -164,18 +165,18 @@ Alt.
   smaller than the thickness. With “Flat Joint”, the panel you selected first runs all the way
   through and the next one butts against it. With “Miter Joint”, both are cut halfway and can still
   be the same part.
-- “This panel would be thinner than asked: the part or another panel leaves it no room”: this
-  message appears on a red dot, for example with two 18 mm panels in a part 30 mm wide, or a 40 mm
-  panel in a 30 mm groove. Reduce the thickness or deselect one of the faces.
+- “This panel would be thinner than you asked, because the part or another panel leaves no room for
+  it”: this message appears on a red dot, for example with two 18 mm panels in a part 30 mm wide, or
+  a 40 mm panel in a 30 mm groove. Reduce the thickness or deselect one of the faces.
 - A dot can be red as soon as you hover over the part, before anything is computed. Hover over the
-  dot to see “This face cannot be lined: the part does not tell it apart from another face”. This
-  happens when a face is cut in two, for example by a groove: the part still treats both pieces as
-  the same face. Clicking the dot does not select the face.
+  dot to see “This face cannot be paneled, because the part cannot tell it apart from another face”.
+  This happens when a face is cut in two, for example by a groove: the part still treats both pieces
+  as the same face. Clicking the dot does not select the face.
 - The face of a detached panel (after “Detach”, or after stretching a single panel) is still
   selected when you edit the paneling again, but its dot is hollow and crossed out, and its panel is
-  not drawn. Hover over the dot to see “Panel detached: this face still sets the others' joints, but
-  its panel is no longer made. Leave it, then take it again, to make a panel again”. Confirming does
-  not make the panel again.
+  not drawn. Hover over the dot to see “Detached panel: this face still affects the joints of the
+  others, but its panel is no longer generated. To get a panel again, deselect the face, then select
+  it again”. Confirming does not make the panel again.
 - If you move a panel, it keeps its offset. If you then open the paneling or the source part from
   that panel, it appears where the other panels are. The volume also returns there if you remove the
   paneling.

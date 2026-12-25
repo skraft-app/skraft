@@ -2,7 +2,7 @@
 # Regular prism
 
 <!-- src: d109666f1a0b -->
-“Regular prism” draws a part whose base is a regular polygon, such as a hexagonal leg, an octagonal
+“Regular Prism” draws a part whose base is a regular polygon, such as a hexagonal leg, an octagonal
 post or a triangular wedge. Place the center of its base, click a corner or the middle of a side,
 then set its height. The number of sides is an option, and is 6 to start with.
 
@@ -13,10 +13,10 @@ Where: “Build” tab, “Draw” group, between “Cylinder” and “Prism”
 ## Step by step
 
 <!-- src: f5ed5af227e1 -->
-1. Choose “Regular prism”.
+1. Choose “Regular Prism”.
 
 <!-- src: 9be2a47afce0 -->
-   ![“Regular prism” in the “Draw” group of the ribbon](../images/en/regular-prism-01-tool.png)
+   ![“Regular Prism” in the “Draw” group of the ribbon](../images/en/regular-prism-01-tool.png)
 
 <!-- src: 80992f55102b -->
 2. Click the center of the base, on the ground or on a face.
@@ -95,7 +95,7 @@ Enter applies them (see [Typing values](values.md)).
 
 <!-- src: 284ae0dbc0e8 -->
 - **The base**: `30`. What this value measures depends on “Measure” and “Point”. The “Measurements”
-  field shows which one it is: “Radius”, “Diameter”, “To flat”, “Across flats” or “Side”.
+  field shows which one it is: “Radius”, “Diameter”, “Center to flat”, “Across flats” or “Side”.
 - **The base and the height at once**: `30;450`. The prism is made immediately.
 - **The height** (“Height”): `450`.
 - **The number of sides**, at any time: `8s`, from 3 to 999.
@@ -115,7 +115,7 @@ The options are in the tool's card, below the ribbon. Skraft remembers them all 
 use the tool, except “From a Corner”.
 
 <!-- src: 4dbcdcb706a9 -->
-![The options of “Regular prism”, numbered as in the list below](../images/en/regular-prism-02-options.png)
+![The options of “Regular Prism”, numbered as in the list below](../images/en/regular-prism-02-options.png)
 
 <!-- src: bcbadac8a1e0 -->
 1. **“Sides”**: the number of sides of the polygon, from 3 to 999.
@@ -179,12 +179,12 @@ color of the axis. The height snaps to the level of the point or parallel face u
 <!-- src: 22d1547292e1 -->
 - The axes of the part follow the axes you drew it along. For example, if you draw a hexagon with a
   corner on the red axis, its width is measured from corner to corner, along that axis.
-- “Empty prism: a dimension is zero”: the base or the height is zero, so nothing is made.
-- “Zero radius”: the length you typed for the base is zero.
-- “The offset leaves nothing of the shape”: the “Offset” is negative and moves the sides all the way
-  to the center.
-- “Fillet too big: less than the distance from the center to a flat”: a fillet this large would
-  leave nothing of the sides. The tool stays at the same step so that you can reduce it.
+- “Empty prism: one dimension is zero”: the base or the height is zero, so nothing is made.
+- “The radius is zero”: the length you typed for the base is zero.
+- “The offset is too large: nothing is left of the shape”: the “Offset” is negative and moves the
+  sides all the way to the center.
+- “Fillet too large: it must be less than the distance from the center to a flat”: a fillet this
+  large would leave nothing of the sides. The tool stays at the same step so that you can reduce it.
 
 <!-- src: 77c43a270dc4 -->
 ## See also

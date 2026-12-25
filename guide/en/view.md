@@ -39,8 +39,8 @@ rotates. A standard view straightens it at once.
 ## Setting up the mouse
 
 <!-- src: d92e8a01e0c1 -->
-In the “Preferences”, on the “Navigation” tab, use the “Like” setting to get the same controls as
-SketchUp, Fusion 360, SolidWorks, Onshape, Rhino or Blender. With the Onshape style, the right
+In the “Preferences”, on the “Navigation” tab, use the “Based on” setting to get the same controls
+as SketchUp, Fusion 360, SolidWorks, Onshape, Rhino or Blender. With the Onshape style, the right
 button orbits freely, and holding Alt (⌥) keeps the vertical direction upright.
 
 <!-- src: 1bc14f930b97 -->

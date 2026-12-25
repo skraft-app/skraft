@@ -106,7 +106,7 @@ The body returns to its previous shape, in all its instances within the part.
 
 <!-- src: 3b946ccce566 -->
 If a taper is measured by its angle, stretching the part can make it too steep to build. The taper
-then has an error, and its entity info suggests the steepest slope that can be built: “Take 20.5°”.
+then has an error, and its entity info suggests the steepest slope that can be built: “Use 20.5°”.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
@@ -160,9 +160,9 @@ the tool.
 - “The fixed face must be flat”: you cannot use a curved face as the fixed face.
 - Only faces at right angles to the fixed face have a dot. A face that is already tilted, such as
   the side of a cone, does not have one, because a taper cannot be added to an existing angle.
-- “too steep: 36.8° max, an inset of 29.9 mm”: a slope that would make the faces meet is refused.
-  The message gives the steepest slope you can use.
-- “Machining linked to Shelf: its faces follow Shelf, break the link to change them”: this is a
+- “too steep: the maximum is 36.8°, an inset of 29.9 mm”: a slope that would make the faces meet is
+  refused. The message gives the steepest slope you can use.
+- “Machining linked to Shelf. Its faces follow Shelf. Break the link to change them”: this is a
   linked machining made with “Imprint”, so its faces follow the part it comes from.
 
 <!-- src: 77c43a270dc4 -->

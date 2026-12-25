@@ -110,5 +110,5 @@ Nothing is applied, and a message tells you what is wrong. For example:
 - “division by zero”
 - “incompatible units”: `2m*3m`
 - “missing closing parenthesis”
-- “min: at least two values”: `min(8)`
-- “floor: no value fits”: all the values you listed are larger than the current value.
+- “min: at least two values are needed”: `min(8)`
+- “floor: no value matches”: all the values you listed are larger than the current value.

@@ -172,20 +172,21 @@ along the axes.
   pointer, the ground, or the vertical plane through the first two points. Once you have placed
   three points, the plane is fixed. To fix it from the start, press an arrow key at the first point.
 - “At least three points are needed to close the outline”.
-- “The outline crosses itself: cannot close it”: two sides intersect.
-- “The outline turns back on itself at a corner of no angle (an arc tangent to its neighbor): cannot
-  close it”.
-- “Radius too small for this side: at least 20”: when you type a radius with `r` for a diamond, it
-  must be at least half the length of the side.
+- “The outline crosses itself and cannot be closed”: two sides intersect.
+- “The outline folds back on itself at a corner, where an arc is tangent to the next side. It cannot
+  be closed”.
+- “The radius is too small for this side. The minimum is 20”: when you type a radius with `r` for a
+  diamond, it must be at least half the length of the side.
 - Round and diamond grips only appear on sides that are long enough on screen. If the outline is
   small, zoom in.
-- “This face has edges neither straight nor arcs (ellipse, free curve): not supported”: you tried to
-  use a whole face (Option, then Shift), but it has a curved edge that is not a circular arc.
-- “Empty prism: zero height”: the thickness is zero.
-- “The offset leaves nothing of the shape”: the “Offset” is negative and larger than half the width
-  of the outline.
-- “The offset would make the outline cross itself”: the “Offset” would close up a notch or pinch off
-  a narrow section. An outline cannot be split into two pieces.
+- “Faces with ellipses or free curves are not supported. Edges must be straight lines or arcs”: you
+  tried to use a whole face (Option, then Shift), but it has a curved edge that is not a circular
+  arc.
+- “Empty prism: the height is zero”: the thickness is zero.
+- “The offset is too large: nothing is left of the shape”: the “Offset” is negative and larger than
+  half the width of the outline.
+- “With this offset, the outline would cross itself”: the “Offset” would close up a notch or pinch
+  off a narrow section. An outline cannot be split into two pieces.
 
 <!-- src: 77c43a270dc4 -->
 ## See also

@@ -45,7 +45,7 @@ donation of €15 a month, you are then charged €17.25. The tip goes to Open C
 Skraft. To change or remove it, click "Edit" next to the tip.
 
 <!-- src: 84d63a888c11 -->
-To give once, for any amount you like, click “Or give any amount, just once” below the amounts.
+To give once, for any amount you like, click “Or give any amount, one time” below the amounts.
 
 <!-- src: 127516d0bae3 -->
 ## Supporters
@@ -60,13 +60,13 @@ The link after the names opens the full list of donors.
 
 <!-- src: b1f0258a4efc -->
 The latest news about Skraft appears on the start page, below your recent files: new versions, for
-example, or upcoming features. Click a news item to open it in your browser, or click “All the news”
-to see the others.
+example, or upcoming features. Click a news item to open it in your browser, or click “All news” to
+see the others.
 
 <!-- src: 7e8708e19e77 -->
 ![News on the start page](../images/en/support-02-news.png)
 
 <!-- src: daac019a15e7 -->
 Skraft downloads the news from its website when it starts, at most once every two hours. It does not
-send any personal data or documents. To hide the news, clear “Show the news” in the “General” tab of
-the preferences.
+send any personal data or documents. To hide the news, clear “Show news” in the “General” tab of the
+preferences.

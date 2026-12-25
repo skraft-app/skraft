@@ -133,12 +133,13 @@ of the point or parallel face under the pointer.
 - The position of the base depends on what is under the pointer. If you first click a face, the base
   lies on that face. If you first click a slanted edge, the sides of the base follow the edge. If
   the opposite corner is directly above the first one, the base is vertical.
-- “Empty cuboid: a dimension is zero”: one of the lengths or the height is zero, so nothing is made.
+- “Empty cuboid: one dimension is zero”: one of the lengths or the height is zero, so nothing is
+  made.
 - “Empty base: choose an opposite corner”: the opposite corner is the same as the first one.
 - “Empty base: two lengths are needed”: you only typed one length for the base.
-- “Fillet too large: at most half the short side of the base made”: reduce the “Fillet”.
-- “The offset leaves nothing of the shape”: the “Offset” is negative and larger than half the width
-  of the base.
+- “Fillet too large: the maximum is half the short side of the base”: reduce the “Fillet”.
+- “The offset is too large: nothing is left of the shape”: the “Offset” is negative and larger than
+  half the width of the base.
 
 <!-- src: 77c43a270dc4 -->
 ## See also

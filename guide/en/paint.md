@@ -37,7 +37,7 @@ What you paint with a click depends on the tab the material is in:
 - A “Material” applies to whole parts. Click a part to paint it, or a module to paint all its parts.
   If the part you click is in the selection, the whole selection is painted.
 - A “Covering” applies to the face you click, on every instance of the part.
-- A “Finish” can apply to either. Use the “Paint” option to choose “The Part” or “The Face”.
+- A “Finish” can apply to either. Use the “Paint” option to choose “Part” or “Face”.
 
 <!-- src: a63c99168263 -->
 To remove the material from a part, select “None” in the panel, then click the part.
@@ -67,9 +67,9 @@ use the tool.
 4. **“Scope”: “This One”**: only the instances you paint change. They become a separate part.
 
 <!-- src: 54916a7de2e7 -->
-With a “Finish”, there is one more option, “Paint”, which you can set to “The Part” or “The Face”.
-The “Scope” is not available when you paint faces, because a face is always painted on every
-instance of its part.
+With a “Finish”, there is one more option, “Paint”, which you can set to “Part” or “Face”. The
+“Scope” is not available when you paint faces, because a face is always painted on every instance of
+its part.
 
 <!-- src: 033ee144f2c9 -->
 ## Keys
@@ -90,7 +90,7 @@ The alternate key is Cmd on a Mac and Alt on other systems.
 <!-- src: 1a8e97a7cd89 -->
 - The “Parts list” uses the material of the part. Painting a face does not change it.
 - You cannot paint anything outside the item you have opened. If you try, Skraft tells you: “Outside
-  the item being edited”.
+  the item you are editing”.
 
 <!-- src: 77c43a270dc4 -->
 ## See also

@@ -56,7 +56,7 @@ the tool.
    choices are “1280 × 720”, “1920 × 1080”, “2560 × 1440” and “3840 × 2160”.
 3. **“Background”**: “Theme” uses the background of the view. The other choices are “White” and
    “Transparent”, which is only available for PNG.
-4. **“Type”**: “PNG” preserves every pixel, while “JPEG” makes smaller files.
+4. **“File type”**: “PNG” preserves every pixel, while “JPEG” makes smaller files.
 5. **“Selection”**: keep the selection in the image.
 6. **“Guides”**: keep the guides in the image.
 7. **“Axes”**: keep the axes and the grid in the image.

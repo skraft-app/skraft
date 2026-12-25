@@ -120,15 +120,15 @@ title. Clicking it first opens the settings of the cutting diagram for that grou
   one.
 - The “Settings” tab. “Spacing” is the distance between parts (the saw kerf), and “Margin” is the
   width trimmed off the edges. For the guillotine type, you can also set the number of cutting
-  “Stages”, the direction of the “First cuts” and the “Stage sorting”. For the guillotine and bar
+  “Stages”, the direction of the “First cuts” and the “Stage order”. For the guillotine and bar
   types, “Offcuts kept” sets which offcuts are worth keeping: “All”, “At least” a given size (a
-  “Shortest length” for bars), or “None”. Under “Display”, “Origin” sets the corner of the sheet, or
+  “Minimum length” for bars), or “None”. Under “Display”, “Origin” sets the corner of the sheet, or
   the end of the bar, from which the diagram is measured and drawn. “Part shapes”, described
   [below](#part-shapes), is available for every type except bars. For the guillotine type,
   “Highlight” keeps the “First cuts” highlighted.
 
 <!-- src: 30d18a140565 -->
-“Stage sorting” sets the order of adjacent strips and parts at each cutting stage. “By decreasing
+“Stage order” sets the order of adjacent strips and parts at each cutting stage. “By decreasing
 size” puts the largest first, and “By decreasing density” puts the fullest first. The size of a
 strip is that of its parts, without any offcut it contains. Offcuts go last. The exception is a
 strip whose offcut runs along the edge of the sheet: it stays there, so that the offcut remains in
@@ -154,9 +154,9 @@ The first thumbnail, selected by default, is the “Summary”. It shows the eff
 of sheets or bars. The enlarged view has two sections. “Stock” shows how many of each format and
 offcut are available, used and left, with “—” when the number is unlimited. “Result” shows the
 efficiency, the offcuts kept, the cuts and, if the material has a price, the cost. If there is not
-enough stock for every part, the diagram places as many as it can. The summary then lists the
-“Parts not placed” with the “Reason”: “Larger than every format” or “Stock used up”. To place them,
-add formats or increase quantities in the settings.
+enough stock for every part, the diagram places as many as it can. The summary then lists the “Parts
+not placed” with the “Reason”: “Larger than all the formats” or “Out of stock”. To place them, add
+formats or increase quantities in the settings.
 
 <!-- src: be73519f0e74 -->
 The sheets or bars come next. Offcuts are first, followed by the formats in the order of the
@@ -323,9 +323,8 @@ Click the gear icon at the end of the list's title bar to open the “Options”
 “Sort” tab sets the order of the groups and of the parts within each group:
 
 <!-- src: 1b97266455f8 -->
-- “Sort of the groups”: “Material type”, “Material name”, “Standard width”, “Standard
-  thickness”.
-- “Sort of the parts”: “Thickness”, “Length”, “Width”, “Quantity”, “Name”.
+- “Group order”: “Material category”, “Material name”, “Standard width”, “Standard thickness”.
+- “Part order”: “Thickness”, “Length”, “Width”, “Quantity”, “Name”.
 
 <!-- src: 1ad2d10b341a -->
 The list is sorted by the first property, and the next ones are used to break ties. Drag a property to
@@ -388,9 +387,9 @@ another group, the parts in the first group are unchecked. Double-click a checkb
 uncheck the whole group.
 
 <!-- src: 5d7363274576 -->
-The checkbox at the end of the “Name” header checks all the parts in the group (“Check all the group's
-parts”). If some parts are already checked, it unchecks them instead. A dash in the checkbox means
-that only some of the parts are checked.
+The checkbox at the end of the “Name” header checks all the parts in the group (“Check all the parts
+of the group”). If some parts are already checked, it unchecks them instead. A dash in the checkbox
+means that only some of the parts are checked.
 
 <!-- src: 021575febcc2 -->
 Checked rows are shown in the selection color. Hover over any of them to highlight them all and mark
@@ -402,7 +401,7 @@ all their copies in the view.
 <!-- src: 67e7932bf26d -->
 Click a checked row, or its pencil (“Edit the 2 checked parts”), to edit all the checked parts in a
 single dialog, “Properties · 2 parts”. A banner at the top reminds you of this (“These changes apply
-to the 2 checked parts.”). The dialog shows the values that the parts have in common, and “Several
+to the 2 checked parts.”). The dialog shows the values that the parts have in common, and “Multiple
 values” where they differ. Anything you choose or type applies to every checked part. If you leave
 the description or the URL untouched, each part keeps its own. “OK” applies all the changes in one
 step, so a single undo reverts them. The name, the 3D view and the custom properties are specific to
@@ -429,10 +428,10 @@ only check parts that are shown in the list.
 ## Printing the list
 
 <!-- src: 6af24bc35e8a -->
-In the “Parts list” title bar, the printer icon (“Print the parts list”) and the export icon (“Export
-the parts list as PDF”) open the same dialog as for the cutting diagram, but with separate settings.
-The default is A4 portrait, there is no “Colors” setting, and there is a “One Group per Page”
-checkbox.
+In the “Parts list” title bar, the printer icon (“Print the parts list”) and the export icon
+(“Export the parts list as a PDF”) open the same dialog as for the cutting diagram, but with
+separate settings. The default is A4 portrait, there is no “Colors” setting, and there is a “One
+Group per Page” checkbox.
 
 <!-- src: e1949a277b60 -->
 ![The dialog for printing the parts list](../images/en/parts-10-print-list.png)

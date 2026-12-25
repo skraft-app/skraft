@@ -56,8 +56,8 @@ follows](bodies.md#recognizing-a-body-that-follows)).
 
 <!-- src: b319dfade868 -->
 You can edit the slicing later. Right-click a piece or the module, in the navigator or in the view,
-and choose “Edit the Slicing” or “Edit the Source Part”. If the piece is open, you can also
-double-click its "Slice" body. “Edit the Slicing” opens “Slice” again on the whole source, with its
+and choose “Edit the Slice” or “Edit the Source Part”. If the piece is open, you can also
+double-click its "Slice" body. “Edit the Slice” opens “Slice” again on the whole source, with its
 planes displayed. You can move the planes, or change their number or the reference face. Click
 outside the dashed frame or press Enter to apply the changes. Press Esc or use Undo to discard them
 (a second Undo reverts the previous action). “Edit the Source Part” opens the source so that you can
@@ -68,12 +68,12 @@ detached first, and the tool warns you when you hover over the grip. A round or 
 piece remains when the source changes. To make a piece independent of its source, right-click it and
 choose “Detach”. If you then edit the slicing again, its planes are still there, but the detached
 piece is not made again, even if you add a plane. Its length is marked with a hollow, crossed-out
-dot. Hover over the dot to see this message: “Slab detached: its planes stay, but its part is no
-longer made; it no longer follows the source. Take one of its planes away, then put it back, to make
-a slab again”.
+dot. Hover over the dot to see this message: “Detached slice: its planes are still there, but the
+part is no longer generated and no longer follows the source. To get a slice again, remove one of
+its planes, then put it back”.
 
 <!-- src: 565912f91b92 -->
-To restore the whole board, choose “Remove the Slicing” from the same menu, on a piece or on the
+To restore the whole board, choose “Remove the Slice” from the same menu, on a piece or on the
 module. The board returns to its place, in the current state of its source. The pieces are removed,
 along with anything you added to them. Detached pieces stay, and a message reminds you of this. If
 you sliced a panel, it becomes a panel of its [paneling](paneling.md) again.
@@ -154,13 +154,12 @@ The alternate key is Cmd on a Mac and Alt on other systems.
 <!-- src: 2a21ad456610 -->
 - “Slice” only works on whole parts. It is not available inside a part you have opened, where you
   can only select bodies.
-- “The plane crosses no part”: the plane misses the selection.
-- “Cannot spread 12 pieces over the selection”: the spacings you typed are longer than the
-  selection.
-- “The divisor 1 is invalid”: `/` needs at least two pieces.
-- “This point makes no plane with the previous ones”: with “3 points”, the third point is in line
-  with the first two.
-- “No face under the cursor”: you clicked where there is no face to use as the reference.
+- “The plane does not cross any part”: the plane misses the selection.
+- “12 pieces do not fit in the selection”: the spacings you typed are longer than the selection.
+- “1 is not a valid divisor”: `/` needs at least two pieces.
+- “This point does not define a plane with the first two”: with “3 points”, the third point is in
+  line with the first two.
+- “There is no face under the cursor”: you clicked where there is no face to use as the reference.
 - The planes stay at the same place in the part, at the distance you typed. The exception is a
   single part divided into equal pieces (`/4`): the division adapts when the part gets longer.
 - Slicing a module slices the parts inside it. Each part becomes a separate slicing.

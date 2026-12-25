@@ -60,7 +60,7 @@ the tool.
 3. **“Mode”: “Length ↔ Width”**: swap the length and the width.
 4. **“Mode”: “Front ↔ Back”**: turn the part over within its axes, so that its front becomes its
    back.
-5. **“Mode”: “Adapt”**: point at a face, then click an edge. The blue axis becomes perpendicular to
+5. **“Mode”: “Align”**: point at a face, then click an edge. The blue axis becomes perpendicular to
    the face, and the red axis runs along the edge.
 6. **“Mode”: “Origin”**: click a point to move the origin of the part's axes there.
 
@@ -74,8 +74,8 @@ The alternate key is Cmd on a Mac and Alt on other systems.
 | Mode | Key | Effect |
 |---|---|---|
 | Any | Tab | Go to the next “Mode” |
-| “Length ↔ Width”, “Adapt” | Hold Cmd | Reverse the direction of the axis |
-| “Adapt” | Hold Shift | Keep the face you are pointing at, and choose an edge anywhere |
+| “Length ↔ Width”, “Align” | Hold Cmd | Reverse the direction of the axis |
+| “Align” | Hold Shift | Keep the face you are pointing at, and choose an edge anywhere |
 | “Origin” | Hold Shift | Keep the part you are pointing at, and place the origin anywhere |
 
 <!-- src: af1b7967e28a -->
@@ -84,11 +84,11 @@ The alternate key is Cmd on a Mac and Alt on other systems.
 <!-- src: 3cef0498e32e -->
 - You can reorient a module in the same way as a part.
 - “The part already has these axes”: the click would not change anything.
-- “Aim at a flat face”: in “Adapt” mode, you are pointing at a curved face.
+- “Point to a flat face”: in “Align” mode, you are pointing at a curved face.
 - “3 instances sharing the same definition will be modified”: the part has other instances, which
   change with it.
-- “Oblique axes: stretch cutters and locks are reset”: the new axes are not aligned with the
-  previous axes, so the “Stretch” settings of the part are reset.
+- “Oblique axes: the cutting planes and locked axes used for stretching are reset”: the new axes are
+  not aligned with the previous axes, so the “Stretch” settings of the part are reset.
 
 <!-- src: 77c43a270dc4 -->
 ## See also
