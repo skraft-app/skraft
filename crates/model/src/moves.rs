@@ -98,6 +98,16 @@ impl Document {
         if let Some(b) = bodies.iter().find(|b| !here.iter().any(|h| h.id == **b)) {
             return Err(Error::NotFound(*b));
         }
+        // Out of its part, a generated body under a node would leave its generator making nothing
+        // there (« Détacher » first, docs/model/generators.md#the-parts-made).
+        let leaves = match to {
+            BodiesTo::Level(_) => false,
+            BodiesTo::NewPart(_) => true,
+            BodiesTo::Part(to) => self.resolve_part(to)?.0 != part,
+        };
+        if leaves && !copy && here.iter().any(|b| bodies.contains(&b.id) && p.holds_generated(b)) {
+            return Err(Error::Invalid(Refusal::GeneratedBody));
+        }
         let before = refused(p);
         let mut outcome = match to {
             BodiesTo::Level(to) => self.move_in_part(part, from, bodies, to, copy, solver)?,

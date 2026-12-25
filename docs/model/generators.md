@@ -105,6 +105,11 @@ it, chained — is `Document::settle_key`'s, the same for every kind.
   (`Document::slabs_detached`, `tool.slice.say.detached`). *Why*: a key
   merely dropped from the outputs was made again over the part detached at the next
   validation, and taken out of the kind it would change the others' joints.
+- **A part made flattened with what it holds is detached** (`settle_generated`, `let_go`, which
+  « Détacher » uses): its generated body is gone in the result, and a generator naming a body no
+  longer there would leave a file refused. So is a source flattened whose generated body another
+  generator made. Taken away or out of the part under a node over it (a round on a panel), the
+  generated body is refused as it is alone (`Refusal::GeneratedBody`): detach first.
 - **A part made made unique** (« Rendre unique ») is separated, not detached, when it is shared
   by several keys and no other occurrence stands for the key its occurrence does: the copy takes
   that key, still made (`made_unique`), as a panel no longer equal gets a part of its own. Else

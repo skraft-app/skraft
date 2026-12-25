@@ -422,33 +422,61 @@ impl Document {
         if parts.is_empty() || parts.iter().any(|p| self.generator_of(*p).is_none()) {
             return Err(Error::Invalid(Refusal::NotGenerated));
         }
+        self.let_go(parts)?;
+        Ok(Outcome::default())
+    }
+
+    /// The generators of `holders` — parts made, or generators chained, whose source holds what
+    /// was made — make them no more: their keys kept in the kind, detached, their generated bodies
+    /// left bodies of their own.
+    fn let_go(&mut self, holders: &[Id]) -> Result<()> {
+        // What stands for a holder: itself, or, chained, the modules placing its parts.
+        let mut standing: BTreeSet<Id> = holders.iter().copied().collect();
+        for h in holders {
+            if self.generator(*h).is_some_and(|g| !g.in_place) {
+                standing.extend(self.modules_of_generator(*h));
+            }
+        }
         for g in &mut self.generators {
             // Their keys stay in its kind, made no more.
-            for o in g.outputs.iter().filter(|o| parts.contains(&o.part)) {
+            for o in g.outputs.iter().filter(|o| holders.contains(&o.part)) {
                 if !g.detached.contains(&o.key) {
                     g.detached.push(o.key.clone());
                 }
             }
-            g.outputs.retain(|o| !parts.contains(&o.part));
+            g.outputs.retain(|o| !holders.contains(&o.part));
         }
         self.generators.retain(|g| !g.outputs.is_empty());
-        for &part in parts {
-            let p = self.part_mut(part)?;
+        let freeze = |p: &mut Part| {
             for d in p.bodies.iter_mut().filter(|d| d.source == BodySource::Generated) {
                 d.source = BodySource::Local;
             }
+        };
+        for &holder in holders {
+            if self.part(holder).is_ok() {
+                freeze(self.part_mut(holder)?);
+            } else if let Ok(g) = self.generator_mut(holder) {
+                freeze(Arc::make_mut(&mut g.source));
+            }
         }
         // No key left for their occurrences to stand for.
-        self.change_occurrences(|o| parts.contains(&o.component) && o.key.is_some(), |o| o.key = None);
-        Ok(Outcome::default())
+        self.change_occurrences(|o| standing.contains(&o.component) && o.key.is_some(), |o| o.key = None);
+        Ok(())
     }
 
     /// The outputs whose part (or generator chained) is gone dropped, and the generators left
     /// with none: a generator lives while one of the parts it made does. Then the generated
     /// bodies no generator makes any more (an output part copied, pasted) become bodies of their
-    /// own: what they are, frozen. Only the parts the operation changed or added (`before` the
+    /// own: what they are, frozen. A part (or a source) whose generated body is gone, flattened
+    /// with the rest, is detached ([`Document::let_go`]). Only the parts the operation changed or added (`before` the
     /// document it was applied to), and those it took from their generator, are looked at.
-    pub(crate) fn settle_generated(&mut self, before: &Document) {
+    pub(crate) fn settle_generated(&mut self, before: &Document) -> Result<()> {
+        let there = |id: Id| self.part(id).is_ok() || self.generator(id).is_some();
+        let lost: Vec<Id> =
+            self.generators.iter().flat_map(|g| &g.outputs).filter(|o| there(o.part) && !self.makes(o)).map(|o| o.part).collect();
+        if !lost.is_empty() {
+            self.let_go(&lost)?;
+        }
         // Until nothing goes: a generator gone takes the outputs chained to it.
         loop {
             let ids: BTreeSet<Id> = self.generators.iter().map(|g| g.id).collect();
@@ -483,6 +511,7 @@ impl Document {
                 }
             }
         }
+        Ok(())
     }
 }
 

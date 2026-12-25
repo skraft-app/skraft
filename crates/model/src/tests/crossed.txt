@@ -2,14 +2,6 @@
 # each: <play>: <what is wrong>. A list that only goes down: a play mended is taken off, a new
 # one is mended rather than added.
 
-# A part made loses its generated body, its generator still naming it: the file is refused.
-DeleteBodies All /Caisson/Panneautage#1/Pièce#2, Arrondi#1 +: its file does not read back
-FlattenBodies All /Caisson/Panneautage#1/Pièce#2, Arrondi#1 +: its file does not read back
-FlattenPart All /Caisson/Panneautage#1/Pièce#1 (2): its file does not read back
-FlattenPart All /Caisson/Panneautage#1/Pièce#1: its file does not read back
-FlattenPart All /Caisson/Panneautage#1/Pièce#2: its file does not read back
-MoveBodies All /Caisson/Panneautage#1/Pièce#2, Arrondi#1 +: its file does not read back
-
 # « Celle-ci » on a slab others share: the two passes differ.
 Blend This /Tranchage#2/Pièce#6 (2), Tranche +: out of step
 Blend This /Tranchage#2/Pièce#6, Tranche +: out of step

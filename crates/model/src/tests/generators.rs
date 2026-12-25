@@ -1524,6 +1524,30 @@ fn a_part_made_both_followed_and_detached_stays_made_where_it_follows() {
     assert!(close(volume(&h, copy) / SECTION, 800.0));
 }
 
+/// A slab holding a hole, flattened: its generated body gone in the result, the slab is
+/// detached, the slicing going on with the others; the file is read back
+/// (docs/model/generators.md#the-parts-made).
+#[test]
+fn a_part_made_flattened_is_detached() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(500.0)], vec![]), Scope::This).unwrap();
+    let (module, g) = sliced(&h, o);
+    let piece = g.outputs[0].clone();
+    let occurrence = h.document().module(module).unwrap().children()[0].id;
+    let target = EntityPath::new(vec![o], occurrence);
+    let primitive = Primitive::Box { origin: DVec3::new(100.0, 50.0, 0.0), size: DVec3::new(10.0, 10.0, 20.0) };
+    let add =
+        Operation::AddBody { target: target.clone(), primitive, placement: DAffine3::IDENTITY, sign: Sign::Negative, scope: Scope::All };
+    h.apply(add).unwrap();
+    let before = volume(&h, piece.part);
+    h.apply(Operation::FlattenPart { target, scope: Scope::All }).unwrap();
+    let (_, g) = sliced(&h, o);
+    assert_eq!((g.outputs.len(), g.detached.as_slice()), (1, &[piece.key][..]));
+    assert!(close(volume(&h, piece.part), before));
+    assert!(Document::from_file(&h.document().to_file().unwrap()).unwrap() == *h.document());
+}
+
 /// The source of a sliced board changed through a slab under « Celle-ci »: this copy's slabs
 /// follow, by a generator of their own when another copy places them, the others as they were.
 #[test]

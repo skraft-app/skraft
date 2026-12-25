@@ -712,7 +712,7 @@ impl Document {
                 // A generated body is its part's very matter: its generator makes it (« Détacher »
                 // first, docs/decisions/0078-generators-parts-made-from-a-source.md).
                 let p = self.part(*part)?;
-                if bodies.iter().any(|id| p.descendant(*id).is_some_and(|b| p.body_of(b).source == crate::BodySource::Generated)) {
+                if bodies.iter().any(|id| p.descendant(*id).is_some_and(|b| p.holds_generated(b))) {
                     return Err(Error::Invalid(Refusal::GeneratedBody));
                 }
                 self.component_mut(*part)?.guides.retain(|g| !guides.contains(&g.id));

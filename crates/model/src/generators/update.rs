@@ -398,7 +398,7 @@ impl Document {
 
     /// The modules placing parts the generator `generator` made: what stands, chained, for the
     /// part it consumed (the module its gesture made, or a copy of it).
-    fn modules_of_generator(&self, generator: Id) -> Vec<Id> {
+    pub(super) fn modules_of_generator(&self, generator: Id) -> Vec<Id> {
         let made: BTreeSet<Id> = self.generator(generator).map(|g| g.outputs.iter().map(|o| o.part).collect()).unwrap_or_default();
         self.modules_holding(|o| made.contains(&o.component))
     }
@@ -601,7 +601,7 @@ impl Document {
 
     /// Is the body of `o` there: in the part it names, or in the source of the generator
     /// it names (chained)?
-    fn makes(&self, o: &GeneratorOutput) -> bool {
+    pub(super) fn makes(&self, o: &GeneratorOutput) -> bool {
         match self.part(o.part) {
             Ok(p) => p.body(o.body).is_some(),
             Err(_) => self.generator(o.part).is_some_and(|g| g.source.body(o.body).is_some()),

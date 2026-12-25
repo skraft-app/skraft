@@ -162,6 +162,11 @@ impl Part {
         self.children.iter().chain(self.bodies.iter().filter(move |d| used.contains(&d.id)).flat_map(|d| d.children()))
     }
 
+    /// Is the body of `b` generated, or one under it (a node over a panel)?
+    pub(crate) fn holds_generated(&self, b: &BodyOccurrence) -> bool {
+        self.body_of(b).is_generated() || self.children_of(b.body).iter().any(|c| self.holds_generated(c))
+    }
+
     /// The children of the composition `body` (none for a leaf or an unknown body).
     pub fn children_of(&self, body: Id) -> &[BodyOccurrence] {
         self.body(body).map_or(&[], |d| d.children())
