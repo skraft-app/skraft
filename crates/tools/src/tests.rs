@@ -12107,6 +12107,58 @@ fn a_modifier_taken_away_goes_with_its_copies_or_is_refused() {
     assert!(e.modifier_removal(&path, node, &[], Scope::All).unwrap().refusal.is_some());
 }
 
+/// A generator's source opened: a modifier there is taken away from the menu, and a body of the
+/// source goes out by « Sortir de la composition », to the slab it was opened through.
+#[test]
+fn a_source_open_gives_up_its_modifier_and_its_bodies() {
+    use skraft_kernel::Bound;
+    use skraft_kernel::names::Blend;
+    use skraft_model::{GeneratorKind, Primitive, Slice, frame_across};
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
+    let cut = Slice { frame: frame_across(DVec3::ZERO, DVec3::X), cuts: vec![Bound::At(100.0)], dropped: vec![], reuse: false };
+    let targets = vec![(EntityPath::root(a), GeneratorKind::Slice(cut))];
+    e.apply(Operation::Generate { targets, kept: vec![], removed: vec![], scope: Scope::All }).unwrap();
+    e.poll();
+    let d = e.document();
+    let module = d.resolve(&EntityPath::root(a)).unwrap().component;
+    let slab = EntityPath::new(vec![a], d.module(module).unwrap().children()[0].id);
+    let source = slab.clone().in_composition(vec![d.resolve_part(&slab).unwrap().1.children[0].id]);
+    let board = d.resolve_container(&source).unwrap().1.children[0].id;
+    let primitive = Primitive::Box { origin: DVec3::new(0.0, 0.0, 20.0), size: DVec3::new(50.0, 100.0, 20.0) };
+    let placement = glam::DAffine3::IDENTITY;
+    let sign = skraft_model::Sign::Positive;
+    let block = Operation::AddBody { target: source.clone(), primitive, placement, sign, scope: Scope::All };
+    let block = e.apply(block).unwrap().unwrap().body_occurrences[0];
+    e.poll();
+    let blend = Operation::Blend {
+        target: source.clone(),
+        occurrences: vec![block],
+        blend: Blend::Chamfer,
+        size: 5.0,
+        picks: vec![DVec3::new(25.0, 0.0, 40.0)],
+        scope: Scope::All,
+    };
+    let node = e.apply(blend).unwrap().unwrap().body_occurrences[0];
+    e.poll();
+    let m = e.modifier_removal(&source, node, &[node], Scope::All).expect("its entry");
+    assert_eq!(m.refusal, None);
+    e.apply(m.op).unwrap();
+    e.poll();
+    let ids = |e: &Editor, at: &EntityPath| e.document().resolve_container(at).unwrap().1.children.iter().map(|b| b.id).collect::<Vec<_>>();
+    assert_eq!(ids(&e, &source), [board, block]);
+    // The block out of the source.
+    e.edit_node_at(&slab, source.composition[0], false);
+    assert_eq!(e.open_part_path(), Some(source.clone()));
+    e.select(vec![block]);
+    e.move_out();
+    e.poll();
+    assert_eq!(ids(&e, &source), [board]);
+    assert_eq!(e.open_part_path(), Some(slab.clone()), "the slab open");
+    let made = ids(&e, &slab);
+    assert_eq!((made.len(), e.selection().to_vec()), (2, vec![made[1]]), "what moved selected there");
+}
+
 /// An object's menu on a node reaches it from wherever it is: its tool on it, or the node opened.
 #[test]
 fn a_node_is_reached_from_an_object_s_menu() {

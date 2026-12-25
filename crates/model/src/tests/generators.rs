@@ -1677,22 +1677,76 @@ fn a_node_of_a_source_is_dissolved_there() {
     }
 }
 
-/// A source left with no body, its last one deleted: its slabs are empty, the file
+/// A body of a source is taken out of it: a new part where it was, the slabs without it.
+#[test]
+fn a_body_of_a_source_is_taken_out() {
+    for scope in [Scope::All, Scope::This] {
+        let mut h = History::new(Document::new());
+        let (o, from, block) = cut_board_with_a_block(&mut h);
+        let copy = other(&h, o);
+        let with = slab_lengths(&h, o);
+        let op = Operation::MoveBodies { from, occurrences: vec![block], to: BodiesTo::NewPart(vec![]), copy: false, scope };
+        let made = h.apply(op).unwrap().created[0];
+        let part = h.document().resolve(&EntityPath::root(made)).unwrap().component;
+        assert!(close(volume(&h, part), 100.0 * 200.0 * 20.0));
+        assert!(alike(&slab_lengths(&h, o), &[500.0, 500.0]));
+        assert!(alike(&slab_lengths(&h, copy), if scope == Scope::All { &[500.0, 500.0] } else { &with }));
+        reopens(&h);
+    }
+}
+
+/// Inside a source, a body goes from a level to another; out of it, to the slab it was opened
+/// through, in its place.
+#[test]
+fn a_body_moves_between_the_levels_of_a_source() {
+    for scope in [Scope::All, Scope::This] {
+        let mut h = History::new(Document::new());
+        let (o, target, block) = cut_board_with_a_block(&mut h);
+        let with = slab_lengths(&h, o);
+        let group = Operation::GroupBodies { target: target.clone(), occurrences: vec![block], scope: Scope::All };
+        let group = h.apply(group).unwrap().body_occurrences[0];
+        let mut inside = target.clone();
+        inside.composition.push(group);
+        let board = h.document().resolve_container(&target).unwrap().1.children.iter().map(|b| b.id).find(|b| *b != group).unwrap();
+        let level = |path: &EntityPath| BodiesTo::Level(path.composition.clone());
+        let into = Operation::MoveBodies { from: target.clone(), occurrences: vec![board], to: level(&inside), copy: false, scope };
+        h.apply(into).unwrap();
+        assert_eq!(h.document().resolve_container(&target).unwrap().1.children.len(), 1);
+        assert_eq!(h.document().resolve_container(&inside).unwrap().1.children.len(), 2);
+        assert!(alike(&slab_lengths(&h, o), &with), "the same source, its tree changed");
+        let up = BodiesTo::Level(target.composition[..target.composition.len() - 1].to_vec());
+        h.apply(Operation::MoveBodies { from: inside, occurrences: vec![block], to: up, copy: false, scope }).unwrap();
+        assert!(alike(&slab_lengths(&h, o), &with), "the first slab holds the block itself");
+        let slab = EntityPath { composition: vec![], ..target };
+        assert_eq!(h.document().resolve_part(&slab).unwrap().1.children.len(), 2);
+        reopens(&h);
+    }
+}
+
+/// A source left with no body, its last one taken out or deleted: its slabs are empty, the file
 /// reads back, and a body added there makes them again.
 #[test]
 fn a_source_emptied_reads_back() {
-    let mut h = History::new(Document::new());
-    let o = board(&mut h);
-    slice(&mut h, o, along_x(vec![Bound::At(500.0)], vec![]), Scope::This).unwrap();
-    let target = into_source(&h, o);
-    let occurrences = vec![h.document().resolve_container(&target).unwrap().1.children[0].id];
-    let op = Operation::DeleteBodies { target: target.clone(), occurrences, scope: Scope::All };
-    h.apply(op).unwrap();
-    let (_, g) = sliced(&h, o);
-    assert!(g.outputs.iter().all(|o| h.document().part(o.part).unwrap().shape().is_empty()));
-    reopens(&h);
-    let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(LENGTH, 200.0, 20.0) };
-    let mut h = History::new(Document::from_file(&h.document().to_file().unwrap()).unwrap());
-    h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All }).unwrap();
-    assert!(alike(&slab_lengths(&h, o), &[500.0, 500.0]));
+    for deleted in [false, true] {
+        let mut h = History::new(Document::new());
+        let o = board(&mut h);
+        slice(&mut h, o, along_x(vec![Bound::At(500.0)], vec![]), Scope::This).unwrap();
+        let target = into_source(&h, o);
+        let occurrences = vec![h.document().resolve_container(&target).unwrap().1.children[0].id];
+        let op = match deleted {
+            true => Operation::DeleteBodies { target: target.clone(), occurrences, scope: Scope::All },
+            false => {
+                let to = BodiesTo::NewPart(vec![]);
+                Operation::MoveBodies { from: target.clone(), occurrences, to, copy: false, scope: Scope::All }
+            }
+        };
+        h.apply(op).unwrap();
+        let (_, g) = sliced(&h, o);
+        assert!(g.outputs.iter().all(|o| h.document().part(o.part).unwrap().shape().is_empty()));
+        reopens(&h);
+        let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(LENGTH, 200.0, 20.0) };
+        let mut h = History::new(Document::from_file(&h.document().to_file().unwrap()).unwrap());
+        h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All }).unwrap();
+        assert!(alike(&slab_lengths(&h, o), &[500.0, 500.0]));
+    }
 }

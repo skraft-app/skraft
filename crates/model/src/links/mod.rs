@@ -316,12 +316,12 @@ impl Document {
         map
     }
 
-    /// `bodies` of `part` without those following another part (linked to a source, made by a
+    /// `bodies` of `part` (or of the source of the generator `part`) without those following another part (linked to a source, made by a
     /// generator): what an edit of their shape or place applies to. `by_nodes`, for a node over
     /// bodies (a round, a chamfer, a taper): a generated body is taken, its generator naming its
     /// faces; a linked one still not. Refused when it leaves none of them.
     pub(crate) fn editable(&self, part: Id, bodies: &[Id], by_nodes: bool) -> Result<Vec<Id>> {
-        let p = self.part(part)?;
+        let p = self.content(part)?;
         let source = |id: &Id| p.child(*id).map(|b| p.body_of(b).source);
         let kept: Vec<Id> = bodies
             .iter()

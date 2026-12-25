@@ -405,6 +405,11 @@ fn on_part(d: &Document, p: &Place, peg: &Place, play: &mut impl FnMut(&str, boo
                 && let Ok((_, q, _)) = d.resolve_container(&source)
             {
                 let (lo, hi) = q.shape().vertex_bounds().unwrap();
+                for (rank, b) in q.children.iter().enumerate() {
+                    let (from, to) = (source.clone(), BodiesTo::NewPart(vec![]));
+                    let op = Operation::MoveBodies { from, occurrences: vec![b.id], to, copy: false, scope };
+                    play(&format!("{on}, its source [{rank}]"), false, op);
+                }
                 let op = Operation::StretchBodies {
                     target: source,
                     occurrences: q.children.iter().map(|b| b.id).collect(),

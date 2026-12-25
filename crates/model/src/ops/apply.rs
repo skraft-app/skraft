@@ -725,7 +725,7 @@ impl Document {
                 Ok(Outcome::default())
             }
             Operation::MoveBodies { from, occurrences: bodies, to, copy, scope } => {
-                let bodies = if *copy { bodies.clone() } else { self.editable(self.resolve_part(from)?.0, bodies, false)? };
+                let bodies = if *copy { bodies.clone() } else { self.editable(self.holder_of(from)?.0, bodies, false)? };
                 self.move_bodies(from, &bodies, to, *copy, *scope, solver)
             }
             Operation::MoveParts { from, occurrences, to, copy } => self.move_parts(from, occurrences, to, *copy, solver),

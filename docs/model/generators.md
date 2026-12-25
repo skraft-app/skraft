@@ -357,7 +357,11 @@ An operation on bodies reaches the source through a part made: the path enters t
 then its generated body, as it enters a composition (`EntityPath::composition`).
 `Document::source_through` walks that chain — under nodes too — to the generated body, and
 `apply_in_source` applies the operation to the source standing as a part of its own, then gives
-it back and remakes the parts; `resolve_container` gives the source at the part made's place.
+it back and remakes the parts; `resolve_container` gives the source at the part made's place,
+`holder_of` the whole source and the rest of the path in it: what an operation reads that works
+on the tree, not on one composition — a node undone in all its copies
+(`Operation::DissolveNode`), a body moved from a level to another
+([Moving bodies](bodies.md#moving-bodies)).
 Under « Celle-ci » (`Scope::This`), the source is first made that of the parts standing there
 alone (`separate_source`): the modules on the way made their own and, another copy placing the
 same keys, the generator copied for the occurrences of that image, as a stretch copies it, a
