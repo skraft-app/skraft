@@ -159,19 +159,27 @@ fn following(turns: Vec<crate::MadeTurn>, imprints: Vec<crate::MadeImprint>) -> 
 type Relocated = Vec<(Vec<Id>, Vec<Id>)>;
 
 impl Document {
+    /// One pass of `op` on this document, a copy of `before`: the operation, then all that follows
+    /// it. The same for both, which must make the same calls of `solver`
+    /// (docs/decisions/0092-an-operation-s-second-pass-checks-its-calls.md).
+    fn pass(&mut self, before: &Document, op: &Operation, solver: &mut dyn Solver) -> Result<Outcome> {
+        let mut outcome = self.apply_in_place(op, solver)?;
+        outcome.welds = self.weld(before, solver)?;
+        self.settle_generated(before);
+        let remade = self.update_generators(before, solver)?;
+        let imprints = self.update_imprints(before, &remade.parts, solver)?;
+        outcome.then = following(remade.turns, imprints);
+        outcome.links = self.follow_links(before, solver)?;
+        self.drop_dead_links();
+        self.settle_link_names();
+        Ok(outcome)
+    }
+
     /// Validates `op` and gathers the kernel calls it needs. On error the document is unchanged.
     pub fn prepare(&self, op: &Operation) -> Result<Prepared> {
         let mut recorder = Recorder::default();
         let mut doc = self.clone();
-        let mut outcome = doc.apply_in_place(op, &mut recorder)?;
-        outcome.welds = doc.weld(self, &mut recorder)?;
-        doc.settle_generated(self);
-        let remade = doc.update_generators(self, &mut recorder)?;
-        let imprints = doc.update_imprints(self, &remade.parts, &mut recorder)?;
-        outcome.then = following(remade.turns, imprints);
-        outcome.links = doc.follow_links(self, &mut recorder)?;
-        doc.drop_dead_links();
-        doc.settle_link_names();
+        let outcome = doc.pass(self, op, &mut recorder)?;
         if recorder.job.tasks.is_empty() {
             doc.settle_names(Some(self));
             doc.drop_unused_empty_modules();
@@ -188,15 +196,7 @@ impl Document {
     pub fn commit(&self, op: &Operation, outputs: Vec<Output>, first: FirstPass) -> Result<Applied> {
         let mut replayer = Replayer::new(outputs, first);
         let mut doc = self.clone();
-        let mut outcome = doc.apply_in_place(op, &mut replayer)?;
-        outcome.welds = doc.weld(self, &mut replayer)?;
-        doc.settle_generated(self);
-        let remade = doc.update_generators(self, &mut replayer)?;
-        let imprints = doc.update_imprints(self, &remade.parts, &mut replayer)?;
-        outcome.then = following(remade.turns, imprints);
-        outcome.links = doc.follow_links(self, &mut replayer)?;
-        doc.drop_dead_links();
-        doc.settle_link_names();
+        let outcome = doc.pass(self, op, &mut replayer)?;
         if !replayer.done() {
             return Err(Error::Invalid(Refusal::OutOfStep));
         }
