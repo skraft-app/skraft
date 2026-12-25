@@ -2232,6 +2232,8 @@ tool:
   # Both, Round and Chamfer.
   blend:
     linked_body: "Mit %{source} verknüpfte Bearbeitung: Ihre Kanten folgen %{source}; lösen Sie die Verknüpfung, um sie zu ändern"
+    option:
+      scope_tip: "Was die Operation ändert (%{alt_key}: umschalten)"
     step:
       edges: "Die Kanten wählen"
     hint:
