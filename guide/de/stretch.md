@@ -45,12 +45,12 @@ Hier eine Traverse von 600 Länge mit einem Loch nahe jedem Ende.
 <!-- src: 3d0b8301ca28 -->
    ![Die auf 800 gestreckte Traverse: Jedes Loch ist 50 von seinem Ende entfernt geblieben](../images/de/stretch-04-stretched.png)
 
-<!-- src: 35a341bc0d49 -->
-Die Trennebenen teilen das Teil in Abschnitte: Jeder Abschnitt verschiebt sich entsprechend, und
-nur das Material, das eine Ebene durchquert, wird länger. Eine Ebene lässt sich durch Ziehen
-verschieben, hinzufügen (mit gehaltener Kopiertaste) oder entfernen (mit der anderen Taste
-gehalten). Ein Griff zwischen zwei Ebenen verschiebt das Material zwischen ihnen, die Gesamtlänge
-bleibt gleich.
+<!-- src: 66ca43a3641c -->
+Die Trennebenen teilen das Teil in Abschnitte. Je weiter ein Abschnitt vom festen Ende entfernt
+ist, desto weiter verschiebt er sich; länger wird nur das Material, durch das eine Ebene verläuft.
+Eine Ebene lässt sich durch Ziehen verschieben. Bei gehaltener Kopiertaste kommt eine Ebene hinzu,
+bei gehaltener anderer Taste wird eine entfernt. Ein Griff zwischen zwei Ebenen verschiebt das
+Material zwischen ihnen, die Gesamtlänge bleibt gleich.
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben

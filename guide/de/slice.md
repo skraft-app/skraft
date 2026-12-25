@@ -107,7 +107,7 @@ nächsten erhalten.
 <!-- src: ca91adf7135c -->
 ![Die Optionen von “Trennen”, nummeriert wie unten](../images/de/slice-02-options.png)
 
-<!-- src: b0d97476916f -->
+<!-- src: f38c2756f911 -->
 1. **“Auswahl”: “Kontext”**: Ein Klick nimmt das Teil oder das Modul unter dem Mauszeiger, auf der
    Ebene des geöffneten Kontexts.
 2. **“Auswahl”: “Teile”**: Ein Klick nimmt das Teil unter dem Mauszeiger, in beliebiger Tiefe.
@@ -115,7 +115,7 @@ nächsten erhalten.
 4. **“Bezug”: “3 Punkte”**: Die Ebenen verlaufen parallel zur Ebene durch drei angeklickte Punkte.
    Ab dem ersten Punkt erscheint die Linie, dann das Dreieck; der dritte Punkt bestätigt die Ebene.
 5. **“Achsen”: “Modell”**: Die Pfeiltasten verwenden die Achsen des Modells.
-6. **“Achsen”: “Kontext”**: die Achsen des geöffneten Moduls oder Teils.
+6. **“Achsen”: “Kontext”**: die Achsen des geöffneten Moduls.
 7. **“Achsen”: “Instanz”**: die eigenen Achsen des Teils.
 8. **“Umfang”: “Nur diese”**: Nur die getrennte Instanz ändert sich; die anderen behalten das ganze
    Teil.

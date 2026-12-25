@@ -65,14 +65,14 @@ einem Zug rückgängig machen.
 <!-- src: bc67e09b0c23 -->
   ![Die Ecke entlang der unteren Seite verschoben, am Hilfspunkt eingerastet](../images/de/profile-05-corner-guide.png)
 
-<!-- src: 31d1cacf7fe5 -->
+<!-- src: 8fa70cea111b -->
 - **Eine Seite**, an beliebiger Stelle gefasst, verschiebt sich parallel zu sich selbst; ihre
   Nachbarn werden länger oder kürzer. Eine gewölbte Seite behält ihre Wölbung.
 - **Eine Seite bei gehaltener Umschalttaste** versetzt die ganze Kontur: Alle Seiten rücken um
   denselben Abstand nach außen oder innen, wie eine parallel um das Teil gezogene Linie. Schon
   beim Darüberfahren leuchtet die ganze Kontur auf, und der Mauszeiger zeigt “Umriss versetzen”.
-  Die Abrundungen folgen: Eine nach außen gerundete Ecke wird größer, eine nach innen
-  gerundete kleiner, bis sie scharf wird. Scharfe Ecken bleiben scharf. Die Umschalttaste lässt
+  Die Abrundungen folgen: Wird die Kontur größer, wächst der Radius einer nach außen gerundeten
+  Ecke, und der einer nach innen gerundeten schrumpft, bis die Ecke scharf ist. Scharfe Ecken bleiben scharf. Die Umschalttaste lässt
   sich während der Geste loslassen oder drücken: So wechselt sie zwischen der einzelnen Seite
   und der ganzen Kontur.
 
