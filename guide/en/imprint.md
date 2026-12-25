@@ -2,13 +2,13 @@
 # Imprint
 
 <!-- src: 7b7c0c116ee9 -->
-“Imprint” hollows in a part the shape of another going through it, and keeps the link: when the
-part imprinting moves or changes, the imprint follows. It is the way to make a housing, a groove
-or a mortise that stays right. The part **A** is the one hollowed, the part **B** the one whose
-shape is imprinted.
+When one part goes into another, “Imprint” hollows out the shape of the first in the second and
+keeps the two linked. If the part that makes the imprint moves or changes, the imprint follows. Use
+it for a housing, a groove or a mortise that always fits. Part **A** is the part that is hollowed
+out, and part **B** is the part whose shape is imprinted.
 
 <!-- src: aab31af6e6e6 -->
-Here, a shelf going 10 into an upright.
+In this example, a shelf goes 10 mm into an upright.
 
 <!-- src: f426e863e1d6 -->
 1. In the “Compose” tab, “Components” group, choose “Imprint”.
@@ -17,60 +17,62 @@ Here, a shelf going 10 into an upright.
    ![“Imprint” in the ribbon's “Components” group](../images/en/imprint-01-tool.png)
 
 <!-- src: 1a2887450a1d -->
-2. Click the part A gone through: the upright.
-3. Click the part B imprinting its shape: the shelf.
-4. A window says what will be done, and lets you leave some play around (“Opening clearance”)
-   and at the bottom (“Depth clearance”). Click “Imprint”.
+2. Click part A, which the other part goes into: the upright.
+3. Click part B, whose shape is imprinted: the shelf.
+4. A dialog tells you what will be done. You can leave some clearance around the part (“Opening
+   clearance”) and at the bottom (“Depth clearance”). Click “Imprint”.
 
 <!-- src: 5e85d062e395 -->
-   ![The “Imprint” window](../images/en/imprint-02-dialog.png)
+   ![The “Imprint” dialog](../images/en/imprint-02-dialog.png)
 
 <!-- src: ab0b7ad573fc -->
-The upright now has a housing, seen here with the shelf hidden:
+The upright now has a housing, which you can see here with the shelf hidden:
 
 <!-- src: 8af81cd44d59 -->
-![The shelf's housing in the upright](../images/en/imprint-03-housing.png)
+![The housing for the shelf in the upright](../images/en/imprint-03-housing.png)
 
 <!-- src: 76149fcfa004 -->
-If the shelf is moved up 100, its housing moves up with it:
+If you move the shelf up by 100 mm, its housing moves with it:
 
 <!-- src: 0bacb719838c -->
-![The housing followed the shelf](../images/en/imprint-04-moved.png)
+![The housing has followed the shelf](../images/en/imprint-04-moved.png)
 
 <!-- src: 8b2920548cc3 -->
-The housing is a linked machining: it is not changed directly, it follows the shelf. In the
-“Navigator”, both ends of the link carry the tool's icon, in green: on the left of the name in the
-housing's row, whose sign is padlocked; on the right in the shelf's. A number beside the latter says
-how many instances it hollows, from two up.
+The housing is a linked machining: you cannot edit it directly, because it follows the shelf. In the
+“Navigator”, the tool's icon appears in green at both ends of the link. In the row of the housing,
+it is on the left of the name, and there is a padlock on the symbol at the end of the row. In the
+row of the shelf, it is on the right. If the shelf hollows out two or more instances, their number
+appears next to that icon.
 
 <!-- src: e648e89de338 -->
 ![The housing and the shelf in the “Navigator”](../images/en/imprint-05-navigator.png)
 
 <!-- src: 2827da40a26e -->
-When the upright is open, the housing is dashed, and a green tag points it out
-([Recognising a body that follows](bodies.md#recognising-a-body-that-follows)).
+When you open the upright, the edges of the housing are dashed, and a green tag points to it
+([Recognizing a body that follows](bodies.md#recognizing-a-body-that-follows)).
 
 <!-- src: 32a43f441c4a -->
-![The upright open, the imprint's tag](../images/en/imprint-06-tag.png)
+![The upright is open, with the tag of the imprint](../images/en/imprint-06-tag.png)
 
 <!-- src: 6ab0bd57c284 -->
-To make the housing independent, right-click:
+To make the housing independent, right-click one of these:
 
 <!-- src: 513bbf96977f -->
-- its row or its tag, “Break the Link”: it becomes an ordinary machining;
-- the shelf's row, “Break the Links”: all the machinings it hollowed become so, except those that
-  another part hollows too.
+- The row or the tag of the housing, then choose “Break the Link”. The housing becomes an ordinary
+  machining.
+- The row of the shelf, then choose “Break the Links”. All the machinings it hollowed out become
+  ordinary machinings, except those that another part hollows out too.
 
 <!-- src: f8878edc8ad9 -->
-The shapes stay as they are.
+The shapes do not change.
 
 <!-- src: 3a66363b15b9 -->
-To hollow a shape once and for all, with no link, use [Subtract](difference.md) with “Keep B”
+To hollow out a shape once and for all, without a link, use [Subtract](difference.md) with “Keep B”
 instead.
 
 <!-- src: af1b7967e28a -->
 ## Good to know
 
 <!-- src: e5b575163152 -->
-- “Imprint” takes whole parts: the tool is not available in an open part, where only bodies
-  are taken.
+- “Imprint” works on whole parts. The tool is not available while a part is open, because you can
+  only select its bodies.

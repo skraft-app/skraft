@@ -97,13 +97,13 @@ vorherige wird nicht neu ausgeführt.
 <!-- src: d6f1f9d3e532 -->
 ## In den Feldern
 
-<!-- src: 3e7a18f1cb81 -->
+<!-- src: 289f46721d33 -->
 Die Felder in der Karte des Werkzeugs, in den “Elementinfos” und in den Fenstern nehmen dieselben
 Eingaben an. In der Karte des Werkzeugs und in den “Elementinfos” übernimmt die Eingabetaste oder
-ein Klick an eine andere Stelle den Wert; Esc stellt den vorherigen wieder her. Das `×` am Ende
-eines Feldes, sofern vorhanden, setzt es mit einem Klick zurück: Eine Zahl erhält wieder ihren
-Ausgangswert (2 mm für den Radius von “Abrunden”, 0, wenn es keinen gibt), ein Name wird geleert,
-um einen anderen einzugeben.
+ein Klick an eine andere Stelle den Wert; Esc stellt den vorherigen wieder her. Manche
+Felder haben am Ende ein `×`: Ein Klick darauf setzt eine Zahl auf ihren Standardwert zurück (2 mm
+für den Radius von “Abrunden”, 0, wenn es keinen gibt) und leert einen Namen, sodass sich ein
+anderer eingeben lässt.
 
 <!-- src: 4d8b6601bd03 -->
 ## Wenn die Eingabe abgelehnt wird

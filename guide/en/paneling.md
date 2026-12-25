@@ -2,199 +2,212 @@
 # Panel
 
 <!-- src: 7b39ccb8bedf -->
-“Panel” lines the faces of a part with panels of a thickness: a carcass drawn as a mere volume
-becomes its sides, its top, its bottom and its back. The panels stay tied to the original volume,
-which becomes their source part: you can still change the faces taken, the thickness or the
-joints, or change the source, and the panels follow.
+“Panel” lines the faces of a part with panels of a given thickness. For example, you can draw a
+cabinet carcass as a simple volume, then turn it into sides, a top, a bottom and a back. The panels
+stay linked to the original volume, which becomes their source part. You can still change the
+selected faces, the thickness or the joints, or edit the source, and the panels follow.
 
 <!-- src: 2e0e79c754b9 -->
-Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut by default. It is also
+Where: “Build” tab, the ▾ menu of the “Reshape” group. No default shortcut. It is also
 among the quick tools, offered after each creation.
 
 <!-- src: c1c2736dcbb4 -->
 ## Step by step
 
 <!-- src: 0116a187de21 -->
-1. Click the name of the “Reshape” group to open its menu, then choose “Panel”. Its pin adds it
-   to the group's buttons.
+1. Click the name of the “Reshape” group to open its menu, then choose “Panel”. Click its pin to add
+   it to the buttons of the group.
 
 <!-- src: e2c95b594677 -->
    ![“Panel” in the menu of the ribbon's “Reshape” group](../images/en/paneling-01-tool.png)
 
 <!-- src: c61792d49cad -->
-2. Click the part to panel, at any depth: the tool takes a part, never a module. When a part is
-   already selected, the tool takes it and goes on to the next step. Its edges show as
-   wireframe, and a grey dot marks each flat face; the face under the pointer is tinted magenta.
+2. Click the part to panel, no matter how deeply it is nested. The tool only works on parts, never
+   on modules. If a part is already selected, the tool uses it and goes straight to the next step.
+   The edges of the part are drawn as a wireframe, and each flat face has a gray dot. The face under
+   the pointer is tinted magenta.
 
 <!-- src: a8c1130245ec -->
-   ![The carcass's volume, a dot on each of its faces](../images/en/paneling-03-dots.png)
+   ![The volume of the carcass, with a dot on each face](../images/en/paneling-03-dots.png)
 
 <!-- src: 0da5d364c794 -->
-3. Click the dots of the faces to line, or drag from one dot to the next: they turn magenta, and
-   the panels show as they will be. **The order matters**: with a flat joint, the first panel
-   runs through, the next one butts against it. Here the top, the bottom, the two sides, then the
-   back; the front face stays open. A dot clicked again lets its face go.
+3. Click the dots of the faces to line, or drag from one dot to another. The dots turn magenta, and
+   the panels appear as they will be. **The order matters**: with a flat joint, the first panel runs
+   all the way through and the next one butts against it. Here, the order is the top, the bottom,
+   the two sides, then the back. The front face stays open. Click a dot again to deselect its face.
 
 <!-- src: 8ebf692e4ed8 -->
-   ![The top and the bottom run through, the sides between them, the back between the sides](../images/en/paneling-04-panels.png)
+   ![The top and bottom run all the way through, the sides fit between them, and the back fits between the sides](../images/en/paneling-04-panels.png)
 
 <!-- src: c90c5631f81b -->
-4. Type the thickness if needed: `19`, then Enter.
-5. Enter, or the steps bar's ✓, makes the panels.
+4. If you need another thickness, type it, for example `19`, then press Enter.
+5. Press Enter, or click ✓ in the steps bar, to make the panels.
 
 <!-- src: 641fddc4f45d -->
-   ![The carcass: five panels](../images/en/paneling-05-made.png)
+   ![The finished carcass, made of five panels](../images/en/paneling-05-made.png)
 
 <!-- src: 607f6a1e5661 -->
-The volume has become a module "Paneling#1" holding its panels, each a part of the “Parts
-list”: here the top and the bottom, of the same shape, are two instances of one part, and so are
-the sides. Each panel keeps a body "Panel", dashed when the part is open, and a purple mark, on
-the right of its row in the navigator, recalls that it follows its source
-([Recognising a body that follows](bodies.md#recognising-a-body-that-follows)).
+The volume is now a module, "Paneling#1", that contains the panels. Each panel is a part in the
+“Parts list”. Here, the top and bottom have the same shape, so they are two instances of a single
+part, and so are the sides. Each panel contains a body named "Panel". The body has dashed edges when
+you open the part, and a purple mark on the right of its row in the navigator reminds you that it
+follows a source (see [Recognizing a body that follows](bodies.md#recognizing-a-body-that-follows)).
 
 <!-- src: ee54acee7177 -->
-The paneling can still be changed: the right click on a panel, in the navigator or in the view,
-offers “Edit the Paneling” or “Edit the Source Part”, on the module too; likewise, once the panel is
-open, a double click on its body "Panel". It is also the way to a panel its source can no longer
-make (its face gone): empty in the view, it keeps its row in the navigator. The first takes “Panel”
-up again on the source, its dots and its panels shown: you take or let go of faces, change the
-thickness, the direction or the joints; a click outside the dashed frame, or Enter, applies the
-changes, Esc drops them, Undo too (a second Undo undoes what came before). The second opens the
-source to change it as a part, with every tool; the panels, hidden while it is open, follow, with
-their joints. Stretching the module stretches the source alike: during the gesture, the stretched
-source shows dashed. Stretching a panel alone detaches it first, then stretches it as a part, in
-every direction, thickness included; the tool says so on the grip. “Detach”, in the right-click menu
-of a panel, makes it independent of its source.
+You can edit the paneling later. Right-click a panel or the module, in the navigator or in the view,
+and choose “Edit the Paneling” or “Edit the Source Part”. If the panel is open, you can also
+double-click its "Panel" body. This is also how you get to a panel that its source can no longer
+make because its face is gone: nothing is visible in the view, but the panel still has its row in
+the navigator. “Edit the Paneling” opens “Panel” again on the source, with its dots and panels
+displayed. You can select or deselect faces, and change the thickness, the direction or the joints.
+Click outside the dashed frame or press Enter to apply the changes. Press Esc or use Undo to discard
+them (a second Undo reverts the previous action). “Edit the Source Part” opens the source so that
+you can edit it like any part, with all the tools. The panels are hidden while the source is open,
+and they follow your changes, along with their joints. Stretching the module also stretches the
+source, which is drawn with dashed lines while you stretch it. If you stretch a single panel, it is
+detached first, then stretched like any other part, in any direction, including its thickness. The
+tool warns you when you hover over the grip. To make a panel independent of its source, right-click
+it and choose “Detach”.
 
 <!-- src: 1840f2a82f27 -->
-To go back to the volume you started from, even long after: “Remove the Paneling”, in the same
-menu, on a panel or on the module.
+To return to the original volume, even much later, choose “Remove the Paneling” from the same menu,
+on a panel or on the module.
 
 <!-- src: 1c3917848bfb -->
-![The right-click menu of a panel, “Remove the Paneling” under “Edit the Paneling”](../images/en/paneling-09-remove.png)
+![The right-click menu of a panel, with “Remove the Paneling” below “Edit the Paneling”](../images/en/paneling-09-remove.png)
 
 <!-- src: 52d8973fb3b5 -->
-The volume takes its place again, as its source is now. The panels go, with the machinings added to
-them, and with them whatever was made from them afterwards, a sliced side for example. A detached
-panel stays; a message recalls it. Undo brings everything back.
+The volume returns to its place, in the current state of its source. The panels are removed, along
+with any machinings you added to them and anything you made from them afterward, such as a side you
+sliced. Detached panels stay, and a message reminds you of this. Undo restores everything.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
 
 <!-- src: de43e68064a3 -->
-([Typing values](values.md))
+See [Typing values](values.md).
 
 <!-- src: e14b05a95fe7 -->
-- **The thickness** (“Thickness”): `19`, the panels' thickness; `19x` too. It can be typed at
-  any time: before taking the part, it sets the thickness of the next panels; once the part is
-  taken, before or after the faces. It stays for the next panelings.
+- **The thickness** (“Thickness”): type `19` or `19x` to set the thickness of the panels. You can
+  type it at any time. Before you select a part, it sets the thickness of the next panels. Once a
+  part is selected, you can type it before or after selecting the faces. The thickness is kept for
+  the next panelings.
 
 <!-- src: a6b0c2d92780 -->
-## The options
+## Options
 
 <!-- src: 7ccc7169c6ff -->
-They show in the tool's cards, under the ribbon, and are kept from one time to the next.
+The options are in the tool's cards, below the ribbon. Skraft remembers them for the next time you use
+the tool.
 
 <!-- src: ac2544d35317 -->
-![The options of “Panel”, numbered as below](../images/en/paneling-02-options.png)
+![The options of “Panel”, numbered as in the list below](../images/en/paneling-02-options.png)
 
 <!-- src: 7647d9ed1348 -->
-1. **“Thickness”**: the panels' thickness, 18 to begin with.
-2. **“Direction”: “Inward”**: the panels inside the volume, its outside kept.
-3. **“Direction”: “Outward”**: the panels outside the volume, its inside kept.
-4. **“Joint”: “Flat Joint”**: at each edge, the first panel taken runs through, the next one
-   butts against it.
-5. **“Joint”: “Miter Joint”**: at each edge, the two panels are cut on the bisector. Changing
-   the joint puts back the edges toggled with a click.
-6. **“Scope”: “This One”**: only the instance panelled changes; the others keep the volume.
-7. **“Scope”: “All Instances”**: every instance of the part is panelled.
-8. **“Reuse Parts”**: the panels of identical shape are instances of one part.
-9. **“Mirror Layout”**: with the previous one, the panels that mirror each other, the facing
-   sides of a carcass, are one part too, laid mirrored.
+1. **“Thickness”**: the thickness of the panels, initially 18 mm.
+2. **“Direction”: “Inward”**: the panels are inside the volume, so its outer dimensions stay the
+   same.
+3. **“Direction”: “Outward”**: the panels are outside the volume, so its inner dimensions stay the
+   same.
+4. **“Joint”: “Flat Joint”**: at each edge, the first panel you selected runs all the way through
+   and the next one butts against it.
+5. **“Joint”: “Miter Joint”**: at each edge, the two panels are cut along the bisector of the angle.
+   Changing the joint type resets any edges you have switched by clicking them.
+6. **“Scope”: “This One”**: only the instance you panel changes. The others remain volumes.
+7. **“Scope”: “All Instances”**: all the instances of the part are paneled.
+8. **“Reuse Parts”**: panels with the same shape are instances of a single part.
+9. **“Mirror Layout”**: when used with the previous option, panels that are mirror images of each
+   other, such as the opposite sides of a carcass, are also a single part, placed as a mirrored
+   copy.
 
 <!-- src: 033ee144f2c9 -->
-## The keys
+## Keys
 
 <!-- src: ee1f0a7847f6 -->
-On Mac, the copy key is Option and the other key Cmd; elsewhere, Ctrl and Alt.
+On a Mac, the copy key is Option and the alternate key is Cmd. On other systems, they are Ctrl and
+Alt.
 
 <!-- src: 161668d73759 -->
 | Step | Key | Effect |
 |---|---|---|
-| Picking the part | click | Take the part |
-| Picking the part | Shift | Add or remove a part from the selection |
-| Faces | click on a dot | Take the face, or let it go if it is taken |
-| Faces | drag over the dots | Take the faces in order, or let them go if the first one is taken |
-| Faces | copy key | Take all the faces of identical shape, lit when hovered |
-| Faces | click on an edge | Toggle its joint: flat joint or miter joint |
-| Faces | Shift on a dot | All the edges between this face and the faces taken, toggled with one click |
-| Faces | other key | Toggle the “Scope” |
-| Faces | Tab | Go to the other “Direction” |
+| Selecting the part | Click | Select the part |
+| Selecting the part | Shift | Add a part to the selection, or remove it |
+| Faces | Click a dot | Select the face, or deselect it if it is already selected |
+| Faces | Drag over the dots | Select the faces in order, or deselect them if the first one is already selected |
+| Faces | Copy key | Select all the faces with the same shape, which are highlighted when you hover over one of them |
+| Faces | Click an edge | Switch its joint between flat joint and miter joint |
+| Faces | Shift on a dot | Click to switch all the edges between this face and the selected faces at once |
+| Faces | Alternate key | Switch the “Scope” |
+| Faces | Tab | Switch to the other “Direction” |
 | Faces | Enter | Make the panels |
-| Faces | Esc | Let the faces go, back to picking the part |
-| Paneling edited | Enter, click outside the frame | Apply the changes |
-| Paneling edited | Esc | Drop the changes |
+| Faces | Esc | Deselect the faces and go back to selecting the part |
+| Editing the paneling | Enter, click outside the frame | Apply the changes |
+| Editing the paneling | Esc | Discard the changes |
 
 <!-- src: af1b7967e28a -->
 ## Good to know
 
 <!-- src: 72e0159528fe -->
-- “Panel” takes a whole part: the tool is not available in an open part, of which only the
-  bodies are taken.
-- “This part has no planar face to panel”: only the flat faces carry a dot; a curved face, a
-  cylinder or a round, has none, but borders its neighbours.
-- “No face to panel”: Enter with no face taken.
-- “The thickness must be positive”: a zero or negative thickness typed.
-- A panel the computation cannot make is missing from the preview and its dot turns red; hovered,
-  it says “This panel cannot be computed with these settings”. As long as a dot is red, the
-  validation is refused: “A panel cannot be computed: change the thickness, the order of the
-  faces or the joints”.
-- A panel does not go outside the part: where a chamfer smaller than the thickness would let it
-  stick out, it is cut flush with the next face (“Inward” direction). Outward, it does not go into
-  the part: facing a wall that is too close, it is notched.
-- Two panels with no edge in common do not overlap, behind a round tighter than the thickness for
-  example. With “Flat Joint”, the first one taken runs through and the next one butts against it;
-  with “Miter Joint”, both are cut halfway and may stay one same part.
-- “This panel would be thinner than asked: the part or another panel leaves it no room”: on a red
-  dot, two panels of 18 in a part 30 wide, or a panel of 40 in a groove of 30, for example. Reduce
-  the thickness or leave one of the faces.
-- A red dot as soon as the pointer reaches the part, before any computation: hovered, it says
-  “This face cannot be lined: the part does not tell it apart from another face”. It happens to
-  a face cut in two, by a groove for example: its two pieces stay the same face for the part.
-  Clicking the dot does not take the face.
-- A detached panel (“Detach”, or a panel stretched alone) keeps its face taken when the paneling
-  is opened again, but its dot is hollow, crossed out, and its panel is not drawn; hovered, it
-  says “Panel detached: this face still sets the others' joints, but its panel is no longer
-  made. Leave it, then take it again, to make a panel again”. Validating does not make it again.
-- A moved panel keeps its offset: the paneling or the source part opened from this panel show where
-  the others are, and the volume comes back there if the paneling is removed.
-- The holes of a face are ignored: its panel is solid.
-- A curved face that carries on its neighbour smoothly, a round, borders it square, where it
-  starts: a side stops at the start of the round.
-- A bent face that meets its neighbour at an angle, the bowed front of a carcass or the flank of
-  a slice of cylinder, borders it exactly: the panel's edge follows the curve, whether it bulges
-  or hollows.
+- “Panel” only works on whole parts. It is not available inside a part you have opened, where you
+  can only select bodies.
+- “This part has no planar face to panel”: only flat faces have a dot. Curved faces, such as a
+  cylinder or a round, do not have one, but they still limit the panels next to them.
+- “No face to panel”: you pressed Enter without selecting a face.
+- “The thickness must be positive”: you typed a thickness of zero or less.
+- If a panel cannot be computed, it is missing from the preview and its dot turns red. Hover over
+  the dot to see “This panel cannot be computed with these settings”. You cannot confirm while a dot
+  is red: “A panel cannot be computed: change the thickness, the order of the faces or the joints”.
+- In the “Inward” direction, a panel never extends outside the part. If a chamfer smaller than the
+  thickness would let it stick out, the panel is cut flush with the next face. In the “Outward”
+  direction, a panel never enters the part. If it faces a wall that is too close, it is notched.
+- Two panels that do not share an edge never overlap, for example behind a round whose radius is
+  smaller than the thickness. With “Flat Joint”, the panel you selected first runs all the way
+  through and the next one butts against it. With “Miter Joint”, both are cut halfway and can still
+  be the same part.
+- “This panel would be thinner than asked: the part or another panel leaves it no room”: this
+  message appears on a red dot, for example with two 18 mm panels in a part 30 mm wide, or a 40 mm
+  panel in a 30 mm groove. Reduce the thickness or deselect one of the faces.
+- A dot can be red as soon as you hover over the part, before anything is computed. Hover over the
+  dot to see “This face cannot be lined: the part does not tell it apart from another face”. This
+  happens when a face is cut in two, for example by a groove: the part still treats both pieces as
+  the same face. Clicking the dot does not select the face.
+- The face of a detached panel (after “Detach”, or after stretching a single panel) is still
+  selected when you edit the paneling again, but its dot is hollow and crossed out, and its panel is
+  not drawn. Hover over the dot to see “Panel detached: this face still sets the others' joints, but
+  its panel is no longer made. Leave it, then take it again, to make a panel again”. Confirming does
+  not make the panel again.
+- If you move a panel, it keeps its offset. If you then open the paneling or the source part from
+  that panel, it appears where the other panels are. The volume also returns there if you remove the
+  paneling.
+- Holes in a face are ignored: its panel is solid.
+- If a curved face continues smoothly from the face next to it, as a round does, the panel is cut
+  square where the curve starts. A side, for example, stops where the round begins.
+- If a curved face meets the face next to it at an angle, such as the bowed front of a carcass or
+  the curved side of a cylinder segment, the edge of the panel follows the curve exactly, whether it
+  bulges outward or inward.
 
 <!-- src: c70b72b65b13 -->
-  ![A carcass with a bowed front: the top and the bottom follow the front, the sides' front edge its curve](../images/en/paneling-06-bow.png)
+  ![A carcass with a bowed front: the top and bottom follow the front, and the front edges of the sides follow its curve](../images/en/paneling-06-bow.png)
 
 <!-- src: 1130534165d3 -->
-- Along a round or a circle, the panel's edge is exactly curved. It follows its neighbours: if
-  the panel runs under the sides' edges, its round widens by the thickness, if it butts against
-  them, it tightens, with no step at the joint. An arc that meets a side at an angle keeps the
-  part's outline: the top of a bowed carcass, made after its sides, follows the front without
-  stepping back. The lid of a cylinder is a flush disc.
-- The parts are numbered in the order of the faces taken ("Part#1", "Part#2"…), and numbered
-  again when you edit the paneling or a panel takes its own part; a part you renamed keeps its
-  name.
-- Panels of the same shape stay so as long as the source does not make them different; if it
-  changes, they split into separate parts.
+- Along a round or a circle, the edge of the panel is an exact curve that matches the panels next to
+  it. If the panel runs under the edges of the sides, the radius of its round increases by the
+  thickness. If it butts against them, the radius decreases. Either way, there is no step where they
+  meet. If an arc meets a side at an angle, it keeps the outline of the part: the top of a bowed
+  carcass, made after its sides, follows the front without being set back. The lid of a cylinder is
+  a flush disk.
+- Parts are numbered in the order you selected the faces ("Part#1", "Part#2"…). They are renumbered
+  when you edit the paneling or when a panel becomes a separate part. Parts you have renamed keep
+  their names.
+- Panels with the same shape remain a single part until a change to the source makes them different.
+  They then become separate parts.
 
 <!-- src: 77c43a270dc4 -->
 ## See also
 
 <!-- src: abcace32e8cc -->
-- [Slice](slice.md): cut a part in pieces, all tied to their source.
-- [Trim](trim.md): cut a part and keep one side only.
-- [Stretch](stretch.md): lengthen the module and its whole source, or a panel alone, detached.
-- [How Skraft models](modelling.md): the parts and their bodies.
+- [Slice](slice.md): cut a part into pieces, all linked to their source.
+- [Trim](trim.md): cut a part and keep only one side.
+- [Stretch](stretch.md): lengthen the module along with its source, or a single panel, which is then
+  detached.
+- [How Skraft models](modelling.md): parts and their bodies.

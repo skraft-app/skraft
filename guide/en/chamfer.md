@@ -2,11 +2,12 @@
 # Chamfer
 
 <!-- src: 367359a753f4 -->
-“Chamfer” cuts a part's edges on a slant, the same distance on each face, as a chamfer bit does:
-the ends of a tabletop, the edge of a shelf. It works as “Round” does.
+“Chamfer” cuts the edges of a part at an angle, by the same distance on each face, like a chamfer
+bit. Use it for the ends of a tabletop or the edge of a shelf, for example. It works the same way as
+“Round”.
 
 <!-- src: d79a81e510f3 -->
-Where: the “Build” tab, “Reshape” group. No shortcut by default.
+Where: “Build” tab, “Reshape” group. No default shortcut.
 
 <!-- src: c1c2736dcbb4 -->
 ## Step by step
@@ -18,67 +19,69 @@ Where: the “Build” tab, “Reshape” group. No shortcut by default.
    ![“Chamfer” in the ribbon's “Reshape” group](../images/en/chamfer-01-tool.png)
 
 <!-- src: b1864628e8a3 -->
-2. Click the edges to chamfer. A double click takes a whole run of edges going on from one
-   another.
-3. Type the distance: `10`, then Enter. The result shows before it is applied.
-4. Enter applies the chamfer.
+2. Click the edges to chamfer. Double-click an edge to select the whole chain of edges that continue
+   smoothly from it.
+3. Type the distance, `10`, then press Enter. A preview of the result appears before you apply it.
+4. Press Enter to apply the chamfer.
 
 <!-- src: 51c195b40641 -->
    ![The tabletop with chamfered ends](../images/en/chamfer-02-chamfered.png)
 
 <!-- src: 336891a4c843 -->
-All the edges chosen must be of one part, or of one body in an open part. The chamfer stays
-editable: you find it again by opening the part, where its distance can be changed in the entity
-info, and “Edit” takes the choice of the edges up again. A double click on it also offers “Edit
-the Chamfer”, or “Edit the Body” to reach what it chamfers.
+All the edges you select must belong to the same part, or to the same body inside the part you have
+opened. You can edit the chamfer later. Open the part to find it, then change its distance in the
+entity info, or click “Edit” there to change the selected edges. You can also double-click the
+chamfer and choose “Edit the Chamfer”, or “Edit the Body” to get to the body it chamfers.
 
 <!-- src: 6ee82696f5f4 -->
-To go back to the sharp edges: with the part open, right-click the chamfer and choose “Remove the
-Chamfer”. The body gets its former shape back, in all its instances in the part.
+To restore the sharp edges, open the part, right-click the chamfer and choose “Remove the Chamfer”.
+The body returns to its previous shape, in all its instances within the part.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
 
 <!-- src: 443329f92fc5 -->
-- **The distance** (“Distance”): `10`, what the chamfer takes off each face of the edge, at any
-  time while choosing the edges ([Typing values](values.md)).
+- **The distance** (“Distance”): for example `10`. This is how much the chamfer removes from each
+  face along the edge. You can type it at any time while selecting edges (see [Typing
+  values](values.md)).
 
 <!-- src: a6b0c2d92780 -->
-## The options
+## Options
 
 <!-- src: 60948aeedbe1 -->
-They show in the tool's card, under the ribbon, and are kept from one time to the next.
+The options are in the tool's card, below the ribbon. Skraft remembers them for the next time you use
+the tool.
 
 <!-- src: a676ea3ad6be -->
-![“Chamfer”'s options, numbered as below](../images/en/chamfer-03-options.png)
+![The options of “Chamfer”, numbered as in the list below](../images/en/chamfer-03-options.png)
 
 <!-- src: 0abf90bd5330 -->
-1. **“Distance”**: the chamfers' distance, the same on both faces: a chamfer at 45° between two
-   square faces. Its `×` puts back 2 mm.
+1. **“Distance”**: the distance of the chamfers, which is the same on both faces. Between two faces
+   at right angles, this gives a 45° chamfer. Click `×` to reset the distance to 2 mm.
 
 <!-- src: 033ee144f2c9 -->
-## The keys
+## Keys
 
 <!-- src: b8665ad7fb0c -->
 | Step | Key | Effect |
 |---|---|---|
-| Choosing the edges | click | Add an edge, or remove an edge already chosen |
-| Choosing the edges | double click | Take the whole run of edges going on without a break |
-| Choosing the edges | Enter | Apply the chamfer |
-| Choosing the edges | Escape | Remove all the edges chosen |
+| Selecting edges | Click | Add an edge, or remove an edge that is already selected |
+| Selecting edges | Double-click | Select the whole chain of edges that continue smoothly from this one |
+| Selecting edges | Enter | Apply the chamfer |
+| Selecting edges | Esc | Deselect all the edges |
 
 <!-- src: af1b7967e28a -->
 ## Good to know
 
 <!-- src: 8b39f249127a -->
-- Edges of another body or another part are not added to the choice under way.
-- “Machining linked to Shelf: its edges follow Shelf, break the link to change them”: the edges
-  of a linked machining, made by “Imprint”, follow their original part.
+- You cannot add edges of another body or another part to the current selection.
+- “Machining linked to Shelf: its edges follow Shelf, break the link to change them”: this is a
+  linked machining made with “Imprint”, so its edges follow the part it comes from.
 
 <!-- src: 77c43a270dc4 -->
 ## See also
 
 <!-- src: 3d9c802ae14c -->
-- [Round](round.md): round the edge rather than cut it.
-- [Dimensioning and annotating a sheet](annotate.md): dimension a chamfer.
-- [How Skraft models](modelling.md): a part's solids.
+- [Round](round.md): round an edge instead of cutting it.
+- [Dimensioning and annotating a sheet](annotate.md): add a dimension for a chamfer.
+- [How Skraft models](modelling.md): the solids that make up a part.

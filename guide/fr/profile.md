@@ -55,9 +55,9 @@ Chaque poignée a un seul geste. Elle se prend d'un clic et se pose d'un autre, 
 - **Un côté avec Maj maintenue** décale tout le contour : tous les côtés s'éloignent ou se
   rapprochent de la même distance, comme un trait parallèle tracé autour de la pièce. Dès le
   survol, tout le contour s'allume et le pointeur affiche « Décaler le contour ». Les congés
-  suivent : un coin arrondi vers l'extérieur grandit, un coin arrondi vers l'intérieur
-  rétrécit, jusqu'à devenir vif. Les coins vifs restent vifs. Maj se relâche ou s'enfonce en
-  cours de geste : on passe du côté seul au contour entier.
+  suivent : quand le contour s'agrandit, un coin arrondi vers l'extérieur grandit et un coin
+  arrondi vers l'intérieur rétrécit, jusqu'à devenir vif. Les coins vifs restent vifs.
+  Maj se relâche ou s'enfonce en cours de geste : on passe du côté seul au contour entier.
 
   ![Le côté du bas tiré avec Maj : tout le contour suit, son congé grandit](../images/fr/profile-07-offset.png)
 

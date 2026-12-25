@@ -78,8 +78,8 @@ refait pas la précédente.
 Les champs de la carte de l'outil, des « Infos sur l'entité » et des fenêtres prennent les
 mêmes saisies. Dans la carte de l'outil et les « Infos sur l'entité », Entrée ou un clic
 ailleurs applique la valeur ; Échap remet celle d'avant. Le `×` au bout d'un champ, quand il
-en a un, y revient d'un clic : un nombre reprend sa valeur de départ (2 mm pour le rayon d'« Arrondir », 0 quand
-il n'en a pas), un nom s'efface pour en taper un autre.
+en a un, remet un nombre à sa valeur par défaut (2 mm pour le rayon d'« Arrondir », 0 quand il
+n'en a pas) et vide un nom, pour en taper un autre.
 
 ## Quand la saisie est refusée
 

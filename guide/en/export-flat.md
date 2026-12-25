@@ -2,15 +2,16 @@
 # Export as DXF or SVG
 
 <!-- src: 6cdaa7c6647c -->
-“Export as DXF” and “Export as SVG” save a part seen from one side, flat: its outline and its
-machinings, sorted by depth. The two tools are used the same way; only the file changes:
+“Export as DXF” and “Export as SVG” save a flat view of a part, seen from one side. The file
+contains its outline and its machinings, organized by depth. Both tools work the same way. Only the
+type of file is different:
 
 <!-- src: 6b00ce83e316 -->
-- **DXF**: for a CNC, a CAM or a CAD program;
-- **SVG**: for a laser cutter, a handheld CNC or a drawing program.
+- **DXF**: for a CNC machine, or for CAM or CAD software.
+- **SVG**: for a laser cutter, a handheld CNC router or drawing software.
 
 <!-- src: 76c2ace89dc3 -->
-Where: the “Inspect” tab, “Export” group. No shortcut by default.
+Where: “Inspect” tab, “Export” group. No default shortcut.
 
 <!-- src: c1c2736dcbb4 -->
 ## Step by step
@@ -22,125 +23,129 @@ Where: the “Inspect” tab, “Export” group. No shortcut by default.
    ![“Export as DXF” and “Export as SVG” in the ribbon's “Export” group](../images/en/export-flat-01-tool.png)
 
 <!-- src: 131910640f48 -->
-2. Aim at a flat face of a part: the part is seen from that side. The outline and the machinings are
-   drawn on it, each at its depth, as they will be in the file.
+2. Point to a flat face of a part to choose the side it is seen from. The outline and the machinings
+   are drawn on the part, each at its own depth, as they will be in the file.
 
 <!-- src: d9800831c7b3 -->
-   ![A board seen from above: its outline in blue, its machinings at their depth, their overflows dashed](../images/en/export-flat-02-preview.png)
+   ![A panel seen from above, with its outline in blue, its machinings at their depth and their overflows dashed](../images/en/export-flat-02-preview.png)
 
 <!-- src: e70a07528de3 -->
-3. Click: the system asks where to save the file. It bears the part's name and the side's,
-   "Part#1 - TOP.dxf".
+3. Click the face. The system asks you where to save the file, which is named after the part and the
+   side: "Part#1 - TOP.dxf".
 
 <!-- src: 7b221d5a405a -->
-The tool stays on, for another side or another part.
+The tool stays active, so you can export another side or another part.
 
 <!-- src: feed16473a84 -->
-The tip gives the part's dimensions from that side and counts its bores, its pockets and its
-cutouts. The two arrows show the file's zero: the red one its X axis, the green one its Y axis. X
-follows the part's length; near an edge, it follows the edge.
+The tooltip shows the dimensions of the part from that side, and the number of holes, pockets and
+cutouts. The two arrows start at the origin of the file. The red arrow is its X axis and the green
+arrow is its Y axis. X follows the length of the part or, if the pointer is near an edge, that edge.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
 
 <!-- src: d550f80cbb33 -->
-A typed value sets the “Computed overflow”.
+Type a value to set the “Computed overflow”.
 
 <!-- src: a6b0c2d92780 -->
-## The options
+## Options
 
 <!-- src: 60948aeedbe1 -->
-They show in the tool's card, under the ribbon, and are kept from one time to the next.
+The options are in the tool's card, below the ribbon. Skraft remembers them for the next time you use
+the tool.
 
 <!-- src: 30c3de009c76 -->
-![The options of both tools, numbered as below](../images/en/export-flat-03-options.png)
+![The options of the two tools, numbered as below](../images/en/export-flat-03-options.png)
 
 <!-- src: a9a5f281366b -->
-1. **“Origin”: “Corner”**: the file's zero is at the outline's bottom left corner.
-2. **“Origin”: “Part”**: the file's zero is at the part's origin. An SVG also carries a small red
-   triangle there, shown on the part too: the Shaper Origin puts its own origin on it.
-3. **“Computed overflow”**: how far to extend, past the edge, a groove or a pocket drawn only up to
-   the edge. At 0, it stops at the edge.
-4. **“Layers…”**: choose what the file holds, on which layers and in which colours.
+1. **“Origin”: “Corner”**: the origin of the file is the bottom left corner of the outline.
+2. **“Origin”: “Part”**: the origin of the file is the origin of the part. In an SVG file, it is
+   also marked with a small red triangle, which you can see on the part too. The Shaper Origin uses
+   this triangle to place its own origin.
+3. **“Computed overflow”**: how far to extend a groove or pocket beyond the edge of the part when it
+   was only drawn up to the edge. With 0, it stops at the edge.
+4. **“Layers…”**: choose what to include in the file, and on which layers and in which colors.
 
 <!-- src: 1cd98145fd2d -->
 ### The layers
 
 <!-- src: 1044ecbf5b39 -->
-Each machine and each program expects its own layer names, sometimes its own colours. “Layers…” opens
-a box to set them, one row per kind of line. The DXF and the SVG each have their own settings and
-their own presets.
+Each machine and each program expects its own layer names, and sometimes its own colors. Click
+“Layers…” to set them in a dialog with one row per type of line. DXF and SVG have separate settings
+and separate presets.
 
 <!-- src: 52b72297b2d7 -->
-![An SVG's “Layers” box: the unit, then one row per kind of line](../images/en/export-flat-04-layers.png)
+![The “Layers” dialog for an SVG file, with the unit at the top, then one row per type of line](../images/en/export-flat-04-layers.png)
 
 <!-- src: 7f4b147e35d2 -->
-| Line | What it is | Layer to start with |
+| Line | What it is | Default layer |
 |---|---|---|
-| “Outline” | The part's edge all round | `OUTLINE` |
-| “Cutout” | What goes right through the part and is no bore | `CUTOUT` |
-| “Through bore” | A bore from one side to the other | `BORE_15.0_THROUGH` |
-| “Blind bore” | A bore that stops inside the part | `BORE_15.0_11.0` |
-| “Pocket” | A groove or another flat-bottomed hollow | `POCKET_11.0` |
-| “Relief” | The slopes, the countersinks and the rounds, which have no single depth | `RELIEF` |
-| “Text” | The part's name, at its middle | `TEXT` |
+| “Outline” | The outer edge of the part | `OUTLINE` |
+| “Cutout” | Anything that goes all the way through the part, except drilled holes | `CUTOUT` |
+| “Through bore” | A drilled hole that goes all the way through | `BORE_15.0_THROUGH` |
+| “Blind bore” | A drilled hole that stops inside the part | `BORE_15.0_11.0` |
+| “Pocket” | A groove or any other recess with a flat bottom | `POCKET_11.0` |
+| “Relief” | Slopes, countersinks and rounds, which do not have a single depth | `RELIEF` |
+| “Text” | The name of the part, in the middle of it | `TEXT` |
 
 <!-- src: 3083e4b86a3b -->
-- **The check box**: unticked, the line is not in the file, and is no longer drawn on the part. “Text” is
-  unticked to start with.
-- **“Layer name”**: the “Diameter” and “Depth” badges are replaced in it by the machining's, one layer
-  for each value. The field's “+” puts one at the cursor; it is erased like a letter. Without a badge,
-  they all go to the same layer: `DOWEL`.
-- **“Stroke”**: click the swatch to choose the colour, its cross to remove it.
-- **“Fill”**, for the SVG: the colour of the inside. Some machines, such as the Shaper Origin, read the
-  kind of cut from it.
-- **“Unit”**: that of the file's numbers.
-- **“Depths”**, for the DXF: “Flat”, everything at the same height, or “In Z”, each contour at its depth
-  below the part's top.
+- **The checkbox**: clear it to leave the line out of the file. The line is then no longer drawn on
+  the part either. “Text” is not selected by default.
+- **“Layer name”**: the “Diameter” and “Depth” badges are replaced by the diameter and depth of each
+  machining, so there is one layer for each value. Click the “+” in the field to insert a badge at
+  the pointer. You can delete a badge like a letter. Without a badge, all the machinings go on the
+  same layer, such as `DOWEL`.
+- **“Stroke”**: click the swatch to choose the color, or its cross to remove it.
+- **“Fill”**, for SVG only: the color of the inside. Some machines, such as the Shaper Origin, use
+  it to determine the type of cut.
+- **“Unit”**: the unit of the numbers in the file.
+- **“Depths”**, for DXF only: “Flat” puts everything at the same height. “In Z” puts each outline at
+  its own depth below the top of the part.
 
 <!-- src: d87624937133 -->
-“Apply” keeps these settings for every document. To go from one machine to another, save them in the
-“Presets” menu, at the top of the box.
+Click “Apply” to use these settings for all documents. If you use several machines, save the
+settings for each one in the “Presets” menu, at the top of the dialog.
 
 <!-- src: 033ee144f2c9 -->
-## The keys
+## Keys
 
 <!-- src: f727f17f62bf -->
-On Mac, the other key is Cmd; elsewhere, Alt.
+The alternate key is Cmd on a Mac and Alt on other systems.
 
 <!-- src: 87d1eddef59f -->
 | Step | Key | Effect |
 |---|---|---|
-| Aiming | Tab | Go to the next “Origin” |
-| Aiming | Cmd held | Reverse X |
-| Aiming | Shift held | Keep the face aimed at, and take an edge or a line anywhere for X |
+| Aiming | Tab | Switch to the next “Origin” |
+| Aiming | Hold Cmd | Reverse the direction of X |
+| Aiming | Hold Shift | Stay on the current face, and use any edge or line, wherever it is, to set X |
 
 <!-- src: af1b7967e28a -->
 ## Good to know
 
 <!-- src: 24d4520812c0 -->
-- In a layer's name, the accents are removed and the spaces become `_`: some machines refuse them.
-- A DXF has only 255 colours: each stroke takes the nearest.
-- **A machining drawn gives one contour.** Three bores that overlap are three circles. To make a single
-  shape of them, open the part, select the three and [group them](bodies.md).
-- **A machining drawn larger than the part keeps its overflow**, dashed in magenta: the tool runs past
-  the edge, as it was drawn. A bore that runs over stays a whole circle. The computed overflow is dashed
-  in orange.
-- “Aim at a flat face”: the face aimed at is curved.
-- “This part cannot be projected from this side”: aim at another of its faces.
-- “The faces in red are not read: the outline may be wrong around them”: check the file at these places
-  before machining it.
-- “A part hollowed from below is hidden from this side”: this machining is not done from above, it is
-  not in the file.
-- “The bores in the edges do not show from this side”: they are not in the file.
+- In layer names, accents are removed and spaces become `_`, because some machines do not accept
+  them.
+- DXF files only have 255 colors. Each stroke uses the closest one.
+- **Each machining you draw gives one outline.** Three overlapping holes give three circles. To turn
+  them into a single shape, open the part, select all three and [group them](bodies.md).
+- **A machining drawn larger than the part keeps its overflow**, shown as magenta dashes. The
+  cutting tool goes beyond the edge, just as you drew it. A hole that extends beyond the edge
+  remains a full circle. The computed overflow is shown as orange dashes.
+- “Aim at a flat face”: the pointer is on a curved face.
+- “This part cannot be projected from this side”: point to another face of the part.
+- “The faces in red are not read: the outline may be wrong around them”: check these areas of the
+  file before you machine the part.
+- “A part hollowed from below is hidden from this side”: this machining cannot be done from above,
+  so it is not in the file.
+- “The bores in the edges do not show from this side”: these holes are not in the file.
 - “An overflow would cut into the part: it is left out”: the pocket stops at the edge.
-- “The overflow cannot be negative”: type 0 to have none.
+- “The overflow cannot be negative”: type 0 if you do not want any overflow.
 
 <!-- src: 77c43a270dc4 -->
 ## See also
 
 <!-- src: 6dd52b589aae -->
-- [Group and ungroup](bodies.md): join machinings into a single contour.
+- [Group and ungroup](bodies.md): combine machinings into a single outline.
 - [The parts list](parts.md#exporting-the-cutting-diagram-as-dxf-or-svg): export a whole cutting
-  diagram, the parts in place on their sheets.
+  diagram, with the parts in position on their sheets.
 - [Files and documents](files.md): export the model in 3D.

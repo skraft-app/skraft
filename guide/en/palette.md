@@ -2,59 +2,60 @@
 # The command palette
 
 <!-- src: 876052e3ca94 -->
-The “Command Palette” finds any command of Skraft by its name: a tool, a view, a panel, or a
-command that has no button in the ribbon. When you no longer know where a command is, type it.
+Use the “Command Palette” to find any Skraft command by name: a tool, a view, a panel or a command
+that has no button in the ribbon. If you cannot remember where a command is, just type its name.
 
 <!-- src: 8a5a1fdf8932 -->
 ## Opening it
 
 <!-- src: 4ab855152838 -->
-- ⌘K on Mac, Ctrl+K elsewhere;
-- or click the “Command” field of the title bar, at the top right.
+- Press ⌘K on a Mac, or Ctrl+K on other systems.
+- Or click the “Command” field at the top right, in the title bar.
 
 <!-- src: fe172f613546 -->
-![The palette open: the commands sorted by menu, their shortcuts on the right](../images/en/palette-01-open.png)
+![The open palette, with commands grouped by menu and their shortcuts on the right](../images/en/palette-01-open.png)
 
 <!-- src: 095d02b3b5c8 -->
-It lists the commands sorted by menu: “File”, “Edit”, “View”, “Tools”, “Solids”. On the right of
-each, its keyboard shortcut when it has one. Only the commands possible at that moment are
-there: those of the workspace shown, and those that have something to act on (“Cut” needs a
-selection).
+The palette lists commands by menu: “File”, “Edit”, “View”, “Tools” and “Solids”. If a command has a
+keyboard shortcut, it appears on the right. The palette only lists the commands you can use at that
+moment. They must belong to the current workspace and have something to act on. “Cut”, for example,
+needs a selection.
 
 <!-- src: dec25e44625d -->
 ## Searching
 
 <!-- src: 3cb43c3cdbd6 -->
-Type a few letters of its name: the list keeps only the commands whose name holds every word
-typed, in any order. Accents and capitals do not count: `panel` finds “Entity Info Panel”,
-“Navigator Panel” and the other panels.
+Type a few letters of the command's name. The list is reduced to the commands whose name contains
+every word you type, in any order. Accents and capitals are ignored. For example, `panel` finds
+“Entity Info Panel”, “Navigator Panel” and the other panels.
 
 <!-- src: 332e7db503b9 -->
-!["panel" typed: the commands that show or hide the panels](../images/en/palette-02-search.png)
+![A search for "panel" lists the commands that show or hide the panels](../images/en/palette-02-search.png)
 
 <!-- src: 3eea49f3491d -->
-You can also type a shortcut to find its command: `e`, `⇧⌘Z`, or `shift+cmd+z` (the keys in any
-order, by their name or their symbol). The commands that have this shortcut come first, under
-“Shortcut”, then those whose name contains what is typed.
+You can also type a shortcut to find its command: `e`, `⇧⌘Z` or `shift+cmd+z`. Type the keys in any
+order, by name or by symbol. Commands with that shortcut come first, under “Shortcut”, followed by
+commands whose name contains what you typed.
 
 <!-- src: 6ba32debb587 -->
-The workspaces are there too, under “View”: “Modeling”, “Parts list” and “Drawing” take the
-document shown there, as the menu on the left of the ribbon does.
+The workspaces are also listed, under “View”. Choose “Modeling”, “Parts list” or “Drawing” to switch
+the current document to that workspace, as you can with the menu on the left of the ribbon.
 
 <!-- src: fdde4d8b0cfb -->
 ## Running a command
 
 <!-- src: 4efa4a6cf5b1 -->
-- ↑ and ↓ pick a row, Enter runs the command picked; the first one is picked beforehand, so
-  Enter alone runs the best match;
-- or click the row;
-- Escape, a click beside it or ⌘K (Ctrl+K) again closes the palette without running anything.
+- Use ↑ and ↓ to choose a row, then press Enter to run the command. The first row is already chosen,
+  so pressing Enter right away runs the best match.
+- Or click the row.
+- To close the palette without running anything, press Esc, click outside the palette or press ⌘K
+  (Ctrl+K) again.
 
 <!-- src: 99a6c2a8418f -->
 ## Shortcuts
 
 <!-- src: 359f6828a8a8 -->
-The shortcut shown on the right of a command is changed in the “Preferences”, “Shortcuts” tab:
-click the command, then type the new shortcut. Its search finds, as the palette does, a command
-by its name or by its shortcut; the workspaces have no shortcut to begin with, you can give them
-one: it then shows on the right of the workspace in its menu, on the left of the ribbon.
+To change the shortcut of a command, open the “Shortcuts” tab of the “Preferences”, click the
+command and type the new shortcut. You can search this tab by name or by shortcut, as in the
+palette. Workspaces have no shortcut by default, but you can give them one. It then appears to the
+right of the workspace's name in the menu on the left of the ribbon.

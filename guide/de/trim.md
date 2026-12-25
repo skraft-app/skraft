@@ -86,7 +86,7 @@ nächsten erhalten.
 <!-- src: 6bf035f76567 -->
 ![Die Optionen von “Stutzen”, nummeriert wie unten](../images/de/trim-02-options.png)
 
-<!-- src: 8aa4f87f8127 -->
+<!-- src: 91fc5906242b -->
 1. **“Auswahl”: “Kontext”**: Ein Klick nimmt das Teil oder das Modul unter dem Mauszeiger, auf
    der Ebene des geöffneten Kontexts.
 2. **“Auswahl”: “Teile”**: Ein Klick nimmt das Teil unter dem Mauszeiger, in beliebiger Tiefe.
@@ -95,7 +95,7 @@ nächsten erhalten.
    Ab dem ersten Punkt erscheint die Linie, dann das Dreieck; der dritte Punkt bestätigt die
    Ebene.
 5. **“Achsen”: “Modell”**: Die Pfeiltasten verwenden die Achsen des Modells.
-6. **“Achsen”: “Kontext”**: die Achsen des geöffneten Moduls oder Teils.
+6. **“Achsen”: “Kontext”**: die Achsen des geöffneten Moduls.
 7. **“Achsen”: “Instanz”**: die eigenen Achsen des Teils.
 8. **“Umfang”: “Nur diese”**: Nur die gestutzte Instanz ändert sich; die anderen behalten das
    ganze Teil.

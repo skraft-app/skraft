@@ -2,147 +2,152 @@
 # Trim
 
 <!-- src: d1b4b2d18c5d -->
-“Trim” cuts parts by a plane and keeps one side only: cut a board to length, take an end off,
-trim what sticks out flush. The part stays the same, shortened: same name, same instances, no
-module around it. Its cut stays tied to the original part, which becomes its source part: you
-can still move the plane, or change the source, and the part follows.
+“Trim” cuts parts with a plane and keeps only one side. Use it to cut a board to length, remove an
+end or cut something that sticks out flush. The result is the same part, only shorter: it has the
+same name and the same instances, and no module is created around it. The trimmed part stays linked
+to the original part, which becomes its source part. You can still move the plane or edit the
+source, and the part follows.
 
 <!-- src: 8a8b2ab63116 -->
-Where: the “Build” tab, the ▾ menu of the “Reshape” group. No shortcut by default.
+Where: “Build” tab, the ▾ menu of the “Reshape” group. No default shortcut.
 
 <!-- src: c1c2736dcbb4 -->
 ## Step by step
 
 <!-- src: e8c5fba2bdca -->
-1. Click the name of the “Reshape” group to open its menu, then choose “Trim”. Its pin adds it
-   to the group's buttons.
+1. Click the name of the “Reshape” group to open its menu, then choose “Trim”. Click its pin to add
+   it to the buttons of the group.
 
 <!-- src: 7fc1a85d0b6e -->
    ![“Trim” in the menu of the ribbon's “Reshape” group](../images/en/trim-01-tool.png)
 
 <!-- src: d8ce727fc941 -->
-2. Click the part to trim. When parts are already selected, the tool takes them and goes on to
+2. Click the part to trim. If parts are already selected, the tool uses them and goes straight to
    the next step.
-3. Click the reference face: the plane will be parallel to it. It can be anywhere in the model;
-   here, the end of the board, outlined in magenta when hovered.
-4. Move the pointer: the plane follows, parallel to the reference, with its distance. A click
-   places it there, or type the distance: `250`, then Enter.
+3. Click the reference face. The plane will be parallel to it. The face can be anywhere in the
+   model. Here, it is the end of the board, which is outlined in magenta when you hover over it.
+4. Move the pointer. The plane follows it, parallel to the reference, and displays its distance.
+   Click to place it at that position, or type the distance, `250`, then press Enter.
 
 <!-- src: 88c4a9bfe279 -->
-   ![A plane 250 from the end of the board](../images/en/trim-03-plane.png)
+   ![A plane 250 mm from the end of the board](../images/en/trim-03-plane.png)
 
 <!-- src: 959628b93dc8 -->
-5. Move the pointer to the side to keep: the part shows as it will be, an arrow points to the
-   side kept. A click trims.
+5. Move the pointer to the side you want to keep. The part appears as it will be after trimming, and
+   an arrow points to the side that is kept. Click to trim.
 
 <!-- src: 44af9ab66844 -->
-   ![The right side kept, the arrow starting from the plane](../images/en/trim-04-side.png)
+   ![The right side is kept, as shown by the arrow that starts from the plane](../images/en/trim-04-side.png)
 
 <!-- src: a997ca89454b -->
-![The board trimmed to 750](../images/en/trim-05-trimmed.png)
+![The board trimmed to 750 mm](../images/en/trim-05-trimmed.png)
 
 <!-- src: adca25113fe6 -->
-The board is still the same part, now 750 long, in the “Parts list”. It keeps a body
-"Fragment", dashed when the part is open: it is the share of the source it keeps. A purple mark,
-on the right of its row in the navigator, recalls it
-([Recognising a body that follows](bodies.md#recognising-a-body-that-follows)).
+The board is still the same part in the “Parts list”, but it is now 750 mm long. It contains a body
+named "Fragment", which is the share of the source that it keeps. The body has dashed edges when you
+open the part, and a purple mark on the right of its row in the navigator reminds you that it
+follows a source (see [Recognizing a body that follows](bodies.md#recognizing-a-body-that-follows)).
 
 <!-- src: 4fc91f1b4cca -->
-The trimming can still be changed: the right click on the part, in the navigator or in the view,
-offers “Edit the Trimming” or “Edit the Source Part”; likewise, once the part is open, a double
-click on its body "Fragment". The first takes “Trim” up again on the whole source, its plane
-shown with an arrow towards the side kept: type another distance, click the plane to move it, or
-a face of the source for another reference; a click outside the dashed frame, or Enter, applies
-the changes, Esc drops them, Undo too (a second Undo undoes what came before). The second opens
-the source to change it as a part, with every tool; the trimmed part follows. “Detach”, in the
-right-click menu of the part, makes it independent of its source.
+You can edit the trimming later. Right-click the part, in the navigator or in the view, and choose
+“Edit the Trimming” or “Edit the Source Part”. If the part is open, you can also double-click its
+"Fragment" body. “Edit the Trimming” opens “Trim” again on the whole source, with its plane
+displayed and an arrow pointing to the side that is kept. You can type another distance, click the
+plane to move it, or click a face of the source to use it as the new reference. Click outside the
+dashed frame or press Enter to apply the changes. Press Esc or use Undo to discard them (a second
+Undo reverts the previous action). “Edit the Source Part” opens the source so that you can edit it
+like any part, with all the tools. The trimmed part follows your changes. To make the part
+independent of its source, right-click it and choose “Detach”.
 
 <!-- src: fe459b272a75 -->
-“Remove the Trimming”, in the same menu, gives the part its former shape back: it keeps its name and
-its place, and loses what was added to it since.
+To restore the previous shape of the part, choose “Remove the Trimming” from the same menu. The part
+keeps its name and its place, but loses anything you added to it since.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
 
 <!-- src: de43e68064a3 -->
-([Typing values](values.md))
+See [Typing values](values.md).
 
 <!-- src: 595a6a194372 -->
-- **The distance** (“Distance”): `250`, the distance from the plane to the reference face.
-- **Right after the cut**: another distance, `400`, makes it again in its place, on the same side,
-  without asking for the side again, in a single step to undo. Shift then takes this distance
-  again.
+- **The distance** (“Distance”): for example `250`, the distance from the reference face to the
+  plane.
+- **Right after trimming**: type another distance, such as `400`, to redo the trimming in the same
+  place. The same side is kept, so you do not have to choose it again. A single undo reverts it.
+  Shift then uses this new distance.
 
 <!-- src: a6b0c2d92780 -->
-## The options
+## Options
 
 <!-- src: 7ccc7169c6ff -->
-They show in the tool's cards, under the ribbon, and are kept from one time to the next.
+The options are in the tool's cards, below the ribbon. Skraft remembers them for the next time you use
+the tool.
 
 <!-- src: 6bf035f76567 -->
-![The options of “Trim”, numbered as below](../images/en/trim-02-options.png)
+![The options of “Trim”, numbered as in the list below](../images/en/trim-02-options.png)
 
-<!-- src: 8aa4f87f8127 -->
-1. **“Selection”: “Context”**: a click takes the part or the module under the pointer, at the
-   level of the context open.
-2. **“Selection”: “Parts”**: a click takes the part under the pointer, at any depth.
-3. **“Reference”: “Face”**: the plane is parallel to a face clicked.
-4. **“Reference”: “3 points”**: the plane is parallel to the plane through three points
-   clicked. The trace shows from the first point, then the triangle; the third point validates
-   the plane.
-5. **“Axes”: “Model”**: the arrows take the model's axes.
-6. **“Axes”: “Context”**: the axes of the module or of the part open.
-7. **“Axes”: “Instance”**: the part's own axes.
-8. **“Scope”: “This One”**: only the instance trimmed changes; the others keep the whole part.
-9. **“Scope”: “All Instances”**: every instance of the part is trimmed.
+<!-- src: 91fc5906242b -->
+1. **“Selection”: “Context”**: a click selects the part or module under the pointer, at the level of
+   the open context.
+2. **“Selection”: “Parts”**: a click selects the part under the pointer, no matter how deeply it is
+   nested.
+3. **“Reference”: “Face”**: the plane is parallel to a face you click.
+4. **“Reference”: “3 points”**: the plane is parallel to the plane that passes through three points
+   you click. A line appears after the first point, then a triangle. The third point confirms the
+   plane.
+5. **“Axes”: “Model”**: the arrow keys use the axes of the model.
+6. **“Axes”: “Context”**: the arrow keys use the axes of the module you have opened.
+7. **“Axes”: “Instance”**: the arrow keys use the axes of the part itself.
+8. **“Scope”: “This One”**: only the instance you trim changes. The others remain whole.
+9. **“Scope”: “All Instances”**: all the instances of the part are trimmed.
 
 <!-- src: 033ee144f2c9 -->
-## The keys
+## Keys
 
 <!-- src: f727f17f62bf -->
-On Mac, the other key is Cmd; elsewhere, Alt.
+The alternate key is Cmd on a Mac and Alt on other systems.
 
 <!-- src: 2f4a92335dcd -->
 | Step | Key | Effect |
 |---|---|---|
-| Picking the parts | click | Take a part, or all those of a module |
-| Picking the parts | Shift | Add or remove a part from the selection |
-| Picking the parts | drag | Take the parts in a rectangle (→ inside, ← touched) |
-| Reference | click | Take the face, or place a point (“3 points”) |
-| Reference | → ← ↑ | Start from the selection's end, along the red, green or blue axis |
-| Reference (“3 points”) | → ← ↑, ↓ | Lock the next point on an axis, unlock it |
-| Reference (“3 points”) | Esc | Take back the last point |
-| Plane | click | Place the plane, then choose the side |
-| Plane | → ← ↑, ↓ | Change the axis, go back to the plane chosen |
-| Plane | Shift | Take the last distance again |
-| Plane | other key | Toggle the “Scope” |
-| Side | click | Keep the pointer's side |
-| All | Tab | Go to the other “Reference” |
-| All | Esc | Go back to the previous step |
-| Trimming edited | Enter, click outside the frame | Apply the changes |
+| Selecting parts | Click | Select a part, or all the parts of a module |
+| Selecting parts | Shift | Add a part to the selection, or remove it |
+| Selecting parts | Drag | Select the parts in a rectangle (→ fully inside, ← touched) |
+| Reference | Click | Select the face, or place a point (“3 points”) |
+| Reference | → ← ↑ | Start from the end of the selection, along the red, green or blue axis |
+| Reference (“3 points”) | → ← ↑, ↓ | Lock the next point on an axis, or unlock it |
+| Reference (“3 points”) | Esc | Remove the last point |
+| Plane | Click | Place the plane, then choose the side |
+| Plane | → ← ↑, ↓ | Change the axis, or return to the plane you chose |
+| Plane | Shift | Use the last distance again |
+| Plane | Alternate key | Switch the “Scope” |
+| Side | Click | Keep the side where the pointer is |
+| Any | Tab | Switch to the other “Reference” |
+| Any | Esc | Go back to the previous step |
+| Editing the trimming | Enter, click outside the frame | Apply the changes |
 
 <!-- src: af1b7967e28a -->
 ## Good to know
 
 <!-- src: be7aa8a11fe3 -->
-- “Trim” takes a whole part: the tool is not available in an open part, of which only the
-  bodies are taken.
-- “The plane crosses no part”: the plane passes beside the selection.
-- “This point makes no plane with the previous ones”: with “3 points”, the point is in line with
-  the first two.
-- “No face under the cursor”: the click hit no face to take as the reference.
-- The parts taken wholly on the side taken off disappear, even in a module: they are erased with
-  the trimming, and one Undo brings them back.
-- The plane stays in place in the part, at the distance typed: it does not follow the part when
-  it lengthens.
-- A module is trimmed as its parts: each one is trimmed.
-- Copies of one part trimmed at the same place stay so: they keep the same part. A copy taken
-  that the plane does not cross keeps its shape.
+- “Trim” only works on whole parts. It is not available inside a part you have opened, where you can
+  only select bodies.
+- “The plane crosses no part”: the plane misses the selection.
+- “This point makes no plane with the previous ones”: with “3 points”, the third point is in line
+  with the first two.
+- “No face under the cursor”: you clicked where there is no face to use as the reference.
+- Selected parts that are entirely on the side being removed disappear, even inside a module. They
+  are erased along with the trimming, and a single Undo restores them.
+- The plane stays at the same place in the part, at the distance you typed. It does not adapt when
+  the part gets longer.
+- Trimming a module trims each of the parts inside it.
+- If you trim several copies of a part at the same place, they stay identical: they are still the
+  same part. A selected copy that the plane does not cross keeps its shape.
 
 <!-- src: 77c43a270dc4 -->
 ## See also
 
 <!-- src: eae06037cab5 -->
-- [Slice](slice.md): cut a part in pieces, all kept.
+- [Slice](slice.md): cut a part into pieces and keep them all.
 - [Stretch](stretch.md): lengthen a part, or the source of a trimming.
 - [How Skraft models](modelling.md): parts and their bodies.

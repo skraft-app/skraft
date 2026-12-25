@@ -2,11 +2,12 @@
 # Sample Paint
 
 <!-- src: 652a70995585 -->
-“Sample Paint” takes the material of a part, or of a face, by clicking it, then goes on to
-“Paint” with it: to give a leg the tabletop's material, without looking for it in the panel.
+“Sample Paint” picks up the material of the part or face you click, then switches to “Paint” so that
+you can apply it. For example, you can give a leg the same material as the tabletop without having
+to find it in the panel.
 
 <!-- src: 97950cf3f6f5 -->
-Where: the “Build” tab, “Appearance” group. No shortcut by default.
+Where: “Build” tab, “Appearance” group. No default shortcut.
 
 <!-- src: c1c2736dcbb4 -->
 ## Step by step
@@ -15,53 +16,53 @@ Where: the “Build” tab, “Appearance” group. No shortcut by default.
 1. Choose “Sample Paint”.
 
 <!-- src: b0a058044f01 -->
-   ![“Sample Paint” in the ribbon's “Appearance” group](../images/en/sample-01-tool.png)
+   ![“Sample Paint” in the “Appearance” group of the ribbon](../images/en/sample-01-tool.png)
 
 <!-- src: 82f1515c944e -->
-2. Click the part whose material you want: here the tabletop. It becomes the material chosen in
-   the “Materials” panel, and the tool goes on to “Paint”.
-3. Click the parts to paint with it: here the leg.
+2. Click the part that has the material you want, here the tabletop. Its material is now selected in
+   the “Materials” panel, and the tool switches to “Paint”.
+3. Click the parts you want to paint, here the leg.
 
 <!-- src: 863fcd8f8dc0 -->
-   ![The leg took the tabletop's material](../images/en/sample-02-painted.png)
+   ![The leg now has the same material as the tabletop](../images/en/sample-02-painted.png)
 
 <!-- src: e9f97fb8b26a -->
-From “Paint”, you sample without changing tool: hold the other key (Cmd on Mac, Alt elsewhere),
-click the part, release.
+You can also sample a material without leaving “Paint”: hold the alternate key (Cmd on a Mac, Alt on
+other systems), click the part, then release the key.
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions
 
 <!-- src: 4930a094424f -->
-“Sample Paint” takes no typed value.
+You cannot type values with “Sample Paint”.
 
 <!-- src: a6b0c2d92780 -->
-## The options
+## Options
 
 <!-- src: e0662b1d242d -->
-“Sample Paint” has no option: it takes the material under the pointer, whatever it is.
+“Sample Paint” has no options. It picks up whatever material is under the pointer.
 
 <!-- src: 033ee144f2c9 -->
-## The keys
+## Keys
 
 <!-- src: f727f17f62bf -->
-On Mac, the other key is Cmd; elsewhere, Alt.
+The alternate key is Cmd on a Mac and Alt on other systems.
 
 <!-- src: 5e3f21c7d7ff -->
 | Step | Key | Effect |
 |---|---|---|
-| Sampling | click | Take the material under the pointer, then paint with it |
-| Sampling, called from “Paint” | release Cmd | Go back to “Paint” |
+| Sampling | Click | Pick up the material under the pointer, then paint with it |
+| Sampling from “Paint” | Release Cmd | Return to “Paint” |
 
 <!-- src: af1b7967e28a -->
 ## Good to know
 
 <!-- src: 877836e3b0bf -->
-- The material taken becomes the one of the “Materials” panel: it stays chosen there afterwards.
+- The material you pick up stays selected in the “Materials” panel afterward.
 
 <!-- src: 77c43a270dc4 -->
 ## See also
 
 <!-- src: 57155944dfce -->
-- [Paint](paint.md): put the material chosen.
-- [Materials](materials.md): create and set the materials.
+- [Paint](paint.md): apply the selected material.
+- [Materials](materials.md): create and edit materials.

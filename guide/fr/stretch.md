@@ -32,10 +32,11 @@ Ici, une traverse de 600 percée d'un trou près de chaque bout.
 
    ![La traverse étirée à 800 : chaque trou est resté à 50 de son bout](../images/fr/stretch-04-stretched.png)
 
-Les plans de coupe partagent la pièce en tronçons : chaque tronçon se décale d'autant, et seule
-la matière qui traverse un plan s'allonge. On peut déplacer un plan en le tirant, en ajouter
-(touche de copie maintenue) ou en retirer (l'autre touche maintenue). Une poignée entre deux
-plans déplace la matière qui est entre eux, la longueur totale gardée.
+Les plans de coupe partagent la pièce en tronçons : plus un tronçon est loin du bout
+fixe, plus il se décale, et seule la matière qui traverse un plan s'allonge. On peut déplacer un
+plan en le tirant, en ajouter (touche de copie maintenue) ou en retirer (l'autre touche
+maintenue). Une poignée entre deux plans déplace la matière qui est entre eux, la longueur
+totale gardée.
 
 ## Taper les cotes
 

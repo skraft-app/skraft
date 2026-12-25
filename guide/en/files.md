@@ -5,9 +5,10 @@
 ## The start page
 
 <!-- src: c956aeedb776 -->
-At launch, the start page offers a “New Document”, to “Open a File” or to “Import a STEP or SKP
-File”, and lists the “Recent Files”. You come back to it with a click on Skraft's logo, at the
-top left of the title bar, or with “Start Page”, in the [“Command Palette”](palette.md).
+The start page appears when you launch Skraft. It lets you create a “New Document”, “Open a File” or
+“Import a STEP or SKP File”, and lists your “Recent Files”. To return to it later, click the Skraft
+logo at the top left of the title bar, or choose “Start Page” in the [“Command
+Palette”](palette.md).
 
 <!-- src: 409cde4e85ba -->
 ![The start page](../images/en/files-01-start.png)
@@ -21,20 +22,20 @@ top left of the title bar, or with “Start Page”, in the [“Command Palette�
 <!-- src: 0b80b4b83e8e -->
 - “New” opens an empty document in a new tab.
 - “Open” opens a Skraft file (`.skraft`).
-- “Import” opens a STEP file, which CAD software reads, or a SketchUp one (`.skp`), with its
-  modules. What is hidden in SketchUp, directly or by its tag, comes hidden: it is shown from the
-  “Navigator” ([The view](view.md)), and it does not count in the “Parts list” while it stays
-  hidden.
-- “Save” and “Save As” write the document to a `.skraft` file.
-- “Close Tab” closes the document; if it has unsaved changes, Skraft offers to save them.
-- “About Skraft” gives the version and the license, and “User Guide” opens this guide.
+- “Import” opens a STEP file, a format that CAD software can read, or a SketchUp file (`.skp`),
+  including its modules. Anything hidden in SketchUp, either directly or by its tag, is also hidden
+  in Skraft. You can show it from the “Navigator” (see [The view](view.md)). It is not counted in
+  the “Parts list” as long as it stays hidden.
+- “Save” and “Save As” save the document to a `.skraft` file.
+- “Close Tab” closes the document. If it has unsaved changes, Skraft offers to save them.
+- “About Skraft” shows the version and the license, and “User Guide” opens this guide.
 - “Quit” closes Skraft.
 
 <!-- src: 06da0df1953d -->
-The menu also lists the last files opened, to open again with a click.
+The menu also lists the files you opened most recently. Click one to open it again.
 
 <!-- src: f555d6d5c280 -->
-Their shortcuts (⌘ on Mac, Ctrl elsewhere):
+These are the shortcuts (use ⌘ on a Mac and Ctrl on other systems):
 
 <!-- src: d9c4304d30b8 -->
 | Command | Shortcut |
@@ -51,52 +52,56 @@ Their shortcuts (⌘ on Mac, Ctrl elsewhere):
 ## Automatic saving
 
 <!-- src: 0505b1b61304 -->
-Skraft saves the modified documents by itself, a few seconds after each change, aside: the
-document's file is written only by “Save”. If Skraft closes while these documents are not saved —
-a stop on an error, the computer turned off, the browser tab closed —, it offers them at the next
-launch, in “Recover Unsaved Work”: the list of the documents and the time they were last saved.
+Skraft automatically saves a copy of any document you have changed, a few seconds after each change.
+This copy is separate: only “Save” writes to the document's own file. Skraft may close before you
+have saved, because of an error, because the computer was turned off or because the browser tab was
+closed. In that case, it offers to recover your documents the next time you launch it. The “Recover
+Unsaved Work” dialog lists them, with the time each one was last saved automatically.
 
 <!-- src: b834c26cbdc3 -->
-- “Recover” opens them again, with their unsaved changes, to be saved afterwards.
-- “Ignore” drops them.
-- A click beside the box puts the question off to the next launch.
+- “Recover” reopens the documents with their unsaved changes. You can then save them.
+- “Ignore” discards them.
+- If you click outside the dialog, Skraft asks again the next time you launch it.
 
 <!-- src: c5d00f13308f -->
-After a stop on an error, the box gives its cause, and “Report the Error” copies its report and
-opens a prefilled report on GitHub, for you to complete and send yourself (a GitHub account is
-needed). This report is public: your name and those of your files are taken out of it, but read
-it again before sending it. The very last seconds of work before the stop may be missing.
+If Skraft stopped because of an error, the dialog also shows the cause. “Report the Error” copies
+the error report and opens a prefilled issue on GitHub, which you complete and send yourself (you
+need a GitHub account). The issue is public. Your name and the names of your files are removed from
+the report, but read it through before you send it. The last few seconds of work before the error
+may be missing.
 
 <!-- src: 546e3a1bbf9c -->
 ## Exporting
 
 <!-- src: f5f8c0a62d08 -->
-“Export” writes the model, or part of it, for other software: in STEP, with the exact solids;
-in SKP for SketchUp; in STL or 3MF for 3D printing. These last three cut curved surfaces into
-facets, finer or coarser as set by “Facets”.
+“Export” saves all or part of the model for use in other software. STEP keeps the exact solids, SKP
+is for SketchUp, and STL and 3MF are for 3D printing. SKP, STL and 3MF turn curved surfaces into
+flat facets. Use “Facets” to choose how fine they are.
 
 <!-- src: fb2e95bf3f2f -->
-For printing, 3MF is the most complete: each part is an object of its own, in its place, with
-its colour, which the slicer moves or turns on its own; measurements are in millimetres. STL
-puts everything in a single mesh, without colour; slicers read it in millimetres.
+For 3D printing, 3MF is the most complete format. Each part is a separate object, in its place and
+with its color, so you can move or rotate it individually in your slicer. Measurements are in
+millimeters. STL combines everything into a single mesh without colors, and slicers read its
+measurements as millimeters.
 
 <!-- src: b1a30f26908f -->
-The box opens again on the last export's format. The “Presets” menu keeps named formats ("STL
-for the printer", "SKP for the client") taken back in one click, and “My defaults”.
+The dialog opens with the format you last used. Use the “Presets” menu to save formats under a name,
+such as "STL for the printer" or "SKP for the client", and apply them in one click. The menu also
+contains “My defaults”.
 
 <!-- src: e74644913a1e -->
-![The “Export” box](../images/en/files-03-export.png)
+![The “Export” dialog](../images/en/files-03-export.png)
 
 <!-- src: 5d555dcfa23e -->
-## The tabs
+## Tabs
 
 <!-- src: f645ff25ecae -->
-Each open document has its tab in the title bar; a dot after the name flags unsaved changes.
-The `+` opens a new document. “Next Tab” and “Previous Tab” go from one to the other, from the
-keyboard Ctrl+Tab and Ctrl+Shift+Tab, on Mac too.
+Each open document has a tab in the title bar. A dot after the name means that the document has
+unsaved changes. Click `+` to open a new document. Use “Next Tab” and “Previous Tab” to switch
+between documents, or press Ctrl+Tab and Ctrl+Shift+Tab. These shortcuts use Ctrl on a Mac too.
 
 <!-- src: 822e41c0accd -->
 ![Two open documents](../images/en/files-04-tabs.png)
 
 <!-- src: b25f423d967d -->
-“Check for updates” tells whether a newer version is out.
+Use “Check for updates” to find out whether a newer version is available.
