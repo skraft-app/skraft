@@ -690,7 +690,7 @@ fn grouped(h: &mut History) -> (EntityPath, Id) {
 }
 
 /// An operation's variant, as its JSON names it.
-fn variant(op: &Operation) -> String {
+pub(super) fn variant(op: &Operation) -> String {
     match serde_json::to_value(op).unwrap() {
         serde_json::Value::String(name) => name,
         serde_json::Value::Object(map) if map.len() == 1 => map.keys().next().unwrap().clone(),
@@ -699,7 +699,7 @@ fn variant(op: &Operation) -> String {
 }
 
 /// The variants of `Operation`, read from its source.
-fn variants() -> Vec<String> {
+pub(super) fn variants() -> Vec<String> {
     let source = include_str!("../ops/operation.rs");
     let body = source.split("pub enum Operation {").nth(1).expect("the enum").split("\n}").next().unwrap();
     body.lines()

@@ -1,0 +1,69 @@
+# What the crossed operations (docs/tests.md#crossed-operations) are known to do wrong, a line
+# each: <play>: <what is wrong>. A list that only goes down: a play mended is taken off, a new
+# one is mended rather than added.
+
+# A part made loses its generated body, its generator still naming it: the file is refused.
+DeleteBodies All /Caisson/Panneautage#1/Pièce#2, Arrondi#1 +: its file does not read back
+FlattenBodies All /Caisson/Panneautage#1/Pièce#2, Arrondi#1 +: its file does not read back
+FlattenPart All /Caisson/Panneautage#1/Pièce#1 (2): its file does not read back
+FlattenPart All /Caisson/Panneautage#1/Pièce#1: its file does not read back
+FlattenPart All /Caisson/Panneautage#1/Pièce#2: its file does not read back
+MoveBodies All /Caisson/Panneautage#1/Pièce#2, Arrondi#1 +: its file does not read back
+
+# « Celle-ci » on the source of a slab others share: the same.
+StretchBodies This /Tranchage#2/Pièce#6 (2), Tranche +, its source: its file does not read back
+StretchBodies This /Tranchage#2/Pièce#6, Tranche +, its source: its file does not read back
+
+# A module copied under « Celle-ci » places a part that a chained generator has consumed: the
+# file is refused.
+Stretch x This /Caisson (2): its file does not read back
+Stretch x This /Caisson/Panneautage#1: its file does not read back
+Stretch x This /Caisson: its file does not read back
+Stretch y This /Caisson (2): its file does not read back
+Stretch y This /Caisson/Panneautage#1: its file does not read back
+Stretch y This /Caisson: its file does not read back
+Stretch z This /Caisson (2): its file does not read back
+Stretch z This /Caisson/Panneautage#1: its file does not read back
+Stretch z This /Caisson: its file does not read back
+
+# The same, left by the stretch that follows.
+Array /Caisson/Panneautage#1/Pièce#1 (2): then stretched, wrong
+Array /Caisson/Panneautage#1/Pièce#1: then stretched, wrong
+Copies /Caisson/Panneautage#1/Pièce#1 (2): then stretched, wrong
+Copies /Caisson/Panneautage#1/Pièce#1: then stretched, wrong
+Duplicate /Caisson/Panneautage#1/Pièce#1 (2): then stretched, wrong
+Duplicate /Caisson/Panneautage#1/Pièce#1: then stretched, wrong
+Group /Caisson/Panneautage#1/Tranchage#1/Pièce#4 (2): then stretched, wrong
+MoveOccurrences /Caisson/Panneautage#1/Pièce#1 (2): then stretched, wrong
+MoveOccurrences /Caisson/Panneautage#1/Pièce#1: then stretched, wrong
+
+# « Celle-ci » on a slab others share: the two passes differ.
+Blend This /Tranchage#2/Pièce#6 (2), Tranche +: out of step
+Blend This /Tranchage#2/Pièce#6, Tranche +: out of step
+Taper This /Tranchage#2/Pièce#6 (2), Tranche +: out of step
+Taper This /Tranchage#2/Pièce#6, Tranche +: out of step
+
+# A linked body two sources share takes the name of either: another once read back.
+AddBody Negative This /Caisson/Pièce#5: its file reads back otherwise
+AddBody Positive This /Caisson/Pièce#5: its file reads back otherwise
+ArrayBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+Blend This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+Boolean This /Caisson/Pièce#5: its file reads back otherwise
+CopyBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+DeleteBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+DuplicateBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+FlattenBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+FlattenPart This /Caisson/Pièce#5: its file reads back otherwise
+GroupBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+MakeBodiesUnique This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+MoveBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+SetProfile This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+SetSign This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+Stretch x This /Caisson/Pièce#5: its file reads back otherwise
+Stretch y This /Caisson/Pièce#5: its file reads back otherwise
+Stretch y all: its file reads back otherwise
+Stretch z This /Caisson/Pièce#5: its file reads back otherwise
+StretchBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+Taper This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+TransformBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
+UngroupBodies This /Caisson/Pièce#5, Extrusion#1 +: its file reads back otherwise
