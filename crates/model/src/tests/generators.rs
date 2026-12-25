@@ -1610,3 +1610,39 @@ fn a_slab_moved_aside_follows_its_source_changed_for_one_copy() {
         assert!(d.components().all(|c| c.id == d.root() || counts.contains_key(&c.id)), "a part placed nowhere");
     }
 }
+
+/// The volumes of the slabs the model's occurrence `occurrence` holds, in sections' lengths.
+fn slab_lengths(h: &History, occurrence: Id) -> Vec<f64> {
+    let d = h.document();
+    let module = d.resolve(&EntityPath::root(occurrence)).unwrap().component;
+    d.module(module).unwrap().children().iter().map(|o| volume(h, o.component) / SECTION).collect()
+}
+
+fn alike(a: &[f64], b: &[f64]) -> bool {
+    a.len() == b.len() && a.iter().zip(b).all(|(a, b)| close(*a, *b))
+}
+
+fn reopens(h: &History) {
+    let back = Document::from_file(&h.document().to_file().unwrap()).unwrap();
+    assert!(back == *h.document(), "read back otherwise");
+}
+
+/// A source left with no body, its last one deleted: its slabs are empty, the file
+/// reads back, and a body added there makes them again.
+#[test]
+fn a_source_emptied_reads_back() {
+    let mut h = History::new(Document::new());
+    let o = board(&mut h);
+    slice(&mut h, o, along_x(vec![Bound::At(500.0)], vec![]), Scope::This).unwrap();
+    let target = into_source(&h, o);
+    let occurrences = vec![h.document().resolve_container(&target).unwrap().1.children[0].id];
+    let op = Operation::DeleteBodies { target: target.clone(), occurrences, scope: Scope::All };
+    h.apply(op).unwrap();
+    let (_, g) = sliced(&h, o);
+    assert!(g.outputs.iter().all(|o| h.document().part(o.part).unwrap().shape().is_empty()));
+    reopens(&h);
+    let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(LENGTH, 200.0, 20.0) };
+    let mut h = History::new(Document::from_file(&h.document().to_file().unwrap()).unwrap());
+    h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::All }).unwrap();
+    assert!(alike(&slab_lengths(&h, o), &[500.0, 500.0]));
+}
