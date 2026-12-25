@@ -1,6 +1,7 @@
 //! Where a generator's source lies: where the parts made of it say, the most of them agreeing
 //! when some were moved aside (docs/model/generators.md#where-the-source-lies).
 
+use super::stretch::images_of;
 use super::*;
 
 /// How close two places of a source are one (millimetres, and its axes' coordinates).
@@ -87,15 +88,13 @@ impl Document {
         for o in m.children() {
             chain.push(o.id);
             if self.is_piece(o.component, walk) {
-                let found = self.source_for(o, walk.generator).zip(self.standing_for(o.component));
-                if let Some((source, (g, first))) = found {
-                    let local = o.transform * source;
+                if let Some((local, what)) = self.piece(o, walk.generator) {
                     walk.pieces.push(Piece {
                         holder: module,
                         occurrence: o.id,
                         world: to_world * local,
                         local,
-                        what: (g.id, o.key.clone().unwrap_or(first.key)),
+                        what,
                         depth: chain.len(),
                         asked: walk.asked.starts_with(chain),
                     });
@@ -107,23 +106,31 @@ impl Document {
         }
     }
 
-    /// The pieces of the source of the generator `generator` the occurrence `asked` of the module
-    /// `module` is one of: the occurrences there saying the source lies where it does. And whether
+    /// The image of the source of the generator `generator` the occurrence `asked` of the module
+    /// `module` is in ([`images_of`], as a stretch sorts them): its occurrences there. And whether
     /// others stand elsewhere for what these do: another copy of that source.
-    pub(super) fn image_at(&self, module: Id, asked: Id, generator: Id) -> (Vec<Id>, bool) {
-        let mut walk = Walk { generator, asked: &[], standing: FastMap::default(), holding: FastMap::default(), pieces: Vec::new() };
-        for id in self.components.keys().filter(|id| self.module(**id).is_ok()) {
-            self.gather_pieces(*id, DAffine3::IDENTITY, &mut Vec::new(), &mut walk);
-        }
-        // Each module's own: those met through another module are that one's.
-        walk.pieces.retain(|p| p.depth == 1);
-        let own = |p: &Piece| p.holder == module;
-        let Some(at) = walk.pieces.iter().find(|p| own(p) && p.occurrence == asked).map(|p| p.local) else {
-            return (vec![asked], false);
+    pub(super) fn image_at(&self, module: Id, asked: Id, generator: Id) -> Result<(Vec<Id>, bool)> {
+        let children = self.module(module)?.children();
+        let images = images_of(children.iter().map(|o| self.piece(o, generator).map(|(_, what)| (generator, what))));
+        let Some(image) = images.into_iter().find(|x| x.members.iter().any(|&k| children[k].id == asked)) else {
+            return Ok((vec![asked], false));
         };
-        let (image, others): (Vec<Piece>, Vec<Piece>) = walk.pieces.into_iter().partition(|p| own(p) && p.local.abs_diff_eq(at, SAME));
-        let elsewhere = others.iter().any(|p| image.iter().any(|i| i.what == p.what));
-        (image.into_iter().map(|p| p.occurrence).collect(), elsewhere)
+        let members: Vec<Id> = image.members.iter().map(|&k| children[k].id).collect();
+        let others = self.components.iter().filter_map(|(id, c)| Some((*id, c.as_module()?))).any(|(id, m)| {
+            m.children()
+                .iter()
+                .filter(|o| id != module || !members.contains(&o.id))
+                .any(|o| self.piece(o, generator).is_some_and(|(_, what)| image.keys.contains(&what)))
+        });
+        Ok((members, others))
+    }
+
+    /// The piece of the source of the generator `generator` the occurrence `o` is, if it is one:
+    /// where it says the source lies, in its module, and what it is there.
+    fn piece(&self, o: &ComponentOccurrence, generator: Id) -> Option<(DAffine3, (Id, OutputKey))> {
+        let source = self.source_for(o, generator)?;
+        let (g, first) = self.standing_for(o.component)?;
+        Some((o.transform * source, (g.id, o.key.clone().unwrap_or(first.key))))
     }
 
     /// The occurrence to open the generator `generator` on, from the one `path` leads to, a piece

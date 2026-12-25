@@ -88,7 +88,7 @@ impl Document {
         if let Some((last, first)) = way.split_last() {
             self.separate(&EntityPath::new(first.to_vec(), *last))?;
         }
-        let (image, elsewhere) = self.image_at(self.context_of(way)?, asked, generator);
+        let (image, elsewhere) = self.image_at(self.context_of(way)?, asked, generator)?;
         if !elsewhere {
             return Ok(());
         }

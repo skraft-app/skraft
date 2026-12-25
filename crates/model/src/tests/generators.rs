@@ -1578,3 +1578,35 @@ fn a_source_changed_for_one_copy_only() {
         assert!(Document::from_file(&h.document().to_file().unwrap()).unwrap() == *h.document());
     }
 }
+
+/// A slab moved aside goes with its source changed under « Celle-ci », another copy there or
+/// not: the image is by the keys, as a stretch takes it, and nothing is left placed nowhere.
+#[test]
+fn a_slab_moved_aside_follows_its_source_changed_for_one_copy() {
+    for copied in [false, true] {
+        let mut h = History::new(Document::new());
+        let o = board(&mut h);
+        slice(&mut h, o, along_x(vec![Bound::At(500.0)], vec![]), Scope::This).unwrap();
+        let root = h.document().root();
+        let slabs = |h: &History| h.document().module(sliced(h, o).0).unwrap().children().to_vec();
+        let aside = Operation::Transform {
+            context: sliced(&h, o).0,
+            entities: vec![slabs(&h)[1].id],
+            transform: DAffine3::from_translation(DVec3::X * 80.0),
+        };
+        h.apply(aside).unwrap();
+        if copied {
+            let transform = DAffine3::from_translation(DVec3::Y * 1000.0);
+            h.apply(Operation::Duplicate { context: root, entities: vec![o], transform }).unwrap();
+        }
+        let volumes = |h: &History| slabs(h).iter().map(|x| volume(h, x.component)).collect::<Vec<_>>();
+        let before = volumes(&h);
+        let (target, primitive) =
+            (into_source(&h, o), Primitive::Box { origin: DVec3::new(0.0, 0.0, 20.0), size: DVec3::new(LENGTH, 200.0, 5.0) });
+        h.apply(Operation::AddBody { target, primitive, placement: DAffine3::IDENTITY, sign: Sign::Positive, scope: Scope::This }).unwrap();
+        assert!(volumes(&h).iter().zip(&before).all(|(a, b)| close(*a, b * 25.0 / 20.0)), "{before:?} {:?}", volumes(&h));
+        let d = h.document();
+        let counts = d.counts_in_model();
+        assert!(d.components().all(|c| c.id == d.root() || counts.contains_key(&c.id)), "a part placed nowhere");
+    }
+}

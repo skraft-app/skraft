@@ -360,8 +360,8 @@ then its generated body, as it enters a composition (`EntityPath::composition`).
 it back and remakes the parts; `resolve_container` gives the source at the part made's place.
 Under « Celle-ci » (`Scope::This`), the source is first made that of the parts standing there
 alone (`separate_source`): the modules on the way made their own and, another copy placing the
-same keys, the generator copied for the occurrences there that agree on where the source lies
-(`image_at`), as a stretch copies it; then the source is changed whole. *Why*: separating the
+same keys, the generator copied for the occurrences of that image, as a stretch copies it, a
+piece moved aside with them (`image_at`, `images_of`, one piece per key); then the source is changed whole. *Why*: separating the
 part alone would leave the source's content in the place of one slab.
 « Éditer la pièce source » opens it so: every tool of bodies works there (a machining, a stretch, its
 profile, rounds), the selection kept on the source's bodies. Open so, the parts made in that

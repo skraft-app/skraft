@@ -64,6 +64,32 @@ impl ImageAt {
     }
 }
 
+/// The pieces of one laying of a generator's source among occurrences ([`images_of`]).
+pub(super) struct Image<K> {
+    pub(super) generator: Id,
+    /// What each member stands for, and its index.
+    pub(super) keys: Vec<K>,
+    pub(super) members: Vec<usize>,
+}
+
+/// The occurrences of one module, each by the generator and the key it stands for (none: no
+/// piece), sorted into images: a source has one of each key, so a piece goes with the first
+/// image of its generator lacking its own — wherever it lies, moved aside or not.
+pub(super) fn images_of<K: PartialEq>(pieces: impl IntoIterator<Item = Option<(Id, K)>>) -> Vec<Image<K>> {
+    let mut images: Vec<Image<K>> = Vec::new();
+    for (k, piece) in pieces.into_iter().enumerate() {
+        let Some((generator, key)) = piece else { continue };
+        match images.iter_mut().find(|x| x.generator == generator && !x.keys.contains(&key)) {
+            Some(x) => {
+                x.keys.push(key);
+                x.members.push(k);
+            }
+            None => images.push(Image { generator, keys: vec![key], members: vec![k] }),
+        }
+    }
+    images
+}
+
 /// One change of a generator's source and the images taking it ([`Document::stretch_made`]).
 struct SourceChange<'a> {
     /// What the stretch does to the source's pieces, up to a move ([`change_numbers`]).
@@ -120,42 +146,28 @@ impl Document {
         crossed: &[bool],
         holder: Option<&[ComponentOccurrence]>,
     ) -> Vec<ImageAt> {
-        let mut images: Vec<ImageAt> = Vec::new();
-        for (k, (o, t)) in occs.iter().enumerate() {
-            let Some((g, first)) = self.standing_for(o.component) else { continue };
-            let key = o.key.clone().unwrap_or(first.key);
-            let crossed = crossed[k];
-            let at = match images.iter().position(|x| x.generator == g.id && !x.keys.contains(&key)) {
-                Some(at) => at,
-                None => {
-                    images.push(ImageAt {
-                        generator: g.id,
-                        keys: Vec::new(),
-                        members: Vec::new(),
-                        crossed: Vec::new(),
-                        partial: false,
-                        fixed: false,
-                    });
-                    images.len() - 1
-                }
-            };
+        let piece = |(o, _): &(ComponentOccurrence, DAffine3)| {
+            let (g, first) = self.standing_for(o.component)?;
+            Some((g.id, o.key.clone().unwrap_or(first.key)))
+        };
+        let image = |Image { generator, keys, members }: Image<OutputKey>| {
+            let crossed: Vec<usize> = members.iter().copied().filter(|&k| crossed[k]).collect();
             // Picked itself (`holder`: the occurrences picked), a part crossed along an axis its
             // generator fixes.
-            let fixed = crossed
-                && holder.is_some()
-                && self.part(o.component).is_ok()
-                && g.outputs.iter().find(|x| x.key == key).is_some_and(|out| {
-                    let axis = s.in_frame(&(*t * self.source_in_part(o))).axis();
-                    g.kind.fixes(&key, &out.frame, axis)
+            let fixed = holder.is_some()
+                && keys.iter().zip(&members).filter(|(_, k)| crossed.contains(k)).any(|(key, &k)| {
+                    let (o, t) = &occs[k];
+                    self.part(o.component).is_ok()
+                        && self.generator(generator).is_some_and(|g| {
+                            g.outputs.iter().find(|x| x.key == *key).is_some_and(|out| {
+                                let axis = s.in_frame(&(*t * self.source_in_part(o))).axis();
+                                g.kind.fixes(key, &out.frame, axis)
+                            })
+                        })
                 });
-            let image = &mut images[at];
-            image.keys.push(key);
-            image.members.push(k);
-            if crossed {
-                image.crossed.push(k);
-            }
-            image.fixed |= fixed;
-        }
+            ImageAt { generator, keys, members, crossed, partial: false, fixed }
+        };
+        let mut images: Vec<ImageAt> = images_of(occs.iter().map(piece)).into_iter().map(image).collect();
         if let Some(holder) = holder {
             let reached: BTreeSet<Id> = occs.iter().map(|(o, _)| o.id).collect();
             for o in holder.iter().filter(|o| !reached.contains(&o.id)) {
