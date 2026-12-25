@@ -110,7 +110,7 @@ If you do not press an arrow key, the grid lies flat, on the plane perpendicular
   of the grid appear as dotted outlines while you place the copies.
 - The copies stop following the pointer at the minimum distance, where they touch each other.
 - “50 is less than the minimum distance of 120”: the copies would overlap at the distance you typed.
-- “A mirrored copy works for a single copy only”: you can only use “Mirror” with one copy per side.
+- “You can only mirror a single copy”: you can only use “Mirror” with one copy per side.
 - Once the copies are made, the selection is cleared.
 
 <!-- src: 77c43a270dc4 -->

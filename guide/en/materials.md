@@ -121,13 +121,13 @@ in the model's settings.
 <!-- src: f755f0858f6f -->
 This page sets the **Color** of the material and its **Texture**, which is a PNG or JPEG image.
 Click the “Add” frame to choose an image, or drag one from the Finder or File Explorer and drop it
-on the window. The frame is highlighted and says “Drop the image”. The image is added to the
-material whose dialog is open or, if there is none, to the material shown in the “Entity Info”. When
-there is a texture, the color is the average color of the image, and you cannot change it until you
-remove the image. One button on the image rotates it by a quarter turn, so that the grain runs the
-other way, and another removes it. If the material has a **Grain direction**, an arrow below the
-image shows how the grain runs on the parts, along their length. Rotate the image so that its own
-grain follows the arrow. The **Real size** (width x height) is the area that the image covers on the
+on the window. The frame is highlighted and says “Drop an image”. The image is added to the material
+whose dialog is open or, if there is none, to the material shown in the “Entity Info”. When there is
+a texture, the color is the average color of the image, and you cannot change it until you remove
+the image. One button on the image rotates it by a quarter turn, so that the grain runs the other
+way, and another removes it. If the material has a **Grain direction**, an arrow below the image
+shows how the grain runs on the parts, along their length. Rotate the image so that its own grain
+follows the arrow. The **Actual size** (width x height) is the area that the image covers on the
 parts.
 
 <!-- src: e63fd43d5bb6 -->

@@ -18,7 +18,7 @@ The first line is the name of the graphics card in use, since some computers hav
 missing in the browser, where the name is not available.
 
 <!-- src: 11563a286fc8 -->
-“Instances” is the number of parts drawn, and “Off the view” is the number of parts skipped because
+“Instances” is the number of parts drawn, and “Out of view” is the number of parts skipped because
 they are outside the view. When you zoom in on one area of the model, the first number goes down and
 the second goes up. “Refined parts” is the number of parts seen up close, which are drawn with finer
 facets, followed by the finest level in use (from 1 to 4).
@@ -39,9 +39,9 @@ Skraft that computes solids.
 
 <!-- src: 6153144f665c -->
 Use the lists at the top to choose which events to show, and whether to show those of the “User”,
-those of the “Pilot” (remote control) or “All”. “Copy” copies the events displayed, so that you can
-attach them to a problem report. The second tab lists the computations that failed. “Copy Job”
-copies one of them, with everything needed to reproduce and fix the problem.
+those of the “Remote control”, or “All”. “Copy” copies the events displayed, so that you can attach
+them to a problem report. The second tab lists the computations that failed. “Copy Job” copies one
+of them, with everything needed to reproduce and fix the problem.
 
 <!-- src: b19061d5630f -->
 ## Remote control

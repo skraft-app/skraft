@@ -109,13 +109,14 @@ you will get if you click (tangent guide, parallel guide…). Press Cmd to switc
   the [“Command Palette”](palette.md), hides guides without erasing them.
 - A guide is measured at a right angle to its edge. When the pointer is over empty space, its
   position is read in the horizontal plane that contains the first point.
-- “Point to the side to offset the guide to”: the value you typed does not say which side to use.
+- “Point to the side where you want the guide”: the value you typed does not say which side to use.
   Move the pointer to that side.
-- “The points coincide: no guide”: the second point of a line, or the guide point, is in the same
-  place as the first point.
-- “Point the direction to lay the guide point in”: the pointer is on the first point. Move it in the
-  direction you want.
-- “The circle would have no radius: no guide”: the offset shrinks the circle down to its center.
+- “The two points are the same, so no guide is drawn”: the second point of a line, or the guide
+  point, is in the same place as the first point.
+- “Point in the direction where you want the guide point”: the pointer is on the first point. Move
+  it in the direction you want.
+- “The radius of the circle would be zero, so no guide is drawn”: the offset shrinks the circle down
+  to its center.
 
 <!-- src: 77c43a270dc4 -->
 ## See also

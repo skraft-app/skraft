@@ -78,7 +78,7 @@ the tool.
 
 <!-- src: 8b39f249127a -->
 - You cannot add edges of another body or another part to the current selection.
-- “Machining linked to Shelf: its edges follow Shelf, break the link to change them”: this is a
+- “Machining linked to Shelf. Its edges follow Shelf. Break the link to change them”: this is a
   linked machining made with “Imprint”, so its edges follow the part it comes from.
 
 <!-- src: 77c43a270dc4 -->

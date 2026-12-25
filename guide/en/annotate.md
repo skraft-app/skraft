@@ -78,7 +78,7 @@ follow the perspective: their lines converge toward the same points as the edges
 arrows keep the same size on the paper. In these views, you cannot pick the outlines of cylinders
 and cones. If you switch a view from parallel to perspective, or back, it keeps its dimensions. If a
 point of a dimension ends up behind the viewpoint, the dimension is no longer drawn, and its entity
-info says “out of sight”.
+info says “out of view”.
 
 <!-- src: f33b6adf1a65 -->
 ![The same view in perspective, with its dimensions and the diameter of the hole](../images/en/annotate-09-perspective.png)

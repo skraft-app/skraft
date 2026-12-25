@@ -135,8 +135,8 @@ axis. A padlock appears at the end of the axis. Click it to unlock the axis.
 - “Invalid length: -100”: you typed a negative length while “Measure” is set to “Overall”.
 - “Locked: a turned body only stretches along its axis”: you cannot stretch a turned body in any
   other direction.
-- “No material lies wholly between these two cutting planes: the handle has nothing to move”: a grip
-  between two planes only works if there is material entirely between them.
+- “There is no material entirely between these two cutting planes, so the handle has nothing to
+  move”: a grip between two planes only works if there is material entirely between them.
 - While you stretch, everything the tool affects is drawn as lines, exactly as it will be after the
   stretch.
 - A body drawn in Skraft (“Cuboid”, “Cylinder”, “Prism”) keeps its profile when you stretch it, so

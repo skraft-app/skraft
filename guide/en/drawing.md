@@ -160,9 +160,8 @@ itself does not move. Drag to rotate the image, and use the wheel to zoom. Drag 
 button, or slide two fingers on a trackpad, to shift the image. Hold Shift and drag to move the
 viewpoint. Use the bar at the bottom to return to a standard direction, in parallel or perspective
 projection. “Show All” adjusts the scale to fit the content in the frame, while “Fit Frame” adjusts
-the frame to fit the content. Click “Validate” or press Enter to apply the changes, or click
-“Cancel” or press Esc to leave the view as it was. On a projected view, “Frame View” opens its base
-view.
+the frame to fit the content. Click “Confirm” or press Enter to apply the changes, or click “Cancel”
+or press Esc to leave the view as it was. On a projected view, “Frame View” opens its base view.
 
 <!-- src: b913725f65bb -->
 A selected view has grips at the corners of its frame. Drag a grip to crop the view without moving

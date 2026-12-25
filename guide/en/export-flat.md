@@ -131,14 +131,14 @@ The alternate key is Cmd on a Mac and Alt on other systems.
 - **A machining drawn larger than the part keeps its overflow**, shown as magenta dashes. The
   cutting tool goes beyond the edge, just as you drew it. A hole that extends beyond the edge
   remains a full circle. The computed overflow is shown as orange dashes.
-- “Aim at a flat face”: the pointer is on a curved face.
+- “Point to a flat face”: the pointer is on a curved face.
 - “This part cannot be projected from this side”: point to another face of the part.
-- “The faces in red are not read: the outline may be wrong around them”: check these areas of the
-  file before you machine the part.
-- “A part hollowed from below is hidden from this side”: this machining cannot be done from above,
-  so it is not in the file.
-- “The bores in the edges do not show from this side”: these holes are not in the file.
-- “An overflow would cut into the part: it is left out”: the pocket stops at the edge.
+- “The faces in red could not be read. The outline may be wrong around them”: check these areas of
+  the file before you machine the part.
+- “An area hollowed out from below is not visible from this side”: this machining cannot be done
+  from above, so it is not in the file.
+- “The bores in the edges are not visible from this side”: these holes are not in the file.
+- “One overflow would cut into the part and is left out”: the pocket stops at the edge.
 - “The overflow cannot be negative”: type 0 if you do not want any overflow.
 
 <!-- src: 77c43a270dc4 -->

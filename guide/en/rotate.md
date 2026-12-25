@@ -114,7 +114,7 @@ The copy key is Option on a Mac and Ctrl on other systems.
 <!-- src: 373f64f9331b -->
 - If you do not press an arrow key, the axis of rotation is perpendicular to the face you point at
   when you choose the center.
-- “Click away from the center for the origin of the angle”: you clicked the origin on the center
+- “Click farther from the center to set the zero of the angle”: you clicked the origin on the center
   itself. Click a point away from the center to set the starting direction.
 - After a rotation, the part stays selected so that you can continue. After a copy, the selection is
   cleared.

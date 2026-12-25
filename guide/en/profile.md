@@ -181,8 +181,8 @@ The copy key is Option on a Mac and Ctrl on other systems.
 <!-- src: 0f09c50d283d -->
 - If you drop a grip where you picked it up, nothing is added to the undo history.
 - If a fillet is too large for its sides, it is reduced, and its round grip becomes a half-moon.
-  Hover over the grip to see both radii, as in “300 · asked 400”, and a dashed arc for the radius
-  you asked for. Skraft keeps that radius and applies it again when there is enough room.
+  Hover over the grip to see both radii, as in “300 · requested 400”, and a dashed arc for the
+  radius you asked for. Skraft keeps that radius and applies it again when there is enough room.
 - If two fillets share a side that is too short, both are reduced until they meet smoothly. To make
   one fillet touch the other without reducing it, pull its round grip until it snaps.
 - You edit the profile of a turned part in the same way. A corner or a side stops at the axis and
@@ -194,16 +194,17 @@ The copy key is Option on a Mac and Ctrl on other systems.
 - You cannot change the thickness here. Use [Stretch](stretch.md) instead. If you stretch the face
   on the side where the profile was drawn, the profile moves with that face. If you stretch the
   opposite face, the profile stays where it is.
-- “The outline would cross itself, or have no area: not applied”. This message also appears if you
+- “Not applied: the outline would cross itself or have no area”. This message also appears if you
   drop a corner on another corner that is not next to it.
-- “At least three corners are needed, or a bent side: not applied”: you tried to remove or merge a
-  corner of a triangle, for example.
-- “A corner would have no angle, its arc tangent to the side next to it: not applied”: the bulge has
-  reached its limit. When the neighboring sides are at right angles to the side, the limit is a half
-  circle, so a bulge of half the length of the side. Any bulge just below the limit works.
-- “This corner cannot be rounded: its sides already run on there without an angle”.
-- “Radius too small for this side: at least 200”: when you type a radius with `r`, it must be at
-  least half the length of the side.
+- “Not applied: the outline needs at least three corners, or a bent side”: you tried to remove or
+  merge a corner of a triangle, for example.
+- “Not applied: the outline would fold back on itself at a corner, where an arc is tangent to the
+  next side”: the bulge has reached its limit. When the neighboring sides are at right angles to the
+  side, the limit is a half circle, so a bulge of half the length of the side. Any bulge just below
+  the limit works.
+- “This corner cannot be rounded, because its sides already meet smoothly”.
+- “The radius is too small for this side. The minimum is 200”: when you type a radius with `r`, it
+  must be at least half the length of the side.
 
 <!-- src: 77c43a270dc4 -->
 ## See also

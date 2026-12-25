@@ -89,9 +89,9 @@ and the argument is `--mcp`.
 <!-- src: a644b3fdbdc3 -->
 **If Skraft is open and “Remote Control” is on** (choose “Turn On Remote Control” in the menu of the
 icon), the assistant works in the Skraft window. You see what it does as it happens, and can undo it
-like anything else. In the “Journal”, its actions are attributed to the “Pilot”. “Remote Control”
-stays on the next time you start Skraft, until you choose “Stop Remote Control” in the menu of the
-icon.
+like anything else. In the “Journal”, its actions are attributed to “Remote control”. “Remote
+Control” stays on the next time you start Skraft, until you choose “Stop Remote Control” in the menu
+of the icon.
 
 <!-- src: dee4fa2906a3 -->
 **Otherwise**, the assistant works on its own document, without a window. To keep its work, ask it

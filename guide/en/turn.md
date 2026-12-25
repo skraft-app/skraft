@@ -117,11 +117,11 @@ The points of the profile snap to the axis, to its origin and to the points alre
   that point is placed level with the start of the axis. If the first point is on the axis, the
   plane is not fixed until you place a point away from the axis.
 - The profile must stay on one side of the axis. It can touch the axis but not cross it.
-- “The half profile crosses the axis: cannot turn it”.
+- “The half profile crosses the axis, so it cannot be turned”.
 - “At least three points are needed to close the outline”.
-- “The outline crosses itself: cannot close it”: two sides intersect.
-- “The outline turns back on itself at a corner of no angle (an arc tangent to its neighbor): cannot
-  close it”.
+- “The outline crosses itself and cannot be closed”: two sides intersect.
+- “The outline folds back on itself at a corner, where an arc is tangent to the next side. It cannot
+  be closed”.
 
 <!-- src: 77c43a270dc4 -->
 ## See also

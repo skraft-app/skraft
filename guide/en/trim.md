@@ -50,17 +50,17 @@ follows a source (see [Recognizing a body that follows](bodies.md#recognizing-a-
 
 <!-- src: 4fc91f1b4cca -->
 You can edit the trimming later. Right-click the part, in the navigator or in the view, and choose
-“Edit the Trimming” or “Edit the Source Part”. If the part is open, you can also double-click its
-"Fragment" body. “Edit the Trimming” opens “Trim” again on the whole source, with its plane
-displayed and an arrow pointing to the side that is kept. You can type another distance, click the
-plane to move it, or click a face of the source to use it as the new reference. Click outside the
-dashed frame or press Enter to apply the changes. Press Esc or use Undo to discard them (a second
-Undo reverts the previous action). “Edit the Source Part” opens the source so that you can edit it
-like any part, with all the tools. The trimmed part follows your changes. To make the part
-independent of its source, right-click it and choose “Detach”.
+“Edit the Trim” or “Edit the Source Part”. If the part is open, you can also double-click its
+"Fragment" body. “Edit the Trim” opens “Trim” again on the whole source, with its plane displayed
+and an arrow pointing to the side that is kept. You can type another distance, click the plane to
+move it, or click a face of the source to use it as the new reference. Click outside the dashed
+frame or press Enter to apply the changes. Press Esc or use Undo to discard them (a second Undo
+reverts the previous action). “Edit the Source Part” opens the source so that you can edit it like
+any part, with all the tools. The trimmed part follows your changes. To make the part independent of
+its source, right-click it and choose “Detach”.
 
 <!-- src: fe459b272a75 -->
-To restore the previous shape of the part, choose “Remove the Trimming” from the same menu. The part
+To restore the previous shape of the part, choose “Remove the Trim” from the same menu. The part
 keeps its name and its place, but loses anything you added to it since.
 
 <!-- src: 8638e33fd08a -->
@@ -132,10 +132,10 @@ The alternate key is Cmd on a Mac and Alt on other systems.
 <!-- src: be7aa8a11fe3 -->
 - “Trim” only works on whole parts. It is not available inside a part you have opened, where you can
   only select bodies.
-- “The plane crosses no part”: the plane misses the selection.
-- “This point makes no plane with the previous ones”: with “3 points”, the third point is in line
-  with the first two.
-- “No face under the cursor”: you clicked where there is no face to use as the reference.
+- “The plane does not cross any part”: the plane misses the selection.
+- “This point does not define a plane with the first two”: with “3 points”, the third point is in
+  line with the first two.
+- “There is no face under the cursor”: you clicked where there is no face to use as the reference.
 - Selected parts that are entirely on the side being removed disappear, even inside a module. They
   are erased along with the trimming, and a single Undo restores them.
 - The plane stays at the same place in the part, at the distance you typed. It does not adapt when

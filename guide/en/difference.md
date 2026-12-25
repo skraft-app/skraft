@@ -84,8 +84,8 @@ the tool.
 ## Good to know
 
 <!-- src: e099111f7e49 -->
-- “Confirm (Enter) to proceed to the selection of B”: you have chosen several parts A. Press Enter
-  to move on to the parts B.
+- “Confirm (Enter) to go on to the parts B”: you have chosen several parts A. Press Enter to move on
+  to the parts B.
 - “Confirm (Enter) to apply the operation”: you have chosen several parts B. Press Enter to subtract
   them from A.
 - The current selection is ignored. The tool always asks you to choose A, then B.
