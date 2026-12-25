@@ -2232,6 +2232,8 @@ tool:
   # Both, Round and Chamfer.
   blend:
     linked_body: "Machining linked to %{source}. Its edges follow %{source}. Break the link to change them"
+    option:
+      scope_tip: "What the operation changes (%{alt_key}: toggle)"
     step:
       edges: "Choose the edges"
     hint:

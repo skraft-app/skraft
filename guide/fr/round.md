@@ -44,13 +44,23 @@ l'autre.
 
 1. **« Rayon »** : le rayon des arrondis, un arc de cercle tangent aux deux faces, comme
    celui d'une fraise à arrondir. Son `×` remet 2 mm.
+2. **« Portée » : « Tous les exemplaires »** : l'outil arrondit la pièce elle-même, et tous ses
+   exemplaires changent ; les autres sont colorés pendant le choix des arêtes.
+3. **« Portée » : « Celui-ci »** : seul l'exemplaire cliqué change ; il devient une pièce à
+   part.
+
+La « Portée » ne s'affiche pas pour une pièce qui n'a qu'un exemplaire. Dans une pièce ouverte,
+c'est celle de la pièce, dans la carte de gauche.
 
 ## Les touches
+
+Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 
 | Étape | Touche | Effet |
 |---|---|---|
 | Choix des arêtes | clic | Ajouter une arête, ou retirer une arête déjà choisie |
 | Choix des arêtes | double-clic | Prendre toute la suite d'arêtes qui se prolongent sans cassure |
+| Choix des arêtes | Cmd, appui bref | Basculer la « Portée » : « Celui-ci » |
 | Choix des arêtes | Entrée | Appliquer l'arrondi |
 | Choix des arêtes | Échap | Retirer toutes les arêtes choisies |
 

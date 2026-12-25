@@ -125,10 +125,13 @@ impl Editor {
     }
 }
 
-/// The shape `op` makes, whatever measure it keeps: a taper's inset dropped, its angle (the
+/// The shape `op` makes, whichever occurrences it goes to and whatever measure it keeps: a taper's inset dropped, its angle (the
 /// shape's, the tool keeps it so) to a billionth of a degree.
 pub(super) fn shape_of(op: &Operation) -> Operation {
     let mut op = op.clone();
+    if let Operation::Blend { scope, .. } | Operation::Taper { scope, .. } = &mut op {
+        *scope = skraft_model::Scope::All;
+    }
     if let Operation::Taper { angle, inset, .. } | Operation::SetTaper { angle, inset, .. } = &mut op {
         *inset = None;
         *angle = (*angle * 1e9).round() / 1e9;
@@ -137,11 +140,15 @@ pub(super) fn shape_of(op: &Operation) -> Operation {
 }
 
 /// What the steepest taper of `op` depends on ([`Operation::Taper`], [`Operation::SetTaper`]):
-/// its faces and the way it leans, not its slope — the operation with an angle of its sign.
+/// its faces and the way it leans, neither its slope nor its scope — the operation with an angle
+/// of its sign.
 fn limit_key(op: &Operation) -> Option<Operation> {
     let mut op = op.clone();
     let (Operation::Taper { angle, inset, .. } | Operation::SetTaper { angle, inset, .. }) = &mut op else { return None };
     *angle = inset.unwrap_or(*angle).signum();
     *inset = None;
+    if let Operation::Taper { scope, .. } = &mut op {
+        *scope = skraft_model::Scope::All;
+    }
     Some(op)
 }

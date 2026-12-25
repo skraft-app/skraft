@@ -105,7 +105,14 @@ l'autre.
 3. **« Retrait »** (ou **« Angle »**) : la valeur de la pente. Son `×` remet 2 mm (ou 3°).
 4. **« 35° max »**, par exemple : la plus forte pente qui se construit ; un clic la prend.
 
+Quand la pièce a plusieurs exemplaires, la **« Portée »** dit lesquels changent : « Tous les
+exemplaires » (par défaut) effile la pièce elle-même ; « Celui-ci » ne change que l'exemplaire
+cliqué, qui devient une pièce à part. Dans une pièce ouverte, la « Portée » est
+celle de la pièce, dans la carte de gauche.
+
 ## Les touches
+
+Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 
 | Étape | Touche | Effet |
 |---|---|---|
@@ -118,6 +125,7 @@ l'autre.
 | Choix des faces | glisser le point bleu, ou cliquer puis déplacer | Changer la pente à la souris |
 | Point bleu tiré | Échap | Remettre la pente d'avant |
 | Choix des faces | Tab | Passer de l'angle au retrait, ou l'inverse |
+| Choix des faces | Cmd, appui bref | Basculer la « Portée » : « Celui-ci » |
 | Choix des faces | Entrée | Appliquer l'effilement |
 | Choix des faces | Échap | Retirer les faces choisies, puis la face fixe |
 

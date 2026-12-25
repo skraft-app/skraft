@@ -2429,6 +2429,8 @@ tool:
   blend:
     # Over a linked body's edge (docs/model/bodies.md#links).
     linked_body: "Usinage lié à %{source} : ses arêtes suivent %{source}, rompez le lien pour les modifier"
+    option:
+      scope_tip: "Ce que l'opération modifie (%{alt_key} : basculer)"
     step:
       edges: "Choisir les arêtes"
     hint:

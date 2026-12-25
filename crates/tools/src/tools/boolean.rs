@@ -176,23 +176,12 @@ impl Tool for BooleanTool {
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
         let mut out = Vec::new();
         let aimed = self.a.paths.first().or(self.hover.as_ref().filter(|_| self.b.is_none()));
-        // No scope for a part placed once: both choices are the same (docs/model/data-model.md).
-        let all = match aimed.map(|p| cx.copies_shown(p)) {
-            Some(n) if n > 1 => Some(t!("tool.boolean.option.all_count", count = n)),
-            Some(_) => None,
-            None => Some(t!("tool.boolean.option.all")),
-        };
-        if let Some(all) = all {
-            let texts = super::kit::scope::ScopeTexts {
-                label: t!("tool.boolean.option.scope"),
-                tip: t!("tool.boolean.option.scope_tip"),
-                all,
-                all_tip: t!("tool.boolean.option.all_tip"),
-                this: t!("tool.boolean.option.this"),
-                this_tip: t!("tool.boolean.option.this_tip"),
-            };
-            out.push(super::kit::scope::scope_option(cx, Scope::All, texts));
-        }
+        out.extend(super::kit::scope::part_scope_option(
+            cx,
+            aimed,
+            t!("tool.boolean.option.scope_tip"),
+            t!("tool.boolean.option.this_tip"),
+        ));
         let toggle = |key, label, tip, icon| ToolOption {
             key,
             label,

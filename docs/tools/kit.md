@@ -104,7 +104,9 @@ Prism's fillet grips, until they were shared).
   « Étirer » and the cut tools the occurrence's own, as OCL's stretch and slice).
 - **The scope** (`scope.rs`, `SCOPE`, `ScopeTexts`): « Portée », this occurrence or every
   occurrence of its part — one option under one key for every tool that has it, each its
-  default and texts ([Twins](../model/twins.md)).
+  default and texts ([Twins](../model/twins.md)). A tool that changes parts from outside as in
+  one open (« Étirer », « Arrondir », « Chanfreiner », « Effiler ») takes `part_scope`: the open
+  part's there, else its own; `part_scope_option` leaves the option out for a part placed once.
 
 ## Drawing tools
 

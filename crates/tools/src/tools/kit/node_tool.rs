@@ -6,10 +6,11 @@
 use glam::DAffine3;
 use skraft_i18n::t;
 use skraft_model::kernel::names::{Blend, NodeOp};
-use skraft_model::{EntityPath, Id, Operation};
+use skraft_model::{EntityPath, Id, Operation, Scope};
 
 use crate::scene::{Owner, Piece};
-use crate::tools::{Command, Cx, OptionValue, Preview, TipKind, Tool, ToolKind};
+use crate::tools::kit::scope;
+use crate::tools::{Command, Cx, OptionValue, Preview, TipKind, Tool, ToolKind, ToolOption, alt_key};
 
 /// What the interface knows a modifier by — a body node's operation (docs/model/bodies.md#body-nodes)
 /// —: the one place naming each kind. A new one gives all of it here, and has the entries of the
@@ -121,13 +122,27 @@ pub(in crate::tools) fn open_node<T: Clone>(cx: &Cx<'_>, of: impl FnOnce(&NodeOp
 }
 
 /// What a node tool's preview shows besides its picks: its result as the kernel makes it
-/// (`blend`), what refuses it by the cursor, as an error (`refused`).
-pub(in crate::tools) fn previewed(preview: &mut Preview, blend: Option<BlendPreview>, refused: Option<&String>) {
+/// (`blend`), the other occurrences of the closed part `picked` it changes too, what refuses it
+/// by the cursor, as an error (`refused`).
+pub(in crate::tools) fn previewed(
+    cx: &Cx<'_>,
+    preview: &mut Preview,
+    blend: Option<BlendPreview>,
+    picked: Option<&EntityPath>,
+    refused: Option<&String>,
+) {
     preview.blend = blend;
+    preview.propagate = picked.filter(|_| cx.open_part.is_none() && scope::part_scope(cx) == Scope::All).cloned();
     if let Some(say) = refused {
         preview.tip = Some(say.clone());
         preview.tip_kind = TipKind::Error;
     }
+}
+
+/// « Portée » of a node tool on a closed part, `aimed` the one picked, else under the cursor:
+/// which occurrences the new node goes to.
+pub(in crate::tools) fn scope_option(cx: &Cx<'_>, aimed: Option<&EntityPath>) -> Option<ToolOption> {
+    scope::part_scope_option(cx, aimed, t!("tool.blend.option.scope_tip", alt_key = alt_key()), t!("tool.boolean.option.this_tip"))
 }
 
 /// The node open validated by `op`: applied, then closed — back in its parent, it selected, the

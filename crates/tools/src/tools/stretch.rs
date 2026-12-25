@@ -55,6 +55,7 @@ use skraft_model::{Behavior, EntityPath, Id, Operation, Scope, StretchWarnings};
 use super::kit::again::{Made, Replays, keep_made, typed_again};
 use super::kit::handle::{AXES, Axes, dotted_box, fills, square};
 use super::kit::pick::Picker;
+use super::kit::scope::part_scope;
 use super::translucent;
 use super::{
     Command, Cx, GREY, Key, OptionChoice, OptionValue, PointShape, Preview, StretchPreview, Tool, ToolInput, ToolKind, ToolOption, WHITE,
@@ -494,11 +495,6 @@ fn inside(p: DVec2, poly: &[DVec2]) -> bool {
     let n = poly.len();
     let signs: Vec<f64> = (0..n).map(|i| (poly[(i + 1) % n] - poly[i]).perp_dot(p - poly[i])).collect();
     signs.iter().all(|s| *s > 0.0) || signs.iter().all(|s| *s < 0.0)
-}
-
-/// The scope a stretch takes now: the open part's, else the tool's.
-fn scope(cx: &Cx<'_>) -> Scope {
-    if cx.open_part.is_some() { cx.part_scope } else { super::kit::scope::scope(cx, Scope::All) }
 }
 
 /// What the cursor is over, the grips shown.
@@ -1098,7 +1094,7 @@ impl StretchTool {
                 axis: DVec3::AXES[k],
                 cuts,
                 moves,
-                scope: scope(cx),
+                scope: part_scope(cx),
             };
         }
         Operation::Stretch {
@@ -1108,7 +1104,7 @@ impl StretchTool {
             axis: DVec3::AXES[k],
             cuts,
             moves,
-            scope: scope(cx),
+            scope: part_scope(cx),
             cutters: None,
         }
     }
@@ -1433,9 +1429,8 @@ impl StretchTool {
     fn input_state(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         // The other modifier tapped: a separate part or not (OCL's "make unique"); not in an
         // open part, whose scope is the part's.
-        if cx.open_part.is_none()
-            && !matches!(self.state, State::Cutter { .. })
-            && let Some(out) = super::kit::scope::switch_scope(input, cx, Scope::All)
+        if !matches!(self.state, State::Cutter { .. })
+            && let Some(out) = super::kit::scope::switch_part_scope(input, cx)
         {
             return out;
         }
@@ -1597,7 +1592,7 @@ impl Tool for StretchTool {
                     occurrences: target.occurrences.clone(),
                     children: target.bodies.clone(),
                     frame: target.in_context,
-                    all: scope(cx) == Scope::All,
+                    all: part_scope(cx) == Scope::All,
                     axis: DVec3::AXES[k],
                     cuts,
                     moves,
@@ -1618,7 +1613,7 @@ impl Tool for StretchTool {
             p.tip = Some(tip);
             p.tip_kind = super::TipKind::Warning;
         }
-        p.propagate = target.single().filter(|_| scope(cx) == Scope::All);
+        p.propagate = target.single().filter(|_| part_scope(cx) == Scope::All);
         p
     }
 
@@ -1719,24 +1714,12 @@ impl Tool for StretchTool {
                 swatch: None,
             },
         ];
-        // The open part has its own scope, in the bar already; a part placed once none: both
-        // choices are the same (docs/model/data-model.md).
-        let copies = target.as_ref().and_then(|t| t.single()).map(|p| cx.copies_shown(&p));
-        if cx.open_part.is_none() && copies.is_none_or(|n| n > 1) {
-            let all = match copies {
-                Some(n) => t!("tool.boolean.option.all_count", count = n),
-                None => t!("tool.boolean.option.all"),
-            };
-            let texts = super::kit::scope::ScopeTexts {
-                label: t!("tool.boolean.option.scope"),
-                tip: t!("tool.stretch.option.scope_tip", alt_key = alt_key()),
-                all,
-                all_tip: t!("tool.boolean.option.all_tip"),
-                this: t!("tool.boolean.option.this"),
-                this_tip: t!("tool.stretch.option.this_tip"),
-            };
-            options.push(super::kit::scope::scope_option(cx, Scope::All, texts));
-        }
+        options.extend(super::kit::scope::part_scope_option(
+            cx,
+            target.as_ref().and_then(|t| t.single()).as_ref(),
+            t!("tool.stretch.option.scope_tip", alt_key = alt_key()),
+            t!("tool.stretch.option.this_tip"),
+        ));
         options
     }
 
