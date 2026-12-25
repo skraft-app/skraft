@@ -14,7 +14,7 @@ const THICKNESS: f64 = 18.0;
 
 /// A carcass's volume, 600 wide (X), 400 deep (Y), 300 high (Z), drawn at the origin: its
 /// occurrence.
-fn carcass(h: &mut History) -> Id {
+pub(super) fn carcass(h: &mut History) -> Id {
     let root = h.document().root();
     let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(600.0, 400.0, 300.0) };
     h.apply(Operation::AddPrimitive { context: root, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap().created[0]
@@ -42,7 +42,7 @@ fn face(all: &[(FaceTag, DVec3)], n: DVec3) -> FaceTag {
 
 /// A carcass with no front: its sides first (they run through), its bottom and top between,
 /// its back last.
-fn open_carcass(h: &History, part: Id) -> Paneling {
+pub(super) fn open_carcass(h: &History, part: Id) -> Paneling {
     let all = faces(h, part);
     let faces = [DVec3::NEG_X, DVec3::X, DVec3::NEG_Z, DVec3::Z, DVec3::Y].map(|n| face(&all, n)).to_vec();
     Paneling { faces, thickness: THICKNESS, outward: false, joint: Joint::Flat, joints: Vec::new(), reuse: true, mirrored: true }

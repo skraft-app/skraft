@@ -6,10 +6,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 
 use glam::{DAffine3, DVec3};
-use skraft_kernel::paneling::Joint;
 use skraft_kernel::{BooleanOp, Output};
 
 use super::operations::{variant, variants};
+use super::paneling;
 use super::support::world_bounds;
 use crate::ops::Recorder;
 use crate::*;
@@ -112,11 +112,6 @@ fn component(d: &Document, path: &EntityPath) -> Id {
     d.resolve(path).unwrap().component
 }
 
-/// The path of ids `path` leads by.
-fn ids(path: &EntityPath) -> Vec<Id> {
-    path.occurrences.iter().copied().chain([path.entity]).collect()
-}
-
 /// The slice of a part across its X axis at `fractions` of its length.
 fn slice(fractions: &[f64]) -> GeneratorKind {
     let cuts = fractions.iter().map(|&fraction| kernel::Bound::Extent { fraction, offset: 0.0 }).collect();
@@ -137,19 +132,8 @@ fn crossed() -> History {
     let add = |h: &mut History, primitive| super::support::add(h, primitive);
     let block = |at: [f64; 3], size: [f64; 3]| Primitive::Box { origin: at.into(), size: size.into() };
 
-    let carcass = add(&mut h, block([0.0; 3], [600.0, 400.0, 300.0]));
-    let p = h.document().part(component(h.document(), &EntityPath::root(carcass))).unwrap();
-    let (tags, (mesh, records)) = (source_face_tags(p), p.shape().panel_mesh().unwrap());
-    let face = |normal: DVec3| {
-        let faces = |f: &usize| {
-            let ring = &mesh.faces[*f];
-            let area: DVec3 = (0..ring.len()).map(|i| mesh.points[ring[i]].cross(mesh.points[ring[(i + 1) % ring.len()]])).sum();
-            area.normalize().distance(normal) < 1e-9
-        };
-        tags[records[(0..mesh.faces.len()).find(faces).unwrap()] as usize][0].clone()
-    };
-    let faces = [DVec3::NEG_X, DVec3::X, DVec3::NEG_Z, DVec3::Z, DVec3::Y].map(face).to_vec();
-    let paneling = Paneling { faces, thickness: 18.0, outward: false, joint: Joint::Flat, joints: vec![], reuse: true, mirrored: true };
+    let carcass = paneling::carcass(&mut h);
+    let paneling = paneling::open_carcass(&h, component(h.document(), &EntityPath::root(carcass)));
     made(&mut h, generate(EntityPath::root(carcass), GeneratorKind::Paneling(paneling), Scope::This));
 
     // The panel whose lowest corner stands there.
@@ -170,7 +154,7 @@ fn crossed() -> History {
     made(&mut h, generate(bottom, slice(&[0.5]), Scope::This));
 
     let shelf = add(&mut h, block([9.0, 50.0, 100.0], [582.0, 300.0, 20.0]));
-    let pairs = sides.iter().map(|s| ImprintPair { source: vec![shelf], receiver: ids(s) }).collect();
+    let pairs = sides.iter().map(|s| ImprintPair { source: vec![shelf], receiver: s.chain().collect() }).collect();
     made(&mut h, Operation::Imprint { context: root, pairs, around: 0.0, deep: 0.0 });
     let cabinet = Operation::Group { context: root, entities: vec![carcass, shelf], name: Some("Caisson".into()) };
     let cabinet = made(&mut h, cabinet).created[0];
@@ -291,7 +275,8 @@ fn plays(d: &Document) -> Vec<Play> {
         // Across its middle, in its module's axes.
         let up = d.transform_of(&p.path.occurrences).unwrap().inverse();
         let (mut lo, mut hi) = (DVec3::INFINITY, DVec3::NEG_INFINITY);
-        for q in d.placed_parts().iter().filter(|q| ids(&q.path).starts_with(&ids(&p.path))) {
+        let at: Vec<Id> = p.path.chain().collect();
+        for q in d.placed_parts().iter().filter(|q| q.path.chain().take(at.len()).eq(at.iter().copied())) {
             let (_, part, t) = d.resolve_part(&q.path).unwrap();
             for v in &part.shape().record().vertices {
                 let v = (up * t).transform_point3(v.point.into());
