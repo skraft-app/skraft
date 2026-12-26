@@ -80,7 +80,7 @@ of OpenCutList's catalog, **G** the glossary of its translation site
 (localize.opencutlist.org, the word to prefer), **—** chosen here, to be
 read again first by a German speaker of the trade. Commands are in the infinitive (« Teil
 strecken »), hints too (« Klicken »); a sentence that must address the user says « Sie », as
-OpenCutList does.
+OpenCutList does. The guide's German follows [Writing German](../german.md).
 
 | French | English | German | Source |
 |---|---|---|---|
