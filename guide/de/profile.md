@@ -3,167 +3,173 @@
 
 <!-- src: 7b6f733f587b -->
 Ein Teil, das mit [Prisma](prism.md), [Quader](cuboid.md), [Zylinder](cylinder.md) oder
-[Drehkörper](turn.md) erstellt wurde, behält seine Kontur: sein Profil. Es lässt sich
-nachträglich mit dem Werkzeug “Profil” bearbeiten: eine Ecke oder eine Seite verschieben, die
-ganze Kontur versetzen, eine Ecke abrunden, eine Seite wölben. Das Teil folgt.
+[Drehkörper](turn.md) erstellt wurde, behält seine Kontur, das sogenannte Profil. Es lässt sich
+später mit dem Werkzeug “Profil” bearbeiten: Sie können eine Ecke oder eine Seite verschieben, die
+ganze Kontur versetzen, eine Ecke abrunden oder eine Seite wölben. Das Teil passt sich an.
 
 <!-- src: abdf7012e590 -->
-Wo: das Teil mit einem Doppelklick öffnen, dann seinen Volumenkörper mit einem weiteren
-Doppelklick. Oder im “Navigator” in der Zeile des Volumenkörpers auf “Profil” klicken.
+Das Teil mit einem Doppelklick öffnen und anschließend auf seinen Volumenkörper doppelklicken.
+Alternativ im “Navigator” in der Zeile des Volumenkörpers auf “Profil” klicken.
 
 <!-- src: c1c2736dcbb4 -->
 ## Schritt für Schritt
 
 <!-- src: 2b64e3fe76e8 -->
-Hier ein Boden von 400 mal 150, 18 dick, von oben gesehen.
+Als Beispiel dient ein 400 × 150 mm großer und 18 mm dicker Boden, von oben gesehen.
 
 <!-- src: 4f12aecd4fd0 -->
-1. Den Boden doppelklicken, um ihn zu öffnen, dann erneut doppelklicken, um sein Profil zu
-   öffnen. Die Kontur erscheint mit ihren Griffen: ein Quadrat an jeder Ecke; unter dem
-   Mauszeiger eine Raute in der Mitte der Seite, auf die er zeigt.
+1. Auf den Boden doppelklicken, um ihn zu öffnen, und erneut doppelklicken, um sein Profil zu
+   öffnen. Die Kontur erscheint mit ihren Griffen: An jeder Ecke sitzt ein Quadrat, und auf der
+   Seite unter dem Mauszeiger erscheint in der Mitte eine Raute.
 
 <!-- src: c0e63147c690 -->
-   ![Das Profil des Bodens, die obere Seite unter dem Mauszeiger](../images/de/profile-01-grips.png)
+   ![Das Profil des Bodens mit dem Mauszeiger auf der oberen Seite](../images/de/profile-01-grips.png)
 
 <!-- src: c7c8109af343 -->
-2. Die Raute der oberen Seite anklicken, dann die Höhe ihrer Wölbung eingeben: `30`, dann die
-   Eingabetaste. Die Seite wölbt sich nach außen.
-3. Den Mauszeiger der Ecke oben rechts nähern: Knapp innerhalb erscheint ein kleiner runder
-   Griff. Ihn anklicken: Die Abrundung folgt dem Mauszeiger. Den Radius eingeben: `40`, dann
-   die Eingabetaste. Die Abrundung bleibt tangential zur rechten wie zur gewölbten Seite.
+2. Die Raute der oberen Seite anklicken, die Höhe der Wölbung eingeben, hier `30`, und mit der
+   Eingabetaste bestätigen. Die Seite wölbt sich nach außen.
+3. Den Mauszeiger in die Nähe der Ecke oben rechts bewegen. Knapp innerhalb der Ecke erscheint ein
+   kleiner runder Griff. Den Griff anklicken: Die Abrundung folgt dem Mauszeiger. Den Radius
+   eingeben, hier `40`, und mit der Eingabetaste bestätigen. Die Abrundung geht weiterhin tangential
+   in die rechte und in die gewölbte Seite über.
 
 <!-- src: 07be359d70b6 -->
-   ![Die Geste: der Griff der Ecke angeklickt, die Abrundung, die dem Mauszeiger folgt, dann 40 eingegeben](../images/de/profile-06-fillet.png)
+   ![Der Ablauf: den Griff der Ecke anklicken, die Abrundung folgt dem Mauszeiger, 40 eingeben](../images/de/profile-06-fillet.png)
 
 <!-- src: b3740c6f5274 -->
    ![Die gewölbte Seite und die abgerundete Ecke](../images/de/profile-02-edited.png)
 
 <!-- src: 8e9d6b281d9a -->
-4. Esc oder ein Klick außerhalb des Teils schließt das Profil.
+4. Das Profil mit Esc oder mit einem Klick außerhalb des Teils schließen.
 
 <!-- src: 4503c1e68ad2 -->
-Jeder Griff hat nur eine Geste. Er wird mit einem Klick aufgenommen und mit einem weiteren
-abgesetzt oder aber gezogen; Esc bricht die laufende Geste ab. Danach lässt sich jede Geste in
-einem Zug rückgängig machen.
+Jeder Griff hat genau eine Funktion. Er lässt sich mit einem Klick aufnehmen und mit einem weiteren
+absetzen oder aber ziehen. Esc bricht die laufende Änderung ab. Ist sie abgeschlossen, lässt sie
+sich in einem einzigen Schritt rückgängig machen.
 
 <!-- src: ebfed2db98e1 -->
-- **Eine Ecke** (Quadrat) wird allein verschoben: Ihre beiden Seiten schwenken mit. Bei
-  gehaltener Umschalttaste behalten ihre beiden Seiten ihre Richtung und verschieben sich mit
-  ihr: Ein Rechteck bleibt ein Rechteck. Schon beim Darüberfahren leuchten diese beiden Seiten
-  auf, und der Mauszeiger zeigt es an: “Seiten beibehalten”.
-  Die Ecke rastet an den anderen Ecken des Profils ein, an der Mitte und den Dritteln seiner
-  geraden oder gewölbten Seiten und am Mittelpunkt seiner Bögen, auch mit “Rest des Teils ausblenden”;
-  eine Ecke, auf die kurz gezeigt wird, wird verfolgt, um sich danach an ihr auszurichten.
-  Auf einer Nachbarecke abgesetzt, verschmilzt sie mit ihr: Der Mauszeiger zeigt
-  “Ecken verschmelzen”. Beim Klick verschwindet die verschobene Ecke samt der Seite, die beide
-  verband; die Nachbarecke bleibt an ihrem Platz und behält ihre Abrundung.
-  Sie rastet auch an den Hilfslinien ein: Wo eine Hilfslinie (Linie, Kreis oder Punkt) eine
-  Seite oder die Verlängerung einer der Seiten der Ecke schneidet, zeigt ein Kreuz dies mit
-  “Hilfslinie × Kante” an. Eine von oben gesehen auf der Oberseite des Teils gezogene
-  Hilfslinie zählt ebenfalls, auch mit “Rest des Teils ausblenden”.
+- **Eine Ecke** (Quadrat) wird allein verschoben, und ihre beiden Seiten schwenken mit. Bei
+  gedrückter Umschalttaste behalten die beiden Seiten ihre Richtung und verschieben sich mit der
+  Ecke, sodass ein Rechteck ein Rechteck bleibt. Sobald der Mauszeiger dann auf der Ecke steht,
+  werden die beiden Seiten hervorgehoben, und am Mauszeiger erscheint “Seiten beibehalten”. Die Ecke
+  rastet an den anderen Ecken des Profils ein, an der Mitte und den Dritteln seiner geraden oder
+  gewölbten Seiten und am Mittelpunkt seiner Bögen, auch mit “Rest des Teils ausblenden”. Wenn Sie
+  den Mauszeiger kurz auf eine andere Ecke halten, können Sie die verschobene Ecke anschließend an
+  ihr ausrichten. Wird die Ecke auf einer Nachbarecke abgesetzt, verschmelzen die beiden, und am
+  Mauszeiger erscheint “Ecken verschmelzen”. Beim Klick verschwindet die verschobene Ecke zusammen
+  mit der Seite zwischen den beiden Ecken. Die Nachbarecke bleibt an ihrem Platz und behält ihre
+  Abrundung. Die Ecke rastet auch an Hilfslinien ein. Wo eine Hilfslinie (Linie, Kreis oder Punkt)
+  eine Seite oder die Verlängerung einer der beiden Seiten der Ecke schneidet, erscheint ein Kreuz
+  mit “Hilfslinie × Kante”. Das gilt auch für Hilfslinien, die in der Ansicht von oben auf der
+  Oberseite des Teils gezeichnet wurden, selbst mit “Rest des Teils ausblenden”.
 
 <!-- src: bc67e09b0c23 -->
-  ![Die Ecke entlang der unteren Seite verschoben, am Hilfspunkt eingerastet](../images/de/profile-05-corner-guide.png)
+  ![Die entlang der unteren Seite verschobene Ecke, am Hilfspunkt eingerastet](../images/de/profile-05-corner-guide.png)
 
 <!-- src: 8fa70cea111b -->
-- **Eine Seite**, an beliebiger Stelle gefasst, verschiebt sich parallel zu sich selbst; ihre
-  Nachbarn werden länger oder kürzer. Eine gewölbte Seite behält ihre Wölbung.
-- **Eine Seite bei gehaltener Umschalttaste** versetzt die ganze Kontur: Alle Seiten rücken um
-  denselben Abstand nach außen oder innen, wie eine parallel um das Teil gezogene Linie. Schon
-  beim Darüberfahren leuchtet die ganze Kontur auf, und der Mauszeiger zeigt “Umriss versetzen”.
-  Die Abrundungen folgen: Wird die Kontur größer, wächst der Radius einer nach außen gerundeten
-  Ecke, und der einer nach innen gerundeten schrumpft, bis die Ecke scharf ist. Scharfe Ecken bleiben scharf. Die Umschalttaste lässt
-  sich während der Geste loslassen oder drücken: So wechselt sie zwischen der einzelnen Seite
-  und der ganzen Kontur.
+- **Eine Seite** lässt sich an jeder beliebigen Stelle aufnehmen. Sie verschiebt sich parallel, und
+  ihre Nachbarseiten werden länger oder kürzer. Eine gewölbte Seite behält ihre Wölbung.
+- **Eine Seite bei gedrückter Umschalttaste** versetzt die ganze Kontur. Alle Seiten rücken um
+  denselben Abstand nach außen oder innen, wie bei einer Parallellinie rund um das Teil. Sobald der
+  Mauszeiger dann auf der Seite steht, wird die ganze Kontur hervorgehoben, und am Mauszeiger
+  erscheint “Umriss versetzen”. Die Abrundungen passen sich an: Wird die Kontur größer, wächst der
+  Radius nach außen gerundeter Ecken, während der Radius nach innen gerundeter Ecken schrumpft, bis
+  die Ecke scharf ist. Scharfe Ecken bleiben scharf. Sie können die Umschalttaste auch während des
+  Verschiebens drücken oder loslassen, um zwischen der ganzen Kontur und der einzelnen Seite zu
+  wechseln.
 
 <!-- src: ff39f925a89e -->
-  ![Die untere Seite mit der Umschalttaste gezogen: Die ganze Kontur folgt, ihre Abrundung wird größer](../images/de/profile-07-offset.png)
+  ![Die untere Seite, bei gedrückter Umschalttaste gezogen: Die ganze Kontur wird versetzt, und ihre Abrundung wird größer](../images/de/profile-07-offset.png)
 
 <!-- src: db196ed07d89 -->
-- **Die Raute** in der Mitte einer Seite stellt deren Wölbung ein: Die Seite verläuft durch den
-  Mauszeiger. Auf die Seite zurückgeführt, macht sie diese wieder gerade; sie rastet auch am
-  Halbkreis ein. Das Maß erscheint gestrichelt: die Sehne und die Stichhöhe oder der Radius vom
-  Mittelpunkt des Bogens aus. Die Kopiertaste, kurz gedrückt, wechselt zwischen beiden. Ein
-  Doppelklick auf die Raute übernimmt die zuletzt angegebene Wölbung, im angezeigten Maß
-  (Stichhöhe oder Radius) und zur selben Seite hin.
-- **Der runde Griff** innerhalb einer Ecke stellt deren Abrundung ein. Auf die Ecke
-  zurückgeführt, macht er sie scharf. Beim Ziehen rastet er an drei Arten von Radien ein:
-  - zu einer benachbarten Abrundung hin, wo beide tangential aufeinandertreffen: Ein grüner
-    Punkt markiert die Stelle, an der sie sich berühren, und “Tangential zur nächsten Abrundung” erscheint;
-  - wo die Abrundung eine ganze Seite bis zur nächsten scharfen Ecke einnimmt: ein grüner Punkt
-    auf dieser Ecke und “Bis zur Ecke”;
-  - wo die Abrundung auf einer Hilfslinie (Linie, Kreis oder Punkt) endet, die eine der beiden
-    Seiten schneidet: ein rotes Kreuz an dieser Stelle und “Auf der Hilfslinie”. Eine auf der
-    Oberseite des Teils gezogene Hilfslinie zählt ebenfalls: Von oben gesehen schneidet sie die
-    Seite.
+- **Die Raute** in der Mitte einer Seite bestimmt deren Wölbung: Die Seite verläuft durch den
+  Mauszeiger. Wird die Raute auf die Seite zurückgeführt, ist diese wieder gerade. Die Raute rastet
+  auch beim Halbkreis ein. Gestrichelte Linien zeigen, was gemessen wird: entweder Sehne und
+  Stichhöhe oder den Radius vom Mittelpunkt des Bogens aus. Ein kurzer Druck auf die Kopiertaste
+  wechselt zwischen beiden. Ein Doppelklick auf die Raute übernimmt die zuletzt verwendete Wölbung,
+  im angezeigten Maß (Stichhöhe oder Radius) und zur selben Seite hin.
+- **Der runde Griff** innerhalb einer Ecke bestimmt deren Abrundung. Wird er auf die Ecke
+  zurückgeführt, ist diese wieder scharf. Beim Ziehen rastet er bei drei Arten von Radien ein:
+  - Die Abrundung trifft tangential auf eine benachbarte Abrundung. Ein grüner Punkt markiert die
+    Stelle, an der sich beide berühren, und “Tangential zur nächsten Abrundung” erscheint.
+  - Die Abrundung nimmt eine ganze Seite bis zur nächsten scharfen Ecke ein. Auf dieser Ecke
+    erscheint ein grüner Punkt mit “Bis zur Ecke”.
+  - Die Abrundung endet auf einer Hilfslinie (Linie, Kreis oder Punkt), die eine der beiden Seiten
+    schneidet. An dieser Stelle erscheint ein rotes Kreuz mit “Auf der Hilfslinie”. Das gilt auch
+    für eine Hilfslinie auf der Oberseite des Teils, sofern sie die Seite von oben gesehen
+    schneidet.
 
 <!-- src: 473fdd20857f -->
-  ![Die Abrundung einer Ecke, eingerastet am Hilfspunkt auf der unteren Seite](../images/de/profile-04-guide-snap.png)
+  ![Die Abrundung einer Ecke, am Hilfspunkt auf der unteren Seite eingerastet](../images/de/profile-04-guide-snap.png)
 
 <!-- src: 79410f8b21a3 -->
 - **Ein Doppelklick auf eine gerade Seite** fügt dort eine Ecke hinzu.
-- **Entf** entfernt eine Ecke; auf einem runden Griff macht es die Ecke scharf; auf einer Raute
-  macht es die Seite gerade.
+- **Entf** entfernt eine Ecke. Auf einem runden Griff macht die Taste die Ecke scharf, auf einer
+  Raute macht sie die Seite gerade.
 
 <!-- src: 3de366bf9818 -->
-Die Abrundungen bleiben tangential, was auch immer gezogen wird: Eine Abrundung ist ein Radius,
-der zu seiner Ecke gehört, kein ein für alle Mal gesetzter Bogen. Eine S-Kurve, ein Karnies,
-ist ein Zickzack aus abgerundeten Ecken: Wird eine davon gezogen, bleibt die Kurve glatt.
+Abrundungen bleiben immer tangential, ganz gleich, was gezogen wird. Eine Abrundung ist nämlich ein
+Radius, der zu seiner Ecke gehört, und kein fest gezeichneter Bogen. Eine S-Kurve, also ein Karnies,
+ist ein Zickzack aus abgerundeten Ecken. Sie bleibt glatt, auch wenn eine dieser Ecken gezogen wird.
 
 <!-- src: 5754bea605cc -->
-## Das Profil allein sehen
+## Nur das Profil anzeigen
 
 <!-- src: 9fa6ff96190e -->
-Das Profil erscheint dort, wo es gezeichnet wurde, die anderen Volumenkörper des Teils blass
-darum herum: auf der Unterseite eines nach oben gezogenen Teils, auf der Oberseite eines nach
-unten gezogenen, in der Mitte mit “Zentrierte Höhe”, auf der Fläche einer Wand, wenn dort
-gezeichnet wurde. Um es allein und flach zu sehen:
+Das Profil erscheint dort, wo es gezeichnet wurde, und die anderen Volumenkörper des Teils sind
+ringsum blass dargestellt. Bei einem nach oben gezogenen Teil liegt es auf der Unterseite, bei einem
+nach unten gezogenen auf der Oberseite und mit “Zentrierte Höhe” in der Mitte. Wurde es auf der
+Fläche einer Wand gezeichnet, liegt es auf dieser Fläche. So zeigen Sie nur das Profil an und
+blicken senkrecht darauf:
 
 <!-- src: 0860f8908b5b -->
-- “Rest des Teils ausblenden” (Umschalt+W), unten in der Ansichtsleiste, lässt nur die Kontur
-  und ihre Griffe stehen: weder den Volumenkörper noch die anderen Volumenkörper des Teils;
-- “Oben”, in den “Standardansichten”, blickt gerade auf das Profil, wie das Teil auch liegt;
-  mit der “Parallelprojektion” ist es wie eine Zeichnung zu sehen.
+- “Rest des Teils ausblenden” (Umschalt+W), unten in der Ansichtsleiste, zeigt nur noch die Kontur
+  und ihre Griffe. Der Volumenkörper selbst und die anderen Volumenkörper des Teils sind
+  ausgeblendet.
+- “Oben” in den “Standardansichten” richtet den Blick senkrecht auf das Profil, egal wie das Teil im
+  Raum liegt. Mit der “Parallelprojektion” sieht es aus wie eine Zeichnung.
 
 <!-- src: 08be6b87de22 -->
 ![Das Profil allein, von oben gesehen](../images/de/profile-03-alone.png)
 
 <!-- src: 1b0aa42037b3 -->
-Ist zusätzlich “Rest des Modells ausblenden” aktiv, holt “Alles zeigen” den Volumenkörper allein
-ins Bild. Die Einstellung bleibt für die nächsten Profile aktiv; erneut Umschalt+W zeigt den
-Rest wieder an. Siehe [Die Ansicht](view.md#den-rest-ausblenden).
+Ist zusätzlich “Rest des Modells ausblenden” aktiv, holt “Alles zeigen” nur den Volumenkörper ins
+Bild. Der Rest des Teils bleibt auch bei den nächsten Profilen ausgeblendet, bis Sie den Rest mit
+Umschalt+W wieder anzeigen. Siehe [Die Ansicht](view.md#den-rest-ausblenden).
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben
 
 <!-- src: dedc06b25497 -->
-Die Werte werden in die “Maße” geschrieben, während ein Griff gehalten wird, und die
-Eingabetaste übernimmt sie ([Werte eingeben](values.md)).
+Solange ein Griff aufgenommen ist, lassen sich die Werte direkt eintippen. Sie erscheinen im Feld
+“Maße” und werden mit der Eingabetaste bestätigt (siehe [Werte eingeben](values.md)).
 
 <!-- src: dd19c1d15a6a -->
-- **Eine Ecke oder eine Seite** (“Abstand”): die Strecke der Verschiebung, in Richtung der
-  Maus; für eine Ecke auch ein Punkt, `[300;0;0]` oder `<0;20;0>`.
-- **Die versetzte Kontur** (“Versatz”): der Abstand zwischen der alten und der neuen Kontur,
-  `10`, zu der Seite hin, zu der die Maus geht.
-- **Eine gewölbte Seite** (“Stichhöhe”): die Höhe ihrer Wölbung, `30`, bei einer geraden Seite
-  nach außen (negativ: zur anderen Seite); oder ihr Radius gefolgt von `r`, `250r`. Wird sie
-  über den Radius gemessen (“Radius”, nach kurzem Drücken der Kopiertaste): nur der Radius,
-  `250`. Diese Wahl gilt auch für die nächsten Rauten.
-- **Eine Abrundung** (“Abrundung”): ihr Radius, `40`.
-- **Eine Kreisscheibe** (“Radius”): Das Profil eines Zylinders hat nur einen Griff, seinen Radius.
-- **Direkt nach einer Geste**: Ein anderer Wert führt sie vom vorherigen Profil aus neu aus, in
-  einem einzigen Schritt zum Rückgängigmachen. Zum Beispiel nach der Wölbung von `30` den Wert
-  `50` eingeben: Die Seite wölbt sich um 50 statt um 30. Das gilt für alle oben genannten Werte
-  und auch nach einem Doppelklick, der die letzte Wölbung oder die letzte Abrundung übernommen
-  hat. Der Ausgangswert, zum Beispiel ein Abstand von `0`, stellt das vorherige Profil wieder
-  her. Eine per Doppelklick hinzugefügte oder mit Entf entfernte Ecke lässt sich so nicht neu
-  ausführen: Dabei wird nichts eingegeben.
+- **Ecke oder Seite** (“Abstand”): Die Strecke, um die verschoben wird, in Richtung der Maus. Für
+  eine Ecke lässt sich auch ein Punkt eingeben, `[300;0;0]` oder `<0;20;0>`.
+- **Versetzte Kontur** (“Versatz”): Der Abstand zwischen der alten und der neuen Kontur, zum
+  Beispiel `10`, auf der Seite, zu der sich die Maus bewegt.
+- **Gewölbte Seite** (“Stichhöhe”): Die Höhe der Wölbung, zum Beispiel `30`. Eine gerade Seite wölbt
+  sich damit nach außen, bei einem negativen Wert zur anderen Seite. Alternativ den Radius gefolgt
+  von `r` eingeben, zum Beispiel `250r`. Wird nach einem kurzen Druck auf die Kopiertaste der Radius
+  gemessen (“Radius”), genügt der Radius allein: `250`. Diese Wahl gilt auch für die nächsten
+  Rauten.
+- **Abrundung** (“Abrundung”): Der Radius, zum Beispiel `40`.
+- **Kreisscheibe** (“Radius”): Das Profil eines Zylinders hat nur einen Griff, der den Radius
+  bestimmt.
+- **Direkt nach einer Änderung**: Wird ein anderer Wert eingegeben, wird die Änderung ausgehend vom
+  vorherigen Profil neu ausgeführt. Es bleibt bei einem einzigen Schritt zum Rückgängigmachen. Geben
+  Sie zum Beispiel nach der Wölbung von `30` den Wert `50` ein, wölbt sich die Seite um 50 mm statt
+  um 30 mm. Das gilt für alle oben genannten Werte und auch nach einem Doppelklick, der die letzte
+  Wölbung oder die letzte Abrundung übernommen hat. Der Ausgangswert, zum Beispiel ein Abstand von
+  `0`, stellt das vorherige Profil wieder her. Wurde eine Ecke per Doppelklick hinzugefügt oder mit
+  Entf entfernt, ist das nicht möglich, weil dabei kein Wert eingegeben wird.
 
 <!-- src: 033ee144f2c9 -->
-## Die Tasten
+## Tasten
 
 <!-- src: a48435575e3a -->
-Auf dem Mac ist die Kopiertaste Option, sonst Strg.
+Die Kopiertaste ist auf dem Mac Option, sonst Strg.
 
 <!-- src: 94c0ed45ee2d -->
 | Griff | Taste | Wirkung |
@@ -172,53 +178,55 @@ Auf dem Mac ist die Kopiertaste Option, sonst Strg.
 | Seite | Umschalt gehalten | Die ganze Kontur versetzen |
 | Ecke | → ← ↑ | Die Verschiebung auf die rote, grüne oder blaue Achse fixieren |
 | Ecke | Entf | Die Ecke entfernen |
-| Ecke | auf einer Nachbarecke abgesetzt | Die beiden Ecken verschmelzen |
+| Ecke | Auf einer Nachbarecke absetzen | Die beiden Ecken verschmelzen |
 | Gerade Seite | Doppelklick | Eine Ecke hinzufügen |
-| Raute | Option, kurz gedrückt | Stichhöhe oder Radius messen und eingeben |
-| Raute | Doppelklick | Die letzte Wölbung übernehmen |
+| Raute | Option kurz drücken | Zwischen Stichhöhe und Radius wechseln, für Anzeige und Eingabe |
+| Raute | Doppelklick | Die letzte Wölbung erneut verwenden |
 | Raute | Entf | Die Seite gerade machen |
-| Runder Griff | Umschalt gehalten, Doppelklick | Den letzten Abrundungsradius übernehmen |
+| Runder Griff | Umschalt gehalten, Doppelklick | Den letzten Abrundungsradius erneut verwenden |
 | Runder Griff | Entf | Die Ecke scharf machen |
-| Alle | Esc | Die laufende Geste abbrechen; ohne Geste das Profil schließen |
+| Alle | Esc | Die laufende Änderung abbrechen; ist keine im Gange, das Profil schließen |
 
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen
 
 <!-- src: 0f09c50d283d -->
-- Ein Griff, der dort abgesetzt wird, wo er aufgenommen wurde, ergibt keinen Schritt zum
+- Wird ein Griff dort abgesetzt, wo er aufgenommen wurde, entsteht kein Schritt zum
   Rückgängigmachen.
-- Eine für ihre Seiten zu große Abrundung wird verkleinert, und ihr runder Griff wird zum
-  Halbmond. Beim Darüberfahren nennt ihr Maß beide Radien, “300 · angefordert 400”, und der
-  angeforderte Bogen erscheint gestrichelt. Der angeforderte Radius bleibt gespeichert und
-  kehrt zurück, sobald wieder Platz ist.
-- Zwei Abrundungen, die sich eine zu kurze Seite teilen, werden gemeinsam verkleinert, bis sie
-  ohne Knick aufeinandertreffen. Damit die eine die andere berührt, ohne sie zu verkleinern,
-  ihren runden Griff ziehen, bis er einrastet.
-- Das Profil eines Drehkörpers wird genauso bearbeitet. Eine Ecke oder eine Seite hält an der
-  Achse an, ohne sie zu überschreiten, und eine auf der Achse liegende Ecke gleitet an ihr
-  entlang. Die Kontur lässt sich nicht versetzen: Ihre auf der Achse liegende Seite würde sie
-  verlassen.
-- Der “Versatz” beim [Prisma](prism.md) ist etwas anderes: Er versetzt die Kontur, die gerade
-  gezeichnet wird, und bringt dann die Abrundungen mit dem angeforderten Radius an. Hier wird
-  das fertige Teil versetzt: Seine Abrundungen werden mit ihm größer oder kleiner.
-- Die Dicke wird nicht hier eingestellt: Sie wird mit [Strecken](stretch.md) geändert. Beim
-  Strecken auf der Seite, auf der das Profil gezeichnet wurde, nimmt die Fläche es mit; auf der
-  anderen Seite bleibt es, wo es ist.
-- “Der Umriss würde sich kreuzen oder hätte keine Fläche mehr: nicht angewendet”. Das gilt auch
-  für eine Ecke, die auf einer anderen, nicht benachbarten Ecke abgesetzt wird.
-- “Mindestens drei Ecken oder eine gewölbte Seite sind nötig: nicht angewendet”: zum Beispiel
-  beim Entfernen oder Verschmelzen einer Ecke eines Dreiecks.
-- “Eine Ecke hätte keinen Winkel mehr, ihr Bogen wäre tangential zur Nachbarseite: nicht angewendet”:
-  Die Stichhöhe erreicht ihre Grenze, die eines Halbkreises über der Seite (die halbe Seite),
-  wenn die Nachbarseiten rechtwinklig zu ihr stehen. Knapp darunter geht es.
-- “Diese Ecke kann nicht abgerundet werden: Ihre Seiten gehen dort bereits ohne Winkel ineinander über”.
-- “Radius zu klein für diese Seite: mindestens 200”: Ein mit `r` eingegebener Radius muss
-  mindestens halb so groß sein wie die Seite.
+- Ist eine Abrundung zu groß für ihre Seiten, wird sie verkleinert, und ihr runder Griff wird zum
+  Halbmond. Steht der Mauszeiger darauf, nennt das Maß beide Radien, “300 · angefordert 400”, und
+  der angeforderte Bogen erscheint gestrichelt. Der angeforderte Radius bleibt gespeichert und gilt
+  wieder, sobald genug Platz ist.
+- Teilen sich zwei Abrundungen eine zu kurze Seite, werden beide verkleinert, bis sie ohne Knick
+  aufeinandertreffen. Soll die eine Abrundung die andere berühren, ohne sie zu verkleinern, ihren
+  runden Griff ziehen, bis er einrastet.
+- Das Profil eines Drehkörpers wird genauso bearbeitet. Eine Ecke oder eine Seite hält an der Achse
+  an und kann sie nicht überschreiten. Eine Ecke, die auf der Achse liegt, gleitet an ihr entlang.
+  Die Kontur lässt sich nicht versetzen, weil sich die Seite auf der Achse sonst von ihr lösen
+  würde.
+- Der “Versatz” beim [Prisma](prism.md) funktioniert anders: Dort wird die Kontur versetzt, die
+  gerade gezeichnet wird, und erst danach erhält sie die Abrundungen mit dem angeforderten Radius.
+  Hier wird das fertige Teil versetzt, und seine Abrundungen werden mit ihm größer oder kleiner.
+- Die Dicke wird nicht hier eingestellt, sondern mit [Strecken](stretch.md). Wird das Teil auf der
+  Seite gestreckt, auf der das Profil gezeichnet wurde, verschiebt sich das Profil mit der Fläche.
+  Wird es auf der anderen Seite gestreckt, bleibt das Profil, wo es ist.
+- “Der Umriss würde sich kreuzen oder hätte keine Fläche mehr: nicht angewendet”: Diese Meldung
+  erscheint auch, wenn eine Ecke auf einer anderen, nicht benachbarten Ecke abgesetzt wird.
+- “Mindestens drei Ecken oder eine gewölbte Seite sind nötig: nicht angewendet”: Das geschieht zum
+  Beispiel, wenn eine Ecke eines Dreiecks entfernt oder verschmolzen wird.
+- “Eine Ecke hätte keinen Winkel mehr, ihr Bogen wäre tangential zur Nachbarseite: nicht
+  angewendet”: Die Stichhöhe hat ihre Grenze erreicht. Stehen die Nachbarseiten rechtwinklig zur
+  Seite, liegt sie beim Halbkreis, also bei der halben Länge der Seite. Knapp darunter ist die
+  Wölbung möglich.
+- “Diese Ecke kann nicht abgerundet werden: Ihre Seiten gehen dort bereits ohne Winkel ineinander
+  über”.
+- “Radius zu klein für diese Seite: mindestens 200”: Ein mit `r` eingegebener Radius muss mindestens
+  halb so groß sein, wie die Seite lang ist.
 
 <!-- src: 77c43a270dc4 -->
 ## Siehe auch
 
 <!-- src: 4a548cd7926f -->
-- [Prisma](prism.md): eine Kontur zeichnen und sie dabei abrunden und wölben.
-- [Drehkörper](turn.md): ein halbes Profil, um eine Achse gedreht.
+- [Prisma](prism.md): eine Kontur zeichnen und dabei Ecken abrunden und Seiten wölben.
+- [Drehkörper](turn.md): ein halbes Profil um eine Achse drehen.
 - [Strecken](stretch.md): die Dicke ändern.

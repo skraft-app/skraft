@@ -2,19 +2,20 @@
 # Abziehen
 
 <!-- src: 4ae3beed2950 -->
-“Abziehen” entfernt ein Teil aus einem anderen: ein Loch, eine Aussparung, ein Zapfenloch. Das
-Teil **A** ist das, das geändert wird, das Teil **B** das, das es ändert. Dabei geht nichts
-verloren: B wird zu einer “Bearbeitung” von A, die beim Öffnen des Teils wiederzufinden ist und
-sich weiterhin verschieben oder löschen lässt.
+“Abziehen” entfernt ein Teil aus einem anderen. So entsteht zum Beispiel ein Loch, eine Aussparung
+oder ein Zapfenloch. Das Teil **A** wird geändert, das Teil **B** gibt die Form dafür vor. Dabei
+geht nichts verloren: B wird zu einer “Bearbeitung” von A. Wenn Sie das Teil öffnen, finden Sie sie
+dort wieder und können sie weiterhin verschieben oder löschen.
 
 <!-- src: d79a81e510f3 -->
-Wo: Registerkarte “Bauen”, Gruppe “Umgestalten”. Standardmäßig kein Tastenkürzel.
+Der Befehl befindet sich auf der Registerkarte “Bauen” in der Gruppe “Umgestalten”. Ein Tastenkürzel
+ist standardmäßig nicht belegt.
 
 <!-- src: c1c2736dcbb4 -->
 ## Schritt für Schritt
 
 <!-- src: 049af9d302ce -->
-Hier ein Zylinder, der durch ein Brett geht.
+In diesem Beispiel geht ein Zylinder durch ein Brett.
 
 <!-- src: 8ece03fbf279 -->
 ![Ein Brett und ein Zylinder, der hindurchgeht](../images/de/difference-01-parts.png)
@@ -26,60 +27,62 @@ Hier ein Zylinder, der durch ein Brett geht.
    ![“Abziehen” in der Gruppe “Umgestalten” des Menübands](../images/de/difference-02-tool.png)
 
 <!-- src: 93e73469bfde -->
-2. Das zu ändernde Teil A anklicken: das Brett.
-3. Auf das Teil B zeigen: Es erscheint als die Bearbeitung, die es werden wird.
+2. Das Teil A anklicken, das geändert werden soll. Hier ist es das Brett.
+3. Den Mauszeiger auf das Teil B bewegen. Es wird bereits als die Bearbeitung angezeigt, zu der es
+   wird.
 
 <!-- src: 6bf9bbcfeb8a -->
-   ![Der Zylinder als B, dargestellt als die Bearbeitung, die er werden wird](../images/de/difference-03-picking.png)
+   ![Der Zylinder als Teil B, bereits als Bearbeitung dargestellt](../images/de/difference-03-picking.png)
 
 <!-- src: a6ec5008cb61 -->
-4. Es anklicken: Das Brett ist durchbohrt.
+4. Das Teil B anklicken. Das Brett ist jetzt durchbohrt.
 
 <!-- src: 555300d77634 -->
    ![Das durchbohrte Brett](../images/de/difference-04-drilled.png)
 
 <!-- src: 692f40cfc27b -->
-Der Zylinder ist kein Teil des Modells mehr: Er ist zu einer “Bearbeitung” des Bretts geworden.
+Der Zylinder ist kein eigenes Teil des Modells mehr, sondern eine “Bearbeitung” des Bretts.
 
 <!-- src: e52e50ba9eb2 -->
-Mehrere Teile A oder mehrere Teile B mit gehaltener Umschalttaste anklicken, dann die Eingabetaste
-drücken. Die Schrittleiste unten in der Ansicht zeigt den aktuellen Stand: “Die zu ändernden Teile
-A wählen”, dann “Die Werkzeugteile B wählen”.
+Um mehrere Teile A oder mehrere Teile B zu wählen, die Teile bei gedrückter Umschalttaste anklicken
+und die Auswahl mit der Eingabetaste bestätigen. Die Schrittleiste unten in der Ansicht zeigt den
+aktuellen Schritt: “Die zu ändernden Teile A wählen”, danach “Die Werkzeugteile B wählen”.
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben
 
 <!-- src: 2fcff6f3c4d5 -->
-“Abziehen” nimmt keinen eingegebenen Wert an: Alles geschieht per Klick.
+Bei “Abziehen” lassen sich keine Werte eingeben. Alles geschieht per Klick.
 
 <!-- src: a6b0c2d92780 -->
-## Die Optionen
+## Optionen
 
 <!-- src: 60948aeedbe1 -->
-Sie stehen in der Karte des Werkzeugs, unter dem Menüband, und bleiben von einem Mal zum
-nächsten erhalten.
+Die Optionen befinden sich in der Karte des Werkzeugs unter dem Menüband. Die Einstellungen bleiben
+für die nächste Verwendung gespeichert.
 
 <!-- src: 84dc011ea872 -->
 ![Die Optionen von “Abziehen”, nummeriert wie unten](../images/de/difference-05-options.png)
 
 <!-- src: 386a0aada3c5 -->
-1. **“Umfang”: “Alle Instanzen”**: Das Teil A selbst ändert sich: Alle seine Instanzen werden
-   durchbohrt.
-2. **“Umfang”: “Nur diese”**: Nur die angeklickte Instanz ändert sich; sie wird zu einem
-   eigenen Teil.
-3. **“A behalten”**: lässt das Teil A unverändert und legt das Ergebnis in einem neuen Teil ab.
-4. **“B behalten”**: behält die Teile B nach der Operation im Modell; A wird genauso ausgehöhlt.
-5. **“Unbenutzte löschen”**: löscht die Teile B, die nach der Operation keine Instanz mehr haben,
-   auch benannte.
+1. **“Umfang”: “Alle Instanzen”**: Das Teil A selbst wird geändert. Damit werden alle seine
+   Instanzen durchbohrt.
+2. **“Umfang”: “Nur diese”**: Nur die angeklickte Instanz wird geändert. Sie wird zu einem eigenen
+   Teil.
+3. **“A behalten”**: Das Teil A bleibt unverändert, das Ergebnis wird als neues Teil angelegt.
+4. **“B behalten”**: Die Teile B bleiben nach der Operation im Modell erhalten. A wird trotzdem
+   genauso ausgeschnitten.
+5. **“Unbenutzte löschen”**: Teile B, die nach der Operation keine Instanz mehr haben, werden
+   gelöscht, auch wenn sie einen Namen haben.
 
 <!-- src: 033ee144f2c9 -->
-## Die Tasten
+## Tasten
 
 <!-- src: 66b82b7eee6d -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
 | Teil A, Teile B | Umschalt + Klick | Ein Teil hinzufügen oder entfernen |
-| Teil A, Teile B | Eingabe | Die mit Umschalt gewählten Teile bestätigen |
+| Teil A, Teile B | Eingabe | Die mit der Umschalttaste gewählten Teile bestätigen |
 | Alle | Tab | Zum anderen “Umfang” wechseln |
 | Alle | Esc | Einen Schritt zurückgehen |
 
@@ -87,19 +90,18 @@ nächsten erhalten.
 ## Gut zu wissen
 
 <!-- src: e099111f7e49 -->
-- “Bestätigen (Eingabe), um zur Auswahl von B überzugehen”: Mehrere Teile A sind gewählt; die
-  Eingabetaste geht zu den Teilen B über.
-- “Bestätigen (Eingabe), um die Operation anzuwenden”: Mehrere Teile B sind gewählt; die
-  Eingabetaste führt das Abziehen aus.
-- Die aktuelle Auswahl zählt nicht: Das Werkzeug lässt immer erst A, dann B wählen.
-- Das Werkzeug nimmt ganze Teile: In einem geöffneten Teil, in dem sich nur Körper nehmen lassen,
-  ist es nicht verfügbar.
+- “Bestätigen (Eingabe), um zur Auswahl von B überzugehen”: Es sind mehrere Teile A gewählt. Mit der
+  Eingabetaste geht es weiter zu den Teilen B.
+- “Bestätigen (Eingabe), um die Operation anzuwenden”: Es sind mehrere Teile B gewählt. Die
+  Eingabetaste zieht sie von A ab.
+- Eine bereits vorhandene Auswahl wird nicht berücksichtigt. Sie wählen immer zuerst A und dann B.
+- Das Werkzeug funktioniert nur mit ganzen Teilen. Ist ein Teil geöffnet, ist es nicht verfügbar,
+  denn dort lassen sich nur Körper auswählen.
 
 <!-- src: 77c43a270dc4 -->
 ## Siehe auch
 
 <!-- src: 7d9953a01f41 -->
-- [Vereinigen](union.md), [Verschneiden](intersection.md): die anderen Operationen zwischen
-  Teilen.
-- [Einprägen](imprint.md): eine Form aushöhlen, die dem Teil folgt, das sie erzeugt hat.
-- [Das Modellierprinzip](modelling.md): Rohlinge, Bearbeitungen, Schnittmengen.
+- [Vereinigen](union.md), [Verschneiden](intersection.md): die anderen Operationen zwischen Teilen.
+- [Einprägen](imprint.md): eine Form ausschneiden, die dem Teil folgt, von dem sie stammt.
+- [Das Modellierprinzip](modelling.md): Rohlinge, Bearbeitungen und Verschneidungen.

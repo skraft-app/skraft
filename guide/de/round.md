@@ -2,11 +2,12 @@
 # Abrunden
 
 <!-- src: b59e4695122a -->
-“Abrunden” bricht die Kanten eines Teils als Viertelkreis, wie ein Abrundfräser: eine Tischplatte
-mit weichen Kanten, ein Bein mit runden Ecken.
+“Abrunden” rundet die Kanten eines Teils zu einem Viertelkreis ab, wie ein Abrundfräser. So erhält
+zum Beispiel eine Tischplatte weiche Kanten oder ein Tischbein runde Ecken.
 
 <!-- src: d79a81e510f3 -->
-Wo: Registerkarte “Bauen”, Gruppe “Umgestalten”. Standardmäßig kein Tastenkürzel.
+Der Befehl befindet sich auf der Registerkarte “Bauen” in der Gruppe “Umgestalten”. Ein Tastenkürzel
+ist standardmäßig nicht belegt.
 
 <!-- src: c1c2736dcbb4 -->
 ## Schritt für Schritt
@@ -18,89 +19,91 @@ Wo: Registerkarte “Bauen”, Gruppe “Umgestalten”. Standardmäßig kein Ta
    ![“Abrunden” in der Gruppe “Umgestalten” des Menübands](../images/de/round-01-tool.png)
 
 <!-- src: 1d7a0aea0520 -->
-2. Die abzurundenden Kanten anklicken, hier die beiden langen Oberkanten einer Tischplatte. Ein
-   Doppelklick nimmt eine ganze Folge von Kanten, die ineinander übergehen.
-3. Den Radius eingeben: `6`, dann die Eingabetaste. Das Ergebnis erscheint, bevor es angewendet
-   wird.
+2. Die Kanten anklicken, die abgerundet werden sollen, hier die beiden langen Oberkanten einer
+   Tischplatte. Ein Doppelklick auf eine Kante wählt auch alle Kanten aus, die sie ohne Knick
+   fortsetzen.
+3. Den Radius eingeben, hier `6`, und mit der Eingabetaste bestätigen. Das Ergebnis ist als Vorschau
+   zu sehen, bevor es angewendet wird.
 
 <!-- src: f8cbd581bac9 -->
-   ![Die beiden gewählten Kanten, die Abrundung in der Vorschau](../images/de/round-02-edges.png)
+   ![Die beiden ausgewählten Kanten mit der Vorschau der Abrundung](../images/de/round-02-edges.png)
 
 <!-- src: 35b1baf2a5af -->
-4. Die Eingabetaste wendet die Abrundung an.
+4. Die Abrundung mit der Eingabetaste anwenden.
 
 <!-- src: 011a85f97a85 -->
    ![Die Tischplatte mit abgerundeten Kanten](../images/de/round-03-rounded.png)
 
 <!-- src: a4d9354c79d5 -->
-Alle gewählten Kanten müssen zum selben Teil gehören oder, in einem geöffneten Teil, zum selben
-Körper. Die Abrundung bleibt änderbar: Sie ist im geöffneten Teil zu finden, wo sich ihr Radius in
-den Elementinfos ändern lässt; “Bearbeiten” nimmt dort die Wahl der Kanten wieder auf. Ein
-Doppelklick auf die Abrundung bietet außerdem “Abrundung bearbeiten” an oder “Körper … bearbeiten”,
-um zu erreichen, was sie abrundet.
+Alle ausgewählten Kanten müssen zum selben Teil gehören oder, in einem geöffneten Teil, zum selben
+Körper. Die Abrundung lässt sich später ändern. Öffnen Sie dazu das Teil: In den Elementinfos der
+Abrundung können Sie den Radius ändern oder über “Bearbeiten” andere Kanten auswählen. Ein
+Doppelklick auf die Abrundung bietet außerdem “Abrundung bearbeiten” an sowie “Körper … bearbeiten”,
+um an den abgerundeten Körper selbst zu gelangen.
 
 <!-- src: e3dc5f58c997 -->
-Zurück zu scharfen Kanten: bei geöffnetem Teil mit Rechtsklick auf die Abrundung “Abrundung
-entfernen” wählen. Der Körper erhält seine vorherige Form zurück, in allen seinen Instanzen im
-Teil.
+Sollen die Kanten wieder scharf werden, das Teil öffnen, mit der rechten Maustaste auf die Abrundung
+klicken und “Abrundung entfernen” wählen. Der Körper erhält in allen seinen Instanzen im Teil seine
+vorherige Form zurück.
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben
 
 <!-- src: fceb4338e8f4 -->
-- **Der Radius** (“Radius”): `6`, jederzeit während der Wahl der Kanten
-  ([Werte eingeben](values.md)).
+- **Radius** (“Radius”): Zum Beispiel `6`. Der Wert lässt sich jederzeit eingeben, während Sie die
+  Kanten auswählen (siehe [Werte eingeben](values.md)).
 
 <!-- src: a6b0c2d92780 -->
-## Die Optionen
+## Optionen
 
 <!-- src: 60948aeedbe1 -->
-Sie stehen in der Karte des Werkzeugs, unter dem Menüband, und bleiben von einem Mal zum
-nächsten erhalten.
+Die Optionen befinden sich in der Karte des Werkzeugs unter dem Menüband. Die Einstellungen bleiben
+für die nächste Verwendung gespeichert.
 
 <!-- src: fc0e9fc9e96f -->
-![Die Optionen von “Abrunden”, nummeriert wie unten](../images/de/round-04-options.png)
+![Die Optionen von “Abrunden”, nummeriert wie in der folgenden Liste](../images/de/round-04-options.png)
 
 <!-- src: 8f614a3f7515 -->
-1. **“Radius”**: der Radius der Abrundungen, ein Kreisbogen tangential zu beiden Flächen, wie bei
-   einem Abrundfräser. Sein `×` stellt wieder 2 mm ein.
-2. **“Umfang”: “Alle Instanzen”**: Das Teil selbst wird abgerundet, und alle seine Instanzen
-   ändern sich; die anderen sind farbig hervorgehoben, während Sie die Kanten wählen.
-3. **“Umfang”: “Nur diese”**: Nur die angeklickte Instanz ändert sich; sie wird zu einem
-   eigenen Teil.
+1. **“Radius”**: Der Radius der Abrundungen. Jede Abrundung ist ein Kreisbogen, der tangential in
+   beide Flächen übergeht, wie bei einem Abrundfräser. `×` setzt den Radius auf 2 mm zurück.
+2. **“Umfang”: “Alle Instanzen”**: Das Teil selbst wird abgerundet, sodass sich alle seine Instanzen
+   ändern. Während Sie die Kanten auswählen, sind die anderen Instanzen farbig hervorgehoben.
+3. **“Umfang”: “Nur diese”**: Nur die angeklickte Instanz ändert sich. Sie wird zu einem eigenen
+   Teil.
 
 <!-- src: cd8a6e484f82 -->
-Bei einem Teil mit nur einer Instanz erscheint der “Umfang” nicht. In einem geöffneten Teil gilt
-der Umfang dieses Teils, in der linken Karte.
+Hat ein Teil nur eine Instanz, wird der “Umfang” nicht angezeigt. In einem geöffneten Teil gilt der
+Umfang, der in der linken Karte für dieses Teil eingestellt ist.
 
 <!-- src: 033ee144f2c9 -->
-## Die Tasten
+## Tasten
 
 <!-- src: f727f17f62bf -->
-Auf dem Mac ist die andere Taste Cmd, sonst Alt.
+Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 
 <!-- src: 230f15bd925e -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
-| Wahl der Kanten | Klick | Eine Kante hinzufügen oder eine schon gewählte Kante entfernen |
-| Wahl der Kanten | Doppelklick | Die ganze Folge von Kanten nehmen, die ohne Knick ineinander übergehen |
-| Wahl der Kanten | Cmd, kurz drücken | Den “Umfang” umschalten: “Nur diese” |
-| Wahl der Kanten | Eingabe | Die Abrundung anwenden |
-| Wahl der Kanten | Esc | Alle gewählten Kanten entfernen |
+| Kanten auswählen | Klick | Eine Kante hinzufügen oder eine bereits ausgewählte Kante entfernen |
+| Kanten auswählen | Doppelklick | Die Kante und alle Kanten auswählen, die sie ohne Knick fortsetzen |
+| Kanten auswählen | Cmd kurz drücken | Den “Umfang” auf “Nur diese” umschalten und zurück |
+| Kanten auswählen | Eingabe | Die Abrundung anwenden |
+| Kanten auswählen | Esc | Die Auswahl aller Kanten aufheben |
 
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen
 
 <!-- src: 8b39f249127a -->
-- Kanten eines anderen Körpers oder eines anderen Teils kommen nicht zur laufenden Wahl hinzu.
+- Kanten eines anderen Körpers oder eines anderen Teils lassen sich nicht zur laufenden Auswahl
+  hinzufügen.
 - “Mit Boden verknüpfte Bearbeitung: Ihre Kanten folgen Boden; lösen Sie die Verknüpfung, um sie zu
-  ändern”: Die Kanten einer verknüpften Bearbeitung, erstellt mit “Einprägen”, folgen ihrem
-  Quellteil.
+  ändern”: Diese Meldung erscheint bei einer verknüpften Bearbeitung, die mit “Einprägen” erstellt
+  wurde. Ihre Kanten richten sich nach dem Teil, von dem sie stammt.
 
 <!-- src: 77c43a270dc4 -->
 ## Siehe auch
 
 <!-- src: 4ee69028d6dc -->
-- [Anfasen](chamfer.md): die Kante schräg abschneiden statt abrunden.
+- [Anfasen](chamfer.md): eine Kante schräg abschneiden, statt sie abzurunden.
 - [Ein Blatt bemaßen und beschriften](annotate.md): den Radius einer Abrundung bemaßen.
-- [Das Modellierprinzip](modelling.md): die Körper eines Teils.
+- [Das Modellierprinzip](modelling.md): die Volumenkörper, aus denen ein Teil besteht.

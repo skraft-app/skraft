@@ -2,12 +2,14 @@
 # Schnittebene
 
 <!-- src: ff7906e3d1d4 -->
-Die “Schnittebene” schneidet die Ansicht mit einer Ebene auf, um das Innere der Teile zu sehen:
-eine Bohrung, ein Modul, die Dicke einer Platte. Die Teile ändern sich nicht: Nur die Ansicht ist
-geschnitten, und die geschnittenen Flächen sind schraffiert.
+Die “Schnittebene” schneidet die Ansicht mit einer Ebene auf, sodass das Innere der Teile sichtbar
+wird, zum Beispiel eine Bohrung, der Aufbau eines Moduls oder die Dicke einer Platte. Nur die
+Ansicht wird aufgeschnitten, die Teile selbst bleiben unverändert. Die Schnittflächen sind
+schraffiert.
 
 <!-- src: 3a0ea3bc80cc -->
-Wo: Registerkarte “Prüfen”, Gruppe “Schnitt”. Standardmäßig kein Tastenkürzel.
+Der Befehl befindet sich auf der Registerkarte “Prüfen” in der Gruppe “Schnitt”. Ein Tastenkürzel
+ist standardmäßig nicht belegt.
 
 <!-- src: c1c2736dcbb4 -->
 ## Schritt für Schritt
@@ -19,53 +21,54 @@ Wo: Registerkarte “Prüfen”, Gruppe “Schnitt”. Standardmäßig kein Tast
    ![“Schnittebene” in der Gruppe “Schnitt” des Menübands](../images/de/section-01-tool.png)
 
 <!-- src: ff2dcf1aac3b -->
-2. Eine Fläche anklicken: Die Ebene legt sich parallel darauf.
-3. Die Ebene mit der Maus hineindrücken und klicken oder die Tiefe eingeben: `100`, dann die
-   Eingabetaste. Hier verläuft die Ebene durch die Bohrung des Blocks.
+2. Eine Fläche anklicken. Die Ebene wird auf diese Fläche gesetzt.
+3. Die Ebene mit der Maus in das Teil hineinschieben und klicken. Alternativ die Tiefe eingeben,
+   hier `100`, und mit der Eingabetaste bestätigen. In diesem Beispiel verläuft die Ebene durch die
+   Bohrung des Blocks.
 
 <!-- src: c2544db5df6f -->
-   ![Der durch seine Bohrung geschnittene Block, die geschnittenen Flächen schraffiert](../images/de/section-02-cut.png)
+   ![Der Block, durch die Bohrung geschnitten, mit schraffierten Schnittflächen](../images/de/section-02-cut.png)
 
 <!-- src: 38ab8ab52194 -->
-“Schnitt anzeigen” blendet den Schnitt aus oder wieder ein, ohne die Ebene zu verlieren.
-“Schnitt entfernen” entfernt die Ebene: Die Ansicht ist wieder vollständig. Beide stehen in der
-[“Befehlspalette”](palette.md).
+“Schnitt anzeigen” blendet den Schnitt aus und wieder ein; die Ebene bleibt dabei erhalten.
+“Schnitt entfernen” löscht die Ebene, und die Ansicht ist wieder vollständig. Beide Befehle sind
+über die [“Befehlspalette”](palette.md) erreichbar.
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben
 
 <!-- src: 278596eb13d7 -->
-- **Die Tiefe** (“Tiefe”): `100`, wie weit die Ebene von der angeklickten Fläche aus eindringt
-  ([Werte eingeben](values.md)).
-- **Direkt nach dem Setzen der Ebene**: Eine andere Tiefe, `60`, verschiebt sie von derselben
-  Fläche aus, in einem einzigen Schritt zum Rückgängigmachen.
+- **Tiefe** (“Tiefe”): Der Abstand der Ebene von der angeklickten Fläche, zum Beispiel `100` (siehe
+  [Werte eingeben](values.md)).
+- **Direkt nach dem Setzen der Ebene**: Wird eine andere Tiefe eingegeben, zum Beispiel `60`,
+  verschiebt sich die Ebene entsprechend. Gemessen wird weiterhin von derselben Fläche aus, und ein
+  einziges “Rückgängig” genügt, um beides zurückzunehmen.
 
 <!-- src: a6b0c2d92780 -->
-## Die Optionen
+## Optionen
 
 <!-- src: 09e4b121a7ba -->
 Die “Schnittebene” hat keine Optionen.
 
 <!-- src: 033ee144f2c9 -->
-## Die Tasten
+## Tasten
 
 <!-- src: 238ac417d3d4 -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
-| Tiefe | Eingabe | Die eingegebene Tiefe anwenden |
-| Tiefe | Esc | Zur Wahl der Fläche zurückkehren |
+| Tiefe | Eingabe | Eingegebene Tiefe übernehmen |
+| Tiefe | Esc | Zurück zur Auswahl der Fläche |
 
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen
 
 <!-- src: 79c63821e2c4 -->
-- Immer nur eine Ebene schneidet die Ansicht: Eine neue ersetzt die alte.
-- Der Schnitt ist eine Einstellung der Ansicht, keine Änderung am Modell: Er ändert weder die Teile
-  noch die “Stückliste”.
+- Es kann immer nur eine Schnittebene geben. Eine neue Ebene ersetzt die vorherige.
+- Der Schnitt betrifft nur die Darstellung. Die Teile und die “Stückliste” bleiben unverändert.
 
 <!-- src: 77c43a270dc4 -->
 ## Siehe auch
 
 <!-- src: 431443aa7695 -->
-- [Messen](measure.md): messen und Hilfslinien ziehen.
-- [Die Ansicht](view.md): die anderen Einstellungen der Ansicht.
+- [Messen](measure.md): Abstände messen und Hilfslinien zeichnen.
+- [Die Ansicht](view.md): weitere Einstellungen der Ansicht.

@@ -2,10 +2,10 @@
 # Die Materialien
 
 <!-- src: e605118f7706 -->
-Jedes Teil kann ein Material haben: das, welches es in der Ansicht zeigt und welches die
-“Stückliste” liest. Das Bedienfeld “Materialien” versammelt sie in drei Registerkarten:
-“Material”, woraus die Teile bestehen, “Beschichtung”, was auf ihre Flächen geklebt wird
-(Furniere, Kantenbänder), und “Oberfläche”.
+Jedem Teil lässt sich ein Material zuweisen. Es bestimmt, wie das Teil in der Ansicht aussieht, und
+wird in der “Stückliste” verwendet. Das Bedienfeld “Materialien” hat drei Registerkarten: “Material”
+für das, woraus die Teile bestehen, “Beschichtung” für das, was auf ihre Flächen geklebt wird
+(Furniere, Kantenbänder), und “Oberfläche” für die Oberflächenbehandlungen.
 
 <!-- src: 6238dedd80c9 -->
 ## Ein Material erstellen
@@ -14,129 +14,135 @@ Jedes Teil kann ein Material haben: das, welches es in der Ansicht zeigt und wel
 Im Bedienfeld “Materialien” auf die Schaltfläche `+` klicken.
 
 <!-- src: a162660a1519 -->
-![Das Bedienfeld “Materialien”: `+` erstellt ein Material](../images/de/paint-01-panel.png)
+![Das Bedienfeld “Materialien”: Mit `+` wird ein Material erstellt](../images/de/paint-01-panel.png)
 
 <!-- src: c968e9a3753a -->
-Das Dialogfeld “Neues Material” öffnet sich, der Name ist bereits vorgeschlagen und markiert: Zum
-Ersetzen genügt es, einen anderen einzugeben. Hier wird das Material eingestellt, bevor es
-existiert, auch seine Farbe oder Textur; dann fügt “Erstellen” es der Liste hinzu. “Abbrechen”
-erstellt nichts.
+Der Dialog “Neues Material” öffnet sich. Ein Name ist bereits eingetragen und markiert, sodass Sie
+ihn einfach überschreiben können. Hier wird das Material mit seiner Farbe oder Textur eingestellt,
+bevor es angelegt wird. “Erstellen” fügt es der Liste hinzu. Bei “Abbrechen” wird nichts erstellt.
 
 <!-- src: 2dea66dc83c3 -->
-Ein Klick auf das neue Material wählt es: Dieses Material trägt “Einfärben” dann auf.
-“Elementinfos” zeigt das Wesentliche (Name, Kategorie, Aussehen) und die Schaltfläche
+Das neue Material anklicken, um es auszuwählen. “Einfärben” trägt dann dieses Material auf. Die
+“Elementinfos” zeigen die wichtigsten Angaben (Name, Kategorie, Aussehen) und die Schaltfläche
 “Bearbeiten…”.
 
 <!-- src: 12e5a18a1147 -->
-![Das neue Material, gewählt](../images/de/paint-02-material.png)
+![Das neue Material ist ausgewählt](../images/de/paint-02-material.png)
 
 <!-- src: 6eda16420f3b -->
 ## Ein Material bearbeiten
 
 <!-- src: 5787f5ff2d9e -->
-Das Dialogfeld eines Materials öffnet sich mit einem Doppelklick darauf im Bedienfeld, mit
-“Bearbeiten” in seinem Menü (Rechtsklick), mit “Bearbeiten…” in “Elementinfos” oder mit dem Stift
-einer Gruppe der [Stückliste](parts.md). Umbenennen lässt es sich auch mit “Umbenennen” im selben
-Menü oder mit F2.
+Der Dialog eines Materials lässt sich auf mehreren Wegen öffnen: mit einem Doppelklick auf das
+Material im Bedienfeld, mit “Bearbeiten” in seinem Kontextmenü (Rechtsklick), mit “Bearbeiten…” in
+den “Elementinfos” oder mit dem Stift einer Gruppe in der [Stückliste](parts.md). Zum Umbenennen im
+selben Kontextmenü “Umbenennen” wählen oder F2 drücken.
 
 <!-- src: da66e1e697d5 -->
-Solange das Dialogfeld geöffnet ist, ändert sich nichts: “OK” wendet alles an, was darin geändert
-wurde, und ein einziges Rückgängigmachen nimmt es zurück; “Abbrechen” oder Esc wenden nichts an.
-Ein nicht lesbarer Wert wird rot umrandet, seine Registerkarte trägt ein Zeichen, und “OK” bleibt
-ausgegraut, bis er korrigiert ist.
+Solange der Dialog geöffnet ist, ändert sich am Material nichts. “OK” wendet alle Änderungen auf
+einmal an, und sie lassen sich in einem einzigen Schritt rückgängig machen. “Abbrechen” oder Esc
+verwirft sie. Ist ein Wert nicht lesbar, wird sein Feld rot umrandet, und auf der Registerkarte
+erscheint ein Zeichen. “OK” bleibt ausgegraut, bis der Wert korrigiert ist.
 
 <!-- src: 49b263d8eec7 -->
-Das Dialogfeld hat zwei Seiten: “Allgemein” und “Darstellung”.
+Der Dialog hat zwei Seiten: “Allgemein” und “Darstellung”.
 
 <!-- src: 68ea70e41e51 -->
 ## Allgemein
 
 <!-- src: d9afa80f56bd -->
-Oben stehen der **Name**, eine **Beschreibung** von einigen Zeilen (eine Artikelnummer, eine Holzart) und eine
-**URL** (die Seite des Lieferanten, die die Schaltfläche rechts neben dem Feld im Browser öffnet): Beide sind optional. Danach folgt die **Kategorie**.
+Oben stehen der **Name**, eine **Beschreibung** und eine **URL**. Die Beschreibung kann mehrere
+Zeilen lang sein und zum Beispiel eine Artikelnummer oder eine Holzart enthalten. Als URL eignet
+sich etwa die Seite des Lieferanten. Die Schaltfläche rechts neben dem Feld öffnet sie im Browser.
+Beide Angaben sind optional. Danach folgt die **Kategorie**.
 
 <!-- src: ad276f6b787f -->
-Die “Kategorie” eines Materials sagt, in welcher Form es gekauft wird: “Allgemein” für alles, was
+Die “Kategorie” gibt an, in welcher Form ein Material gekauft wird. “Allgemein” steht für alles, was
 stückweise gezählt wird (Glas, ein gedrucktes Teil), “Platte” für Plattenware (Sperrholz, Blech,
-Plexiglas), “Profil” für eine Stange (Leiste, Rohr, Aluprofil), “Massivholz” für ein rohes Brett.
-Eine Beschichtung ist “Allgemein”, “Furnier” oder “Kantenband”; eine Oberflächenbehandlung ist
-“Schicht” oder “Schichtfolge” (mehrere Schichten übereinander, unter “Schichten”).
+Plexiglas), “Profil” für Stangen (Leiste, Rohr, Aluprofil) und “Massivholz” für rohe Bretter. Eine
+Beschichtung ist “Allgemein”, “Furnier” oder “Kantenband”. Eine Oberflächenbehandlung ist entweder
+eine “Schicht” oder eine “Schichtfolge” aus mehreren Schichten übereinander, die unter “Schichten”
+stehen.
 
 <!-- src: 89df23777b9a -->
-Unter der Kategorie sind ihre Einstellungen in Registerkarten geordnet; das `?` am Ende einer
-Zeile erklärt, wozu sie dient.
+Unter der Kategorie stehen die zugehörigen Einstellungen, auf Registerkarten verteilt. Das `?` am
+Ende einer Zeile erklärt, wozu die Einstellung dient.
 
 <!-- src: b246837b5cb2 -->
 ### Formate
 
 <!-- src: 420f247cfa76 -->
-Die Standardmaße, also die im Handel erhältlichen:
+Hier stehen die Standardmaße, also die im Handel erhältlichen Größen:
 
 <!-- src: 26a07ecf9ca4 -->
-- **Dicken** einer Platte, **Rohdicken** eines Massivholzes, **Formate** einer Platte oder eines
-  Furniers (Länge x Breite), **Querschnitte** eines Profils (Breite x Dicke), **Längen**,
-  **Breiten** eines Kantenbands. Ein Wert pro Zeile: `+` fügt einen hinzu, `−` entfernt ihn, `×`
-  leert ihn. Innerhalb einer Zeile wechselt `x` von der Länge zur Breite.
-- **Dicke** eines Furniers oder eines Kantenbands: nur eine, zwei Dicken ergeben zwei Materialien.
-- **Faserrichtung**: Die Teile haben eine Faser entlang ihrer Länge, die des Holzes oder eines
-  Dekors.
+- **Dicken** einer Platte, **Rohdicken** von Massivholz, **Formate** einer Platte oder eines
+  Furniers (Länge x Breite), **Querschnitte** eines Profils (Breite x Dicke), **Längen** sowie die
+  **Breiten** eines Kantenbands. Jede Zeile enthält einen Wert: `+` fügt eine Zeile hinzu, `−`
+  entfernt sie, `×` leert sie. Innerhalb einer Zeile springt die Eingabe mit `x` von der Länge zur
+  Breite.
+- **Dicke** eines Furniers oder eines Kantenbands: Hier gibt es nur einen Wert. Für zwei Dicken sind
+  zwei Materialien nötig.
+- **Faserrichtung**: Die Teile haben einen Faserverlauf in Längsrichtung, sei es der des Holzes oder
+  der eines Dekors.
 
 <!-- src: efe827ea721b -->
 ![Eine Platte und ihre Standardmaße](../images/de/materials-01-standards.png)
 
 <!-- src: 5bd80a9eb6da -->
-Eine neue Kategorie beginnt mit deren **Standardwerten**: anfangs denen von OpenCutList. Am Ende
-der Zeile mit den Registerkarten speichert das Menü “Voreinstellungen” die Werte des Materials in
-“Meine Standardwerte” seiner Kategorie oder in einer benannten Voreinstellung
-("Sperrholz von Lieferant A") und stellt sie mit einem Klick wieder her; “Ursprüngliche Werte”
-übernimmt wieder die von OpenCutList.
+Bei einer neuen Kategorie gelten zunächst deren **Standardwerte**. Anfangs sind das die Werte von
+OpenCutList. Das Menü “Voreinstellungen” am Ende der Registerkartenleiste speichert die Werte des
+Materials unter “Meine Standardwerte” für seine Kategorie oder als benannte Voreinstellung
+("Sperrholz von Lieferant A"). Mit einem Klick lassen sie sich wieder abrufen. “Ursprüngliche Werte”
+stellt die Werte von OpenCutList wieder her.
 
 <!-- src: a995fc00c69e -->
 ### Attribute
 
 <!-- src: d6b62b079497 -->
-Die **Dichte** und die **Preise** eines Materials oder einer Beschichtung. Beide haben zunächst
-einen Standardwert, der für alle Maße gilt. Das `+` fügt eine Zeile für ein Maß mit eigenem Wert
-hinzu: Das Maß in der Liste wählen (eine Dicke, ein Querschnitt oder eine Dicke mit einem Format),
-dann den Wert eingeben. Die Einheit wird in dem kleinen Feld am Anfang des Eingabefelds gewählt:
-pro m², pro m³, pro Meter, pro Stück (wenn das Maß angibt, welche Platte oder welche Stange) oder
-die entsprechenden imperialen Einheiten; eine Dichte in kg oder in Pfund. Die Zeilen lassen sich
-durch Ziehen an ihrem Griff umordnen.
+Hier werden die **Dichte** und die **Preise** eines Materials oder einer Beschichtung festgelegt.
+Für beide gibt es zunächst einen Standardwert, der für alle Maße gilt. Hat ein Maß einen eigenen
+Wert, mit `+` eine Zeile hinzufügen, das Maß in der Liste wählen (eine Dicke, einen Querschnitt oder
+eine Dicke mit einem Format) und den Wert eingeben. Die Einheit wird in dem kleinen Feld am Anfang
+des Eingabefelds gewählt. Ein Preis gilt pro m², pro m³, pro Meter, pro Stück oder pro
+entsprechender imperialer Einheit. Der Stückpreis steht zur Verfügung, wenn das Maß eine bestimmte
+Platte oder Stange bezeichnet. Eine Dichte wird in Kilogramm oder Pfund angegeben. Die Reihenfolge
+der Zeilen lässt sich durch Ziehen am Griff ändern.
 
 <!-- src: 16c6bececd5e -->
-![Ein Standardpreis und ein anderer für eine Dicke](../images/de/materials-02-prices.png)
+![Ein Standardpreis und ein abweichender Preis für eine Dicke](../images/de/materials-02-prices.png)
 
 <!-- src: ec22233ceb7c -->
-Die “Stückliste” leitet daraus die Masse und die Kosten jeder Gruppe ab. Die Währung ist die des
-Modells und wird in dessen Einstellungen gewählt.
+Die “Stückliste” berechnet daraus die Masse und die Kosten jeder Gruppe. Die Währung wird in den
+Einstellungen des Modells festgelegt.
 
 <!-- src: 5f52e69e3c74 -->
 ### Schnittparameter
 
 <!-- src: d2d324ff7c12 -->
-Die **Übermaße**: was dem Teil für den Zuschnitt hinzugefügt wird, für jedes seiner Maße.
+**Übermaße** geben an, wie viel jedem Maß eines Teils für den Zuschnitt hinzugefügt wird.
 
 <!-- src: b0abb0b21385 -->
 ## Darstellung
 
 <!-- src: f755f0858f6f -->
-Die **Farbe** des Materials und seine **Textur**: ein Bild (PNG, JPEG), das mit einem Klick in den
-Rahmen “Hinzufügen” gewählt oder aus dem Finder oder dem Explorer auf das Fenster gezogen und dort
-abgelegt wird: Der Rahmen leuchtet auf, “Bild ablegen”, und das Bild geht an das Material des
-geöffneten Dialogfelds, sonst an das in “Elementinfos” angezeigte. Mit einer Textur wird die Farbe
-zur Durchschnittsfarbe des Bildes und bleibt gesperrt, solange das Bild vorhanden ist. Auf dem
-Bild dreht eine Schaltfläche es um eine Vierteldrehung (die Faser in die andere Richtung), eine
-andere entfernt es. Unter dem Bild eines Materials mit **Faserrichtung** zeigt ein Pfeil, wohin
-diese Faser auf den Teilen verläuft, entlang ihrer Länge: Das Bild so drehen, dass seine Faser
-dazu passt. Seine **Tatsächliche Größe**, Breite x Höhe, gibt an, welche Fläche das Bild auf den
-Teilen bedeckt.
+Hier werden die **Farbe** des Materials und seine **Textur** festgelegt, ein Bild im Format PNG oder
+JPEG. Um ein Bild auszuwählen, auf den Rahmen “Hinzufügen” klicken. Alternativ lässt sich ein Bild
+aus dem Finder oder dem Explorer auf das Fenster ziehen. Der Rahmen leuchtet dann auf und zeigt
+“Bild ablegen”. Das Bild wird dem Material zugewiesen, dessen Dialog geöffnet ist, sonst dem
+Material, das die “Elementinfos” anzeigen. Mit einer Textur wird als Farbe die Durchschnittsfarbe
+des Bildes verwendet. Sie bleibt gesperrt, solange das Bild vorhanden ist. Auf dem Bild befinden
+sich zwei Schaltflächen: Eine dreht es um eine Vierteldrehung, sodass die Faser in die andere
+Richtung verläuft, die andere entfernt es. Bei einem Material mit **Faserrichtung** zeigt ein Pfeil
+unter dem Bild, wie die Faser auf den Teilen verläuft, nämlich in Längsrichtung. Das Bild so drehen,
+dass seine eigene Faser dem Pfeil folgt. Die **Tatsächliche Größe** (Breite x Höhe) gibt an, welche
+Fläche das Bild auf den Teilen bedeckt.
 
 <!-- src: e63fd43d5bb6 -->
-Eine Schicht hat außerdem ihren **Modus** (“Deckend” oder “Tönend”) und ihre **Intensität**.
+Eine Schicht hat außerdem einen **Modus** (“Deckend” oder “Tönend”) und eine **Intensität**.
 
 <!-- src: 12a6663a1b1e -->
 ## Einfärben
 
 <!-- src: 074bcf8a6121 -->
-Ein Material auf die Teile auftragen: [Einfärben](paint.md). Das Material eines Teils übernehmen:
-[Material aufnehmen](sample.md).
+Wie Sie ein Material auf die Teile auftragen, steht unter [Einfärben](paint.md). Wie Sie das
+Material eines vorhandenen Teils übernehmen, steht unter [Material aufnehmen](sample.md).

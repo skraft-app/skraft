@@ -75,7 +75,7 @@ decision replaced. What is not built yet is not described here.
 **Files and driving** — [File format](io/file-format.md) · [Autosave and recovery](io/autosave.md) ·
 [SketchUp import](io/skp-import.md) · [STEP import](io/step-import.md) ·
 [Export](io/export.md) · [DXF and SVG files](io/flat-export.md) · [Printing](io/printing.md) ·
-[Control protocol](control-protocol.md) · [User guide](guide.md) · [Writing English](english.md) · [Tests](tests.md)
+[Control protocol](control-protocol.md) · [User guide](guide.md) · [Writing English](english.md) · [Writing German](german.md) · [Tests](tests.md)
 
 **Why** — [Decision records](decisions/README.md)
 

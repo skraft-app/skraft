@@ -2,12 +2,13 @@
 # Drehkörper
 
 <!-- src: 01b421a99a7e -->
-“Drehkörper” zeichnet ein rotationssymmetrisches Teil, wie auf einer Drehbank: ein konisches
-Bein, einen Knopf, einen Griff. Zuerst wird die Drehachse gezeichnet, dann die Hälfte des
-Profils auf einer Seite der Achse; das Teil ist dieses Profil, um eine volle Umdrehung gedreht.
+Mit “Drehkörper” zeichnen Sie ein rotationssymmetrisches Teil wie von der Drehbank, zum Beispiel ein
+konisches Bein, einen Knopf oder einen Griff. Zuerst wird die Drehachse gezeichnet, danach auf einer
+Seite der Achse die Hälfte des Profils. Das Teil entsteht, indem sich dieses halbe Profil einmal
+ganz um die Achse dreht.
 
 <!-- src: 2ca29b228699 -->
-Wo: Registerkarte “Bauen”, Gruppe “Zeichnen”. Tastenkürzel: L.
+Der Befehl befindet sich auf der Registerkarte “Bauen” in der Gruppe “Zeichnen”. Tastenkürzel: L.
 
 <!-- src: c1c2736dcbb4 -->
 ## Schritt für Schritt
@@ -19,117 +20,120 @@ Wo: Registerkarte “Bauen”, Gruppe “Zeichnen”. Tastenkürzel: L.
    ![“Drehkörper” in der Gruppe “Zeichnen” des Menübands](../images/de/turn-01-tool.png)
 
 <!-- src: ce8d837b2a4e -->
-2. Die beiden Punkte der Achse anklicken: hier am Boden, dann 600 höher.
-3. Den ersten Punkt des halben Profils neben der Achse anklicken. Seine Ebene verläuft durch die
-   Achse und diesen Punkt: In der Vorderansicht ist es die Ebene, auf die Sie blicken.
-4. Die folgenden Punkte anklicken, wie beim “Prisma”, bis zurück auf die Achse, dann das Profil
-   schließen: Klick auf einen bereits gesetzten Punkt, Doppelklick oder Eingabetaste.
+2. Die beiden Punkte der Achse anklicken, hier den ersten am Boden und den zweiten 600 mm darüber.
+3. Den ersten Punkt des halben Profils neben der Achse anklicken. Das Profil liegt in der Ebene, die
+   durch die Achse und diesen Punkt verläuft. In der Vorderansicht blicken Sie genau auf diese
+   Ebene.
+4. Die folgenden Punkte wie bei “Prisma” anklicken, bis das Profil wieder die Achse erreicht. Dann
+   das Profil schließen. Dazu einen bereits gesetzten Punkt erneut anklicken, doppelklicken oder die
+   Eingabetaste drücken.
 
 <!-- src: 2197da4ea9cc -->
-   ![Die Geste: die Achse, dann das halbe Profil Punkt für Punkt bis zur Achse und die Eingabetaste](../images/de/turn-04-gesture.png)
+   ![Einen Drehkörper zeichnen: die Achse, dann das halbe Profil Punkt für Punkt bis zurück zur Achse, dann die Eingabetaste](../images/de/turn-04-gesture.png)
 
 <!-- src: 5fe9acd46e92 -->
-   ![Ein gedrehtes Bein: Radius 30 auf 350, dann konisch bis auf 12](../images/de/turn-02-leg.png)
+   ![Ein gedrehtes Bein: auf den ersten 350 mm mit 30 mm Radius, danach konisch bis auf 12 mm](../images/de/turn-02-leg.png)
 
 <!-- src: 88fa3202f4d4 -->
-Während des Zeichnens lassen sich die Ecken abrunden und die Seiten wölben, mit ihren Griffen,
-dem runden Griff und der Raute, wie beim [Prisma](prism.md).
+Während des Zeichnens lassen sich wie beim [Prisma](prism.md) die Ecken mit dem runden Griff
+abrunden und die Seiten mit der Raute wölben.
 
 <!-- src: 9ee55309dee8 -->
-Das Teil ist fertig, sobald das Profil geschlossen ist: Eine Höhe ist nicht anzugeben. Ein
-Profil, das die Achse nicht berührt, ergibt einen Ring oder eine Schale. In einem geöffneten
-Teil gezeichnet, wird daraus einer seiner Volumenkörper, der Material hinzufügt oder wegnimmt
-([Das Modellierprinzip](modelling.md)).
+Das Teil ist fertig, sobald das Profil geschlossen ist. Eine Höhe wird nicht angegeben. Berührt das
+Profil die Achse nicht, entsteht ein Ring oder eine Schale. Wird der Drehkörper in einem geöffneten
+Teil gezeichnet, entsteht ein Volumenkörper dieses Teils, der Material hinzufügt oder entfernt
+(siehe [Das Modellierprinzip](modelling.md)).
 
 <!-- src: dda9d4f2edec -->
-Vor dem ersten Punkt des Profils erscheint sein Abstand zur Achse gestrichelt, mit dem Kreis,
-den er durchlaufen wird. Während des Zeichnens erscheint das Spiegelbild des Profils auf der
-anderen Seite der Achse gestrichelt.
+Bevor Sie den ersten Punkt des Profils setzen, zeigen gestrichelte Linien seinen Abstand zur Achse
+und den Kreis, den er beschreiben wird. Während des Zeichnens erscheint auf der anderen Seite der
+Achse gestrichelt das Spiegelbild des Profils.
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben
 
 <!-- src: 8c88326791f5 -->
-Die Werte werden in die “Maße” geschrieben, ohne irgendwo zu klicken, und die
-Eingabetaste übernimmt sie ([Werte eingeben](values.md)).
+Die Werte lassen sich direkt eintippen, ohne vorher in ein Feld zu klicken. Sie erscheinen im Feld
+“Maße” und werden mit der Eingabetaste bestätigt (siehe [Werte eingeben](values.md)).
 
 <!-- src: 76f662cff85b -->
 - **Die Achse** (“Achse”): ihre Länge, `600`, in Richtung der Maus.
-- **Eine gerade Seite** (“Länge”): `30`, vom letzten Punkt aus in Richtung der Maus; oder ein
-  Punkt, `[30;0;350]` oder `<0;0;350>`.
-- **Eine Abrundung** (“Abrundung”) und **eine gewölbte Seite** (“Stichhöhe” oder ein Radius
-  gefolgt von `r`), während ihr Griff gehalten wird: wie beim [Prisma](prism.md).
+- **Eine gerade Seite** (“Länge”): `30`, vom letzten Punkt aus in Richtung der Maus. Auch ein Punkt
+  lässt sich eingeben: `[30;0;350]` oder `<0;0;350>`.
+- **Eine Abrundung** (“Abrundung”) und **eine gewölbte Seite** (“Stichhöhe” oder ein Radius, gefolgt
+  von `r`), solange der zugehörige Griff aufgenommen ist: wie beim [Prisma](prism.md).
 - **Die Abrundung**, jederzeit: `5r`.
 
 <!-- src: a6b0c2d92780 -->
-## Die Optionen
+## Optionen
 
 <!-- src: 39a92d288ddf -->
-Sie stehen in der Karte des Werkzeugs, unter dem Menüband.
+Die Optionen befinden sich in der Karte des Werkzeugs unter dem Menüband.
 
 <!-- src: b08ba1880e29 -->
-![Die Optionen von “Drehkörper”, nummeriert wie unten](../images/de/turn-03-options.png)
+![Die Optionen von “Drehkörper”, nummeriert wie in der folgenden Liste](../images/de/turn-03-options.png)
 
 <!-- src: d126578dfb4d -->
-1. **“Abrundung”**: rundet alle Ecken des Profils mit einem Radius ab. Eine über ihren runden
-   Griff abgerundete Ecke behält ihren eigenen Radius.
-2. **“Umgekehrt”**: Neue Punkte werden vor dem ersten statt nach dem letzten hinzugefügt.
-3. **“Zeichnen in”**: Das Teil kommt in das Modul des Teils, auf das beim ersten Punkt der Achse
-   gezeigt wird.
-4. **“Pipette”**: Das Teil übernimmt das Material des Teils, auf das beim ersten Punkt der Achse
-   gezeigt wird.
-5. **“Teile benennen”**: fragt nach dem Namen des Teils, sobald es fertig ist.
+1. **“Abrundung”**: Rundet alle Ecken des Profils mit dem angegebenen Radius ab. Eine Ecke, die Sie
+   mit ihrem runden Griff abgerundet haben, behält ihren eigenen Radius.
+2. **“Umgekehrt”**: Neue Punkte werden vor dem ersten statt nach dem letzten Punkt angefügt.
+3. **“Zeichnen in”**: Der Drehkörper wird im Modul des Teils erstellt, das beim Klick auf den ersten
+   Punkt der Achse unter dem Mauszeiger liegt.
+4. **“Pipette”**: Der Drehkörper übernimmt das Material des Teils, das beim Klick auf den ersten
+   Punkt der Achse unter dem Mauszeiger liegt.
+5. **“Teile benennen”**: Fragt nach dem Namen des Teils, sobald es fertig ist.
 
 <!-- src: 1a26f02232b5 -->
-“Drehkörper” hat weder “Versatz” noch “Zentrierte Höhe”. “Zeichnen in”, “Pipette” und
-“Teile benennen” gelten auch für die anderen Formen; in einem geöffneten Teil verschwinden sie.
+“Drehkörper” hat weder “Versatz” noch “Zentrierte Höhe”. “Zeichnen in”, “Pipette” und “Teile
+benennen” gelten gemeinsam mit den anderen Formen. In einem geöffneten Teil entfallen sie.
 
 <!-- src: 033ee144f2c9 -->
-## Die Tasten
+## Tasten
 
 <!-- src: a48435575e3a -->
-Auf dem Mac ist die Kopiertaste Option, sonst Strg.
+Die Kopiertaste ist auf dem Mac Option, sonst Strg.
 
 <!-- src: cb6b458c88d2 -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
-| Achse | → ← ↑ | Die Achse auf die rote, grüne oder blaue Achse fixieren |
-| Achse, zweiter Punkt | Esc | Den ersten Punkt neu setzen |
-| Erster Punkt des Profils | Esc | Die Achse neu setzen |
-| Punkte | → ← ↑ | Die Seite auf die rote, grüne oder blaue Achse fixieren; ↓ gibt sie frei |
-| Punkte | Umschalt gehalten | Die vorgeschlagene Richtung beibehalten |
-| Punkte | Umschalt, kurz gedrückt | Eine Hilfslinie vom letzten Punkt zum Mauszeiger setzen |
-| Punkte | Option | “Umgekehrt” umschalten (ohne gehaltene Raute) |
-| Punkte | Klick auf einen runden Griff oder Ziehen | Die Ecke abrunden |
-| Punkte | Klick auf eine Raute oder Ziehen | Die Seite wölben |
-| Raute gehalten | Option, kurz gedrückt | Stichhöhe oder Radius messen und eingeben |
+| Achse | → ← ↑ | Die Drehachse auf die rote, grüne oder blaue Achse fixieren |
+| Achse, zweiter Punkt | Esc | Zurück zum ersten Punkt |
+| Erster Punkt des Profils | Esc | Zurück zur Achse |
+| Punkte | → ← ↑ | Die Seite auf die rote, grüne oder blaue Achse fixieren (↓: wieder freigeben) |
+| Punkte | Umschalt gedrückt halten | Die vorgeschlagene Richtung beibehalten |
+| Punkte | Umschalt kurz drücken | Eine Hilfslinie vom letzten Punkt zum Mauszeiger setzen |
+| Punkte | Option | “Umgekehrt” umschalten (wenn keine Raute aufgenommen ist) |
+| Punkte | Runden Griff anklicken oder ziehen | Die Ecke abrunden |
+| Punkte | Raute anklicken oder ziehen | Die Seite wölben |
+| Raute aufgenommen | Option kurz drücken | Zwischen Stichhöhe und Radius wechseln, für Messung und Eingabe |
 | Punkte | Doppelklick oder Eingabe ohne Wert | Das Profil schließen: Das Teil ist fertig |
-| Punkte | Esc | Den gehaltenen Griff loslassen, sonst den letzten Punkt entfernen |
+| Punkte | Esc | Den aufgenommenen Griff ohne Änderung absetzen, sonst den letzten Punkt entfernen |
 
 <!-- src: 000075345c4b -->
-Die Punkte des Profils rasten an der Achse und ihrem Ursprung ein sowie an den bereits gesetzten
-Punkten.
+Die Punkte des Profils rasten an der Achse, an ihrem Ursprung und an den bereits gesetzten Punkten
+ein.
 
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen
 
 <!-- src: d7f17e46ca0b -->
-- Die Ebene des Profils verläuft durch die Achse und den ersten Punkt. Ins Leere geklickt, wird
-  dieser Punkt auf der Höhe des Achsenanfangs gesetzt. Ein erster Punkt auf der Achse lässt die
-  Ebene frei, bis zum ersten Punkt, der von ihr abweicht.
-- Das Profil bleibt auf einer Seite der Achse: Es darf sie berühren, aber nicht überschreiten.
+- Die Ebene des Profils verläuft durch die Achse und den ersten Punkt. Klicken Sie dabei ins Leere,
+  wird dieser Punkt auf der Höhe des Achsenanfangs gesetzt. Liegt der erste Punkt auf der Achse,
+  steht die Ebene erst mit dem ersten Punkt neben der Achse fest.
+- Das Profil muss auf einer Seite der Achse bleiben. Es darf die Achse berühren, aber nicht kreuzen.
 - “Das halbe Profil kreuzt die Achse: Es kann nicht gedreht werden”.
 - “Zum Schließen des Umrisses sind mindestens drei Punkte nötig”.
 - “Der Umriss kreuzt sich: Er kann nicht geschlossen werden”: Zwei Seiten schneiden sich.
-- “Der Umriss läuft an einer Ecke ohne Winkel in sich zurück (ein zum Nachbarn tangentialer Bogen): Er kann nicht geschlossen werden”.
+- “Der Umriss läuft an einer Ecke ohne Winkel in sich zurück (ein zum Nachbarn tangentialer Bogen):
+  Er kann nicht geschlossen werden”.
 
 <!-- src: 77c43a270dc4 -->
 ## Siehe auch
 
 <!-- src: ff53a087cadd -->
-- [Prisma](prism.md): die gleiche Art, eine Kontur zu zeichnen, die Dicke erhält, statt gedreht
-  zu werden.
-- [Ein Profil bearbeiten](profile.md): Das halbe Profil lässt sich nachträglich bearbeiten, wie
-  das eines Prismas.
-- [Zylinder](cylinder.md): für ein ganz gerades rundes Teil.
-- [Das Modellierprinzip](modelling.md): Teile, Volumenkörper, Profile.
+- [Prisma](prism.md): eine Kontur auf dieselbe Weise zeichnen, ihr aber eine Dicke geben, statt sie
+  zu drehen.
+- [Ein Profil bearbeiten](profile.md): das halbe Profil nachträglich ändern, wie das Profil eines
+  Prismas.
+- [Zylinder](cylinder.md): für ein rundes, durchgehend gerades Teil.
+- [Das Modellierprinzip](modelling.md): Teile, Volumenkörper und Profile.
