@@ -552,7 +552,7 @@ impl<S: Round> Tool for RoundTool<S> {
         Preview { drawing, inference, body, ..Default::default() }
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         if self.made.is_some() {
             return self.shape.hint_again();
         }

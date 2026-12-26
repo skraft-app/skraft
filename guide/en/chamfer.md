@@ -55,18 +55,29 @@ the tool.
 <!-- src: a676ea3ad6be -->
 ![The options of “Chamfer”, numbered as in the list below](../images/en/chamfer-03-options.png)
 
-<!-- src: 0abf90bd5330 -->
+<!-- src: 2cf09a78eaef -->
 1. **“Distance”**: the distance of the chamfers, which is the same on both faces. Between two faces
    at right angles, this gives a 45° chamfer. Click `×` to reset the distance to 2 mm.
+2. **“Scope”: “All Instances”**: the tool chamfers the part itself, so all its instances change. The
+   other instances are highlighted while you select edges.
+3. **“Scope”: “This One”**: only the instance you click changes. It becomes a separate part.
+
+<!-- src: cd8a6e484f82 -->
+“Scope” does not appear if the part has only one instance. When a part is open, the tool uses the
+scope of that part, which is in the card on the left.
 
 <!-- src: 033ee144f2c9 -->
 ## Keys
 
-<!-- src: b8665ad7fb0c -->
+<!-- src: f727f17f62bf -->
+The alternate key is Cmd on a Mac and Alt on other systems.
+
+<!-- src: 04eaa003366d -->
 | Step | Key | Effect |
 |---|---|---|
 | Selecting edges | Click | Add an edge, or remove an edge that is already selected |
 | Selecting edges | Double-click | Select the whole chain of edges that continue smoothly from this one |
+| Selecting edges | Tap Cmd | Switch the “Scope” to or from “This One” |
 | Selecting edges | Enter | Apply the chamfer |
 | Selecting edges | Esc | Deselect all the edges |
 

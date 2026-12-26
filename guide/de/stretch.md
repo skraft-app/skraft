@@ -126,7 +126,10 @@ Am Ende der Achse erscheint ein Vorhängeschloss; ein Klick darauf hebt die Sper
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen
 
-<!-- src: a83d311b58e9 -->
+<!-- src: ffb5fe617eae -->
+- In einem geöffneten Teil streckt “Strecken” Körper: die bereits ausgewählten, sonst die
+  angeklickten. Esc lässt den Körper los, um einen anderen zu wählen. Um das ganze Teil mit seinen
+  Trennebenen zu strecken, zuerst das Teil verlassen.
 - Die Trennebenen werden mit dem Teil gespeichert: Beim nächsten Mal sind sie an derselben Stelle.
 - Ein Abschnitt lässt sich nur stauchen, bis er 1 mm vor dem nächsten steht.
 - “120 liegt unter der Mindestlänge von 200”: Die eingegebene Länge würde Abschnitte

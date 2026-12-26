@@ -176,7 +176,7 @@ impl Tool for SectionTool {
         Preview { drawing, section, ..Default::default() }
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         if self.done.is_some() {
             return t!("tool.section.hint.again");
         }

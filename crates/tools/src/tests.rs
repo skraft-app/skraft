@@ -4053,7 +4053,7 @@ fn stretch_tool_moves_an_interior_section() {
 }
 
 #[test]
-fn stretch_tool_scales_a_rod_across_and_takes_the_open_part() {
+fn stretch_tool_scales_a_rod_across_and_takes_the_open_part_s_body() {
     let mut e = top_editor(Document::new());
     let root = e.document().root();
     let rod = Primitive::Cylinder { origin: DVec3::ZERO, radius: 50.0, height: 200.0 };
@@ -4074,11 +4074,14 @@ fn stretch_tool_scales_a_rod_across_and_takes_the_open_part() {
     assert!((lo.x + 50.0).abs() < 1e-6 && (hi.x - 100.0).abs() < 1e-6 && (hi.y - 50.0).abs() < 1e-6, "{lo} {hi} {}", e.status());
 
     // Along its axis it stretches — the top grip, nearer the eye than the bottom one under it;
-    // in the open part, the part's own scope (no option of the tool's).
+    // in the open part, the part's own scope (no option of the tool's), its body picked first.
     e.set_tool(ToolKind::Select);
     e.enter(rod);
     e.set_tool(ToolKind::Stretch);
     assert!(e.tool_options().iter().all(|o| o.key != "scope"));
+    assert!(e.tool_picking() && e.selection().is_empty());
+    click(&mut e, DVec3::new(20.0, 10.0, 200.0));
+    assert!(!e.tool_picking(), "{}", e.status());
     click(&mut e, DVec3::new(0.0, 0.0, 200.0));
     e.input(ToolInput::Vcb("300".into()));
     let after = e.document().resolve_part(&EntityPath::root(rod)).unwrap().1.blank().clone();
@@ -7054,6 +7057,27 @@ fn stretch_tool_stretches_the_bodies_selected_alone() {
     assert_eq!(p.positives().next().unwrap(), &board_body, "the board untouched");
     assert!((p.shape().bounds().unwrap().1.x - 420.0).abs() < 1e-6, "{}", e.status());
     assert_eq!(e.open_part(), Some(board));
+
+    // Esc once lets the block go, though it was just stretched; the board's body then picked.
+    let grips = |e: &Editor| !e.view().drawing.grips.is_empty();
+    assert!(grips(&e) && e.selection() == [block]);
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert!(e.selection().is_empty() && e.tool_picking() && !grips(&e), "{}", e.status());
+    assert_eq!((e.tool_kind(), e.open_part()), (ToolKind::Stretch, Some(board)));
+    click(&mut e, DVec3::new(100.0, 100.0, 18.0));
+    assert_eq!(e.selection(), [board_body.id]);
+    assert!(grips(&e) && !e.tool_picking());
+    // Esc while pulling: back to the grips, the body kept; once more lets it go.
+    click(&mut e, DVec3::new(0.0, 100.0, 18.0));
+    assert!(e.tool_under_way(), "{}", e.status());
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert_eq!(e.selection(), [board_body.id]);
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert!(e.selection().is_empty() && e.tool_picking());
+    // A rectangle takes both.
+    drag(&mut e, DVec3::new(-20.0, -20.0, 0.0), DVec3::new(480.0, 260.0, 0.0), Modifiers::default());
+    assert_eq!(e.selection().len(), 2, "{}", e.status());
+    assert!(grips(&e));
 }
 
 #[test]
@@ -12211,7 +12235,8 @@ fn the_source_open_keeps_its_bodies_selected_after_a_change() {
     e.apply(op).unwrap();
     assert_eq!(e.open_part_path().as_ref(), Some(&open), "the source still open");
     assert_eq!(e.selection(), [body], "its body still selected");
-    // Stretch again, its body or nothing selected: the source's box (1100 long), not the slab's.
+    // Stretch again, its body selected: the source's box (1100 long), not the slab's; nothing
+    // selected: it picks.
     // Its grips' span along X.
     let span = |e: &Editor| -> f64 {
         let xs: Vec<f64> = e.view().drawing.grips.iter().map(|g| g.at.x).collect();
@@ -12222,7 +12247,7 @@ fn the_source_open_keeps_its_bodies_selected_after_a_change() {
     e.set_tool(ToolKind::Select);
     e.select(vec![]);
     e.set_tool(ToolKind::Stretch);
-    assert!((span(&e) - 1100.0).abs() < 1e-6, "nothing selected: {}", span(&e));
+    assert!(e.tool_picking() && e.view().drawing.grips.is_empty(), "{}", e.status());
     let _ = a;
 }
 
@@ -14016,4 +14041,102 @@ fn parts_are_seen_for_a_diagrams_files() {
     e.see_for_files(&[part], PartShapes::Face, 0.0);
     e.open(Document::new());
     assert!(!e.awaits_file_parts() && e.take_file_parts().is_none());
+}
+
+/// A round, a chamfer and a taper on a closed part placed twice: « Portée » offered, every
+/// occurrence at first, the others marked; « Celui-ci » makes the one picked a part of its own.
+/// The scope chosen in a part open before, now closed, has no say.
+#[test]
+fn node_tools_offer_the_scope_out_of_a_part() {
+    for (kind, this) in [ToolKind::Round, ToolKind::Chamfer, ToolKind::Taper].into_iter().flat_map(|k| [(k, false), (k, true)]) {
+        let tell = format!("{kind:?}, this {this}");
+        let mut e = top_editor(Document::new());
+        let root = e.document().root();
+        let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(200.0, 100.0, 0.0), "20");
+        let alone = draw_box(&mut e, DVec3::new(-400.0, 0.0, 0.0), DVec3::new(-200.0, 100.0, 0.0), "20");
+        let t = glam::DAffine3::from_translation(DVec3::X * 300.0);
+        let b = e.apply(Operation::Duplicate { context: root, entities: vec![a], transform: t }).unwrap().unwrap().created[0];
+        // The open part's own scope, left on « only this one ».
+        e.set_tool(ToolKind::Select);
+        e.enter(a);
+        e.set_part_scope(skraft_model::Scope::This);
+        e.exit();
+        e.select(Vec::new());
+        e.set_tool(kind);
+        let scope = |e: &Editor| e.tool_options().into_iter().find(|o| o.key == "scope").map(|o| (o.value, o.choices[0].label.clone()));
+        let volume = |e: &Editor, id| e.document().resolve_part(&EntityPath::root(id)).unwrap().1.shape().volume().unwrap();
+        let sharp = volume(&e, a);
+        // On a part placed once: none.
+        let on = |x: f64| if kind == ToolKind::Taper { DVec3::new(x + 100.0, 50.0, 20.0) } else { DVec3::new(x + 100.0, 0.0, 20.0) };
+        e.input(ToolInput::Hover { px: px(&e, on(-400.0)) });
+        assert!(scope(&e).is_none(), "{tell}: placed once");
+        let at = px(&e, on(0.0));
+        click(&mut e, on(0.0));
+        if kind == ToolKind::Taper {
+            e.input(ToolInput::DoubleClick { px: at, mods: Modifiers::default() });
+        }
+        let (value, all) = scope(&e).unwrap_or_else(|| panic!("{tell}: offered"));
+        assert_eq!(value, OptionValue::Choice("all".into()), "{tell}");
+        assert!(all.contains('2'), "{tell}: {all}");
+        let related = |e: &Editor| e.view().highlights.iter().filter(|h| h.mark == Mark::Related).count();
+        assert_eq!(related(&e), 1, "{tell}: the other one marked");
+        if this {
+            key(&mut e, Key::Alt);
+            assert_eq!(scope(&e).unwrap().0, OptionValue::Choice("this".into()), "{tell}: switched");
+            assert_eq!(related(&e), 0, "{tell}");
+        }
+        assert!(e.preview().blend.is_some(), "{tell}: {}", e.status());
+        key(&mut e, Key::Enter);
+        while e.busy() || e.blend_job.is_some() {
+            e.poll();
+        }
+        assert!(volume(&e, a) < sharp - 1.0, "{tell}: {}", e.status());
+        assert_eq!(volume(&e, b) < sharp - 1.0, !this, "{tell}: the other one");
+        assert!((volume(&e, alone) - sharp).abs() < 1e-6, "{tell}");
+        // In the part open, the context card has the scope: not the tool's.
+        e.set_tool(ToolKind::Select);
+        e.enter(b);
+        e.set_tool(kind);
+        assert!(scope(&e).is_none(), "{tell}: in a part open");
+    }
+}
+
+/// In an open part, the tools' hints name what they pick there: bodies, not parts nor modules.
+#[test]
+fn the_picking_hints_name_the_bodies_of_an_open_part() {
+    let mut e = top_editor(Document::new());
+    let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(400.0, 200.0, 0.0), "18");
+    let tools = [
+        ToolKind::Move,
+        ToolKind::Rotate,
+        ToolKind::Flip,
+        ToolKind::Stretch,
+        ToolKind::CopyLine,
+        ToolKind::CopyGrid,
+        ToolKind::Distribute,
+        ToolKind::Reorient,
+    ];
+    let hint = |e: &mut Editor, kind| {
+        e.set_tool(ToolKind::Select);
+        e.select(vec![]);
+        e.set_tool(kind);
+        e.status()
+    };
+    for kind in tools {
+        let s = hint(&mut e, kind);
+        assert!(s.contains("module") && !s.contains("corps"), "{kind:?}: {s}");
+    }
+    e.set_tool(ToolKind::Select);
+    e.enter(board);
+    for kind in tools {
+        let s = hint(&mut e, kind);
+        assert_eq!(s.contains("corps"), kind != ToolKind::Reorient, "{kind:?}: {s}");
+        assert!(!s.contains("module"), "{kind:?}: {s}");
+    }
+    // Shift held, bodies gathered.
+    e.set_tool(ToolKind::Move);
+    e.set_shift(true);
+    let at = px(&e, DVec3::new(100.0, 100.0, 18.0));
+    e.input(ToolInput::Click { px: at, mods: Modifiers { toggle: true, copy: false } });
+    assert!(e.status().contains("cliquer un corps"), "{}", e.status());
 }

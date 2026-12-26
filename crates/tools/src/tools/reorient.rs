@@ -494,11 +494,15 @@ impl Tool for ReorientTool {
         }
     }
 
-    fn status(&self) -> String {
+    fn status(&self, cx: &Cx<'_>) -> String {
+        // In an open part, a click reaches it wherever it lands ([`reached`]).
+        let open = cx.open_part.is_some();
         match self.mode.unwrap_or(SWAP_LENGTH_WIDTH) {
+            SWAP_FRONT_BACK if open => t!("tool.reorient.hint.swap_front_back_open"),
             SWAP_FRONT_BACK => t!("tool.reorient.hint.swap_front_back"),
             ADAPT => t!("tool.reorient.hint.adapt", alt_key = alt_key()),
             ORIGIN => t!("tool.reorient.hint.origin"),
+            _ if open => t!("tool.reorient.hint.swap_length_width_open", alt_key = alt_key()),
             _ => t!("tool.reorient.hint.swap_length_width", alt_key = alt_key()),
         }
     }

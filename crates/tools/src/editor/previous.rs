@@ -144,7 +144,7 @@ impl Editor {
 
     /// What the previous tool says it takes, while it takes what is typed.
     pub(super) fn previous_status(&self) -> Option<String> {
-        self.previous_taking().map(|t| t.status()).filter(|s| !s.is_empty())
+        self.previous_taking().map(|t| t.status(&self.cx_for(t))).filter(|s| !s.is_empty())
     }
 
     /// Where the previous tool's operation done again is, while the kernel computes it: the

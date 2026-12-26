@@ -15,6 +15,7 @@ use super::kit::face::{face_triangles, mesh_point};
 use super::kit::face_dots;
 use super::kit::node_tool::{NodeEdit, NodeSync, NodeTarget, NodeTool};
 use super::kit::profile_grips::{SNAP_PX, lit_grip};
+use super::kit::scope::{part_scope, switch_part_scope};
 use super::{
     BlendPreview, Command, Cx, Key, OptionChoice, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool,
     translucent,
@@ -621,7 +622,7 @@ impl TaperTool {
                 inset,
                 pull: Some(pull),
                 picks: picks_in(to_node),
-                scope: cx.part_scope,
+                scope: part_scope(cx),
             };
             return BlendPreview::in_node(cx, op);
         }
@@ -629,7 +630,7 @@ impl TaperTool {
         let pull = -t.to_target.transform_vector3(out).normalize();
         let (target, bodies) = (t.target.clone(), t.bodies.clone());
         let picks = picks_in(t.to_target);
-        let op = Operation::Taper { target, occurrences: bodies, angle, inset, pull, picks, scope: cx.part_scope };
+        let op = Operation::Taper { target, occurrences: bodies, angle, inset, pull, picks, scope: part_scope(cx) };
         Some(t.preview(op))
     }
 
@@ -871,6 +872,9 @@ impl Tool for TaperTool {
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.sync(cx);
+        if let Some(out) = switch_part_scope(input, cx) {
+            return out;
+        }
         // The slope grip (docs/tools/taper.md#the-slope-grip): held, it follows the cursor, a
         // click or the button released lets it go, a value typed takes its place and lets it go
         // (as typed, below); under the cursor, a click or a drag takes it.
@@ -1013,12 +1017,12 @@ impl Tool for TaperTool {
         if self.held.is_some() {
             preview.inference = self.snap.clone();
         }
-        node_tool::previewed(&mut preview, self.operation(cx), self.refused.as_ref());
+        node_tool::previewed(cx, &mut preview, self.operation(cx), self.fixed.as_ref().map(|p| &p.path), self.refused.as_ref());
         preview
     }
 
     /// Its steps' hints, the value typed named: the angle, or the inset while it is kept.
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         let value = if self.by_inset == Some(true) { t!("tool.taper.hint.inset") } else { t!("tool.taper.hint.angle") };
         if self.held.is_some() || self.grip_hot {
             return t!("tool.taper.hint.grip", value = value);
@@ -1067,7 +1071,9 @@ impl Tool for TaperTool {
         } else {
             (ANGLE_OPTION, t!("tool.taper.vcb"), t!("tool.taper.option.angle_tip"), OptionValue::Angle(self.angle(cx)))
         };
-        vec![slope, ToolOption { key, label, tip, value, choices: Vec::new(), saved, icon: None, swatch: None }]
+        let mut options = vec![slope, ToolOption { key, label, tip, value, choices: Vec::new(), saved, icon: None, swatch: None }];
+        options.extend(node_tool::scope_option(cx, self.fixed.as_ref().or(self.hover.as_ref()).map(|p| &p.path)));
+        options
     }
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {
@@ -1174,6 +1180,6 @@ impl NodeTool for TaperTool {
             return Ok(None);
         }
         cx.doc.check_dissolve_node(&target, body).map_err(|e| e.to_string())?;
-        Ok(Some(Operation::DissolveNode { target, occurrence: body, scope: cx.part_scope }))
+        Ok(Some(Operation::DissolveNode { target, occurrence: body, scope: part_scope(cx) }))
     }
 }

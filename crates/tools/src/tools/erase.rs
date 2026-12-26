@@ -177,7 +177,7 @@ impl Tool for EraseTool {
         Preview { erasing, erasing_paths, erasing_guides, erasing_shows, ..Default::default() }
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         if self.sweep.is_some() { t!("tool.erase.hint.sweep") } else { t!("tool.erase.hint.idle") }
     }
 

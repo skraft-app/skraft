@@ -381,7 +381,7 @@ impl Tool for SliceTool {
         p
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         if self.done.is_some() {
             return t!("tool.slice.hint.again", list = super::list_separator());
         }

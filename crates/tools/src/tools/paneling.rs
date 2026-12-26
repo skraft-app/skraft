@@ -614,7 +614,7 @@ impl Tool for PanelingTool {
         self.preview_now(cx)
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         self.status_now()
     }
 

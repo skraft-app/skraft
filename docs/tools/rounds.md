@@ -28,6 +28,12 @@ SketchUp): the interaction is Skraft's.
 - **The size** (the radius, the distance) is typed in the measurements box at any time, or in
   the option bar: a saved option of each tool (`size`), 2 mm at first, the next round taking it
   again.
+- **« Portée »** on a closed part placed more than once (`kit/scope.rs`, `part_scope_option`,
+  saved per tool; tapers too): every occurrence, at first, the others marked (`Mark::Related`),
+  or only the one picked, made a part of its own; the other modifier tapped switches it. The
+  scope is not part of the preview: switched, nothing is computed again. In an open part, its
+  scope ([Opening a part](../model/opening-a-part.md)). **Why:** without it, a round on a
+  closed part changed every copy unsaid.
 - **Enter** or ✓ applies it (the steps bar, as the solid tools'); Esc or ✗ lets every edge go.
 
 Each edge goes to the kernel as **a point inside it** (its middle, half way round a whole

@@ -1077,7 +1077,7 @@ impl Tool for ProfileTool {
         self.preview_in(&framed(cx, edit_frame(&b, t)), b)
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         if self.done.is_some() {
             return t!("tool.profile.hint.again");
         }

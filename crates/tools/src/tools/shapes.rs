@@ -1331,7 +1331,7 @@ impl Tool for CuboidTool {
         Preview { drawing, inference, body, ..Default::default() }
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         if self.made.is_some() {
             return t!("tool.cuboid.hint.again", list = super::list_separator());
         }

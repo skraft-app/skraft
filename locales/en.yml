@@ -1835,7 +1835,9 @@ tool:
     settings_reset: "Oblique axes: the cutting planes and locked axes used for stretching are reset"
     hint:
       swap_length_width: "Click a part or module to swap its length and width · hold %{alt_key}: reverse the direction"
+      swap_length_width_open: "Click to swap the length and width of the part · hold %{alt_key}: reverse the direction"
       swap_front_back: "Click a part or module to swap its front and back"
+      swap_front_back_open: "Click to swap the front and back of the part"
       adapt: "Point to a face and click an edge to align the axes with it · hold %{alt_key}: reverse the direction · hold Shift: keep the face and use an edge anywhere"
       origin: "Click a point to place the origin there · hold Shift: keep the part and place the origin anywhere"
     option:
@@ -2020,7 +2022,9 @@ tool:
       again: "Type another distance to move again"
       array: "Type another distance, 5x for an array of 5 copies, or /5 for 5 copies over the distance"
       pick: "Click the part or module to move · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+      pick_body: "Click the body to move · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       gather: "Multiple selection: click an instance to add or remove it · release Shift to move the selection"
+      gather_body: "Multiple selection: click a body to add or remove it · release Shift to move the selection"
       start: "Click the start point · arrows: lock an axis · %{copy_key}: copy"
       destination: "Click the destination, or type a distance · Shift: lock the inference"
       paste: "Click where you want to paste, or type a distance · Esc: cancel"
@@ -2037,7 +2041,9 @@ tool:
       again: "Type another angle to rotate again"
       array: "Type another angle, 6x for an array of 6 copies, or /6 for 6 copies over the angle"
       pick: "Click the part or module to rotate · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+      pick_body: "Click the body to rotate · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       gather: "Multiple selection: click an instance to add or remove it · release Shift to rotate the selection"
+      gather_body: "Multiple selection: click a body to add or remove it · release Shift to rotate the selection"
       center: "Click the center of rotation · arrows: red, green, blue axis · %{copy_key}: copy"
       reference: "Click a point to set the zero of the angle"
       angle: "Click to set the angle (in 15° steps inside the protractor), or type it in degrees"
@@ -2232,6 +2238,8 @@ tool:
   # Both, Round and Chamfer.
   blend:
     linked_body: "Machining linked to %{source}. Its edges follow %{source}. Break the link to change them"
+    option:
+      scope_tip: "What the operation changes (%{alt_key}: toggle)"
     step:
       edges: "Choose the edges"
     hint:
@@ -2277,7 +2285,9 @@ tool:
     hint:
       again: "Type another value to stretch again"
       pick: "Click the part or module to stretch · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+      pick_body: "Click the body to stretch · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       gather: "Multiple selection: click an instance to add or remove it · release Shift to stretch the selection"
+      gather_body: "Multiple selection: click a body to add or remove it · release Shift to stretch the selection"
       one_module: "The parts to stretch must be in the same module. Choose other parts (Esc: clear the selection)"
       grip: "Click a handle to stretch · drag a cutting plane to move it · arrows: lock an axis · hold %{copy_key}: add a cutting plane · hold %{alt_key}: delete a cutting plane · %{alt_key}: make unique"
       add: "Click to add the cutting plane"
@@ -2321,7 +2331,8 @@ tool:
       this_tip: "Only the instances you stretch. They become a unique part (and so does their module, if there are copies of it)"
   handle:
     hint:
-      gather: "Multiple selection: click an instance to add or remove it · release Shift to copy the selection"
+      gather: "Multiple selection: click an instance to add or remove it · release Shift to confirm the selection"
+      gather_body: "Multiple selection: click a body to add or remove it · release Shift to confirm the selection"
     say:
       min_distance: "%{value} is less than the minimum distance of %{min}"
       mirror_one: "You can only mirror a single copy"
@@ -2349,6 +2360,7 @@ tool:
     name: "Flip"
     hint:
       pick: "Click a part or module to flip it, or click to flip the selection · arrows: change the direction · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+      pick_body: "Click a body to flip it, or click to flip the selection · arrows: change the direction · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
     option:
       direction: "Direction"
       direction_tip: "The axis perpendicular to the mirror plane, which passes through the center"
@@ -2475,6 +2487,7 @@ tool:
     name: "Copy Along Line"
     hint:
       pick: "Click the part or module to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+      pick_body: "Click the body to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       place: "Click to place the copies, or type a distance · 5x: 5 copies with the same spacing, /5: 5 copies over the distance · Shift + / −: add or remove a copy · arrows: lock an axis · %{copy_key}: mirrored copy"
       again: "Type a distance, 5x or /5 to redo the copies"
     vcb:
@@ -2483,6 +2496,7 @@ tool:
     name: "Copy on Grid"
     hint:
       pick: "Click the part or module to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+      pick_body: "Click the body to copy · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       place: "Click to place the copies, or type two distances (x%{list}y) · 3x%{list}/4: number of copies in each direction · Shift + / −: add or remove a copy in each direction · arrows: lock the plane · %{copy_key}: mirrored copy"
       again: "Type two distances (x%{list}y) or two numbers (3x%{list}/4) to redo the copies"
     vcb:
@@ -2491,6 +2505,7 @@ tool:
     name: "Distribute"
     hint:
       pick: "Click the part or module to distribute · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
+      pick_body: "Click the body to distribute · Shift: multiple selection · Drag: rectangle (→ inside, ← touching)"
       start: "Click the first point to measure from · double-click: repeat the last distribution"
       end: "Click the second point, or type a distance · 5x: 5 parts, /5: 5 intervals · Shift + / −: add or remove a part · 30%{list}50: spacings · arrows: lock an axis · hold %{copy_key}: up to the next obstacle"
       again: "Type a number (5x, /5), spacings (30%{list}50) or a distance to redo the distribution"

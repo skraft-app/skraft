@@ -1835,7 +1835,9 @@ tool:
     settings_reset: "Schräge Achsen: Trennebenen und Sperren des Streckens werden zurückgesetzt"
     hint:
       swap_length_width: "Ein Teil oder Modul anklicken, um Länge und Breite zu tauschen · %{alt_key} gehalten: Richtung umkehren"
+      swap_length_width_open: "Klicken, um Länge und Breite des Teils zu tauschen · %{alt_key} gehalten: Richtung umkehren"
       swap_front_back: "Ein Teil oder Modul anklicken, um Vorder- und Rückseite zu tauschen"
+      swap_front_back_open: "Klicken, um Vorder- und Rückseite des Teils zu tauschen"
       adapt: "Auf eine Fläche zeigen und eine Kante anklicken, um die Achsen daran anzupassen · %{alt_key} gehalten: Richtung umkehren · Umsch gehalten: anvisierte Fläche behalten und eine beliebige Kante nehmen"
       origin: "Einen Punkt anklicken, um den Ursprung dorthin zu setzen · Umsch gehalten: anvisiertes Teil behalten und den Ursprung beliebig setzen"
     option:
@@ -2020,7 +2022,9 @@ tool:
       again: "Einen anderen Abstand eingeben, um das Verschieben zu wiederholen"
       array: "Einen anderen Abstand eingeben, 5x für eine Reihe von 5 Kopien oder /5 für 5 Kopien über den Abstand"
       pick: "Das zu verschiebende Teil oder Modul anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
+      pick_body: "Den zu verschiebenden Körper anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       gather: "Mehrfachauswahl: eine Instanz anklicken, um sie hinzuzufügen oder zu entfernen · Umsch loslassen, um die Auswahl zu verschieben"
+      gather_body: "Mehrfachauswahl: einen Körper anklicken, um ihn hinzuzufügen oder zu entfernen · Umsch loslassen, um die Auswahl zu verschieben"
       start: "Den Startpunkt anklicken · Pfeile: Achse fixieren · %{copy_key}: kopieren"
       destination: "Das Ziel anklicken oder einen Abstand eingeben · Umsch: Bezug fixieren"
       paste: "Anklicken, wo das Eingefügte abgesetzt werden soll, oder einen Abstand eingeben · Esc: abbrechen"
@@ -2037,7 +2041,9 @@ tool:
       again: "Einen anderen Winkel eingeben, um das Drehen zu wiederholen"
       array: "Einen anderen Winkel eingeben, 6x für eine Reihe von 6 Kopien oder /6 für 6 Kopien über den Winkel"
       pick: "Das zu drehende Teil oder Modul anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
+      pick_body: "Den zu drehenden Körper anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       gather: "Mehrfachauswahl: eine Instanz anklicken, um sie hinzuzufügen oder zu entfernen · Umsch loslassen, um die Auswahl zu drehen"
+      gather_body: "Mehrfachauswahl: einen Körper anklicken, um ihn hinzuzufügen oder zu entfernen · Umsch loslassen, um die Auswahl zu drehen"
       center: "Den Drehpunkt anklicken · Pfeile: rote, grüne, blaue Achse · %{copy_key}: kopieren"
       reference: "Den Ausgangspunkt des Winkels anklicken"
       angle: "Den Winkel anklicken (15°-Schritte im Winkelmesser) oder in Grad eingeben"
@@ -2232,6 +2238,8 @@ tool:
   # Both, Round and Chamfer.
   blend:
     linked_body: "Mit %{source} verknüpfte Bearbeitung: Ihre Kanten folgen %{source}; lösen Sie die Verknüpfung, um sie zu ändern"
+    option:
+      scope_tip: "Was die Operation ändert (%{alt_key}: umschalten)"
     step:
       edges: "Die Kanten wählen"
     hint:
@@ -2277,7 +2285,9 @@ tool:
     hint:
       again: "Ein anderes Maß eingeben, um das Strecken zu wiederholen"
       pick: "Das zu streckende Teil oder Modul anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
+      pick_body: "Den zu streckenden Körper anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       gather: "Mehrfachauswahl: eine Instanz anklicken, um sie hinzuzufügen oder zu entfernen · Umsch loslassen, um die Auswahl zu strecken"
+      gather_body: "Mehrfachauswahl: einen Körper anklicken, um ihn hinzuzufügen oder zu entfernen · Umsch loslassen, um die Auswahl zu strecken"
       one_module: "Die zu streckenden Teile müssen im selben Modul liegen: andere wählen (Esc zum Loslassen)"
       grip: "Einen Griff anklicken, um zu strecken · eine Trennebene ziehen, um sie zu verschieben · Pfeile: Achse fixieren · %{copy_key} gehalten: Trennebene hinzufügen · %{alt_key} gehalten: Trennebene löschen · %{alt_key}: eindeutig machen"
       add: "Klicken, um die Trennebene hinzuzufügen"
@@ -2321,7 +2331,8 @@ tool:
       this_tip: "Nur die gestreckten Instanzen: Sie werden ein eigenes Teil (samt ihrem Modul, falls es kopiert ist)"
   handle:
     hint:
-      gather: "Mehrfachauswahl: eine Instanz anklicken, um sie hinzuzufügen oder zu entfernen · Umsch loslassen, um die Auswahl zu kopieren"
+      gather: "Mehrfachauswahl: eine Instanz anklicken, um sie hinzuzufügen oder zu entfernen · Umsch loslassen, um die Auswahl zu bestätigen"
+      gather_body: "Mehrfachauswahl: einen Körper anklicken, um ihn hinzuzufügen oder zu entfernen · Umsch loslassen, um die Auswahl zu bestätigen"
     say:
       min_distance: "%{value} liegt unter dem Mindestabstand von %{min}"
       mirror_one: "Symmetrisches Kopieren gilt nur für eine einzige Kopie"
@@ -2349,6 +2360,7 @@ tool:
     name: "Spiegeln"
     hint:
       pick: "Ein Teil oder Modul anklicken, um es zu spiegeln, oder klicken, um die Auswahl zu spiegeln · Pfeile: Richtung ändern · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
+      pick_body: "Einen Körper anklicken, um ihn zu spiegeln, oder klicken, um die Auswahl zu spiegeln · Pfeile: Richtung ändern · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
     option:
       direction: "Richtung"
       direction_tip: "Die Achse senkrecht zur Spiegelebene, die durch die Mitte geht"
@@ -2475,6 +2487,7 @@ tool:
     name: "Entlang Linie kopieren"
     hint:
       pick: "Das zu kopierende Teil oder Modul anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
+      pick_body: "Den zu kopierenden Körper anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       place: "Klicken, um die Kopien zu platzieren, oder einen Abstand eingeben · 5x: 5 Kopien im selben Abstand, /5: 5 Kopien über den Abstand · Umsch + / −: eine Kopie mehr oder weniger · Pfeile: Achse fixieren · %{copy_key}: symmetrische Kopie"
       again: "Einen Abstand, 5x oder /5 eingeben, um die Kopien neu zu erstellen"
     vcb:
@@ -2483,6 +2496,7 @@ tool:
     name: "Im Raster kopieren"
     hint:
       pick: "Das zu kopierende Teil oder Modul anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
+      pick_body: "Den zu kopierenden Körper anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       place: "Klicken, um die Kopien zu platzieren, oder zwei Abstände eingeben (x%{list}y) · 3x%{list}/4: Anzahl der Kopien pro Seite · Umsch + / −: eine Kopie mehr oder weniger pro Seite · Pfeile: Normale der Ebene fixieren · %{copy_key}: symmetrische Kopie"
       again: "Zwei Abstände (x%{list}y) oder zwei Zahlen (3x%{list}/4) eingeben, um die Kopien neu zu erstellen"
     vcb:
@@ -2491,6 +2505,7 @@ tool:
     name: "Verteilen"
     hint:
       pick: "Das zu verteilende Teil oder Modul anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
+      pick_body: "Den zu verteilenden Körper anklicken · Umsch: Mehrfachauswahl · Ziehen: Rechteck (→ enthalten, ← berührt)"
       start: "Den ersten Messpunkt anklicken · Doppelklick: letzte Verteilung wiederholen"
       end: "Den zweiten Messpunkt anklicken oder einen Abstand eingeben · 5x: 5 Teile, /5: 5 Zwischenräume · Umsch + / −: ein Teil mehr oder weniger · 30%{list}50: Abstände · Pfeile: Achse fixieren · %{copy_key} gehalten: bis zum nächsten Hindernis"
       again: "Eine Anzahl (5x, /5), Abstände (30%{list}50) oder einen Abstand eingeben, um neu zu verteilen"

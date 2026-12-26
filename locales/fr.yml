@@ -2013,7 +2013,9 @@ tool:
     settings_reset: "Axes obliques : les plans de coupe et blocages d'étirement sont réinitialisés"
     hint:
       swap_length_width: "Cliquer une pièce ou un module pour permuter sa longueur et sa largeur · %{alt_key} maintenu : inverser le sens"
+      swap_length_width_open: "Cliquer pour permuter la longueur et la largeur de la pièce · %{alt_key} maintenu : inverser le sens"
       swap_front_back: "Cliquer une pièce ou un module pour permuter sa face et son dos"
+      swap_front_back_open: "Cliquer pour permuter la face et le dos de la pièce"
       adapt: "Viser une face et cliquer une arête pour y adapter les axes · %{alt_key} maintenu : inverser le sens · Maj maintenu : garder la face visée et prendre une arête n'importe où"
       origin: "Cliquer un point pour y placer l'origine · Maj maintenu : garder la pièce visée et placer l'origine n'importe où"
     option:
@@ -2206,8 +2208,10 @@ tool:
       again: "Taper une autre distance pour refaire le déplacement"
       array: "Taper une autre distance, 5x pour un réseau de 5 copies, ou /5 pour 5 copies sur la distance"
       pick: "Cliquer la pièce ou le module à déplacer · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      pick_body: "Cliquer le corps à déplacer · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       # Shift held after a Shift click (OpenCutList's multiple selection).
       gather: "Sélection multiple : cliquer un exemplaire pour l'ajouter ou le retirer · relâcher Maj pour déplacer la sélection"
+      gather_body: "Sélection multiple : cliquer un corps pour l'ajouter ou le retirer · relâcher Maj pour déplacer la sélection"
       start: "Cliquer le point de départ · flèches : bloquer un axe · %{copy_key} : copier"
       destination: "Cliquer la destination, ou taper une distance · Maj : bloquer l'inférence"
       # Pasting at the cursor: what was pasted follows it until placed.
@@ -2226,8 +2230,10 @@ tool:
       again: "Taper un autre angle pour refaire la rotation"
       array: "Taper un autre angle, 6x pour un réseau de 6 copies, ou /6 pour 6 copies sur l'angle"
       pick: "Cliquer la pièce ou le module à faire pivoter · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      pick_body: "Cliquer le corps à faire pivoter · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       # Shift held after a Shift click (OpenCutList's multiple selection).
       gather: "Sélection multiple : cliquer un exemplaire pour l'ajouter ou le retirer · relâcher Maj pour faire pivoter la sélection"
+      gather_body: "Sélection multiple : cliquer un corps pour l'ajouter ou le retirer · relâcher Maj pour faire pivoter la sélection"
       center: "Cliquer le centre de rotation · flèches : axe rouge, vert, bleu · %{copy_key} : copier"
       reference: "Cliquer l'origine de l'angle"
       angle: "Cliquer l'angle (pas de 15° dans le rapporteur), ou le taper en degrés"
@@ -2429,6 +2435,8 @@ tool:
   blend:
     # Over a linked body's edge (docs/model/bodies.md#links).
     linked_body: "Usinage lié à %{source} : ses arêtes suivent %{source}, rompez le lien pour les modifier"
+    option:
+      scope_tip: "Ce que l'opération modifie (%{alt_key} : basculer)"
     step:
       edges: "Choisir les arêtes"
     hint:
@@ -2480,8 +2488,10 @@ tool:
       # After a stretch: a typed measure goes to it (docs/tools/interaction.md#the-previous-tool).
       again: "Taper une autre mesure pour refaire l'étirement"
       pick: "Cliquer la pièce ou le module à étirer · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      pick_body: "Cliquer le corps à étirer · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       # Shift held after a Shift click (OpenCutList's multiple selection).
       gather: "Sélection multiple : cliquer un exemplaire pour l'ajouter ou le retirer · relâcher Maj pour étirer la sélection"
+      gather_body: "Sélection multiple : cliquer un corps pour l'ajouter ou le retirer · relâcher Maj pour étirer la sélection"
       # Parts picked at any depth (« Pièces ») in more than one module.
       one_module: "Les pièces à étirer doivent être dans un même module : en choisir d'autres (Échap pour relâcher)"
       grip: "Cliquer une poignée pour étirer · glisser un plan de coupe pour le déplacer · flèches : bloquer un axe · %{copy_key} maintenu : ajouter un plan de coupe · %{alt_key} maintenu : supprimer un plan de coupe · %{alt_key} : rendre unique"
@@ -2529,8 +2539,10 @@ tool:
   # What the copy tools share (OpenCutList's Smart Handle, docs/tools/copy-array.md).
   handle:
     hint:
-      # Shift held after a Shift click (OpenCutList's multiple selection).
-      gather: "Sélection multiple : cliquer un exemplaire pour l'ajouter ou le retirer · relâcher Maj pour copier la sélection"
+      # Shift held after a Shift click (OpenCutList's multiple selection): the copy tools',
+      # Flip's, Distribute's and the cut tools', so no word of what the tool does.
+      gather: "Sélection multiple : cliquer un exemplaire pour l'ajouter ou le retirer · relâcher Maj pour valider la sélection"
+      gather_body: "Sélection multiple : cliquer un corps pour l'ajouter ou le retirer · relâcher Maj pour valider la sélection"
     say:
       min_distance: "%{value} est inférieure à la distance minimale de %{min}"
       mirror_one: "La copie symétrique ne vaut que pour une seule copie"
@@ -2558,6 +2570,7 @@ tool:
     name: "Retourner"
     hint:
       pick: "Cliquer une pièce ou un module pour le retourner, ou cliquer pour retourner la sélection · flèches : changer de direction · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      pick_body: "Cliquer un corps pour le retourner, ou cliquer pour retourner la sélection · flèches : changer de direction · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
     option:
       direction: "Direction"
       direction_tip: "L'axe perpendiculaire au plan de symétrie, qui passe par le centre"
@@ -2685,6 +2698,7 @@ tool:
     name: "Copier en ligne"
     hint:
       pick: "Cliquer la pièce ou le module à copier · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      pick_body: "Cliquer le corps à copier · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       place: "Cliquer pour placer les copies, ou taper une distance · 5x : 5 copies au même pas, /5 : 5 copies sur la distance · Maj + / − : une copie de plus ou de moins · flèches : bloquer un axe · %{copy_key} : copie symétrique"
       # The copies made: a value typed redoes them.
       again: "Taper une distance, 5x ou /5 pour refaire les copies"
@@ -2694,6 +2708,7 @@ tool:
     name: "Copier en grille"
     hint:
       pick: "Cliquer la pièce ou le module à copier · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      pick_body: "Cliquer le corps à copier · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       place: "Cliquer pour placer les copies, ou taper deux distances (x%{list}y) · 3x%{list}/4 : nombre de copies par côté · Maj + / − : une copie de plus ou de moins par côté · flèches : bloquer la normale du plan · %{copy_key} : copie symétrique"
       # The copies made: values typed redo them.
       again: "Taper deux distances (x%{list}y) ou deux nombres (3x%{list}/4) pour refaire les copies"
@@ -2703,6 +2718,7 @@ tool:
     name: "Répartir"
     hint:
       pick: "Cliquer la pièce ou le module à répartir · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
+      pick_body: "Cliquer le corps à répartir · Maj : sélection multiple · Glisser : rectangle (→ contenu, ← touché)"
       start: "Cliquer le premier point de mesure · double-clic : répéter la dernière répartition"
       end: "Cliquer le second point de mesure, ou taper une distance · 5x : 5 pièces, /5 : 5 intervalles · Maj + / − : une pièce de plus ou de moins · 30%{list}50 : espacements · flèches : bloquer un axe · %{copy_key} maintenu : jusqu'à l'obstacle suivant"
       # The pieces placed: a value typed places them again.

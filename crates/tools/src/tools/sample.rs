@@ -58,7 +58,7 @@ impl Tool for SampleTool {
         Preview { tip: Some(name.unwrap_or_else(|| t!("panel.materials.none"))), ..Default::default() }
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         if self.held { t!("tool.sample.hint_held", alt_key = alt_key()) } else { t!("tool.sample.hint") }
     }
 

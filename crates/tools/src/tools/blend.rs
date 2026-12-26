@@ -9,6 +9,7 @@ use skraft_model::kernel::names::{Blend, BlendOp, NodeOp, edges_named};
 use skraft_model::{EntityPath, Id, Operation, RawCache};
 
 use super::kit::node_tool::{NodeEdit, NodeSync, NodeTarget, NodeTool};
+use super::kit::scope::{part_scope, switch_part_scope};
 use super::{BlendPreview, Command, Cx, Key, OptionValue, Preview, Steps, Tool, ToolInput, ToolKind, ToolOption, kit::node_tool};
 use crate::draw::{Color, Pen, ThemeColor};
 use crate::infer::{EdgeHit, EdgesOn, edge_at, tangent_chain};
@@ -193,13 +194,13 @@ impl BlendTool {
             let to_node = cx.axes().inverse();
             let picks: Vec<DVec3> = self.picks.iter().map(|p| to_node.transform_point3(p.middle)).collect();
             let size = self.node_size(&now);
-            let op = Operation::SetBlend { target: parent, occurrence: node, blend: self.blend, size, picks, scope: cx.part_scope };
+            let op = Operation::SetBlend { target: parent, occurrence: node, blend: self.blend, size, picks, scope: part_scope(cx) };
             return BlendPreview::in_node(cx, op);
         }
         let t = NodeTarget::of(cx, first.piece, &first.path, first.transform)?;
         let picks: Vec<DVec3> = self.picks.iter().map(|p| t.to_target.transform_point3(p.middle)).collect();
         let (target, bodies) = (t.target.clone(), t.bodies.clone());
-        let op = Operation::Blend { target, occurrences: bodies, blend: self.blend, size: Self::size(cx), picks, scope: cx.part_scope };
+        let op = Operation::Blend { target, occurrences: bodies, blend: self.blend, size: Self::size(cx), picks, scope: part_scope(cx) };
         Some(t.preview(op))
     }
 }
@@ -223,6 +224,9 @@ impl Tool for BlendTool {
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.sync(cx);
+        if let Some(out) = switch_part_scope(input, cx) {
+            return out;
+        }
         match input {
             ToolInput::Hover { px } => {
                 // A node's own size while it is edited; else the tool's.
@@ -295,7 +299,7 @@ impl Tool for BlendTool {
                 d.pen(Pen::new(Color::Theme(ThemeColor::Hover)).bold().over()).polyline(&h.drawn);
             }
         }
-        node_tool::previewed(&mut preview, self.operation(cx), self.refused.as_ref());
+        node_tool::previewed(cx, &mut preview, self.operation(cx), self.picks.first().map(|p| &p.path), self.refused.as_ref());
         preview
     }
 
@@ -308,7 +312,7 @@ impl Tool for BlendTool {
         })
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         match (self.picks.is_empty(), self.blend) {
             (true, Blend::Round) => t!("tool.round.hint.pick"),
             (true, Blend::Chamfer) => t!("tool.chamfer.hint.pick"),
@@ -337,7 +341,7 @@ impl Tool for BlendTool {
         };
         let node = Self::node(cx);
         let size = node.as_ref().map_or_else(|| Self::size(cx), |(_, _, op)| self.node_size(op));
-        vec![ToolOption {
+        let mut options = vec![ToolOption {
             key: SIZE_OPTION,
             label,
             tip,
@@ -346,7 +350,9 @@ impl Tool for BlendTool {
             saved: node.is_none(),
             icon: None,
             swatch: None,
-        }]
+        }];
+        options.extend(node_tool::scope_option(cx, self.picks.first().or(self.hover.as_ref()).map(|p| &p.path)));
+        options
     }
 
     fn set_option(&mut self, key: &str, value: &OptionValue) {
@@ -414,7 +420,7 @@ impl NodeTool for BlendTool {
         let Some((target, body, now)) = Self::node(cx) else { return Ok(None) };
         if !Self::load(cx, &now).is_empty() {
             cx.doc.check_dissolve_node(&target, body).map_err(|e| e.to_string())?;
-            return Ok(Some(Operation::DissolveNode { target, occurrence: body, scope: cx.part_scope }));
+            return Ok(Some(Operation::DissolveNode { target, occurrence: body, scope: part_scope(cx) }));
         }
         Ok(self.size_typed.then(|| Operation::SetBlend {
             target,
@@ -422,7 +428,7 @@ impl NodeTool for BlendTool {
             blend: self.blend,
             size: self.size,
             picks: Vec::new(),
-            scope: cx.part_scope,
+            scope: part_scope(cx),
         }))
     }
 }

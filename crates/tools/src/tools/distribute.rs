@@ -369,7 +369,7 @@ impl Tool for DistributeTool {
         p
     }
 
-    fn status(&self) -> String {
+    fn status(&self, cx: &Cx<'_>) -> String {
         // Done (the previous tool): what it takes after.
         if self.base.done.is_some() {
             return t!("tool.distribute.hint.again", list = super::list_separator());
@@ -377,7 +377,11 @@ impl Tool for DistributeTool {
         match (self.base.aimed, self.state) {
             (true, State::Start) => t!("tool.distribute.hint.start"),
             (true, State::End { .. }) => t!("tool.distribute.hint.end", copy_key = copy_key(), list = super::list_separator()),
-            (false, _) => self.base.picker.status(t!("tool.distribute.hint.pick"), t!("tool.handle.hint.gather")),
+            (false, _) => self.base.picker.status_in(
+                cx,
+                [t!("tool.distribute.hint.pick"), t!("tool.distribute.hint.pick_body")],
+                [t!("tool.handle.hint.gather"), t!("tool.handle.hint.gather_body")],
+            ),
         }
     }
 

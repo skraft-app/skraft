@@ -530,7 +530,7 @@ impl Tool for ExportFlatTool {
         negative.then(|| t!("tool.export_flat.say.negative"))
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         t!("tool.export_flat.hint", alt_key = alt_key())
     }
 

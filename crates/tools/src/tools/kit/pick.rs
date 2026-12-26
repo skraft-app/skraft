@@ -15,7 +15,7 @@ use crate::tools::{Command, Cursor, Cx, Marquee, Preview, ToolInput};
 const MIN_MARQUEE: f64 = 3.0;
 
 /// What a tool may take: every entity a click of Select takes, or only some (the Stretch
-/// takes occurrences, not guides).
+/// takes occurrences and bodies, not guides).
 pub(in crate::tools) type Keep = fn(&Cx<'_>, Vec<Id>) -> Vec<Id>;
 
 /// Everything.
@@ -293,6 +293,14 @@ impl Picker {
             None if self.gathering => gather,
             None => pick,
         }
+    }
+
+    /// [`Picker::status`] for a tool working in an open part too: the texts of what is picked
+    /// there, `[parts and modules, bodies]` each.
+    pub fn status_in(&self, cx: &Cx<'_>, pick: [String; 2], gather: [String; 2]) -> String {
+        let at = usize::from(cx.open_part.is_some());
+        let text = |texts: [String; 2]| texts.into_iter().nth(at).unwrap_or_default();
+        self.status(text(pick), text(gather))
     }
 
     /// The cursor while picking, as OCL's `SmartSelectActionHandler` (docs/ui/cursors.md): the

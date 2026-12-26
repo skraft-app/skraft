@@ -229,12 +229,16 @@ impl Tool for MoveTool {
         }
     }
 
-    fn status(&self) -> String {
+    fn status(&self, cx: &Cx<'_>) -> String {
         if let Some(Made { step: done, .. }) = &self.done {
             return if done.copy { t!("tool.move.hint.array") } else { t!("tool.move.hint.again") };
         }
         let hint = match self.state {
-            State::Start if self.picking() => self.picker.status(t!("tool.move.hint.pick"), t!("tool.move.hint.gather")),
+            State::Start if self.picking() => self.picker.status_in(
+                cx,
+                [t!("tool.move.hint.pick"), t!("tool.move.hint.pick_body")],
+                [t!("tool.move.hint.gather"), t!("tool.move.hint.gather_body")],
+            ),
             State::Start => t!("tool.move.hint.start", copy_key = super::copy_key()),
             // A component placed from the library (docs/ui/components-library.md#placing), or a paste.
             State::Moving { .. } if self.placing() => return t!("tool.move.hint.place"),

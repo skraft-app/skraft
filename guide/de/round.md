@@ -61,18 +61,30 @@ nächsten erhalten.
 <!-- src: fc0e9fc9e96f -->
 ![Die Optionen von “Abrunden”, nummeriert wie unten](../images/de/round-04-options.png)
 
-<!-- src: ff12fe79811c -->
+<!-- src: 8f614a3f7515 -->
 1. **“Radius”**: der Radius der Abrundungen, ein Kreisbogen tangential zu beiden Flächen, wie bei
    einem Abrundfräser. Sein `×` stellt wieder 2 mm ein.
+2. **“Umfang”: “Alle Instanzen”**: Das Teil selbst wird abgerundet, und alle seine Instanzen
+   ändern sich; die anderen sind farbig hervorgehoben, während Sie die Kanten wählen.
+3. **“Umfang”: “Nur diese”**: Nur die angeklickte Instanz ändert sich; sie wird zu einem
+   eigenen Teil.
+
+<!-- src: cd8a6e484f82 -->
+Bei einem Teil mit nur einer Instanz erscheint der “Umfang” nicht. In einem geöffneten Teil gilt
+der Umfang dieses Teils, in der linken Karte.
 
 <!-- src: 033ee144f2c9 -->
 ## Die Tasten
 
-<!-- src: cb3f7eaea4a0 -->
+<!-- src: f727f17f62bf -->
+Auf dem Mac ist die andere Taste Cmd, sonst Alt.
+
+<!-- src: 230f15bd925e -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
 | Wahl der Kanten | Klick | Eine Kante hinzufügen oder eine schon gewählte Kante entfernen |
 | Wahl der Kanten | Doppelklick | Die ganze Folge von Kanten nehmen, die ohne Knick ineinander übergehen |
+| Wahl der Kanten | Cmd, kurz drücken | Den “Umfang” umschalten: “Nur diese” |
 | Wahl der Kanten | Eingabe | Die Abrundung anwenden |
 | Wahl der Kanten | Esc | Alle gewählten Kanten entfernen |
 

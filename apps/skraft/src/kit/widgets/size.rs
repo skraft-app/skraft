@@ -84,7 +84,7 @@ pub(crate) struct SizeTexts<'a> {
 }
 
 /// A list of sizes, each with its quantity, in one field a row: « 2440 mm x 1220 mm Qté ∞ ».
-/// Typed, `x` (or `;`) goes to the next cell, its « × » empties it; `offered`, a click lists the
+/// Typed, `x` (or `;`) goes to the next cell, a whole size pasted fills them ([`spread`]), its « × » empties it; `offered`, a click lists the
 /// sizes left. The rows are a [`list_frame`]'s, their grips inside their fields when `sortable`
 /// (not for values kept sorted: a material's standards). The keys `+` and
 /// `-` add and remove rows in a cell. A click on « Aucun » adds the first. Handles: `<id>:<row>`
@@ -348,6 +348,7 @@ fn size_field(
         None => input.right(Tool::Clear { tip: &clear }),
     };
     let alone = row.quantity.is_none();
+    let filled = if offered.is_none() { spread(ui, id, k, row) } else { None };
     let font = egui::TextStyle::Body.resolve(ui.style());
     let shown = input.show(ui, |ui, inner| {
         // From the right: the quantity, its label; the dimensions share the rest.
@@ -394,6 +395,10 @@ fn size_field(
         event
     });
     let mut event = shown.inner;
+    // Once its cells are drawn: the one typed in has taken its part.
+    if let Some(cell) = filled {
+        ui.memory_mut(|m| m.request_focus(cell_id(id, k, cell)));
+    }
     if shown.clicked(ToolKind::Clear) {
         row.dims.iter_mut().for_each(|d| d.clear());
         if let Some(q) = &mut row.quantity {
@@ -477,6 +482,43 @@ pub(super) fn cell(
     event
 }
 
+/// What goes from a cell to the next.
+const SEPARATORS: [char; 4] = ['x', 'X', '×', ';'];
+
+/// A size that comes whole in the row's focused cell (« 2440 x 1220 », pasted or sent at once):
+/// its first part is left to that cell, the others fill the next ones; the last cell it reaches,
+/// to focus. A size of more parts than there are cells left stays as it is, whole in its cell,
+/// where it cannot be read: nothing is dropped unseen.
+fn spread(ui: &egui::Ui, id: &str, k: usize, row: &mut SizeRow) -> Option<usize> {
+    let mut cells: Vec<(usize, &mut String)> = row.dims.iter_mut().map(|d| &mut **d).enumerate().collect();
+    cells.extend(row.quantity.as_deref_mut().map(|q| (QUANTITY_CELL, q)));
+    let from = cells.iter().position(|(c, _)| ui.memory(|m| m.has_focus(cell_id(id, k, *c))))?;
+    let next = &mut cells[from + 1..];
+    let parts = ui.input_mut(|i| {
+        i.events.iter_mut().find_map(|e| {
+            let (egui::Event::Text(text) | egui::Event::Paste(text)) = e else { return None };
+            let mut parts = text.split(SEPARATORS).map(|p| p.trim().to_owned());
+            let first = parts.next()?;
+            let parts: Vec<String> = parts.collect();
+            // A separator alone is a key ([`key`]).
+            let whole = !first.is_empty() || parts.iter().any(|p| !p.is_empty());
+            (whole && !parts.is_empty() && parts.len() <= next.len()).then(|| {
+                *text = first;
+                parts
+            })
+        })
+    })?;
+    let mut last = None;
+    for ((c, value), part) in next.iter_mut().zip(parts) {
+        // As `x` typed: a cell given nothing keeps its value.
+        if !part.is_empty() {
+            **value = part;
+        }
+        last = Some(*c);
+    }
+    last
+}
+
 /// A key of the list, typed in a cell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Key {
@@ -488,7 +530,7 @@ enum Key {
 /// The list's key that the text `typed` is; in a quantity, a comma is none's and goes nowhere.
 fn key(typed: &str, quantity: bool, listed: bool) -> Option<Key> {
     match typed {
-        "x" | "X" | ";" => Some(Key::Next),
+        "x" | "X" | "×" | ";" => Some(Key::Next),
         "," if quantity => Some(Key::Next),
         "+" if listed => Some(Key::Add),
         "-" if listed => Some(Key::Remove),
@@ -563,6 +605,39 @@ mod tests {
         assert_eq!(rows[0], ["1850", "900", "2"]);
         assert_eq!(frame(&ctx, &mut rows, typed("x")), None);
         assert_eq!(rows[0][2], "2", "nothing after the quantity");
+    }
+
+    /// The row left by `event` in the cell `c` of `row`, and the cell then focused.
+    fn after(row: [&str; 3], c: usize, event: egui::Event) -> ([String; 3], Option<usize>) {
+        let ctx = egui::Context::default();
+        let mut rows = vec![row.map(str::to_owned)];
+        frame(&ctx, &mut rows, Vec::new());
+        ctx.memory_mut(|m| m.request_focus(cell_id("test", 0, c)));
+        frame(&ctx, &mut rows, Vec::new());
+        assert_eq!(frame(&ctx, &mut rows, vec![event]), None);
+        frame(&ctx, &mut rows, Vec::new());
+        let focused = (0..3).find(|c| ctx.memory(|m| m.has_focus(cell_id("test", 0, *c))));
+        (rows.remove(0), focused)
+    }
+
+    #[test]
+    fn a_whole_size_fills_the_cells() {
+        for event in [egui::Event::Text, egui::Event::Paste] {
+            let put = |row, c, t: &str| after(row, c, event(t.to_owned()));
+            let is = |row: [&str; 3], c| (row.map(str::to_owned), Some(c));
+            assert_eq!(put(["", "", ""], 0, "2440 x 1220"), is(["2440", "1220", ""], 1));
+            assert_eq!(put(["", "", ""], 0, "1850×900×2\n"), is(["1850", "900", "2"], 2));
+            assert_eq!(put(["1850", "", ""], 1, "900;2"), is(["1850", "900", "2"], 2));
+            assert_eq!(put(["", "", ""], 0, "500+20 x 300 mm"), is(["500+20", "300 mm", ""], 1), "sums and units kept");
+            assert_eq!(put(["", "900", ""], 0, "1850x"), is(["1850", "900", ""], 1), "a cell given nothing keeps its value");
+            assert_eq!(put(["", "", ""], 0, "2440"), is(["2440", "", ""], 0), "no separator: typed as it is");
+        }
+    }
+
+    #[test]
+    fn a_size_of_too_many_parts_stays_whole() {
+        let (row, focused) = after(["", "", ""], 1, egui::Event::Paste("2440x1220x18".to_owned()));
+        assert_eq!((row, focused), (["", "2440x1220x18", ""].map(str::to_owned), Some(1)));
     }
 
     #[test]

@@ -386,7 +386,7 @@ Decision record: [A part may be empty](../decisions/0025-empty-parts.md).
 [Stretch](../tools/stretch.md) goes through the bodies as it goes through a module's
 components.
 
-- In an open part, the Stretch tool takes the bodies selected
+- In an open part, the Stretch tool takes the bodies selected, or picks them
   (`Operation::StretchBodies { target, occurrences, frame, … }`, the stretch's axes placed in the
   part's): along the body's own axes (one, « entity »), the part's (several, or « context »),
   or the model's. Each body in one section is moved; one across a cutter is stretched in its
