@@ -2539,9 +2539,10 @@ tool:
   # What the copy tools share (OpenCutList's Smart Handle, docs/tools/copy-array.md).
   handle:
     hint:
-      # Shift held after a Shift click (OpenCutList's multiple selection).
-      gather: "Sélection multiple : cliquer un exemplaire pour l'ajouter ou le retirer · relâcher Maj pour copier la sélection"
-      gather_body: "Sélection multiple : cliquer un corps pour l'ajouter ou le retirer · relâcher Maj pour copier la sélection"
+      # Shift held after a Shift click (OpenCutList's multiple selection): the copy tools',
+      # Flip's, Distribute's and the cut tools', so no word of what the tool does.
+      gather: "Sélection multiple : cliquer un exemplaire pour l'ajouter ou le retirer · relâcher Maj pour valider la sélection"
+      gather_body: "Sélection multiple : cliquer un corps pour l'ajouter ou le retirer · relâcher Maj pour valider la sélection"
     say:
       min_distance: "%{value} est inférieure à la distance minimale de %{min}"
       mirror_one: "La copie symétrique ne vaut que pour une seule copie"

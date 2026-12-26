@@ -2331,8 +2331,8 @@ tool:
       this_tip: "Only the instances you stretch. They become a unique part (and so does their module, if there are copies of it)"
   handle:
     hint:
-      gather: "Multiple selection: click an instance to add or remove it · release Shift to copy the selection"
-      gather_body: "Multiple selection: click a body to add or remove it · release Shift to copy the selection"
+      gather: "Multiple selection: click an instance to add or remove it · release Shift to confirm the selection"
+      gather_body: "Multiple selection: click a body to add or remove it · release Shift to confirm the selection"
     say:
       min_distance: "%{value} is less than the minimum distance of %{min}"
       mirror_one: "You can only mirror a single copy"
