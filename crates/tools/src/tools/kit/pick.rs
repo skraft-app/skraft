@@ -15,7 +15,7 @@ use crate::tools::{Command, Cursor, Cx, Marquee, Preview, ToolInput};
 const MIN_MARQUEE: f64 = 3.0;
 
 /// What a tool may take: every entity a click of Select takes, or only some (the Stretch
-/// takes occurrences, not guides).
+/// takes occurrences and bodies, not guides).
 pub(in crate::tools) type Keep = fn(&Cx<'_>, Vec<Id>) -> Vec<Id>;
 
 /// Everything.

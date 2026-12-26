@@ -640,10 +640,8 @@ impl Replays for StretchTool {
 #[derive(Clone)]
 pub struct StretchTool {
     state: State,
-    /// The occurrence clicked, when nothing is open nor selected.
-    picked: Option<EntityPath>,
-    /// Picking what to stretch, when nothing is taken (docs/tools/selection.md): occurrences of the
-    /// context, not its guides.
+    /// Picking what to stretch, when nothing is taken (docs/tools/selection.md): occurrences of
+    /// the context, or bodies of the open part, not guides.
     picker: Picker,
     /// The active axis (0 red, 1 green, 2 blue): the last grip hovered's.
     axis: Option<usize>,
@@ -707,8 +705,7 @@ impl Default for StretchTool {
     fn default() -> Self {
         StretchTool {
             state: State::Grips,
-            picked: None,
-            picker: Picker::keeping(StretchTool::occurrences),
+            picker: Picker::keeping(StretchTool::solids),
             axis: None,
             cutters: [vec![0.5], vec![0.5], vec![0.5]],
             fixed: [false; 3],
@@ -733,26 +730,27 @@ impl Default for StretchTool {
 }
 
 impl StretchTool {
-    /// What the tool works on: the one stretched, the open part, the occurrences selected, the
-    /// one picked.
+    /// What the tool works on: the one stretched, else the selection — the bodies of the open
+    /// part, or occurrences; none: it picks.
     fn target(&self, cx: &Cx<'_>) -> Option<Target> {
         if let State::Stretch { target, .. } = &self.state {
             return Some((**target).clone());
         }
+        let selected = self.selected(cx);
         let (context, occurrences, bodies) = if let Some(id) = cx.open_part {
-            (cx.context.to_vec(), vec![id], self.selected_bodies(cx))
+            if selected.is_empty() {
+                return None;
+            }
+            (cx.context.to_vec(), vec![id], Some(selected))
         } else if !cx.deep.is_empty() {
             // Parts at any depth (« Parts », docs/tools/selection.md): those of one module.
             let (parent, ids) = Self::one_module(cx)?;
             (parent, ids, None)
         } else {
-            let selected = self.selected(cx);
-            if !selected.is_empty() {
-                (cx.context.to_vec(), selected, None)
-            } else {
-                let p = self.picked.as_ref()?;
-                (p.occurrences.clone(), vec![p.entity], None)
+            if selected.is_empty() {
+                return None;
             }
+            (cx.context.to_vec(), selected, None)
         };
         let key = TargetKey { generation: cx.scene.generation(), context, occurrences, bodies, axes: axes(cx) };
         if let Some((k, target)) = &*self.memo.borrow()
@@ -771,8 +769,8 @@ impl StretchTool {
         target
     }
 
-    /// The occurrences (of parts or modules) selected in the context — none while the
-    /// selection is being made.
+    /// The occurrences (of parts or modules) selected in the context, or the bodies in the open
+    /// part — none while the selection is being made.
     fn selected(&self, cx: &Cx<'_>) -> Vec<Id> {
         self.picker.selection(cx)
     }
@@ -784,26 +782,14 @@ impl StretchTool {
         cx.deep.iter().all(|p| p.occurrences == *parent).then(|| (parent.clone(), cx.deep.iter().map(|p| p.entity).collect()))
     }
 
-    /// The bodies of the open part selected, while they show (docs/model/bodies.md); none when none is.
-    fn selected_bodies(&self, cx: &Cx<'_>) -> Option<Vec<Id>> {
-        let r = cx.recipe?;
-        let ids: Vec<Id> = cx.selection.iter().copied().filter(|id| r.body(*id).is_some()).collect();
-        if ids.is_empty() {
-            // Nothing selected in a generator's source open: all its bodies, not the part made
-            // it was reached through (docs/decisions/0078-generators-parts-made-from-a-source.md).
-            let path = cx.open_part_path()?;
-            cx.doc.source_through(&path)?;
-            let (_, source, _) = cx.doc.resolve_container(&path).ok()?;
-            let all: Vec<Id> = source.children.iter().map(|b| b.id).collect();
-            return (!all.is_empty()).then_some(all);
+    /// What `ids` names that stretches: the bodies of the open part, else the occurrences of
+    /// the context (not the guides).
+    fn solids(cx: &Cx<'_>, ids: Vec<Id>) -> Vec<Id> {
+        if cx.open_part.is_some() {
+            let Some(r) = cx.recipe else { return Vec::new() };
+            return ids.into_iter().filter(|id| r.body(*id).is_some()).collect();
         }
-        Some(ids)
-    }
-
-    /// The occurrences of the context `ids` names (not its guides).
-    fn occurrences(cx: &Cx<'_>, ids: Vec<Id>) -> Vec<Id> {
-        let Ok(a) = cx.doc.context_of(cx.context).and_then(|c| cx.doc.module(c)) else { return Vec::new() };
-        ids.into_iter().filter(|id| a.child(*id).is_some()).collect()
+        ids.into_iter().filter(|id| cx.is_occurrence(*id)).collect()
     }
 
     /// The cutters kept for `target`, read again when they changed there (another target, an
@@ -1063,9 +1049,6 @@ impl StretchTool {
         let probe = self.operation(cx, &target, k, side, handle, 1.0);
         let skraft_model::ProfileRange { range, lost } = cx.doc.profile_range(&probe, move_range(&spans, &shares));
         self.held = 0;
-        if let Some(path) = target.single() {
-            self.picked = Some(path);
-        }
         self.over = Over::Nothing;
         self.snap = None;
         self.shift_ignored = cx.shift_down;
@@ -1374,13 +1357,8 @@ impl StretchTool {
                     }
                     (Mode::Normal, Over::Grip { k, side }, _) => return self.start(cx, target, k, side, None, false),
                     (Mode::Normal, Over::Handle(h), Some(k)) => return self.start(cx, target, k, 1.0, Some(h), false),
-                    // A click on nothing lets the part go.
-                    (Mode::Normal, Over::Nothing, _) => {
-                        self.picked = None;
-                        if !self.selected(cx).is_empty() || !cx.deep.is_empty() {
-                            return vec![Command::Select(Vec::new())];
-                        }
-                    }
+                    // A click on nothing lets what is taken go.
+                    (Mode::Normal, Over::Nothing, _) => return vec![Command::Select(Vec::new())],
                     _ => {}
                 }
             }
@@ -1404,9 +1382,6 @@ impl StretchTool {
                             c[k] = at;
                             c
                         };
-                        if let Some(path) = target.single() {
-                            self.picked = Some(path);
-                        }
                         self.state = State::Cutter { k, index, from };
                     }
                     _ => {}
@@ -1419,8 +1394,8 @@ impl StretchTool {
 
     /// Nothing taken yet (OCL's `SmartSelectActionHandler`, [`Picker`]): the occurrence of
     /// the active context under the cursor — a part, or the module holding it, as the
-    /// selection takes it — picked by a click; Shift held, clicks add or remove occurrences to
-    /// the selection, taken once Shift is released; a drag draws a rectangle, its occurrences
+    /// selection takes it —, or the body of the open part, picked by a click; Shift held, clicks
+    /// add or remove some, taken once Shift is released; a drag draws a rectangle, what it takes
     /// selected.
     fn input_pick(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
         self.picker.input(input, cx).0
@@ -1649,19 +1624,13 @@ impl Tool for StretchTool {
     }
 
     fn busy(&self) -> bool {
-        !matches!(self.state, State::Grips) || self.picked.is_some() || self.picker.busy()
-    }
-
-    /// A part clicked is only aimed at: the stretch done before still takes a measure typed.
-    fn under_way(&self) -> bool {
         !matches!(self.state, State::Grips) || self.picker.busy()
     }
 
-    /// On the same part, its cutters, its active axis and the last measures (a double-click or
-    /// Shift takes them again).
+    /// Its cutters, its active axis and the last measures (a double-click or Shift takes them
+    /// again).
     fn restarted(&self) -> Box<dyn Tool> {
         Box::new(StretchTool {
-            picked: self.picked.clone(),
             axis: self.axis,
             cutters: self.cutters.clone(),
             synced: self.synced.clone(),
@@ -1759,8 +1728,9 @@ impl Tool for StretchTool {
 
     fn back(&mut self) {
         match self.state {
-            State::Grips if self.picker.back() => {}
-            State::Grips => self.picked = None,
+            State::Grips => {
+                self.picker.back();
+            }
             _ => self.state = State::Grips,
         }
         self.snap = None;
@@ -1768,8 +1738,7 @@ impl Tool for StretchTool {
 
     fn reset(&mut self) {
         self.state = State::Grips;
-        self.picked = None;
-        self.picker = Picker::keeping(StretchTool::occurrences);
+        self.picker = Picker::keeping(StretchTool::solids);
         self.snap = None;
     }
 }
