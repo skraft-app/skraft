@@ -125,7 +125,10 @@ axis. A padlock appears at the end of the axis. Click it to unlock the axis.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: a83d311b58e9 -->
+<!-- src: ffb5fe617eae -->
+- In an open part, “Stretch” works on bodies: the ones already selected, or else the ones you click.
+  Press Esc to release the body and choose another. To stretch the whole part with its cutting
+  planes, close the part first.
 - Cutting planes are saved with the part, so they are in the same place next time.
 - When you shorten a part, compression stops 1 mm before the material of one section touches the
   next.
