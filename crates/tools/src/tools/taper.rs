@@ -1022,7 +1022,7 @@ impl Tool for TaperTool {
     }
 
     /// Its steps' hints, the value typed named: the angle, or the inset while it is kept.
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         let value = if self.by_inset == Some(true) { t!("tool.taper.hint.inset") } else { t!("tool.taper.hint.angle") };
         if self.held.is_some() || self.grip_hot {
             return t!("tool.taper.hint.grip", value = value);

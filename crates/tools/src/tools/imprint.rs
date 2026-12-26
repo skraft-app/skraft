@@ -137,7 +137,7 @@ impl Tool for ImprintTool {
         Preview { hover_solid: self.hover.clone(), ..self.marks() }
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         match &self.sources {
             None if self.receivers.gathering => t!("tool.imprint.hint.receivers_gather"),
             None => t!("tool.imprint.hint.receivers"),

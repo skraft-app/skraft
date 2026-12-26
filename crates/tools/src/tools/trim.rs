@@ -332,7 +332,7 @@ impl Tool for TrimTool {
         p
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         if self.done.is_some() {
             return t!("tool.trim.hint.again");
         }

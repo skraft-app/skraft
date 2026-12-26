@@ -203,7 +203,7 @@ impl Tool for BooleanTool {
         out
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         let verb = self.verb();
         match &self.b {
             None if self.op == Boolean::Union => t!("tool.boolean.hint.target", verb = verb),

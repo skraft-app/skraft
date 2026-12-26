@@ -1815,7 +1815,7 @@ pub trait Tool {
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command>;
     fn preview(&self, cx: &Cx<'_>) -> Preview;
     /// A hint for the status bar.
-    fn status(&self) -> String;
+    fn status(&self, cx: &Cx<'_>) -> String;
     /// What the measurements box takes now, with the current values, if anything.
     fn vcb(&self) -> Option<Vcb> {
         None

@@ -312,7 +312,7 @@ impl Tool for BlendTool {
         })
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         match (self.picks.is_empty(), self.blend) {
             (true, Blend::Round) => t!("tool.round.hint.pick"),
             (true, Blend::Chamfer) => t!("tool.chamfer.hint.pick"),

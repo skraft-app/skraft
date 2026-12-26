@@ -361,7 +361,7 @@ impl Tool for CopyGridTool {
         p
     }
 
-    fn status(&self) -> String {
+    fn status(&self, cx: &Cx<'_>) -> String {
         // Done (the previous tool): what it takes after.
         if self.base.done.is_some() {
             return t!("tool.copy_grid.hint.again", list = super::list_separator());
@@ -369,7 +369,11 @@ impl Tool for CopyGridTool {
         if self.base.aimed {
             return t!("tool.copy_grid.hint.place", copy_key = copy_key(), list = super::list_separator());
         }
-        self.base.picker.status(t!("tool.copy_grid.hint.pick"), t!("tool.handle.hint.gather"))
+        self.base.picker.status_in(
+            cx,
+            [t!("tool.copy_grid.hint.pick"), t!("tool.copy_grid.hint.pick_body")],
+            [t!("tool.handle.hint.gather"), t!("tool.handle.hint.gather_body")],
+        )
     }
 
     fn vcb(&self) -> Option<Vcb> {

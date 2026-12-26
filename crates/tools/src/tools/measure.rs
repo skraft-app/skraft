@@ -524,7 +524,7 @@ impl Tool for MeasureTool {
         Preview { drawing, inference, tip, ..Default::default() }
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         if self.done.is_some() {
             return t!("tool.measure.hint.again");
         }

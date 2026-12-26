@@ -295,6 +295,14 @@ impl Picker {
         }
     }
 
+    /// [`Picker::status`] for a tool working in an open part too: the texts of what is picked
+    /// there, `[parts and modules, bodies]` each.
+    pub fn status_in(&self, cx: &Cx<'_>, pick: [String; 2], gather: [String; 2]) -> String {
+        let at = usize::from(cx.open_part.is_some());
+        let text = |texts: [String; 2]| texts.into_iter().nth(at).unwrap_or_default();
+        self.status(text(pick), text(gather))
+    }
+
     /// The cursor while picking, as OCL's `SmartSelectActionHandler` (docs/ui/cursors.md): the
     /// rectangle's while one is dragged, « ± » with Shift held, else the tool's `pick`.
     pub fn cursor(&self, cx: &Cx<'_>, pick: Cursor) -> Cursor {

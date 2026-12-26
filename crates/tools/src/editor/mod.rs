@@ -1009,7 +1009,7 @@ impl Editor {
             return t!("status.node_menu");
         }
         self.message.clone().unwrap_or_else(|| {
-            let mut s = self.tool.status();
+            let mut s = self.tool.status(&self.cx());
             // What the previous tool takes, typed now (docs/tools/interaction.md#the-previous-tool).
             if let Some(again) = self.previous_status() {
                 s = format!("{s} · {again}");
