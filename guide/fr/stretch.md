@@ -99,6 +99,9 @@ s'affiche au bout de l'axe ; le cliquer le débloque.
 
 ## Bon à savoir
 
+- Dans une pièce ouverte, « Étirer » prend les corps : ceux déjà sélectionnés, sinon ceux que
+  l'on clique. Échap lâche le corps pris, pour en choisir un autre. Pour étirer la pièce entière
+  avec ses plans de coupe, sortir de la pièce.
 - Les plans de coupe se gardent avec la pièce : ils sont à la même place la fois suivante.
 - Un tronçon ne se comprime pas au-delà de 1 mm avant de toucher le suivant.
 - « 120 est inférieure à la longueur minimale de 200 » : la longueur tapée écraserait des

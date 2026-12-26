@@ -41,20 +41,24 @@ wholly (two cutters across one arc, scaled by its ends) is refused: it would mov
   ([Data model](../model/data-model.md): a part's box is the exact bounds of its shape in its
   frame; a module's, its parts' boxes brought into its axes).
 - **Taking them**, after OCL's `SmartSelectActionHandler` (`active_selection_path` +
-  `active_selection_instances`): the open part, else the selection when the tool starts
-  (several ids of the active context); else the tool picks ([Select first](selection.md#select-first),
-  the shared `pick::Picker`, keeping the context's occurrences: `Picker::keeping`) — a plain
+  `active_selection_instances`): the selection when the tool starts (several ids of the active
+  context, or bodies of the open part); else the tool picks
+  ([Select first](selection.md#select-first), the shared `pick::Picker`, keeping the context's
+  occurrences or the open part's bodies, `StretchTool::solids`: `Picker::keeping`) — a plain
   click takes one, a rectangle (left to right a window, right to left a crossing, as the Select
   tool, `select::marquee_hits`, its guides left out) and Shift held with clicks toggling
-  occurrences, the set taken when Shift is released (OCL's `STATE_SELECT_MULTIPLE`). All go
+  them, the set taken when Shift is released (OCL's `STATE_SELECT_MULTIPLE`). All go
   through the selection (`Command::Select`), drawn as such, as OCL fills the model's selection.
-  A click on nothing, or Esc, lets it go.
+  A click on nothing, or Esc, lets it go. The selection is the only target: the tool keeps no
+  other.
 - **Parts at any depth** (selection scope « Parts », [Selection scope](selection.md#selection-scope)):
   parts **of one module** are the target (`Operation::Stretch` takes a context path); of
   several, the status says so (`tool.stretch.hint.one_module`) and a click picks again.
-- **Bodies**: in an open part showing its bodies, the bodies selected are stretched alone
+- **Bodies**: in an open part, or a generator's source, the bodies selected are stretched alone
   (`Operation::StretchBodies`), their cutters kept for the session; with none selected, the
-  open part whole ([Bodies](../model/bodies.md)).
+  tool picks them ([Bodies](../model/bodies.md)). The part whole is stretched from outside it.
+  *Why*: taking the open part whole when nothing is selected left the tool always with a
+  target, so Esc could not go back to picking another body, as it does in Move and Rotate.
 - **The axes option** (OCL's three, saved; default **entity**, as OCL's stretch preset):
   *active* — the model's axes, those of the root; *context* — the active context's axes;
   *entity* — the occurrence's own when there is one, the context's when there are several. In
