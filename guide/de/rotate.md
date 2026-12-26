@@ -2,12 +2,12 @@
 # Drehen
 
 <!-- src: ee9d9060b4d9 -->
-“Drehen” dreht ein Teil oder ein Modul um eine Achse, um einen angeklickten oder eingegebenen
-Winkel, oder setzt eine gedrehte Kopie davon ab. Beim Kopieren lassen sich auch mehrere im Kreis
+“Drehen” dreht ein Teil oder ein Modul um eine Achse oder setzt eine gedrehte Kopie davon ab. Der
+Winkel wird angeklickt oder eingegeben. Beim Kopieren lassen sich auch mehrere Kopien im Kreis
 anordnen.
 
 <!-- src: 2acfee25de5f -->
-Wo: Registerkarte “Bauen”, Gruppe “Handhaben”. Tastenkürzel: Q.
+Der Befehl befindet sich auf der Registerkarte “Bauen” in der Gruppe “Handhaben”. Tastenkürzel: Q.
 
 <!-- src: c1c2736dcbb4 -->
 ## Schritt für Schritt
@@ -19,110 +19,118 @@ Wo: Registerkarte “Bauen”, Gruppe “Handhaben”. Tastenkürzel: Q.
    ![“Drehen” in der Gruppe “Handhaben” des Menübands](../images/de/rotate-01-tool.png)
 
 <!-- src: 2d752e22a5ce -->
-2. Das zu drehende Teil anklicken. Sind bereits Teile ausgewählt, nimmt das Werkzeug diese.
-3. Das Drehzentrum anklicken. Der Winkelmesser legt sich auf die anvisierte Fläche; die Pfeiltasten
-   wählen seine Achse: → ← ↑ für die rote, grüne und blaue Achse. Hier ↑, um flach zu drehen.
+2. Das Teil anklicken, das gedreht werden soll. Sind bereits Teile ausgewählt, verwendet das
+   Werkzeug diese.
+3. Das Drehzentrum anklicken. Der Winkelmesser legt sich auf die Fläche unter dem Mauszeiger. Mit
+   den Pfeiltasten lässt sich seine Achse wählen: → ← ↑ für die rote, grüne und blaue Achse. Hier ↑
+   drücken, damit das Brett beim Drehen flach liegen bleibt.
 
 <!-- src: 8aa66b374548 -->
-   ![Der Winkelmesser an der Ecke des Bretts: Das Brett dreht sich mit der Maus](../images/de/rotate-02-protractor.png)
+   ![Der Winkelmesser an der Ecke des Bretts, das sich mit der Maus dreht](../images/de/rotate-02-protractor.png)
 
 <!-- src: 074bc56369cb -->
-4. Den Ausgangspunkt des Winkels anklicken: einen Punkt in der Richtung, von der aus gedreht wird.
-5. Den Winkel anklicken oder in Grad eingeben: `90`, dann die Eingabetaste. Das Teil dreht sich in
-   die Richtung, in die sich die Maus gedreht hat. Im Winkelmesser rastet der Winkel alle 15° ein;
-   außerhalb folgt er den anvisierten Punkten und Kanten.
+4. Den Ausgangspunkt des Winkels anklicken, also einen Punkt in der Richtung, ab der gemessen wird.
+5. Den Winkel anklicken oder in Grad eingeben, hier `90`, und mit der Eingabetaste bestätigen. Das
+   Teil dreht sich in die Richtung, in die Sie die Maus bewegt haben. Innerhalb des Winkelmessers
+   rastet der Winkel alle 15° ein. Außerhalb richtet er sich nach den Punkten und Kanten, auf die
+   Sie zeigen.
 
 <!-- src: c04383e8beca -->
-   ![Das um eine Vierteldrehung gedrehte Brett](../images/de/rotate-03-turned.png)
+   ![Das Brett nach einer Vierteldrehung](../images/de/rotate-03-turned.png)
 
 <!-- src: 441ac6dc094f -->
-Sobald das Teil gewählt ist, erscheint sein Quader gestrichelt. Dessen Ecken lassen sich als Zentrum
-wählen. Die Quaderfläche unter der Maus bietet ihren Mittelpunkt an, mit der Achse senkrecht zur
-Fläche, sowie vier Griffe in Form gebogener Pfeile: Ein Klick auf einen davon führt direkt zum
-Winkel, mit dem Zentrum in der Flächenmitte und dem Ausgangspunkt am Griff. Eine Pfeiltaste, die die
-Achse fixiert, blendet die Griffe aus.
+Sobald das Teil ausgewählt ist, erscheint der Quader, der es umschließt, gestrichelt. Seine Ecken
+lassen sich als Drehzentrum anklicken. Auf der Quaderfläche unter dem Mauszeiger stehen außerdem der
+Mittelpunkt, mit der Achse senkrecht zur Fläche, und vier Griffe in Form gebogener Pfeile zur
+Verfügung. Ein Klick auf einen Griff führt direkt zur Eingabe des Winkels: Das Drehzentrum liegt
+dann in der Mitte der Fläche und der Ausgangspunkt am Griff. Wird die Achse mit einer Pfeiltaste
+fixiert, verschwinden die Griffe.
 
 <!-- src: a2b1b43681aa -->
-Das Teil bleibt ausgewählt: Ein neuer Klick ist ein neues Zentrum, um es weiter zu drehen. Esc lässt
-es los, und das Werkzeug wartet auf ein anderes Teil.
+Das Teil bleibt ausgewählt. Um es noch einmal zu drehen, ein neues Drehzentrum anklicken. Um ein
+anderes Teil zu drehen, die Auswahl mit Esc aufheben und das nächste Teil anklicken.
 
 <!-- src: 7ef6a2c29ae3 -->
-Direkt danach führt ein anderer eingegebener Winkel die Drehung an ihrer Stelle neu aus, in
-derselben Richtung: `45` nach einer Vierteldrehung ergibt eine Achteldrehung, in einem einzigen
-Schritt zum Rückgängigmachen. Das gilt, solange kein anderes Teil ausgewählt und kein neues Zentrum
-angeklickt wird.
+Direkt nach dem Drehen lässt sich der Winkel noch ändern; die Drehrichtung bleibt dabei gleich. Wenn
+Sie nach einer Vierteldrehung zum Beispiel `45` eingeben, wird daraus eine Achteldrehung. Rückgängig
+zu machen ist dabei nur ein einziger Schritt. Das ist möglich, solange Sie kein anderes Teil
+auswählen und kein neues Drehzentrum anklicken.
 
 <!-- src: ff5bcb9417dc -->
-Um eine Kopie zu drehen, während das Original an seinem Platz bleibt, vor dem Winkel die Kopiertaste
-drücken (Option auf dem Mac, sonst Strg). Direkt danach erzeugt `5x` fünf Kopien im selben Winkel,
-und `/6` verteilt sechs Kopien auf den angegebenen Winkel, die letzte beim vollen Winkel. Sechs
-Stühle um einen runden Tisch: eine Kopie bei `60`, dann `5x`.
+Um eine Kopie zu drehen und das Original an seinem Platz zu lassen, vor dem Festlegen des Winkels
+die Kopiertaste drücken (Option auf dem Mac, sonst Strg). Wird direkt danach `5x` eingegeben,
+entstehen fünf Kopien, jeweils um denselben Winkel weitergedreht. Mit `/6` werden sechs Kopien auf
+den angegebenen Winkel verteilt, wobei die letzte beim vollen Winkel liegt. Um zum Beispiel sechs
+Stühle um einen runden Tisch zu stellen, eine Kopie bei `60` anlegen und danach `5x` eingeben.
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben
 
 <!-- src: 8c88326791f5 -->
-Die Werte werden in die “Maße” geschrieben, ohne irgendwo zu klicken, und die
-Eingabetaste übernimmt sie ([Werte eingeben](values.md)).
+Die Werte lassen sich direkt eintippen, ohne vorher in ein Feld zu klicken. Sie erscheinen im Feld
+“Maße” und werden mit der Eingabetaste bestätigt (siehe [Werte eingeben](values.md)).
 
 <!-- src: ce8730450daf -->
-- **Der Winkel** (“Winkel”): `90`, in Grad, in der Richtung, in die sich die Maus vom Ausgangspunkt
-  aus gedreht hat; `-90` dreht in die andere Richtung. Der angezeigte Winkel folgt der Maus über die
-  halbe Drehung hinaus: `200°`, nicht `-160°`. Bevor sich die Maus gedreht hat, gilt die Richtung
-  gegen den Uhrzeigersinn um die Achse.
-- **Nach einer Drehung** (“Winkel”): Ein anderer Winkel führt die Drehung neu aus, in derselben
-  Richtung.
-- **Nach einer Kopie**: Ein anderer Winkel erzeugt die Kopie neu, `5x` erzeugt fünf im selben
-  Winkel, `/6` sechs Kopien auf den Winkel verteilt.
+- **Winkel** (“Winkel”): Zum Beispiel `90`, in Grad. Gedreht wird in die Richtung, in die Sie die
+  Maus vom Ausgangspunkt aus bewegt haben, mit `-90` in die Gegenrichtung. Auch über eine halbe
+  Drehung hinaus folgt der angezeigte Winkel der Maus: `200°`, nicht `-160°`. Solange die Maus noch
+  nicht bewegt wurde, wird gegen den Uhrzeigersinn um die Achse gedreht.
+- **Nach dem Drehen** (“Winkel”): Ein neuer Winkel ersetzt den vorherigen, in derselben
+  Drehrichtung.
+- **Nach dem Kopieren**: Ein neuer Winkel ersetzt den vorherigen. `5x` ergibt fünf Kopien im
+  gleichen Winkelabstand, `/6` verteilt sechs Kopien auf den Winkel.
 
 <!-- src: a6b0c2d92780 -->
-## Die Optionen
+## Optionen
 
 <!-- src: 69e0e9e952d1 -->
-Sie stehen in den Karten des Werkzeugs, unter dem Menüband.
+Die Optionen befinden sich in den Karten des Werkzeugs unter dem Menüband.
 
 <!-- src: 574ece9be905 -->
 ![Die Optionen von “Drehen”, nummeriert wie unten](../images/de/rotate-04-options.png)
 
 <!-- src: d3d6672b3fef -->
-1. **“Auswahl”: “Kontext”**: Ein Klick nimmt das Teil oder das Modul unter dem Mauszeiger, auf der
-   Ebene des geöffneten Kontexts.
-2. **“Auswahl”: “Teile”**: Ein Klick nimmt das Teil unter dem Mauszeiger, in beliebiger Tiefe, ohne
-   seine Module zu öffnen.
-3. **“Kopieren”**: eine Kopie statt des Teils drehen. Die Kopiertaste schaltet die Option um.
+1. **“Auswahl”: “Kontext”**: Ein Klick wählt das Teil oder das Modul unter dem Mauszeiger aus, und
+   zwar auf der Ebene des geöffneten Kontexts.
+2. **“Auswahl”: “Teile”**: Ein Klick wählt das Teil unter dem Mauszeiger aus, egal wie tief es
+   verschachtelt ist. Die Module, in denen es liegt, werden dabei nicht geöffnet.
+3. **“Kopieren”**: Statt des Teils selbst wird eine Kopie gedreht. Die Kopiertaste schaltet die
+   Option ein und aus.
 
 <!-- src: 033ee144f2c9 -->
-## Die Tasten
+## Tasten
 
 <!-- src: a48435575e3a -->
-Auf dem Mac ist die Kopiertaste Option, sonst Strg.
+Die Kopiertaste ist auf dem Mac Option, sonst Strg.
 
 <!-- src: 83810180d4aa -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
-| Wahl des Teils | Umschalt + Klick | Ein Teil hinzufügen oder entfernen; zum Fortfahren Umschalt loslassen |
-| Wahl des Teils | Ziehen | Rechteck: nach rechts, was es enthält; nach links, was es berührt |
-| Alle | Tab | Von “Kontext” zu “Teile” wechseln und zurück |
-| Zentrum | → ← ↑ | Um die rote, grüne oder blaue Achse drehen |
-| Zentrum, Winkel | Option | “Kopieren” umschalten |
-| Alle | Esc | Zurück zum Zentrum; beim Zentrum die Auswahl loslassen |
-| Alle | Eingabe | Den eingegebenen Wert übernehmen |
+| Teil auswählen | Umschalt + Klick | Teil zur Auswahl hinzufügen oder daraus entfernen; zum Fortfahren Umschalt loslassen |
+| Teil auswählen | Ziehen | Auswahlrechteck: nach rechts alles, was es enthält; nach links alles, was es berührt |
+| Alle | Tab | Zwischen “Kontext” und “Teile” wechseln |
+| Drehzentrum | → ← ↑ | Um die rote, grüne oder blaue Achse drehen |
+| Drehzentrum, Winkel | Option | “Kopieren” ein- oder ausschalten |
+| Alle | Esc | Zurück zum Drehzentrum; beim Drehzentrum die Auswahl aufheben |
+| Alle | Eingabe | Eingegebenen Wert übernehmen |
 
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen
 
 <!-- src: 373f64f9331b -->
-- Ohne Pfeiltaste steht die Drehachse senkrecht auf der Fläche, die mit dem Zentrum anvisiert wird.
+- Wird keine Pfeiltaste gedrückt, steht die Drehachse senkrecht auf der Fläche, auf der das
+  Drehzentrum gewählt wird.
 - “Für den Ausgangspunkt des Winkels weiter von der Mitte entfernt klicken”: Der angeklickte
-  Ausgangspunkt liegt auf dem Zentrum; für die Ausgangsrichtung ist ein Punkt daneben nötig.
-- Nach dem Drehen bleibt das Teil für weitere Drehungen ausgewählt; nach dem Kopieren wird die
-  Auswahl losgelassen.
+  Ausgangspunkt liegt genau auf dem Drehzentrum. Die Ausgangsrichtung lässt sich nur mit einem Punkt
+  festlegen, der daneben liegt.
+- Nach dem Drehen bleibt das Teil ausgewählt, sodass Sie direkt weiterarbeiten können. Nach dem
+  Kopieren wird die Auswahl aufgehoben.
 
 <!-- src: 77c43a270dc4 -->
 ## Siehe auch
 
 <!-- src: fb10ec3bdd8a -->
-- [Verschieben](move.md): verschieben statt drehen.
-- [Spiegeln](flip.md): spiegeln statt drehen.
+- [Verschieben](move.md): Teile verschieben statt drehen.
+- [Spiegeln](flip.md): Teile spiegeln statt drehen.
 - [Neu ausrichten](reorient.md): die Achsen eines Teils ändern, ohne es zu bewegen.
 - [Werte eingeben](values.md): Einheiten, Berechnungen, Listen.

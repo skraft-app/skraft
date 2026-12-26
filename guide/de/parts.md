@@ -2,19 +2,19 @@
 # Die Stückliste
 
 <!-- src: 71d881f1b3e2 -->
-Der Arbeitsbereich “Stückliste” zählt die Teile des Modells: was gesetzt ist, aus welchem Material,
-mit welchen Maßen, in wie vielen Instanzen. Das ist der erste Schritt zu einer Zuschnittliste.
+Der Arbeitsbereich “Stückliste” führt alle Teile auf, die im Modell platziert sind, mit Material,
+Maßen und Anzahl der Instanzen. Das ist der erste Schritt zu einer Zuschnittliste.
 
 <!-- src: 76897de0b6e3 -->
-1. Die erste Schaltfläche des Menübands trägt den Namen des Arbeitsbereichs und öffnet die Liste
-   der Arbeitsbereiche: “Stückliste” wählen.
+1. Auf die erste Schaltfläche des Menübands klicken. Sie ist mit dem Namen des aktuellen
+   Arbeitsbereichs beschriftet und öffnet die Liste der Arbeitsbereiche. Dort “Stückliste” wählen.
 
 <!-- src: 39a9760b8a85 -->
    ![“Stückliste” im Menü der Arbeitsbereiche](../images/de/parts-01-switch.png)
 
 <!-- src: 7b6e171fce87 -->
-2. Links erscheint die Tabelle, rechts die 3D-Ansicht. Die Trennlinie lässt sich ziehen, um der
-   einen oder der anderen mehr Platz zu geben; ein Doppelklick setzt sie zurück in die Mitte.
+2. Links erscheint die Tabelle, rechts die 3D-Ansicht. Um einer der beiden Seiten mehr Platz zu
+   geben, die Trennlinie verschieben. Ein Doppelklick setzt sie wieder in die Mitte.
 
 <!-- src: 56922084d526 -->
    ![Ein kleines Regal: zwei Seiten, drei Böden, eine Deckplatte](../images/de/parts-02-list.png)
@@ -23,470 +23,493 @@ mit welchen Maßen, in wie vielen Instanzen. Das ist der erste Schritt zu einer 
 ## Was die Tabelle zählt
 
 <!-- src: 5fe434862d65 -->
-Eine Zeile pro Teil, unabhängig von der Anzahl seiner Kopien: Die beiden Seiten eines Regals sind
-eine einzige Zeile, mit 2 in der Spalte “Anz.”. Die Spalten:
+Jedes Teil hat eine Zeile, egal wie viele Kopien es davon gibt. Die beiden Seiten eines Regals
+stehen also in einer einzigen Zeile, mit einer 2 in der Spalte “Anz.”. Die Tabelle hat folgende
+Spalten:
 
 <!-- src: 7d6134f2326c -->
-- “Name”: der Name des Teils;
-- “Anz.”: wie oft es im Modell gesetzt ist, ausgeblendete Teile nicht mitgezählt;
-- “Länge”, “Breite”, “Dicke”: seine Maße entlang seiner roten, grünen und blauen Achse;
-- “Länge roh”, “Breite roh”: seine Rohmaße, fett, wenn sein Material Übermaße hat: das Teil und
-  sein Übermaß.
+- “Name”: der Name des Teils.
+- “Anz.”: wie oft das Teil im Modell platziert ist. Ausgeblendete Teile werden nicht mitgezählt.
+- “Länge”, “Breite”, “Dicke”: die Maße des Teils entlang seiner roten, grünen und blauen Achse.
+- “Länge roh”, “Breite roh”: die Rohmaße des Teils, also seine Maße einschließlich Übermaß. Diese
+  fett gedruckten Spalten erscheinen, wenn für das Material Übermaße festgelegt sind.
 
 <!-- src: 463b856f4cc1 -->
-Was unter “Herkunft” für ein Teil oder ein Modul angegeben ist, in [seinem
-Dialog](#ein-teil-ändern) oder in den “Elementinfos”, ändert, was gezählt wird:
+Wie ein Teil oder ein Modul gezählt wird, hängt von seiner “Herkunft” ab. Sie lässt sich in [seinem
+Dialog](#ein-teil-ändern) oder in den “Elementinfos” angeben:
 
 <!-- src: 45ac623e0b64 -->
-- “Gefertigt”: Das Teil ist eine Zeile; ein gefertigtes Modul ist keine, seine Teile sind es;
-- “Gekauft”: eine einzige Zeile unter “Zu kaufende Artikel”, ohne den Inhalt aufzuschlüsseln (ein
-  Schubladenauszug ist ein Artikel); auch ein gekauftes Teil kommt dorthin, außerhalb der Gruppe
-  seines Materials und ihrer Schnittpläne;
-- “Vorhanden”: keine Zeile (eine Wand, ein bereits vorhandenes Gerät).
+- “Gefertigt”: Ein Teil erhält eine eigene Zeile. Ein Modul erhält keine, dafür aber jedes Teil, das
+  es enthält.
+- “Gekauft”: Der Artikel erhält eine einzige Zeile unter “Zu kaufende Artikel”, ohne dass sein
+  Inhalt aufgeschlüsselt wird. Ein Schubladenauszug zum Beispiel zählt als ein Artikel. Auch ein
+  gekauftes Teil steht dort und nicht in der Gruppe seines Materials. In den Schnittplänen dieser
+  Gruppe fehlt es ebenfalls.
+- “Vorhanden”: Es gibt keine Zeile, zum Beispiel für eine Wand oder ein Gerät, das schon da ist.
 
 <!-- src: ccb897e7bc1d -->
-Ein gespiegelt gesetztes Teil, durch die “Symmetrie” von [Entlang Linie kopieren](copy-line.md)
-oder durch [Spiegeln](flip.md), ist ein anderes Teil: Die linke Seite eines Korpus ist nicht seine
-rechte, sobald sie genutet oder nur an einer Kante mit Kantenband versehen ist. Die gespiegelten
-Instanzen bilden eine eigene Zeile mit eigenem Buchstaben, unter demselben Namen; ein blaues
-Symbol am Ende des Namens weist darauf hin. Ein Teil, dessen Spiegelbild gleich ist und das in
-[seinem Dialog](#ein-teil-ändern) als “Symmetrisch” angekreuzt ist, behält eine einzige Zeile.
-Dasselbe gilt für einen gekauften Artikel.
+Ein Teil, das mit der “Symmetrie” von [Entlang Linie kopieren](copy-line.md) oder mit
+[Spiegeln](flip.md) gespiegelt wurde, gilt als anderes Teil. Die linke Seite eines Korpus lässt sich
+nämlich nicht mehr als rechte verwenden, sobald sie eine Nut oder nur an einer Kante ein Kantenband
+hat. Die gespiegelten Instanzen erhalten deshalb eine eigene Zeile mit eigenem Buchstaben. Der Name
+bleibt derselbe, ein blaues Symbol dahinter kennzeichnet sie. Ist ein Teil mit seinem Spiegelbild
+identisch, in [seinem Dialog](#ein-teil-ändern) “Symmetrisch” ankreuzen, sodass alle Instanzen in
+einer einzigen Zeile stehen. Dasselbe gilt für gekaufte Artikel.
 
 <!-- src: 0444e8316f46 -->
-![Eine Korpusseite und ihre gespiegelte Kopie: zwei Zeilen, die zweite gekennzeichnet](../images/de/parts-09-mirrored.png)
+![Eine Korpusseite und ihre gespiegelte Kopie in zwei Zeilen, die zweite mit Symbol gekennzeichnet](../images/de/parts-09-mirrored.png)
 
 <!-- src: 5c273eaac9a3 -->
-## Die Gruppen
+## Gruppen
 
 <!-- src: 0610a3f3aacf -->
-Die Teile werden nach Material und Standardmaß geordnet, so wie man sie kauft: die Teile von 18
-aus einer Platte zusammen, die von 22 getrennt. Jede Gruppe hat ihre eigene Tabelle, links in der
-Farbe ihrer Kategorie eingefasst. Der Titel nennt das Material und sein Maß (Birkensperrholz / 18).
-Die Spalten richten sich nach der Kategorie: Die Dicke einer Platte und der Querschnitt eines
-Profils stehen im Titel, ein Profil hat nur seine Länge, ein gekaufter Artikel nur seine Anzahl.
-Die Gruppen folgen einander in der Reihenfolge der [Sortierung](#sortieren); die Teile ohne Material
-und danach die zu kaufenden Artikel stehen am Ende.
+Die Teile sind nach Material und Standardmaß gruppiert, so wie man das Material kauft: Alle Teile
+aus 18 mm dicken Platten stehen in einer Gruppe, die Teile aus 22 mm dicken Platten in einer
+anderen. Jede Gruppe hat ihre eigene Tabelle mit einem Rand links in der Farbe ihrer Kategorie. Der
+Titel nennt das Material und das Standardmaß (Birkensperrholz / 18). Welche Spalten es gibt, hängt
+von der Kategorie ab. Die Dicke einer Platte und der Querschnitt eines Profils stehen bereits im
+Titel. Bei Profilen wird daher nur die Länge angegeben, bei gekauften Artikeln nur die Anzahl. Die
+Reihenfolge der Gruppen richtet sich nach der [Sortierung](#sortieren). Am Ende stehen die Teile
+ohne Material und danach die zu kaufenden Artikel.
 
 <!-- src: 75a32be7c44f -->
-Am Anfang der Liste fasst die “Übersicht” jede Gruppe in einer Zeile zusammen: die Anzahl ihrer
-Teile und was zu kaufen ist, die Fläche einer Platte, das Volumen eines Massivholzes, die Länge
-eines Profils, jeweils mit Übermaßen. Haben die Materialien einen [Preis oder eine
-Dichte](materials.md), stehen dort auch Masse und Kosten jeder Gruppe und deren Summe. Jede Zeile
-ist wie ihre Tabelle in der Farbe ihrer Kategorie eingefasst und beginnt mit dem Symbol des
-Materialtyps in einer eigenen Spalte, dann mit der Farbe des Materials; der Titel jeder Tabelle
-wiederholt beides nach seinem Auge. Ein Klick auf die Zeile oder auf ihren Pfeil führt zu ihrer
-Tabelle, die kurz aufleuchtet, damit sie leicht zu finden ist; eine ausgeblendete Gruppe wird
-zuerst wieder eingeblendet. Der Stift, in der Zeile oder in der Leiste des Schnittplans, öffnet den
-[Dialog des Materials](materials.md), um Formate, Übermaße oder Preise zu ändern, ohne die Liste zu
-verlassen. Das Auge neben dem Stift oder am Anfang des Tabellentitels blendet die Gruppe aus;
-davon bleibt nur der ausgegraute Titel, und ein zweiter Klick zeigt sie wieder. Das Auge am Anfang
-des Titels der “Übersicht” blendet diese ebenso aus.
+Die “Übersicht” am Anfang der Liste fasst jede Gruppe in einer Zeile zusammen. Sie nennt die Anzahl
+der Teile und die Menge, die zu kaufen ist: bei Platten die Fläche, bei Massivholz das Volumen, bei
+Profilen die Länge, jeweils einschließlich Übermaß. Haben die Materialien einen [Preis oder eine
+Dichte](materials.md), stehen dort auch die Masse und die Kosten jeder Gruppe sowie die Summen. Jede
+Zeile hat wie die zugehörige Tabelle einen Rand in der Farbe der Kategorie. Sie beginnt mit dem
+Symbol des Materialtyps, das eine eigene Spalte hat, und der Farbe des Materials. Beides steht auch
+im Titel der Tabelle, hinter dem Augensymbol. Ein Klick auf die Zeile oder ihren Pfeil führt zur
+Tabelle, die kurz aufleuchtet, damit sie leicht zu finden ist. War die Gruppe ausgeblendet, wird sie
+dabei wieder eingeblendet. Der Stift in der Zeile oder in der Titelleiste des Schnittplans öffnet
+den [Dialog des Materials](materials.md). Dort lassen sich Formate, Übermaße oder Preise ändern,
+ohne die Liste zu verlassen. Das Auge neben dem Stift oder am Anfang des Tabellentitels blendet die
+Gruppe aus. Nur ihr Titel bleibt ausgegraut stehen, und ein zweiter Klick blendet sie wieder ein.
+Mit dem Auge am Anfang ihres Titels lässt sich auch die “Übersicht” ausblenden.
 
 <!-- src: 19247a1fe1e5 -->
-Das Standardmaß stammt aus der [Kategorie des Materials](materials.md): die Dicke einer Platte,
-der Querschnitt eines Profils, die Rohdicke eines Massivholzes (die kleinste, die das Teil und sein
-Übermaß abdeckt). Ein Teil, dessen Maß nicht in der Liste steht, bildet eine eigene Gruppe, mit
-seinem Maß in Orange und einem Dreieck dahinter in der “Übersicht”. Der Titel zeigt das Maß in der
-Warnfarbe, gefolgt von “Keine Standarddicke” oder “Kein Standardquerschnitt”: Das “+” am Ende
-dieser Warnung fügt das Maß zu den Standards des Materials hinzu.
+Das Standardmaß hängt von der [Kategorie des Materials](materials.md) ab: Bei einer Platte ist es
+die Dicke, bei einem Profil der Querschnitt und bei Massivholz die Rohdicke, und zwar die kleinste,
+die für das Teil und sein Übermaß ausreicht. Steht das Maß eines Teils nicht in der Liste des
+Materials, bildet das Teil eine eigene Gruppe. In der “Übersicht” ist das Maß dann orange, gefolgt
+von einem Dreieck. Im Titel der Gruppe steht es in der Warnfarbe, gefolgt von “Keine Standarddicke”
+oder “Kein Standardquerschnitt”. Mit dem “+” am Ende dieser Warnung wird das Maß in die Standardmaße
+des Materials aufgenommen.
 
 <!-- src: bcde39c76a79 -->
-![Die Deckplatte von 25, kein Standardmaß: Das “+” fügt es zu den Dicken der Platte hinzu](../images/de/parts-05-groups.png)
+![Die 25 mm dicke Deckplatte hat kein Standardmaß. Das “+” fügt es zu den Dicken der Platte hinzu](../images/de/parts-05-groups.png)
 
 <!-- src: f98d281316c1 -->
-Ein orangefarbenes Dreieck am Ende eines Teilenamens weist auf eine Dicke hin, die größer ist als
-die Breite: Die Achsen sind vermutlich mit [Neu ausrichten](reorient.md) zu korrigieren, in der
-Gruppe “Umgestalten” des Menübands; die Tabelle folgt sofort den neuen Maßen.
+Ein orangefarbenes Dreieck hinter dem Namen eines Teils bedeutet, dass seine Dicke größer ist als
+seine Breite. Vermutlich stimmen dann seine Achsen nicht. Sie lassen sich mit [Neu
+ausrichten](reorient.md) in der Gruppe “Umgestalten” des Menübands korrigieren. Die Tabelle zeigt
+sofort die neuen Maße.
 
 <!-- src: 642864f7628f -->
-## Der Schnittplan
+## Schnittplan
 
 <!-- src: 41c3fb92b009 -->
-Im Titel der Tabelle einer Platte oder eines Profils steht rechts die Schaltfläche “Schnittplan”,
-davor das Symbol des Schnittplans. Sie öffnet zuerst die Einstellungen des Schnittplans dieser
-Gruppe:
+Bei Platten und Profilen steht rechts im Titel der Tabelle die Schaltfläche “Schnittplan” mit dem
+Symbol des Schnittplans. Sie öffnet zunächst die Einstellungen des Schnittplans für diese Gruppe:
 
 <!-- src: 29f77c2a6775 -->
-- der Typ: “Guillotine”, Teile, die mit durchgehenden Schnitten aus einer Platte zugeschnitten
-  werden, “Rechteck”, Teile, die frei auf der Platte liegen und ohne durchgehenden Schnitt
-  ausgeschnitten werden (eine CNC, ein Laser), oder “Stange”, Längen aus Stangen (ein Profil oder
-  eine in Streifen geschnittene Platte);
-- die Registerkarte “Material”: die zu verwendenden “Standardplatten” oder “Standardstangen”, eine
-  Zeile pro Größe, und wie viele es davon gibt (leer: so viele wie nötig). Eine Zeile anklicken, um
-  die Größe zu ändern; “+” und “−” fügen eine Zeile hinzu und entfernen eine. Danach die
-  “Plattenreste” oder die “Stangenreste”: Sie sind kostenlos und werden zuerst verwendet. Ihre
-  Größen werden in einem Zug eingegeben, etwa `1850x900x2`: Länge, Breite, Anzahl; die Taste `+`
-  wechselt zu einer neuen Zeile, `-` entfernt die aktuelle;
-- die Registerkarte “Konfiguration”: der “Abstand” zwischen den Teilen (die Schnittfuge), der
-  “Besäumrand” an den Kanten (der Besäumschnitt), für die Guillotine die Anzahl der “Stufen” der
-  Schnitte, die Richtung der “Erste Schnitte” und die “Sortierung der Stufen”, dann, für die
-  Guillotine und die Stange, die “Behaltene Reste”: “Alle”, “Mindestens” eine Größe (eine
-  “Mindestlänge” für die Stange) oder “Keine”. Unter “Anzeige” der “Ursprung”: die Ecke der Platte,
-  von der aus der Schnittplan gemessen und gezeichnet wird (das Ende einer Stange), außer bei der
-  Stange die “Formen der Teile” ([weiter unten](#die-formen-der-teile)) und bei der Guillotine die
-  “Hervorhebung” der “Erste Schnitte”, die sie dauerhaft aufleuchten lässt.
+- Der Typ: Mit “Guillotine” werden die Teile durch Schnitte zugeschnitten, die über die ganze Platte
+  laufen. Mit “Rechteck” liegen die Teile frei auf der Platte und werden ohne durchlaufende Schnitte
+  ausgeschnitten, etwa mit einer CNC-Maschine oder einem Laser. Mit “Stange” werden Stangen
+  abgelängt, entweder Profile oder in Streifen geschnittene Platten.
+- Die Registerkarte “Material”: Unter “Standardplatten” oder “Standardstangen” steht für jede
+  verwendbare Größe eine Zeile mit der verfügbaren Anzahl. Bleibt die Anzahl leer, werden so viele
+  verwendet wie nötig. Um die Größe zu ändern, die Zeile anklicken. “+” und “−” fügen eine Zeile
+  hinzu oder entfernen sie. Darunter folgen die “Plattenreste” oder die “Stangenreste”. Sie kosten
+  nichts und werden zuerst verwendet. Länge, Breite und Anzahl werden in einem Zug eingegeben, zum
+  Beispiel `1850x900x2`. Die Taste `+` beginnt eine neue Zeile, `-` entfernt die aktuelle.
+- Die Registerkarte “Konfiguration”: Der “Abstand” zwischen den Teilen entspricht der Schnittfuge,
+  der “Besäumrand” dem Streifen, der an den Kanten abgeschnitten wird. Für die Guillotine lassen
+  sich außerdem die Anzahl der Schnittstufen (“Stufen”), die Richtung unter “Erste Schnitte” und die
+  “Sortierung der Stufen” festlegen. Für Guillotine und Stange bestimmt “Behaltene Reste”, welche
+  Reste aufgehoben werden: “Alle”, “Mindestens” eine bestimmte Größe (bei der Stange eine
+  “Mindestlänge”) oder “Keine”. Unter “Anzeige” legt “Ursprung” fest, von welcher Ecke der Platte
+  oder welchem Ende der Stange aus der Schnittplan gemessen und gezeichnet wird. Dort stehen auch
+  die “Formen der Teile” ([weiter unten](#formen-der-teile)), außer bei der Stange, und bei der
+  Guillotine die “Hervorhebung”, mit der die Schnitte unter “Erste Schnitte” dauerhaft hervorgehoben
+  bleiben.
 
 <!-- src: 30d18a140565 -->
-Die “Sortierung der Stufen” ordnet auf jeder Schnittstufe die nebeneinanderliegenden Streifen und
-Teile: “Nach abnehmender Größe”, die größten zuerst, oder “Nach abnehmender Dichte”, die am
-stärksten gefüllten zuerst. Ein Streifen wird an seinen Teilen gemessen, nicht am Verschnitt, den
-er enthält; der Verschnitt kommt ans Ende, und ein Streifen, dessen Verschnitt am Plattenrand
-entlangläuft, bleibt dort, damit dieser Verschnitt ganz bleibt. Die Sortierung ändert weder die
-Schnitte noch den Verschnitt, nur ihre Reihenfolge.
+Die “Sortierung der Stufen” legt fest, in welcher Reihenfolge Streifen und Teile auf jeder
+Schnittstufe nebeneinanderliegen. Bei “Nach abnehmender Größe” kommen die größten zuerst, bei “Nach
+abnehmender Dichte” die am besten gefüllten. Für die Größe eines Streifens zählen nur seine Teile,
+nicht der Verschnitt, den er enthält. Der Verschnitt kommt ans Ende. Verläuft der Verschnitt eines
+Streifens am Plattenrand entlang, bleibt dieser Streifen dort, damit der Verschnitt in einem Stück
+erhalten bleibt. Die Sortierung ändert nur die Reihenfolge, nicht die Schnitte oder den Verschnitt
+selbst.
 
 <!-- src: 7ba12f73cf41 -->
-Die Gruppe behält ihre Einstellungen. Das Menü “Voreinstellungen” speichert sie unter “Meine
-Standardwerte”, die eine Gruppe ohne eigene Einstellungen übernimmt, oder in einer benannten
-Voreinstellung ("Tischkreissäge", "CNC"), die sich mit einem Klick wieder abrufen lässt; die
-Formate und die Reste dagegen bleiben die der Gruppe.
+Die Einstellungen bleiben für jede Gruppe gespeichert. Im Menü “Voreinstellungen” lassen sie sich
+unter “Meine Standardwerte” ablegen, die für jede Gruppe ohne eigene Einstellungen gelten. Sie
+lassen sich auch als benannte Voreinstellung speichern ("Tischkreissäge", "CNC") und mit einem Klick
+wieder abrufen. Formate und Reste gehören nicht dazu, sie bleiben bei der Gruppe.
 
 <!-- src: 03caeb6abca2 -->
-![Die Einstellungen des Schnittplans für die Teile von 18](../images/de/parts-06-settings.png)
+![Die Einstellungen des Schnittplans für die 18 mm dicken Teile](../images/de/parts-06-settings.png)
 
 <!-- src: a27e9fcbe57e -->
-“Schnittplan” unten in den Einstellungen startet die Berechnung; der Schnittplan schiebt sich über
-die Liste. Links eine Spalte mit Miniaturbildern, rechts groß das ausgewählte. Die Pfeiltasten
-wechseln vom einen zum anderen, wenn die Maus über dem Schnittplan steht. Ist die Liste schmal,
-stehen die Miniaturbilder in einem Streifen darüber.
+Die Schaltfläche “Schnittplan” unten in den Einstellungen startet die Berechnung. Der Schnittplan
+schiebt sich dann über die Liste. Links steht eine Spalte mit Miniaturbildern, rechts ist das
+ausgewählte Bild groß zu sehen. Befindet sich der Mauszeiger über dem Schnittplan, wechseln die
+Pfeiltasten von einem Miniaturbild zum nächsten. Ist die Liste schmal, stehen die Miniaturbilder in
+einer Leiste über der Zeichnung.
 
 <!-- src: 0e48ec6c58c2 -->
-Das erste Miniaturbild, beim Öffnen ausgewählt, ist die “Übersicht”: die Ausbeute und die Anzahl
-der Platten oder Stangen. Groß zeigt sie den “Bestand” (für jedes Format und jeden Rest: wie viele
-verfügbar, verwendet und übrig sind, “—”, wenn so viele wie nötig genommen werden), dann das
-“Ergebnis”: die Ausbeute, die behaltenen Reste, die Schnitte und, wenn das Material einen Preis
-hat, die Kosten. Reicht der Bestand nicht für alle Teile, platziert der Schnittplan, was er kann,
-und die Übersicht listet die “Nicht platzierte Teile” mit ihrem “Grund” auf: “Größer als alle
-Formate” oder “Bestand aufgebraucht”. In diesem Fall in den Einstellungen Formate oder Mengen
-hinzufügen.
+Das erste Miniaturbild ist die “Übersicht”. Sie ist beim Öffnen ausgewählt und nennt die Ausbeute
+und die Anzahl der Platten oder Stangen. In der großen Darstellung zeigt der “Bestand” für jedes
+Format und jeden Rest, wie viele Stück verfügbar, verwendet und übrig sind. Ein “—” bedeutet, dass
+so viele genommen werden wie nötig. Darunter nennt das “Ergebnis” die Ausbeute, die behaltenen
+Reste, die Schnitte und, falls das Material einen Preis hat, die Kosten. Reicht der Bestand nicht
+für alle Teile, wird platziert, was möglich ist. Die Übersicht führt die übrigen Teile unter “Nicht
+platzierte Teile” auf und nennt den “Grund”: “Größer als alle Formate” oder “Bestand aufgebraucht”.
+In diesem Fall in den Einstellungen Formate hinzufügen oder die Mengen erhöhen.
 
 <!-- src: be73519f0e74 -->
-Danach kommen die Platten oder die Stangen: zuerst die Platten- oder Stangenreste, dann die Formate
-in der Reihenfolge der Registerkarte “Material”, jeweils von der vollsten zur leersten. Gleiche
-Platten haben nur ein Miniaturbild, mit ihrer Anzahl (“×2”) in der Ecke; unter jedem Miniaturbild
-stehen seine Nummer und seine Ausbeute. Alle haben denselben Maßstab, die Miniaturbilder wie die
-große Zeichnung: Auf einen Blick ist zu sehen, dass ein Rest kleiner ist als eine Platte.
+Danach folgen die Platten oder Stangen: zuerst die Platten- oder Stangenreste, dann die Formate in
+der Reihenfolge der Registerkarte “Material”, jeweils von der vollsten zur leersten. Für gleiche
+Platten gibt es nur ein Miniaturbild, mit ihrer Anzahl (“×2”) in der Ecke. Unter jedem Miniaturbild
+stehen Nummer und Ausbeute. Alle Miniaturbilder haben denselben Maßstab, ebenso alle großen
+Zeichnungen. So ist auf einen Blick zu sehen, dass ein Rest kleiner ist als eine Platte.
 
 <!-- src: 016f1c382a76 -->
-In der großen Darstellung steht die Größe der Platte außen, entlang der Seiten des Ursprungs;
-darunter ihr Format und ihre Ausbeute, dann die Tabelle ihrer “Teile” mit deren Anzahl auf dieser
-Platte. Ein kleines Kreuz markiert den Ursprung, ein gepunkteter Rahmen das, was der Rand übrig
-lässt. Jedes Teil hat die Farbe seines Buchstabens, dieselbe wie neben dem Buchstaben in der Spalte
-“Nr.”; seine Rohmaße laufen auf der Seite des Ursprungs an den Kanten entlang, an deren
-entgegengesetztem Ende, in Rot, wenn ein Übermaß sie ändert. Die behaltenen Reste sind schraffiert
-und bemaßt. Beim Darüberfahren hebt eine Tabellenzeile ihre Teile auf der Platte und in der
-3D-Ansicht hervor.
+In der großen Darstellung stehen die Maße der Platte außen an den beiden Seiten, die am Ursprung
+zusammentreffen. Unter der Platte stehen ihr Format und ihre Ausbeute, danach die Tabelle “Teile”
+mit der jeweiligen Anzahl auf dieser Platte. Ein kleines Kreuz markiert den Ursprung, ein
+gepunkteter Rahmen die Fläche innerhalb des Besäumrands. Jedes Teil hat die Farbe seines
+Buchstabens, wie sie auch in der Spalte “Nr.” neben dem Buchstaben zu sehen ist. Seine Rohmaße
+stehen an den Kanten auf der Seite des Ursprungs, jeweils an dem Ende, das vom Ursprung weiter
+entfernt ist. Sie sind rot, wenn ein Übermaß darin enthalten ist. Die behaltenen Reste sind
+schraffiert und bemaßt. Bewegen Sie den Mauszeiger auf eine Zeile der Tabelle, werden die
+zugehörigen Teile auf der Platte und in der 3D-Ansicht hervorgehoben.
 
 <!-- src: 182d7e110646 -->
-Die Schnittfugen sind in der Dicke des Sägeblatts gezeichnet: die beiden Besäumschnitte auf der
-Seite des Ursprungs, wenn es einen “Besäumrand” gibt, dann die Schnitte des Schnittplans. Beim
-Darüberfahren leuchtet eine Schnittfuge auf und zeigt, was sie ist (“Besäumschnitt”, “Erster
-Schnitt”, “Schnitt · Stufe 2”…), ihre Position vom Ursprung aus, ihre Länge und die Breite der
-Schnittfuge. Beim Darüberfahren leuchtet ein Teil in der 3D-Ansicht auf: nur dieses, nicht die
-anderen Instanzen (eine pro Platte, wenn das Miniaturbild für mehrere gleiche steht). Ein Klick auf
-ein Teil öffnet [seinen Dialog](#ein-teil-ändern). In der Titelleiste des Schnittplans öffnet
-der Stift den Dialog des Materials, “Schnittplan” öffnet erneut die Einstellungen für einen anderen
-Schnittplan, und “Schließen” führt zurück zur Liste. Bei “Rechteck” sagt der Schnittplan nur, wo
-die Teile liegen: weder Schnitte noch Verschnitt, der Weg des Werkzeugs ist Sache des
-CAM-Programms.
+Die Schnittfugen sind so breit gezeichnet, wie das Sägeblatt dick ist. Gibt es einen “Besäumrand”,
+kommen zuerst die beiden Besäumschnitte auf der Seite des Ursprungs, danach die Schnitte des
+Schnittplans. Bewegen Sie den Mauszeiger auf eine Schnittfuge, leuchtet sie auf. Angezeigt werden
+dann die Art des Schnitts (“Besäumschnitt”, “Erster Schnitt”, “Schnitt · Stufe 2”…), der Abstand vom
+Ursprung, die Länge und die Breite der Schnittfuge. Bewegen Sie den Mauszeiger auf ein Teil,
+leuchtet in der 3D-Ansicht nur diese eine Instanz auf. Steht das Miniaturbild für mehrere gleiche
+Platten, ist es eine Instanz pro Platte. Ein Klick auf ein Teil öffnet [seinen
+Dialog](#ein-teil-ändern). In der Titelleiste des Schnittplans öffnet der Stift den Dialog des
+Materials. “Schnittplan” öffnet wieder die Einstellungen, um einen anderen Schnittplan zu berechnen,
+und “Schließen” führt zurück zur Liste. Beim Typ “Rechteck” zeigt der Schnittplan nur, wo die Teile
+auf der Platte liegen. Schnitte und Verschnitt gibt es hier nicht, denn der Werkzeugweg ist Sache
+des CAM-Programms.
 
 <!-- src: 2e83af6f12a9 -->
-Der Schnittplan geht von den Formaten des Materials und seinen Preisen aus ([Die
-Materialien](materials.md)). Er wird einmal berechnet: Wird er wieder geöffnet, ohne dass sich
-seine Teile oder seine Einstellungen geändert haben, erscheint er sofort.
+Der Schnittplan verwendet die Formate und Preise des Materials ([Die Materialien](materials.md)). Er
+wird nur einmal berechnet. Haben sich seine Teile und Einstellungen nicht geändert, erscheint er
+beim nächsten Öffnen sofort.
 
 <!-- src: 080b25a68203 -->
-![Der Schnittplan der Teile von 18: links die Miniaturbilder, groß die ausgewählte Platte, darunter ihre Teile](../images/de/parts-07-diagram.png)
+![Der Schnittplan der 18 mm dicken Teile: links die Miniaturbilder, rechts groß die ausgewählte Platte, darunter ihre Teile](../images/de/parts-07-diagram.png)
 
 <!-- src: d8dc0b306b5c -->
-### Die Formen der Teile
+### Formen der Teile
 
 <!-- src: ec62673819b0 -->
-Auf einer Platte ist jedes Teil in seiner wirklichen Form gezeichnet: seine Kontur, seine
-Ausschnitte und, dunkler, seine Bohrungen und Nuten, die nicht durchgehen. Das Rechteck, in dem es
-zugeschnitten wird, bleibt blasser um es herum sichtbar. Unter “Anzeige”, auf der Registerkarte
-“Konfiguration” der Einstellungen, legt “Formen der Teile” fest, was gezeichnet wird:
+Auf einer Platte ist jedes Teil in seiner tatsächlichen Form gezeichnet, mit seiner Kontur und
+seinen Ausschnitten. Bohrungen und Nuten, die nicht durchgehen, sind dunkler dargestellt. Das
+Rechteck, aus dem das Teil zugeschnitten wird, bleibt blasser um das Teil herum sichtbar. Was
+gezeichnet wird, legt die Option “Formen der Teile” fest. Sie steht in den Einstellungen auf der
+Registerkarte “Konfiguration” unter “Anzeige”:
 
 <!-- src: 8830d923968d -->
-- “Vorderseite”: das Teil von der Oberseite seiner Dicke gesehen;
-- “Rückseite”: das Teil umgedreht, von unten gesehen;
+- “Vorderseite”: das Teil von oben gesehen.
+- “Rückseite”: das Teil umgedreht, also von unten gesehen.
 - “Rechteck”: nur das Zuschnittrechteck.
 
 <!-- src: 1f88fb9c3035 -->
-![Ein Winkel und ein gebohrtes Brett, in ihrem Zuschnittrechteck gezeichnet](../images/de/parts-15-shapes.png)
+![Ein Winkel und ein gebohrtes Brett, jeweils in ihrem Zuschnittrechteck gezeichnet](../images/de/parts-15-shapes.png)
 
 <!-- src: d414ce2ab1ea -->
-Diese Wahl ändert nur die Zeichnung, am Bildschirm, im Druck und in den [DXF- und
-SVG-Dateien](#den-schnittplan-als-dxf-oder-svg-exportieren): Die Teile werden immer nach ihrem Rechteck
-platziert. Ein Teil, dessen Form noch berechnet wird oder nicht berechnet werden kann, ist als
-Rechteck gezeichnet.
+Diese Einstellung wirkt sich nur auf die Zeichnung aus, am Bildschirm, im Druck und in den [DXF- und
+SVG-Dateien](#den-schnittplan-als-dxf-oder-svg-exportieren). Für die Platzierung der Teile zählt
+immer ihr Rechteck. Wird die Form eines Teils noch berechnet oder lässt sie sich nicht berechnen,
+ist stattdessen das Rechteck zu sehen.
 
 <!-- src: 378e285b97b7 -->
 ## Den Schnittplan drucken
 
 <!-- src: 3a3520450f8d -->
-In der Titelleiste des Schnittplans öffnen das Druckersymbol (“Schnittplan drucken”) und “PDF” im
-Menü des Exportsymbols (“Schnittplan exportieren”) zuerst einen Dialog mit Einstellungen:
+In der Titelleiste des Schnittplans stehen das Druckersymbol (“Schnittplan drucken”) und das
+Exportsymbol (“Schnittplan exportieren”), dessen Menü den Eintrag “PDF” enthält. Beide Befehle
+öffnen zuerst einen Dialog mit folgenden Einstellungen:
 
 <!-- src: b8b37953d7c9 -->
-- “Papier”: A4, A3 oder Letter;
-- “Ausrichtung”: “Querformat”, bei dem die Platten und Stangen am größten sind, oder “Hochformat”,
-  das der Liste der Teile mehr Platz lässt;
-- “Farben”: “Farben”, jedes Teil in der Farbe seines Buchstabens wie am Bildschirm, oder
-  “Schwarzweiß”, die Teile nur als Kontur, was Tinte spart.
+- “Papier”: A4, A3 oder Letter.
+- “Ausrichtung”: Im “Querformat” werden die Platten und Stangen am größten dargestellt. Das
+  “Hochformat” lässt mehr Platz für die Liste der Teile.
+- “Farben”: Mit “Farben” hat jedes Teil wie am Bildschirm die Farbe seines Buchstabens. Mit
+  “Schwarzweiß” werden nur die Konturen der Teile gedruckt, was Tinte spart.
 
 <!-- src: cc87a255b2f4 -->
-Standardmäßig A4 quer in Farbe (Letter, wenn das Dokument in Zoll ist); danach übernimmt der Dialog
-die letzte Wahl, und seine “Voreinstellungen” speichern weitere. “Drucken” öffnet das Druckfenster
-des Systems; “Exportieren” fragt, wo die PDF-Datei gespeichert werden soll.
+Voreingestellt ist A4 quer in Farbe, bei Dokumenten in Zoll Letter. Danach übernimmt der Dialog
+immer die letzten Einstellungen. Weitere lassen sich als “Voreinstellungen” speichern. “Drucken”
+öffnet das Druckfenster des Systems. “Exportieren” fragt, wo die PDF-Datei gespeichert werden soll.
 
 <!-- src: d7ef2542b049 -->
 ![Der Dialog vor dem Drucken des Schnittplans](../images/de/parts-09-print.png)
 
 <!-- src: 0fae4b4118e1 -->
-Die erste Seite trägt oben den Titel des Schnittplans, den Namen des Dokuments, das Datum und die
-Einheit; jede Seite nennt unten das Dokument und ihre Nummer. Die erste Seite beginnt mit einer
-Zeile Kennzahlen: die Ausbeute, die verwendeten Formate, die behaltenen Reste, die Schnitte, die
-Anzahl der Teile. Gegebenenfalls folgen in Rot die “Nicht platzierte Teile”.
+Oben auf der ersten Seite stehen der Titel des Schnittplans, der Name des Dokuments, das Datum und
+die Einheit. Unten auf jeder Seite stehen das Dokument und die Seitenzahl. Die erste Seite beginnt
+mit einer Zeile Kennzahlen: Ausbeute, verwendete Formate, behaltene Reste, Schnitte und Anzahl der
+Teile. Falls es welche gibt, folgen in Rot “Nicht platzierte Teile”.
 
 <!-- src: 57353c7563c0 -->
-Danach kommen die Platten oder die Stangen, jede in einem Rahmen, gezeichnet wie am Bildschirm: die
-Maße nach dem Ursprung angeordnet, die Schnittfugen, die ersten Schnitte in Rosa, wenn der
-Schnittplan sie hervorhebt. Oben im Rahmen steht die Nummer unter allen (“3 / 4”); gleiche Platten
-erscheinen nur einmal, gemeinsam nummeriert (“1 … 2 / 4”), mit ihrer Anzahl in der Ecke (“× 2”).
-Im Querformat neben der Zeichnung, im Hochformat darunter, steht die Tabelle ihrer Teile; unten im
-Rahmen ihre Ausbeute. Eine Platte nimmt eine Seite ein; die Stangen folgen einander, solange sie
-Platz haben. Alle haben denselben Maßstab.
+Danach kommen die Platten oder Stangen. Jede hat einen eigenen Rahmen und ist wie am Bildschirm
+gezeichnet: Die Maße sind nach dem Ursprung angeordnet, die Schnittfugen sind eingezeichnet, und die
+ersten Schnitte sind rosa, falls der Schnittplan sie hervorhebt. Oben im Rahmen steht die laufende
+Nummer mit der Gesamtzahl (“3 / 4”). Gleiche Platten werden nur einmal gedruckt, mit gemeinsamer
+Nummer (“1 … 2 / 4”) und ihrer Anzahl in der Ecke (“× 2”). Die Tabelle der Teile steht im Querformat
+neben der Zeichnung, im Hochformat darunter. Unten im Rahmen steht die Ausbeute. Eine Platte nimmt
+eine ganze Seite ein, Stangen stehen untereinander, solange der Platz reicht. Alle haben denselben
+Maßstab.
 
 <!-- src: 48220dc13a58 -->
-Die Seiten sind für die Werkstatt gemacht: schwarze Tinte auf weißem Grund, keine grauen Flächen,
-Ränder von 5 mm.
+Die Seiten sind für die Werkstatt gedacht: schwarze Tinte auf weißem Grund, keine grauen Flächen und
+5 mm breite Ränder.
 
 <!-- src: 8cf7db50b0e1 -->
 ## Den Schnittplan als DXF oder SVG exportieren
 
 <!-- src: a5e9dcc7cdb2 -->
-Für eine CNC, ein CAM-Programm oder einen Laserschneider lässt sich ein Schnittplan aus Platten
-speichern, mit den Teilen an ihrem Platz, ihren Konturen und ihren Bearbeitungen.
+Für eine CNC-Maschine, ein CAM-Programm oder einen Laserschneider lässt sich der Schnittplan von
+Platten als Datei speichern. Sie enthält die Teile an ihrem Platz, mit ihren Konturen und
+Bearbeitungen.
 
 <!-- src: b2153b4bd032 -->
-1. In der Titelleiste des Schnittplans das Exportsymbol (“Schnittplan exportieren”) anklicken und
+1. In der Titelleiste des Schnittplans auf das Exportsymbol (“Schnittplan exportieren”) klicken und
    “DXF” oder “SVG” wählen.
 
 <!-- src: 57dd50cba16f -->
    ![Das Menü des Exportsymbols: “PDF”, “DXF” und “SVG”](../images/de/parts-16-export-menu.png)
 
 <!-- src: 616d4d4120b4 -->
-2. Wählen, was die Dateien enthalten, auf welchen Layern und in welchen Farben. Der Dialog ist der
-   des [Exports eines Teils](export-flat.md#die-layer), mit den Einstellungen und
-   Voreinstellungen des gewählten Formats.
+2. Festlegen, was die Dateien enthalten sollen und auf welchen Layern und in welchen Farben. Der
+   Dialog ist derselbe wie beim [Export eines Teils](export-flat.md#layer), mit den
+   Einstellungen und Voreinstellungen des gewählten Formats.
 
 <!-- src: 9163fb448b4f -->
-   ![Der Dialog vor dem Exportieren des Schnittplans: eine Zeile pro Linienart](../images/de/parts-17-export-layers.png)
+   ![Der Dialog für den Export des Schnittplans, mit einer Zeile pro Linienart](../images/de/parts-17-export-layers.png)
 
 <!-- src: a65cfc39c683 -->
-3. “Exportieren” anklicken.
+3. Auf “Exportieren” klicken.
 
 <!-- src: 3015b0a00f5b -->
-Pro Platte entsteht eine Datei; gleiche Platten ergeben nur eine, mit ihrer Anzahl im Namen:
-"Platte 01 (x2).svg". Eine einzelne Datei wird an einem beliebigen Ort gespeichert; mehrere kommen
-in einen neuen Ordner am gewählten Ort. Im Browser werden sie in einer ZIP-Datei zusammengefasst.
+Für jede Platte entsteht eine Datei. Gleiche Platten ergeben nur eine einzige, mit ihrer Anzahl im
+Namen: "Platte 01 (x2).svg". Bei einer einzelnen Datei können Sie den Speicherort frei wählen.
+Mehrere Dateien kommen in einen neuen Ordner am gewählten Ort. Im Browser werden sie in einer
+ZIP-Datei zusammengefasst.
 
 <!-- src: de9f2141b0e3 -->
-Zu den Zeilen der Teile kommen drei hinzu:
+Gegenüber dem Export eines Teils hat die Tabelle drei zusätzliche Zeilen:
 
 <!-- src: 71e7170205ec -->
-| Linienart | Was sie ist | Layer zu Beginn |
+| Linienart | Was sie ist | Voreingestellter Layer |
 |---|---|---|
 | “Platte” | Der Rand der Platte | `PLATTE` |
 | “Reste” | Die behaltenen Reste | `REST` |
-| “Schnitte” | Die Sägeschnitte, je eine Linie in ihrer Mitte | `SCHNITT` |
+| “Schnitte” | Die Sägeschnitte, jeweils als Mittellinie | `SCHNITT` |
 
 <!-- src: a803663b1c6a -->
-“Reste”, “Schnitte” und “Text” sind zu Beginn deaktiviert. Der Text eines Teils ist hier sein
-Buchstabe, der des Schnittplans.
+“Reste”, “Schnitte” und “Text” sind standardmäßig ausgeschaltet. Als Text eines Teils dient hier
+sein Buchstabe im Schnittplan.
 
 <!-- src: c6be0c69fd8f -->
-- **Die geschriebene Seite** ist die der [Formen der Teile](#die-formen-der-teile). Mit “Rechteck”
-  werden die Teile ohne ihre Form und ohne ihre Bearbeitungen geschrieben.
-- **“Berechnete Zugabe”**: wie weit eine Nut oder eine Tasche, die nur bis zum Rand gezeichnet ist,
-  über den Rand hinaus verlängert wird. Höchstens um den Abstand zwischen den Teilen, damit das
-  Nachbarteil nicht angeschnitten wird.
-- **Der Nullpunkt der Datei** liegt in der unteren linken Ecke der Platte.
-- “Zu prüfende Dateien” erscheint, wenn Teile Bearbeitungen auf der anderen Seite haben, eine
-  Zugabe, die breiter ist als der Abstand, oder eine Form, die nicht gelesen werden konnte.
-- Stangen lassen sich nur als PDF exportieren.
+- **Die exportierte Seite** ist die unter [Formen der Teile](#formen-der-teile) gewählte. Mit
+  “Rechteck” werden die Teile ohne ihre Form und ohne ihre Bearbeitungen exportiert.
+- **“Berechnete Zugabe”**: legt fest, wie weit eine Nut oder Tasche, die nur bis zum Rand gezeichnet
+  ist, über den Rand hinaus verlängert wird. Mehr als der Abstand zwischen den Teilen ist nicht
+  möglich, damit das Nachbarteil nicht angeschnitten wird.
+- **Der Nullpunkt der Datei** liegt an der linken unteren Ecke der Platte.
+- “Zu prüfende Dateien” erscheint, wenn Teile auf der anderen Seite bearbeitet sind, wenn eine
+  Zugabe breiter ist als der Abstand oder wenn eine Form nicht gelesen werden konnte.
+- Schnittpläne von Stangen lassen sich nur als PDF exportieren.
 
 <!-- src: 1abdbc9323f3 -->
 ## Sortieren
 
 <!-- src: 186dfe4d8c73 -->
-Das Zahnrad am Ende der Titelleiste der Liste öffnet ihre “Optionen”. Die Registerkarte
-“Sortierung” legt die Reihenfolge der Gruppen und die der Teile in jeder Gruppe fest, wie in
-OpenCutList:
+Das Zahnrad am Ende der Titelleiste der Liste öffnet die “Optionen”. Auf der Registerkarte
+“Sortierung” wird wie in OpenCutList festgelegt, in welcher Reihenfolge die Gruppen und die Teile
+innerhalb jeder Gruppe stehen:
 
 <!-- src: 1b97266455f8 -->
-- “Sortierung der Gruppen”: “Materialtyp”, “Materialname”, “Standardbreite”, “Standarddicke”;
+- “Sortierung der Gruppen”: “Materialtyp”, “Materialname”, “Standardbreite”, “Standarddicke”.
 - “Sortierung der Teile”: “Dicke”, “Länge”, “Breite”, “Anzahl”, “Name”.
 
 <!-- src: 1ad2d10b341a -->
-Die erste Eigenschaft der Liste sortiert, die folgenden entscheiden bei Gleichstand. Eine
-Eigenschaft lässt sich durch Ziehen verschieben; die Schaltfläche am Ende ihres Feldes sortiert sie
-in der anderen Richtung, aufsteigend oder absteigend. Zu Beginn sind die Gruppen nach Typ und Name
-geordnet, die dicksten zuerst, und die Teile von den dicksten, längsten und breitesten zu den
-dünnsten. Die Maße werden so verglichen, wie sie angezeigt werden: Eine Dicke von 18,0004 gilt als
-18, wenn das Dokument ganze Millimeter zeigt. Die Teile ohne Material und danach die zu kaufenden
-Artikel bleiben am Schluss.
+Sortiert wird nach der ersten Eigenschaft in der Liste. Die folgenden entscheiden bei Gleichstand.
+Die Reihenfolge der Eigenschaften lässt sich durch Ziehen ändern. Die Schaltfläche am Ende des
+Feldes wechselt zwischen aufsteigender und absteigender Sortierung. Zu Beginn sind die Gruppen nach
+Typ und Name sortiert, die dicksten zuerst. Die Teile sind nach Dicke, Länge und Breite sortiert,
+die größten zuerst. Verglichen werden die Maße so, wie sie angezeigt werden: Zeigt das Dokument
+ganze Millimeter an, gilt eine Dicke von 18,0004 als 18. Teile ohne Material und danach die zu
+kaufenden Artikel stehen immer am Schluss.
 
 <!-- src: 83f60d49972d -->
 Die Buchstaben der Teile folgen dieser Reihenfolge: A ist das erste Teil seiner Gruppe, in der
-Liste, im Druck und auf den Schnittplänen. Die Spaltentitel sortieren nicht.
+Liste, im Druck und in den Schnittplänen. Ein Klick auf einen Spaltentitel sortiert die Liste nicht.
 
 <!-- src: e91c40db7606 -->
-“Anwenden” wendet die Sortierung auf das Dokument an: Sie wird mit ihm gespeichert, ohne als
-Änderung zu zählen, die sich rückgängig machen lässt. Die “Voreinstellungen” bewahren Sortierungen
-zur Wiederverwendung auf, und “Meine Standardwerte” ist die der neuen Dokumente.
+“Anwenden” übernimmt die Sortierung für das Dokument. Sie wird mit dem Dokument gespeichert, zählt
+aber nicht als Änderung, die sich rückgängig machen lässt. Unter “Voreinstellungen” lassen sich
+Sortierungen speichern und wieder abrufen. Für neue Dokumente gilt die Sortierung unter “Meine
+Standardwerte”.
 
 <!-- src: 241da4898a11 -->
-![Die Optionen der Liste: die Sortierung der Gruppen und die der Teile](../images/de/parts-03-sort.png)
+![Die Optionen der Liste mit der Sortierung der Gruppen und der Teile](../images/de/parts-03-sort.png)
 
 <!-- src: b35549cdb125 -->
-## Die Liste einer Auswahl
+## Liste einer Auswahl
 
 <!-- src: 9debbdbd8e1a -->
-Was in der Ansicht ausgewählt ist, beschränkt die Liste auf die betreffenden Teile: Zeilen,
-Mengen, Gruppen und Schnittpläne zählen nur die ausgewählten Instanzen. Eine Zeile am Anfang der
-Liste erinnert daran. Ist nichts ausgewählt, zählt die Liste das ganze Modell.
+Ist in der Ansicht etwas ausgewählt, zeigt die Liste nur die zugehörigen Teile. Zeilen, Mengen,
+Gruppen und Schnittpläne berücksichtigen dann nur die ausgewählten Instanzen. Darauf weist eine
+Zeile am Anfang der Liste hin. Ist nichts ausgewählt, umfasst die Liste das ganze Modell.
 
 <!-- src: 745061e5e92c -->
-![Die drei in der Ansicht ausgewählten Böden: Die Liste zählt nur sie](../images/de/parts-04-selection.png)
+![In der Ansicht sind die drei Böden ausgewählt, und die Liste zählt nur sie](../images/de/parts-04-selection.png)
 
 <!-- src: d77b22e23132 -->
-Umgekehrt hebt das Zeigen auf eine Zeile in der Ansicht alle Instanzen dieses Teils hervor.
+Umgekehrt gilt: Bewegen Sie den Mauszeiger auf eine Zeile, werden in der Ansicht alle Instanzen
+dieses Teils hervorgehoben.
 
 <!-- src: b4e3d9d5ccf2 -->
 ## Ein Teil suchen
 
 <!-- src: 0a0d3780db55 -->
-Das Suchfeld oben in der Liste behält nur die Teile, deren Name oder Material jedes eingegebene
-Wort enthält, ohne auf Groß- und Kleinschreibung oder Akzente zu achten: "eiche seit" behält die
-Seiten aus Eiche. Wie eine Auswahl gilt die Suche für die ganze Liste: Die “Übersicht”, die
-Summen, der Druck und die Schnittpläne zählen nur diese Teile. Eine Zeile am Anfang der Liste
-erinnert daran. Esc oder das Kreuz am Ende des Feldes löscht die Suche.
+Das Suchfeld oben in der Liste beschränkt die Anzeige auf Teile, deren Name oder Material jedes
+eingegebene Wort enthält. Groß- und Kleinschreibung sowie Akzente spielen dabei keine Rolle. "eiche
+seit" findet zum Beispiel die Seiten aus Eiche. Wie eine Auswahl wirkt sich die Suche auf die ganze
+Liste aus: Die “Übersicht”, die Summen, der Druck und die Schnittpläne berücksichtigen nur die
+gefundenen Teile. Darauf weist eine Zeile am Anfang der Liste hin. Esc oder das Kreuz am Ende des
+Feldes löscht die Suche.
 
 <!-- src: 5ae9d2d86fe7 -->
-Bei einer Auswahl oder einer Suche behält jedes Teil seinen Buchstaben, den es in der Liste des
-ganzen Modells hat: Seine Schnittpläne tragen dieselben Buchstaben wie die vollständige Liste.
+Auch bei einer Auswahl oder einer Suche behält jedes Teil den Buchstaben, den es in der Liste des
+ganzen Modells hat. In den Schnittplänen stehen also dieselben Buchstaben wie in der vollständigen
+Liste.
 
 <!-- src: 57c1eca5d359 -->
-![Suche nach "Teil#2": Die Liste behält nur dieses Teil, mit seinem Buchstaben B](../images/de/parts-11-search.png)
+![Die Suche nach "Teil#2": Die Liste zeigt nur noch dieses Teil, weiterhin mit dem Buchstaben B](../images/de/parts-11-search.png)
 
 <!-- src: d24356072132 -->
 ## Teile markieren
 
 <!-- src: b734f1c18387 -->
-Am Ende jedes Teilenamens, nach dem Stift, markiert ein Kontrollkästchen das Teil (“Teil „Boden“
-markieren”), ohne es in der Ansicht auszuwählen. Markiert werden immer nur Teile einer einzigen
-Gruppe: Wird ein Teil einer anderen Gruppe markiert, verlieren die der ersten ihre Markierung. Ein
-Doppelklick auf ein Kontrollkästchen markiert die ganze Gruppe oder hebt ihre Markierung auf.
+Hinter jedem Teilenamen steht nach dem Stift ein Kontrollkästchen (“Teil „Boden“ markieren”). Es
+markiert das Teil, ohne es in der Ansicht auszuwählen. Es können immer nur Teile einer einzigen
+Gruppe markiert sein. Wird ein Teil einer anderen Gruppe markiert, wird die Markierung in der ersten
+Gruppe aufgehoben. Ein Doppelklick auf ein Kontrollkästchen markiert die ganze Gruppe oder hebt ihre
+Markierung auf.
 
 <!-- src: 5d7363274576 -->
-Das Kontrollkästchen am Ende der Kopfzeile “Name” markiert alle Teile der Gruppe (“Alle Teile der
-Gruppe markieren”) oder hebt die Markierung auf, wenn einige bereits markiert sind. Ein Strich im
-Kontrollkästchen zeigt, dass nur ein Teil der Gruppe markiert ist.
+Das Kontrollkästchen am Ende der Spaltenüberschrift “Name” markiert alle Teile der Gruppe (“Alle
+Teile der Gruppe markieren”). Sind bereits einige markiert, hebt es deren Markierung auf. Ein Strich
+im Kontrollkästchen bedeutet, dass nur einige Teile der Gruppe markiert sind.
 
 <!-- src: 021575febcc2 -->
-Die markierten Zeilen nehmen die Farbe der Auswahl an. Das Zeigen auf eine von ihnen lässt alle
-aufleuchten und hebt in der Ansicht alle ihre Instanzen hervor.
+Markierte Zeilen erscheinen in der Farbe der Auswahl. Bewegen Sie den Mauszeiger auf eine davon,
+leuchten alle markierten Zeilen auf, und in der Ansicht werden alle Instanzen dieser Teile
+hervorgehoben.
 
 <!-- src: 860f4e97388d -->
-![Die Seiten und die Böden markiert: Das Kontrollkästchen der Kopfzeile “Name” ist es auch, das Symbol der Schaltfläche “Schnittplan” trägt ein Häkchen](../images/de/parts-12-checked.png)
+![Die Seiten und die Böden sind markiert, ebenso das Kontrollkästchen der Spaltenüberschrift “Name”. Das Symbol der Schaltfläche “Schnittplan” hat ein Häkchen](../images/de/parts-12-checked.png)
 
 <!-- src: 67e7932bf26d -->
-Ein Klick auf eine markierte Zeile oder auf ihren Stift (“Die 2 markierten Teile bearbeiten”) öffnet
-einen einzigen Dialog für alle markierten Teile, “Eigenschaften · 2 Teile”. Ein Hinweisstreifen
-oben erinnert daran (“Diese Änderungen gelten für die 2 markierten Teile.”). Der Dialog zeigt den
-Wert, den die Teile gemeinsam haben, sonst “Mehrere Werte”; was gewählt oder eingegeben wird, gilt
-für jedes Teil, und eine Beschreibung oder URL, die unberührt bleibt, behält den Wert jedes Teils.
-“OK” wendet alles in einem einzigen Schritt an, der sich auf einmal rückgängig machen lässt. Der
-Name, die 3D-Ansicht und die Eigenschaften bleiben jedem Teil eigen: Sie werden einzeln geändert.
+Ein Klick auf eine markierte Zeile oder ihren Stift (“Die 2 markierten Teile bearbeiten”) öffnet
+einen gemeinsamen Dialog für alle markierten Teile, “Eigenschaften · 2 Teile”. Oben weist ein
+Hinweisstreifen darauf hin (“Diese Änderungen gelten für die 2 markierten Teile.”). Der Dialog zeigt
+die Werte, die bei allen Teilen gleich sind, und sonst “Mehrere Werte”. Was Sie auswählen oder
+eingeben, gilt für jedes der Teile. Bleiben Beschreibung oder URL unverändert, behält jedes Teil
+seine eigene. “OK” wendet alles in einem Schritt an, der sich auch auf einmal rückgängig machen
+lässt. Name, 3D-Ansicht und Eigenschaften gehören zum einzelnen Teil und lassen sich nur dort
+ändern.
 
 <!-- src: 82e9097c78fc -->
-![Die Eigenschaften der beiden markierten Teile: der Hinweisstreifen, ihre gemeinsamen Werte](../images/de/parts-14-checked-box.png)
+![Die Eigenschaften der beiden markierten Teile mit dem Hinweisstreifen und den gemeinsamen Werten](../images/de/parts-14-checked-box.png)
 
 <!-- src: b565000e665d -->
-Sind Teile einer Gruppe markiert, erhält das Symbol ihrer Schaltfläche “Schnittplan” ein Häkchen:
-Der Schnittplan platziert nur sie. Ein Hinweisstreifen oben auf jeder Registerkarte seiner
-Einstellungen erinnert daran (“Dieser Schnittplan beschränkt sich auf die 2 markierten Teile.”),
-und sein Titel nennt die Anzahl, am Bildschirm wie im Druck (“Schnittplan · Material 1 / 18 · 2
-markierte Teile”).
+Sind Teile einer Gruppe markiert, erscheint am Symbol ihrer Schaltfläche “Schnittplan” ein Häkchen,
+und der Schnittplan platziert nur diese Teile. Darauf weist ein Hinweisstreifen oben auf jeder
+Registerkarte der Einstellungen hin (“Dieser Schnittplan beschränkt sich auf die 2 markierten
+Teile.”). Auch der Titel des Schnittplans nennt am Bildschirm und im Druck die Anzahl der markierten
+Teile (“Schnittplan · Material 1 / 18 · 2 markierte Teile”).
 
 <!-- src: 49a3c9c1bc54 -->
-![Die Einstellungen des Schnittplans der markierten Teile: der Hinweisstreifen über den Einstellungen](../images/de/parts-13-checked-cutting.png)
+![Die Einstellungen des Schnittplans für die markierten Teile, darüber der Hinweisstreifen](../images/de/parts-13-checked-cutting.png)
 
 <!-- src: b5e6d32b9c48 -->
-Eine neue Suche oder eine andere Auswahl in der Ansicht hebt alle Markierungen auf: Markiert wird
-unter den Teilen, die die Liste zeigt.
+Eine neue Suche oder eine andere Auswahl in der Ansicht hebt alle Markierungen auf, denn markieren
+lassen sich nur Teile, die in der Liste zu sehen sind.
 
 <!-- src: cce9cd385772 -->
-## Die Liste drucken
+## Liste drucken
 
 <!-- src: 6af24bc35e8a -->
-In der Titelleiste “Stückliste” öffnen das Druckersymbol (“Stückliste drucken”) und das
-Exportsymbol (“Stückliste als PDF exportieren”) denselben Dialog wie beim Schnittplan, mit eigenen
-Einstellungen: standardmäßig A4 hoch, ohne “Farben”, und mit dem Kontrollkästchen “Eine Gruppe pro
-Seite”.
+In der Titelleiste “Stückliste” öffnen das Druckersymbol (“Stückliste drucken”) und das Exportsymbol
+(“Stückliste als PDF exportieren”) denselben Dialog wie beim Schnittplan, aber mit eigenen
+Einstellungen. Voreingestellt ist A4 hoch. Die Einstellung “Farben” fehlt, dafür gibt es das
+Kontrollkästchen “Eine Gruppe pro Seite”.
 
 <!-- src: e1949a277b60 -->
 ![Der Dialog vor dem Drucken der Stückliste](../images/de/parts-10-print-list.png)
 
 <!-- src: f17201e83986 -->
-Gedruckt wird die Liste wie am Bildschirm: nur die Teile der Auswahl, wenn es eine gibt, ohne die
-Gruppen oder die Übersicht, die mit ihrem Auge ausgeblendet sind, in der Reihenfolge der
-Sortierung. Die erste Seite trägt oben den Titel, den Namen des Dokuments, das Datum und die
-Einheit; jede Seite nennt unten das Dokument und ihre Nummer. Zuerst kommt die “Übersicht”, mit der
-Zeile “Gesamt”, wenn die Materialien eine Masse oder einen Preis haben, dann jede Gruppe in einer
-gerahmten Tabelle: im Titel der Farbpunkt des Materials, sein Name und seine Dicke, rechts die
-Anzahl der Teile und die Summe; darunter die Spalten wie am Bildschirm. Ein gespiegeltes Teil trägt
-am Ende seines Namens dasselbe Symbol wie am Bildschirm.
+Die gedruckte Liste entspricht der Liste am Bildschirm. Sie hat dieselbe Sortierung und enthält nur
+die ausgewählten Teile, falls es eine Auswahl gibt. Gruppen und Übersicht fehlen, wenn sie mit dem
+Auge ausgeblendet sind. Oben auf der ersten Seite stehen der Titel, der Name des Dokuments, das
+Datum und die Einheit. Unten auf jeder Seite stehen das Dokument und die Seitenzahl. Zuerst kommt
+die “Übersicht”, mit der Zeile “Gesamt”, falls die Materialien eine Masse oder einen Preis haben.
+Danach folgt jede Gruppe in einer gerahmten Tabelle. Im Titel stehen links der Farbpunkt, der Name
+und die Dicke des Materials, rechts die Anzahl der Teile und die Summe. Die Spalten sind dieselben
+wie am Bildschirm. Auch gespiegelte Teile sind hinter dem Namen mit demselben Symbol gekennzeichnet.
 
 <!-- src: a341e3086eec -->
-Die Gruppen folgen einander; eine Gruppe, die auf eine Seite passt, wird nicht geteilt, sonst geht
-sie auf der nächsten weiter, ihr Titel gefolgt von “(Fortsetzung)”. Mit “Eine Gruppe pro Seite”
-steht die Übersicht allein auf der ersten Seite, und jede Gruppe beginnt auf einer eigenen: So
-erhält jeder die Liste für sein Material oder seine Maschine.
+Die Gruppen folgen direkt aufeinander. Eine Gruppe, die auf eine Seite passt, wird nicht geteilt.
+Eine längere geht auf der nächsten Seite weiter, dort steht hinter dem Titel “(Fortsetzung)”. Mit
+“Eine Gruppe pro Seite” steht die Übersicht allein auf der ersten Seite, und jede Gruppe beginnt auf
+einer neuen. So lässt sich für jedes Material oder jede Maschine eine eigene Liste weitergeben.
 
 <!-- src: fa64e792be21 -->
 ## Ein Teil ändern
 
 <!-- src: e5172b2fae7c -->
-Ein Klick auf eine Zeile oder auf den Stift am Ende ihres Namens öffnet den Dialog des Teils. Er
-öffnet sich auch mit “Bearbeiten…” in den “Elementinfos” und in der [Bibliothek](library.md) mit
-einem Doppelklick oder mit “Bearbeiten” in ihrem Menü.
+Ein Klick auf eine Zeile oder auf den Stift hinter dem Namen öffnet den Dialog des Teils. Er lässt
+sich auch mit “Bearbeiten…” in den “Elementinfos” öffnen, in der [Bibliothek](library.md) außerdem
+mit einem Doppelklick auf das Teil oder mit “Bearbeiten” in seinem Menü.
 
 <!-- src: e40793a2e215 -->
-Oben das Teil in 3D. Ziehen dreht es, mit der Umschalttaste wird es verschoben, und die übrigen
-Gesten sind die der 3D-Ansicht, wie in den Einstellungen festgelegt. Die Schaltflächen links zeigen
-es isometrisch, von oben, von vorne oder von rechts; "Alles zeigen" oder ein Doppelklick passt es
-wieder in den Ausschnitt ein.
+Oben ist das Teil in 3D zu sehen. Durch Ziehen wird es gedreht, durch Ziehen bei gedrückter
+Umschalttaste verschoben. Alle anderen Gesten sind dieselben wie in der 3D-Ansicht und werden in den
+Einstellungen festgelegt. Die Schaltflächen links zeigen das Teil isometrisch, von oben, von vorne
+oder von rechts. "Alles zeigen" oder ein Doppelklick passt es wieder in den Ausschnitt ein.
 
 <!-- src: a1a947244b15 -->
-Darunter:
+Darunter stehen folgende Felder:
 
 <!-- src: c17f42ad20be -->
-- “Name”;
-- “Material”, aus der Liste der Materialien gewählt, jedes mit dem Symbol seines Typs und seiner
-  Farbe, und “Oberflächenbehandlung”;
-- “Herkunft”: “Gefertigt”, “Gekauft” oder “Vorhanden”;
-- “Symmetrisch”: Das Teil ist sein eigenes Spiegelbild, seine gespiegelten Instanzen zählen mit den
-  anderen;
-- “Beschreibung” und “URL”, optional: was das Teil ist, woher es kommt.
+- “Name”.
+- “Material” und “Oberflächenbehandlung”. Das Material wird aus einer Liste gewählt, die zu jedem
+  Eintrag das Symbol des Typs und die Farbe zeigt.
+- “Herkunft”: “Gefertigt”, “Gekauft” oder “Vorhanden”.
+- “Symmetrisch”: Das Teil ist mit seinem Spiegelbild identisch. Gespiegelte Instanzen werden dann
+  mit den anderen zusammengezählt.
+- “Beschreibung” und “URL”, beide optional: was das Teil ist und woher es stammt.
 
 <!-- src: 479ab77383ed -->
-Eine Seite “Eigenschaften” kommt hinzu, wenn das Teil welche hat. Solange der Dialog geöffnet ist,
-ändert sich nichts: “OK” wendet alles auf einmal an, als ein einziger Schritt zum
-Rückgängigmachen; “Abbrechen” oder Esc wenden nichts an. Ein Modul hat denselben Dialog, ohne
-Material und Oberflächenbehandlung.
+Hat das Teil Eigenschaften, gibt es zusätzlich die Seite “Eigenschaften”. Solange der Dialog
+geöffnet ist, ändert sich am Teil nichts. “OK” wendet alle Änderungen auf einmal an, und sie lassen
+sich in einem einzigen Schritt rückgängig machen. “Abbrechen” oder Esc verwirft sie. Module haben
+denselben Dialog, jedoch ohne Material und Oberflächenbehandlung.
 
 <!-- src: 1c5734002111 -->
-![Der Dialog eines Bodens: seine 3D-Ansicht, sein Name, sein Material](../images/de/parts-08-box.png)
+![Der Dialog eines Bodens mit 3D-Ansicht, Name und Material](../images/de/parts-08-box.png)

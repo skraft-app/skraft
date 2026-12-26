@@ -2,12 +2,13 @@
 # Anfasen
 
 <!-- src: 367359a753f4 -->
-“Anfasen” schneidet die Kanten eines Teils schräg ab, mit demselben Abstand auf jeder Fläche, wie
-ein Fasenfräser: die Enden einer Tischplatte, die Kante eines Bodens. Es wird bedient wie
-“Abrunden”.
+“Anfasen” schneidet die Kanten eines Teils schräg ab, auf beiden Flächen um denselben Abstand, wie
+ein Fasenfräser. So lassen sich zum Beispiel die Enden einer Tischplatte oder die Kante eines Bodens
+anfasen. Das Werkzeug wird genauso bedient wie “Abrunden”.
 
 <!-- src: d79a81e510f3 -->
-Wo: Registerkarte “Bauen”, Gruppe “Umgestalten”. Standardmäßig kein Tastenkürzel.
+Der Befehl befindet sich auf der Registerkarte “Bauen” in der Gruppe “Umgestalten”. Ein Tastenkürzel
+ist standardmäßig nicht belegt.
 
 <!-- src: c1c2736dcbb4 -->
 ## Schritt für Schritt
@@ -19,83 +20,86 @@ Wo: Registerkarte “Bauen”, Gruppe “Umgestalten”. Standardmäßig kein Ta
    ![“Anfasen” in der Gruppe “Umgestalten” des Menübands](../images/de/chamfer-01-tool.png)
 
 <!-- src: b1864628e8a3 -->
-2. Die anzufasenden Kanten anklicken. Ein Doppelklick nimmt eine ganze Folge von Kanten, die
-   ineinander übergehen.
-3. Den Abstand eingeben: `10`, dann die Eingabetaste. Das Ergebnis erscheint, bevor es angewendet
-   wird.
-4. Die Eingabetaste wendet die Fase an.
+2. Die Kanten anklicken, die angefast werden sollen. Ein Doppelklick auf eine Kante wählt auch alle
+   Kanten aus, die sie ohne Knick fortsetzen.
+3. Den Abstand eingeben, hier `10`, und mit der Eingabetaste bestätigen. Das Ergebnis ist als
+   Vorschau zu sehen, bevor es angewendet wird.
+4. Die Fase mit der Eingabetaste anwenden.
 
 <!-- src: 51c195b40641 -->
    ![Die Tischplatte mit angefasten Enden](../images/de/chamfer-02-chamfered.png)
 
 <!-- src: 336891a4c843 -->
-Alle gewählten Kanten müssen zum selben Teil gehören oder, in einem geöffneten Teil, zum selben
-Körper. Die Fase bleibt änderbar: Sie ist im geöffneten Teil zu finden, wo sich ihr Abstand in den
-Elementinfos ändern lässt; “Bearbeiten” nimmt dort die Wahl der Kanten wieder auf. Ein Doppelklick
-auf die Fase bietet außerdem “Fase bearbeiten” an oder “Körper … bearbeiten”, um zu erreichen, was
-sie anfast.
+Alle ausgewählten Kanten müssen zum selben Teil gehören oder, in einem geöffneten Teil, zum selben
+Körper. Die Fase lässt sich später ändern. Öffnen Sie dazu das Teil: In den Elementinfos der Fase
+können Sie den Abstand ändern oder über “Bearbeiten” andere Kanten auswählen. Ein Doppelklick auf
+die Fase bietet außerdem “Fase bearbeiten” an sowie “Körper … bearbeiten”, um an den angefasten
+Körper selbst zu gelangen.
 
 <!-- src: 6ee82696f5f4 -->
-Zurück zu scharfen Kanten: bei geöffnetem Teil mit Rechtsklick auf die Fase “Fase entfernen”
-wählen. Der Körper erhält seine vorherige Form zurück, in allen seinen Instanzen im Teil.
+Sollen die Kanten wieder scharf werden, das Teil öffnen, mit der rechten Maustaste auf die Fase
+klicken und “Fase entfernen” wählen. Der Körper erhält in allen seinen Instanzen im Teil seine
+vorherige Form zurück.
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben
 
 <!-- src: 443329f92fc5 -->
-- **Der Abstand** (“Abstand”): `10`, was die Fase von jeder Fläche an der Kante wegnimmt,
-  jederzeit während der Wahl der Kanten ([Werte eingeben](values.md)).
+- **Abstand** (“Abstand”): Zum Beispiel `10`. So viel nimmt die Fase an der Kante von jeder der
+  beiden Flächen weg. Der Wert lässt sich jederzeit eingeben, während Sie die Kanten auswählen
+  (siehe [Werte eingeben](values.md)).
 
 <!-- src: a6b0c2d92780 -->
-## Die Optionen
+## Optionen
 
 <!-- src: 60948aeedbe1 -->
-Sie stehen in der Karte des Werkzeugs, unter dem Menüband, und bleiben von einem Mal zum
-nächsten erhalten.
+Die Optionen befinden sich in der Karte des Werkzeugs unter dem Menüband. Die Einstellungen bleiben
+für die nächste Verwendung gespeichert.
 
 <!-- src: a676ea3ad6be -->
-![Die Optionen von “Anfasen”, nummeriert wie unten](../images/de/chamfer-03-options.png)
+![Die Optionen von “Anfasen”, nummeriert wie in der folgenden Liste](../images/de/chamfer-03-options.png)
 
 <!-- src: 2cf09a78eaef -->
-1. **“Abstand”**: der Abstand der Fasen, auf beiden Flächen gleich: eine Fase von 45° zwischen zwei
-   rechtwinkligen Flächen. Sein `×` stellt wieder 2 mm ein.
-2. **“Umfang”: “Alle Instanzen”**: Das Teil selbst wird angefast, und alle seine Instanzen
-   ändern sich; die anderen sind farbig hervorgehoben, während Sie die Kanten wählen.
-3. **“Umfang”: “Nur diese”**: Nur die angeklickte Instanz ändert sich; sie wird zu einem
-   eigenen Teil.
+1. **“Abstand”**: Der Abstand der Fasen, auf beiden Flächen gleich. Zwischen zwei rechtwinklig
+   zueinander stehenden Flächen ergibt das eine 45°-Fase. `×` setzt den Abstand auf 2 mm zurück.
+2. **“Umfang”: “Alle Instanzen”**: Das Teil selbst wird angefast, sodass sich alle seine Instanzen
+   ändern. Während Sie die Kanten auswählen, sind die anderen Instanzen farbig hervorgehoben.
+3. **“Umfang”: “Nur diese”**: Nur die angeklickte Instanz ändert sich. Sie wird zu einem eigenen
+   Teil.
 
 <!-- src: cd8a6e484f82 -->
-Bei einem Teil mit nur einer Instanz erscheint der “Umfang” nicht. In einem geöffneten Teil gilt
-der Umfang dieses Teils, in der linken Karte.
+Hat ein Teil nur eine Instanz, wird der “Umfang” nicht angezeigt. In einem geöffneten Teil gilt der
+Umfang, der in der linken Karte für dieses Teil eingestellt ist.
 
 <!-- src: 033ee144f2c9 -->
-## Die Tasten
+## Tasten
 
 <!-- src: f727f17f62bf -->
-Auf dem Mac ist die andere Taste Cmd, sonst Alt.
+Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 
 <!-- src: 04eaa003366d -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
-| Wahl der Kanten | Klick | Eine Kante hinzufügen oder eine schon gewählte Kante entfernen |
-| Wahl der Kanten | Doppelklick | Die ganze Folge von Kanten nehmen, die ohne Knick ineinander übergehen |
-| Wahl der Kanten | Cmd, kurz drücken | Den “Umfang” umschalten: “Nur diese” |
-| Wahl der Kanten | Eingabe | Die Fase anwenden |
-| Wahl der Kanten | Esc | Alle gewählten Kanten entfernen |
+| Kanten auswählen | Klick | Eine Kante hinzufügen oder eine bereits ausgewählte Kante entfernen |
+| Kanten auswählen | Doppelklick | Die Kante und alle Kanten auswählen, die sie ohne Knick fortsetzen |
+| Kanten auswählen | Cmd kurz drücken | Den “Umfang” auf “Nur diese” umschalten und zurück |
+| Kanten auswählen | Eingabe | Die Fase anwenden |
+| Kanten auswählen | Esc | Die Auswahl aller Kanten aufheben |
 
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen
 
 <!-- src: 8b39f249127a -->
-- Kanten eines anderen Körpers oder eines anderen Teils kommen nicht zur laufenden Wahl hinzu.
+- Kanten eines anderen Körpers oder eines anderen Teils lassen sich nicht zur laufenden Auswahl
+  hinzufügen.
 - “Mit Boden verknüpfte Bearbeitung: Ihre Kanten folgen Boden; lösen Sie die Verknüpfung, um sie zu
-  ändern”: Die Kanten einer verknüpften Bearbeitung, erstellt mit “Einprägen”, folgen ihrem
-  Quellteil.
+  ändern”: Diese Meldung erscheint bei einer verknüpften Bearbeitung, die mit “Einprägen” erstellt
+  wurde. Ihre Kanten richten sich nach dem Teil, von dem sie stammt.
 
 <!-- src: 77c43a270dc4 -->
 ## Siehe auch
 
 <!-- src: 3d9c802ae14c -->
-- [Abrunden](round.md): die Kante abrunden statt abschneiden.
+- [Abrunden](round.md): eine Kante abrunden, statt sie abzuschneiden.
 - [Ein Blatt bemaßen und beschriften](annotate.md): eine Fase bemaßen.
-- [Das Modellierprinzip](modelling.md): die Körper eines Teils.
+- [Das Modellierprinzip](modelling.md): die Volumenkörper, aus denen ein Teil besteht.

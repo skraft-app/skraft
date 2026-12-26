@@ -2,62 +2,65 @@
 # Die Befehlspalette
 
 <!-- src: 876052e3ca94 -->
-Die “Befehlspalette” findet jeden Befehl von Skraft über seinen Namen: ein Werkzeug, eine Ansicht,
-ein Bedienfeld oder einen Befehl, der keine Schaltfläche im Menüband hat. Wenn Sie nicht mehr
-wissen, wo ein Befehl zu finden ist, geben Sie ihn ein.
+Mit der “Befehlspalette” lässt sich jeder Befehl von Skraft über seinen Namen finden, ob Werkzeug,
+Ansicht, Bedienfeld oder ein Befehl ohne Schaltfläche im Menüband. Wenn Sie nicht mehr wissen, wo
+sich ein Befehl befindet, geben Sie einfach seinen Namen ein.
 
 <!-- src: 8a5a1fdf8932 -->
 ## Öffnen
 
 <!-- src: 4ab855152838 -->
-- ⌘K auf dem Mac, sonst Strg+K;
-- oder das Feld “Befehl” in der Titelleiste oben rechts anklicken.
+- ⌘K auf dem Mac, sonst Strg+K drücken.
+- Oder oben rechts in der Titelleiste das Feld “Befehl” anklicken.
 
 <!-- src: fe172f613546 -->
-![Die geöffnete Palette: die Befehle nach Menü geordnet, rechts ihre Tastenkürzel](../images/de/palette-01-open.png)
+![Die geöffnete Palette mit den Befehlen nach Menüs geordnet und den Tastenkürzeln rechts](../images/de/palette-01-open.png)
 
 <!-- src: 095d02b3b5c8 -->
-Sie listet die Befehle nach Menü geordnet auf: “Datei”, “Bearbeiten”, “Ansicht”, “Werkzeuge”,
-“Volumenkörper”. Rechts neben jedem Befehl steht sein Tastenkürzel, falls er eines hat. Nur die im
-Moment möglichen Befehle sind aufgeführt: die des angezeigten Arbeitsbereichs und die, die etwas
-zu bearbeiten haben (“Ausschneiden” erfordert eine Auswahl).
+Die Befehle sind nach Menüs geordnet: “Datei”, “Bearbeiten”, “Ansicht”, “Werkzeuge” und
+“Volumenkörper”. Hat ein Befehl ein Tastenkürzel, steht es rechts daneben. Die Palette enthält nur
+Befehle, die im Moment ausführbar sind. Sie müssen also zum angezeigten Arbeitsbereich gehören und
+etwas haben, worauf sie wirken können. “Ausschneiden” zum Beispiel erfordert eine Auswahl.
 
 <!-- src: dec25e44625d -->
 ## Suchen
 
 <!-- src: 3cb43c3cdbd6 -->
-Einige Buchstaben des Namens eingeben: Die Liste behält nur die Befehle, deren Name alle
+Einige Buchstaben des Namens eingeben. Die Liste zeigt dann nur noch Befehle, deren Name alle
 eingegebenen Wörter enthält, in beliebiger Reihenfolge. Akzente sowie Groß- und Kleinschreibung
-spielen keine Rolle: `bedienfeld` findet “Bedienfeld „Elementinfos“”, “Bedienfeld „Navigator“” und
-die anderen Bedienfelder.
+spielen keine Rolle. So findet `bedienfeld` zum Beispiel “Bedienfeld „Elementinfos“”, “Bedienfeld
+„Navigator“” und die anderen Bedienfelder.
 
 <!-- src: 332e7db503b9 -->
-!["bedienfeld" eingegeben: die Befehle, die die Bedienfelder ein- oder ausblenden](../images/de/palette-02-search.png)
+![Die Suche nach "bedienfeld" zeigt die Befehle, mit denen sich Bedienfelder ein- und ausblenden lassen](../images/de/palette-02-search.png)
 
 <!-- src: 3eea49f3491d -->
-Auch ein Tastenkürzel lässt sich eingeben, um seinen Befehl zu finden: `e`, `⇧⌘Z` oder `umsch+cmd+z`
-(die Tasten in beliebiger Reihenfolge, mit ihrem Namen oder ihrem Symbol). Die Befehle mit diesem
-Tastenkürzel stehen zuerst, unter “Tastenkürzel”, dann die, deren Name das Eingegebene enthält.
+Um den Befehl zu einem Tastenkürzel zu finden, das Tastenkürzel eingeben: `e`, `⇧⌘Z` oder
+`umsch+cmd+z`. Die Reihenfolge der Tasten ist beliebig, und sie lassen sich als Name oder als Symbol
+schreiben. Befehle mit diesem Tastenkürzel stehen an erster Stelle unter “Tastenkürzel”, danach
+folgen die Befehle, deren Name die Eingabe enthält.
 
 <!-- src: 6ba32debb587 -->
-Auch die Arbeitsbereiche sind aufgeführt, unter “Ansicht”: “Modellierung”, “Stückliste” und
-“Zeichnung” wechseln mit dem angezeigten Dokument dorthin, wie das Menü links im Menüband.
+Auch die Arbeitsbereiche sind aufgeführt, und zwar unter “Ansicht”. “Modellierung”, “Stückliste” und
+“Zeichnung” zeigen das aktuelle Dokument im jeweiligen Arbeitsbereich an, genau wie das Menü links
+im Menüband.
 
 <!-- src: fdde4d8b0cfb -->
 ## Ausführen
 
 <!-- src: 4efa4a6cf5b1 -->
-- ↑ und ↓ wählen eine Zeile, die Eingabetaste führt den gewählten Befehl aus; der erste ist bereits
-  gewählt, die Eingabetaste allein führt also den besten Treffer aus;
-- oder die Zeile anklicken;
-- Esc, ein Klick daneben oder erneut ⌘K (Strg+K) schließt die Palette, ohne etwas auszuführen.
+- Mit ↑ und ↓ eine Zeile wählen und den Befehl mit der Eingabetaste ausführen. Die erste Zeile ist
+  bereits gewählt, sodass die Eingabetaste allein den besten Treffer ausführt.
+- Oder die Zeile anklicken.
+- Um die Palette zu schließen, ohne etwas auszuführen, Esc oder erneut ⌘K (Strg+K) drücken oder
+  neben die Palette klicken.
 
 <!-- src: 99a6c2a8418f -->
-## Die Tastenkürzel
+## Tastenkürzel
 
 <!-- src: 359f6828a8a8 -->
-Das rechts neben einem Befehl angezeigte Tastenkürzel wird in den “Einstellungen” geändert,
-Registerkarte “Tastenkürzel”: den Befehl anklicken, dann das neue Tastenkürzel drücken. Die Suche
-dort findet wie die Palette einen Befehl über seinen Namen oder sein Tastenkürzel; die
-Arbeitsbereiche haben anfangs kein Tastenkürzel, es lässt sich ihnen aber eines zuweisen: Es
-erscheint dann rechts neben dem Arbeitsbereich in seinem Menü, links im Menüband.
+Um das Tastenkürzel eines Befehls zu ändern, in den “Einstellungen” auf der Registerkarte
+“Tastenkürzel” den Befehl anklicken und das neue Tastenkürzel drücken. Wie in der Palette lässt sich
+dort ein Befehl über seinen Namen oder sein Tastenkürzel suchen. Die Arbeitsbereiche haben zunächst
+kein Tastenkürzel, Sie können ihnen aber eines zuweisen. Es steht dann links im Menüband im Menü der
+Arbeitsbereiche, rechts neben dem Namen.

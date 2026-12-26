@@ -2,61 +2,63 @@
 # Der Bildschirm von Skraft
 
 <!-- src: 2d07a4ceb28a -->
-Alle Seiten des Handbuchs verweisen auf die Bereiche dieses Fensters. Hier sind sie mit dem
-aktiven Werkzeug “Quader” und einem gezeichneten Quader zu sehen.
+Alle Seiten des Handbuchs beziehen sich auf die Bereiche dieses Fensters. Im Bild ist das Werkzeug
+“Quader” aktiv, und ein Quader ist bereits gezeichnet.
 
 <!-- src: 334881b2ac47 -->
-![Das Fenster von Skraft und seine nummerierten Bereiche](../images/de/screen-01-window.png)
+![Das Fenster von Skraft mit nummerierten Bereichen](../images/de/screen-01-window.png)
 
 <!-- src: e102bc252878 -->
-1. **Das Menüband.** Links der Arbeitsbereich: “Modellierung” zum Zeichnen, “Stückliste” zum
-   Zählen der Teile, “Zeichnung” für die Blätter zum Drucken. Rechts die Registerkarten “Bauen”,
-   “Zusammenstellen” und “Prüfen”, jede mit ihren Werkzeugen in Gruppen: “Zeichnen”,
-   “Handhaben”, “Umgestalten”… Ein leuchtendes Werkzeug ist das aktive. Ist es nicht zu sehen,
-   leuchtet an seiner Stelle, was es enthält: der Name seiner Gruppe, wenn es nur im Menü der
-   Gruppe steht, der Name seiner Registerkarte, wenn eine andere angezeigt wird.
-2. **Die Optionen des Werkzeugs.** Was sich am aktiven Werkzeug einstellen lässt: beim “Quader”
-   sein “Versatz”, seine “Abrundung” und seine anderen Optionen. Sie wechseln mit dem Werkzeug.
-   Ist das Fenster zu schmal, um alle zu zeigen, kommen die, die nicht hineinpassen, in das Menü
-   "»" am Ende der Leiste.
-3. **“Elementinfos”.** Was ausgewählt ist: sein Name, seine Maße, sein Material und die Mittel, um
-   sie zu ändern.
-4. **“Materialien”.** “Material”, “Beschichtung” und “Oberfläche” zum Anwenden auf die Teile.
-5. **“Navigator”.** Der Inhalt des Modells: seine Teile und Module als Baum. Ein Klick auf eine
-   Zeile wählt in der Ansicht aus, was sie bezeichnet. Eine farbige Linie läuft am linken Rand
-   entlang, vom Dateinamen bis zu der Stelle, an der gerade gearbeitet wird (das betretene Modul,
-   das geöffnete Teil). Eine Zeile wird durch Ziehen verschoben, zum Beispiel ein Teil auf die
-   Zeile eines Moduls, um es dort einzuordnen. Nähert sie sich beim Ziehen dem oberen oder unteren
-   Rand der Liste, scrollt diese; ein kurzes Verweilen auf einer eingeklappten Zeile klappt sie
-   auf.
-6. **Die Ansichtsleiste.** Die Standardansichten, “Alles zeigen”, das das ganze Modell zeigt, die
-   “Parallelprojektion”, die “Röntgenansicht”, die ins Innere der Teile blicken lässt, und
-   “Schnitt anzeigen”; an ihrem Fuß, in einem geöffneten Teil, die Einstellungen dieser Ebene, wie
+1. **Das Menüband.** Links wird der Arbeitsbereich gewählt: “Modellierung” zum Zeichnen,
+   “Stückliste” zum Zählen der Teile und “Zeichnung” für Blätter zum Drucken. Rechts befinden sich
+   die Registerkarten “Bauen”, “Zusammenstellen” und “Prüfen”. Darin sind die Werkzeuge in Gruppen
+   geordnet: “Zeichnen”, “Handhaben”, “Umgestalten”… Das aktive Werkzeug ist hervorgehoben. Ist es
+   gerade nicht zu sehen, ist stattdessen die Stelle hervorgehoben, an der es sich befindet: der
+   Name der Gruppe, wenn das Werkzeug nur in deren Menü steht, oder der Name der Registerkarte, wenn
+   eine andere angezeigt wird.
+2. **Die Optionen des Werkzeugs.** Hier stehen die Einstellungen des aktiven Werkzeugs, beim
+   “Quader” zum Beispiel “Versatz” und “Abrundung”. Sie wechseln mit dem Werkzeug. Ist das Fenster
+   zu schmal für alle Optionen, stehen die übrigen im Menü "»" am Ende der Leiste.
+3. **“Elementinfos”.** Hier stehen Name, Maße und Material der ausgewählten Elemente und lassen sich
+   ändern.
+4. **“Materialien”.** “Material”, “Beschichtung” und “Oberfläche”, die sich auf die Teile anwenden
+   lassen.
+5. **“Navigator”.** Der Inhalt des Modells, also seine Teile und Module, als Baum. Ein Klick auf
+   eine Zeile wählt das zugehörige Element in der Ansicht aus. Eine farbige Linie am linken Rand
+   führt vom Dateinamen bis zu dem Modul oder Teil, das gerade geöffnet ist. Eine Zeile lässt sich
+   durch Ziehen verschieben. Wenn Sie zum Beispiel ein Teil auf die Zeile eines Moduls ziehen, wird
+   es in das Modul eingeordnet. Wenn Sie beim Ziehen in die Nähe des oberen oder unteren Rands der
+   Liste kommen, scrollt die Liste. Wenn Sie kurz auf einer eingeklappten Zeile verweilen, wird
+   diese aufgeklappt.
+6. **Die Ansichtsleiste.** Sie enthält die Standardansichten, “Alles zeigen” für das ganze Modell,
+   “Parallelprojektion”, “Röntgenansicht” für den Blick ins Innere der Teile und “Schnitt anzeigen”.
+   In einem geöffneten Teil stehen am unteren Ende die Einstellungen für diese Ebene, zum Beispiel
    “Rest des Modells ausblenden”.
-7. **Die Statusleiste.** Links, was das aktive Werkzeug erwartet: was anzuklicken ist und welche
-   Tasten dabei helfen. Rechts “Maße”: Ein auf der Tastatur eingegebener Wert erscheint dort, ohne
-   dass Sie hineinklicken müssen.
-8. **Die [“Befehlspalette”](palette.md).** Findet jeden Befehl über seinen Namen.
-9. **[“Unterstützen”](support.md).** Um die Entwicklung von Skraft mit einer Spende zu
+7. **Die Statusleiste.** Links steht, was das aktive Werkzeug erwartet, also was anzuklicken ist und
+   welche Tasten dabei helfen. Rechts befindet sich das Feld “Maße”. Ein Wert, den Sie eintippen,
+   erscheint dort, ohne dass Sie vorher in das Feld klicken müssen.
+8. **Die [“Befehlspalette”](palette.md).** Hier lässt sich jeder Befehl über seinen Namen finden.
+9. **[“Unterstützen”](support.md).** Hier können Sie die Entwicklung von Skraft mit einer Spende
    unterstützen.
-10. **Das Symbol der Fernsteuerung.** Blass, solange sie ausgeschaltet ist; ein Klick öffnet sein
-   Menü, das sie für ein Skript oder einen [KI-Assistenten](ai-assistant.md) einschaltet
-   ([Die Fernsteuerung](advanced.md#die-fernsteuerung)).
-11. **Die “Einstellungen”.** Die Einstellungen der Anwendung, nach Registerkarten geordnet:
+10. **Das Symbol der Fernsteuerung.** Es ist blass, solange die Fernsteuerung ausgeschaltet ist. Ein
+    Klick öffnet ein Menü, in dem sie sich für ein Skript oder einen
+    [KI-Assistenten](ai-assistant.md) einschalten lässt (siehe [Die
+    Fernsteuerung](advanced.md#fernsteuerung)).
+11. **Die “Einstellungen”.** Hier wird die Anwendung eingestellt, auf den Registerkarten
     “Allgemein”, “Modell”, “Navigation”, “Oberfläche”, “Rendern” und “Tastenkürzel”.
 
 <!-- src: 9023fd36bcdc -->
-In der Mitte zeigt die **Ansicht** das Modell in 3D mit seinen drei Achsen: Rot, Grün und Blau
-(die Senkrechte). Die Bedienfelder der Bereiche 3 bis 5 lassen sich mit einem Klick auf ihren
-Titel einklappen und durch Ziehen am Titel verschieben.
+In der Mitte zeigt die **Ansicht** das Modell in 3D mit seinen drei Achsen: Rot, Grün und Blau (die
+Senkrechte). Ein Klick auf den Titel klappt ein Bedienfeld (Bereiche 3 bis 5) ein. Durch Ziehen am
+Titel lässt es sich verschieben.
 
 <!-- src: d170d35ed752 -->
-Unten in der Mitte erscheinen die **Meldungen**: ein Teil erstellt, eine Operation abgelehnt, eine
-Datei gespeichert. Ein Klick schließt eine Meldung; die meisten verschwinden von selbst. Ein
-geöffnetes Dialogfeld liegt vor dem ganzen Bildschirm, den es abdunkelt, außer vor diesen
-Meldungen: Sie bleiben darüber lesbar.
+Unten in der Mitte erscheinen **Meldungen**, zum Beispiel wenn ein Teil erstellt, eine Operation
+abgelehnt oder eine Datei gespeichert wurde. Die meisten verschwinden von selbst. Ein Klick auf eine
+Meldung schließt sie. Ist ein Dialog geöffnet, wird der ganze Bildschirm dahinter abgedunkelt. Nur
+die Meldungen bleiben im Vordergrund und lesbar.
 
 <!-- src: f04b7286f58a -->
-Oben enthält die Titelleiste auch das Menü “Datei”, Rückgängig und Wiederholen sowie eine
-Registerkarte für jedes geöffnete Dokument. Das Menü “Datei” öffnet auch dieses Handbuch:
-“Benutzerhandbuch”.
+Die Titelleiste oben enthält außerdem das Menü “Datei”, die Schaltflächen zum Rückgängigmachen und
+Wiederholen sowie einen Tab für jedes geöffnete Dokument. Auch dieses Handbuch lässt sich über das
+Menü “Datei” öffnen: “Benutzerhandbuch”.

@@ -8,8 +8,8 @@ Ansicht wird aufgeschnitten, die Teile selbst bleiben unverändert. Die Schnittf
 schraffiert.
 
 <!-- src: 3a0ea3bc80cc -->
-Zu finden auf der Registerkarte “Prüfen” in der Gruppe “Schnitt”. Ein Tastenkürzel ist
-standardmäßig nicht belegt.
+Der Befehl befindet sich auf der Registerkarte “Prüfen” in der Gruppe “Schnitt”. Ein Tastenkürzel
+ist standardmäßig nicht belegt.
 
 <!-- src: c1c2736dcbb4 -->
 ## Schritt für Schritt

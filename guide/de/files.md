@@ -2,19 +2,19 @@
 # Dateien und Dokumente
 
 <!-- src: c486e5c1ee07 -->
-## Die Startseite
+## Startseite
 
 <!-- src: c956aeedb776 -->
-Beim Start bietet die Startseite “Neues Dokument”, “Datei öffnen” und
-“STEP- oder SKP-Datei importieren” an und listet “Zuletzt benutzte Dateien” auf. Zurück zu ihr
-führt ein Klick auf das Skraft-Logo, oben links in der Titelleiste, oder “Startseite” in der
-[“Befehlspalette”](palette.md).
+Beim Start von Skraft erscheint die Startseite. Hier können Sie “Neues Dokument”, “Datei öffnen”
+oder “STEP- oder SKP-Datei importieren” wählen. Außerdem sind unter “Zuletzt benutzte Dateien” die
+letzten Dateien aufgelistet. Um zur Startseite zurückzukehren, oben links in der Titelleiste das
+Skraft-Logo anklicken oder in der [“Befehlspalette”](palette.md) “Startseite” wählen.
 
 <!-- src: 409cde4e85ba -->
 ![Die Startseite](../images/de/files-01-start.png)
 
 <!-- src: 6664e27b510b -->
-## Das Menü “Datei”
+## Menü “Datei”
 
 <!-- src: ec068d16be2e -->
 ![Das Menü “Datei”](../images/de/files-02-menu.png)
@@ -22,22 +22,22 @@ führt ein Klick auf das Skraft-Logo, oben links in der Titelleiste, oder “Sta
 <!-- src: 0b80b4b83e8e -->
 - “Neu” öffnet ein leeres Dokument in einem neuen Tab.
 - “Öffnen” öffnet eine Skraft-Datei (`.skraft`).
-- “Importieren” öffnet eine STEP-Datei, wie CAD-Programme sie lesen, oder eine SketchUp-Datei
-  (`.skp`) mit ihren Modulen. Was in SketchUp ausgeblendet ist, direkt oder über seinen Tag, kommt
-  ausgeblendet an: Es lässt sich im “Navigator” einblenden ([Die Ansicht](view.md)) und zählt
-  nicht in der “Stückliste”, solange es ausgeblendet bleibt.
-- “Speichern” und “Speichern unter” schreiben das Dokument in eine `.skraft`-Datei.
-- “Tab schließen” schließt das Dokument; hat es nicht gespeicherte Änderungen, bietet Skraft an,
+- “Importieren” öffnet eine STEP-Datei, ein Format, das CAD-Programme lesen, oder eine
+  SketchUp-Datei (`.skp`) mit ihren Modulen. Was in SketchUp direkt oder über seinen Tag
+  ausgeblendet ist, ist auch in Skraft zunächst ausgeblendet. Es lässt sich im “Navigator”
+  einblenden (siehe [Die Ansicht](view.md)). Solange es ausgeblendet ist, wird es in der
+  “Stückliste” nicht mitgezählt.
+- “Speichern” und “Speichern unter” speichern das Dokument in einer `.skraft`-Datei.
+- “Tab schließen” schließt das Dokument. Enthält es nicht gespeicherte Änderungen, bietet Skraft an,
   sie zu speichern.
-- “Über Skraft” nennt die Version und die Lizenz, und “Benutzerhandbuch” öffnet dieses Handbuch.
+- “Über Skraft” zeigt die Version und die Lizenz an, “Benutzerhandbuch” öffnet dieses Handbuch.
 - “Beenden” schließt Skraft.
 
 <!-- src: 06da0df1953d -->
-Das Menü listet auch die zuletzt geöffneten Dateien auf, die sich mit einem Klick wieder öffnen
-lassen.
+Das Menü listet außerdem die zuletzt geöffneten Dateien auf. Ein Klick öffnet sie wieder.
 
 <!-- src: f555d6d5c280 -->
-Ihre Tastenkürzel (⌘ auf dem Mac, sonst Strg):
+Die Tastenkürzel der Befehle (⌘ auf dem Mac, sonst Strg):
 
 <!-- src: d9c4304d30b8 -->
 | Befehl | Tastenkürzel |
@@ -51,62 +51,62 @@ Ihre Tastenkürzel (⌘ auf dem Mac, sonst Strg):
 | “Tab schließen” | ⌘W |
 
 <!-- src: 7da33bfa7958 -->
-## Die automatische Sicherung
+## Automatische Sicherung
 
 <!-- src: 0505b1b61304 -->
-Skraft sichert geänderte Dokumente von selbst, wenige Sekunden nach jeder Änderung, und zwar
-getrennt: In die Datei des Dokuments schreibt nur “Speichern”. Wird Skraft geschlossen, ohne dass
-diese Dokumente gespeichert sind — ein Abbruch durch einen Fehler, der Computer ausgeschaltet, der
-Tab des Browsers geschlossen —, bietet es sie beim nächsten Start unter
-“Nicht gespeicherte Arbeit wiederherstellen” an: die Liste der Dokumente und den Zeitpunkt ihrer
-letzten Sicherung.
+Skraft sichert geänderte Dokumente automatisch wenige Sekunden nach jeder Änderung. Diese Sicherung
+ist von der Datei des Dokuments getrennt, in die nur “Speichern” schreibt. Es kann vorkommen, dass
+Skraft geschlossen wird, bevor die Dokumente gespeichert sind, etwa weil ein Fehler aufgetreten ist,
+der Computer ausgeschaltet oder der Browsertab geschlossen wurde. Dann erscheint beim nächsten Start
+der Dialog “Nicht gespeicherte Arbeit wiederherstellen”. Er listet die Dokumente mit dem Zeitpunkt
+ihrer letzten Sicherung auf.
 
 <!-- src: b834c26cbdc3 -->
-- “Wiederherstellen” öffnet sie wieder, mit ihren nicht gespeicherten Änderungen, die danach zu
-  speichern sind.
+- “Wiederherstellen” öffnet die Dokumente mit ihren nicht gespeicherten Änderungen. Danach müssen
+  sie noch gespeichert werden.
 - “Ignorieren” verwirft sie.
-- Ein Klick neben den Dialog verschiebt die Frage auf den nächsten Start.
+- Bei einem Klick neben den Dialog fragt Skraft beim nächsten Start erneut.
 
 <!-- src: c5d00f13308f -->
-Nach einem Abbruch durch einen Fehler nennt der Dialog dessen Ursache, und “Fehler melden” kopiert
-den Bericht dazu und öffnet eine vorausgefüllte Meldung auf GitHub, die Sie selbst ergänzen und
-absenden (ein GitHub-Konto ist erforderlich). Diese Meldung ist öffentlich: Ihr Name und die Namen
-Ihrer Dateien werden aus dem Bericht entfernt, lesen Sie ihn vor dem Absenden aber noch einmal
-durch. Die allerletzten Sekunden der Arbeit vor dem Abbruch können fehlen.
+Nach einem Absturz nennt der Dialog auch die Ursache. “Fehler melden” kopiert den Fehlerbericht und
+öffnet auf GitHub eine vorausgefüllte Meldung, die Sie selbst ergänzen und absenden. Dafür ist ein
+GitHub-Konto erforderlich. Die Meldung ist öffentlich. Ihr Name und die Namen Ihrer Dateien werden
+aus dem Bericht entfernt, lesen Sie ihn vor dem Absenden aber trotzdem noch einmal durch. Die
+letzten Sekunden der Arbeit vor dem Absturz können fehlen.
 
 <!-- src: 546e3a1bbf9c -->
 ## Exportieren
 
 <!-- src: f5f8c0a62d08 -->
-“Exportieren” schreibt das Modell oder einen Teil davon für ein anderes Programm: als STEP, mit den
-exakten Volumenkörpern; als SKP für SketchUp; als STL oder 3MF für den 3D-Druck. Die drei letzten
-zerlegen gekrümmte Flächen in Facetten, je nach “Facetten” mehr oder weniger fein.
+“Exportieren” speichert das Modell oder einen Teil davon für ein anderes Programm: als STEP mit den
+exakten Volumenkörpern, als SKP für SketchUp oder als STL oder 3MF für den 3D-Druck. Bei SKP, STL
+und 3MF werden gekrümmte Flächen in Facetten zerlegt. Wie fein sie sind, legt “Facetten” fest.
 
 <!-- src: fb2e95bf3f2f -->
-Für den 3D-Druck ist 3MF am vollständigsten: Jedes Teil ist darin ein Objekt an seinem Platz, mit
-seiner Farbe, das die Druckvorbereitung (der Slicer) einzeln verschiebt oder ausrichtet; die Maße
-sind in Millimetern angegeben. STL fasst alles in einem einzigen Netz ohne Farbe zusammen; die
-Slicer lesen es in Millimetern.
+Für den 3D-Druck ist 3MF das vollständigste Format. Jedes Teil ist darin ein eigenes Objekt an
+seinem Platz und mit seiner Farbe, das sich im Slicer (der Software zur Druckvorbereitung) einzeln
+verschieben und ausrichten lässt. Die Maße sind in Millimetern angegeben. STL fasst alles in einem
+einzigen Netz ohne Farbe zusammen, dessen Maße die Slicer als Millimeter lesen.
 
 <!-- src: b1a30f26908f -->
-Der Dialog öffnet sich wieder mit dem Format des letzten Exports. Das Menü “Voreinstellungen”
-bewahrt benannte Formate auf ("STL für den Drucker", "SKP für den Kunden"), die sich mit einem
-Klick übernehmen lassen, und “Meine Standardwerte”.
+Beim Öffnen zeigt der Dialog das Format des letzten Exports. Im Menü “Voreinstellungen” lassen sich
+Formate unter einem Namen speichern, zum Beispiel "STL für den Drucker" oder "SKP für den Kunden",
+und mit einem Klick wieder übernehmen. Dort befindet sich auch “Meine Standardwerte”.
 
 <!-- src: e74644913a1e -->
 ![Der Dialog “Exportieren”](../images/de/files-03-export.png)
 
 <!-- src: 5d555dcfa23e -->
-## Die Tabs
+## Tabs
 
 <!-- src: f645ff25ecae -->
-Jedes geöffnete Dokument hat seinen Tab in der Titelleiste; ein Punkt hinter dem Namen weist auf
-nicht gespeicherte Änderungen hin. Das `+` öffnet ein neues Dokument. “Nächster Tab” und
-“Vorheriger Tab” wechseln vom einen zum anderen, auf der Tastatur Strg+Tab und Strg+Umschalt+Tab,
+Jedes geöffnete Dokument hat in der Titelleiste einen eigenen Tab. Ein Punkt hinter dem Namen weist
+auf nicht gespeicherte Änderungen hin. `+` öffnet ein neues Dokument. “Nächster Tab” und “Vorheriger
+Tab” wechseln zwischen den Dokumenten. Die Tastenkürzel dafür sind Strg+Tab und Strg+Umschalt+Tab,
 auch auf dem Mac.
 
 <!-- src: 822e41c0accd -->
 ![Zwei geöffnete Dokumente](../images/de/files-04-tabs.png)
 
 <!-- src: b25f423d967d -->
-“Nach Updates suchen” zeigt, ob eine neuere Version erschienen ist.
+“Nach Updates suchen” zeigt an, ob eine neuere Version verfügbar ist.
