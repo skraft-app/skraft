@@ -7,6 +7,27 @@ What changes in Skraft from one release to the next, for its users. The format f
 An entry is written when a version is tagged (`/sk-changelog` in Claude Code, from
 `scripts/changelog.sh`). The release workflow publishes it as the text of the GitHub Release.
 
+## [0.0.23] - 2026-12-26
+
+### Added
+- **Round**, **Chamfer** and **Taper** now have a **Scope** option when you use them on a closed part that is placed several times. By default, every instance changes, and the other instances are marked in the view. You can also choose to change only the one you clicked.
+
+### Changed
+- **Stretch**: in an open part, the tool now works on the bodies you select or click, as **Move** and **Rotate** do, and Esc lets you choose another body. It no longer stretches the whole part from inside. To do that, close the part first.
+- In an open part, the hints of the tools that work on bodies now say “body” instead of “part or module”. Those of **Reorient** make it clear that it changes the open part.
+- The English interface, user guide and changelog have been rewritten in simpler, more natural American English. Some labels and messages have changed.
+- User guide: a few inaccurate statements have been corrected, about **Slice**, **Trim**, **Stretch**, fillets and resetting a field.
+- Materials: you can paste a whole size, such as “2440 x 1220”, into a size field. Each dimension goes into its own field.
+
+### Fixed
+- Some files could no longer be opened after they were saved, after certain changes to sliced or paneled parts. This no longer happens. Files that were refused because the source part of a paneling or a slicing was empty open again.
+- **Detach** and **Stretch** no longer fail on a panel when panels of the same shape have linked machinings.
+- When several copies of a sliced or paneled part exist and you change the source part for only one of them, the result is now correct. The whole source part could take the place of a slab, a slab or panel you had moved kept its old shape, and a panel could get a hole drilled in another one.
+- **Round** and **Make Unique** now work on a single slab or panel that shares its part with others, without losing the round.
+- You can now remove a round, chamfer or taper from a body inside the source part of a paneling or a slicing, and move bodies into or out of a composition there.
+- **Flip**, **Distribute**, **Slice** and **Trim**: while you select several items with Shift, the hint no longer says that releasing Shift copies the selection.
+- Materials: when one dimension of a size is missing, the field is now marked as wrong. Previously, the changes to the material type were silently lost.
+
 ## [0.0.22] - 2026-12-24
 
 ### Added
