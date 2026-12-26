@@ -1525,7 +1525,7 @@ impl Tool for PrismTool {
         Preview { drawing, inference, body, tip, ..Default::default() }
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         if self.made.is_some() {
             return t!("tool.prism.hint.again");
         }

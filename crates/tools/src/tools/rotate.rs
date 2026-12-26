@@ -392,12 +392,16 @@ impl Tool for RotateTool {
         }
     }
 
-    fn status(&self) -> String {
+    fn status(&self, cx: &Cx<'_>) -> String {
         if let Some(Made { step: done, .. }) = &self.done {
             return if done.copy { t!("tool.rotate.hint.array") } else { t!("tool.rotate.hint.again") };
         }
         let hint = match self.state {
-            State::Center if self.picking() => self.picker.status(t!("tool.rotate.hint.pick"), t!("tool.rotate.hint.gather")),
+            State::Center if self.picking() => self.picker.status_in(
+                cx,
+                [t!("tool.rotate.hint.pick"), t!("tool.rotate.hint.pick_body")],
+                [t!("tool.rotate.hint.gather"), t!("tool.rotate.hint.gather_body")],
+            ),
             State::Center => t!("tool.rotate.hint.center", copy_key = super::copy_key()),
             State::Reference { .. } => return t!("tool.rotate.hint.reference"),
             State::Angle { .. } => t!("tool.rotate.hint.angle"),

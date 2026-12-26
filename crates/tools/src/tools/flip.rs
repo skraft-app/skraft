@@ -158,8 +158,12 @@ impl Tool for FlipTool {
         p
     }
 
-    fn status(&self) -> String {
-        self.picker.status(t!("tool.flip.hint.pick"), t!("tool.handle.hint.gather"))
+    fn status(&self, cx: &Cx<'_>) -> String {
+        self.picker.status_in(
+            cx,
+            [t!("tool.flip.hint.pick"), t!("tool.flip.hint.pick_body")],
+            [t!("tool.handle.hint.gather"), t!("tool.handle.hint.gather_body")],
+        )
     }
 
     fn busy(&self) -> bool {

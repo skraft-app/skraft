@@ -252,7 +252,7 @@ impl Tool for PaintTool {
         }
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         match &self.marquee {
             Some(m) if m.crossing => t!("tool.select.hint.crossing"),
             Some(_) => t!("tool.select.hint.window"),

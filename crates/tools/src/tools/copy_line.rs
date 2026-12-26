@@ -285,7 +285,7 @@ impl Tool for CopyLineTool {
         p
     }
 
-    fn status(&self) -> String {
+    fn status(&self, cx: &Cx<'_>) -> String {
         // Done (the previous tool): what it takes after.
         if self.base.done.is_some() {
             return t!("tool.copy_line.hint.again");
@@ -293,7 +293,11 @@ impl Tool for CopyLineTool {
         if self.base.aimed {
             return t!("tool.copy_line.hint.place", copy_key = copy_key());
         }
-        self.base.picker.status(t!("tool.copy_line.hint.pick"), t!("tool.handle.hint.gather"))
+        self.base.picker.status_in(
+            cx,
+            [t!("tool.copy_line.hint.pick"), t!("tool.copy_line.hint.pick_body")],
+            [t!("tool.handle.hint.gather"), t!("tool.handle.hint.gather_body")],
+        )
     }
 
     fn vcb(&self) -> Option<Vcb> {

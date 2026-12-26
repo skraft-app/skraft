@@ -256,7 +256,7 @@ impl Tool for CaptureTool {
         }
     }
 
-    fn status(&self) -> String {
+    fn status(&self, _: &Cx<'_>) -> String {
         t!("tool.capture.hint")
     }
 

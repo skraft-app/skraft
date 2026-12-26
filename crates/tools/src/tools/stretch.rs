@@ -1592,13 +1592,17 @@ impl Tool for StretchTool {
         p
     }
 
-    fn status(&self) -> String {
+    fn status(&self, cx: &Cx<'_>) -> String {
         if self.done.is_some() {
             return t!("tool.stretch.hint.again");
         }
         match (&self.state, self.aimed, self.mode) {
             (State::Grips, false, _) if self.split => t!("tool.stretch.hint.one_module"),
-            (State::Grips, false, _) => self.picker.status(t!("tool.stretch.hint.pick"), t!("tool.stretch.hint.gather")),
+            (State::Grips, false, _) => self.picker.status_in(
+                cx,
+                [t!("tool.stretch.hint.pick"), t!("tool.stretch.hint.pick_body")],
+                [t!("tool.stretch.hint.gather"), t!("tool.stretch.hint.gather_body")],
+            ),
             (State::Grips, true, Mode::Add) => t!("tool.stretch.hint.add"),
             (State::Grips, true, Mode::Remove) => t!("tool.stretch.hint.remove"),
             (State::Grips, true, Mode::Normal) if matches!(self.over, Over::Padlock(k) if self.fixed[k]) => {

@@ -39,9 +39,10 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
 ### The picking module
 
 - **One picking module** (`tools/kit/pick.rs`): the `Picker` (click, Shift clicks, rectangle;
-  `taken`, `selection`, `deep`, `shift_released`, `status(pick, gather)`), with a `Keep` filter
-  (the Stretch keeps the context's occurrences or the open part's bodies: `Picker::keeping`; a guide near the cursor not
-  kept, the solid under it). The copy tools, Distribute, Move, Rotate and the Stretch use it;
+  `taken`, `selection`, `deep`, `shift_released`, `status(pick, gather)`,
+  `status_in`: the same, its texts naming bodies in an open part), with a `Keep` filter
+  (the Stretch keeps the context's occurrences or the open part's bodies: `Picker::keeping`;
+  a guide near the cursor not kept, the solid under it). The copy tools, Distribute, Move, Rotate and the Stretch use it;
   the Stretch's plain click selects too. It picks with the scope (below).
 - **One picking step**: the copy tools' « armed » state is the `Picker`'s (`aims`, `drop`,
   `dropped`), and they draw it with `Picker::preview` (the part hovered at any depth), as Move,

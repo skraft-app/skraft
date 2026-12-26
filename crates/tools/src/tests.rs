@@ -14100,3 +14100,43 @@ fn node_tools_offer_the_scope_out_of_a_part() {
         assert!(scope(&e).is_none(), "{tell}: in a part open");
     }
 }
+
+/// In an open part, the tools' hints name what they pick there: bodies, not parts nor modules.
+#[test]
+fn the_picking_hints_name_the_bodies_of_an_open_part() {
+    let mut e = top_editor(Document::new());
+    let board = draw_box(&mut e, DVec3::ZERO, DVec3::new(400.0, 200.0, 0.0), "18");
+    let tools = [
+        ToolKind::Move,
+        ToolKind::Rotate,
+        ToolKind::Flip,
+        ToolKind::Stretch,
+        ToolKind::CopyLine,
+        ToolKind::CopyGrid,
+        ToolKind::Distribute,
+        ToolKind::Reorient,
+    ];
+    let hint = |e: &mut Editor, kind| {
+        e.set_tool(ToolKind::Select);
+        e.select(vec![]);
+        e.set_tool(kind);
+        e.status()
+    };
+    for kind in tools {
+        let s = hint(&mut e, kind);
+        assert!(s.contains("module") && !s.contains("corps"), "{kind:?}: {s}");
+    }
+    e.set_tool(ToolKind::Select);
+    e.enter(board);
+    for kind in tools {
+        let s = hint(&mut e, kind);
+        assert_eq!(s.contains("corps"), kind != ToolKind::Reorient, "{kind:?}: {s}");
+        assert!(!s.contains("module"), "{kind:?}: {s}");
+    }
+    // Shift held, bodies gathered.
+    e.set_tool(ToolKind::Move);
+    e.set_shift(true);
+    let at = px(&e, DVec3::new(100.0, 100.0, 18.0));
+    e.input(ToolInput::Click { px: at, mods: Modifiers { toggle: true, copy: false } });
+    assert!(e.status().contains("cliquer un corps"), "{}", e.status());
+}
