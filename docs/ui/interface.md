@@ -118,14 +118,16 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
 The rows of a level are listed by kind (`navigator.rs`, `ordered`): the modules before the
 parts, the groups (and the nodes) before the bodies; each kind in its order of creation. The
 button right of the search field (`icons::SORT_NAME`, handle `navigator:sort`, lit while on)
-lists each kind by name instead: the name the row shows first (an occurrence's own, else its
-component's; a body's own, else its definition's), case and accents ignored, numbers as
-numbers (« Pièce#2 » before « Pièce#10 »: `skraft_tools::search::NameKey`), equal names in
+lists each kind by name instead: by the definition's name (a component's, a body's), then by
+the occurrence's own, the occurrences without one last (`row_key`); case and accents ignored,
+numbers as numbers (« Pièce#2 » before « Pièce#10 »: `skraft_i18n::NameKey`), equal names in
 their order of creation. The search's rows follow the same order, and so do Shift ranges and
 the arrows. By name is an app preference (`Prefs::navigator_by_name`,
 `Action::NavigatorByName`), off by default; the model is left as it is.
 **Why:** the kinds apart, a module is found without reading every part. By name is a choice,
-not the default: a rename or a paint then moves the row away from under the pointer. The order
+not the default: a rename or a paint then moves the row away from under the pointer. The
+definition's name goes first so that the copies of a part stay together, and a copy that was
+given a name matters more than those that were not. The order
 of a level means nothing in the model (a part's bodies are a set,
 [Data model](../model/data-model.md)), so a sort only changes what is shown.
 
