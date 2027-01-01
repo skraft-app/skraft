@@ -234,7 +234,7 @@ definition applying to the entity, in its keys' order — its value, else its de
 then the values without a definition, their key greyed (the tooltip says so); a value set has a
 button to remove it. The editor follows the kind: a check box, a choice (framed as the
 material's), a colour button, else a framed field typed as the measurements box reads (`@`,
-expressions, the document's units; a money's currency after its amount, `12 €`, `@*2 usd`).
+expressions, the document's units; a money's symbol or not, `12 €`, `@*2`).
 Nothing shown when the entity has no value and no definition applies to it.
 
 **The definitions** are the model's: its entity info (its navigator row clicked) lists them

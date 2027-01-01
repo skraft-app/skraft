@@ -19,17 +19,36 @@ Decision record: [Typed properties, their schema optional](../decisions/0040-typ
 Props = key → Value
 Value = Bool | Int | Real | Text
       | Length (mm) | Area (mm²) | Volume (mm³) | Angle (rad) | Mass (kg)
-      | Money { amount, currency }      currency: ISO 4217 (« EUR »)
+      | Money                           an amount, in the document's currency (below)
       | Color [u8; 3]                   sRGB
       | Choice (one of its definition's choices)
       | List [Value]                    of one kind, no list in a list
 ```
 
-Each value is written with its kind (`{"length": 18.0}`, `{"money": {"amount": 12.5,
-"currency": "EUR"}}`): a key without a definition keeps its kind, whatever reads the file.
+Each value is written with its kind (`{"length": 18.0}`, `{"money": 12.5}`): a key without a definition keeps its kind, whatever reads the file.
 Lengths, areas, volumes, angles and masses are stored in the model's units and shown, typed, in
 the document's (`Settings::units`). A value is **well formed** when its numbers are finite, a
-currency named, a list's elements of one kind.
+list's elements of one kind.
+
+### Money
+
+A document has one currency, known by its **symbol** alone (`Settings::money`, « € » by default): free
+text the user types in the model's preferences (« CHF », « zł »), never empty. Every amount is in it: the
+materials' prices, the costs, the values of this kind. Typed, an amount takes the symbol before it,
+after it or not at all; another currency (`12 usd` among euros) does not read.
+
+`skraft_i18n::money` writes every amount, the support box's too ([Community](../ui/community.md)):
+
+- **The system's way**: the symbol before or after, a space or not, the thousands' and the decimal
+  separators ([Numbers and locale](../ui/texts.md#numbers-and-locale)). A symbol with a letter beside the
+  amount is always apart (`CHF 12`).
+- **A cost computed** (`Money::cost`) is rounded to the document's choice, two decimals or none.
+- **An amount given** (`Money::given`) is never rounded: no decimals when it is whole, two at least
+  otherwise (`12 €`, `12,50 €`).
+
+*Why a symbol, not a currency's code:* Skraft converts nothing, so a list of currencies only kept out
+those it lacked, and wrote « $ » for three of them. *Why the system's way, not the symbol's nor the
+texts' language:* it is how the user reads numbers everywhere else.
 
 **A key** is `<namespace>.<name>`: the namespace in lowercase ASCII letters, digits, `_` or
 `-`, the name not empty, no control character. `user.*` for what the user declares;

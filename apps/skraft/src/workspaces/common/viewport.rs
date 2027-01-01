@@ -552,8 +552,8 @@ impl Viewport {
         let occurrences: usize = editor.scene().placements().map(|(_, p)| p.len()).sum();
         // The parts drawn from a finer mesh (docs/render/display.md#display-tiers).
         let refined = match editor.scene().refined() {
-            (0, _) => count(0),
-            (n, finest) => t!("render_stats.refined_value", n = count(n as u64), k = finest),
+            (0, _) => skraft_i18n::integer(0),
+            (n, finest) => t!("render_stats.refined_value", n = skraft_i18n::integer(n as u64), k = finest),
         };
         let rows = [
             (t!("render_stats.fps"), format!("{}", tm.frames.len())),
@@ -561,22 +561,22 @@ impl Viewport {
             (t!("render_stats.view_cpu"), format!("{:.2} ms", tm.view_ms)),
             (t!("render_stats.render_cpu"), format!("{:.2} ms", tm.render_ms)),
             (t!("render_stats.picture"), if tm.redrawn { t!("render_stats.redrawn") } else { t!("render_stats.kept") }),
-            (t!("render_stats.draw_calls"), count(r.draw_calls as u64)),
-            (t!("render_stats.triangles"), count(r.triangles)),
-            (t!("render_stats.instances"), count(r.instances as u64)),
-            (t!("render_stats.culled"), count(r.culled as u64)),
+            (t!("render_stats.draw_calls"), skraft_i18n::integer(r.draw_calls as u64)),
+            (t!("render_stats.triangles"), skraft_i18n::integer(r.triangles)),
+            (t!("render_stats.instances"), skraft_i18n::integer(r.instances as u64)),
+            (t!("render_stats.culled"), skraft_i18n::integer(r.culled as u64)),
             (t!("render_stats.refined"), refined),
-            (t!("render_stats.lines"), count(r.lines as u64)),
-            (t!("render_stats.boxes"), count(r.boxes as u64)),
+            (t!("render_stats.lines"), skraft_i18n::integer(r.lines as u64)),
+            (t!("render_stats.boxes"), skraft_i18n::integer(r.boxes as u64)),
             (t!("render_stats.upload"), bytes(r.upload_bytes)),
-            (t!("render_stats.meshes"), format!("{} · {}", count(meshes as u64), bytes(mesh_bytes))),
+            (t!("render_stats.meshes"), format!("{} · {}", skraft_i18n::integer(meshes as u64), bytes(mesh_bytes))),
             (t!("render_stats.gpu_total"), bytes(gpu.total() + kept)),
             (t!("render_stats.gpu_target"), bytes(gpu.target)),
             (t!("render_stats.gpu_textures"), bytes(gpu.textures)),
             (t!("render_stats.gpu_pictures"), bytes(gpu.pictures + kept)),
             (t!("render_stats.gpu_frame"), bytes(gpu.frame_buffers)),
-            (t!("render_stats.occurrences"), count(occurrences as u64)),
-            (t!("render_stats.selection"), count(editor.selection().len() as u64)),
+            (t!("render_stats.occurrences"), skraft_i18n::integer(occurrences as u64)),
+            (t!("render_stats.selection"), skraft_i18n::integer(editor.selection().len() as u64)),
             (t!("render_stats.size"), format!("{} × {}", self.size[0], self.size[1])),
         ];
         let label_width = rows.iter().map(|(l, _)| l.chars().count()).max().unwrap_or(0);
@@ -1521,19 +1521,6 @@ impl Translated<'_> {
             });
         }
     }
-}
-
-/// `n` with its thousands apart ("40 000").
-fn count(n: u64) -> String {
-    let digits = n.to_string();
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i).is_multiple_of(3) {
-            out.push('\u{202F}');
-        }
-        out.push(c);
-    }
-    out
 }
 
 /// A size in bytes, in the largest unit that keeps it above 1.

@@ -316,6 +316,25 @@ fn list_separators() {
 }
 
 #[test]
+fn money_as_the_system_writes_it() {
+    assert_eq!(money(1240.0, "€", Some(2)), "1\u{202F}240,00\u{A0}€");
+    assert_eq!(money(1_234_567.5, "€", Some(0)), "1\u{202F}234\u{202F}568\u{A0}€");
+    // As it is: no needless decimals, but never a single one.
+    assert_eq!([12.0, 12.5, 0.125, 0.0].map(|x| amount(x, None)), ["12", "12,50", "0,125", "0"]);
+    assert_eq!([-0.001, -12.0].map(|x| amount(x, Some(2))), ["0,00", "-12,00"], "no -0");
+    let english = MoneyFormat { group: ',', before: true, space: false };
+    with_separators('.', None, || {
+        with_money_format(english, || {
+            assert_eq!(money(1240.0, "€", Some(2)), "€1,240.00");
+            assert_eq!(money(-5.0, "$", None), "-$5");
+            assert_eq!(money(12.0, "CHF", None), "CHF\u{A0}12", "a word apart from the amount");
+            assert_eq!(money(12.0, "", None), "12");
+        });
+    });
+    with_money_format(english, || assert_eq!(amount(1240.5, None), "1\u{202F}240,50", "never the decimal separator"));
+}
+
+#[test]
 fn plurals() {
     assert!(!is_plural("fr", 0) && !is_plural("fr", 1) && is_plural("fr", 2));
     assert!(is_plural("en", 0) && !is_plural("en-GB", 1) && is_plural("en", 2));

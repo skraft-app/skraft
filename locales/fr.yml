@@ -816,8 +816,6 @@ support:
   # Above the tiers, all of them monthly; or not.
   monthly: "Offrir chaque mois"
   choose: "Choisir un soutien"
-  # An amount (`value`, `symbol`: « 3 », « € »).
-  money: "%{value} %{symbol}"
   # After a tier's amount: how often.
   month: "/ mois"
   year: "/ an"
@@ -1105,7 +1103,9 @@ prefs:
     units: "Unités"
     lengths: "Longueurs"
     decimals: "Décimales"
-    currency: "Devise"
+    currency: "Symbole monétaire"
+    currency_tip: "Écrit avec les prix, les coûts et les propriétés « Prix » : « € », « CHF », « zł ». Sa place et les séparateurs suivent les réglages du système"
+    costs: "Coûts"
     unit_symbol: "Afficher l'unité"
     unit_symbol_tip: "« 12,5 mm » plutôt que « 12,5 » dans les dimensions ; une valeur saisie sans unité reste dans celle du modèle"
     example: "Exemple"

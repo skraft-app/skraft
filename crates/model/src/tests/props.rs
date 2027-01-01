@@ -34,7 +34,7 @@ fn properties_are_typed_kept_by_copies_and_saved() {
         let p = h.document().part(part).unwrap();
         (p.bodies[0].id, p.children[0].id)
     };
-    let price = Value::Money { amount: 12.5, currency: "EUR".into() };
+    let price = Value::Money(12.5);
     let targets = [
         (PropTarget::Component(root), EntityKind::Model),
         (PropTarget::Component(part), EntityKind::Part),
@@ -78,7 +78,7 @@ fn properties_are_typed_kept_by_copies_and_saved() {
     let file = doc.to_file().unwrap();
     assert_eq!(Document::from_file(&file).unwrap(), *doc);
     let document = String::from_utf8(unzip(&file)["document.json"].clone()).unwrap();
-    assert!(document.contains(r#""user.prix": {"#) && document.contains(r#""currency": "EUR""#), "{document}");
+    assert!(document.contains(r#""user.prix": {"#) && document.contains(r#""money": 12.5"#), "{document}");
 
     // Refused: a key without its namespace, a number not finite, an unknown entity.
     let bad = |op| matches!(h.document().prepare(&op), Err(Error::Invalid(Refusal::BadPropKey | Refusal::BadPropValue)));

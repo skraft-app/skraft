@@ -54,7 +54,12 @@ s'annule comme toute autre modification. Sans document ouvert, l'onglet est vide
 - « Afficher l'unité » : "12,5 mm" plutôt que "12,5".
 - « Exemple » : une longueur écrite avec les réglages choisis ; le signe ~ devant elle dit
   qu'elle est arrondie.
-- « Devise » : celle des prix des [matières](materials.md).
+- « Symbole monétaire » : celui des prix des [matières](materials.md) et des coûts, à taper
+  librement : €, CHF, zł. Skraft ne convertit pas les montants : changer de symbole ne change que
+  ce qui est écrit.
+- « Coûts » : avec ou sans centimes. Un prix que vous avez tapé garde toujours les siens.
+
+La place du symbole et la façon de séparer les milliers suivent les réglages de votre système.
 
 Pour retrouver ces réglages dans les prochains documents, cliquer « Utiliser pour les nouveaux
 modèles ». Les documents existants ne changent pas. À l'inverse, « Reprendre les réglages par

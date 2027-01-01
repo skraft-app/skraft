@@ -561,7 +561,7 @@ impl Dialog {
             }
             Tab::Attributes => {
                 let (key_list, labels): (Vec<RateKey>, Vec<StdKey>) = rate_keys(&spec, &units).into_iter().unzip();
-                let currency = self.draft.document().settings().currency.symbol().to_owned();
+                let currency = self.draft.document().settings().money.symbol.clone();
                 let texts = &mut self.texts;
                 // Their standards chosen across the labels' column: 6 columns of 12, as OpenCutList's.
                 form_columns(ui, 6.0, |f| {
