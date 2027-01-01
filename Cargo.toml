@@ -119,9 +119,6 @@ debug = false
 [profile.release]
 opt-level = 3
 lto = "thin"
-# One unit per crate, not 16: a generic function is no longer compiled once in each (the kernel
-# 13 % smaller, 2 % faster), for a build about twice as long.
-codegen-units = 1
 
 [patch.crates-io]
 # winit 0.30.13 with the app's cursors right on macOS (docs/ui/cursors.md): a custom cursor's
