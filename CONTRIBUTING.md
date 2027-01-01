@@ -1,15 +1,30 @@
 # Contributing to Skraft
 
-Thank you for your interest in Skraft. The project is at an early stage: bug reports, ideas and
-focused pull requests are all welcome.
+Thank you for your interest in Skraft. The project is at an early stage, and the best
+way to help is to **open an issue** rather than a pull request.
 
-## Before you start
+## Issues first
+
+A clear bug report or a well-described need is worth more to us than a patch. A good issue explains
+what happens, how to reproduce it and, if you have found it, where it comes from. We credit the
+people who report the problems we fix.
 
 - **A bug:** open an issue with your Skraft version, your system, the steps to reproduce it and,
   if you can share it, the file that shows it.
-- **A new tool, a change to the file format or to how the app is organised:** open an issue
-  first, so that we can agree on the design before you spend time on it.
+- **An idea or a new tool:** describe what you are trying to do and what gets in your way, before
+  any solution.
 - **A security problem:** do not open a public issue, follow [SECURITY.md](SECURITY.md).
+
+## Pull requests
+
+Please do not open a pull request unless we have agreed on it in an issue. Otherwise, we will
+probably close it, even if the code is good, and make the change ourselves:
+
+- Writing the code is rarely the hard part. We also use AI tools, so a generated patch saves us
+  little time. What we lack is what you see when you use Skraft on your own projects.
+- Each change has to fit the design of the whole app, which often means rewriting it.
+
+The rest of this page is for pull requests we have agreed on, and for anyone who builds Skraft.
 
 ## Build and test
 

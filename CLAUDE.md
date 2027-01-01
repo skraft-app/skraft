@@ -118,7 +118,9 @@ workspaces' (`workspaces/common/`, then one folder per workspace, each with `car
   may lag, `scripts/check.sh --release` refusing a tag while they do
   ([docs/guide.md](docs/guide.md#translations)).
 - `CHANGELOG.md`: one entry per `v*` tag, for users, written with the `/sk-changelog` skill,
-  which runs `scripts/check.sh --release` first.
+  which runs `scripts/check.sh --release` first. A commit that answers an issue quotes it
+  (`#84`): the entry credits who opened it from there, as [CONTRIBUTING.md](CONTRIBUTING.md)
+  promises (`scripts/changelog.sh --uncredited` lists who is missing).
 - **The project's Claude Code skills** (`.claude/skills/`, shared with every contributor) are
   named `sk-<name>` (`/sk-changelog`), apart from Claude Code's own commands. They rely only on
   what the repository holds, never on the private `docs/REVIEW.md` unless it exists.
