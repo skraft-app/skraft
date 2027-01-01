@@ -71,6 +71,7 @@ pub struct SkraftApp {
     /// The app's messages (a file not opened, « Enregistré »…); the status bar keeps the
     /// tools' hints.
     toasts: Toasts,
+    window_title: crate::window::title::WindowTitle,
     /// The interface's zoom, shown a moment when it changes.
     zoom_label: crate::window::zoom_label::ZoomLabel,
     /// The zoom egui was last seen or set at (`None`: not yet, the preference's goes first).
@@ -416,6 +417,7 @@ impl SkraftApp {
             viewport,
             inbox: Inbox::default(),
             toasts,
+            window_title: Default::default(),
             zoom_label: Default::default(),
             zoom_applied: None,
             keymap: Keymap::new(&prefs.shortcuts),

@@ -208,8 +208,7 @@ impl SkraftApp {
         }
     }
 
-    #[cfg_attr(target_arch = "wasm32", allow(unused_variables))]
-    pub(super) fn show_window_title(&self, ctx: &egui::Context) {
+    pub(super) fn show_window_title(&mut self, ctx: &egui::Context) {
         // Still the window's title where the OS shows it (Window menu, Mission Control).
         // A dev build says which (several may run, one per worktree).
         let app = crate::system::identity::build().map_or_else(|| "Skraft".to_owned(), |b| format!("Skraft [{}]", b.label()));
@@ -217,15 +216,7 @@ impl SkraftApp {
             Some(d) => format!("{app} — {}{}", d.name(), if d.modified() { " •" } else { "" }),
             None => app,
         };
-        #[cfg(not(target_arch = "wasm32"))]
-        ctx.send_viewport_cmd(egui::ViewportCommand::Title(title));
-        // eframe's web backend ignores that command, with a console warning at each frame.
-        #[cfg(target_arch = "wasm32")]
-        if let Some(page) = web_sys::window().and_then(|w| w.document()) {
-            if page.title() != title {
-                page.set_title(&title);
-            }
-        }
+        self.window_title.show(ctx, title);
     }
 
     /// The title bar; the compact one gives the room it leaves free.

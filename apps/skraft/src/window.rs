@@ -9,6 +9,7 @@ pub(crate) mod native_menu;
 pub(crate) mod ribbon;
 pub(crate) mod start;
 pub(crate) mod tabs;
+pub(crate) mod title;
 pub(crate) mod titlebar;
 pub(crate) mod toasts;
 pub(crate) mod too_small;
