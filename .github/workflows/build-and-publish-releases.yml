@@ -14,6 +14,9 @@
 # - The Release's text is the version's CHANGELOG.md entry (scripts/release-notes.sh, written
 #   with `/sk-changelog` in Claude Code): a release without one stops at the Plan job, before the
 #   builds.
+# - Each platform's symbols (`*.symbols.gz`, Windows' `.symbols.zip`) go with its installer: the
+#   executables shipped have none, and a crash's report is read with them
+#   (scripts/symbolicate.sh, docs/io/autosave.md#the-frames-names).
 # - The Release also carries SHA256SUMS, the files' SHA-256, and each file has a build
 #   provenance attestation of this workflow (`gh attestation verify <file> -R skraft-app/skraft`).
 name: Build and Publish Releases

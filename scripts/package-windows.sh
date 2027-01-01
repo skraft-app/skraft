@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Packages a release build for Windows into dist/release/: Skraft-<version>-windows-<arch>.msi
 # (WiX 5, packaging/windows/skraft.wxs) and the bare executable zipped (no install), each with
-# LICENSE.txt and THIRD-PARTY-LICENSES.txt.
+# LICENSE.txt and THIRD-PARTY-LICENSES.txt; and the executable's symbols, its .pdb zipped
+# (docs/io/autosave.md#the-frames-names).
 # Runs in Git Bash on Windows, the WiX tool and its UI extension installed (dotnet tool install
 # --global wix --version 5.0.2; wix extension add --global WixToolset.UI.wixext/5.0.2) and
 # cargo-about (scripts/third-party-licenses.sh).
@@ -14,6 +15,8 @@ arch="${target%%-*}"
 case "$arch" in x86_64) wix_arch=x64 ;; aarch64) wix_arch=arm64 ;; *) echo "unknown arch $arch" >&2; exit 1 ;; esac
 exe="target/$target/release/skraft.exe"
 [ -f "$exe" ] || { echo "no $exe: build it first" >&2; exit 1; }
+pdb="${exe%.exe}.pdb"
+[ -f "$pdb" ] || { echo "no $pdb: the linker writes it beside the executable" >&2; exit 1; }
 
 # A path for wix.exe: Git Bash's /tmp/… means nothing to it.
 native() { if command -v cygpath > /dev/null; then cygpath -w "$1"; else echo "$1"; fi; }
@@ -35,4 +38,7 @@ rm -f "dist/release/$name.msi.wixpdb" "dist/release/$name.wixpdb"
 cp "$exe" "$work/Skraft.exe"
 rm -f "dist/release/$name.zip"
 (cd "$work" && 7z a -tzip -bso0 "$OLDPWD/dist/release/$name.zip" Skraft.exe LICENSE.txt THIRD-PARTY-LICENSES.txt)
+
+rm -f "dist/release/$name.symbols.zip"
+(cd "$(dirname "$pdb")" && 7z a -tzip -bso0 "$OLDPWD/dist/release/$name.symbols.zip" skraft.pdb)
 ls dist/release

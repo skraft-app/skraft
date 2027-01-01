@@ -78,7 +78,7 @@ pub fn install() {
             .or_else(|| info.payload().downcast_ref::<String>().cloned())
             .unwrap_or_else(|| "unknown panic".to_owned());
         let at = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column())).unwrap_or_default();
-        let backtrace = std::backtrace::Backtrace::force_capture();
+        let backtrace = crate::system::frames::text(&std::backtrace::Backtrace::force_capture());
         let details = format!("panic: {message}\nat {at}\n\nbacktrace:\n{backtrace}");
         match gpu_lost() {
             // egui, or whatever drew next, on a device gone: the loss is the cause.
