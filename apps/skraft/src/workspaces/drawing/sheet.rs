@@ -510,10 +510,11 @@ pub enum SheetTool {
     Line,
     /// Dimensions (docs/ui/drawing.md#dimensions): linear (two vertices, then its line),
     /// radius and diameter (a circular edge or a round's straight edge, then its text), angle
-    /// (two straight edges, then its arc), chamfer (an edge of a chamfer, then its text).
+    /// (two straight edges, then its arc), rise (an arc, then its line), chamfer (an edge of a chamfer, then its text).
     Linear,
     Radius,
     Diameter,
+    Rise,
     Angle,
     Chamfer,
     /// Several points from one origin on one line (an origin, points, then its line).
@@ -533,6 +534,7 @@ impl SheetTool {
             "drawing.dim_linear" => Some(SheetTool::Linear),
             "drawing.dim_radius" => Some(SheetTool::Radius),
             "drawing.dim_diameter" => Some(SheetTool::Diameter),
+            "drawing.dim_rise" => Some(SheetTool::Rise),
             "drawing.dim_angle" => Some(SheetTool::Angle),
             "drawing.dim_chamfer" => Some(SheetTool::Chamfer),
             "drawing.dim_run" => Some(SheetTool::Run),
@@ -788,6 +790,10 @@ impl SheetState {
             SheetTool::Radius | SheetTool::Diameter => match self.picks.len() {
                 0 if self.tool == SheetTool::Diameter => t!("drawing.hint.diameter_pick"),
                 0 => t!("drawing.hint.circle_pick"),
+                _ => format!("{} · {}", t!("drawing.hint.dim_place"), back()),
+            },
+            SheetTool::Rise => match self.picks.len() {
+                0 => t!("drawing.hint.rise_pick"),
                 _ => format!("{} · {}", t!("drawing.hint.dim_place"), back()),
             },
             SheetTool::Chamfer => match self.picks.len() {
@@ -2143,6 +2149,51 @@ mod tests {
         assert_eq!((s.value, s.text.as_str(), s.orphan), (Some(4.0), "4 × 45°", false));
         assert!(dimension_made(&e, views[1], SheetTool::Chamfer, lines[0]).is_none(), "a round's edge is no chamfer's");
         assert!(dimension_made(&e, views[1], SheetTool::Radius, chamfers[0]).is_none(), "nor a chamfer's a round's");
+    }
+
+    #[test]
+    fn an_arcs_rise_is_dimensioned_whichever_way_its_chord_goes() {
+        use skraft_model::kernel::topo::EdgeShape;
+        // The board's round of 3 seen face on, its chord at 45°; the view rolled so that the chord is
+        // along the sheet; and an iso view.
+        let front = (DVec3::Y, DVec3::Z);
+        let rolled = (DVec3::Y, DVec3::new(1.0, 0.0, 1.0).normalize());
+        let iso = (DVec3::new(-1.0, 1.0, -1.0).normalize(), DVec3::Z);
+        let (e, views) = rounded_board_views(&[front, rolled, iso]);
+        let want = 3.0 * (1.0 - std::f64::consts::FRAC_PI_4.cos());
+        let d = e.document().drawing();
+        for (k, view) in views.iter().enumerate() {
+            let arcs = edges_shown(&e, *view, |_, _, s| matches!(s, EdgeShape::Circle { .. }));
+            let list: Vec<_> = d.sheets().next().unwrap().elements.iter().filter(|el| el.id == *view).cloned().collect();
+            let (mut cache, mut lines) = (ViewsCache::default(), lines::LinesCache::default());
+            let proj = Projection::default();
+            let (id, anchor, _) =
+                pick_at(&e, d, &mut cache, &mut lines, &mut false, &list, proj, SheetTool::Rise, arcs[0], 1.0, None).expect("an arc");
+            // Placed on every side: its line under the pointer, its true length.
+            for away in [DVec2::new(12.0, 7.0), DVec2::new(-12.0, 7.0), DVec2::new(-12.0, -7.0), DVec2::new(12.0, -7.0)] {
+                let p = arcs[0] + away;
+                let dim = dimension_of(&e, d, &mut cache, SheetTool::Rise, &[(id, anchor.clone())], None, p, proj).unwrap();
+                let s = dim_shape(&e, &dim, proj).unwrap();
+                assert!(!s.orphan && s.value.is_some_and(|v| (v - want).abs() < 1e-9), "{k} {s:?}");
+                let [from, to] = *s.lines.last().unwrap();
+                assert!((p - from).perp_dot((to - from).normalize()).abs() < 1e-6, "{k} {away}: its line through the pointer");
+                let DimKind::Rise { orient, .. } = dim.kind else { panic!("{:?}", dim.kind) };
+                assert_eq!(orient == Orient::Aligned, k != 1, "{k} {orient:?}");
+                // Dragged itself, its line goes as the pointer does along its free axis.
+                if k == 1 {
+                    let moved = ElementKind::Dimension(dim.clone()).dragged(DVec2::splat(4.0));
+                    let ElementKind::Dimension(moved) = moved else { panic!() };
+                    let by = dim_shape(&e, &moved, proj).unwrap().grip - s.grip;
+                    let along = if orient == Orient::Vertical { DVec2::X } else { DVec2::Y };
+                    assert!(by.distance(along * 4.0) < 1e-6, "{by}");
+                }
+            }
+        }
+        // Seen edge on, from the top: nothing to measure; nor a straight edge.
+        let (e, views) = rounded_board_views(&[(-DVec3::Z, DVec3::Y)]);
+        for p in edges_shown(&e, views[0], |_, _, _| true) {
+            assert!(dimension_made(&e, views[0], SheetTool::Rise, p).is_none());
+        }
     }
 
     #[test]

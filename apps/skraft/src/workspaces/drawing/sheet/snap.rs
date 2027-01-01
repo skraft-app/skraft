@@ -384,25 +384,36 @@ pub(super) fn dim_line(e: &Editor, st: &mut SheetState, sheet: Id, g: &Grip) -> 
 /// The way linear dimension `dim`'s offset goes, in its container's axes: square to its line,
 /// its offset changing by a move's dot product with it (`dims::offset_per`).
 pub(super) fn dim_normal(e: &Editor, st: &mut SheetState, dim: &Dimension) -> Option<DVec2> {
+    use skraft_model::drawing::dims;
     let (orient, _) = dim.kind.line()?;
-    Some(match orient {
-        Orient::Horizontal => DVec2::Y,
-        Orient::Vertical => DVec2::X,
-        // Across its line, as the dimension's shape takes it (an orphan's points where picked).
-        _ => {
-            let DimKind::Linear { a, b, across, .. } = &dim.kind else { return None };
-            let d = e.document().drawing();
-            let projection = st.projection(d);
-            let (r, c) = view_map(e, d, &mut st.views, dim.view, projection)?;
+    let plain = match orient {
+        Orient::Horizontal => Some(DVec2::Y),
+        Orient::Vertical => Some(DVec2::X),
+        _ => None,
+    };
+    if plain.is_some() && !matches!(dim.kind, DimKind::Rise { .. }) {
+        return plain;
+    }
+    // Across its line, as the dimension's shape takes it (an orphan's points where picked).
+    let d = e.document().drawing();
+    let projection = st.projection(d);
+    let (r, c) = view_map(e, d, &mut st.views, dim.view, projection)?;
+    let sight = dims::Sight::of(&r, c);
+    let (orient, a, b, across) = match &dim.kind {
+        DimKind::Linear { a, b, across, .. } => {
             let find = |x: &skraft_model::Anchor| e.document().find(&r, x);
-            let sight = skraft_model::drawing::dims::Sight::of(&r, c);
-            let ends = skraft_model::drawing::dims::linear_ends(&sight, find(a), find(b), a.at, b.at);
-            // At its points' middle: the same everywhere but in perspective.
-            let local = sight.local((ends.a + ends.b) / 2.0);
-            let (t, n) = skraft_model::drawing::dims::linear_axes(&local, orient, sight.on_sheet(ends.a), sight.on_sheet(ends.b), *across);
-            skraft_model::drawing::dims::offset_per(t, n)
+            let ends = dims::linear_ends(&sight, find(a), find(b), a.at, b.at);
+            (orient, ends.a, ends.b, *across)
         }
-    })
+        DimKind::Rise { edge, .. } => {
+            let Some(rise) = e.document().find_rise(&r, edge) else { return plain };
+            let (a, b, across) = dims::rise_ends(&sight, &rise);
+            (Orient::Aligned, a, b, Some(across))
+        }
+        _ => return None,
+    };
+    let (t, n) = dims::linear_axes_at(&sight, orient, a, b, across);
+    Some(dims::offset_per(t, n))
 }
 
 /// The lines of sheet `sheet`'s linear dimensions shown but `skip`, on the sheet: a point of

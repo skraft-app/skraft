@@ -916,6 +916,17 @@ view shows what it measures. Its kinds (`DimKind`):
   kernel gives a round blended again; not a seam) —: that cylinder's, the text at `at` from the
   edge's point picked, a leader to it, its arrow there. A whole cylinder seen from its side has
   no such edge: « Diamètre » takes its silhouette, and makes a linear diameter dimension.
+- **Rise** of an arc (`Rise`, « Flèche d'arc », issue #89): from the middle of its chord to its own
+  (`EdgeShape::rise`), of the whole arc the edge picked is of, the edges that go on from it on the
+  same circle gathered (`Solid::edge_arc`, `Document::find_rise`); a whole circle has none. Its value
+  is the true length in any view. It is drawn as an aligned linear dimension whose extension lines go
+  along the chord (`dims::rise_ends`), the chord's from the arc's end on the line's side, not across
+  the arc. Its offset goes towards the sheet's right or up, whichever it goes the most, so that it
+  does not depend on the way the kernel turns the arc; `orient` keeps the way its line went when
+  placed, for what moves it without the view at hand (`ElementKind::dragged`). **Why** a tool, not
+  the middles of edges picked by the linear one: the middle of a chord is nothing of the model, and
+  from an arc's end to its middle only a chord along the sheet's axes gives the rise — an aligned
+  dimension there gives another length, which looks right.
 - **Chamfer**: the size of the chamfer an edge bounds, in any view, « 10 × 45° », a leader from
   the text at `at` to the edge's point picked. Read from the record (`edge_chamfer`): of the
   edge's faces, a plane strip between two planes along two parallel straight edges, slanting to
@@ -981,11 +992,12 @@ the faces around a vertex or an edge, an edge's line or circle, a turned face's 
 the centres), no kernel.
 
 **Tools** (the ribbon's « Coter » group, `SheetTool::Linear` / `Radius` / `Diameter` /
-`Angle` / `Chamfer`; `Run` and `Note` have sections of their own, [below](#running-dimensions)): the pointer snaps, within 8 points, on the vertices and centres (linear; none near, its straight
+`Rise` / `Angle` / `Chamfer`; `Run` and `Note` have sections of their own, [below](#running-dimensions)): the pointer snaps, within 8 points, on the vertices and centres (linear; none near, its straight
 edges and silhouettes — after an edge, one parallel to it as the view shows them, as the model has them in an
 oblique view, not on its line) or edges (radius, diameter: a circle not seen edge on, its normal placed
 in the subject's axes, or a straight edge along a cylinder not seen end on; diameter: a
 cylinder's silhouette too, the other one found across it, `Document::silhouette_across`;
+rise: an arc not seen edge on;
 angle: a straight
 edge; chamfer: an edge of a chamfer — the record read for the edges within reach only) of a view right in
 the level open — of those seen at one place (an iso view's corner in front of the one behind

@@ -331,6 +331,12 @@ pub fn linear_axes(l: &Local, orient: Orient, sa: DVec2, sb: DVec2, across: Opti
     (t, slanted(l, t, across).unwrap_or(n))
 }
 
+/// The same between the points `a` and `b` (subject's axes) seen in `s`, as the sheet shows it at
+/// their middle: the same everywhere but in perspective.
+pub fn linear_axes_at(s: &Sight, orient: Orient, a: DVec3, b: DVec3, across: Option<DVec3>) -> (DVec2, DVec2) {
+    linear_axes(&s.local((a + b) / 2.0), orient, s.on_sheet(a), s.on_sheet(b), across)
+}
+
 /// An oblique dimension's `across` direction as the sheet shows it, unless too slanted on its
 /// line `t`.
 fn slanted(l: &Local, t: DVec2, across: Option<DVec3>) -> Option<DVec2> {
@@ -520,6 +526,31 @@ fn linear_line_through(s: &Sight, orient: Orient, d3: DVec3, along: DVec2, p: DV
     line.filter(|l| l.truncate().length() > 1e-12).unwrap_or_else(|| join(p.extend(1.0), along.extend(0.0)))
 }
 
+/// What rise `rise` is measured between as seen in `s`, as a linear dimension's points and its
+/// extension lines' direction (the chord's): in the order, and that way, that make its offset go
+/// towards the sheet's right or up, whichever it goes the most — whichever way the arc turns.
+pub fn rise_ends(s: &Sight, rise: &crate::Rise) -> (DVec3, DVec3, DVec3) {
+    let forth = |v: DVec2| if v.x.abs() > v.y.abs() { v.x > 0.0 } else { v.y >= 0.0 };
+    let (a, b) = (rise.chord, rise.top);
+    let (a, b) = if forth((s.on_sheet(b) - s.on_sheet(a)).perp()) { (a, b) } else { (b, a) };
+    let chord = (rise.ends[1] - rise.ends[0]).normalize_or_zero();
+    let way = on_paper(&s.local((a + b) / 2.0), chord);
+    (a, b, if forth(way) { chord } else { -chord })
+}
+
+/// The way the line of rise `rise` goes on the sheet and its offset, for the pointer at `p`.
+pub fn rise_place(s: &Sight, rise: &crate::Rise, p: DVec2) -> (Orient, f64) {
+    let (a, b, across) = rise_ends(s, rise);
+    let (t, n) = linear_axes_at(s, Orient::Aligned, a, b, Some(across));
+    let orient = match t.abs() {
+        _ if s.oblique() => Orient::Aligned,
+        t if t.x < 1e-6 => Orient::Vertical,
+        t if t.y < 1e-6 => Orient::Horizontal,
+        _ => Orient::Aligned,
+    };
+    (orient, linear_offset_at(s, Orient::Aligned, a, b, t, n, p))
+}
+
 /// Where linear dimension `orient` between the points `a` and `b` (subject's axes, seen in
 /// `s`) has its arrows' tips: its line's direction and its extension lines' at the points'
 /// middle; its line through the middle moved `offset` along them, towards where the lines along
@@ -538,6 +569,16 @@ pub fn linear_feet(s: &Sight, orient: Orient, a: DVec3, b: DVec3, offset: f64, a
         if h.z.abs() > 1e-12 { h.truncate() / h.z } else { q + n * (offset - (q - mid).dot(per)) }
     };
     (foot(sa), foot(sb))
+}
+
+/// Extension lines from a little off each point to a little past its foot on the dimension's line.
+fn extension_lines(s: &mut DimShape, pairs: [(DVec2, DVec2); 2]) {
+    for (p, foot) in pairs {
+        let dir = (foot - p).normalize_or_zero();
+        if (foot - p).length() > GAP_MM {
+            s.lines.push([p + dir * GAP_MM, foot + dir * PAST_MM]);
+        }
+    }
 }
 
 /// Where a linear dimension's arrows and text go: the arrows inside when they fit, the text
@@ -765,13 +806,7 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             let (along, _) = linear_axes(&l, *orient, sa, sb, *across);
             let (fa, fb) = linear_feet(&sight, *orient, pa3, pb3, *offset, *across);
             let value = linear_value(&l, *orient, d3);
-            // Extension lines from a little off each point to a little past the line.
-            for (p, foot) in [(sa, fa), (sb, fb)] {
-                let dir = (foot - p).normalize_or_zero();
-                if (foot - p).length() > GAP_MM {
-                    s.lines.push([p + dir * GAP_MM, foot + dir * PAST_MM]);
-                }
-            }
+            extension_lines(&mut s, [(sa, fa), (sb, fb)]);
             s.grip = (fa + fb) / 2.0;
             s.value = Some(value);
             s.text = if *diameter { format!("Ø {}", units.format(value)) } else { units.format(value) };
@@ -785,6 +820,29 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             leader(&mut s, see(found.map_or(edge.at, |(_, q)| q)), *at, k);
             s.value = found.map(|_| value);
             s.text = text;
+            orphan |= found.is_none();
+        }
+        DimKind::Rise { edge, offset, .. } => {
+            let found = doc.find_rise(r, edge);
+            let rise = found.unwrap_or(crate::Rise { chord: edge.at, top: edge.at, ends: [edge.at; 2] });
+            let (a, b, across) = rise_ends(&sight, &rise);
+            let (sa, sb) = (see(a), see(b));
+            let (fa, fb) = linear_feet(&sight, Orient::Aligned, a, b, *offset, Some(across));
+            let (along, n) = linear_axes_at(&sight, Orient::Aligned, a, b, Some(across));
+            // The chord's extension line from the arc's end on the line's side, not across the arc —
+            // from its middle when the sheet does not show the extension lines along it.
+            let way = n * if *offset < 0.0 { -1.0 } else { 1.0 };
+            let ends = rise.ends.map(&mut see);
+            let end = if ends[0].dot(way) > ends[1].dot(way) { ends[0] } else { ends[1] };
+            let from = |p: DVec2, foot: DVec2, q: DVec3| {
+                let on = q == rise.chord && (end - p).normalize_or_zero().perp_dot((foot - p).normalize_or_zero()).abs() < 1e-6;
+                (if on { end } else { p }, foot)
+            };
+            extension_lines(&mut s, [from(sa, fa, a), from(sb, fb, b)]);
+            s.grip = (fa + fb) / 2.0;
+            s.value = found.map(|x| x.chord.distance(x.top));
+            s.text = s.value.map_or_else(|| "?".into(), |v| units.format(v));
+            linear_drawn(&mut s, fa, fb, along, dim, k);
             orphan |= found.is_none();
         }
         DimKind::Chamfer { edge, at } => {
@@ -997,7 +1055,7 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
     s.apart = match &dim.kind {
         DimKind::Linear { a, b, .. } | DimKind::Angle { a, b, .. } => doc.moved_apart(r, a, b),
         DimKind::Run { from, points, .. } => points.iter().any(|p| doc.moved_apart(r, from, p)),
-        DimKind::Radius { .. } | DimKind::Chamfer { .. } | DimKind::Note { .. } => false,
+        DimKind::Radius { .. } | DimKind::Rise { .. } | DimKind::Chamfer { .. } | DimKind::Note { .. } => false,
     };
     if orphan && !s.text.ends_with('?') {
         s.text.push_str(" ?");

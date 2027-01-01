@@ -308,7 +308,9 @@ pub(super) fn measure_of(g: &Grip) -> Option<Measure> {
         (ElementKind::Text { size, .. }, Handle::Size) => lengths(t!("drawing.vcb.height"), vec![*size]),
         (ElementKind::PartsTable(t), Handle::Size) => lengths(t!("drawing.vcb.text_height"), vec![t.text_mm()]),
         (ElementKind::Dimension(dim), Handle::Dim) => match &dim.kind {
-            DimKind::Linear { offset, .. } | DimKind::Run { offset, .. } => lengths(t!("drawing.vcb.distance"), vec![*offset]),
+            DimKind::Linear { offset, .. } | DimKind::Run { offset, .. } | DimKind::Rise { offset, .. } => {
+                lengths(t!("drawing.vcb.distance"), vec![*offset])
+            }
             DimKind::Radius { at, .. } | DimKind::Chamfer { at, .. } | DimKind::Note { at, .. } => {
                 lengths(t!("drawing.vcb.distance"), vec![at.length()])
             }

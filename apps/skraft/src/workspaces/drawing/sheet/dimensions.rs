@@ -236,7 +236,12 @@ impl ViewPick<'_> {
                 }
                 // Its normal in the subject's axes: not seen edge on.
                 EdgeShape::Circle { .. } => {
-                    matches!(self.tool, SheetTool::Radius | SheetTool::Diameter) && !dims::edge_on(&self.r.frame, &shape.placed(&place))
+                    let takes = match self.tool {
+                        SheetTool::Radius | SheetTool::Diameter => true,
+                        SheetTool::Rise => part().is_some_and(|s| s.edge_arc(*i).is_some()),
+                        _ => false,
+                    };
+                    takes && !dims::edge_on(&self.r.frame, &shape.placed(&place))
                 }
                 EdgeShape::Line { a, b } => match self.tool {
                     SheetTool::Angle => true,
@@ -369,6 +374,11 @@ pub(super) fn dimension_of(
             }
             return Some(dim);
         }
+        (SheetTool::Rise, [(_, edge)]) => {
+            let rise = e.document().find_rise(&r, edge)?;
+            let (orient, offset) = dims::rise_place(&dims::Sight::of(&r, centre), &rise, p);
+            DimKind::Rise { edge: edge.clone(), orient, offset }
+        }
         (SheetTool::Chamfer, [(_, edge)]) => {
             let (_, q) = e.document().find_chamfer(&r, edge)?;
             DimKind::Chamfer { edge: edge.clone(), at: p - on_sheet(&r, centre, q) }
@@ -394,7 +404,7 @@ pub(super) fn dimension_of(
 /// How many picks a dimension's tool takes before its last click places it.
 pub(super) fn picks_needed(tool: SheetTool) -> usize {
     match tool {
-        SheetTool::Radius | SheetTool::Diameter | SheetTool::Chamfer | SheetTool::Note => 1,
+        SheetTool::Radius | SheetTool::Diameter | SheetTool::Rise | SheetTool::Chamfer | SheetTool::Note => 1,
         _ => 2,
     }
 }

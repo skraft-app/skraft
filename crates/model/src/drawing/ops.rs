@@ -327,6 +327,7 @@ impl Document {
                                 && !points.is_empty()
                                 && points.iter().chain([from]).all(anchor_ok)
                         }
+                        crate::DimKind::Rise { edge, offset, .. } => anchor_ok(edge) && offset.is_finite(),
                         crate::DimKind::Radius { edge, at, .. }
                         | crate::DimKind::Chamfer { edge, at }
                         | crate::DimKind::Note { on: edge, at, .. } => anchor_ok(edge) && finite(*at),
