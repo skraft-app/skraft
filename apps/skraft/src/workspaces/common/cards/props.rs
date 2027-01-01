@@ -5,7 +5,7 @@
 use std::collections::BTreeSet;
 
 use skraft_i18n::t;
-use skraft_model::{Document, EntityKind, Operation, PropDef, PropTarget, Units, Value, ValueKind};
+use skraft_model::{Document, EntityKind, Operation, PropDef, PropTarget, Settings, Value, ValueKind};
 
 use super::Action;
 use crate::kit::icons;
@@ -140,7 +140,7 @@ fn value_editor(
     kind: &ValueKind,
     choices: &[String],
     value: Option<&Value>,
-    units: &Units,
+    settings: &Settings,
     width: f32,
 ) -> Option<Value> {
     match kind {
@@ -178,12 +178,12 @@ fn value_editor(
             .inner
         }
         _ => {
-            let (shown, exact) = value.map_or((String::new(), String::new()), |v| (v.shown(units), v.exact(units)));
+            let (shown, exact) = value.map_or((String::new(), String::new()), |v| (v.shown(settings), v.exact(settings)));
             let numeric = !matches!(kind, ValueKind::Text | ValueKind::List(_));
             // A number's « × »: back to 0.
             let field = if numeric { Field::number(width, "0") } else { Field::text(width) };
             let text = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, field)).inner?;
-            Value::typed(kind, &text, units, value)
+            Value::typed(kind, &text, settings, value)
         }
     }
 }
@@ -207,7 +207,7 @@ pub fn section(ui: &mut egui::Ui, doc: &Document, target: &PropTarget, title: St
     if defined.is_empty() && raw.is_empty() {
         return;
     }
-    let units = &doc.settings().units;
+    let settings = doc.settings();
     heading(ui, title);
     let rows = Rows::new(ui, true);
     let set = |key: &str, value: Option<Value>| {
@@ -224,7 +224,7 @@ pub fn section(ui: &mut egui::Ui, doc: &Document, target: &PropTarget, title: St
                 if value.is_none() {
                     ui.style_mut().visuals.override_text_color = Some(ui.visuals().weak_text_color());
                 }
-                value_editor(ui, id, &def.kind, &def.choices, shown, units, rows.field)
+                value_editor(ui, id, &def.kind, &def.choices, shown, settings, rows.field)
             });
             if let Some(v) = r.inner {
                 actions.push(set(key, Some(v)));
@@ -237,7 +237,7 @@ pub fn section(ui: &mut egui::Ui, doc: &Document, target: &PropTarget, title: St
     for (key, value) in raw {
         rows.row(ui, egui::RichText::new(key.as_str()).weak(), |ui| {
             let id = ui.make_persistent_id(("prop", target, key));
-            if let Some(v) = value_editor(ui, id, &value.kind(), &[], Some(value), units, rows.field) {
+            if let Some(v) = value_editor(ui, id, &value.kind(), &[], Some(value), settings, rows.field) {
                 actions.push(set(key, Some(v)));
             }
             if icon_button(ui, icons::CLOSE, &t!("panel.properties.clear_tip")) {
@@ -252,7 +252,7 @@ pub fn section(ui: &mut egui::Ui, doc: &Document, target: &PropTarget, title: St
 /// choices, default, the entities it applies to, its key —, a button to add one.
 pub fn definitions(ui: &mut egui::Ui, doc: &Document, actions: &mut Vec<Action>) {
     heading(ui, t!("panel.properties.definitions"));
-    let units = &doc.settings().units;
+    let settings = doc.settings();
     let defs = doc.prop_defs();
     let define = |key: &str, def: Option<PropDef>| Action::apply(Operation::SetPropDef { key: key.to_owned(), def });
     if defs.is_empty() {
@@ -311,7 +311,7 @@ pub fn definitions(ui: &mut egui::Ui, doc: &Document, actions: &mut Vec<Action>)
             rows.row(ui, t!("panel.properties.default"), |ui| {
                 let id = ui.make_persistent_id(("prop_def_default", key));
                 let width = field - OPTION_HEIGHT - 8.0;
-                if let Some(v) = value_editor(ui, id, &def.kind, &def.choices, def.default.as_ref(), units, width) {
+                if let Some(v) = value_editor(ui, id, &def.kind, &def.choices, def.default.as_ref(), settings, width) {
                     actions.push(define(key, Some(PropDef { default: Some(v), ..def.clone() })));
                 }
                 if def.default.is_some() && icon_button(ui, icons::CLOSE, &t!("panel.properties.clear_tip")) {

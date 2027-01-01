@@ -549,7 +549,7 @@ fn occurrence_rows(
     (open, bx): (&[Id], Option<(DVec2, DVec2)>),
     actions: &mut Vec<Action>,
 ) {
-    let DrawingCx { doc, d, units, field, .. } = cx;
+    let DrawingCx { doc, d, field, .. } = cx;
     let set_place = |place: Place| {
         Action::apply(Operation::SetElement { element: id, kind: ElementKind::Occurrence(Occurrence { place, ..i.clone() }) })
     };
@@ -584,14 +584,14 @@ fn occurrence_rows(
     let k = bx.map_or(DVec2::ZERO, |(lo, hi)| box_corner(i.place.corner, lo, hi) - i.place.origin(Some(sheet.paper)));
     let at = i.place.at;
     let shown = at + k;
-    if let Some(Value::Length(x)) = typed_row(ui, "X".to_owned(), (id, 13), &Value::Length(shown.x), units, field) {
+    if let Some(Value::Length(x)) = typed_row(ui, "X".to_owned(), (id, 13), &Value::Length(shown.x), cx.doc.settings(), field) {
         actions.push(set_place(Place { at: DVec2::new(x - k.x, at.y), ..i.place }));
     }
-    if let Some(Value::Length(y)) = typed_row(ui, "Y".to_owned(), (id, 14), &Value::Length(shown.y), units, field) {
+    if let Some(Value::Length(y)) = typed_row(ui, "Y".to_owned(), (id, 14), &Value::Length(shown.y), cx.doc.settings(), field) {
         actions.push(set_place(Place { at: DVec2::new(at.x, y - k.y), ..i.place }));
     }
     let turn = Value::Angle(i.place.rotation);
-    if let Some(Value::Angle(r)) = typed_row(ui, t!("panel.entity_info.rotation"), (id, 15), &turn, units, field) {
+    if let Some(Value::Angle(r)) = typed_row(ui, t!("panel.entity_info.rotation"), (id, 15), &turn, cx.doc.settings(), field) {
         // About its box's middle, which stays where it is.
         let place = match bx {
             Some((lo, hi)) => turned_about(i.place, sheet.paper, (lo + hi) / 2.0, r),
@@ -719,7 +719,7 @@ fn view_rows(
 /// view's always does.
 fn frame_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, view: &View, actions: &mut Vec<Action>) {
     use crate::workspaces::drawing::sheet::framer;
-    let DrawingCx { units, field, editor, .. } = cx;
+    let DrawingCx { field, editor, .. } = cx;
     let automatic = match &view.kind {
         ViewKind::Base { look, .. } if look.frame().1.is_some() => framer::is_automatic(editor, id),
         ViewKind::Base { .. } => view.crop.is_none(),
@@ -731,7 +731,8 @@ fn frame_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, view: &View, actions
     if !automatic {
         return;
     }
-    if let Some(Value::Length(margin)) = typed_row(ui, t!("panel.entity_info.margin"), (id, 16), &Value::Length(view.margin), units, field)
+    if let Some(Value::Length(margin)) =
+        typed_row(ui, t!("panel.entity_info.margin"), (id, 16), &Value::Length(view.margin), cx.doc.settings(), field)
     {
         let next = match view.kind {
             ViewKind::Base { .. } => framer::with_margin(editor, id, view, margin),
@@ -968,7 +969,7 @@ fn sheet_border_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, action
     }
     let Some(b) = sheet.border else { return };
     let margin = Value::Length(b.margin);
-    if let Some(Value::Length(margin)) = typed_row(ui, t!("panel.entity_info.margin"), (id, 16), &margin, cx.units, cx.field) {
+    if let Some(Value::Length(margin)) = typed_row(ui, t!("panel.entity_info.margin"), (id, 16), &margin, cx.doc.settings(), cx.field) {
         set(Some(Border { margin, ..b }));
     }
     if let Some(width) = border_width_row(ui, cx, id, b.width) {
@@ -987,7 +988,7 @@ fn border_check(ui: &mut egui::Ui, handle: &str, mut on: bool) -> Option<bool> {
 
 /// How wide the border of `id` is. The width typed.
 fn border_width_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, width: f64) -> Option<f64> {
-    match typed_row(ui, t!("panel.entity_info.border_width"), (id, 17), &Value::Length(width), cx.units, cx.field) {
+    match typed_row(ui, t!("panel.entity_info.border_width"), (id, 17), &Value::Length(width), cx.doc.settings(), cx.field) {
         Some(Value::Length(width)) => Some(width),
         _ => None,
     }
@@ -1000,7 +1001,7 @@ fn typed_row(
     label: String,
     key: (Id, u8),
     value: &skraft_model::Value,
-    units: &Units,
+    settings: &skraft_model::Settings,
     width: f32,
 ) -> Option<skraft_model::Value> {
     field_label(ui, label);
@@ -1008,10 +1009,10 @@ fn typed_row(
     let f = Field { handle: Some(format!("drawing_value:{}:{}", key.0.0, key.1)), ..Field::number(width, "0") };
     let id = ui.make_persistent_id(("drawing_typed", key));
     // Exact: on paper a line of 0.25 mm is no « ~ 0 », whatever the precision of the model's.
-    let exact = value.exact(units);
+    let exact = value.exact(settings);
     let typed = ui.vertical(|ui| framed_field(ui, id, &exact, &exact, f)).inner;
     ui.end_row();
-    typed.and_then(|t| skraft_model::Value::typed(&value.kind(), &t, units, Some(value)))
+    typed.and_then(|t| skraft_model::Value::typed(&value.kind(), &t, settings, Some(value)))
 }
 
 /// What a field's value is set on, in the entity info.
@@ -1047,7 +1048,7 @@ fn value_rows(ui: &mut egui::Ui, doc: &Document, on: &ValuesOn<'_>, names: Vec<S
     ui.label("");
     ui.end_row();
     let d = doc.drawing();
-    let units = &doc.settings().units;
+    let settings = doc.settings();
     let root = doc.component(doc.root()).ok().map(|c| &c.props);
     let owner = match on {
         ValuesOn::Document => doc.root().0,
@@ -1071,9 +1072,9 @@ fn value_rows(ui: &mut egui::Ui, doc: &Document, on: &ValuesOn<'_>, names: Vec<S
                 ui.add(egui::Label::new(&name).truncate());
             });
         });
-        let hint = above.map(|v| v.shown(units));
-        let shown = own.map_or_else(String::new, |v| v.shown(units));
-        let exact = own.map_or_else(String::new, |v| v.exact(units));
+        let hint = above.map(|v| v.shown(settings));
+        let shown = own.map_or_else(String::new, |v| v.shown(settings));
+        let exact = own.map_or_else(String::new, |v| v.exact(settings));
         let f =
             Field { hint: hint.as_deref(), empty_applies: true, handle: Some(format!("drawing_field_value:{name}")), ..Field::text(width) };
         let id = ui.make_persistent_id(("drawing_field_value", owner, &key));
@@ -1083,7 +1084,7 @@ fn value_rows(ui: &mut egui::Ui, doc: &Document, on: &ValuesOn<'_>, names: Vec<S
         // Of the kind it has or inherits; emptied, it is taken off.
         let value = (!text.is_empty()).then(|| {
             let kind = own.or(above).map_or(ValueKind::Text, Value::kind);
-            Value::typed(&kind, &text, units, own).unwrap_or(Value::Text(text))
+            Value::typed(&kind, &text, settings, own).unwrap_or(Value::Text(text))
         });
         actions.push(Action::apply(match on {
             ValuesOn::Document => Operation::SetProps {

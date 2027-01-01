@@ -170,14 +170,25 @@ impl SkraftApp {
             ui.label(t!("prefs.model.example"));
             ui.weak(s.units.format(1234.567891));
             ui.end_row();
-            // The materials' prices' currency (docs/decisions/0064-material-standards-and-parts-list-groups.md).
-            ui.label(t!("prefs.model.currency"));
-            let shown = format!("{} ({})", s.currency.0, s.currency.symbol());
-            crate::kit::widgets::ChoiceList::new("currency", shown).show(ui, |list| {
-                for code in skraft_model::Currency::OFFERED {
-                    let c = skraft_model::Currency(code.to_owned());
-                    let label = format!("{code} ({})", c.symbol());
-                    list.value(&mut s.currency, c, label);
+            // How money is written (docs/model/properties.md#money): never without a symbol, what
+            // is left empty putting the former back.
+            ui.label(t!("prefs.model.currency")).tip(t!("prefs.model.currency_tip"));
+            use crate::kit::widgets::{Field, framed_field};
+            let field = Field { handle: Some("prefs.currency".to_owned()), ..Field::text(100.0) };
+            if let Some(symbol) = framed_field(ui, egui::Id::unique("prefs_currency"), &s.money.symbol, &s.money.symbol, field)
+                .map(|text| text.trim().to_owned())
+                .filter(|text| !text.is_empty())
+            {
+                s.money.symbol = symbol;
+            }
+            ui.end_row();
+            ui.label(t!("prefs.model.costs"));
+            // Each choice as it writes a cost.
+            let example = |decimals| skraft_model::Money { decimals, ..s.money.clone() }.cost(1234.5);
+            let choices = skraft_model::Money::DECIMALS.map(|n| (n, example(n)));
+            crate::kit::widgets::ChoiceList::new("cost_decimals", example(s.money.decimals)).show(ui, |list| {
+                for (n, label) in choices {
+                    list.value(&mut s.money.decimals, n, label);
                 }
             });
             ui.end_row();

@@ -140,15 +140,22 @@ fn reference_spans(text: &str) -> impl Iterator<Item = (Range<usize>, &str)> {
 /// A whole number, its thousands apart by a narrow no-break space (« 2 542 »): read alike in
 /// every language, whatever the system's separators (a count of [`tp!`], an amount).
 pub fn integer(n: u64) -> String {
-    let digits = n.to_string();
-    let mut grouped = String::with_capacity(digits.len() + digits.len() / 3 * 3);
+    grouped(&n.to_string(), NARROW_SPACE)
+}
+
+/// What sets thousands apart when the system says nothing, or a space.
+const NARROW_SPACE: char = '\u{202F}';
+
+/// `digits` by threes from the right, `group` between them.
+fn grouped(digits: &str, group: char) -> String {
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3 * 3);
     for (k, c) in digits.chars().enumerate() {
         if k > 0 && (digits.len() - k).is_multiple_of(3) {
-            grouped.push('\u{202F}');
+            out.push(group);
         }
-        grouped.push(c);
+        out.push(c);
     }
-    grouped
+    out
 }
 
 /// Behind [`tp!`].
@@ -349,6 +356,95 @@ pub fn list_separator_for(decimal: char, list: Option<char>) -> char {
         Some(l @ (';' | ',')) if l != decimal => l,
         _ if decimal == ',' => ';',
         _ => ',',
+    }
+}
+
+/// How the system writes an amount of money, its regional settings again, whatever the
+/// currency: `1 240,00 €`, `€1,240.00`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MoneyFormat {
+    /// Between the thousands.
+    pub group: char,
+    /// The symbol before the amount, else after it.
+    pub before: bool,
+    /// A space between the symbol and the amount.
+    pub space: bool,
+}
+
+impl MoneyFormat {
+    /// Until the app reads the system's, and headless.
+    pub const DEFAULT: MoneyFormat = MoneyFormat { group: NARROW_SPACE, before: false, space: true };
+}
+
+static MONEY: RwLock<MoneyFormat> = RwLock::new(MoneyFormat::DEFAULT);
+
+thread_local! {
+    /// A money format for this thread only ([`with_money_format`]).
+    static THREAD_MONEY: std::cell::Cell<Option<MoneyFormat>> = const { std::cell::Cell::new(None) };
+}
+
+/// Sets how the system writes money. Any space between the thousands is the narrow no-break one.
+pub fn set_money_format(format: MoneyFormat) {
+    *MONEY.write().unwrap_or_else(|e| e.into_inner()) = format;
+}
+
+/// Runs `f` with this money format on this thread only: for tests, which run side by side.
+pub fn with_money_format<R>(format: MoneyFormat, f: impl FnOnce() -> R) -> R {
+    let before = THREAD_MONEY.replace(Some(format));
+    let r = f();
+    THREAD_MONEY.set(before);
+    r
+}
+
+fn money_format() -> MoneyFormat {
+    THREAD_MONEY.get().unwrap_or_else(|| *MONEY.read().unwrap_or_else(|e| e.into_inner()))
+}
+
+/// `x` as an amount, its thousands apart, as the system writes them: to `decimals`, or, `None`,
+/// as it is — none when it is whole, two at least otherwise (`12`, `12,50`, `0,125`).
+pub fn amount(x: f64, decimals: Option<usize>) -> String {
+    let text = match decimals {
+        Some(n) => format!("{:.n$}", x.abs()),
+        None => format!("{:.6}", x.abs()).trim_end_matches('0').to_owned(),
+    };
+    let (whole, part) = text.split_once('.').unwrap_or((&text, ""));
+    let decimal = decimal_separator();
+    let group = match money_format().group {
+        g if g == decimal || g.is_whitespace() => NARROW_SPACE,
+        g => g,
+    };
+    let mut out = String::new();
+    if x < 0.0 && text.contains(|c: char| c.is_ascii_digit() && c != '0') {
+        out.push('-');
+    }
+    out.push_str(&grouped(whole, group));
+    if !part.is_empty() {
+        out.push(decimal);
+        out.push_str(part);
+        if decimals.is_none() && part.len() == 1 {
+            out.push('0');
+        }
+    }
+    out
+}
+
+/// An amount of money ([`amount`]) with its currency's `symbol`, on the side the system writes
+/// it (`1 240,00 €`, `€1,240.00`). A symbol ending in a letter on the amount's side is always
+/// apart (`CHF 12`).
+pub fn money(x: f64, symbol: &str, decimals: Option<usize>) -> String {
+    let amount = amount(x, decimals);
+    if symbol.is_empty() {
+        return amount;
+    }
+    let format = money_format();
+    let beside = if format.before { symbol.chars().next_back() } else { symbol.chars().next() };
+    let space = if format.space || beside.is_some_and(char::is_alphabetic) { "\u{A0}" } else { "" };
+    if !format.before {
+        return format!("{amount}{space}{symbol}");
+    }
+    match amount.strip_prefix('-') {
+        Some(positive) => format!("-{symbol}{space}{positive}"),
+        None => format!("{symbol}{space}{amount}"),
     }
 }
 

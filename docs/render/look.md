@@ -161,7 +161,7 @@ symbols the code writes, and of Greek.
   a default and values at its standards, in OpenCutList's units — per m³, ft³, board foot, m²,
   ft², m, ft, piece; a mass in kg or lb —, brought to a value per mm³ of stock by
   `Per::per_mm3`; `SetMaterialRates`), kept when its type changes; the document's currency
-  is its settings' (`Settings::currency`, ISO 4217, « EUR » by default).
+  is its settings' ([Properties](../model/properties.md#money)).
 - **Where they go** (`Family`), on the part's definition, so every occurrence shows them; a
   module has none:
 
