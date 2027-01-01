@@ -284,16 +284,21 @@ the version the web runs. `apps/guide-site` (`skraft-guide-site <out>`, run by
   (`guide/images/<language>/`), a translation's marks left as HTML comments;
 - around each page, a bar, the top row of its sheet, kept at the top of the window while the
   page scrolls: the logo and the guide's name leading to its
-  contents, the [search](#search) field, the same page in the other languages, the way to the
+  contents, as wide as the menu below, the [search](#search) field, the page's language,
+  which opens the list of them all (the same page in each), the way to the
   app (`../../`); the site's few words from the catalogs (`guide_site.*`);
 - under each page, a footer, the sheet's bottom row: the way out of the guide, to skraft.app
-  (which sends the reader to their language), the source code and its licence on GitHub;
+  (which sends the reader to their language), the source code and its licence on GitHub, on the
+  right;
 - one style sheet, `guide.css`, linked with its contents' version (`guide.css?v=…`): a browser
   keeping it in its cache takes the new one as soon as it changes, never an old sheet under
   new pages;
 - the look of skraft.app, the home page: its paper, ink and accent (dark mode too), its fonts
   (IBM Plex Sans and Mono, OFL, kept in `web/fonts/` and served beside the pages), the page as
-  a sheet in its double frame, a section's number in a box, the images framed by a rule;
+  a sheet in its double frame while the window has room for its margins, edge to edge in a
+  narrower one, a section's number in a box, the images framed by a rule;
+- each table in a box of its own, which scrolls sideways when the table is too wide: the page
+  itself never does, whatever the window's width;
 - an id on every heading, from its words as GitHub makes it (`#3-placer-les-tablettes`), so
   that a link to a section works in both; a test follows every link of every page;
 - the contents, by part: `guide/README.md`'s « Pages » in parts, the ribbon's (a workspace,
@@ -306,8 +311,19 @@ the version the web runs. `apps/guide-site` (`skraft-guide-site <out>`, run by
   (`guide_site.home`); a language without one gets the contents instead;
 - a contents page per language when it has no home page, the parts and their pages numbered
   in that order, and a menu beside each page — the same parts, the page shown lit, kept in
-  sight while the page scrolls (under it on a phone) —; `guide/index.html` sending the reader
-  to their browser's language if the guide has it, else English.
+  sight while the page scrolls ([over it on a phone](#on-a-phone)) —; `guide/index.html`
+  sending the reader to their browser's language if the guide has it, else English.
+
+### On a phone
+
+Up to 700 px wide, the window itself scrolls and the bar keeps to one row: a button for the menu,
+the logo, the search. The button opens the menu over the page, at the page shown; the
+languages and the way to the app, which the bar has no room for, are its first row, above the
+pages, which scroll alone. The button again, Esc or the search closes it. Without scripts, the
+menu stays under the page.
+
+**Why** the languages in a list and not side by side: each new one would take its width from the
+search.
 
 ### Search
 
@@ -338,7 +354,7 @@ The bar's field searches the language's pages, by section: a heading starts one,
   empties the field.
 
 The field fills its cell of the bar, a magnifier at its start and a cross emptying it at its end
-(drawn as the magnifier, the browser's own hidden); on a phone, a row of its own under the bar.
+(drawn as the magnifier, the browser's own hidden).
 
 **Why** the start of a word, where the app's searches take any part of a name: a name is a few
 words, a section a hundred; a part of a word would find `tab` in « portable », `rond` in
