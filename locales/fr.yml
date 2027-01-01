@@ -1954,7 +1954,7 @@ panel:
 toast:
   drop_hint: "Déposer pour ouvrir ou importer"
   drop_unknown: "Format non pris en charge : %{file}"
-  drop_supported: "Skraft ouvre les fichiers .skraft, .skraftmat et .skrafttpl, et importe les fichiers STEP et SKP."
+  drop_supported: "Skraft ouvre les fichiers .skraft, .skraftmat et .skrafttpl, même dans une archive .zip, et importe les fichiers STEP et SKP."
   import_busy: "Un autre fichier est en cours d'import. Réessayer une fois celui-ci terminé."
   saved: "%{file} enregistré"
   export_failed: "Impossible d'exporter les matières"
@@ -3416,6 +3416,8 @@ error:
     unreadable: "fichier illisible : %{error}"
     not_skraft: "pas un fichier Skraft (%{format})"
     not_zip: "pas un fichier Skraft (une archive ZIP est attendue)"
+    bad_archive: "l'archive ZIP est illisible"
+    empty_archive: "l'archive ZIP ne contient aucun fichier Skraft"
     missing_entry: "entrée %{entry} manquante"
     bad_solid: "solide %{entry} invalide : %{reason}"
     too_large: "fichier trop volumineux une fois décompressé"

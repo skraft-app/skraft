@@ -187,6 +187,42 @@ struct JsonIn<D> {
     document: D,
 }
 
+/// What a file of `len` bytes may expand to (docs/io/file-format.md#untrusted-files).
+fn expansion_limit(len: usize) -> u64 {
+    (len as u64).saturating_mul(MAX_EXPANSION).clamp(MIN_EXPANDED, MAX_EXPANDED)
+}
+
+/// The Skraft files of the ZIP archive `bytes` (docs/io/file-format.md#zip-archives): those it
+/// holds with one of `extensions`, by their names without folders, or itself, without a name,
+/// when it is a Skraft file renamed.
+pub fn zipped_files(bytes: Vec<u8>, extensions: &[&str]) -> Result<Vec<(Option<String>, Vec<u8>)>> {
+    let mut zip = zip::ZipArchive::new(Cursor::new(&bytes[..])).map_err(|_| Error::File(FileError::BadArchive))?;
+    let mut left = expansion_limit(bytes.len());
+    let mut files = Vec::new();
+    let mut renamed = false;
+    for i in 0..zip.len() {
+        // Its name alone first: an entry left out may be one this build cannot decompress.
+        let path = zip.by_index_raw(i).map_err(file_err)?.name().map_err(file_err)?.into_owned();
+        renamed |= path == MANIFEST;
+        let name = path.rsplit(['/', '\\']).next().unwrap_or(&path);
+        // « ._Name »: what macOS puts beside a file it compresses, not the file.
+        let wanted = !name.starts_with("._")
+            && name.rsplit_once('.').is_some_and(|(stem, ext)| !stem.is_empty() && extensions.iter().any(|e| e.eq_ignore_ascii_case(ext)));
+        if !wanted {
+            continue;
+        }
+        let entry = zip.by_index(i).map_err(|e| file_err(format!("{name}: {e}")))?;
+        let declared = entry.size();
+        let file = read_entry(entry, declared, &mut left).map_err(|e| file_err(format!("{name}: {e}")))?;
+        files.push((Some(name.to_owned()), file.ok_or(Error::File(FileError::TooLarge))?));
+    }
+    match (files.is_empty(), renamed) {
+        (false, _) => Ok(files),
+        (true, true) => Ok(vec![(None, bytes)]),
+        (true, false) => Err(Error::File(FileError::EmptyArchive)),
+    }
+}
+
 fn file_err(e: impl std::fmt::Display) -> Error {
     Error::File(FileError::Unreadable(e.to_string()))
 }
@@ -363,7 +399,7 @@ impl Document {
         let mut zip = zip::ZipArchive::new(Cursor::new(bytes)).map_err(|_| Error::File(FileError::NotZip))?;
         let paths: Vec<String> =
             zip.file_names().map(|n| n.map(|n| n.into_owned())).collect::<std::result::Result<_, _>>().map_err(file_err)?;
-        let mut left = (bytes.len() as u64).saturating_mul(MAX_EXPANSION).clamp(MIN_EXPANDED, MAX_EXPANDED);
+        let mut left = expansion_limit(bytes.len());
         let mut read = |name: &str| -> Result<Vec<u8>> {
             let entry = zip.by_name(name).map_err(|_| Error::File(FileError::MissingEntry(name.to_owned())))?;
             let declared = entry.size();

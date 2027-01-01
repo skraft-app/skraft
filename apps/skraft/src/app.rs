@@ -13,7 +13,7 @@ use skraft_tools::{Editor, Key, LoadEnd, LoadKind, StandardView, ToolInput, Tool
 
 use crate::commands::{self, COMMANDS, Keymap, Menu, Shortcut};
 use crate::commands::{Action, CommandView};
-use crate::docs::{DocId, Docs, file_name};
+use crate::docs::{DocId, Docs, Source, file_name};
 use crate::kit::style::{CARD_MARGIN, Tip, card_frame, option_card};
 use crate::prefs::Preferences;
 use crate::system::clipboard::{Clipboard, Copied};

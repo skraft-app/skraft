@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/model/src/io/file.rs, crates/model/src/io/catch_up.rs, crates/model/src/settings.rs, apps/skraft/src/system/file.rs, apps/skraft/src/system/opened.rs, packaging/]
+code: [crates/model/src/io/file.rs, crates/model/src/io/catch_up.rs, crates/model/src/settings.rs, apps/skraft/src/system/file.rs, apps/skraft/src/system/opened.rs, apps/skraft/src/docs.rs, packaging/]
 ---
 
 # File format
@@ -193,6 +193,30 @@ the app takes. **Why:** iOS turns an `accept` extension into a system file type 
 those it does not know, filtering on the others alone: a `.skp` some app on the device
 declares left the `.step` files greyed out, and `.skraft`, which none declares, was picked
 only because nothing was left to filter on.
+
+## ZIP archives
+
+Skraft opens a `.zip` picked in « Ouvrir », dropped on the window or named on the command line
+(`zipped_files`, called by `Inbox::put_opened`):
+
+- It opens every `.skraft`, `.skraftmat` and `.skrafttpl` file in the archive, in any folder. It
+  skips the `._` files that macOS adds when it compresses. STEP and SketchUp files in an archive
+  are not imported.
+- An archive without any of them, but with a `manifest.json` at its root, is a Skraft file that
+  was renamed: it opens under its former name (`Buffet.skraft.zip` and `Buffet.zip` both give
+  `Buffet.skraft`).
+- Any other archive is refused (`FileError::EmptyArchive`).
+
+A model opened this way has a name but no path (`docs::Source::Named`): saving it asks where to
+write a `.skraft` file, the archive is never written to, and it does not join the recent files.
+What the archive expands to has the same limit as [a file](#untrusted-files), and each file it
+holds is then read within its own.
+
+The installers do not associate `.zip` files with the app.
+
+**Why:** GitHub only accepts a fixed list of extensions in an issue. `.zip` is one of them and
+`.skraft` is not, so the models attached to bug reports arrive as archives, either compressed or
+renamed.
 
 ## Version 1 until 0.1.0
 

@@ -13,7 +13,9 @@ d'« Importer un fichier STEP ou SKP », et liste les « Fichiers récents ». O
 ![Le menu « Fichier »](../images/fr/files-02-menu.png)
 
 - « Nouveau » ouvre un document vide dans un nouvel onglet.
-- « Ouvrir » ouvre un fichier Skraft (`.skraft`).
+- « Ouvrir » ouvre un fichier Skraft (`.skraft`), ou ceux que contient une archive `.zip`. Un
+  modèle ouvert depuis une archive n'a pas encore de fichier à lui : « Enregistrer » demande où
+  l'écrire.
 - « Importer » ouvre un fichier STEP, que lisent les logiciels de CAO, ou SketchUp (`.skp`), avec
   ses modules. Ce qui est masqué dans SketchUp, directement ou par son tag, arrive masqué : on
   l'affiche depuis le « Navigateur » ([La vue](view.md)), et il ne compte pas dans la « Liste
@@ -21,7 +23,9 @@ d'« Importer un fichier STEP ou SKP », et liste les « Fichiers récents ». O
   « Symétrique » donnés à une pièce dans OpenCutList viennent avec elle. Comme dans OpenCutList,
   la plus grande dimension d'une pièce devient sa longueur et la plus petite son épaisseur, sauf si
   ses axes y sont verrouillés ; « Réorienter » permet d'en changer ensuite.
-- « Enregistrer » et « Enregistrer sous » écrivent le document dans un fichier `.skraft`.
+- « Enregistrer » et « Enregistrer sous » écrivent le document dans un fichier `.skraft`. Certains
+  sites, dont GitHub, refusent cette extension : pour y joindre un modèle, compressez d'abord son
+  fichier en `.zip` depuis le Finder ou l'Explorateur de fichiers.
 - « Fermer l'onglet » ferme le document ; s'il a des changements non enregistrés, Skraft
   propose de les enregistrer.
 - « À propos de Skraft » donne la version et la licence, et « Guide d'utilisation » ouvre ce

@@ -115,6 +115,25 @@ fn a_file_is_a_zip_of_the_structure_and_its_b_reps() {
     assert_eq!(Document::from_file(&rezip(&entries)).unwrap(), *doc);
 }
 
+/// The Skraft files of an archive, within what it may expand to
+/// (docs/io/file-format.md#zip-archives).
+#[test]
+fn an_archive_gives_its_skraft_files() {
+    let file = Document::new().to_file().unwrap();
+    assert_eq!(zipped_files(file.clone(), &["skraft"]).unwrap(), [(None, file.clone())], "one renamed");
+    let archive = |entries: &[(&str, Vec<u8>)]| rezip(&entries.iter().map(|(n, b)| ((*n).to_owned(), b.clone())).collect());
+    let held = archive(&[("a/b.skraft", file.clone()), ("a/._b.skraft", vec![0]), ("c.txt", vec![0])]);
+    assert_eq!(zipped_files(held, &["skraft"]).unwrap(), [(Some("b.skraft".to_owned()), file)]);
+    let refused = |bytes: Vec<u8>| match zipped_files(bytes, &["skraft"]) {
+        Err(Error::File(e)) => e,
+        other => panic!("{other:?}"),
+    };
+    assert_eq!(refused(archive(&[("c.txt", vec![0])])), FileError::EmptyArchive);
+    assert_eq!(refused(b"not a zip".to_vec()), FileError::BadArchive);
+    // A few hundred kilobytes of zeros deflated past the limit.
+    assert_eq!(refused(archive(&[("b.skraft", vec![0; (crate::io::file::MIN_EXPANDED + 1) as usize])])), FileError::TooLarge);
+}
+
 /// A save makes the entries of the solids it has not met only, and the file is the one written
 /// from none (docs/io/file-format.md#saving-again): after a change, read from a file, after the
 /// solids that made them are gone.

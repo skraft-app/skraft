@@ -16,7 +16,7 @@ impl SkraftApp {
             let read = std::fs::read(path).map_err(|e| e.to_string());
             match read.and_then(|b| Document::from_file(&b).map(|d| (d, Document::file_view(&b))).map_err(|e| e.to_string())) {
                 Ok((doc, view)) => {
-                    self.open_document(doc, Some(path.clone()), &view);
+                    self.open_document(doc, Source::File(path.clone()), &view);
                     if let Ok(bytes) = std::fs::read(path) {
                         self.keep_file_picture(&bytes);
                     }
@@ -57,14 +57,16 @@ impl SkraftApp {
         handler.forget();
     }
 
-    /// Opens `doc` (read from `path`, seen as `view` says) and shows it: its tab if that file
+    /// Opens `doc` (read from `source`, seen as `view` says) and shows it: its tab if that file
     /// is open already, the blank document's place, or a new tab.
-    pub(super) fn open_document(&mut self, doc: Document, path: Option<String>, view: &FileView) {
-        if let Some(i) = path.as_deref().and_then(|p| self.docs.find_path(p)) {
+    pub(super) fn open_document(&mut self, doc: Document, source: Source, view: &FileView) {
+        if let Source::File(path) = &source
+            && let Some(i) = self.docs.find_path(path)
+        {
             self.docs.select(i);
             return;
         }
-        match self.docs.open(doc, path, Self::setup(&self.prefs)) {
+        match self.docs.open(doc, source, Self::setup(&self.prefs)) {
             Ok((_, replaced)) => {
                 if let Some(replaced) = replaced {
                     self.viewport.drop_document(replaced);
@@ -373,7 +375,7 @@ impl SkraftApp {
 
     /// A new document, in a tab of its own (or the blank one's place).
     pub(super) fn new_document(&mut self) {
-        self.open_document(Document::with_settings(self.prefs.new_model.clone()), None, &FileView::default());
+        self.open_document(Document::with_settings(self.prefs.new_model.clone()), Source::New, &FileView::default());
     }
 
     /// Opens the recent file `k`; one that cannot be read leaves the list.
@@ -416,7 +418,7 @@ impl SkraftApp {
     pub(super) fn save_document_to(&mut self, id: DocId, path: Option<String>) {
         self.draw_file_picture(id);
         let Some(d) = self.docs.iter().find(|d| d.id == id) else { return };
-        // The name offered: its tab's (its file's, else « Sans titre »), without the extension.
+        // The name offered: its tab's (its file's, the one it came with, else « Sans titre »), without the extension.
         let name = d.name();
         let name = name.strip_suffix(&format!(".{}", file::EXTENSION)).unwrap_or(&name).to_owned();
         let view = Self::file_view_of(d);
