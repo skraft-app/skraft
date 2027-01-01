@@ -204,6 +204,8 @@ OpenCutList does. The guide's German follows [Writing German](../german.md).
   the monetary locale, the browser a currency's `Intl.NumberFormat`) and gives them to `skraft-i18n`
   (`set_money_format`; `with_money_format` in the tests). `money` writes every amount
   ([Properties](../model/properties.md#money)); what the system does not say is `1 240,00 €`.
+  On macOS, `target/debug/skraft -AppleLocale en_US` runs the app with another region's settings, the
+  system's left alone.
 - **Dates** follow the texts' language: the catalogs' `date` orders the day, the month and the
   year (`17/12/2026`, `12/17/2026` in American English, `17.12.2026` in German), read by
   `system::dates::format` alone.
