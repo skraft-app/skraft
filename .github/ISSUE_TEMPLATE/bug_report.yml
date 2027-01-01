@@ -1,0 +1,45 @@
+name: Bug report
+description: Something in Skraft does not work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happens?
+      description: Say what you see and what you expected instead. Screenshots and videos help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we reproduce it?
+      placeholder: |
+        1. Draw a cuboid
+        2. …
+    validations:
+      required: true
+  - type: textarea
+    id: file
+    attributes:
+      label: Your Skraft file
+      description: |
+        If you can share the file that shows the problem, compress it first, because GitHub does not accept `.skraft` files:
+
+        - **macOS:** right-click the file, then choose **Compress**.
+        - **Windows:** right-click the file, then choose **Compress to** > **ZIP file** (**Send to** > **Compressed (zipped) folder** on Windows 10).
+
+        Then drag the `.zip` file into the box below (25 MB at most). Anyone can download it, so do not attach a model you want to keep private.
+  - type: input
+    id: version
+    attributes:
+      label: Skraft version
+      description: You can find it in the File menu, under About Skraft.
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Your system
+      placeholder: macOS 15, Windows 11, Ubuntu 24.04, or your browser for try.skraft.app
+    validations:
+      required: true

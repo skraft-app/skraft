@@ -10,7 +10,8 @@ what happens, how to reproduce it and, if you have found it, where it comes from
 people who report the problems we fix.
 
 - **A bug:** open an issue with your Skraft version, your system, the steps to reproduce it and,
-  if you can share it, the file that shows it.
+  if you can share it, the file that shows it. GitHub does not accept `.skraft` files, so compress
+  yours into a `.zip` first: Skraft opens it as it is.
 - **An idea or a new tool:** describe what you are trying to do and what gets in your way, before
   any solution.
 - **A security problem:** do not open a public issue, follow [SECURITY.md](SECURITY.md).
