@@ -80,19 +80,18 @@ mod tests {
         rows.iter().map(|r| (r.path.len(), r.occurrence.id, r.body.as_ref().map(|b| b.body.id), r.dim)).collect()
     }
 
+    /// A part added to the model, a cube at `x`: its occurrence.
+    fn add(e: &mut Editor, x: f64) -> Id {
+        let primitive = skraft_model::Primitive::Box { origin: glam::DVec3::new(x, 0.0, 0.0), size: glam::DVec3::splat(10.0) };
+        let context = e.document().root();
+        let op = Operation::AddPrimitive { context, primitive, placement: DAffine3::IDENTITY, material: None };
+        e.apply(op).unwrap().unwrap().created[0]
+    }
+
     #[test]
     fn the_modules_come_first_each_kind_in_its_order_of_creation_or_by_name() {
-        use glam::DVec3;
-        use skraft_model::Primitive;
         let mut e = Editor::new(Document::new(), Box::new(skraft_kernel::Inline::default()));
         let root = e.document().root();
-        let add = |e: &mut Editor, x: f64| {
-            let p = Primitive::Box { origin: DVec3::new(x, 0.0, 0.0), size: DVec3::splat(10.0) };
-            e.apply(Operation::AddPrimitive { context: root, primitive: p, placement: DAffine3::IDENTITY, material: None })
-                .unwrap()
-                .unwrap()
-                .created[0]
-        };
         let (c, a, b) = (add(&mut e, 0.0), add(&mut e, 100.0), add(&mut e, 200.0));
         let g = e.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
         let d = add(&mut e, 300.0);
@@ -109,17 +108,8 @@ mod tests {
 
     #[test]
     fn a_search_keeps_what_matches_and_the_rows_above_it() {
-        use glam::DVec3;
-        use skraft_model::Primitive;
         let mut e = Editor::new(Document::new(), Box::new(skraft_kernel::Inline::default()));
         let root = e.document().root();
-        let add = |e: &mut Editor, x: f64| {
-            let p = Primitive::Box { origin: DVec3::new(x, 0.0, 0.0), size: DVec3::splat(10.0) };
-            e.apply(Operation::AddPrimitive { context: root, primitive: p, placement: DAffine3::IDENTITY, material: None })
-                .unwrap()
-                .unwrap()
-                .created[0]
-        };
         let (a, b, c) = (add(&mut e, 0.0), add(&mut e, 100.0), add(&mut e, 200.0));
         let g = e.apply(Operation::Group { context: root, entities: vec![a, b], name: None }).unwrap().unwrap().created[0];
         let pa = e.document().resolve(&EntityPath::new(vec![g], a)).unwrap().component;
