@@ -766,7 +766,7 @@ support:
   backers: "Sie unterstützen Skraft"
   donors: "%{count} Spender"
   donors_plural: "%{count} Spender"
-  this_year: "%{amount} in diesem Jahr"
+  last_30_days: "%{amount} in den letzten 30 Tagen"
   others: "und %{count} weiterer"
   others_plural: "und %{count} weitere"
   anonymous: "Anonym"

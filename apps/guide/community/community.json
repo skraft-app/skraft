@@ -83,7 +83,7 @@
  ],
  "donors": [],
  "donor_count": 0,
- "year_received": {
+ "month_received": {
   "amount": 0,
   "currency": "EUR"
  }
