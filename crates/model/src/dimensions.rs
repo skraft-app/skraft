@@ -18,6 +18,8 @@ pub const DIM_TEXT_MM: f64 = 3.5;
 
 /// The text heights a dimension or the drawing may take (paper millimetres).
 pub const DIM_TEXT_RANGE: std::ops::RangeInclusive<f64> = 0.5..=50.0;
+/// The heights a free text may have (paper millimetres).
+pub const TEXT_RANGE: std::ops::RangeInclusive<f64> = 0.5..=200.0;
 
 /// A dimension on a sheet, measuring through view `view`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -472,9 +472,16 @@ fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, shown: Option<(
         field_menu(ui, d, id, &append, actions);
     });
     card_label(ui, t!("panel.entity_info.text_size"));
-    let mut v = *size;
-    if ui.add(egui::DragValue::new(&mut v).speed(0.1).range(0.5..=200.0).suffix(" mm")).changed() {
-        actions.push(set(text.clone(), v));
+    // On paper: in millimetres whatever the document's unit.
+    let units = Units::default();
+    let usual = units.exact(skraft_model::DIM_TEXT_MM);
+    let f = Field { handle: Some("drawing_text_size".into()), ..Field::number(field, &usual) };
+    let key = ui.make_persistent_id(("drawing_text_size", id.0));
+    if let Some(typed) = framed_field(ui, key, &mm(*size), &units.exact(*size), f)
+        && let Ok(v) = skraft_model::measure::length(&typed, &units, *size)
+    {
+        let range = skraft_model::TEXT_RANGE;
+        actions.push(set(text.clone(), v.clamp(*range.start(), *range.end())));
     }
     // It stays where it is shown, whichever point of it is kept.
     let mut on = *centred;

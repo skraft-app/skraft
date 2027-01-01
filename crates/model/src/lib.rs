@@ -34,7 +34,7 @@ mod tests;
 
 pub use clipboard::BodyFragment;
 pub use dimensions::{
-    Anchor, DIM_TEXT_MM, DIM_TEXT_RANGE, DimArrows, DimAt, DimKind, DimPlace, Dimension, Entity, Found, Orient, part_names,
+    Anchor, DIM_TEXT_MM, DIM_TEXT_RANGE, DimArrows, DimAt, DimKind, DimPlace, Dimension, Entity, Found, Orient, TEXT_RANGE, part_names,
 };
 pub use document::{
     Allowance2, Allowance3, AtStd, Behavior, BlendMode, Body, BodyComposition, BodyOccurrence, BodySource, Catalog, Component,
