@@ -1446,7 +1446,7 @@ fn a_drawn_sheet_shows_a_materials_group_as_it_is_now() {
     assert_eq!(h.document().drawing(), &before, "undone at once");
 }
 
-/// The overall dimensions of round shapes, square and turned: their true size, on the side asked;
+/// The overall dimensions of round shapes, square, turned and mirrored: their true size, on the side asked;
 /// none of a sphere, whose far points are on no vertex nor circle.
 #[test]
 fn an_overall_dimension_reaches_the_farthest_points() {
@@ -1458,17 +1458,19 @@ fn an_overall_dimension_reaches_the_farthest_points() {
     let board = Primitive::Prism { origin, profile, height: 18.0 };
     let ball = Primitive::Sphere { center: origin, radius: 50.0 };
     let turn = 37f64.to_radians();
+    let (turned, straight) = (DAffine3::from_rotation_z(turn), DAffine3::IDENTITY);
+    let mirror = DAffine3::from_scale(DVec3::new(-1.0, 1.0, 1.0));
     let cases = [
-        (disc.clone(), 0.0, Some([200.0, 200.0])),
-        (disc, turn, Some([200.0, 200.0])),
-        (board.clone(), 0.0, Some([400.0, 100.0])),
-        (board, turn, Some([300.0 * turn.cos() + 100.0, 300.0 * turn.sin() + 100.0])),
-        (ball, 0.0, None),
+        (disc.clone(), straight, Some([200.0, 200.0])),
+        (disc, turned, Some([200.0, 200.0])),
+        (board.clone(), straight, Some([400.0, 100.0])),
+        (board.clone(), mirror, Some([400.0, 100.0])),
+        (board, turned, Some([300.0 * turn.cos() + 100.0, 300.0 * turn.sin() + 100.0])),
+        (ball, straight, None),
     ];
-    for (primitive, angle, sizes) in cases {
+    for (primitive, placement, sizes) in cases {
         let mut h = History::new(Document::new());
         let context = h.document().root();
-        let placement = DAffine3::from_rotation_z(angle);
         h.apply(Operation::AddPrimitive { context, primitive, placement, material: None }).unwrap();
         let s = sheet(&mut h);
         let view = add(&mut h, s, base(Look::Standard(Direction::Top))).unwrap();

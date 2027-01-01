@@ -31,7 +31,9 @@ impl EdgeShape {
             EdgeShape::Line { a, b } => EdgeShape::Line { a: p(a), b: p(b) },
             EdgeShape::Other { a, b } => EdgeShape::Other { a: p(a), b: p(b) },
             EdgeShape::Circle { centre, normal, radius, a, b } => {
-                EdgeShape::Circle { centre: p(centre), normal: t.transform_vector3(normal).normalize_or_zero(), radius, a: p(a), b: p(b) }
+                // A mirror turns an arc the other way about its normal.
+                let normal = t.transform_vector3(normal).normalize_or_zero() * t.matrix3.determinant().signum();
+                EdgeShape::Circle { centre: p(centre), normal, radius, a: p(a), b: p(b) }
             }
         }
     }
@@ -644,6 +646,19 @@ mod tests {
         for arc in arcs {
             let (chord, top) = arc.rise().unwrap();
             assert!((chord.distance(top) - 16.0).abs() < 1e-6, "{arc:?}");
+        }
+    }
+
+    #[test]
+    fn a_mirrored_arc_is_the_arcs_mirror() {
+        let b = DVec3::new(50f64.to_radians().cos(), 50f64.to_radians().sin(), 0.0) * 10.0;
+        let arc = EdgeShape::Circle { centre: DVec3::ZERO, normal: DVec3::Z, radius: 10.0, a: DVec3::X * 10.0, b };
+        let along = DAffine3::from_scale(DVec3::new(-1.0, 1.0, 1.0));
+        let through = DAffine3::from_scale(DVec3::new(1.0, 1.0, -1.0));
+        for t in [along, through, along * DAffine3::from_rotation_x(0.7), DAffine3::from_rotation_y(0.4)] {
+            for (p, q) in arc.points(8).into_iter().zip(arc.placed(&t).points(8)) {
+                assert!(near(t.transform_point3(p), q), "{t:?}");
+            }
         }
     }
 
