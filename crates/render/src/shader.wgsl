@@ -136,7 +136,7 @@ fn vs_face(@location(0) pos: vec3<f32>, @location(1) normal: vec3<f32>, @locatio
     let nmat = mat3x3<f32>(inst.n0.xyz, inst.n1.xyz, inst.n2.xyz);
     let world = model * vec4<f32>(pos, 1.0);
     var out: FaceOut;
-    out.clip = g.proj * pushed_back(world.xyz, nmat * normal);
+    out.clip = pushed_back(world.xyz, nmat * normal);
     out.world = world.xyz;
     out.normal = nmat * normal;
     out.tint = inst.tint;
@@ -565,9 +565,13 @@ fn wide(ca_in: vec4<f32>, cb_in: vec4<f32>, corner: vec2<f32>, half: f32, follow
 // the same at every zoom (docs/render/display.md#depth-of-lines; SolidCraft's `FACE_BIAS`, worked out
 // here: a GPU's slope bias is its own, Apple's several times WebGPU's).
 
-// How steeply a face is seen, at most: the depth it gains per unit across the screen (the
-// tangent of the angle between its normal and the ray), capped where it is seen edge on.
+// How steeply a face is seen in parallel projection, at most: the depth it gains per unit across
+// the screen (the tangent of the angle between its normal and the ray), capped where it is seen
+// edge on.
 const STEEPEST: f32 = 50.0;
+
+// The most of its depth a vertex is pushed back by, in perspective (under 1: short of infinity).
+const MOST_PUSHED: f32 = 0.5;
 
 // How much of an edge's half width the faces are pushed back over: what lies behind a face
 // shows where it is nearer than about (this + 1) half widths of the face's slope (the face
@@ -576,22 +580,25 @@ const STEEPEST: f32 = 50.0;
 // corners inked (tests `embedded_edges_stay_hidden_far_away`, `concave_edges_are_not_buried`).
 const FACE_PUSH: f32 = 0.875;
 
-// The camera-space point `p` of a face of normal `n`, moved away from the eye along its ray
-// (its pixel kept) by the depth the face gains over `FACE_PUSH` of an edge's half width there.
+// The clip position of the camera-space point `p` of a face of normal `n`, its pixel kept, its
+// depth pushed back by what the face gains over `FACE_PUSH` of an edge's half width.
 fn pushed_back(p: vec3<f32>, n: vec3<f32>) -> vec4<f32> {
-    let perspective = g.proj[3][3] == 0.0;
-    let ray = select(vec3<f32>(0.0, 0.0, -1.0), normalize(p), perspective);
-    let c = abs(dot(normalize(n), ray));
-    let steep = min(sqrt(max(1.0 - c * c, 0.0)) / max(c, 1.0 / STEEPEST), STEEPEST);
     // The size of a pixel at unit depth (perspective) or anywhere (parallel).
     let pixel = 2.0 / (g.proj[1][1] * g.viewport.y);
-    let push = FACE_PUSH * g.viewport.z * pixel * steep;
-    if (perspective) {
-        // A share of the depth, its pixel growing with it: a point behind the eye stays behind
-        // it, for the near plane to cut its triangles.
-        return vec4<f32>(p * (1.0 + push), 1.0);
+    let over = FACE_PUSH * g.viewport.z * pixel;
+    let m = normalize(n);
+    if (g.proj[3][3] == 0.0) {
+        // A plane's depth is linear on screen: its slope there is one value for the whole plane,
+        // |m.xy| / |m . p|. Taken off the depth alone, times w, it stays exact between the
+        // vertices, however far apart and behind the eye.
+        var clip = g.proj * vec4<f32>(p, 1.0);
+        let share = over * length(m.xy) * abs(clip.w) / max(abs(dot(m, p)), 1e-9);
+        clip.z -= g.proj[3][2] * min(share, MOST_PUSHED) * sign(clip.w);
+        return clip;
     }
-    return vec4<f32>(p.xy, p.z - push, 1.0);
+    let c = abs(m.z);
+    let steep = min(sqrt(max(1.0 - c * c, 0.0)) / max(c, 1.0 / STEEPEST), STEEPEST);
+    return g.proj * vec4<f32>(p.xy, p.z - over * steep, 1.0);
 }
 
 // A line of the tools wider than an edge is lifted towards the eye by the pixels of its half

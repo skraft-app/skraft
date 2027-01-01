@@ -1,6 +1,6 @@
 # Faces pushed back by their slope, in their shader
 
-- Status: accepted (2026-11-20)
+- Status: accepted (2026-11-20), amended on 2027-01-01: how the push is applied in perspective
 - Design: [Display](../render/display.md#depth-of-lines)
 
 ## Context
@@ -23,6 +23,12 @@ the doors (5 mm behind their faces) showed their rings at a room's distance.
   tangent of the angle between the normal and the ray (capped at 50). The pipelines add 8 depth
   steps only, for the rounding; the section caps, which write their depth, push it back as much
   in their shader.
+- *Amended on 2027-01-01 (issue #87)*: in perspective, the push is taken off the depth written,
+  as one value for the whole plane, instead of moving each vertex along its ray. The moved
+  vertices were right at the vertices only: between the far ends of a long face seen from close
+  to it, the interpolated push was up to 20 times too large, and what lay against the face came
+  through it. Writing the depth in the fragment shader would be as exact, but would cost the
+  early depth test.
 - An edge whose two faces turn away is not drawn (but for a ghost): its closed solid hides it.
 - The tools' lines wider than an edge are lifted by what the faces' push does not cover.
 - The edges' segments stored once per mesh in a storage buffer (64 bytes: ends, the two

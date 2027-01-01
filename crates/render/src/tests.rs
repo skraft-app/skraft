@@ -2056,3 +2056,50 @@ fn a_bent_sheet_shows_its_core_on_its_cuts() {
         assert_eq!(seen(DVec3::new(45.0, 0.0, 30.0), DVec3::Y), "green", "end");
     }
 }
+
+/// A long part seen from close to it, its ends far ahead of the eye and behind it: the end of a
+/// batten against its rib, flush with its top, does not come through that top (issue #87,
+/// docs/render/display.md#depth-of-lines).
+#[test]
+fn a_long_face_hides_the_end_against_it() {
+    let Some((device, queue)) = device() else {
+        eprintln!("no GPU adapter: skipped");
+        return;
+    };
+    let rib = Solid::new_box(DVec3::new(-359.2346, 35.0, 45.0), DVec3::new(2000.0, 10.0, 10.0)).unwrap().mesh().unwrap();
+    let batten = Solid::new_box(DVec3::new(876.9193, 45.0, 45.0), DVec3::new(114.0, 795.0, 10.0)).unwrap().mesh().unwrap();
+    let mut r = Renderer::new(&device);
+    r.set_mesh(&device, 1, 0, &[Part { id: 1, mesh: &rib, face_paint: &[] }]);
+    r.set_mesh(&device, 2, 0, &[Part { id: 2, mesh: &batten, face_paint: &[] }]);
+    let of = |material| Placement { material, ..Placement::new(DMat4::IDENTITY) };
+    let batches = [Batch::new(1, vec![of(0)]), Batch::new(2, vec![of(1)])];
+    let palette = [[0.1, 0.1, 0.9, 1.0], [0.9, 0.1, 0.1, 1.0]];
+    let size = [2560, 1630];
+    let eye = DVec3::new(1025.453823850587, 23.447941141989713, 65.99093112436503);
+    let (yaw, pitch) = (2.540994746540009f64, -0.27275981120945003f64);
+    let dir = DVec3::new(pitch.cos() * yaw.cos(), pitch.cos() * yaw.sin(), pitch.sin());
+    let view = glam::dcamera::rh::view::look_at_mat4(eye, eye + dir, DVec3::Z);
+    let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(35f32.to_radians(), size[0] as f32 / size[1] as f32, 0.04);
+    let style = Style { palette: &palette, textures: &[NO_TEXTURE, NO_TEXTURE], ..Style::default() };
+    let frame = Frame { view, proj, style, batches: &batches, pixels_per_point: 2.0, ..flat_frame(&[], &[], &[], &[]) };
+    let px = draw(&mut r, &device, &queue, size, &frame);
+    save(&px, size, "long_face");
+    // Straight down the picture from the edge between them: how many pixels of the batten.
+    let (mut worst, mut seen) = (0, 0);
+    for x in [900.0, 920.0, 940.0, 960.0, 975.0, 985.0] {
+        let [u, v] = on_picture(proj * view.as_mat4(), size, DVec3::new(x, 45.0, 55.0));
+        if !(0.0..size[0] as f64).contains(&u) || !(0.0..size[1] as f64 - 60.0).contains(&v) {
+            continue;
+        }
+        let red = (3..60)
+            .filter(|d| {
+                let c = pixel(&px, size[0], u as u32, v as u32 + d);
+                c[0] > c[2]
+            })
+            .count();
+        worst = worst.max(red);
+        seen += 1;
+    }
+    assert!(seen >= 4, "only {seen} points of the edge in the picture");
+    assert!(worst <= 1, "{worst} px of the batten show through the rib's top");
+}
