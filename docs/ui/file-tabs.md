@@ -77,13 +77,14 @@ panel line would cross the tab), under the tab.
 
 ## Opening
 
-A file opens in a new tab, except when the active one is blank (never modified, no path): it is
+A file opens in a new tab, except when the active one is blank (never modified, no path nor name of its own): it is
 replaced. A file already open selects its tab. New (`+`, ⌘N, ⌘T) always adds a tab. A STEP
 import goes into the shown document ([STEP import](../io/step-import.md)); from the start page,
 into a new one. Recent files stay a global preference (desktop).
 
 Files dropped on the window, on the desktop and the web, take the same paths by their extension
-(`file::drop_file`): `.skraft`, `.skraftmat` and `.skrafttpl` are opened, STEP and SketchUp files
+(`file::drop_file`): `.skraft`, `.skraftmat` and `.skrafttpl` are opened, and so are those
+a `.zip` holds ([ZIP archives](../io/file-format.md#zip-archives)), STEP and SketchUp files
 imported; another format is refused by a toast naming what the app takes. A veil says what
 letting go does while they are over the window. The editor reads one import at a time: of several
 dropped together, the others are refused by a toast. A PNG or a JPEG is a texture's

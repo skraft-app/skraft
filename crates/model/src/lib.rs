@@ -56,7 +56,7 @@ pub use generators::{
 pub use history::{History, Mark};
 pub use io::assets::{Asset, ImageKind};
 pub use io::export::{ExportFormat, ExportPlan};
-pub use io::file::{Content, EXTENSION, FORMAT, FileView, SeenBoard, SeenCamera, SeenProjection, VERSION};
+pub use io::file::{Content, EXTENSION, FORMAT, FileView, SeenBoard, SeenCamera, SeenProjection, VERSION, zipped_files};
 pub use io::import::{ImportError, Imported};
 pub use io::skp::ImportReport;
 pub use io::step::StepReport;
@@ -238,6 +238,10 @@ pub enum FileError {
     Unreadable(String),
     /// Not a ZIP (docs/io/file-format.md).
     NotZip,
+    /// A `.zip` that is not a ZIP archive.
+    BadArchive,
+    /// A `.zip` without any Skraft file (docs/io/file-format.md#zip-archives).
+    EmptyArchive,
     /// An entry the file must have, missing (its path in the ZIP).
     MissingEntry(String),
     /// Expanding past what a file of its size may (docs/io/file-format.md#untrusted-files).
@@ -405,6 +409,8 @@ impl std::fmt::Display for FileError {
         f.write_str(&match self {
             FileError::Unreadable(e) => t!("error.file.unreadable", error = e),
             FileError::NotZip => t!("error.file.not_zip"),
+            FileError::BadArchive => t!("error.file.bad_archive"),
+            FileError::EmptyArchive => t!("error.file.empty_archive"),
             FileError::MissingEntry(entry) => t!("error.file.missing_entry", entry = entry),
             FileError::BadSolid { entry, reason } => t!("error.file.bad_solid", entry = entry, reason = reason),
             FileError::TooLarge => t!("error.file.too_large"),

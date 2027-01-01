@@ -86,7 +86,8 @@ impl SkraftApp {
     /// What a file dialog, a read or a write ended with.
     pub(super) fn file_outcome(&mut self, outcome: file::Outcome) {
         match outcome {
-            file::Outcome::Opened { name, bytes } => self.file_opened(name, bytes),
+            file::Outcome::Opened { name, bytes } => self.file_opened(Source::File(name), bytes),
+            file::Outcome::Unzipped { name, bytes } => self.file_opened(Source::Named(name), bytes),
             file::Outcome::TextureImage { doc, material, slot, bytes } => self.texture_read(doc, material, slot, bytes),
             file::Outcome::Written { path } => self.toasts.push(Note::success(t!("toast.written", file = file_name(&path)))),
             file::Outcome::Exported { path } => {
@@ -131,11 +132,15 @@ impl SkraftApp {
     }
 
     /// A file read: a model, materials or a template.
-    fn file_opened(&mut self, name: String, bytes: Vec<u8>) {
+    fn file_opened(&mut self, source: Source, bytes: Vec<u8>) {
+        let (Source::File(name) | Source::Named(name)) = &source else { return };
+        let name = name.clone();
         match Document::read_file(&bytes) {
             Ok((doc, skraft_model::Content::Model)) => {
-                self.add_recent_file(&name);
-                self.open_document(doc, Some(name), &Document::file_view(&bytes));
+                if let Source::File(path) = &source {
+                    self.add_recent_file(path);
+                }
+                self.open_document(doc, source, &Document::file_view(&bytes));
                 self.keep_file_picture(&bytes);
             }
             // Materials alone: into the shown document; from the start page, a new one.

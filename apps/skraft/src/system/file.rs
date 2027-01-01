@@ -17,6 +17,10 @@ use crate::docs::DocId;
 pub use skraft_model::EXTENSION;
 /// Materials alone (docs/io/file-format.md): exported, imported into a model.
 pub const MATERIALS_EXTENSION: &str = "skraftmat";
+/// An archive holding Skraft files, or one of them renamed (docs/io/file-format.md#zip-archives).
+const ARCHIVE_EXTENSION: &str = "zip";
+/// The extensions of the files the app opens as they are.
+const SKRAFT_EXTENSIONS: &[&str] = &[EXTENSION, MATERIALS_EXTENSION, crate::workspaces::drawing::templates::EXTENSION];
 /// The images a texture takes (docs/render/look.md#textures).
 pub const IMAGE_EXTENSIONS: &[&str] = &["png", "jpg", "jpeg", "PNG", "JPG", "JPEG"];
 
@@ -32,6 +36,8 @@ pub const IMPORT_EXTENSIONS: &[&str] = &["step", "stp", "skp", "STEP", "STP", "S
 pub enum Outcome {
     /// A file read: its name and bytes.
     Opened { name: String, bytes: Vec<u8> },
+    /// A file read from a ZIP archive: its name and bytes.
+    Unzipped { name: String, bytes: Vec<u8> },
     /// A file to import read: its name (without folders) and bytes.
     Imported { name: String, bytes: Vec<u8> },
     /// A file dropped on the window could not be read: its name, why.
@@ -71,6 +77,22 @@ impl Inbox {
         self.0.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default()
     }
 
+    /// The file `name` read, to open: itself, or what it holds when it is a ZIP archive.
+    fn put_opened(&self, name: String, bytes: Vec<u8>) {
+        if !has_extension(Path::new(&name), &[ARCHIVE_EXTENSION]) {
+            return self.put(Outcome::Opened { name, bytes });
+        }
+        let short = crate::docs::file_name(&name);
+        match skraft_model::zipped_files(bytes, SKRAFT_EXTENSIONS) {
+            Ok(files) => {
+                for (own, bytes) in files {
+                    self.put(Outcome::Unzipped { name: own.unwrap_or_else(|| renamed_back(short)), bytes });
+                }
+            }
+            Err(e) => self.put(Outcome::ReadFailed { name: short.to_owned(), error: e.to_string() }),
+        }
+    }
+
     pub(crate) fn put(&self, outcome: Outcome) {
         if let Ok(mut v) = self.0.lock() {
             v.push(outcome);
@@ -92,7 +114,7 @@ fn spawn(fut: impl std::future::Future<Output = ()> + 'static) {
 
 /// Asks for a file to open; its bytes arrive in `inbox`.
 pub fn open(inbox: &Inbox, ctx: &egui::Context) {
-    pick("Skraft", &[EXTENSION], Dropped::Open, inbox, ctx);
+    pick("Skraft", &[EXTENSION, ARCHIVE_EXTENSION], Dropped::Open, inbox, ctx);
 }
 
 /// Asks for a file — `extensions`, under the filter `kind` — and reads it: it arrives in `inbox`
@@ -127,10 +149,10 @@ fn pick(kind: &'static str, extensions: &'static [&'static str], as_kind: Droppe
             return;
         };
         let bytes = f.read().await;
-        inbox.put(match as_kind {
-            Dropped::Open => Outcome::Opened { name, bytes },
-            Dropped::Import => Outcome::Imported { name: short, bytes },
-        });
+        match as_kind {
+            Dropped::Open => inbox.put_opened(name, bytes),
+            Dropped::Import => inbox.put(Outcome::Imported { name: short, bytes }),
+        }
         ctx.request_repaint();
     });
 }
@@ -139,7 +161,7 @@ fn pick(kind: &'static str, extensions: &'static [&'static str], as_kind: Droppe
 #[cfg(not(target_arch = "wasm32"))]
 pub fn open_path(path: &str, inbox: &Inbox) -> std::io::Result<()> {
     let bytes = std::fs::read(path)?;
-    inbox.put(Outcome::Opened { name: path.to_owned(), bytes });
+    inbox.put_opened(path.to_owned(), bytes);
     Ok(())
 }
 
@@ -155,12 +177,26 @@ enum Dropped {
     Import,
 }
 
+/// Is the extension of `path` one of `extensions`, whatever its case?
+fn has_extension(path: &Path, extensions: &[&str]) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|ext| extensions.iter().any(|e| e.eq_ignore_ascii_case(ext)))
+}
+
+/// Is `name` a model file's?
+pub fn is_skraft(name: &str) -> bool {
+    has_extension(Path::new(name), &[EXTENSION])
+}
+
+/// The name of a Skraft file renamed to `archive`: « a.skraft.zip » and « a.zip », « a.skraft ».
+fn renamed_back(archive: &str) -> String {
+    let stem = archive.rsplit_once('.').map_or(archive, |(stem, _)| stem);
+    if has_extension(Path::new(stem), SKRAFT_EXTENSIONS) { stem.to_owned() } else { format!("{stem}.{EXTENSION}") }
+}
+
 fn dropped_kind(path: &std::path::Path) -> Option<Dropped> {
-    let ext = path.extension()?.to_str()?;
-    let among = |list: &[&str]| list.iter().any(|e| e.eq_ignore_ascii_case(ext));
-    if among(&[EXTENSION, MATERIALS_EXTENSION, crate::workspaces::drawing::templates::EXTENSION]) {
+    if has_extension(path, SKRAFT_EXTENSIONS) || has_extension(path, &[ARCHIVE_EXTENSION]) {
         Some(Dropped::Open)
-    } else if among(IMPORT_EXTENSIONS) {
+    } else if has_extension(path, IMPORT_EXTENSIONS) {
         Some(Dropped::Import)
     } else {
         None
@@ -180,11 +216,11 @@ pub fn drop_file(file: egui::DroppedFileHandle, inbox: &Inbox, ctx: &egui::Conte
         #[cfg(target_arch = "wasm32")]
         let bytes = file.bytes_async().await;
         let path = file.path();
-        inbox.put(match (bytes, kind) {
-            (Ok(bytes), Dropped::Open) => Outcome::Opened { name: path.display().to_string(), bytes },
-            (Ok(bytes), Dropped::Import) => Outcome::Imported { name: short(path), bytes },
-            (Err(error), _) => Outcome::ReadFailed { name: short(path), error },
-        });
+        match (bytes, kind) {
+            (Ok(bytes), Dropped::Open) => inbox.put_opened(path.display().to_string(), bytes),
+            (Ok(bytes), Dropped::Import) => inbox.put(Outcome::Imported { name: short(path), bytes }),
+            (Err(error), _) => inbox.put(Outcome::ReadFailed { name: short(path), error }),
+        }
         ctx.request_repaint();
     });
     Ok(())
@@ -192,7 +228,7 @@ pub fn drop_file(file: egui::DroppedFileHandle, inbox: &Inbox, ctx: &egui::Conte
 
 /// Is the file at `path` an image a texture takes (PNG, JPEG), by its extension?
 pub fn is_image(path: &std::path::Path) -> bool {
-    path.extension().and_then(|e| e.to_str()).is_some_and(|ext| IMAGE_EXTENSIONS.iter().any(|e| e.eq_ignore_ascii_case(ext)))
+    has_extension(path, IMAGE_EXTENSIONS)
 }
 
 /// Are files carried over the window, all of them images a texture takes (by their path on the
@@ -383,7 +419,8 @@ fn write_folder(within: &Path, name: &str, files: &[(String, Vec<u8>)]) -> Resul
     Ok(path)
 }
 
-#[cfg(target_arch = "wasm32")]
+/// A ZIP archive of `files`, by their names.
+#[cfg(any(target_arch = "wasm32", test))]
 fn archive(files: &[(String, Vec<u8>)]) -> zip::result::ZipResult<Vec<u8>> {
     use std::io::Write;
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
@@ -510,14 +547,46 @@ mod tests {
 
     #[test]
     fn a_dropped_file_is_opened_or_imported_by_its_extension() {
-        for name in ["a.skraft", "/b/c.SKRAFT", "m.skraftmat", "t.skrafttpl"] {
+        for name in ["a.skraft", "/b/c.SKRAFT", "m.skraftmat", "t.skrafttpl", "c.skraft.zip", "d.ZIP"] {
             assert_eq!(dropped_kind(Path::new(name)), Some(Dropped::Open), "{name}");
         }
         for name in ["a.step", "b.STP", "/c/d.Step", "e.skp", "f.SKP"] {
             assert_eq!(dropped_kind(Path::new(name)), Some(Dropped::Import), "{name}");
         }
-        for name in ["a.png", "b", ".skraft", "c.skraft.zip"] {
+        for name in ["a.png", "b", ".skraft", ".zip"] {
             assert_eq!(dropped_kind(Path::new(name)), None, "{name}");
         }
+    }
+
+    /// An archive gives the files it holds, or itself under its name before it was renamed; any
+    /// other one is refused.
+    #[test]
+    fn a_zip_archive_opens_what_it_holds() {
+        let model = skraft_model::Document::new().to_file().unwrap();
+        let archive = |files: &[(&str, &[u8])]| {
+            super::archive(&files.iter().map(|(name, bytes)| ((*name).to_owned(), bytes.to_vec())).collect::<Vec<_>>()).unwrap()
+        };
+        let opened = |name: &str, bytes: Vec<u8>| {
+            let inbox = super::Inbox::default();
+            inbox.put_opened(name.to_owned(), bytes);
+            let said = inbox.take().into_iter().map(|o| match o {
+                super::Outcome::Opened { name, .. } => format!("file {name}"),
+                super::Outcome::Unzipped { name, bytes } => {
+                    assert_eq!(bytes, model);
+                    format!("unzipped {name}")
+                }
+                super::Outcome::ReadFailed { name, .. } => format!("failed {name}"),
+                _ => unreachable!(),
+            });
+            said.collect::<Vec<_>>()
+        };
+        assert_eq!(opened("/a/b.skraft", model.clone()), ["file /a/b.skraft"]);
+        for name in ["/a/b.skraft.zip", "/a/b.zip", "b.ZIP"] {
+            assert_eq!(opened(name, model.clone()), ["unzipped b.skraft"], "{name}");
+        }
+        let two = archive(&[("x/c.skraft", &model[..]), ("__MACOSX/x/._c.skraft", b"?"), ("photo.png", b"?"), ("d.SKRAFT", &model)]);
+        assert_eq!(opened("/a/b.zip", two), ["unzipped c.skraft", "unzipped d.SKRAFT"]);
+        assert_eq!(opened("/a/b.zip", archive(&[("photo.png", b"?")])), ["failed b.zip"]);
+        assert_eq!(opened("/a/b.zip", b"not a zip".to_vec()), ["failed b.zip"]);
     }
 }

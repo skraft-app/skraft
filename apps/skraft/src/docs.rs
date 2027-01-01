@@ -15,11 +15,24 @@ pub type DocId = u64;
 /// Most documents open at once.
 pub const MAX_OPEN: usize = 32;
 
+/// Where a document shown comes from.
+pub enum Source {
+    /// Nowhere: a new one.
+    New,
+    /// The file at this path, which a save writes again.
+    File(String),
+    /// A file this name was given to, that a save cannot write again (in a ZIP archive,
+    /// docs/io/file-format.md#zip-archives): the save asks where, this name offered.
+    Named(String),
+}
+
 pub struct Doc {
     pub id: DocId,
     pub editor: Editor,
     /// Where it was opened from or saved to.
     pub path: Option<String>,
+    /// The name it came with, without a file of its own ([`Source::Named`]).
+    given_name: Option<String>,
     /// The history revision when last saved or opened (modified if it differs).
     pub saved_at: u64,
     /// The picture of its model its file carries (a PNG, docs/io/file-format.md): written
@@ -49,15 +62,16 @@ impl Doc {
         self.editor.history().revision() != self.saved_at
     }
 
-    /// Its tab's name: its file's, or « Sans titre ».
+    /// Its tab's name: its file's, the one it came with, or « Sans titre ».
     pub fn name(&self) -> String {
-        self.path.as_deref().map(file_name).map(str::to_owned).unwrap_or_else(|| t!("window.untitled"))
+        self.path.as_deref().map(file_name).map(str::to_owned).or_else(|| self.given_name.clone()).unwrap_or_else(|| t!("window.untitled"))
     }
 
     /// Never changed nor saved, nothing computing: a file opened takes its place. Not a
     /// document recovered (docs/io/autosave.md), modified from the start.
     pub fn blank(&self) -> bool {
         self.path.is_none()
+            && self.given_name.is_none()
             && self.saved_at == 0
             && self.editor.history().revision() == 0
             && !self.editor.busy()
@@ -134,17 +148,18 @@ impl Docs {
         self.list.iter().any(Doc::modified)
     }
 
-    /// Opens `document` (from `path`, if any) and shows it: a file in place of the active
+    /// Opens `document` (from `source`) and shows it: a file in place of the active
     /// document if that one is [blank](Doc::blank), else (and a new document always) in a new
     /// tab after the others. `setup` readies its editor (the tools' settings…). Gives its id,
     /// and the id of the document it replaced.
-    pub fn open(
-        &mut self,
-        document: Document,
-        path: Option<String>,
-        setup: impl FnOnce(&mut Editor),
-    ) -> Result<(DocId, Option<DocId>), Full> {
-        let replaced = self.active.filter(|&i| path.is_some() && self.list[i].blank());
+    pub fn open(&mut self, document: Document, source: Source, setup: impl FnOnce(&mut Editor)) -> Result<(DocId, Option<DocId>), Full> {
+        let (path, given_name) = match source {
+            Source::New => (None, None),
+            Source::File(path) => (Some(path), None),
+            Source::Named(name) => (None, Some(name)),
+        };
+        let from_file = path.is_some() || given_name.is_some();
+        let replaced = self.active.filter(|&i| from_file && self.list[i].blank());
         if replaced.is_none() && self.list.len() >= MAX_OPEN {
             return Err(Full);
         }
@@ -156,6 +171,7 @@ impl Docs {
             id,
             editor,
             path,
+            given_name,
             saved_at: 0,
             thumbnail: None,
             vcb: String::new(),
@@ -256,7 +272,7 @@ mod tests {
     }
 
     fn open(d: &mut Docs, path: Option<&str>) -> (DocId, Option<DocId>) {
-        d.open(Document::default(), path.map(str::to_owned), |_| {}).unwrap()
+        d.open(Document::default(), path.map_or(Source::New, |p| Source::File(p.to_owned())), |_| {}).unwrap()
     }
 
     /// A change to the shown document (one with no kernel call: its grid switched).
@@ -288,6 +304,18 @@ mod tests {
         assert_eq!((replaced, d.len()), (None, 3));
         assert_eq!(d.find_path("/a.skraft"), Some(0));
         assert!(d.any_modified());
+    }
+
+    /// From a ZIP archive: its name shown, no file to save to, and not a blank document.
+    #[test]
+    fn a_document_named_without_a_file_keeps_its_name() {
+        let mut d = docs();
+        let (blank, _) = open(&mut d, None);
+        let named = |d: &mut Docs, name: &str| d.open(Document::default(), Source::Named(name.into()), |_| {}).unwrap();
+        assert_eq!(named(&mut d, "a.skraft").1, Some(blank), "the blank one gives its place");
+        let a = d.active().unwrap();
+        assert_eq!((a.name().as_str(), &a.path, a.modified(), a.blank()), ("a.skraft", &None, false, false));
+        assert_eq!((named(&mut d, "b.skraft").1, d.len()), (None, 2));
     }
 
     #[test]
@@ -355,6 +383,6 @@ mod tests {
         for k in 0..MAX_OPEN {
             open(&mut d, Some(&format!("/{k}")));
         }
-        assert!(d.open(Document::default(), Some("/more".into()), |_| {}).is_err());
+        assert!(d.open(Document::default(), Source::File("/more".into()), |_| {}).is_err());
     }
 }

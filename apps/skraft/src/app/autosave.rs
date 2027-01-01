@@ -248,7 +248,13 @@ impl SkraftApp {
             self.close_now(i);
         }
         let before: Vec<DocId> = self.docs.iter().map(|d| d.id).collect();
-        self.open_document(doc, r.meta.path.clone(), &Document::file_view(&r.bytes));
+        let source = match &r.meta.path {
+            Some(path) => Source::File(path.clone()),
+            // The name it came with, out of a ZIP archive.
+            None if file::is_skraft(&r.meta.name) => Source::Named(r.meta.name.clone()),
+            None => Source::New,
+        };
+        self.open_document(doc, source, &Document::file_view(&r.bytes));
         let Some(d) = self.docs.iter_mut().find(|d| !before.contains(&d.id)) else { return };
         d.thumbnail = Document::file_thumbnail(std::io::Cursor::new(&r.bytes)).map(Into::into);
         // Modified: a revision its history never reaches.
