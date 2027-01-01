@@ -29,12 +29,13 @@ The rest of this page is for pull requests we have agreed on, and for anyone who
 ## Build and test
 
 The Rust toolchain is pinned by `rust-toolchain.toml`: rustup installs it on the first build. On
-Linux, install `libwayland-dev` and `libxkbcommon-dev` first.
+Linux, install `libwayland-dev` and `libxkbcommon-dev` first. To run the tests, install
+[cargo-nextest](https://nexte.st): CI uses it too, and it runs each test in its own process.
 
 ```sh
 cargo run --bin skraft           # the desktop app, from the debug build
 cargo build --workspace
-cargo test --workspace
+cargo nextest run --workspace    # the tests
 scripts/build-web.sh             # the browser version, into dist/web
 ```
 
@@ -47,7 +48,7 @@ A pull request must pass these checks, which CI runs on Linux:
 ```sh
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
-cargo test --workspace --locked
+cargo nextest run --workspace --locked
 ```
 
 The off-screen rendering tests skip themselves on a machine without a GPU.

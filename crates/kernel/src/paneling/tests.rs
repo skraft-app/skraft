@@ -596,9 +596,10 @@ fn a_cylinder_s_caps_are_exact_discs() {
 }
 
 /// A box with four rounded vertical edges (600 × 400 × 300, r 80), its six planar faces lined,
-/// the top first, the sides, the bottom last: each panel's rounds offset as its straight edges
-/// (0079, point 2). The top runs through, flush with the source; the bottom butts against the
-/// sides, its outline the source's offset by the thickness, out (r 98) or in (r 62).
+/// one cap first, the sides, the other cap last: each panel's rounds offset as its straight edges
+/// (0079, point 2). The first cap runs through, flush with the source; the last butts against the
+/// sides, its outline the source's offset by the thickness, out (r 98) or in (r 62). Either cap
+/// first, the order given: the mesh's own is not the same on every platform.
 #[cfg(feature = "engine")]
 #[test]
 fn rounds_are_offset_as_their_neighbours() {
@@ -609,21 +610,15 @@ fn rounds_are_offset_as_their_neighbours() {
     let source = crate::Solid::new_prism(DVec3::ZERO, &profile, 300.0).expect("a prism");
     // A rounded rectangle offset by d: its area.
     let area = |d: f64| (600.0 + 2.0 * d) * (400.0 + 2.0 * d) - (4.0 - PI) * (80.0 + d).powi(2);
-    for thickness in [18.0, -18.0] {
-        let all = exact(&source, thickness, Joint::Flat);
+    for (thickness, up) in [(18.0, DVec3::Z), (18.0, -DVec3::Z), (-18.0, DVec3::Z), (-18.0, -DVec3::Z)] {
+        let all = exact_in(&source, thickness, Joint::Flat, |n| (1.0 - n.dot(up)).round() as i32);
         assert_eq!(all.len(), 6);
-        let d = thickness;
-        // Which of top and bottom comes first is the mesh's order: the first one runs through,
-        // flush; the last butts, offset.
-        let (top, bottom) = (facing(&all, DVec3::Z), facing(&all, -DVec3::Z));
-        let (tv, bv) = (top.volume().unwrap(), bottom.volume().unwrap());
-        let (flush, offset) = (area(0.0) * 18.0, area(d) * 18.0);
-        let (first, last) = if (tv - flush).abs() < (bv - flush).abs() { (tv, bv) } else { (bv, tv) };
-        close(first, flush, &format!("{thickness}: the panel running through"));
-        close(last, offset, &format!("{thickness}: the panel butting"));
-        // Four sides, four rounds, two levels.
-        assert_eq!(top.record().faces.len(), 10, "{thickness}");
-        assert_eq!(bottom.record().faces.len(), 10, "{thickness}");
+        for (normal, d, what) in [(up, 0.0, "running through"), (-up, thickness, "butting")] {
+            let panel = facing(&all, normal);
+            close(panel.volume().unwrap(), area(d) * 18.0, &format!("{thickness}, {up} first: the panel {what}"));
+            // Four sides, four rounds, two levels.
+            assert_eq!(panel.record().faces.len(), 10, "{thickness}, {up} first: the panel {what}");
+        }
     }
 }
 
