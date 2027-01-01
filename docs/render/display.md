@@ -456,13 +456,19 @@ Decision record: [Dashes laid on the segment](../decisions/0032-dashes-laid-on-t
 - A quad has the depth of its centre line, while a pixel away a neighbouring face can be
   nearer (inner corners, faces seen at a glance): the widened part would sink into it. Lines are
   drawn **at their own depth** and the faces are **pushed back by their own slope**, in their
-  vertex shader (`pushed_back`): each vertex moved away from the eye along its ray (its pixel
-  kept) by the depth its face gains over 7/8 of an edge's half width (`FACE_PUSH`) — the size of
-  a pixel there times the tangent of the angle between the face's normal and the ray, capped
-  at 50 where it is seen edge on —, and by 8 depth steps in their pipelines (`FACE_STEPS`: the
-  `f32` rounding between a face and what lies on it). Measured on screen, the same at every
-  zoom, in perspective as in parallel. In perspective the push is a share of the vertex's
-  position, so a corner behind the eye stays behind it and the near plane cuts its triangles.
+  vertex shader (`pushed_back`): each vertex keeps its pixel, and its depth is pushed back by
+  what its face gains over 7/8 of an edge's half width (`FACE_PUSH`), then by 8 depth steps in
+  their pipelines (`FACE_STEPS`: the `f32` rounding between a face and what lies on it).
+  Measured on screen, the same at every zoom, in perspective as in parallel.
+  - In parallel, the push is the size of a pixel times the tangent of the angle between the
+    face's normal and the view, capped at 50 where the face is seen edge on.
+  - In perspective, it is taken off the depth buffer's value, not off the position: a plane's
+    depth there is linear on screen, so its slope is one value for the whole plane, and the push
+    stays exact between the vertices, however far apart they are and even behind the eye. A
+    vertex is pushed back by half its depth at most (`MOST_PUSHED`). **Why**: each vertex used
+    to be moved along its ray by its own push, which grows with the distance. On a 2 m part seen
+    from a few centimetres, the push interpolated between its ends was up to 20 times too large,
+    and the end of a part lying against it came through its top (issue #87).
   - An edge on a face draws (nearly) whole over it at any angle; what lies behind a face shows
     where it is nearer than about (7/8 + 1) half widths of the face's slope — the face recedes
     across the edge's quad too. A concealed hinge 5 mm behind a door's face is hidden at 12.7 m
@@ -492,7 +498,8 @@ Decision record: [Dashes laid on the segment](../decisions/0032-dashes-laid-on-t
     half width the faces' push does not cover, measured at its depth (scaling towards the eye in
     perspective, translation along the view axis in parallel: the pixel does not move).
   - Tests: the edges of a pocket are not buried; a panel's edges 2 mm behind another, seen from
-    afar, stay hidden; a hinge's cup 5 mm behind a door changes no pixel from 12.7 m (25°) to
+    afar, stay hidden; a batten's end against a 2 m rib does not come through the rib's top,
+    seen from close to it; a hinge's cup 5 mm behind a door changes no pixel from 12.7 m (25°) to
     0.6 m (75°); every B-rep edge segment finds its two triangles.
 - **Storage**: a mesh's segments (B-rep edges, outline candidates) in a storage buffer, 64 bytes
   each — the ends, the outward normals of the two triangles along it (`Segment`) —, read by the
