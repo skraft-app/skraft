@@ -76,11 +76,12 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 # winit's windowing backends, off with eframe's default features (workspace Cargo.toml).
 eframe = { workspace = true, features = ["wayland", "x11"] }
 # The system's decimal separator (src/system/separators.rs): its numeric locale.
-libc = "0.2"
+libc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
-# The system's decimal and list separators (src/system/separators.rs).
-windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_UI_WindowsAndMessaging"] }
+# The system's decimal and list separators (src/system/separators.rs); which module holds a
+# crash's frame (src/system/frames.rs).
+windows-sys = { version = "0.101", features = ["Win32_Globalization", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
 # « Imprimer » (src/system/print.rs): the system's print dialog and its preview, the PDF's pages
 # drawn by Windows.Data.Pdf with Direct2D, printed as vectors. The version wgpu already builds.
 windows = { version = "0.62", features = [
@@ -121,6 +122,8 @@ raw-window-handle = "0.6"
 winresource = "0.1"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+# Which image holds a crash's frame (src/system/frames.rs), on Linux too.
+libc.workspace = true
 # The native menu bar (src/window/native_menu.rs): the same commands as the ☰ menu elsewhere.
 muda = { version = "0.22", default-features = false }
 # The documents the system asks to open (src/system/opened.rs): an Apple Event handler; no App

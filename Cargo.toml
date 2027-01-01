@@ -76,6 +76,7 @@ imagequant = { version = "4.4", default-features = false }
 # The guide's clips: what is typed, written over the frame (apps/guide/src/frame.rs).
 ab_glyph = "0.2"
 thiserror = "2"
+libc = "0.2"
 # The texts of the app, from /locales (crates/i18n).
 rust-i18n = "4"
 log = "0.4"
