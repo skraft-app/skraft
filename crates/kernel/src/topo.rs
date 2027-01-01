@@ -59,6 +59,13 @@ impl EdgeShape {
         if sweep <= 1e-9 { sweep + TAU } else { sweep }
     }
 
+    /// The middle of an arc's chord, and the arc's own: what its rise is between. None for a whole
+    /// circle or any other shape.
+    pub fn rise(&self) -> Option<(DVec3, DVec3)> {
+        let &EdgeShape::Circle { a, b, .. } = self else { return None };
+        (!self.is_whole_circle()).then(|| ((a + b) / 2.0, self.points(2)[1]))
+    }
+
     /// Its point the farthest along `dir`; of a curve neither straight nor a circle, its ends'.
     pub fn farthest(&self, dir: DVec3) -> DVec3 {
         let (a, b) = self.ends();
@@ -266,6 +273,36 @@ impl Solid {
     /// The faces edge `e` lies between (two for a manifold edge).
     pub fn edge_faces(&self, e: u32) -> Vec<u32> {
         self.record.edges.get(e as usize).map_or_else(Vec::new, faces_of_edge)
+    }
+
+    /// The arc edge `e` is of, with the edges that go on from it on the same circle; none when it
+    /// is no arc, or when they close the circle.
+    pub fn edge_arc(&self, e: u32) -> Option<EdgeShape> {
+        let EdgeShape::Circle { centre, normal, radius, mut a, mut b } = self.edge_shape(e)? else { return None };
+        let tol = 1e-6 * (1.0 + radius);
+        let mut others: Vec<(DVec3, DVec3)> = self
+            .circle_centres()
+            .into_iter()
+            .find(|c| c.edges.contains(&e))?
+            .edges
+            .into_iter()
+            .filter(|o| *o != e)
+            .filter_map(|o| match self.edge_shape(o)? {
+                // Turning as `e` does.
+                EdgeShape::Circle { normal: n, a, b, .. } => Some(if n.dot(normal) < 0.0 { (b, a) } else { (a, b) }),
+                _ => None,
+            })
+            .collect();
+        while a.distance(b) > tol {
+            if let Some(i) = others.iter().position(|o| o.0.distance(b) <= tol) {
+                b = others.swap_remove(i).1;
+            } else if let Some(i) = others.iter().position(|o| o.1.distance(a) <= tol) {
+                a = others.swap_remove(i).0;
+            } else {
+                return Some(EdgeShape::Circle { centre, normal, radius, a, b });
+            }
+        }
+        None
     }
 
     /// The radius of a cylinder beside straight edge `e` whose axis runs along it: a round's
@@ -512,6 +549,13 @@ pub(crate) fn regular_polygons(r: &Record) -> Vec<Centre> {
 impl Solid {
     /// Its centres: each circle's (its arcs gathered), then each regular polygon's.
     pub fn centres(&self) -> Vec<Centre> {
+        let mut out = self.circle_centres();
+        out.extend(regular_polygons(&self.record));
+        out
+    }
+
+    /// Each circle's centre, its arcs gathered.
+    fn circle_centres(&self) -> Vec<Centre> {
         let mut out: Vec<(Centre, f64)> = Vec::new();
         for e in 0..self.edge_count() as u32 {
             let Some(EdgeShape::Circle { centre, normal, radius, .. }) = self.edge_shape(e) else { continue };
@@ -524,7 +568,7 @@ impl Solid {
                 None => out.push((Centre { point: centre, normal, edges: vec![e] }, radius)),
             }
         }
-        out.into_iter().map(|(c, _)| c).chain(regular_polygons(&self.record)).collect()
+        out.into_iter().map(|(c, _)| c).collect()
     }
 
     /// The faces around centre `c` (its edges'), each once.
@@ -565,6 +609,81 @@ mod tests {
             })
             .collect();
         Solid::new_prism(DVec3::new(0.0, 0.0, c.z), &profile, 10.0).unwrap()
+    }
+
+    #[test]
+    fn an_arcs_rise_is_from_its_chord_to_its_middle() {
+        let arc = |deg: f64| {
+            let b = deg.to_radians();
+            EdgeShape::Circle {
+                centre: DVec3::ZERO,
+                normal: DVec3::Z,
+                radius: 10.0,
+                a: DVec3::X * 10.0,
+                b: DVec3::new(b.cos(), b.sin(), 0.0) * 10.0,
+            }
+        };
+        // Past a half circle too, the centre then inside.
+        for deg in [1.0, 60.0, 180.0, 300.0] {
+            let (chord, top) = arc(deg).rise().unwrap();
+            let want = 10.0 * (1.0 - (deg.to_radians() / 2.0).cos());
+            assert!((chord.distance(top) - want).abs() < 1e-9, "{deg}°");
+        }
+        assert!(arc(360.0).rise().is_none() && EdgeShape::Line { a: DVec3::ZERO, b: DVec3::X }.rise().is_none());
+    }
+
+    #[test]
+    fn a_cylinders_rim_is_no_arc_a_cut_ones_is() {
+        let rod = Solid::new_cylinder(DVec3::ZERO, 10.0, 20.0).unwrap();
+        assert!((0..rod.edge_count() as u32).all(|e| rod.edge_arc(e).is_none()));
+        // Cut flat at x = 6: each end's arc 16 deep, in however many edges.
+        let block = Solid::new_box(DVec3::new(6.0, -20.0, -5.0), DVec3::new(20.0, 40.0, 30.0)).unwrap();
+        let cut = rod.boolean(&block, BooleanOp::Difference).unwrap();
+        let arcs: Vec<EdgeShape> = (0..cut.edge_count() as u32).filter_map(|e| cut.edge_arc(e)).collect();
+        assert!(arcs.len() >= 2);
+        for arc in arcs {
+            let (chord, top) = arc.rise().unwrap();
+            assert!((chord.distance(top) - 16.0).abs() < 1e-6, "{arc:?}");
+        }
+    }
+
+    #[test]
+    fn an_arc_in_several_edges_is_taken_whole() {
+        // A third of a turn closed straight, each end's arc then cut in three, as where its faces change.
+        let at = |deg: f64| glam::DVec2::from_angle(deg.to_radians()) * 10.0;
+        let bulge = crate::profile::bulge_of(TAU / 3.0);
+        let profile = [crate::profile::Corner::arc(at(0.0), bulge), crate::profile::Corner::new(at(120.0))];
+        let mut s = Solid::new_prism(DVec3::ZERO, &profile, 5.0).unwrap();
+        let arcs: Vec<u32> = (0..s.edge_count() as u32).filter(|&e| s.edge_arc(e).is_some()).collect();
+        assert_eq!(arcs.len(), 2);
+        let mut pieces = arcs.clone();
+        for e in arcs {
+            let cuts = s.edge_shape(e).unwrap().points(3);
+            let mut last = s.record.edges[e as usize].clone();
+            for (k, p) in [cuts[1], cuts[2]].into_iter().enumerate() {
+                let mut v = s.record.vertices[last.vertices[0] as usize].clone();
+                v.point = p.to_array();
+                s.record.vertices.push(v);
+                let cut = s.record.vertices.len() as u32 - 1;
+                if k == 0 {
+                    s.record.edges[e as usize].vertices[1] = cut;
+                } else {
+                    let mut middle = last.clone();
+                    middle.vertices[1] = cut;
+                    s.record.edges.push(middle);
+                    pieces.push(s.record.edges.len() as u32 - 1);
+                }
+                last.vertices[0] = cut;
+            }
+            s.record.edges.push(last);
+            pieces.push(s.record.edges.len() as u32 - 1);
+        }
+        assert_eq!(pieces.len(), 6);
+        for e in pieces {
+            let rise = |arc: EdgeShape| arc.rise().map(|(chord, top)| chord.distance(top)).unwrap();
+            assert!(rise(s.edge_shape(e).unwrap()) < 1.0, "a piece's own is less");
+            assert!((rise(s.edge_arc(e).unwrap()) - 5.0).abs() < 1e-6, "edge {e}");
+        }
     }
 
     #[test]

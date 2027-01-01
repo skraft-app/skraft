@@ -122,6 +122,7 @@ icon!(DIM_LINEAR, "dim_linear");
 icon!(DIM_RADIUS, "dim_radius");
 icon!(DIM_DIAMETER, "dim_diameter");
 icon!(DIM_ANGLE, "dim_angle");
+icon!(DIM_RISE, "dim_rise");
 icon!(DIM_CHAMFER, "dim_chamfer");
 icon!(DIM_RUN, "dim_run");
 icon!(DIM_NOTE, "dim_note");
@@ -263,6 +264,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "drawing.dim_linear" => DIM_LINEAR,
         "drawing.dim_radius" => DIM_RADIUS,
         "drawing.dim_diameter" => DIM_DIAMETER,
+        "drawing.dim_rise" => DIM_RISE,
         "drawing.dim_angle" => DIM_ANGLE,
         "drawing.dim_chamfer" => DIM_CHAMFER,
         "drawing.dim_run" => DIM_RUN,

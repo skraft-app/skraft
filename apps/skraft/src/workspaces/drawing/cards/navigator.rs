@@ -230,6 +230,7 @@ pub(super) fn icon_of(el: &Element) -> ImageSource<'static> {
             DimKind::Radius { diameter: false, .. } => icons::DIM_RADIUS,
             DimKind::Radius { .. } => icons::DIM_DIAMETER,
             DimKind::Note { .. } => icons::DIM_NOTE,
+            DimKind::Rise { .. } => icons::DIM_RISE,
             DimKind::Angle { .. } => icons::DIM_ANGLE,
             DimKind::Chamfer { .. } => icons::DIM_CHAMFER,
         },

@@ -91,6 +91,7 @@ pub(crate) fn dim_kind_name(kind: &skraft_model::DimKind) -> String {
         DimKind::Linear { .. } => t!("drawing.dim.aligned"),
         DimKind::Radius { diameter: false, .. } => t!("drawing.dim.radius"),
         DimKind::Radius { .. } => t!("drawing.dim.diameter"),
+        DimKind::Rise { .. } => t!("drawing.dim.rise"),
         DimKind::Angle { .. } => t!("drawing.dim.angle"),
         DimKind::Chamfer { .. } => t!("drawing.dim.chamfer"),
         DimKind::Run { steps: false, .. } => t!("drawing.dim.run"),
@@ -146,7 +147,10 @@ fn element_rows(
     if let ElementKind::Dimension(dim) = &el.kind {
         note_row(ui, cx, id, dim, actions);
         dim_text_row(ui, cx, id, dim, actions);
-        if matches!(dim.kind, skraft_model::DimKind::Linear { .. } | skraft_model::DimKind::Run { steps: true, .. }) {
+        if matches!(
+            dim.kind,
+            skraft_model::DimKind::Linear { .. } | skraft_model::DimKind::Rise { .. } | skraft_model::DimKind::Run { steps: true, .. }
+        ) {
             dim_layout_rows(ui, cx, id, dim, actions);
         }
     }

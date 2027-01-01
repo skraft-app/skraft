@@ -1794,6 +1794,7 @@ cursors! {
     DimLinear,
     DimRadius,
     DimDiameter,
+    DimRise,
     DimAngle,
     DimChamfer,
     DimRun,

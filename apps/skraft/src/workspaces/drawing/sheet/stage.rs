@@ -830,9 +830,13 @@ fn tool_frame(
         SheetTool::Rect => tool_cursor(ui, s, Cursor::PencilSheetRect),
         SheetTool::Circle => tool_cursor(ui, s, Cursor::PencilSheetCircle),
         SheetTool::Line => tool_cursor(ui, s, Cursor::PencilSheetLine),
-        tool @ (SheetTool::Linear | SheetTool::Radius | SheetTool::Diameter | SheetTool::Angle | SheetTool::Chamfer | SheetTool::Note) => {
-            dimension_tool(ui, e, st, s, preview, tool, lines)
-        }
+        tool @ (SheetTool::Linear
+        | SheetTool::Radius
+        | SheetTool::Diameter
+        | SheetTool::Rise
+        | SheetTool::Angle
+        | SheetTool::Chamfer
+        | SheetTool::Note) => dimension_tool(ui, e, st, s, preview, tool, lines),
         SheetTool::Run => run_tool(ui, e, st, s, preview, lines),
         SheetTool::Place => place_tool(ui, e, st, s, preview),
         SheetTool::PartsTable { view } => parts_table_tool(ui, e, st, s, aim, view),
@@ -940,6 +944,7 @@ fn dimension_tool(
     let cursor = match tool {
         SheetTool::Radius => Cursor::DimRadius,
         SheetTool::Diameter => Cursor::DimDiameter,
+        SheetTool::Rise => Cursor::DimRise,
         SheetTool::Angle => Cursor::DimAngle,
         SheetTool::Chamfer => Cursor::DimChamfer,
         SheetTool::Note => Cursor::DimNote,
