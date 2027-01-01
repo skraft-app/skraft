@@ -8,6 +8,7 @@ mod badges;
 mod block;
 mod button;
 mod card;
+mod card_form;
 mod choice;
 pub(crate) mod color;
 mod field;
@@ -32,12 +33,17 @@ pub(crate) use button::{
     bar_menu_kept_open, confirm_buttons, link, menu_open, option_button, title_button, underline, veil, veiled_area, warning_flag,
 };
 pub(crate) use card::{Face, HEAD_PAD, card_chevron, card_slide, card_slides, card_title};
+pub(crate) use card_form::{
+    CardHead, FIELD_GAP, card_abreast, card_check, card_divider, card_form, card_group, card_label, card_row, card_subhead, joined_fields,
+    joined_least,
+};
 pub(crate) use choice::{ChoiceList, Choices, choice_field, choice_item};
 pub(crate) use field::{
     Field, FieldLook, Reset, axes_slider, badge_field, cut_label, field_stroke, focus_ring, framed_area, framed_field, listed_field,
     live_area, live_field, live_link, rename_field, slider,
 };
 pub(crate) use form::{Form, FormField, FormValue, SumBase, form, form_columns, warning_box};
+pub(crate) use input::Addon;
 pub(crate) use keypad::{KeypadAct, keypad};
 pub(crate) use menu::{
     CommandHeaders, CommandRow, MenuEntry, PinEvent, PinItem, PinMenu, PinTexts, SECTION_GAP, command_header, command_item, drop_up,

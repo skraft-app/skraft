@@ -10,9 +10,13 @@ use skraft_model::{Document, Id, Operation, Units};
 use skraft_tools::Editor;
 
 use crate::commands::Action;
+use crate::kit::icons;
 use crate::kit::style::Tip;
-use crate::kit::widgets::{Field, OPTION_HEIGHT, Reset, framed_area, framed_field, listed_field};
-use crate::workspaces::common::cards::{field_label, info_field_width, info_grid, info_label_width, text_field};
+use crate::kit::widgets::{
+    Addon, CardHead, Field, OPTION_HEIGHT, Reset, card_abreast, card_check, card_form, card_label, card_row, framed_area, framed_field,
+    joined_fields, joined_least, listed_field,
+};
+use crate::workspaces::common::cards::{PAIR_LEAST, text_field};
 
 /// What the rows of the drawing's entity info read.
 #[derive(Clone, Copy)]
@@ -38,7 +42,8 @@ pub fn drawing_info(
     use crate::workspaces::drawing::sheet::InfoOn;
     let doc = editor.document();
     let d = doc.drawing();
-    let field = info_field_width(ui);
+    card_form(ui);
+    let field = ui.available_width();
     // Several picked: how many.
     let many = crate::workspaces::drawing::sheet::selection(editor, st).len();
     if many > 1 {
@@ -65,14 +70,14 @@ pub fn drawing_info(
     // A free element picked: its kind; a text its words and size; an occurrence its place.
     if let Some(el) = crate::workspaces::drawing::sheet::selected_element(editor, st).filter(|el| !matches!(el.kind, ElementKind::View(_)))
     {
-        info_grid(ui).show(ui, |ui| element_rows(ui, cx, el, sheet, st, actions));
+        element_rows(ui, cx, el, sheet, st, actions);
         return;
     }
     if let Some((id, view)) = crate::workspaces::drawing::sheet::selected_view(editor, st) {
-        info_grid(ui).show(ui, |ui| view_rows(ui, cx, id, view, st, actions));
+        view_rows(ui, cx, id, view, st, actions);
         return;
     }
-    info_grid(ui).show(ui, |ui| sheet_rows(ui, cx, sheet, actions));
+    sheet_rows(ui, cx, sheet, actions);
 }
 
 /// What kind of dimension it is, in words (its entity info's type, its navigator row).
@@ -121,15 +126,13 @@ fn element_rows(
 ) {
     let DrawingCx { editor, d, .. } = cx;
     let id = el.id;
-    ui.label(t!("panel.entity_info.type"));
-    ui.label(element_type(&el.kind));
-    ui.end_row();
+    CardHead::new(super::navigator::icon_of(el), element_type(&el.kind)).show(ui);
     // A dimension's value as the model is now, or why it has none; a note's is its text, below.
     if let ElementKind::Dimension(dim) = &el.kind
         && let Some(s) = crate::workspaces::drawing::sheet::dim_shape(editor, dim, d.projection_of(dim.view))
         && (s.orphan || s.unseen || !matches!(dim.kind, skraft_model::DimKind::Note { .. }))
     {
-        ui.label(t!("panel.entity_info.value"));
+        card_label(ui, t!("panel.entity_info.value"));
         if s.orphan {
             ui.colored_label(ui.visuals().error_fg_color, t!("drawing.dim.orphan")).on_hover_text(t!("drawing.dim.orphan_tip"));
         } else if s.apart {
@@ -139,7 +142,6 @@ fn element_rows(
         } else {
             ui.label(&s.text);
         }
-        ui.end_row();
     }
     if let ElementKind::Dimension(dim) = &el.kind {
         note_row(ui, cx, id, dim, actions);
@@ -170,7 +172,7 @@ fn note_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_model::Di
     let machining = crate::workspaces::drawing::sheet::dim_shape(cx.editor, &with(None), cx.d.projection_of(dim.view))
         .filter(|s| !s.orphan)
         .map(|s| s.text);
-    field_label(ui, t!("panel.entity_info.text"));
+    card_label(ui, t!("panel.entity_info.text"));
     let shown = was.as_deref().unwrap_or_default();
     let field = Field {
         hint: machining.as_deref(),
@@ -179,14 +181,13 @@ fn note_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_model::Di
         ..Field::text(cx.field)
     };
     let key = ui.make_persistent_id(("drawing_note", id.0));
-    let typed = ui.vertical(|ui| framed_area(ui, key, shown, field)).inner;
+    let typed = framed_area(ui, key, shown, field);
     if let Some(typed) = typed {
         let text = Some(typed.trim().to_owned()).filter(|t| !t.is_empty() && Some(t) != machining.as_ref());
         if text != *was && (text.is_some() || machining.is_some()) {
             actions.push(Action::apply(Operation::SetElement { element: id, kind: ElementKind::Dimension(with(text)) }));
         }
     }
-    ui.end_row();
 }
 
 /// The text heights offered for dimensions (paper millimetres): ISO 3098's.
@@ -208,7 +209,7 @@ fn dim_text_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_model
 
 /// The row of element `id`'s text height, `now` (none: `default`): the one chosen.
 fn text_height_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, now: Option<f64>, default: String) -> Option<Option<f64>> {
-    field_label(ui, t!("panel.entity_info.text_size"));
+    card_label(ui, t!("panel.entity_info.text_size"));
     let shown = now.map_or_else(|| default.clone(), mm);
     let mut chosen = None;
     crate::kit::widgets::ChoiceList::new(("drawing_dim_text", id.0), shown).width(cx.field).show(ui, |list| {
@@ -221,16 +222,14 @@ fn text_height_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, now: Option<f64
             }
         }
     });
-    ui.end_row();
     chosen
 }
 
 /// The view a parts list or marks are of, by its name, and what it shows, changed from here too
 /// (a projected view shows its base's).
 fn hung_on_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, view: Id, st: &mut crate::workspaces::drawing::sheet::SheetState) {
-    ui.label(t!("panel.entity_info.of_view"));
+    card_label(ui, t!("panel.entity_info.of_view"));
     ui.label(cx.d.view(view).map_or("—", |v| v.name.as_str()));
-    ui.end_row();
     let base = crate::workspaces::drawing::sheet::framer::base_of(cx.editor, view);
     if let Some((base, View { kind: ViewKind::Base { subject, .. }, .. })) = base.and_then(|b| Some((b, cx.d.view(b)?))) {
         view_subject_row(ui, cx.doc, st, base, subject, cx.field);
@@ -256,7 +255,7 @@ fn alike_row(
     if numbers.len() == all {
         return;
     }
-    field_label(ui, t!("drawing.marks.numbers"));
+    card_label(ui, t!("drawing.marks.numbers"));
     let action = (crate::kit::icons::SORT_ASCENDING, t!("drawing.marks.number_through"));
     let through = crate::kit::widgets::warning_flag(ui, &t!("drawing.marks.alike"), Some(action));
     if let Some(r) = through {
@@ -267,7 +266,6 @@ fn alike_row(
             actions.push(Action::apply(Operation::SetPartsOptions(options)));
         }
     }
-    ui.end_row();
 }
 
 /// The groups of the parts list a table or marks keep of what their view shows, none for all of
@@ -290,7 +288,7 @@ fn groups_row(
     let gone = kept.iter().filter(|k| !shown.iter().any(|g| k.is(&g.kind.group(), tolerance)));
     listed.extend(gone);
     let mut next = None;
-    field_label(ui, t!("drawing.kept_groups.label"));
+    card_label(ui, t!("drawing.kept_groups.label"));
     let all = || t!("drawing.kept_groups.all");
     let names = if kept.is_empty() { all() } else { listing(kept.iter().map(|g| group_name(cx.doc, g))) };
     let list = crate::kit::widgets::ChoiceList::new(("drawing_groups", id.0), names).width(cx.field).handle("drawing_groups").keep_open();
@@ -311,7 +309,6 @@ fn groups_row(
             }
         }
     });
-    ui.end_row();
     if let Some(groups) = next.filter(|n| n != kept) {
         set(groups);
     }
@@ -336,7 +333,7 @@ fn marks_rows(
     if let Some(text) = text_height_row(ui, cx, id, m.text, default) {
         actions.push(set(Marks { text, ..m.clone() }));
     }
-    field_label(ui, t!("panel.entity_info.text"));
+    card_label(ui, t!("panel.entity_info.text"));
     let label = |named: bool| if named { t!("drawing.marks.number_and_name") } else { t!("drawing.marks.number") };
     crate::kit::widgets::ChoiceList::new(("marks_text", id.0), label(m.named)).width(cx.field).handle("marks_text").show(ui, |list| {
         for named in [false, true] {
@@ -345,11 +342,9 @@ fn marks_rows(
             }
         }
     });
-    ui.end_row();
     let mut check = |ui: &mut egui::Ui, label: String, tip: Option<String>, handle: &str, now: bool, to: &dyn Fn(bool) -> Marks| {
-        field_label(ui, label);
         let mut on = now;
-        let mut check = ui.checkbox(&mut on, "");
+        let mut check = card_check(ui, &mut on, label, true);
         if let Some(tip) = tip {
             check = check.tip(tip);
         }
@@ -357,20 +352,18 @@ fn marks_rows(
         if check.changed() {
             actions.push(set(to(on)));
         }
-        ui.end_row();
     };
     check(ui, t!("drawing.marks.one_per_part"), None, "marks_one_per_part", m.one_per_part, &|on| Marks { one_per_part: on, ..m.clone() });
     let tip = Some(t!("drawing.marks.coloured_tip"));
     check(ui, t!("drawing.marks.coloured"), tip, "marks_coloured", m.coloured, &|on| Marks { coloured: on, ..m.clone() });
     if !m.moved.is_empty() {
-        ui.label("");
+        card_row(ui);
         let size = egui::vec2(cx.field, ui.spacing().interact_size.y);
         let back = crate::kit::widgets::TextButton::new(t!("drawing.marks.lay_out")).size(size).show(ui);
         crate::kit::handles::publish(|| "marks_lay_out".into(), back.rect);
         if back.tip(t!("drawing.marks.lay_out_tip")).clicked() {
             actions.push(set(Marks { moved: Vec::new(), ..m.clone() }));
         }
-        ui.end_row();
     }
 }
 
@@ -393,16 +386,14 @@ fn parts_table_rows(
         actions.push(set(PartsTable { text, ..t.clone() }));
     }
     groups_row(ui, cx, id, t.view, &t.groups, st, |groups| actions.push(set(PartsTable { groups, ..t.clone() })));
-    field_label(ui, t!("drawing.parts_table.by_group"));
     let mut on = t.by_group;
-    let check = ui.checkbox(&mut on, "");
+    let check = card_check(ui, &mut on, t!("drawing.parts_table.by_group"), true);
     crate::kit::handles::publish(|| "parts_table_by_group".into(), check.rect);
     if check.changed() {
         actions.push(set(PartsTable { by_group: on, ..t.clone() }));
     }
-    ui.end_row();
     // Its columns, one at least.
-    field_label(ui, t!("drawing.parts_table.columns"));
+    card_label(ui, t!("drawing.parts_table.columns"));
     ui.vertical(|ui| {
         let last = t.columns().count() == 1;
         for c in TableColumn::ALL {
@@ -421,7 +412,6 @@ fn parts_table_rows(
             }
         }
     });
-    ui.end_row();
 }
 
 /// A linear dimension's text place along its line and its arrows' way: automatic, or its own.
@@ -435,7 +425,7 @@ fn dim_layout_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_mo
         (DimPlace::Middle, t!("drawing.dim.place_middle")),
         (DimPlace::After, t!("drawing.dim.place_after")),
     ];
-    field_label(ui, t!("panel.entity_info.text"));
+    card_label(ui, t!("panel.entity_info.text"));
     let shown = places.iter().find(|(p, _)| *p == dim.place).map(|(_, s)| s.clone()).unwrap_or_default();
     crate::kit::widgets::ChoiceList::new(("drawing_dim_place", id.0), shown).width(field).handle("drawing_dim_place").show(ui, |list| {
         for (place, label) in &places {
@@ -444,13 +434,12 @@ fn dim_layout_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_mo
             }
         }
     });
-    ui.end_row();
     let arrows = [
         (DimArrows::Auto, t!("drawing.dim.arrows_auto")),
         (DimArrows::Inside, t!("drawing.dim.arrows_inside")),
         (DimArrows::Outside, t!("drawing.dim.arrows_outside")),
     ];
-    field_label(ui, t!("panel.entity_info.arrows"));
+    card_label(ui, t!("panel.entity_info.arrows"));
     let shown = arrows.iter().find(|(a, _)| *a == dim.arrows).map(|(_, s)| s.clone()).unwrap_or_default();
     crate::kit::widgets::ChoiceList::new(("drawing_dim_arrows", id.0), shown).width(field).handle("drawing_dim_arrows").show(ui, |list| {
         for (way, label) in &arrows {
@@ -459,7 +448,6 @@ fn dim_layout_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_mo
             }
         }
     });
-    ui.end_row();
 }
 
 /// A text's words, with the fields to put in them, its size, whether it is centred where it is
@@ -472,7 +460,7 @@ fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, shown: Option<(
         Action::apply(Operation::SetElement { element: id, kind: ElementKind::Text { at, text, size, centred } })
     };
     let set = |text: String, size: f64| put(*at, text, size, *centred);
-    field_label(ui, t!("panel.entity_info.text"));
+    card_label(ui, t!("panel.entity_info.text"));
     ui.vertical(|ui| {
         let look = Field { empty_applies: true, handle: Some("drawing_text".into()), ..Field::text(field) };
         let key = ui.make_persistent_id(("drawing_text", id.0));
@@ -483,17 +471,21 @@ fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, shown: Option<(
         let append = |f: &str| set(format!("{text}{{{f}}}"), *size);
         field_menu(ui, d, id, &append, actions);
     });
-    ui.end_row();
-    ui.label(t!("panel.entity_info.text_size"));
-    let mut v = *size;
-    if ui.add(egui::DragValue::new(&mut v).speed(0.1).range(0.5..=200.0).suffix(" mm")).changed() {
-        actions.push(set(text.clone(), v));
+    card_label(ui, t!("panel.entity_info.text_size"));
+    // On paper: in millimetres whatever the document's unit.
+    let units = Units::default();
+    let usual = units.exact(skraft_model::DIM_TEXT_MM);
+    let f = Field { handle: Some("drawing_text_size".into()), ..Field::number(field, &usual) };
+    let key = ui.make_persistent_id(("drawing_text_size", id.0));
+    if let Some(typed) = framed_field(ui, key, &mm(*size), &units.exact(*size), f)
+        && let Ok(v) = skraft_model::measure::length(&typed, &units, *size)
+    {
+        let range = skraft_model::TEXT_RANGE;
+        actions.push(set(text.clone(), v.clamp(*range.start(), *range.end())));
     }
-    ui.end_row();
     // It stays where it is shown, whichever point of it is kept.
-    field_label(ui, t!("panel.entity_info.text_centred"));
     let mut on = *centred;
-    let check = ui.checkbox(&mut on, "").tip(t!("panel.entity_info.text_centred_tip"));
+    let check = card_check(ui, &mut on, t!("panel.entity_info.text_centred"), true).tip(t!("panel.entity_info.text_centred_tip"));
     crate::kit::handles::publish(|| "drawing_text_centred".into(), check.rect);
     if check.changed()
         && let Some((lo, hi)) = shown
@@ -501,7 +493,6 @@ fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, shown: Option<(
         let x = if on { (lo.x + hi.x) / 2.0 } else { lo.x };
         actions.push(put(DVec2::new(x, at.y), text.clone(), *size, on));
     }
-    ui.end_row();
 }
 
 /// The button putting a field at the end of a text: Skraft's, those the drawing's texts name, a
@@ -555,11 +546,10 @@ fn occurrence_rows(
     };
     let composition = d.composition(i.composition);
     if let Some(b) = composition {
-        field_label(ui, t!("panel.entity_info.name"));
+        card_label(ui, t!("panel.entity_info.name"));
         if let Some(name) = text_field(ui, (id, 12), &b.name, field) {
             actions.push(Action::apply(Operation::RenameComposition { composition: b.id, name }));
         }
-        ui.end_row();
     }
     // A corner of the paper only right on a sheet; changing it keeps it where it is.
     if open.is_empty() {
@@ -570,7 +560,7 @@ fn occurrence_rows(
             Some(Corner::TopLeft) => t!("drawing.anchor.top_left"),
             Some(Corner::TopRight) => t!("drawing.anchor.top_right"),
         };
-        field_label(ui, t!("panel.entity_info.anchor"));
+        card_label(ui, t!("panel.entity_info.anchor"));
         crate::kit::widgets::ChoiceList::new(("drawing_anchor", id.0), label(i.place.corner)).width(field).show(ui, |list| {
             for c in [None, Some(Corner::BottomLeft), Some(Corner::BottomRight), Some(Corner::TopLeft), Some(Corner::TopRight)] {
                 if list.item(i.place.corner == c, label(c)) && i.place.corner != c {
@@ -578,20 +568,37 @@ fn occurrence_rows(
                 }
             }
         });
-        ui.end_row();
     }
     // Its box's corner the anchor names, not its origin, which nothing shows.
-    let k = bx.map_or(DVec2::ZERO, |(lo, hi)| box_corner(i.place.corner, lo, hi) - i.place.origin(Some(sheet.paper)));
+    let corner = bx.map_or(DVec2::ZERO, |(lo, hi)| box_corner(i.place.corner, lo, hi) - i.place.origin(Some(sheet.paper)));
     let at = i.place.at;
-    let shown = at + k;
-    if let Some(Value::Length(x)) = typed_row(ui, "X".to_owned(), (id, 13), &Value::Length(shown.x), cx.doc.settings(), field) {
-        actions.push(set_place(Place { at: DVec2::new(x - k.x, at.y), ..i.place }));
-    }
-    if let Some(Value::Length(y)) = typed_row(ui, "Y".to_owned(), (id, 14), &Value::Length(shown.y), cx.doc.settings(), field) {
-        actions.push(set_place(Place { at: DVec2::new(at.x, y - k.y), ..i.place }));
-    }
+    let shown = at + corner;
     let turn = Value::Angle(i.place.rotation);
-    if let Some(Value::Angle(r)) = typed_row(ui, t!("panel.entity_info.rotation"), (id, 15), &turn, cx.doc.settings(), field) {
+    let settings = cx.doc.settings();
+    // Each after its letter, as a part's position: X, Y, its turn.
+    let ink = ui.visuals().weak_text_color();
+    let rows = [
+        (Addon::Letter("X", ink), 13, Value::Length(shown.x)),
+        (Addon::Letter("Y", ink), 14, Value::Length(shown.y)),
+        (Addon::Icon(&icons::DIM_ANGLE, ink), 15, turn),
+    ];
+    card_label(ui, t!("panel.entity_info.position"));
+    let least = joined_least(ui, [0, 1, 2].map(|k| rows[k].2.exact(settings)));
+    let mut typed = None;
+    joined_fields::<3>(ui, least, |ui, k, width| {
+        let (addon, key, value) = &rows[k];
+        let tip = (k == 2).then(|| t!("panel.entity_info.rotation"));
+        let f = Field { tip: tip.as_deref(), ..Field::joined(width, *addon, "0") };
+        if let Some(v) = typed_field(ui, (id, *key), value, settings, f) {
+            typed = Some((k, v));
+        }
+    });
+    match typed {
+        Some((0, Value::Length(x))) => actions.push(set_place(Place { at: DVec2::new(x - corner.x, at.y), ..i.place })),
+        Some((1, Value::Length(y))) => actions.push(set_place(Place { at: DVec2::new(at.x, y - corner.y), ..i.place })),
+        _ => {}
+    }
+    if let Some((2, Value::Angle(r))) = typed {
         // About its box's middle, which stays where it is.
         let place = match bx {
             Some((lo, hi)) => turned_about(i.place, sheet.paper, (lo + hi) / 2.0, r),
@@ -625,6 +632,9 @@ fn turned_about(place: Place, paper: skraft_model::Paper, c: DVec2, rotation: f6
     Place { at, rotation, ..place }
 }
 
+/// The least width of a view's style beside its tangent edges (points).
+const STYLE_LEAST: f32 = 170.0;
+
 /// The rows of a view picked.
 fn view_rows(
     ui: &mut egui::Ui,
@@ -639,17 +649,15 @@ fn view_rows(
     let tried = st.framer.as_ref().and_then(|f| f.view_under_way(id));
     let view = tried.as_ref().unwrap_or(view);
     let set = |v: View| Action::apply(Operation::SetElement { element: id, kind: ElementKind::View(v) });
-    ui.label(t!("panel.entity_info.type"));
-    ui.label(match view.kind {
-        ViewKind::Base { .. } => t!("panel.entity_info.type_view"),
-        ViewKind::Projected { .. } => t!("panel.entity_info.type_projected_view"),
-    });
-    ui.end_row();
-    field_label(ui, t!("panel.entity_info.name"));
+    let (icon, kind) = match view.kind {
+        ViewKind::Base { .. } => (icons::VIEWS, t!("panel.entity_info.type_view")),
+        ViewKind::Projected { .. } => (icons::VIEW_PROJECT, t!("panel.entity_info.type_projected_view")),
+    };
+    CardHead::new(icon, kind).show(ui);
+    card_label(ui, t!("panel.entity_info.name"));
     if let Some(name) = text_field(ui, (id, 10), &view.name, field) {
         actions.push(set(View { name, ..view.clone() }));
     }
-    ui.end_row();
     match &view.kind {
         ViewKind::Base { .. } => base_view_rows(ui, cx, id, view, st, actions),
         ViewKind::Projected { .. } => projected_view_rows(ui, d, id, view),
@@ -659,58 +667,61 @@ fn view_rows(
         explode_row(ui, cx, id, view, st, actions);
     }
     frame_rows(ui, cx, id, view, actions);
-    field_label(ui, t!("panel.entity_info.style"));
-    let label = |s: ViewStyle| match s {
-        ViewStyle::Lines => t!("menu.drawing.style_lines"),
-        ViewStyle::VisibleLines => t!("menu.drawing.style_visible_lines"),
-        ViewStyle::Rendered => t!("menu.drawing.style_rendered"),
-        ViewStyle::Hybrid => t!("menu.drawing.style_hybrid"),
-    };
-    crate::kit::widgets::ChoiceList::new(("drawing_style", id.0), label(view.style)).width(field).show(ui, |list| {
-        for s in ViewStyle::ALL {
-            if list.item(view.style == s, label(s)) {
-                actions.push(set(View { style: s, ..view.clone() }));
-            }
+    // The styles' names are long.
+    card_abreast::<2>(ui, STYLE_LEAST, |ui, k, width| {
+        if k == 0 {
+            card_label(ui, t!("panel.entity_info.style"));
+            let label = |s: ViewStyle| match s {
+                ViewStyle::Lines => t!("menu.drawing.style_lines"),
+                ViewStyle::VisibleLines => t!("menu.drawing.style_visible_lines"),
+                ViewStyle::Rendered => t!("menu.drawing.style_rendered"),
+                ViewStyle::Hybrid => t!("menu.drawing.style_hybrid"),
+            };
+            crate::kit::widgets::ChoiceList::new(("drawing_style", id.0), label(view.style)).width(width).show(ui, |list| {
+                for s in ViewStyle::ALL {
+                    if list.item(view.style == s, label(s)) {
+                        actions.push(set(View { style: s, ..view.clone() }));
+                    }
+                }
+            });
+        } else {
+            // Its tangent joins: as the other edges, thin, or left out.
+            card_label(ui, t!("panel.entity_info.view_tangent_edges"));
+            crate::kit::widgets::ChoiceList::new(("drawing_tangent_edges", id.0), view.tangent_edges.name()).width(width).show(
+                ui,
+                |list| {
+                    for mode in skraft_model::TangentEdges::ALL {
+                        if list.item(view.tangent_edges == mode, mode.name()) {
+                            actions.push(set(View { tangent_edges: mode, ..view.clone() }));
+                        }
+                    }
+                },
+            );
         }
     });
-    ui.end_row();
-    // Its tangent joins: as the other edges, thin, or left out.
-    field_label(ui, t!("panel.entity_info.view_tangent_edges"));
-    crate::kit::widgets::ChoiceList::new(("drawing_tangent_edges", id.0), view.tangent_edges.name()).width(field).show(ui, |list| {
-        for mode in skraft_model::TangentEdges::ALL {
-            if list.item(view.tangent_edges == mode, mode.name()) {
-                actions.push(set(View { tangent_edges: mode, ..view.clone() }));
-            }
-        }
-    });
-    ui.end_row();
     // Its holes' axes: none is square to an isometric view, nor means anything in perspective.
-    field_label(ui, t!("panel.entity_info.view_centre_lines"));
     let mut on = view.centre_lines;
     let square = match &view.kind {
         ViewKind::Base { look, .. } => look.frame().1.is_none() && *look != skraft_model::Look::Standard(skraft_model::Direction::Iso),
         ViewKind::Projected { .. } => true,
     };
-    let check = ui.add_enabled(square, egui::Checkbox::new(&mut on, ""));
+    let check = card_check(ui, &mut on, t!("panel.entity_info.view_centre_lines"), square);
     crate::kit::handles::publish(|| "drawing_view_centre_lines".into(), check.rect);
     if check.tip(t!("panel.entity_info.view_centre_lines_tip")).changed() {
         actions.push(set(View { centre_lines: on, ..view.clone() }));
     }
-    ui.end_row();
     // Its picture on a clear ground, what lies under it showing through.
-    field_label(ui, t!("panel.entity_info.view_transparent"));
     let mut on = view.transparent;
-    let check = ui.checkbox(&mut on, "");
+    let check = card_check(ui, &mut on, t!("panel.entity_info.view_transparent"), true);
     crate::kit::handles::publish(|| "drawing_view_transparent".into(), check.rect);
     if check.changed() {
         actions.push(set(View { transparent: on, ..view.clone() }));
     }
-    ui.end_row();
     // The line on its frame.
     if let Some(on) = border_check(ui, "drawing_view_border", view.border.is_some()) {
         actions.push(set(View { border: on.then_some(BORDER_MM), ..view.clone() }));
     }
-    if let Some(border) = view.border.and_then(|w| border_width_row(ui, cx, id, w)) {
+    if let Some(border) = view.border.and_then(|w| border_width_row(ui, cx, id, w, cx.field)) {
         actions.push(set(View { border: Some(border), ..view.clone() }));
     }
 }
@@ -719,27 +730,37 @@ fn view_rows(
 /// view's always does.
 fn frame_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, view: &View, actions: &mut Vec<Action>) {
     use crate::workspaces::drawing::sheet::framer;
-    let DrawingCx { field, editor, .. } = cx;
+    let editor = cx.editor;
     let automatic = match &view.kind {
         ViewKind::Base { look, .. } if look.frame().1.is_some() => framer::is_automatic(editor, id),
         ViewKind::Base { .. } => view.crop.is_none(),
         ViewKind::Projected { .. } => true,
     };
-    ui.label(t!("panel.entity_info.view_frame"));
-    ui.label(if automatic { t!("drawing.frame_auto") } else { t!("drawing.frame_free") });
-    ui.end_row();
+    let frame = |ui: &mut egui::Ui| {
+        card_label(ui, t!("panel.entity_info.view_frame"));
+        // Level with the field beside it.
+        ui.allocate_ui_with_layout(
+            egui::vec2(ui.available_width(), OPTION_HEIGHT),
+            egui::Layout::left_to_right(egui::Align::Center),
+            |ui| ui.label(if automatic { t!("drawing.frame_auto") } else { t!("drawing.frame_free") }),
+        );
+    };
     if !automatic {
-        return;
+        return frame(ui);
     }
-    if let Some(Value::Length(margin)) =
-        typed_row(ui, t!("panel.entity_info.margin"), (id, 16), &Value::Length(view.margin), cx.doc.settings(), field)
-    {
-        let next = match view.kind {
-            ViewKind::Base { .. } => framer::with_margin(editor, id, view, margin),
-            ViewKind::Projected { .. } => View { margin, ..view.clone() },
-        };
-        actions.push(Action::apply(Operation::SetElement { element: id, kind: ElementKind::View(next) }));
-    }
+    card_abreast::<2>(ui, PAIR_LEAST, |ui, k, width| {
+        if k == 0 {
+            frame(ui);
+        } else if let Some(Value::Length(margin)) =
+            typed_row(ui, t!("panel.entity_info.margin"), (id, 16), &Value::Length(view.margin), cx.doc.settings(), width)
+        {
+            let next = match view.kind {
+                ViewKind::Base { .. } => framer::with_margin(editor, id, view, margin),
+                ViewKind::Projected { .. } => View { margin, ..view.clone() },
+            };
+            actions.push(Action::apply(Operation::SetElement { element: id, kind: ElementKind::View(next) }));
+        }
+    });
 }
 
 /// How far apart a base view's parts are (docs/ui/drawing.md#exploded-views): the sheet follows
@@ -752,7 +773,7 @@ fn explode_row(
     st: &mut crate::workspaces::drawing::sheet::SheetState,
     actions: &mut Vec<Action>,
 ) {
-    field_label(ui, t!("panel.entity_info.view_explode"));
+    card_label(ui, t!("panel.entity_info.view_explode"));
     let mut explode = match st.trying.take() {
         Some((of, ElementKind::View(v))) if of == id => v.explode,
         _ => view.explode,
@@ -774,7 +795,6 @@ fn explode_row(
             actions.push(Action::apply(Operation::Batch(vec![Operation::SetElement { element: id, kind }])));
         }
     }
-    ui.end_row();
 }
 
 /// What a view shows, changed in the dialog a new view is chosen in.
@@ -786,7 +806,7 @@ fn view_subject_row(
     subject: &Subject,
     field: f32,
 ) {
-    ui.label(t!("panel.entity_info.subject"));
+    card_label(ui, t!("panel.entity_info.subject"));
     let shows = crate::workspaces::drawing::dialogs::view_picker::subject_name(doc, subject);
     // Changed in the dialog a new view is chosen in (decision 0051).
     let change = crate::kit::widgets::TextButton::new(shows).size(egui::vec2(field, ui.spacing().interact_size.y)).show(ui);
@@ -795,7 +815,6 @@ fn view_subject_row(
         let purpose = crate::workspaces::drawing::dialogs::view_picker::Purpose::Change(id);
         st.picker = Some(crate::workspaces::drawing::dialogs::view_picker::ViewPicker::new(doc, purpose, subject.clone()));
     }
-    ui.end_row();
 }
 
 /// A base view's subject, direction and scale.
@@ -818,51 +837,56 @@ fn base_view_rows(
         kind: ViewKind::Base { subject: subject.clone(), look, scale: s, at: *at },
         ..view.clone()
     };
-    field_label(ui, t!("panel.entity_info.direction"));
-    let shown = match look {
-        Look::Standard(d) => d.label(),
-        Look::Camera { .. } => t!("drawing.direction.camera"),
-    };
-    crate::kit::widgets::ChoiceList::new(("drawing_direction", id.0), shown).width(field).handle("drawing_direction").show(ui, |list| {
-        // One others are projected from stays along an axis.
-        let turns = !d.has_projected_views(id);
-        let why = if turns { String::new() } else { t!("drawing.framer.has_projections") };
-        for d in Direction::ALL {
-            let can = turns || Look::Standard(d).is_straight();
-            if list.option(*look == Look::Standard(d), can, d.label(), if can { "" } else { &why }) {
-                actions.push(set(base(Look::Standard(d), *scale)));
+    card_abreast::<2>(ui, PAIR_LEAST, |ui, k, width| {
+        if k == 0 {
+            card_label(ui, t!("panel.entity_info.direction"));
+            let shown = match look {
+                Look::Standard(d) => d.label(),
+                Look::Camera { .. } => t!("drawing.direction.camera"),
+            };
+            crate::kit::widgets::ChoiceList::new(("drawing_direction", id.0), shown).width(width).handle("drawing_direction").show(
+                ui,
+                |list| {
+                    // One others are projected from stays along an axis.
+                    let turns = !d.has_projected_views(id);
+                    let why = if turns { String::new() } else { t!("drawing.framer.has_projections") };
+                    for d in Direction::ALL {
+                        let can = turns || Look::Standard(d).is_straight();
+                        if list.option(*look == Look::Standard(d), can, d.label(), if can { "" } else { &why }) {
+                            actions.push(set(base(Look::Standard(d), *scale)));
+                        }
+                    }
+                    list.separator();
+                    // The 3D view's camera now, perspective or parallel.
+                    if list.option(matches!(look, Look::Camera { .. }), turns, t!("drawing.direction.camera"), &why) {
+                        // A perspective keeps the frame the view has now.
+                        let size = d.resolve(id).map_or(glam::DVec2::splat(100.0), |r| {
+                            let (lo, hi) = crate::workspaces::drawing::sheet::view_frame(editor, &r);
+                            (hi - lo).max(glam::DVec2::splat(10.0))
+                        });
+                        let look = crate::workspaces::drawing::sheet::framer::camera_look(doc, subject, &editor.camera, size);
+                        actions.push(set(base(look, *scale)));
+                    }
+                },
+            );
+        } else {
+            if look.frame().1.is_some() {
+                card_label(ui, t!("panel.entity_info.scale"));
+                ui.label(t!("drawing.no_scale"));
+            } else {
+                card_label(ui, t!("panel.entity_info.scale"));
+                // Any scale typed, the standard ones listed.
+                use crate::workspaces::drawing::sheet::{SCALES, parse_scale, scale_label};
+                let standard: Vec<String> = SCALES.iter().map(|s| scale_label(*s)).collect();
+                let shown = scale_label(*scale);
+                let look_of = Field { handle: Some("drawing_scale".into()), reset: Reset::None, ..Field::text(width) };
+                let typed = listed_field(ui, egui::Id::unique(("drawing_scale", id.0)), &shown, &standard, look_of);
+                if let Some(s) = typed.and_then(|text| parse_scale(&text)) {
+                    actions.push(set(base(look.clone(), s)));
+                }
             }
         }
-        list.separator();
-        // The 3D view's camera now, perspective or parallel.
-        if list.option(matches!(look, Look::Camera { .. }), turns, t!("drawing.direction.camera"), &why) {
-            // A perspective keeps the frame the view has now.
-            let size = d.resolve(id).map_or(glam::DVec2::splat(100.0), |r| {
-                let (lo, hi) = crate::workspaces::drawing::sheet::view_frame(editor, &r);
-                (hi - lo).max(glam::DVec2::splat(10.0))
-            });
-            let look = crate::workspaces::drawing::sheet::framer::camera_look(doc, subject, &editor.camera, size);
-            actions.push(set(base(look, *scale)));
-        }
     });
-    ui.end_row();
-    if look.frame().1.is_some() {
-        ui.label(t!("panel.entity_info.scale"));
-        ui.label(t!("drawing.no_scale"));
-        ui.end_row();
-    } else {
-        field_label(ui, t!("panel.entity_info.scale"));
-        // Any scale typed, the standard ones listed.
-        use crate::workspaces::drawing::sheet::{SCALES, parse_scale, scale_label};
-        let standard: Vec<String> = SCALES.iter().map(|s| scale_label(*s)).collect();
-        let shown = scale_label(*scale);
-        let look_of = Field { handle: Some("drawing_scale".into()), reset: Reset::None, ..Field::text(field) };
-        let typed = listed_field(ui, egui::Id::unique(("drawing_scale", id.0)), &shown, &standard, look_of);
-        if let Some(s) = typed.and_then(|text| parse_scale(&text)) {
-            actions.push(set(base(look.clone(), s)));
-        }
-        ui.end_row();
-    }
 }
 
 /// A projected view's base, side and scale.
@@ -881,12 +905,10 @@ fn projected_view_rows(ui: &mut egui::Ui, d: &Drawing, id: Id, view: &View) {
         Side::Above => t!("drawing.side.above"),
         Side::Below => t!("drawing.side.below"),
     };
-    ui.label(t!("panel.entity_info.projected_from"));
+    card_label(ui, t!("panel.entity_info.projected_from"));
     ui.label(format!("{base_name}, {side}"));
-    ui.end_row();
-    ui.label(t!("panel.entity_info.scale"));
+    card_label(ui, t!("panel.entity_info.scale"));
     ui.label(d.resolve(id).map_or_else(String::new, |r| crate::workspaces::drawing::sheet::scale_label(r.scale)));
-    ui.end_row();
 }
 
 /// The rows of the sheet.
@@ -897,35 +919,35 @@ fn sheet_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: &mut
     let set_paper = |p: Paper| {
         Action::apply(Operation::SetSheet { sheet: id, name: sheet.name.clone(), paper: p, grid: sheet.grid, border: sheet.border })
     };
-    ui.label(t!("panel.entity_info.type"));
-    ui.label(t!("panel.entity_info.type_sheet"));
-    ui.end_row();
-    field_label(ui, t!("panel.entity_info.name"));
+    CardHead::new(icons::SHEET, t!("panel.entity_info.type_sheet")).show(ui);
+    card_label(ui, t!("panel.entity_info.name"));
     if let Some(name) = text_field(ui, (id, 11), &sheet.name, field) {
         actions.push(Action::apply(Operation::SetSheet { sheet: id, name, paper, grid: sheet.grid, border: sheet.border }));
     }
-    ui.end_row();
-    field_label(ui, t!("panel.entity_info.paper"));
-    let (sizes, chosen) = crate::workspaces::common::paper::sizes(paper, units);
-    crate::kit::widgets::ChoiceList::new(("drawing_paper", id.0), sizes[chosen].0.clone()).width(field).show(ui, |list| {
-        for (k, (name, p)) in sizes.iter().enumerate() {
-            if list.item(k == chosen, name) && k != chosen {
-                actions.push(set_paper(*p));
-            }
+    card_abreast::<2>(ui, PAIR_LEAST, |ui, k, width| {
+        if k == 0 {
+            card_label(ui, t!("panel.entity_info.paper"));
+            let (sizes, chosen) = crate::workspaces::common::paper::sizes(paper, units);
+            crate::kit::widgets::ChoiceList::new(("drawing_paper", id.0), sizes[chosen].0.clone()).width(width).show(ui, |list| {
+                for (k, (name, p)) in sizes.iter().enumerate() {
+                    if list.item(k == chosen, name) && k != chosen {
+                        actions.push(set_paper(*p));
+                    }
+                }
+            });
+        } else {
+            card_label(ui, t!("panel.entity_info.orientation"));
+            use crate::workspaces::common::paper::{ORIENTATIONS, orientation};
+            let portrait = paper.is_portrait();
+            crate::kit::widgets::ChoiceList::new(("drawing_orientation", id.0), orientation(portrait)).width(width).show(ui, |list| {
+                for o in ORIENTATIONS {
+                    if list.item(portrait == o, orientation(o)) && o != portrait {
+                        actions.push(set_paper(paper.oriented(o)));
+                    }
+                }
+            });
         }
     });
-    ui.end_row();
-    field_label(ui, t!("panel.entity_info.orientation"));
-    use crate::workspaces::common::paper::{ORIENTATIONS, orientation};
-    let portrait = paper.is_portrait();
-    crate::kit::widgets::ChoiceList::new(("drawing_orientation", id.0), orientation(portrait)).width(field).show(ui, |list| {
-        for o in ORIENTATIONS {
-            if list.item(portrait == o, orientation(o)) && o != portrait {
-                actions.push(set_paper(paper.oriented(o)));
-            }
-        }
-    });
-    ui.end_row();
     sheet_grid_row(ui, cx, sheet, actions);
     sheet_border_rows(ui, cx, sheet, actions);
     let names = field_rows(d.field_names(&sheet.elements), Some(&sheet.props));
@@ -937,7 +959,7 @@ fn sheet_grid_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: 
     let DrawingCx { units, field, .. } = cx;
     let (id, paper) = (sheet.id, sheet.paper);
     // The grid the points drawn snap to when nothing else is near (docs/ui/drawing.md#snapping).
-    field_label(ui, t!("panel.entity_info.grid"));
+    card_label(ui, t!("panel.entity_info.grid"));
     let grid_label = |g: f64| if g > 0.0 { format!("{} mm", units.number(g)) } else { t!("drawing.grid_none") };
     crate::kit::widgets::ChoiceList::new(("drawing_grid", id.0), grid_label(sheet.grid)).width(field).show(ui, |list| {
         for g in [0.0, 1.0, 2.0, 5.0, 10.0] {
@@ -952,7 +974,6 @@ fn sheet_grid_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: 
             }
         }
     });
-    ui.end_row();
 }
 
 /// The width a border comes with (paper millimetres).
@@ -968,27 +989,30 @@ fn sheet_border_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, action
         set(on.then_some(Border { margin: 10.0, width: BORDER_MM }));
     }
     let Some(b) = sheet.border else { return };
-    let margin = Value::Length(b.margin);
-    if let Some(Value::Length(margin)) = typed_row(ui, t!("panel.entity_info.margin"), (id, 16), &margin, cx.doc.settings(), cx.field) {
-        set(Some(Border { margin, ..b }));
-    }
-    if let Some(width) = border_width_row(ui, cx, id, b.width) {
-        set(Some(Border { width, ..b }));
-    }
+    card_abreast::<2>(ui, PAIR_LEAST, |ui, k, width| {
+        if k == 1 {
+            if let Some(width) = border_width_row(ui, cx, id, b.width, width) {
+                set(Some(Border { width, ..b }));
+            }
+            return;
+        }
+        let margin = Value::Length(b.margin);
+        if let Some(Value::Length(margin)) = typed_row(ui, t!("panel.entity_info.margin"), (id, 16), &margin, cx.doc.settings(), width) {
+            set(Some(Border { margin, ..b }));
+        }
+    });
 }
 
 /// Whether the sheet or a view has a border, its box named `handle`. What it becomes.
 fn border_check(ui: &mut egui::Ui, handle: &str, mut on: bool) -> Option<bool> {
-    field_label(ui, t!("panel.entity_info.border"));
-    let check = ui.checkbox(&mut on, "");
+    let check = card_check(ui, &mut on, t!("panel.entity_info.border"), true);
     crate::kit::handles::publish(|| handle.to_owned(), check.rect);
-    ui.end_row();
     check.changed().then_some(on)
 }
 
 /// How wide the border of `id` is. The width typed.
-fn border_width_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, width: f64) -> Option<f64> {
-    match typed_row(ui, t!("panel.entity_info.border_width"), (id, 17), &Value::Length(width), cx.doc.settings(), cx.field) {
+fn border_width_row(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, width: f64, field: f32) -> Option<f64> {
+    match typed_row(ui, t!("panel.entity_info.border_width"), (id, 17), &Value::Length(width), cx.doc.settings(), field) {
         Some(Value::Length(width)) => Some(width),
         _ => None,
     }
@@ -1004,14 +1028,24 @@ fn typed_row(
     settings: &skraft_model::Settings,
     width: f32,
 ) -> Option<skraft_model::Value> {
-    field_label(ui, label);
+    card_label(ui, label);
     // Its « × »: back to 0.
-    let f = Field { handle: Some(format!("drawing_value:{}:{}", key.0.0, key.1)), ..Field::number(width, "0") };
+    typed_field(ui, key, value, settings, Field::number(width, "0"))
+}
+
+/// [`typed_row`]'s field, looking as `f`.
+fn typed_field(
+    ui: &mut egui::Ui,
+    key: (Id, u8),
+    value: &skraft_model::Value,
+    settings: &skraft_model::Settings,
+    f: Field<'_>,
+) -> Option<skraft_model::Value> {
+    let f = Field { handle: Some(format!("drawing_value:{}:{}", key.0.0, key.1)), ..f };
     let id = ui.make_persistent_id(("drawing_typed", key));
     // Exact: on paper a line of 0.25 mm is no « ~ 0 », whatever the precision of the model's.
     let exact = value.exact(settings);
-    let typed = ui.vertical(|ui| framed_field(ui, id, &exact, &exact, f)).inner;
-    ui.end_row();
+    let typed = framed_field(ui, id, &exact, &exact, f);
     typed.and_then(|t| skraft_model::Value::typed(&value.kind(), &t, settings, Some(value)))
 }
 
@@ -1044,9 +1078,9 @@ fn value_rows(ui: &mut egui::Ui, doc: &Document, on: &ValuesOn<'_>, names: Vec<S
     if names.is_empty() {
         return;
     }
-    ui.weak(t!("panel.entity_info.values"));
-    ui.label("");
-    ui.end_row();
+    card_row(ui);
+    card_row(ui);
+    crate::kit::style::section_title(ui, t!("panel.entity_info.values"));
     let d = doc.drawing();
     let settings = doc.settings();
     let root = doc.component(doc.root()).ok().map(|c| &c.props);
@@ -1056,7 +1090,6 @@ fn value_rows(ui: &mut egui::Ui, doc: &Document, on: &ValuesOn<'_>, names: Vec<S
         ValuesOn::Sheet(s) => s.id.0,
         ValuesOn::Occurrence { id, .. } => id.0,
     };
-    let label_width = info_label_width(ui);
     for name in names {
         let key = field_key(&name);
         let in_root = root.and_then(|p| p.get(&key));
@@ -1066,20 +1099,14 @@ fn value_rows(ui: &mut egui::Ui, doc: &Document, on: &ValuesOn<'_>, names: Vec<S
             ValuesOn::Sheet(s) => (s.props.get(&key), d.presentation_of(s.id).and_then(|p| p.props.get(&key)).or(in_root)),
             ValuesOn::Occurrence { occurrence, sheet, above, .. } => (occurrence.props.get(&key), doc.field(*sheet, above, &key)),
         };
-        ui.vertical(|ui| {
-            let size = egui::vec2(label_width, OPTION_HEIGHT);
-            ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.add(egui::Label::new(&name).truncate());
-            });
-        });
+        card_label(ui, &name);
         let hint = above.map(|v| v.shown(settings));
         let shown = own.map_or_else(String::new, |v| v.shown(settings));
         let exact = own.map_or_else(String::new, |v| v.exact(settings));
         let f =
             Field { hint: hint.as_deref(), empty_applies: true, handle: Some(format!("drawing_field_value:{name}")), ..Field::text(width) };
         let id = ui.make_persistent_id(("drawing_field_value", owner, &key));
-        let typed = ui.vertical(|ui| framed_field(ui, id, &shown, &exact, f)).inner;
-        ui.end_row();
+        let typed = framed_field(ui, id, &shown, &exact, f);
         let Some(text) = typed else { continue };
         // Of the kind it has or inherits; emptied, it is taken off.
         let value = (!text.is_empty()).then(|| {
@@ -1100,27 +1127,19 @@ fn value_rows(ui: &mut egui::Ui, doc: &Document, on: &ValuesOn<'_>, names: Vec<S
 
 /// The entity info of the document in « Mise en plan »: its name, the values of its fields.
 fn document_info(ui: &mut egui::Ui, doc: &Document, title: &str, field: f32, actions: &mut Vec<Action>) {
-    info_grid(ui).show(ui, |ui| {
-        ui.label(t!("panel.entity_info.type"));
-        ui.label(t!("panel.entity_info.type_document"));
-        ui.end_row();
-        ui.label(t!("panel.entity_info.name"));
-        ui.label(title);
-        ui.end_row();
-        // The dimensions' text height, where one has none of its own.
-        let now = doc.drawing().dim_text.unwrap_or(skraft_model::DIM_TEXT_MM);
-        field_label(ui, t!("panel.entity_info.dim_text"));
-        crate::kit::widgets::ChoiceList::new("drawing_dim_text_default", mm(now)).width(field).show(ui, |list| {
-            for v in DIM_TEXTS {
-                if list.item(now == v, mm(v)) && now != v {
-                    actions.push(Action::apply(Operation::SetDimText { size: v }));
-                }
+    CardHead::new(icons::MODEL, t!("panel.entity_info.type_document")).detail(title, t!("panel.entity_info.name")).show(ui);
+    // The dimensions' text height, where one has none of its own.
+    let now = doc.drawing().dim_text.unwrap_or(skraft_model::DIM_TEXT_MM);
+    card_label(ui, t!("panel.entity_info.dim_text"));
+    crate::kit::widgets::ChoiceList::new("drawing_dim_text_default", mm(now)).width(field).show(ui, |list| {
+        for v in DIM_TEXTS {
+            if list.item(now == v, mm(v)) && now != v {
+                actions.push(Action::apply(Operation::SetDimText { size: v }));
             }
-        });
-        ui.end_row();
-        let names = crate::workspaces::drawing::sheet::custom_fields(doc.drawing().all_field_names());
-        value_rows(ui, doc, &ValuesOn::Document, names, field, actions);
+        }
     });
+    let names = crate::workspaces::drawing::sheet::custom_fields(doc.drawing().all_field_names());
+    value_rows(ui, doc, &ValuesOn::Document, names, field, actions);
 }
 
 /// The entity info of a presentation: its name, its sheets, where its projected views go, the
@@ -1128,35 +1147,28 @@ fn document_info(ui: &mut egui::Ui, doc: &Document, title: &str, field: f32, act
 fn presentation_info(ui: &mut egui::Ui, doc: &Document, p: &skraft_model::Presentation, field: f32, actions: &mut Vec<Action>) {
     use skraft_model::Projection;
     let d = doc.drawing();
-    info_grid(ui).show(ui, |ui| {
-        ui.label(t!("panel.entity_info.type"));
-        ui.label(t!("panel.entity_info.type_presentation"));
-        ui.end_row();
-        field_label(ui, t!("panel.entity_info.name"));
-        if let Some(name) = text_field(ui, (p.id, 18), &p.name, field) {
-            actions.push(Action::apply(Operation::SetPresentation { presentation: p.id, name, projection: p.projection }));
-        }
-        ui.end_row();
-        ui.label(t!("panel.entity_info.sheets"));
-        ui.label(p.sheets.len().to_string());
-        ui.end_row();
-        field_label(ui, t!("panel.entity_info.projection"));
-        let label = |x: Projection| match x {
-            Projection::FirstAngle => t!("drawing.projection.first_angle"),
-            Projection::ThirdAngle => t!("drawing.projection.third_angle"),
-        };
-        crate::kit::widgets::ChoiceList::new(("drawing_projection", p.id.0), label(p.projection)).width(field).show(ui, |list| {
-            for x in [Projection::FirstAngle, Projection::ThirdAngle] {
-                if list.item(p.projection == x, label(x)) && x != p.projection {
-                    actions.push(Action::apply(Operation::SetPresentation { presentation: p.id, name: p.name.clone(), projection: x }));
-                }
+    CardHead::new(icons::DRAWING, t!("panel.entity_info.type_presentation")).show(ui);
+    card_label(ui, t!("panel.entity_info.name"));
+    if let Some(name) = text_field(ui, (p.id, 18), &p.name, field) {
+        actions.push(Action::apply(Operation::SetPresentation { presentation: p.id, name, projection: p.projection }));
+    }
+    card_label(ui, t!("panel.entity_info.sheets"));
+    ui.label(p.sheets.len().to_string());
+    card_label(ui, t!("panel.entity_info.projection"));
+    let label = |x: Projection| match x {
+        Projection::FirstAngle => t!("drawing.projection.first_angle"),
+        Projection::ThirdAngle => t!("drawing.projection.third_angle"),
+    };
+    crate::kit::widgets::ChoiceList::new(("drawing_projection", p.id.0), label(p.projection)).width(field).show(ui, |list| {
+        for x in [Projection::FirstAngle, Projection::ThirdAngle] {
+            if list.item(p.projection == x, label(x)) && x != p.projection {
+                actions.push(Action::apply(Operation::SetPresentation { presentation: p.id, name: p.name.clone(), projection: x }));
             }
-        });
-        ui.end_row();
-        let used = p.sheets.iter().flat_map(|s| d.field_names(&s.elements)).collect();
-        let names = field_rows(used, Some(&p.props));
-        value_rows(ui, doc, &ValuesOn::Presentation(p), names, field, actions);
+        }
     });
+    let used = p.sheets.iter().flat_map(|s| d.field_names(&s.elements)).collect();
+    let names = field_rows(used, Some(&p.props));
+    value_rows(ui, doc, &ValuesOn::Presentation(p), names, field, actions);
 }
 
 /// A text field's name in the « Insérer un champ » menu.

@@ -1498,7 +1498,6 @@ panel:
     no_selection: "No selection"
     editing: "Editing “%{name}”"
     editing_exit: "Click outside the box to exit"
-    type: "Type"
     type_part: "$t(common.part)"
     type_module: "$t(common.module)"
     type_model: "$t(common.model)"
@@ -1557,6 +1556,7 @@ panel:
     guide_point: "Point"
     name: "Name"
     occurrence: "Instance"
+    occurrence_name: "Instance name"
     role: "Role"
     linked_to: "Linked to"
     role_positive: "Blank"
@@ -1567,7 +1567,8 @@ panel:
     imprint_deep: "Depth clearance"
     state: "State"
     failed: "could not be computed, needs fixing"
-    copies: "Copies"
+    copies: "%{count} instance in the part"
+    copies_plural: "%{count} instances in the part"
     dimensions: "$t(common.dimensions)"
     pieces: "in %{count} pieces, needs fixing"
     empty: "empty, needs fixing"
@@ -1633,7 +1634,6 @@ panel:
   # model's definitions.
   properties:
     title: "Properties"
-    occurrence_title: "Instance Properties"
     definitions: "Property Definitions"
     none: "No properties yet. Add them here, and they will appear on the items they apply to"
     new: "New Property"

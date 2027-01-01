@@ -52,6 +52,24 @@ par-dessus.
 En haut, la barre de titre porte aussi le menu « Fichier », annuler et rétablir, et un onglet
 par document ouvert. Le menu « Fichier » ouvre aussi ce guide : « Guide d'utilisation ».
 
+## Les « Infos sur l'entité »
+
+La carte montre ce qui est sélectionné, et permet de le modifier. Son titre dit ce que c'est, ses
+dimensions et, dessous, le nombre de ses exemplaires quand il y en a plusieurs.
+
+![Les « Infos sur l'entité » d'une pièce placée deux fois](../images/fr/screen-02-entity-info.png)
+
+Pour une pièce, un module ou un corps, un trait sépare deux parties :
+
+- **au-dessus, ce que tous les exemplaires partagent** : le nom, le matériau, la provenance, la
+  finition, le rayon d'un arrondi… Un changement s'y voit sur chacun d'eux ;
+- **sous le titre « Exemplaire », ce qui est propre à celui qui est sélectionné** : son « Nom
+  d'exemplaire », et sa « Position » ou, pour un corps, son « Rôle ».
+
+Le « Rôle » d'un corps est « Usinage » (il enlève de la matière), « Brut » (il en ajoute) ou
+« Intersection » (seule la matière qu'il recouvre est gardée). Il est grisé quand le corps suit une
+autre pièce ; son infobulle dit pourquoi.
+
 ## L'ordre du « Navigateur »
 
 À chaque niveau de l'arbre, les modules viennent avant les pièces et, dans une pièce, les

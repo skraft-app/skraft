@@ -118,7 +118,6 @@ fn item_choice(
     let items: Vec<(Id, &skraft_model::Material)> = doc.materials().filter(|(_, m)| keep(m)).collect();
     let icons = !items.is_empty() && items.iter().all(|(_, m)| kind_icon(m.kind()).is_some());
     let icon_of = |item: Option<Id>| item.and_then(|id| doc.material(id).ok()).and_then(|m| kind_icon(m.kind()));
-    // Laid out as the label beside it (`field_label`): level with it.
     ui.vertical(|ui| {
         let mut picked = None;
         let shown = current.map_or_else(|| unset.clone(), name);
@@ -171,7 +170,7 @@ pub(crate) fn sequence_list(ui: &mut egui::Ui, doc: &Document, id: Id, m: &skraf
         ui.horizontal(|ui| {
             // Its own room between the swatch, the name and the buttons: a form's rows lay their
             // fields without any.
-            ui.spacing_mut().item_spacing.x = INFO_SPACING.x;
+            ui.spacing_mut().item_spacing.x = FIELD_GAP;
             ui.set_width(width);
             let c = doc.material(*coat).ok();
             // Its swatch as the menus and the « Matières » card draw it.
@@ -218,7 +217,7 @@ pub(crate) fn look_boxes(
     actions: &mut Vec<Action>,
 ) {
     // Its own room between the two: a form's rows lay their fields without any.
-    let gap = INFO_SPACING.x;
+    let gap = FIELD_GAP;
     let half = egui::vec2(((size.x - gap) / 2.0).max(OPTION_HEIGHT), size.y);
     let textured = slot.texture(m).is_some();
     ui.horizontal_top(|ui| {
@@ -469,84 +468,62 @@ fn handle(slot: LookSlot, part: &str) -> String {
 /// A texture's preview (points) under the pointer.
 const THUMB_PREVIEW: f32 = 256.0;
 
-/// The material chosen in its card, in the entity info: its first rows
-/// ([`material_rows`]), then « Modifier… », which opens its box (docs/ui/catalog.md); how many
-/// parts show it is the card's.
+/// The material chosen in its card, in the entity info: its family, « Modifier… », which opens
+/// its box (docs/ui/catalog.md), then its first rows
+/// (docs/decisions/0069-resource-editors-in-modal-boxes.md): its name, type, colour and texture (its
+/// image turned by quarter turns), a coat's colour; the others — a texture's size, a coat's blend
+/// and intensity, a sequence's coats, its type's values — are its box's. How many parts show it
+/// is the card's.
 pub(super) fn material_info(ui: &mut egui::Ui, doc: &Document, id: Id, actions: &mut Vec<Action>) {
-    material_rows(ui, doc, id, actions);
-    ui.add_space(INFO_SPACING.y);
-    let edit = crate::kit::widgets::TextButton::new(format!("{}…", t!("panel.materials.edit"))).show(ui);
-    crate::kit::handles::publish(|| "info:material_edit".to_owned(), edit.rect);
-    if edit.clicked() {
+    let Ok(m) = doc.material(id) else { return };
+    // Its family, its name; a material's or a covering's type, among its family's: how it is
+    // counted.
+    let icon = kind_icon(m.kind()).unwrap_or(icons::MATERIALS);
+    let edit = format!("{}…", t!("panel.materials.edit"));
+    if CardHead::new(icon, family_label(m.family())).edit(edit, "", "info:material_edit").show(ui) {
         actions.push(Action::EditMaterial(id));
     }
-}
-
-/// A material's first rows (docs/decisions/0069-resource-editors-in-modal-boxes.md): its family
-/// and type, name, category, colour and texture (its image turned by quarter turns), a coat's
-/// colour; the others — a texture's size, a coat's blend and intensity, a sequence's coats, its
-/// type's values — are its box's (docs/ui/catalog.md).
-fn material_rows(ui: &mut egui::Ui, doc: &Document, id: Id, actions: &mut Vec<Action>) {
-    let Ok(m) = doc.material(id) else { return };
-    let width = info_field_width(ui);
-    info_grid(ui).show(ui, |ui| {
-        // Its family, its name; a material's or a covering's type, among its family's: how it is
-        // counted.
-        ui.label(t!("panel.entity_info.type"));
-        ui.label(family_label(m.family()));
-        ui.end_row();
-        field_label(ui, t!("panel.entity_info.name"));
-        if let Some(name) = text_field(ui, (id, 2), &m.name, width) {
-            actions.push(Action::apply(Operation::EditMaterial { material: id, name, color: m.color }));
-        }
-        ui.end_row();
-        {
-            let kind = m.kind();
-            field_label(ui, t!("panel.materials.kind_label"));
-            let kinds = m.family().kinds();
-            let labels: Vec<String> = kinds.iter().map(|k| kind_label(*k)).collect();
-            let current = kind_label(kind);
-            // Each type its icon (a finish's have none), the chosen one's in the field.
-            let icons = kinds.iter().all(|k| kind_icon(*k).is_some());
-            let mut picked = None;
-            let mut field =
-                crate::kit::widgets::ChoiceList::new(("material_kind", id), current.clone()).handle("info:material_kind").width(width);
-            if icons && let Some(icon) = kind_icon(kind) {
-                field = field.icon(icon);
+    let width = ui.available_width();
+    card_label(ui, t!("panel.entity_info.name"));
+    if let Some(name) = text_field(ui, (id, 2), &m.name, width) {
+        actions.push(Action::apply(Operation::EditMaterial { material: id, name, color: m.color }));
+    }
+    let kind = m.kind();
+    card_label(ui, t!("panel.materials.kind_label"));
+    let kinds = m.family().kinds();
+    let labels: Vec<String> = kinds.iter().map(|k| kind_label(*k)).collect();
+    let current = kind_label(kind);
+    // Each type its icon (a finish's have none), the chosen one's in the field.
+    let icons = kinds.iter().all(|k| kind_icon(*k).is_some());
+    let mut picked = None;
+    let mut field = crate::kit::widgets::ChoiceList::new(("material_kind", id), current.clone()).handle("info:material_kind").width(width);
+    if icons && let Some(icon) = kind_icon(kind) {
+        field = field.icon(icon);
+    }
+    field.show(ui, |list| {
+        for (k, label) in labels.iter().enumerate() {
+            let on = *label == current;
+            let icon = if icons { kind_icon(kinds[k]) } else { None };
+            let clicked = if icons { list.option_icon(on, true, icon, label.clone(), "") } else { list.item(on, label) };
+            if clicked && !on {
+                picked = Some(k);
             }
-            field.show(ui, |list| {
-                for (k, label) in labels.iter().enumerate() {
-                    let on = *label == current;
-                    let icon = if icons { kind_icon(kinds[k]) } else { None };
-                    let clicked = if icons { list.option_icon(on, true, icon, label.clone(), "") } else { list.item(on, label) };
-                    if clicked && !on {
-                        picked = Some(k);
-                    }
-                }
-            });
-            if let Some(k) = picked {
-                actions.push(Action::SetMaterialKind(id, kinds[k]));
-            }
-            ui.end_row();
-        }
-        if m.family() == Family::Finish {
-            // A coat's colour alone: a sequence's is its coats' (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
-            if m.kind() == MaterialKind::Coat {
-                field_label(ui, t!("panel.materials.color"));
-                if let Some(c) = ui.vertical(|ui| color_box(ui, (id, LookSlot::Faces), m.color, egui::vec2(width, TEXTURE_HEIGHT))).inner {
-                    actions.push(Action::apply(Operation::EditMaterial { material: id, name: m.name.clone(), color: c }));
-                }
-                ui.end_row();
-            }
-        } else {
-            field_label(ui, t!("panel.materials.look"));
-            // Top-down, as the fields: a grid centres a cell on the row's height of the frame
-            // before, which a cell taller than a row would make drift.
-            ui.vertical(|ui| {
-                let drop = crate::system::file::info_drop_target(ui.ctx(), id);
-                look_boxes(ui, doc, id, m, LookSlot::Faces, egui::vec2(width, TEXTURE_HEIGHT), (false, drop), actions);
-            });
-            ui.end_row();
         }
     });
+    if let Some(k) = picked {
+        actions.push(Action::SetMaterialKind(id, kinds[k]));
+    }
+    if m.family() == Family::Finish {
+        // A coat's colour alone: a sequence's is its coats' (docs/decisions/0057-materials-on-the-definition-typed-sources.md).
+        if m.kind() == MaterialKind::Coat {
+            card_label(ui, t!("panel.materials.color"));
+            if let Some(c) = color_box(ui, (id, LookSlot::Faces), m.color, egui::vec2(width, TEXTURE_HEIGHT)) {
+                actions.push(Action::apply(Operation::EditMaterial { material: id, name: m.name.clone(), color: c }));
+            }
+        }
+    } else {
+        card_row(ui);
+        let drop = crate::system::file::info_drop_target(ui.ctx(), id);
+        look_boxes(ui, doc, id, m, LookSlot::Faces, egui::vec2(width, TEXTURE_HEIGHT), (false, drop), actions);
+    }
 }

@@ -172,7 +172,8 @@ pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
         // A text's height: its top where the pointer is, its baseline staying.
         (ElementKind::Text { at, text, size, centred }, Handle::Size) => {
             let k = (p.y - at.y) / (g.hi.y - at.y).max(1e-9);
-            let size = ((size * k).clamp(0.5, 200.0) * 10.0).round() / 10.0;
+            let range = skraft_model::TEXT_RANGE;
+            let size = ((size * k).clamp(*range.start(), *range.end()) * 10.0).round() / 10.0;
             ElementKind::Text { at: *at, text: text.clone(), size, centred: *centred }
         }
         // A parts list's text height: its right side where the pointer is.

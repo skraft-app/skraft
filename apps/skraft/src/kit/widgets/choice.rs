@@ -28,12 +28,23 @@ pub(crate) struct ChoiceList<'a, S> {
     handle: Option<String>,
     /// The value shown, laid out (parts in their own weights and inks), over `shown`.
     rich: Option<egui::text::LayoutJob>,
+    enabled: bool,
 }
 
 impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
     /// Under the key `salt`, showing `shown` (the value chosen, or what stands for it).
     pub(crate) fn new(salt: S, shown: impl Into<String>) -> Self {
-        ChoiceList { salt, shown: shown.into(), width: None, keep_open: false, lead: None, icon: None, handle: None, rich: None }
+        ChoiceList {
+            salt,
+            shown: shown.into(),
+            width: None,
+            keep_open: false,
+            lead: None,
+            icon: None,
+            handle: None,
+            rich: None,
+            enabled: true,
+        }
     }
 
     /// Published as the handle `name` (docs/control-protocol.md#real-input-and-named-handles),
@@ -68,6 +79,12 @@ impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
         self
     }
 
+    /// Greyed, not opened: its value is set elsewhere (the caller's tip says where).
+    pub(crate) fn enabled(mut self, enabled: bool) -> Self {
+        self.enabled = enabled;
+        self
+    }
+
     /// Open until a click outside it, not closed by a value clicked: a list of check boxes,
     /// several ticked in a row.
     pub(crate) fn keep_open(mut self) -> Self {
@@ -82,15 +99,16 @@ impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
         let id = ui.make_persistent_id(self.salt);
         let font = egui::TextStyle::Body.resolve(ui.style());
         let shown = if self.shown.is_empty() { "—".to_owned() } else { self.shown };
-        let ink = ui.visuals().text_color();
+        let ink = if self.enabled { ui.visuals().text_color() } else { ui.visuals().weak_text_color() };
         let text = match self.rich {
             Some(job) => ui.fonts_mut(|f| f.layout_job(job)),
             None => ui.fonts_mut(|f| f.layout_no_wrap(shown, font, ink)),
         };
         let natural = (PAD + text.size().x + 4.0 + CHEVRON + PAD).max(ui.spacing().combo_width);
         let width = self.width.unwrap_or(natural);
-        let (rect, response) = ui.allocate_exact_size(egui::vec2(width, super::OPTION_HEIGHT), egui::Sense::click());
-        let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+        let sense = if self.enabled { egui::Sense::click() } else { egui::Sense::hover() };
+        let (rect, response) = ui.allocate_exact_size(egui::vec2(width, super::OPTION_HEIGHT), sense);
+        let response = if self.enabled { response.on_hover_cursor(egui::CursorIcon::PointingHand) } else { response };
         if let Some(name) = &self.handle {
             crate::kit::handles::publish(|| name.clone(), rect);
         }
@@ -98,11 +116,12 @@ impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
         // Outlined as a field typed in while it is open, or Tab's stop (Space opens it).
         let focused = open || ui.memory(|m| m.has_focus(response.id));
         let visuals = ui.visuals();
-        let stroke = super::field_stroke(visuals, focused, false, response.hovered());
-        ui.painter().rect(rect, visuals.widgets.inactive.corner_radius, visuals.extreme_bg_color, stroke, egui::StrokeKind::Inside);
+        let stroke = super::field_stroke(visuals, focused, false, self.enabled && response.hovered());
+        let ground = if self.enabled { visuals.extreme_bg_color } else { visuals.widgets.inactive.weak_bg_fill };
+        ui.painter().rect(rect, visuals.widgets.inactive.corner_radius, ground, stroke, egui::StrokeKind::Inside);
         let inner = rect.shrink2(egui::vec2(PAD, 0.0));
         let chevron = egui::pos2(inner.right() - CHEVRON / 2.0 + 2.0, inner.center().y);
-        crate::kit::icons::chevron(ui, chevron, CHEVRON, ink, 0.0);
+        crate::kit::icons::chevron(ui, chevron, CHEVRON, if self.enabled { ink } else { ink.gamma_multiply(0.5) }, 0.0);
         let mut left = inner.left();
         if let Some(icon) = self.icon.clone() {
             let side = crate::kit::style::MENU_MARK;
@@ -118,6 +137,9 @@ impl<'a, S: Hash + std::fmt::Debug> ChoiceList<'a, S> {
         let clip = inner.with_max_x(chevron.x - CHEVRON / 2.0 - 4.0);
         ui.painter_at(clip).galley(egui::pos2(left, inner.center().y - text.size().y / 2.0 - super::button::TEXT_RISE), text, ink);
         let close = if self.keep_open { egui::PopupCloseBehavior::CloseOnClickOutside } else { egui::PopupCloseBehavior::CloseOnClick };
+        if !self.enabled {
+            return response;
+        }
         egui::Popup::menu(&response).id(id).close_behavior(close).style(crate::kit::style::menu).show(|ui| {
             crate::kit::style::menu_under(ui, width);
             let mut list = Choices { ui, hovered: None, chosen: None, handle: self.handle.as_deref(), next: 0 };

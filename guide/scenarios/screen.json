@@ -10,6 +10,15 @@
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "view.camera", "params": { "view": "iso", "fit": true } },
     { "shot": "screen-01-window", "around": "window",
-      "number": ["ribbon", "tool_card", "card:view.entity_info", "card:view.materials", "card:view.navigator", "view_bar:grip", "status_bar", "titlebar:app.command_palette", "titlebar:app.support", "titlebar:remote", "titlebar:app.preferences"] }
+      "number": ["ribbon", "tool_card", "card:view.entity_info", "card:view.materials", "card:view.navigator", "view_bar:grip", "status_bar", "titlebar:app.command_palette", "titlebar:app.support", "titlebar:remote", "titlebar:app.preferences"] },
+    { "note": "A second occurrence of the part, then the first selected: its entity info, in two parts.",
+      "call": "tool.input", "params": { "inputs": [{ "tool": "select" }, { "click": { "at": [300, 200, 300] } }, { "tool": "copy_line" }, { "click": { "at": [0, 0, 0] } }, { "click": { "at": [800, 0, 0] } }, { "tool": "select" }] } },
+    { "call": "app.wait", "params": { "idle": true } },
+    { "call": "model.geometry", "params": { "volume": false }, "expect": { "/total": 2 } },
+    { "call": "model.context.select", "params": { "ids": [5] } },
+    { "note": "The card made taller by its bottom edge, to show both parts whole; put back after.",
+      "call": "ui.drag", "params": { "from": { "pos": [140, 321] }, "to": { "pos": [140, 431] }, "steps": 12 }, "window": true },
+    { "shot": "screen-02-entity-info", "around": "card:view.entity_info" },
+    { "call": "ui.drag", "params": { "from": { "pos": [140, 431] }, "to": { "pos": [140, 321] }, "steps": 12 }, "window": true }
   ]
 }

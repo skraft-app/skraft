@@ -1500,7 +1500,6 @@ panel:
     no_selection: "Keine Auswahl"
     editing: "„%{name}“ wird bearbeitet"
     editing_exit: "Außerhalb des Rahmens klicken, um zu verlassen"
-    type: "Typ"
     type_part: "$t(common.part)"
     type_module: "$t(common.module)"
     type_model: "$t(common.model)"
@@ -1559,6 +1558,7 @@ panel:
     guide_point: "Punkt"
     name: "Name"
     occurrence: "Instanz"
+    occurrence_name: "Instanzname"
     role: "Rolle"
     linked_to: "Verknüpft mit"
     role_positive: "Rohling"
@@ -1569,7 +1569,8 @@ panel:
     imprint_deep: "Spiel in der Tiefe"
     state: "Zustand"
     failed: "konnte nicht berechnet werden, zu korrigieren"
-    copies: "Kopien"
+    copies: "%{count} Instanz im Teil"
+    copies_plural: "%{count} Instanzen im Teil"
     dimensions: "$t(common.dimensions)"
     pieces: "in %{count} Stücken, zu korrigieren"
     empty: "leer, zu korrigieren"
@@ -1635,7 +1636,6 @@ panel:
   # model's definitions.
   properties:
     title: "Eigenschaften"
-    occurrence_title: "Eigenschaften der Instanz"
     definitions: "Definitionen der Eigenschaften"
     none: "Keine Eigenschaft definiert: hier hinzufügen, dann erscheinen sie auf den betreffenden Elementen"
     new: "Neue Eigenschaft"

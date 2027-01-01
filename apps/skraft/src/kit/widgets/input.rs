@@ -21,14 +21,28 @@ const GRIP_WIDTH: f32 = 12.0;
 /// A pill's room around its text, and its triangle's (points).
 const PILL_PAD: f32 = 6.0;
 const TRIANGLE: f32 = 8.0;
+/// An add-on's width in a shared frame, and all that is around a value there (points).
+const JOINED_ADDON: f32 = 22.0;
+pub(super) const JOINED_AROUND: f32 = JOINED_ADDON + TEXT_PAD + 4.0;
+/// An add-on's icon's side (points).
+const ADDON_ICON: f32 = 14.0;
 /// Half the « × »'s arms (points).
 const CROSS: f32 = 4.0;
+
+/// What is before a field's value, on a box along its frame's left edge, in a colour.
+#[derive(Clone, Copy)]
+pub(crate) enum Addon<'a> {
+    /// An axis' `X`.
+    Letter(&'a str, egui::Color32),
+    /// What no letter says (an angle).
+    Icon(&'a egui::ImageSource<'static>, egui::Color32),
+}
 
 /// A tool of a [`TextInput`].
 #[derive(Clone, Copy)]
 pub(super) enum Tool<'a> {
-    /// A letter in a colour, on a box along the frame's left edge (an axis' `X`).
-    Addon(&'a str, egui::Color32),
+    /// A letter or an icon on a box along the frame's left edge (an axis' `X`).
+    Addon(Addon<'a>),
     /// A list row's grip, dragged to move the row ([`list_frame`](super::size::list_frame)).
     Grip,
     /// A unit, its pill clicked to list the others (the caller's menu, on its response).
@@ -91,6 +105,8 @@ pub(super) struct TextInput<'a> {
     hovered: bool,
     /// Not typed in: its ground the card's, its outline as at rest.
     fixed: bool,
+    /// In a frame it shares with others, which draws it.
+    joined: bool,
     /// Its height: a line's, or more for lines (its tools at its top).
     height: f32,
     left: Vec<Tool<'a>>,
@@ -128,6 +144,7 @@ impl<'a> TextInput<'a> {
             bad: false,
             hovered: false,
             fixed: false,
+            joined: false,
             height: OPTION_HEIGHT,
             left: Vec::new(),
             right: Vec::new(),
@@ -160,6 +177,12 @@ impl<'a> TextInput<'a> {
     /// Shown, not typed in.
     pub(super) fn fixed(mut self) -> Self {
         self.fixed = true;
+        self
+    }
+
+    /// In a frame drawn by the caller, around others too ([`joined_fields`](super::joined_fields)).
+    pub(super) fn joined(mut self) -> Self {
+        self.joined = true;
         self
     }
 
@@ -198,7 +221,9 @@ impl<'a> TextInput<'a> {
         let stroke = faded(stroke, alpha);
         let radius = v.widgets.inactive.corner_radius;
         let ground = if self.fixed { v.widgets.inactive.weak_bg_fill } else { v.extreme_bg_color };
-        ui.painter().rect_filled(rect, radius, ground.gamma_multiply(alpha));
+        if !self.joined {
+            ui.painter().rect_filled(rect, radius, ground.gamma_multiply(alpha));
+        }
 
         // The tools' places, from the edges inwards.
         let font = egui::TextStyle::Body.resolve(ui.style());
@@ -206,6 +231,9 @@ impl<'a> TextInput<'a> {
         let mut places = Vec::new();
         for tool in &self.left {
             let (at, next) = match tool {
+                Tool::Addon(..) if self.joined => {
+                    (egui::Rect::from_min_size(rect.min, egui::vec2(JOINED_ADDON, OPTION_HEIGHT)), JOINED_ADDON)
+                }
                 Tool::Addon(..) => (egui::Rect::from_min_size(rect.min, egui::Vec2::splat(OPTION_HEIGHT)), OPTION_HEIGHT),
                 Tool::Grip => {
                     let at = egui::Rect::from_min_size(egui::pos2(left + TOOL_MARGIN, rect.top()), egui::vec2(GRIP_WIDTH, OPTION_HEIGHT));
@@ -240,17 +268,22 @@ impl<'a> TextInput<'a> {
         }
         // The add-ons' boxes, then the outline over them, whole whatever its state.
         for (tool, at) in &places {
-            if let Tool::Addon(..) = tool {
+            if let Tool::Addon(..) = tool
+                && !self.joined
+            {
                 let corners = egui::CornerRadius { nw: radius.nw, sw: radius.sw, ne: 0, se: 0 };
                 let ground = v.widgets.inactive.bg_fill.lerp_to_gamma(v.text_color(), 0.04).gamma_multiply(alpha);
                 ui.painter().rect_filled(*at, corners, ground);
                 ui.painter().vline(at.right(), at.y_range(), faded(v.widgets.noninteractive.bg_stroke, alpha));
             }
         }
-        ui.painter().rect_stroke(rect, radius, stroke, egui::StrokeKind::Inside);
+        if !self.joined {
+            ui.painter().rect_stroke(rect, radius, stroke, egui::StrokeKind::Inside);
+        }
         // A tool as far from the text as from the frame's edge.
         let right_pad = if self.right.is_empty() { TEXT_PAD } else { TOOL_MARGIN };
-        let text = egui::Rect::from_x_y_ranges((left + TEXT_PAD)..=(right - right_pad).max(left + TEXT_PAD), rect.y_range());
+        let left = if self.joined { left } else { left + TEXT_PAD };
+        let text = egui::Rect::from_x_y_ranges(left..=(right - right_pad).max(left), rect.y_range());
         let inner = content(ui, text);
 
         // The tools over what is typed: theirs the pointer where they are.
@@ -258,7 +291,11 @@ impl<'a> TextInput<'a> {
         for (tool, at) in places {
             let key = self.id.with(("text_input_tool", tool.kind() as u8));
             match tool {
-                Tool::Addon(letter, color) => {
+                Tool::Addon(Addon::Icon(icon, color)) => {
+                    let at = egui::Rect::from_center_size(at.center(), egui::Vec2::splat(ADDON_ICON));
+                    egui::Image::new(icon.clone()).tint(color).paint_at(ui, at);
+                }
+                Tool::Addon(Addon::Letter(letter, color)) => {
                     let font = egui::TextStyle::Button.resolve(ui.style());
                     ui.painter().text(at.center() - egui::vec2(0.0, TEXT_RISE), egui::Align2::CENTER_CENTER, letter, font, color);
                 }

@@ -81,6 +81,10 @@ const NOT_IN_GALLERY: &[&str] = &[
     "ModalParts",
     "ModalShown",
     "FORM_WIDTH",
+    // The rooms of a card's form, shown by it.
+    "FIELD_GAP",
+    "card_row",
+    "joined_least",
     "Offered",
     "SizeEvent",
     "SizeRow",

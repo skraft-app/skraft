@@ -1614,7 +1614,6 @@ panel:
     no_selection: "Aucune sélection"
     editing: "Édition de « %{name} »"
     editing_exit: "Clic hors de la boîte pour sortir"
-    type: "Type"
     type_part: "$t(common.part)"
     type_module: "$t(common.module)"
     # The model itself: nothing selected at its level (the navigator's first row).
@@ -1676,6 +1675,7 @@ panel:
     guide_point: "Point"
     name: "Nom"
     occurrence: "Exemplaire"
+    occurrence_name: "Nom d'exemplaire"
     # A body: blank (adds material) or machining (takes it away), toggled in the navigator.
     role: "Rôle"
     linked_to: "Lié à"
@@ -1688,7 +1688,8 @@ panel:
     state: "État"
     failed: "n'a pas pu être calculé, à corriger"
     # How many bodies of the part share the body's definition (its shape).
-    copies: "Copies"
+    copies: "%{count} exemplaire dans la pièce"
+    copies_plural: "%{count} exemplaires dans la pièce"
     dimensions: "$t(common.dimensions)"
     pieces: "en %{count} morceaux, à corriger"
     # A part without material (no blank, or a machining swallowing it), docs/model/bodies.md.
@@ -1761,7 +1762,6 @@ panel:
   # model's definitions.
   properties:
     title: "Propriétés"
-    occurrence_title: "Propriétés de l'exemplaire"
     definitions: "Définitions des propriétés"
     none: "Aucune propriété définie : les ajouter ici, elles apparaissent ensuite sur les entités concernées"
     new: "Nouvelle propriété"

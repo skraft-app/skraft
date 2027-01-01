@@ -3,7 +3,7 @@
 use skraft_i18n::t;
 
 use super::badges::{self, Badge};
-use super::input::{Shown, TextInput, Tool, ToolKind};
+use super::input::{Addon, Shown, TextInput, Tool, ToolKind};
 use super::menu::MenuEntry;
 use crate::kit::icons;
 use crate::kit::style::Tip;
@@ -47,8 +47,8 @@ pub(crate) struct FieldLook<'a> {
     pub(crate) lit: bool,
     /// What is typed cannot be used: outlined with the error colour (a modal box's field).
     pub(crate) bad: bool,
-    /// A letter in a colour, in a box on the left (an axis' `X`).
-    pub(crate) addon: Option<(&'a str, egui::Color32)>,
+    /// A letter or an icon in a box on the left (an axis' `X`).
+    pub(crate) addon: Option<Addon<'a>>,
     /// After the text, faint, within the frame (`mm`); none when empty.
     pub(crate) unit: &'a str,
     /// Its name among the named handles (docs/control-protocol.md), if published.
@@ -69,14 +69,16 @@ pub(crate) struct Field<'a> {
     pub(crate) lit: bool,
     /// In the error's colour: a value refused (a tool option the kernel cannot build with).
     pub(crate) bad: bool,
-    /// A letter in a colour, in a box on the left (an axis' `X`).
-    pub(crate) addon: Option<(&'a str, egui::Color32)>,
+    /// A letter or an icon in a box on the left (an axis' `X`).
+    pub(crate) addon: Option<Addon<'a>>,
     /// A click away applies what was typed (Entity Info), else puts the value back (the tool
     /// options, applied by Enter only).
     pub(crate) blur_applies: bool,
     /// An empty text applies too (a body's name cleared, docs/model/bodies.md#body-names), else it puts the
     /// value back.
     pub(crate) empty_applies: bool,
+    /// One of several in a [`joined_fields`](super::joined_fields)' frame ([`Field::joined`]).
+    pub(crate) joined: bool,
     /// Its name among the named handles (docs/control-protocol.md), if published.
     pub(crate) handle: Option<String>,
     pub(crate) reset: Reset<'a>,
@@ -87,6 +89,12 @@ impl<'a> Field<'a> {
     /// applying `reset`.
     pub(crate) fn number(width: f32, reset: &'a str) -> Field<'a> {
         Field { align: egui::Align2::RIGHT_CENTER, reset: Reset::To(reset), ..Field::text(width) }
+    }
+
+    /// A number's field in a [`joined_fields`](super::joined_fields)' frame, `width` wide: after
+    /// its letter `addon`, to the left, its « × » applying `reset`, there under the pointer only.
+    pub(crate) fn joined(width: f32, addon: Addon<'a>, reset: &'a str) -> Field<'a> {
+        Field { align: egui::Align2::LEFT_CENTER, addon: Some(addon), joined: true, ..Field::number(width, reset) }
     }
 
     /// A text's field, `width` wide: to the left, applied by a click away too (an empty text
@@ -102,6 +110,7 @@ impl<'a> Field<'a> {
             addon: None,
             blur_applies: true,
             empty_applies: false,
+            joined: false,
             handle: None,
             reset: Reset::Empty,
         }
@@ -146,6 +155,8 @@ fn draw_field(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Field
 #[derive(Clone, Copy)]
 enum Kind<'a> {
     Line,
+    /// A line in a frame it shares ([`Field::joined`]).
+    Joined,
     /// So many lines high, Enter starting a new one.
     Lines(usize),
     /// A web address, its « ↗ » opening it.
@@ -163,10 +174,23 @@ fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Fi
     let hovered = ui.ctx().read_response(field_id).is_some_and(|r| r.hovered());
     let clear = skraft_i18n::t!("common.clear");
     let mut input = TextInput::new(field_id, f.width).state(focused, hovered).lit(f.lit).bad(f.bad).handle(f.handle);
-    if let Some((letter, color)) = f.addon {
-        input = input.left(Tool::Addon(letter, color));
+    if let Some(addon) = f.addon {
+        input = input.left(Tool::Addon(addon));
     }
-    let mut input = if f.reset == Reset::None { input } else { input.right(Tool::Clear { tip: &clear }) };
+    if matches!(kind, Kind::Joined) {
+        input = input.joined();
+    }
+    // In a shared frame, under the pointer only, and where it hides nothing of the value.
+    let crossed = match kind {
+        Kind::Joined => {
+            let font = egui::TextStyle::Body.resolve(ui.style());
+            let value = ui.painter().layout_no_wrap(text.clone(), font, egui::Color32::PLACEHOLDER).size().x;
+            let at = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(f.width, super::button::OPTION_HEIGHT));
+            f.width >= super::input::JOINED_AROUND + value + super::input::TOOL_SIDE && ui.rect_contains_pointer(at)
+        }
+        _ => true,
+    };
+    let mut input = if f.reset == Reset::None || !crossed { input } else { input.right(Tool::Clear { tip: &clear }) };
     let (open, url) = (skraft_i18n::t!("common.open_link"), text.trim().to_owned());
     let insert = skraft_i18n::t!("common.insert_badge");
     if let Kind::Badges(badges) = kind
@@ -274,7 +298,8 @@ pub(super) fn select_all(ui: &egui::Ui, r: &egui::Response, text: &str) {
 /// shown as `shown` (`~ 12` edited as `12,346`), Enter on it unchanged applying nothing; Esc puts
 /// the value back. The text typed, when applied.
 pub(crate) fn framed_field(ui: &mut egui::Ui, id: egui::Id, shown: &str, exact: &str, f: Field) -> Option<String> {
-    framed_field_as(ui, id, shown, exact, f, Kind::Line).0
+    let kind = if f.joined { Kind::Joined } else { Kind::Line };
+    framed_field_as(ui, id, shown, exact, f, kind).0
 }
 
 /// [`framed_field`] whose chevron lists its usual `values`, any other typed: the text typed or
@@ -775,7 +800,7 @@ mod clear_tests {
             };
             let mut field = egui::Rect::NOTHING;
             let mut out = ctx.run_ui(input, |ui| {
-                let f = Field { addon: Some(("X", egui::Color32::RED)), ..Field::number(120.0, "0") };
+                let f = Field { addon: Some(Addon::Letter("X", egui::Color32::RED)), ..Field::number(120.0, "0") };
                 field = ui.scope(|ui| framed_field(ui, id, "20", "20", f)).response.rect;
             });
             out.textures_delta.clear();

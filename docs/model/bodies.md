@@ -379,7 +379,7 @@ Decision record: [A part may be empty](../decisions/0025-empty-parts.md).
   faces with the mark's tint over the ghost's own (`Highlight::ghost`, `fs_face_ghost_mark`),
   its edges as any highlight's.
 - **The sign**: a toggle on the body's navigator row ([The interface](#the-interface)) flips
-  it — the selected bodies' too when it is one of them
+  it — the selected bodies' too when it is one of them —, and the entity info's « Rôle » sets it
   (`Operation::SetSign { target, occurrences, sign, scope }`, the last positive too, leaving the part
   empty), the part computed again.
 - **Words**: the interface says « corps » for any body, « brut » (a blank) for a positive one,
@@ -463,7 +463,8 @@ profile, a stretch) shows in every one.
   shows the same split. Unlike components, a body changed in place is not moved back
   by its anchor: the copies not reached show the change in their axes as computed.
 - **Display and file**: one mesh per body (the recipe's key), the copies of a selected
-  occurrence marked « related »; the entity info shows `×N` on a shared body; the file writes each
+  occurrence marked « related »; the entity info's head says how many
+  the part has (« 2 exemplaires dans la pièce »); the file writes each
   body once ([File format](../io/file-format.md)).
 
 ## Compositions
@@ -798,7 +799,7 @@ A body takes a name given by the user, as a part's.
   occurrence's: a part pasted into a part or a boolean's tool gives its occurrence's name to
   the body it becomes (a plain part with none, its body's); a single body pasted out as a part
   gives its own to the new occurrence. Edited as an occurrence's: a double-click on it in the
-  row (F2: where it has one), the entity info's « Exemplaire ».
+  row (F2: where it has one), the entity info's « Nom d'exemplaire ».
 - **Not unique** when given: unlike parts' names, they never reach the cut list; only for
   finding one's way. No scope either: the name is shared by every occurrence of the part, the
   shape left alone (no kernel).
@@ -818,7 +819,7 @@ A body takes a name given by the user, as a part's.
   A part's or a module's row the same: its component's name edited in place
   (`RenameComponent`; emptied, it is kept; one taken, refused and told) — or, where the
   occurrence has a name of its own (« Occurrence <Composant> », the entity info's
-  « Occurrence »), that name when the double-click is on it, or on F2 (`RenameComponentOccurrence`;
+  « Nom d'exemplaire »), that name when the double-click is on it, or on F2 (`RenameComponentOccurrence`;
   emptied, cleared), alone in the field, the row's whole width.
 - **No naming at creation**: « Nommage des pièces » ([Quick tools after a creation, naming what was just made](../tools/quick-tools.md)) stays for parts; a body
   added to an open part is not asked its name. A composition made, or a body made unique, is offered
