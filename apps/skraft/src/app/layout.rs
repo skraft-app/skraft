@@ -470,19 +470,21 @@ impl SkraftApp {
             if edge.double_clicked() {
                 column.width = dock::COLUMN_WIDTH;
             }
-            // The bottom edge sets its height (the card filling the column takes the rest).
+            // The bottom edge sets its height (the card filling the column takes the rest; double
+            // click: its own again).
             if !edges.bottom || folded {
                 return;
             }
             let grip = egui::Rect::from_x_y_ranges(rect.x_range(), rect.bottom() - 3.0..=rect.bottom() + 3.0);
-            let edge = ui.interact(grip, egui::Id::unique(("panel_height", id)), egui::Sense::drag());
+            let edge = ui.interact(grip, egui::Id::unique(("panel_height", id)), egui::Sense::click_and_drag());
             if edge.hovered() || edge.dragged() {
                 ui.ctx().set_cursor_icon(egui::CursorIcon::ResizeVertical);
             }
-            if edge.dragged()
+            if (edge.dragged() || edge.double_clicked())
                 && let Some(c) = self.prefs.layout_mut(workspace).card_mut(id)
             {
-                c.height = (rect.height() + edge.drag_delta().y).max(edges.min_height);
+                let dragged = (rect.height() + edge.drag_delta().y).max(edges.min_height);
+                c.height = (!edge.double_clicked()).then_some(dragged);
             }
         });
         event
