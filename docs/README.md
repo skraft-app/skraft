@@ -139,6 +139,11 @@ The cutting solvers, `skraft-packing`, are a repository of their own
 - wasm: an 8 MiB stack (`.cargo/config.toml`) — SolidCore recurses legitimately and wasm has no
   guard page. Kernel panics cannot be caught in wasm (`panic = abort`): they are confined to the
   kernel's Web Worker ([The kernel](model/kernel.md)).
+- The release profile stays at `opt-level = 3`, thin LTO and the default codegen units. *Why:*
+  measured on the kernel's tests, one unit per crate and full LTO take 13 to 17 % off the
+  installed size and nothing off the download, for a build twice as long that needs 7 GB with
+  full LTO; `opt-level = "s"` takes 24 % off the download, but it makes the kernel 12 to 23 %
+  slower.
 - `rust-i18n` reads the `/locales` catalogs at compile time; `crates/i18n/build.rs` makes a
   changed catalog rebuild it.
 - Licences: GPL-3.0-or-later; the binaries linking skpwright (GPL-3.0-only, the SketchUp

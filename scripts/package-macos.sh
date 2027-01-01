@@ -4,7 +4,8 @@
 # Resources, the latter from cargo-about: scripts/third-party-licenses.sh; its Quick Look
 # extensions in its PlugIns: scripts/build-quicklook.sh) and a link to
 # /Applications to drop it on, laid out on a background by dmgbuild (packaging/macos/
-# dmg-settings.py), installed in a throwaway Python environment.
+# dmg-settings.py), installed in a throwaway Python environment. The executable is stripped, its
+# symbols beside the image (scripts/save-symbols.sh).
 #   scripts/package-macos.sh aarch64-apple-darwin   (after cargo build --release --target …)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -18,6 +19,9 @@ work="$(mktemp -d)"; trap 'rm -rf "$work"' EXIT
 app="$work/Skraft.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$exe" "$app/Contents/MacOS/skraft"
+# Stripped before it is signed.
+scripts/save-symbols.sh "$exe" "dist/release/Skraft-$version-macos-$arch.symbols.gz"
+strip "$app/Contents/MacOS/skraft"
 sed "s/@VERSION@/$version/g" packaging/macos/Info.plist > "$app/Contents/Info.plist"
 cp LICENSE "$app/Contents/Resources/LICENSE.txt"
 scripts/third-party-licenses.sh "$app/Contents/Resources/THIRD-PARTY-LICENSES.txt" > /dev/null

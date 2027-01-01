@@ -107,6 +107,28 @@ nor of the machine that built the app (`system/report.rs`):
   twice as long. A cut report ends by saying the whole one is in the clipboard, where the button
   copied it.
 
+### The frames' names
+
+The executables shipped carry no symbols (some 30 MB on macOS), so their backtraces have no
+function names. A frame of the app's executable then says where it is, `skraft+0x1a2b3c`
+(`system/frames.rs`): the call's offset from the address the executable was loaded at, the same on
+every computer. The issue keeps those frames. The ones of the system's libraries stay as they are,
+and a build with its symbols (a developer's) keeps its names.
+
+The release workflow saves each platform's symbols and publishes them with its installers, as they
+must outlive the run's artifacts: `Skraft-<version>-<platform>.symbols.gz`, a sorted list of
+offsets and names, on macOS and Linux (`scripts/save-symbols.sh`); the linker's `.pdb`, zipped, on
+Windows. To read a report:
+
+```sh
+scripts/symbolicate.sh report.txt                       # the symbols of the version it names, downloaded
+scripts/symbolicate.sh report.txt Skraft-….symbols.gz   # or a file at hand
+```
+
+It reads macOS and Linux reports. A Windows one needs LLVM's `llvm-symbolizer`, with the `.pdb`
+beside the `Skraft.exe` of the same version renamed `skraft.exe`:
+`llvm-symbolizer --relative-address --obj=skraft.exe 0x1a2b3c`.
+
 What no rule finds — a part's or a material's name in a message — stays: the user reads the
 issue before sending it.
 

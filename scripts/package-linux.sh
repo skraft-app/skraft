@@ -2,6 +2,7 @@
 # Packages a release build for Linux into dist/release/Skraft-<version>-linux-<arch>.AppImage
 # (linuxdeploy, downloaded into target/tools on first use), LICENSE and THIRD-PARTY-LICENSES.txt
 # in its usr/share/doc/skraft (the latter from cargo-about: scripts/third-party-licenses.sh).
+# linuxdeploy strips the executable: its symbols are saved beside (scripts/save-symbols.sh).
 #   scripts/package-linux.sh x86_64-unknown-linux-gnu   (after cargo build --release --target …)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -27,7 +28,7 @@ cp packaging/linux/skraft.xml "$work/AppDir/usr/share/mime/packages/"
 mkdir -p "$work/AppDir/usr/share/doc/skraft"
 cp LICENSE "$work/AppDir/usr/share/doc/skraft/"
 scripts/third-party-licenses.sh "$work/AppDir/usr/share/doc/skraft/THIRD-PARTY-LICENSES.txt" > /dev/null
-mkdir -p dist/release
+scripts/save-symbols.sh "$exe" "dist/release/Skraft-$version-linux-$arch.symbols.gz"
 out="$(pwd)/dist/release/Skraft-$version-linux-$arch.AppImage"
 rm -f "$out"
 # No FUSE on CI runners: the tool unpacks itself instead of mounting.

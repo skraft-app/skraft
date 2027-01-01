@@ -8,7 +8,8 @@
 
 app = defines["app"]  # noqa: F821 (dmgbuild's namespace)
 
-format = "UDZO"
+# LZMA, a third smaller than zlib (UDZO); macOS 10.15 and later open it, the app asks for 11.
+format = "ULMO"
 filesystem = "HFS+"
 files = [app]
 symlinks = {"Applications": "/Applications"}

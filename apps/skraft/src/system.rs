@@ -18,6 +18,8 @@ pub(crate) mod driving;
 pub(crate) mod file;
 #[cfg(windows)]
 pub(crate) mod focus;
+#[cfg(not(target_arch = "wasm32"))]
+mod frames;
 pub(crate) mod gpu;
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) mod gpu_errors;
