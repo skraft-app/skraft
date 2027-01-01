@@ -86,6 +86,7 @@ fn source(cursor: Cursor) -> (Drawing, &'static str, [u32; 2]) {
         Cursor::DimLinear => badge!("dim-linear", "dim_linear"),
         Cursor::DimRadius => badge!("dim-radius", "dim_radius"),
         Cursor::DimDiameter => badge!("dim-diameter", "dim_diameter"),
+        Cursor::DimRise => badge!("dim-rise", "dim_rise"),
         Cursor::DimAngle => badge!("dim-angle", "dim_angle"),
         Cursor::DimChamfer => badge!("dim-chamfer", "dim_chamfer"),
         Cursor::DimRun => badge!("dim-run", "dim_run"),

@@ -106,6 +106,11 @@ pub enum DimKind {
     /// circle's centre on the sheet; or, on a straight edge along a cylinder (a round seen
     /// across its axis), that cylinder's, its text `at` from the edge's point picked.
     Radius { edge: Anchor, diameter: bool, at: DVec2 },
+    /// An arc's rise, from the middle of its chord to its own, its true length in any view; its
+    /// line `offset` millimetres of paper off them along the chord, towards the sheet's right or
+    /// up, whichever it goes the most. `orient`: the way its line went on the sheet when placed
+    /// (horizontal, vertical, else aligned), for what moves it.
+    Rise { edge: Anchor, orient: Orient, offset: f64 },
     /// The size of the chamfer an edge bounds (« 5 × 45° »), its text at `at` millimetres of
     /// paper from the edge's point picked, at the end of a leader.
     Chamfer { edge: Anchor, at: DVec2 },
@@ -148,7 +153,9 @@ impl DimKind {
     pub(crate) fn anchors_mut(&mut self) -> Vec<&mut Anchor> {
         match self {
             DimKind::Linear { a, b, .. } | DimKind::Angle { a, b, .. } => vec![a, b],
-            DimKind::Radius { edge, .. } | DimKind::Chamfer { edge, .. } | DimKind::Note { on: edge, .. } => vec![edge],
+            DimKind::Radius { edge, .. } | DimKind::Rise { edge, .. } | DimKind::Chamfer { edge, .. } | DimKind::Note { on: edge, .. } => {
+                vec![edge]
+            }
             DimKind::Run { from, points, .. } => points.iter_mut().chain([from]).collect(),
         }
     }
@@ -156,7 +163,9 @@ impl DimKind {
     /// Where it is put, to move it.
     pub fn place_mut(&mut self) -> DimAt<'_> {
         match self {
-            DimKind::Linear { orient, offset, .. } | DimKind::Run { orient, offset, .. } => DimAt::Line(*orient, offset),
+            DimKind::Linear { orient, offset, .. } | DimKind::Run { orient, offset, .. } | DimKind::Rise { orient, offset, .. } => {
+                DimAt::Line(*orient, offset)
+            }
             DimKind::Radius { at, .. } | DimKind::Chamfer { at, .. } | DimKind::Angle { at, .. } | DimKind::Note { at, .. } => {
                 DimAt::Point(at)
             }
@@ -166,7 +175,9 @@ impl DimKind {
     /// Its line's axis and offset, when it is on one: what is aligned with the other lines.
     pub fn line(&self) -> Option<(Orient, f64)> {
         match self {
-            DimKind::Linear { orient, offset, .. } | DimKind::Run { orient, offset, .. } => Some((*orient, *offset)),
+            DimKind::Linear { orient, offset, .. } | DimKind::Run { orient, offset, .. } | DimKind::Rise { orient, offset, .. } => {
+                Some((*orient, *offset))
+            }
             _ => None,
         }
     }
@@ -245,6 +256,17 @@ pub enum Found {
         face: Turned,
         near: DVec3,
     },
+}
+
+/// What an arc's rise is between, in the view's subject's axes.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rise {
+    /// The chord's middle.
+    pub chord: DVec3,
+    /// The arc's.
+    pub top: DVec3,
+    /// The arc's ends.
+    pub ends: [DVec3; 2],
 }
 
 impl Found {
@@ -353,6 +375,17 @@ impl Document {
         let shape = part.shape();
         let radius = shape.edge_cylinder(index)?;
         Some((radius, t.transform_point3(foot(&shape.edge_shape(index)?, a.at))))
+    }
+
+    /// The rise of the arc edge anchor `a` is of (the subject's axes).
+    pub fn find_rise<'a>(&self, shown: impl Into<Shown<'a>>, a: &Anchor) -> Option<Rise> {
+        let (t, part, index) = self.locate(shown, a).filter(|_| a.entity == Entity::Edge)?;
+        let arc = part.shape().edge_arc(index)?;
+        // Placed once found: a mirror would turn the arc the other way.
+        let (chord, top) = arc.rise()?;
+        let p = |v: DVec3| t.transform_point3(v);
+        let (start, end) = arc.ends();
+        Some(Rise { chord: p(chord), top: p(top), ends: [p(start), p(end)] })
     }
 
     /// The size of the chamfer edge anchor `a` bounds, and the edge's point nearest the one

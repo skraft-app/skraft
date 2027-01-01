@@ -5,7 +5,7 @@ s'ajoutent au papier. Tous se sélectionnent, se déplacent et s'effacent comme 
 
 ## Les cotes
 
-Le groupe « Coter », dans l'onglet « Annoter », a sept outils. Chacun se termine par Espace, Échap revient d'un pas.
+Le groupe « Coter », dans l'onglet « Annoter », a huit outils. Chacun se termine par Espace, Échap revient d'un pas.
 
 - « Cote » : cliquer deux sommets d'une vue — un trait pointillé relie le premier au pointeur —,
   puis où poser la cote : horizontale, verticale ou alignée, selon le pointeur. Loin de tout
@@ -32,6 +32,13 @@ Le groupe « Coter », dans l'onglet « Annoter », a sept outils. Chacun se ter
   lit « Ø 24 ».
 
   ![Une tige vue de côté : son diamètre, et sa distance au bloc](../images/fr/annotate-12-outline.png)
+
+- « Flèche d'arc » : cliquer un arc, puis où poser la cote. Elle donne la flèche de l'arc, la distance du
+  milieu de sa corde au sien : de quoi tracer une traverse cintrée, dont le rayon, de plusieurs
+  mètres, ne sert à rien à l'atelier. La corde peut aller dans n'importe quel sens, et la vue être
+  en biais. Un cercle entier n'a pas de flèche, et un arc vu par la tranche ne se prend pas.
+
+  ![La flèche du bord cintré d'une traverse](../images/fr/annotate-14-rise.png)
 - « Angle » : cliquer deux arêtes droites, puis où poser l'arc.
 - « Chanfrein » : cliquer une arête d'un chanfrein, dans n'importe quelle vue, puis où poser la
   cote, au bout d'une ligne de repère. Elle donne sa distance et son angle, « 10 × 45° » ; un
@@ -72,7 +79,7 @@ tient pas entre les flèches s'écrit après elles, sur la ligne prolongée.
 
 ![Une cote de 10 sur le chanfrein, flèches dehors et texte après](../images/fr/annotate-10-short.png)
 
-Dans les infos d'une cote linéaire, « Texte » choisit où va son texte : « Avant », « Au milieu »
+Dans les infos d'une cote linéaire ou d'une flèche d'arc, « Texte » choisit où va son texte : « Avant », « Au milieu »
 ou « Après » sa ligne, dans le sens où il se lit (à gauche ou à droite, en bas ou en haut), et
 « Flèches », « Intérieures » ou « Extérieures ». « Automatique » revient au choix de Skraft.
 
