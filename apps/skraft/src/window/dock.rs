@@ -52,12 +52,19 @@ impl PanelId {
         self != PanelId::EntityInfo
     }
 
+    /// Its height until its bottom edge is dragged.
     fn default_height(self) -> f32 {
         match self {
             PanelId::EntityInfo => 280.0,
             PanelId::Navigator => 300.0,
             PanelId::Materials | PanelId::Library => 240.0,
         }
+    }
+
+    /// How tall it grows from its default height in a column with room for it, until its bottom
+    /// edge is dragged: the entity info, to a part's form whole.
+    fn roomy_height(self) -> f32 {
+        if self == PanelId::EntityInfo { 390.0 } else { self.default_height() }
     }
 
     /// Shown in a first layout, or once added to one written by an older build: the library
@@ -68,7 +75,7 @@ impl PanelId {
 
     /// Its card as a first layout has it.
     fn first_card(self) -> Card {
-        Card { id: self, height: self.default_height(), shown: self.shown_by_default(), folded: false }
+        Card { id: self, height: None, shown: self.shown_by_default(), folded: false }
     }
 }
 
@@ -85,8 +92,10 @@ pub enum Dock {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Card {
     pub id: PanelId,
-    /// Its whole height (frame included) when it does not fill its column.
-    pub height: f32,
+    /// Its whole height (frame included) when it does not fill its column, as its bottom edge was
+    /// dragged; none: its own, the room there is deciding (`PanelId::roomy_height`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<f32>,
     /// Closed from the View menu: it keeps its place to come back to.
     pub shown: bool,
     /// Only its header shows.
@@ -248,6 +257,9 @@ pub fn place(column: &Column, top: f32, room: f32, m: Metrics, skip: Option<Pane
     place_with(column, top, room, m, skip, PanelId::fills, &|_| m.min_height)
 }
 
+/// What the card filling a column keeps before the others grow (points): its search and some rows.
+const FILLER_ROOM: f32 = 200.0;
+
 /// [`place`], `fills` saying which cards may fill, `min` each card's least height unfolded
 /// (more than [`Metrics::min_height`] for a card whose tabs and search come before its list).
 pub fn place_with(
@@ -273,15 +285,25 @@ pub fn place_with(
             } else if Some(k) == filler {
                 min(c.id)
             } else {
-                c.height.max(min(c.id))
+                c.height.unwrap_or(c.id.default_height()).max(min(c.id))
             }
         })
         .collect();
     let gaps = m.gap * (cards.len() - 1) as f32;
     let used: f32 = heights.iter().sum::<f32>() + gaps;
     if used <= room {
+        // The cards never resized grow first, as long as the filler keeps some rows.
+        let kept = filler.map_or(0.0, |f| (FILLER_ROOM - heights[f]).max(0.0));
+        let mut spare = room - used;
+        for (k, c) in cards.iter().enumerate() {
+            if c.height.is_none() && !c.folded && Some(k) != filler {
+                let grow = (c.id.roomy_height() - heights[k]).min(spare - kept).max(0.0);
+                heights[k] += grow;
+                spare -= grow;
+            }
+        }
         if let Some(f) = filler {
-            heights[f] += room - used;
+            heights[f] += spare;
         }
     } else {
         // Too tall: the other unfolded cards give their height back, the nearest to the filler
@@ -316,7 +338,7 @@ mod tests {
     const M: Metrics = Metrics { header: 30.0, min_height: 80.0, gap: 8.0 };
 
     fn card(id: PanelId, height: f32) -> Card {
-        Card { id, height, shown: true, folded: false }
+        Card { id, height: Some(height), shown: true, folded: false }
     }
 
     #[test]
@@ -370,6 +392,24 @@ mod tests {
         assert_eq!(p[0].height, 300.0);
         assert_eq!(p[1].height, 104.0);
         assert_eq!(p[2].height, 80.0);
+    }
+
+    #[test]
+    fn the_entity_info_grows_where_the_navigator_keeps_some_rows() {
+        let heights = |l: &Layout, room| place(&l.left, 0.0, room, M, None).iter().map(|p| p.height).collect::<Vec<_>>();
+        let mut l = Layout::default();
+        // Short: the navigator has less than its rows already, nothing grows.
+        assert_eq!(heights(&l, 700.0), [280.0, 240.0, 164.0]);
+        // Between: what the navigator has over its rows.
+        assert_eq!(heights(&l, 800.0), [344.0, 240.0, 200.0]);
+        assert_eq!(heights(&l, 1000.0), [390.0, 240.0, 354.0]);
+        // Its edge dragged, the height given, whatever the room.
+        l.card_mut(PanelId::EntityInfo).unwrap().height = Some(300.0);
+        assert_eq!(heights(&l, 1000.0)[0], 300.0);
+        // Never dragged, nothing written; a height written is kept.
+        let written = serde_json::to_string(&l).unwrap();
+        assert_eq!(written.matches("height").count(), 1);
+        assert_eq!(serde_json::from_str::<Layout>(&written).unwrap(), l);
     }
 
     #[test]
