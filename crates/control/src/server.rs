@@ -477,7 +477,8 @@ mod tests {
         let control = Control::start(0, None, || Value::Null, || {}).unwrap();
         let (port, token) = (control.port, control.token().to_owned());
         assert_eq!(token.len(), 64);
-        // The "UI": answers what comes, as a frame would.
+        // The "UI": answers what comes, as a frame would. It gives the control back, whose server
+        // stops once dropped: the last requests, refused before the UI, still find it.
         let ui = std::thread::spawn(move || {
             let mut answered = 0;
             while answered < 3 {
@@ -491,6 +492,7 @@ mod tests {
                 }
                 std::thread::sleep(Duration::from_millis(5));
             }
+            control
         });
         let ping = "{\"method\":\"app.ping\"}";
         let unguarded =
@@ -526,7 +528,7 @@ mod tests {
         assert!(not_json.starts_with("HTTP/1.1 400"), "{not_json}");
         let extra = post(port, &token, "/call", "{\"method\":\"app.state\",\"param\":{}}");
         assert!(extra.starts_with("HTTP/1.1 400") && extra.contains("param"), "{extra}");
-        ui.join().unwrap();
+        drop(ui.join().unwrap());
     }
 
     #[test]
