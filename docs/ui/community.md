@@ -30,8 +30,9 @@ Decision record: [The app reads the community's data from a file skraft.app publ
     every expense visible;
   - **who gives**: the patrons first (larger rounds, their name bold, « Mécène » under it, two
     on a line), then the latest donors, three on a line; then « et N autres ↗ », as quiet as
-    the free gift, to all of them on Open Collective. Their count and what came in this year
-    at the right of the title. None yet: « Soyez le premier à soutenir Skraft ! ».
+    the free gift, to all of them on Open Collective. Their count and what came in over
+    the last 30 days at the right of the title. None yet: « Soyez le premier à soutenir
+    Skraft ! ».
   - Nothing ever read (offline at the first launch): the tiers give way to one main button,
     « Contribuer sur Open Collective ».
 - **A donor** is their picture when they have one of their own on Open Collective, else their
@@ -88,7 +89,8 @@ it keeps what the live site serves, the pictures too, so a deploy never takes th
   "tiers": [{ "slug": "a-sandwich", "key": "sandwich", "type": "DONATION", "amount": 500,
               "currency": "EUR", "interval": "month", "url": "…/checkout", "donors": 7, "faces": [] }],
   "donors": [{ "name": "…", "since": "2026-12-20", "patron": false, "avatar": "avatars/….png", "url": "…" }],
-  "donor_count": 2542, "year_received": { "amount": 1741750, "currency": "USD" }
+  "donor_count": 2542, "month_received": { "amount": 108500, "currency": "EUR" },
+  "year_received": { "amount": 1741750, "currency": "EUR" }
 }
 ```
 
@@ -100,6 +102,11 @@ it keeps what the live site serves, the pictures too, so a deploy never takes th
   one, though Open Collective keeps every contributor for good —, then the twelve latest
   (the box shows six). An anonymous one has an empty name; a guest account (`guest-…`) and an
   anonymous one have no profile; Open Collective's default drawing is no picture.
+- **What came in** (`month_received`): the sum of the last 30 days, up to the moment the site
+  asks; data without it shows the count of donors alone. `year_received`, since the 1st of
+  January, is for the apps up to 0.0.24 only, which call it « cette année ».
+  *Why 30 days:* a calendar year's sum falls back to 0 on the 1st of January, a calendar
+  month's on every 1st, as if nobody gave any more.
 - The app reads only the format versions it knows (`version`), and lets a newer one be.
 
 ## The site's page

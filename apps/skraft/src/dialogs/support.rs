@@ -230,7 +230,7 @@ fn tile(ui: &mut egui::Ui, rect: egui::Rect, tier: &Tier, wide: bool, suggested:
 const FACE: f32 = 16.0;
 
 /// Who gives: the first ones (three on a line, their initials on a round and their name), how
-/// many in all and what came in this year, « et n autres · Voir tous ».
+/// many in all and what came in over the last 30 days, « et n autres · Voir tous ».
 fn donors(ui: &mut egui::Ui, data: &Data, pictures: &mut Community) {
     let weak = ui.visuals().weak_text_color();
     // The title, and how many give on its right, in the box's width: the count laid out after
@@ -238,8 +238,11 @@ fn donors(ui: &mut egui::Ui, data: &Data, pictures: &mut Community) {
     let right_top = ui.cursor().min + egui::vec2(ui.available_width(), 0.0);
     heading(ui, t!("support.backers"));
     if data.donor_count > 0 {
-        let received = money(data.year_received.amount, &data.year_received.currency);
-        let text = format!("{}  ·  {}", tp!("support.donors", data.donor_count as usize), t!("support.this_year", amount = received));
+        let mut text = tp!("support.donors", data.donor_count as usize);
+        if let Some(received) = &data.month_received {
+            let amount = money(received.amount, &received.currency);
+            text = format!("{text}  ·  {}", t!("support.last_30_days", amount = amount));
+        }
         let font = egui::TextStyle::Small.resolve(ui.style());
         ui.painter().text(right_top, egui::Align2::RIGHT_TOP, text, font, weak);
     }

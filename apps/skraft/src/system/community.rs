@@ -46,8 +46,9 @@ pub struct Data {
     /// The donors, the most giving first; not all of them (`donor_count`).
     pub donors: Vec<Donor>,
     pub donor_count: u32,
-    /// What the collective received since the 1st of January.
-    pub year_received: Money,
+    /// What the collective received over the last 30 days; none in data kept from before the
+    /// site gave it.
+    pub month_received: Option<Money>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -361,9 +362,12 @@ mod tests {
                       {"slug": "old", "type": "TIER", "amount": 1500, "url": "x"},
                       {"slug": "free-donation", "type": "DONATION", "amount": 2000, "interval": "flexible", "url": "d"}],
             "donors": [{"name": "A B", "since": "2026-03-01"}], "donor_count": 2,
-            "year_received": {"amount": 1200, "currency": "EUR"}, "later": true}"#;
+            "year_received": {"amount": 0, "currency": "EUR"},
+            "month_received": {"amount": 1200, "currency": "EUR"}, "later": true}"#;
         let data = read(json.as_bytes()).unwrap();
         assert_eq!(data.news[0].image.as_deref(), Some("news/a.jpg"));
+        assert_eq!(data.month_received.as_ref().map(|m| m.amount), Some(1200));
+        assert_eq!(read(br#"{"version": 1}"#).unwrap().month_received, None, "data from before the 30 days' sum");
         let (gifts, memberships) = data.tiers();
         let keys = |t: &[&Tier]| t.iter().map(|t| t.key.clone()).collect::<Vec<_>>();
         assert_eq!(keys(&gifts), ["sandwich", "livre"], "the tiers with a key, the cheapest first");

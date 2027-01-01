@@ -766,7 +766,7 @@ support:
   backers: "Our supporters"
   donors: "%{count} donor"
   donors_plural: "%{count} donors"
-  this_year: "%{amount} this year"
+  last_30_days: "%{amount} in the last 30 days"
   others: "and %{count} other"
   others_plural: "and %{count} others"
   anonymous: "Anonymous"

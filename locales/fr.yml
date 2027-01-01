@@ -837,7 +837,7 @@ support:
   backers: "Ils soutiennent Skraft"
   donors: "%{count} donateur"
   donors_plural: "%{count} donateurs"
-  this_year: "%{amount} cette année"
+  last_30_days: "%{amount} sur 30 jours"
   # After the donors shown: a link to them all on Open Collective.
   others: "et %{count} autre"
   others_plural: "et %{count} autres"
