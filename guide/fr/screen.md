@@ -51,3 +51,17 @@ par-dessus.
 
 En haut, la barre de titre porte aussi le menu « Fichier », annuler et rétablir, et un onglet
 par document ouvert. Le menu « Fichier » ouvre aussi ce guide : « Guide d'utilisation ».
+
+## L'ordre du « Navigateur »
+
+À chaque niveau de l'arbre, les modules viennent avant les pièces et, dans une pièce, les
+compositions avant les autres corps. Au départ, chaque sorte suit l'ordre de création.
+
+Le bouton à droite de la recherche, « Trier par nom », range chaque sorte par ordre alphabétique :
+
+1. par le nom du module, de la pièce ou du corps : les exemplaires d'une même pièce restent ainsi
+   ensemble ;
+2. puis par le nom de l'exemplaire. Ceux qui n'en ont pas viennent en dernier.
+
+Les nombres se suivent dans leur ordre : 2 vient avant 10. Un nouveau clic revient à l'ordre de
+création. Seul l'affichage change, pas le modèle.

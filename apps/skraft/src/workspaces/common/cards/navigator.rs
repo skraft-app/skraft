@@ -1033,7 +1033,7 @@ struct Walk<'a, 'd> {
 /// `items` as the navigator lists them (docs/ui/interface.md#sorting): those `ahead` first —
 /// the modules before the parts, the compositions before the bodies —, each kind in its order of
 /// creation, or `by_name` by `name` (its order of creation between equal names).
-fn ordered<T>(items: &[T], by_name: bool, ahead: impl Fn(&T) -> bool, name: impl Fn(&T) -> NameKey) -> Vec<&T> {
+fn ordered<T, K: Ord>(items: &[T], by_name: bool, ahead: impl Fn(&T) -> bool, name: impl Fn(&T) -> K) -> Vec<&T> {
     let mut rows: Vec<&T> = items.iter().collect();
     if by_name {
         rows.sort_by_cached_key(|x| (!ahead(x), name(x)));
@@ -1043,24 +1043,27 @@ fn ordered<T>(items: &[T], by_name: bool, ahead: impl Fn(&T) -> bool, name: impl
     rows
 }
 
+/// The key of an occurrence's row by name: its definition's name `def`, which keeps the copies
+/// together, then its `own`, the copies without one (empty) last.
+fn row_key(def: &str, own: &str) -> (NameKey, bool, NameKey) {
+    (NameKey::new(def), own.is_empty(), NameKey::new(own))
+}
+
 /// The children of a module as the navigator lists them: the modules first, each kind
-/// by the name its row shows first (its own, else its component's) when `by_name`.
+/// by its component's name, then its own ([`row_key`]), when `by_name`.
 fn occurrences_ordered<'d>(doc: &Document, a: &'d skraft_model::Module, by_name: bool) -> Vec<&'d ComponentOccurrence> {
-    let name = |o: &ComponentOccurrence| {
-        let own = (!o.name.is_empty()).then_some(o.name.as_str());
-        NameKey::new(own.or_else(|| doc.component(o.component).ok().map(|c| c.name.as_str())).unwrap_or_default())
-    };
+    let name = |o: &ComponentOccurrence| row_key(doc.component(o.component).map(|c| c.name.as_str()).unwrap_or_default(), &o.name);
     ordered(a.children(), by_name, |o| doc.module(o.component).is_ok(), name)
 }
 
 /// The bodies `bodies` of `p` as the navigator lists them: the compositions (and the nodes) first, each
-/// kind by the name its row shows first (its own, else its body's) when `by_name`.
+/// kind by its body's name, then its own ([`row_key`]), when `by_name`.
 fn bodies_ordered<'d>(
     p: &skraft_model::Part,
     bodies: &'d [skraft_model::BodyOccurrence],
     by_name: bool,
 ) -> Vec<&'d skraft_model::BodyOccurrence> {
-    let name = |b: &skraft_model::BodyOccurrence| NameKey::new(if b.name.is_empty() { &p.body_of(b).name } else { &b.name });
+    let name = |b: &skraft_model::BodyOccurrence| row_key(&p.body_of(b).name, &b.name);
     ordered(bodies, by_name, |b| p.body_of(b).is_composition(), name)
 }
 
@@ -1921,7 +1924,7 @@ pub(crate) fn node_value(op: &skraft_model::kernel::names::NodeOp, units: &skraf
 
 #[cfg(test)]
 mod tests {
-    use super::ordered;
+    use super::{ordered, row_key};
 
     #[test]
     fn ordered_puts_what_goes_ahead_first_each_kind_in_its_order_or_by_name() {
@@ -1931,5 +1934,16 @@ mod tests {
         let name = |x: &&str| NameKey::new(x);
         assert_eq!(ordered(&items, false, a, name).into_iter().copied().collect::<Vec<_>>(), ["a1", "a3", "b4", "b2", "b10"]);
         assert_eq!(ordered(&items, true, a, name).into_iter().copied().collect::<Vec<_>>(), ["a1", "a3", "b2", "b4", "b10"]);
+    }
+
+    #[test]
+    fn by_name_the_copies_stay_together_the_unnamed_ones_last() {
+        // (the definition's name, the occurrence's own)
+        let items =
+            [("Pied", ""), ("Traverse", "Avant"), ("Pied", "Gauche"), ("Plateau", ""), ("Pied", "arrière 10"), ("Pied", "Arrière 2")];
+        let rows = ordered(&items, true, |_| false, |(def, own)| row_key(def, own));
+        let expected =
+            [("Pied", "Arrière 2"), ("Pied", "arrière 10"), ("Pied", "Gauche"), ("Pied", ""), ("Plateau", ""), ("Traverse", "Avant")];
+        assert_eq!(rows.into_iter().copied().collect::<Vec<_>>(), expected);
     }
 }
