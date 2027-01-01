@@ -13,8 +13,9 @@ use skraft_tools::Editor;
 use crate::kit::icons;
 use crate::kit::style::Tip;
 use crate::kit::widgets::{
-    Field, Fold, OPTION_HEIGHT, RENAMING, TreeLine, cut_label, drag_scroll, framed_field, hidden_color, locked_badge, paint_drag_ghost,
-    path_rail, rename_field, set_drag_ghost, start_rename, tree_line, tree_row, warning,
+    Addon, CardHead, FIELD_GAP, Field, Fold, OPTION_HEIGHT, RENAMING, TreeLine, card_abreast, card_divider, card_form, card_label,
+    card_row, cut_label, drag_scroll, framed_field, hidden_color, locked_badge, paint_drag_ghost, path_rail, rename_field, set_drag_ghost,
+    start_rename, tree_line, tree_row, warning,
 };
 
 pub(crate) mod props;

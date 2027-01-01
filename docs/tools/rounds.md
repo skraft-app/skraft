@@ -104,8 +104,8 @@ grip dragged.
 
 ## Editing a node
 
-- **Its size** in the entity info (« Rayon » / « Distance »), under its dimensions, apart
-  (a separator), the node's settings there for any node: `Operation::SetBlend`, every copy
+- **Its size** in the entity info (« Rayon » / « Distance »), under its name, with
+  what every copy shares, the node's settings there for any node: `Operation::SetBlend`, every copy
   of the node changed; a size refused is not applied. The navigator shows it after the node's
   name (« Arrondi#1 r 5 »).
 - **Its menu**: Select's double click on a node (a round, a chamfer, a taper) opens a menu at
@@ -118,7 +118,7 @@ grip dragged.
   cover nearly all the body), and it hid the children's.
 - **Taken away** by « Retirer l'arrondi » (« le chanfrein »), in its object's menu, as any
   modifier ([Body nodes](../model/bodies.md#body-nodes)).
-- **Its edges**: the entity info's « Modifier » (at the right, under its size) or the menu's
+- **Its edges**: the entity info's « Modifier » (at the right of its head) or the menu's
   first row opens the node and starts its tool (`Editor::edit_blend`). In a node opened, the tool picks the node's edges again rather than
   wrapping a body: its children are shown as they are (the node not applied, as any group
   opened), its edges picked already. Edges are read and picked on the **children's

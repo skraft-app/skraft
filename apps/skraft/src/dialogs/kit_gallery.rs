@@ -14,16 +14,17 @@ use crate::commands::CommandView;
 use crate::kit::style::{self, BAR_BUTTON, BAR_ICON, Tip};
 use crate::kit::widgets::color::{Rgb, color_box, optional_color_box, paint_swatch};
 use crate::kit::widgets::{
-    ActionBox, AttrEvent, AttrRow, AttrTexts, Badge, Band, BlockLook, BoxAnswer, ChoiceList, CommandHeaders, CommandRow, Corners, Face,
-    Field, FieldLook, Fold, FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox, PinEvent, PinItem,
-    PinMenu, PinTexts, PresetMenu, RENAMING, Reset, SECTION_GAP, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent, SortRow, SortTexts,
-    StdKey, SumBase, TabStrip, TabsAlign, TabsGround, TextButton, Tick, TintedButton, TreeLine, badge, badge_button, badge_field,
-    band_block, bar_menu, bar_menu_kept_open, card_slide, card_slides, card_title, choice_bar, choice_field, choice_item, command_header,
-    command_item, confirm_buttons, count_badge, cut_label, drop_up, fold_chevron, form, form_columns, framed_area, framed_field, icon_pill,
-    info_mark, info_separator, key_toggle, keycaps, keypad, link, link_mark, listed_field, live_area, live_field, live_link, locked_badge,
-    mark_count, modal_list, option_button, picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented, segmented_sized,
-    size_input, size_list, sort_list, source_mark, source_rail, start_rename, std_attributes, tick, tile_outline, title_button, tree_line,
-    tree_row, unpin_menu, veiled_area, warning, warning_box, warning_flag, warning_mark,
+    ActionBox, Addon, AttrEvent, AttrRow, AttrTexts, Badge, Band, BlockLook, BoxAnswer, CardHead, ChoiceList, CommandHeaders, CommandRow,
+    Corners, Face, Field, FieldLook, Fold, FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox,
+    PinEvent, PinItem, PinMenu, PinTexts, PresetMenu, RENAMING, Reset, SECTION_GAP, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent,
+    SortRow, SortTexts, StdKey, SumBase, TabStrip, TabsAlign, TabsGround, TextButton, Tick, TintedButton, TreeLine, badge, badge_button,
+    badge_field, band_block, bar_menu, bar_menu_kept_open, card_abreast, card_check, card_divider, card_form, card_group, card_label,
+    card_slide, card_slides, card_subhead, card_title, choice_bar, choice_field, choice_item, command_header, command_item,
+    confirm_buttons, count_badge, cut_label, drop_up, fold_chevron, form, form_columns, framed_area, framed_field, icon_pill, info_mark,
+    info_separator, joined_fields, key_toggle, keycaps, keypad, link, link_mark, listed_field, live_area, live_field, live_link,
+    locked_badge, mark_count, modal_list, option_button, picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented,
+    segmented_sized, size_input, size_list, sort_list, source_mark, source_rail, start_rename, std_attributes, tick, tile_outline,
+    title_button, tree_line, tree_row, unpin_menu, veiled_area, warning, warning_box, warning_flag, warning_mark,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -597,7 +598,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
     entry(ui, "framed_field", |ui| {
         row(ui, |ui| {
             let right = egui::Align2::RIGHT_CENTER;
-            let x = ("X", crate::kit::style::color(skraft_theme::AXIS_X));
+            let x = Addon::Letter("X", crate::kit::style::color(skraft_theme::AXIS_X));
             let value = g.framed.clone();
             let a = specimen(ui, 2, "align: RIGHT_CENTER", |ui| {
                 framed_field(ui, window_id().with(1), &value, &value, field(right, false, None))
@@ -607,7 +608,7 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
                 framed_field(ui, window_id().with(2), &name, &name, field(egui::Align2::LEFT_CENTER, false, None))
             });
             let c = specimen(ui, 2, "lit: true", |ui| framed_field(ui, window_id().with(3), &value, &value, field(right, true, None)));
-            let d = specimen(ui, 2, "addon: Some((\"X\", red))", |ui| {
+            let d = specimen(ui, 2, "addon: Some(Letter(\"X\", red))", |ui| {
                 framed_field(ui, window_id().with(4), &value, &value, field(right, false, Some(x)))
             });
             specimen(ui, 2, "hint: Some(…)", |ui| {
@@ -701,6 +702,13 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
     entry(ui, "form · FormField · FormValue · SumBase", |ui| {
         block(ui, 4, |ui| form_specimen(ui, g));
     });
+    entry(
+        ui,
+        "card_form · CardHead · card_label · card_abreast · card_check · card_divider · card_subhead · card_group · joined_fields",
+        |ui| {
+            block(ui, 2, card_form_specimen);
+        },
+    );
     entry(ui, "size_list", |ui| {
         block(ui, 4, |ui| {
             let (length, across, add, remove) =
@@ -825,6 +833,34 @@ fn fields(ui: &mut egui::Ui, g: &mut KitGallery) {
             });
         });
     });
+}
+
+/// A card's form: its head, a field, two side by side, a check box under a line.
+fn card_form_specimen(ui: &mut egui::Ui) {
+    card_form(ui);
+    let edit = t!("gallery.sample.label");
+    CardHead::new(icons::PART, t!("gallery.sample.card")).detail("600 × 18", "").edit(edit, "", "gallery:card_form:edit").show(ui);
+    let names = [t!("gallery.sample.one"), t!("gallery.sample.two")];
+    let field = |ui: &mut egui::Ui, k: usize, label: String, width: f32| {
+        card_label(ui, label);
+        choice_field(ui, window_id().with(("card_form", k)), Some(&names[0]), &names, width);
+    };
+    let width = ui.available_width();
+    field(ui, 0, t!("gallery.sample.name"), width);
+    card_abreast::<2>(ui, 60.0, |ui, k, width| {
+        let label = if k == 0 { t!("gallery.sample.length") } else { t!("gallery.sample.width") };
+        field(ui, k + 1, label, width);
+    });
+    card_label(ui, t!("gallery.sample.length"));
+    joined_fields::<3>(ui, 60.0, |ui, k, width| {
+        let (letter, axis) = [("X", skraft_theme::AXIS_X), ("Y", skraft_theme::AXIS_Y), ("Z", skraft_theme::AXIS_Z)][k];
+        let f = Field::joined(width, Addon::Letter(letter, crate::kit::style::color(axis)), "0");
+        framed_field(ui, window_id().with(("joined", k)), "18", "18", f);
+    });
+    card_divider(ui);
+    card_subhead(ui, t!("gallery.sample.card"));
+    card_group(ui, t!("gallery.sample.section"));
+    card_check(ui, &mut true, t!("gallery.sample.label"), true);
 }
 
 /// A whole form: two sections, a list and what depends on its value.

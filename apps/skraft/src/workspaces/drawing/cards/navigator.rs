@@ -214,7 +214,7 @@ fn elements<'d>(
 }
 
 /// An element's icon.
-fn icon_of(el: &Element) -> ImageSource<'static> {
+pub(super) fn icon_of(el: &Element) -> ImageSource<'static> {
     match &el.kind {
         ElementKind::View(View { kind: ViewKind::Projected { .. }, .. }) => icons::VIEW_PROJECT,
         ElementKind::View(_) => icons::VIEWS,

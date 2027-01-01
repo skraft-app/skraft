@@ -214,22 +214,40 @@ it was picked when nothing was.
 
 ## Entity info
 
-The entity info shows the selection, whatever it is: a module or a part — first its
-definition's rows (name, source — « Provenance »: « Fabriqué », « Acheté », « Existant »,
-[Parts list](parts-list.md#rows) —, material, finish, dimensions, then « Modifier… », its box:
-[A part's box](parts-list.md#a-parts-box)), then under a separator
-the occurrence's own (« Exemplaire », position) —, a guide, and a part open, the body or group
-selected in it — its name as the navigator gives it (« Extrusion 3 »), blank or machining (read
-only: the sign is toggled in the navigator), failed or empty, its solid's size, how many bodies
-share it —; the model when its navigator row is clicked; nothing selected, « Aucune
-sélection ». No bodies count nor topology row: the navigator lists the bodies, `model.geometry`
-gives the topology.
+The entity info shows the selection, whatever it is: a module or a part, a guide, and a part
+open, the body or group selected in it; the model when its navigator row is clicked; nothing
+selected, « Aucune sélection ». No bodies count nor topology row: the navigator lists the
+bodies, `model.geometry` gives the topology.
+
+**Its head** says what is selected: its icon, its kind, its size (or what is wrong with it),
+the button opening its box or its tool at the right; under the kind, how many times it is used
+when that is more than once (« 2 exemplaires dans le modèle », a body's « dans la pièce »).
+
+**A component and a body are in two parts**, a line between them:
+
+- over it, **the definition's**, what every copy shares: a component's name, material, source
+  (« Provenance »: « Fabriqué », « Acheté », « Existant », [Parts list](parts-list.md#rows)) and
+  finish, « Modifier… » opening its box ([A part's box](parts-list.md#a-parts-box)); a body's
+  name as the navigator gives it (« Extrusion#1 »), or what it is linked to, a node's size, a
+  linked body's clearances; the definition's properties;
+- under it, titled « Exemplaire », **the occurrence's own**: its name (« Nom d'exemplaire »), a
+  component's position, a body's role (« Usinage », « Brut », « Intersection »), the
+  occurrence's properties. The role is a list, greyed when the body follows its source, its
+  tooltip saying why.
+
+**Why** the title has no icon (decided 2027-01-01): the navigator's rows are occurrences and have
+their component's icon; another icon here would give one thing two.
+
+**The form** (`kit/widgets/card_form.rs`): one column, each label small over its field, so that
+the fields take the card's width; short fields side by side where they fit; a check box alone
+on its row. **Why** over the fields and not inside their frames (decided 2027-01-01): the label
+inside was tried, more compact, and dropped: the app's other forms have theirs outside.
 
 ### Properties
 
-Under those rows, the entity's **properties** ([Properties](../model/properties.md),
+At the end of each part, the entity's **properties** ([Properties](../model/properties.md),
 `cards/props.rs`): « Propriétés » for a part or a module, a body's definition, a guide, the
-model; « Propriétés de l'exemplaire » for the occurrence, or the body, selected. A row per
+model; under « Exemplaire », those of the occurrence, or the body, selected. A row per
 definition applying to the entity, in its keys' order — its value, else its default greyed —,
 then the values without a definition, their key greyed (the tooltip says so); a value set has a
 button to remove it. The editor follows the kind: a check box, a choice (framed as the
@@ -371,8 +389,8 @@ In `apps/skraft/src/kit/widgets.rs`:
 - **`unpin_menu`**, the right click on a button these menus pinned: « Retirer de… » (the pin's
   tip), then the bar's own items if it has some (the ribbon's), after a separator.
 - **The one text field**, drawn in one frame (`input.rs`, `TextInput`, OpenCutList's
-  `abstract-textinput`): its outline telling its state, tools on its left (an axis' letter,
-  `FieldLook::addon`; a list row's grip; a unit's pill) and on its right (the « × », if it has one always
+  `abstract-textinput`): its outline telling its state, tools on its left (an axis' letter
+  or an icon, `Addon`; a list row's grip; a unit's pill) and on its right (the « × », if it has one always
   shown, faint at rest, OpenCutList's reset button; a menu's chevron; a link's « ↗ »; a badge's « + »), what is
   typed between them; a square tool the same room above, under and beside it, the text's side
   included. Every field of the
@@ -414,6 +432,16 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   chosen one on the theme's dark (its text's ink in the dark theme), the others on the ground of
   a band's buttons (`style::on_band`), the blocks centred across the box, its label before them;
   their labels raised as a `TextButton`'s.
+- **A card's form** (`card_form.rs`, [Entity info](#entity-info)): **`card_form`** lays the card
+  out; **`CardHead`**, what it shows: icon, kind, `detail`, a line `under` it, its `edit`
+  button; **`card_label`**, a label over the field drawn next; **`card_abreast`**, rows side by
+  side where each has its least width, else one under the other; **`card_check`**, a check box's
+  row; **`card_divider`** and **`card_subhead`**, the line and the title of a second part;
+  **`card_group`**, a smaller title of some rows within a part (« Propriétés »).
+  **`joined_fields`**, several values of one thing in one frame (a position's X, Y and Z), a thin
+  line between them, each a `Field::joined`: after its letter, to the left, its « × » under the
+  pointer only, where it hides nothing of the value; one under the other when they do not fit
+  (`joined_least`).
 - **A card's title bar** (`card.rs`): **`card_title`**, the band of a side panel's or the parts
   list's header, the title semibold at its left, cut with « … » before the tools laid from its
   right end (framed buttons on a band's ground, as a block's title's); **`card_chevron`**, the
@@ -463,7 +491,8 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   the value shown in it (« — » for none), the kit's chevron at its right end; its values in a
   menu of the app's style, at least as wide (`keep_open` for a list of check boxes, the
   journal's « Quoi »; `lead`, a mark before the value, a material's swatch; `icon`, an icon
-  before that mark, a material's type's; `rich`, the value
+  before that mark, a material's type's; `enabled`, greyed and not opened, the caller's tooltip
+  saying why; `rich`, the value
   laid out in parts of their own weights and inks, a standard « **18 mm** | 2500 mm x 1250 mm »),
   added by `item`,
   `item_lead`, `item_marks` (an icon, its room kept when none, then a mark: a part's materials,
@@ -721,7 +750,8 @@ the caller adds none (`add_space`).
   tab, if it has some, is marked. Only what is shown is read: a value that cannot be seen never
   stops the box.
 
-The entity info's cards, narrower, keep their own grid (`info_grid`).
+The entity info's cards, narrower, have their labels over their fields (`card_form`,
+[Entity info](#entity-info)).
 
 **Why** the labels against the fields: a short label on the left was far from its field. An
 indent would not read there, hence the faint labels of what depends on a value.

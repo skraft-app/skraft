@@ -10,7 +10,9 @@ use skraft_model::{Document, EntityKind, Operation, PropDef, PropTarget, Setting
 use super::Action;
 use crate::kit::icons;
 use crate::kit::style::Tip;
-use crate::kit::widgets::{Field, IconButton, Look, OPTION_HEIGHT, choice_field, cut_label, framed_field};
+use crate::kit::widgets::{
+    FIELD_GAP, Field, IconButton, Look, OPTION_HEIGHT, card_group, card_label, choice_field, cut_label, framed_field,
+};
 
 /// The kinds a definition offers, in its menu.
 const KINDS: [fn() -> ValueKind; 14] = [
@@ -91,44 +93,29 @@ fn text_input(ui: &mut egui::Ui, id: egui::Id, current: &str, width: f32) -> Opt
     ui.vertical(|ui| framed_field(ui, id, current, current, field)).inner
 }
 
-/// Rows of a label and what follows it, at widths fixed from the room there is, not a `Grid`:
-/// a grid's columns follow their content of the last frame, and a field as wide as the room left
-/// beside a label wider than planned widens the card at every relayout.
+/// Rows of a label over its field, at widths fixed from the room there is.
 struct Rows {
-    label: f32,
     field: f32,
 }
 
 impl Rows {
-    const GAP: f32 = 8.0;
-
     /// `button`: room kept after the field for a square button.
     fn new(ui: &egui::Ui, button: bool) -> Rows {
-        let total = ui.available_width();
-        let label = (total * 0.4).clamp(60.0, 130.0);
-        let button = if button { OPTION_HEIGHT + Self::GAP } else { 0.0 };
-        Rows { label, field: (total - label - Self::GAP - button).max(60.0) }
+        let button = if button { OPTION_HEIGHT + FIELD_GAP } else { 0.0 };
+        Rows { field: (ui.available_width() - button).max(60.0) }
     }
 
-    /// A row: `label` cut to its width, level with the field's top, then `add`.
-    fn row<R>(&self, ui: &mut egui::Ui, label: impl Into<egui::WidgetText>, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::Response {
-        ui.horizontal_top(|ui| {
-            ui.spacing_mut().item_spacing.x = Self::GAP;
-            let size = egui::vec2(self.label, OPTION_HEIGHT);
-            ui.allocate_ui_with_layout(size, egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                ui.set_width(self.label);
-                cut_label(ui, label, self.label);
+    /// A row: `label`, then `add` under it.
+    fn row<R>(&self, ui: &mut egui::Ui, label: impl Into<String>, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::Response {
+        ui.scope(|ui| {
+            card_label(ui, label);
+            ui.horizontal_top(|ui| {
+                ui.spacing_mut().item_spacing.x = FIELD_GAP;
+                add(ui);
             });
-            add(ui);
         })
         .response
     }
-}
-
-/// A heading over a group of rows.
-fn heading(ui: &mut egui::Ui, text: String) {
-    ui.add_space(6.0);
-    ui.label(egui::RichText::new(text).strong());
 }
 
 /// The editor of a value of `kind` (`choices` a choice's), `width` wide: a check box, a choice,
@@ -208,7 +195,7 @@ pub fn section(ui: &mut egui::Ui, doc: &Document, target: &PropTarget, title: St
         return;
     }
     let settings = doc.settings();
-    heading(ui, title);
+    card_group(ui, title);
     let rows = Rows::new(ui, true);
     let set = |key: &str, value: Option<Value>| {
         Action::apply(Operation::SetProps { target: target.clone(), props: [(key.to_owned(), value)].into() })
@@ -235,7 +222,7 @@ pub fn section(ui: &mut egui::Ui, doc: &Document, target: &PropTarget, title: St
         });
     }
     for (key, value) in raw {
-        rows.row(ui, egui::RichText::new(key.as_str()).weak(), |ui| {
+        rows.row(ui, key.as_str(), |ui| {
             let id = ui.make_persistent_id(("prop", target, key));
             if let Some(v) = value_editor(ui, id, &value.kind(), &[], Some(value), settings, rows.field) {
                 actions.push(set(key, Some(v)));
@@ -251,7 +238,7 @@ pub fn section(ui: &mut egui::Ui, doc: &Document, target: &PropTarget, title: St
 /// The model's definitions of properties (its entity info): one fold each — its name, kind,
 /// choices, default, the entities it applies to, its key —, a button to add one.
 pub fn definitions(ui: &mut egui::Ui, doc: &Document, actions: &mut Vec<Action>) {
-    heading(ui, t!("panel.properties.definitions"));
+    card_group(ui, t!("panel.properties.definitions"));
     let settings = doc.settings();
     let defs = doc.prop_defs();
     let define = |key: &str, def: Option<PropDef>| Action::apply(Operation::SetPropDef { key: key.to_owned(), def });
@@ -310,7 +297,7 @@ pub fn definitions(ui: &mut egui::Ui, doc: &Document, actions: &mut Vec<Action>)
             }
             rows.row(ui, t!("panel.properties.default"), |ui| {
                 let id = ui.make_persistent_id(("prop_def_default", key));
-                let width = field - OPTION_HEIGHT - 8.0;
+                let width = field - OPTION_HEIGHT - FIELD_GAP;
                 if let Some(v) = value_editor(ui, id, &def.kind, &def.choices, def.default.as_ref(), settings, width) {
                     actions.push(define(key, Some(PropDef { default: Some(v), ..def.clone() })));
                 }

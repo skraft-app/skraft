@@ -8,7 +8,12 @@ use skraft_i18n::NameKey;
 use skraft_tools::MenuTarget;
 
 fn occurrence_icon(doc: &Document, o: &ComponentOccurrence) -> egui::ImageSource<'static> {
-    if doc.part(o.component).is_ok() { icons::PART } else { icons::COMPONENT }
+    component_icon(doc.part(o.component).is_ok())
+}
+
+/// A part's icon, or a module's.
+pub(super) fn component_icon(part: bool) -> egui::ImageSource<'static> {
+    if part { icons::PART } else { icons::COMPONENT }
 }
 
 /// The name of an occurrence — of a component, of a body — in its navigator row, its colour `color`,
@@ -185,6 +190,15 @@ pub(in crate::workspaces::common) fn body_icon(doc: &Document, def: &skraft_mode
         skraft_model::BodySource::Linked => icons::IMPRINT,
         skraft_model::BodySource::Generated => doc.generator_of_body(def.id).map_or(icons::PART, |g| piece_icon(&g.kind)),
         skraft_model::BodySource::Local => nature_icon(def.nature()),
+    }
+}
+
+/// The icon of a body's sign.
+pub(in crate::workspaces::common) fn sign_icon(sign: Sign) -> egui::ImageSource<'static> {
+    match sign {
+        Sign::Positive => icons::UNION,
+        Sign::Negative => icons::SUBTRACT,
+        Sign::Intersect => icons::INTERSECT,
     }
 }
 
@@ -1690,10 +1704,11 @@ fn body_line(
     // The sign toggle first, at the right end where a part's row has its eye, then the name in
     // the room left.
     let sign = |ui: &mut egui::Ui, over: bool| {
-        let (icon, tip) = match b.body.sign {
-            Sign::Positive => (icons::UNION, t!("panel.navigator.sign_positive")),
-            Sign::Negative => (icons::SUBTRACT, t!("panel.navigator.sign_negative")),
-            Sign::Intersect => (icons::INTERSECT, t!("panel.navigator.sign_intersect")),
+        let icon = sign_icon(b.body.sign);
+        let tip = match b.body.sign {
+            Sign::Positive => t!("panel.navigator.sign_positive"),
+            Sign::Negative => t!("panel.navigator.sign_negative"),
+            Sign::Intersect => t!("panel.navigator.sign_intersect"),
         };
         let mark = if selected { tint } else { weak };
         let sign = crate::kit::widgets::IconButton::new(icon, 0.0, 14.0).ink(mark).enabled(!follows).show(ui);
