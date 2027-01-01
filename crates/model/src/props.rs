@@ -10,8 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::document::{Component, ComponentKind, Document, Id};
 use crate::{Error, FileError, Refusal, Result};
 
-/// A property's value, its kind with it: `{"length": 18.0}`, `{"money": {"amount": 12.5,
-/// "currency": "EUR"}}`. Lengths in mm, areas in mm², volumes in mm³, angles in radians, masses
+/// A property's value, its kind with it: `{"length": 18.0}`, `{"money": 12.5}`. Lengths in mm, areas in mm², volumes in mm³, angles in radians, masses
 /// in kg: shown and typed in the document's units.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -25,11 +24,8 @@ pub enum Value {
     Volume(f64),
     Angle(f64),
     Mass(f64),
-    /// An amount in a currency (its ISO 4217 code, « EUR »).
-    Money {
-        amount: f64,
-        currency: String,
-    },
+    /// An amount, in the document's currency (`Settings::money`).
+    Money(f64),
     /// sRGB.
     Color([u8; 3]),
     /// One of its definition's choices.
@@ -70,18 +66,19 @@ impl Value {
             Value::Volume(_) => ValueKind::Volume,
             Value::Angle(_) => ValueKind::Angle,
             Value::Mass(_) => ValueKind::Mass,
-            Value::Money { .. } => ValueKind::Money,
+            Value::Money(_) => ValueKind::Money,
             Value::Color(_) => ValueKind::Color,
             Value::Choice(_) => ValueKind::Choice,
             Value::List(l) => ValueKind::List(Box::new(l.first().map_or(ValueKind::Text, Value::kind))),
         }
     }
 
-    /// Well formed: its numbers finite, a currency named, a list's elements of one kind.
+    /// Well formed: its numbers finite, a list's elements of one kind.
     pub fn is_valid(&self) -> bool {
         match self {
-            Value::Real(x) | Value::Length(x) | Value::Area(x) | Value::Volume(x) | Value::Angle(x) | Value::Mass(x) => x.is_finite(),
-            Value::Money { amount, currency } => amount.is_finite() && !currency.trim().is_empty(),
+            Value::Real(x) | Value::Length(x) | Value::Area(x) | Value::Volume(x) | Value::Angle(x) | Value::Mass(x) | Value::Money(x) => {
+                x.is_finite()
+            }
             Value::List(l) => l.iter().all(|v| v.is_valid() && !matches!(v, Value::List(_)) && v.kind() == l[0].kind()),
             _ => true,
         }
@@ -491,10 +488,7 @@ impl Document {
 
 use skraft_i18n::t;
 
-use crate::{Units, measure};
-
-/// The currency a money typed without one takes, when nothing else gives it.
-pub const DEFAULT_CURRENCY: &str = "EUR";
+use crate::{Settings, measure};
 
 /// `x` without needless decimals (at most `decimals`), as the locale writes it: the values a
 /// property shows, the sizes a node's refusal says.
@@ -506,17 +500,19 @@ pub(crate) fn plain(x: f64, decimals: usize) -> String {
 
 impl Value {
     /// As shown: in the document's units (`18 mm`, `~ 12,5 cm`, `0,25 m²`, `45°`), a money
-    /// with its currency (`12,5 EUR`), a colour in hexadecimal, a list joined.
-    pub fn shown(&self, units: &Units) -> String {
-        self.text(units, false)
+    /// with their symbol (`12,50 €`), a colour in hexadecimal, a list joined.
+    pub fn shown(&self, settings: &Settings) -> String {
+        self.text(settings, false)
     }
 
-    /// As edited: the same, to the precision of the lengths shown, never marked rounded.
-    pub fn exact(&self, units: &Units) -> String {
-        self.text(units, true)
+    /// As edited: the same, to the precision of the lengths shown, never marked rounded, a
+    /// money's amount alone.
+    pub fn exact(&self, settings: &Settings) -> String {
+        self.text(settings, true)
     }
 
-    fn text(&self, units: &Units, exact: bool) -> String {
+    fn text(&self, settings: &Settings, exact: bool) -> String {
+        let units = &settings.units;
         let unit = units.length.mm();
         let digits = if exact { 9 } else { 6 };
         let symbol = units.length.symbol();
@@ -537,18 +533,20 @@ impl Value {
             Value::Volume(v) => format!("{} {symbol}³", plain(v / (unit * unit * unit), digits)),
             Value::Angle(r) => format!("{}°", plain(r.to_degrees(), digits)),
             Value::Mass(kg) => format!("{} kg", plain(*kg, digits)),
-            Value::Money { amount, currency } => format!("{} {currency}", plain(*amount, if exact { digits } else { 2 })),
+            Value::Money(x) if exact => plain(*x, digits),
+            Value::Money(x) => settings.money.given(*x),
             Value::Color([r, g, b]) => format!("#{r:02X}{g:02X}{b:02X}"),
-            Value::List(l) => measure::join(l.iter().map(|v| v.text(units, exact))),
+            Value::List(l) => measure::join(l.iter().map(|v| v.text(settings, exact))),
         }
     }
 
     /// A value of `kind` read from `text` as a field types it (docs/model/properties.md): numbers
     /// as the measurements box reads them, in the document's units, `@` being `current`'s; a
-    /// money's currency after its amount (else `current`'s, else [`DEFAULT_CURRENCY`]); a
-    /// colour `#RRGGBB`; a list `;`-separated. None when it does not read (a choice is checked
+    /// money's symbol, the document's, before or after its amount or left out (another currency
+    /// does not read); a colour `#RRGGBB`; a list `;`-separated. None when it does not read (a choice is checked
     /// by its definition, not here).
-    pub fn typed(kind: &ValueKind, text: &str, units: &Units, current: Option<&Value>) -> Option<Value> {
+    pub fn typed(kind: &ValueKind, text: &str, settings: &Settings, current: Option<&Value>) -> Option<Value> {
+        let units = &settings.units;
         let text = text.trim();
         let unit = units.length.mm();
         let at = |f: &dyn Fn(&Value) -> Option<f64>| current.and_then(f).unwrap_or(0.0);
@@ -589,22 +587,9 @@ impl Value {
                 Value::Mass(measure::number(text, at(&|v| if let Value::Mass(x) = v { Some(*x) } else { None })).ok()?)
             }
             ValueKind::Money => {
-                let (amount, currency) = match text.rfind(|c: char| !c.is_alphabetic() && c != '€' && c != '$') {
-                    Some(i) if i + 1 < text.len() => (&text[..=i], text[i + 1..].trim()),
-                    _ if text.chars().all(char::is_alphabetic) => return None,
-                    _ => (text, ""),
-                };
-                let currency = match currency {
-                    "" => match current {
-                        Some(Value::Money { currency, .. }) => currency.clone(),
-                        _ => DEFAULT_CURRENCY.to_owned(),
-                    },
-                    "€" => "EUR".to_owned(),
-                    "$" => "USD".to_owned(),
-                    c => c.to_uppercase(),
-                };
-                let current = at(&|v| if let Value::Money { amount, .. } = v { Some(*amount) } else { None });
-                Value::Money { amount: measure::number(amount, current).ok()?, currency }
+                let text = settings.money.without_symbol(text);
+                let current = at(&|v| if let Value::Money(x) = v { Some(*x) } else { None });
+                Value::Money((!text.is_empty()).then(|| measure::number(text, current).ok())??)
             }
             ValueKind::Color => {
                 let hex = text.strip_prefix('#').unwrap_or(text);
@@ -617,7 +602,7 @@ impl Value {
                     return Some(Value::List(Vec::new()));
                 }
                 let items = measure::list(text);
-                Value::List(items.iter().map(|i| Value::typed(k, &i.value, units, None)).collect::<Option<_>>()?)
+                Value::List(items.iter().map(|i| Value::typed(k, &i.value, settings, None)).collect::<Option<_>>()?)
             }
         })
     }
@@ -626,13 +611,13 @@ impl Value {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::LengthUnit;
+    use crate::{LengthUnit, Money, Units};
 
     #[test]
     fn values_are_shown_and_typed_in_the_document_s_units() {
-        let cm = Units { length: LengthUnit::Centimeter, ..Default::default() };
-        let mm = Units::default();
-        let typed = |k: ValueKind, s: &str, u: &Units| Value::typed(&k, s, u, None);
+        let cm = Settings { units: Units { length: LengthUnit::Centimeter, ..Default::default() }, ..Default::default() };
+        let mm = Settings::default();
+        let typed = |k: ValueKind, s: &str, u: &Settings| Value::typed(&k, s, u, None);
         assert_eq!(typed(ValueKind::Length, "2", &cm), Some(Value::Length(20.0)));
         assert_eq!(typed(ValueKind::Length, "18mm", &cm), Some(Value::Length(18.0)));
         assert_eq!(Value::Length(20.0).exact(&cm), Value::typed(&ValueKind::Length, "2", &cm, None).unwrap().exact(&cm));
@@ -643,12 +628,15 @@ mod tests {
         assert_eq!(typed(ValueKind::Int, "3*4", &mm), Some(Value::Int(12)));
         assert_eq!(typed(ValueKind::Int, "1/2", &mm), None);
         assert_eq!(typed(ValueKind::Mass, "2.5 kg", &mm), Some(Value::Mass(2.5)));
-        let money = |a: f64, c: &str| Some(Value::Money { amount: a, currency: c.into() });
-        assert_eq!(typed(ValueKind::Money, "12.5", &mm), money(12.5, "EUR"));
-        assert_eq!(typed(ValueKind::Money, "12.5 usd", &mm), money(12.5, "USD"));
-        assert_eq!(typed(ValueKind::Money, "12 €", &mm), money(12.0, "EUR"));
-        assert_eq!(Value::typed(&ValueKind::Money, "@*2", &mm, money(5.0, "CHF").as_ref()), money(10.0, "CHF"));
-        assert_eq!(typed(ValueKind::Money, "EUR", &mm), None);
+        assert_eq!(typed(ValueKind::Money, "12.5", &mm), Some(Value::Money(12.5)));
+        assert_eq!(typed(ValueKind::Money, "12 €", &mm), Some(Value::Money(12.0)));
+        assert_eq!(typed(ValueKind::Money, "€12", &mm), Some(Value::Money(12.0)), "on either side");
+        assert_eq!(typed(ValueKind::Money, "12 usd", &mm), None, "another currency is no euros");
+        assert_eq!((typed(ValueKind::Money, "€", &mm), typed(ValueKind::Money, "", &mm)), (None, None));
+        let swiss = Settings { money: Money { symbol: "CHF".into(), decimals: 0 }, ..Default::default() };
+        assert_eq!(Value::typed(&ValueKind::Money, "@*2 chf", &swiss, Some(&Value::Money(5.0))), Some(Value::Money(10.0)));
+        assert_eq!(Value::Money(12.5).shown(&swiss), "12,50\u{A0}CHF", "as given, whatever the costs' decimals");
+        assert_eq!(Value::Money(1240.5).exact(&mm), "1240,5");
         assert_eq!(typed(ValueKind::Color, "#C89664", &mm), Some(Value::Color([200, 150, 100])));
         assert_eq!(Value::Color([200, 150, 100]).shown(&mm), "#C89664");
         assert_eq!(typed(ValueKind::Color, "C8966", &mm), None);

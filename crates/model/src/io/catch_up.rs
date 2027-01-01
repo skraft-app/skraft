@@ -24,6 +24,7 @@ const STEPS: &[Step] = &[
     parts_options,
     view_groups,
     table_groups,
+    money_symbol,
 ];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
@@ -372,6 +373,33 @@ fn in_drawing(document: &mut Value, change: &mut dyn FnMut(&mut Value)) {
     }
 }
 
+/// 13 → 14 (2027-01-01): a document has its money's symbol, no longer a currency's code, and its
+/// amounts are in it (docs/model/properties.md#money): the settings' `currency` becomes `money`,
+/// its symbol; a property's `{"money": {"amount": x, "currency": c}}`, wherever it is, `{"money":
+/// x}`, `c` left behind.
+fn money_symbol(document: &mut Value) {
+    fn amounts(v: &mut Value) {
+        match v {
+            Value::Object(map) => {
+                if let Some(money) = map.get_mut("money")
+                    && let Some(amount) = money.get("amount").filter(|a| a.is_number()).cloned()
+                {
+                    *money = amount;
+                }
+                map.values_mut().for_each(amounts);
+            }
+            Value::Array(items) => items.iter_mut().for_each(amounts),
+            _ => {}
+        }
+    }
+    amounts(document);
+    if let Some(settings) = document.get_mut("settings").and_then(Value::as_object_mut)
+        && let Some(Value::String(code)) = settings.remove("currency")
+    {
+        settings.insert("money".to_owned(), serde_json::json!({ "symbol": crate::Money::symbol_of(&code) }));
+    }
+}
+
 fn catch_up_with(steps: &[Step], revision: u32, document: &mut Value) {
     for step in steps.iter().skip(revision as usize) {
         step(document);
@@ -411,6 +439,27 @@ mod tests {
         assert_eq!(c["finishes"]["5"], json!({ "name": "Teinte", "color": [1, 2, 3], "type": "coat", "blend": "tint", "intensity": 0.5 }));
         assert_eq!(c["finishes"]["6"], json!({ "name": "Noyer verni", "color": [1, 2, 3], "type": "sequence", "coats": [5] }));
         assert_eq!(c["finishes"]["7"]["type"], "coat");
+    }
+
+    #[test]
+    fn money_has_a_symbol() {
+        let mut document = json!({
+            "settings": { "currency": "USD", "units": {} },
+            "components": { "2": { "props": {
+                "user.prix": { "money": { "amount": 12.5, "currency": "EUR" } },
+                "user.prices": { "list": [{ "money": { "amount": 1.0, "currency": "USD" } }] },
+                "user.money": { "text": "money" },
+            } } },
+        });
+        money_symbol(&mut document);
+        assert_eq!(document["settings"], json!({ "money": { "symbol": "$" }, "units": {} }));
+        let props = &document["components"]["2"]["props"];
+        assert_eq!(props["user.prix"], json!({ "money": 12.5 }));
+        assert_eq!(props["user.prices"], json!({ "list": [{ "money": 1.0 }] }));
+        assert_eq!(props["user.money"], json!({ "text": "money" }));
+        let mut canadian = json!({ "settings": { "currency": "CAD" } });
+        money_symbol(&mut canadian);
+        assert_eq!(canadian["settings"]["money"]["symbol"], "CAD", "no « $ » that would read as the American one");
     }
 
     #[test]

@@ -33,7 +33,7 @@ model.skraft
   ([Tape measure and guides](../tools/tape-measure.md)), the drawing's presentations, sheets and compositions
   ([Drawing](../ui/drawing.md)), the catalog (`catalog`: its three tables, `materials`,
   `coverings`, `finishes`; an item's optional `description` and `url` written only when given), the settings
-  (`settings`: display, units, the prices' `currency`; missing: default values), the cutting diagrams' settings per group (`cutting`: material, standard dimension, settings; [Parts list](../ui/parts-list.md)),
+  (`settings`: display, units, `money`, its symbol and the costs' decimals; missing: default values), the cutting diagrams' settings per group (`cutting`: material, standard dimension, settings; [Parts list](../ui/parts-list.md)),
   the parts list's sort and numbering (`parts_options`, only once set; [Parts list](../ui/parts-list.md#sorting)). Its solids are the **names** of their entries. Indented,
   arrays of plain values on one line (`"transform": [1.0, 0.0, …]`): read with `unzip -p
   model.skraft document.json`.
@@ -254,6 +254,7 @@ The steps so far:
 | 11 | 2026-12-29 | The parts list's sort is the document's ([decision 0097](../decisions/0097-parts-list-options-in-the-document.md)): `view.json`'s `parts_sort` → the document's `parts_options` (put in its JSON before the steps, `catch_up::with_view`), one that does not read dropped |
 | 12 | 2026-12-30 | A view shows several groups of the parts list, within occurrences ([decision 0100](../decisions/0100-drawing-what-a-view-shows-two-filters.md)): a base view's subject `{"group": g}` → `{"groups": {"groups": [{"group": g}], "within": []}}` |
 | 13 | 2026-12-30 | A sheet's parts list keeps groups of the parts list ([Drawing](../ui/drawing.md#parts-lists)): `by_material` → `by_group`, `material` → `groups` for a generic material, which is one group; a filter on another material is dropped, the table showing every group |
+| 14 | 2027-01-01 | A document has its money's symbol, no longer a currency's code ([Properties](../model/properties.md#money)): the settings' `currency` → `money` (`EUR`, `USD`, `GBP` → `€`, `$`, `£`, another code as it is); a property's `{"money": {"amount": x, "currency": c}}` → `{"money": x}`, its own currency dropped |
  **Why:** a counter tells apart what the content cannot (a field keeping its name and
 changing its meaning); steps on the JSON keep the older shapes out of the model.
 

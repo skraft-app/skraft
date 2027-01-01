@@ -107,7 +107,7 @@ placed, in which material, of which size, how many.
   three decimals, m — ft², ft³, ft in inches or feet; a sheet's area, solid wood's volume at its
   rough thickness, a profile's length — all at the cutting dimensions, the parts and their
   allowances, as OpenCutList's cutting totals, under « Σ Débit »), its mass (« Masse (kg) ») and cost (« Coût (€) »,
-  the document's currency), each shown when a group has one: its stock's volume times its
+  the document's symbol and decimals, [Properties](../model/properties.md#money)), each shown when a group has one: its stock's volume times its
   material's density and price at its standard (`share_of`, docs/decisions/0064); a last row
   « Total » sums the masses and the costs. A click on a row, but on a mini-tool, does as its
   arrow, the default: the list scrolls to its block, shown again first when it is hidden, and

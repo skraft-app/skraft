@@ -103,19 +103,10 @@ fn tier_texts(tier: &Tier) -> (String, Option<String>) {
     (name, Some(gain))
 }
 
-/// An amount in cents, in `currency`, in the catalog's way (« 3 € », « €3 »): no cents when
-/// it has none, the system's decimal separator, its thousands apart
-/// ([`skraft_i18n::integer`]: « 1 240 € »).
+/// An amount in cents, in `currency` (an ISO 4217 code), as the system writes money: no cents
+/// when it is whole.
 fn money(cents: u64, currency: &str) -> String {
-    let grouped = skraft_i18n::integer(cents / 100);
-    let value = if cents.is_multiple_of(100) { grouped } else { skraft_i18n::number(&format!("{grouped}.{:02}", cents % 100)) };
-    let symbol = match currency {
-        "EUR" => "€",
-        "USD" => "$",
-        "GBP" => "£",
-        other => other,
-    };
-    t!("support.money", value = value, symbol = symbol)
+    skraft_i18n::money(cents as f64 / 100.0, skraft_model::Money::symbol_of(currency), None)
 }
 
 /// A tier's amount (« 5 € ») and how often (« / mois », none once).
@@ -377,11 +368,10 @@ mod tests {
     }
 
     #[test]
-    fn amounts_read_in_the_locale() {
-        skraft_i18n::set_locale("fr");
-        assert_eq!(money(300, "EUR"), "3 €");
-        assert_eq!(money(124_000, "EUR"), "1\u{202F}240 €");
-        assert_eq!(money(1_250, "USD"), skraft_i18n::number("12.50 $"));
+    fn amounts_read_as_the_system_writes_them() {
+        assert_eq!(money(300, "EUR"), "3\u{A0}€");
+        assert_eq!(money(124_000, "EUR"), "1\u{202F}240\u{A0}€");
+        assert_eq!(money(1_250, "USD"), "12,50\u{A0}$");
     }
 
     #[test]
@@ -389,7 +379,7 @@ mod tests {
         skraft_i18n::set_locale("fr");
         assert_eq!(tier_texts(&tier("sandwich", 500, Some("month"))).0, "Un sandwich");
         assert_eq!(tier_texts(&tier("autre", 300, None)), ("OC".to_owned(), None));
-        assert_eq!(tier_amount(&tier("sandwich", 500, Some("month"))), Some(("5 €".to_owned(), Some("/ mois".to_owned()))));
-        assert_eq!(tier_amount(&tier("x", 1250, None)), Some((skraft_i18n::number("12.50 €"), None)));
+        assert_eq!(tier_amount(&tier("sandwich", 500, Some("month"))), Some(("5\u{A0}€".to_owned(), Some("/ mois".to_owned()))));
+        assert_eq!(tier_amount(&tier("x", 1250, None)), Some(("12,50\u{A0}€".to_owned(), None)));
     }
 }

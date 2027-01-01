@@ -73,7 +73,7 @@ fn summary_table(editor: &Editor, groups: &[Group], units: &Units) -> Table {
             let mut first = TableCell::strong_from(name, from);
             first.chip = chip(editor, g);
             let mut cells = vec![first];
-            cells.extend(summary_cells(g, &kinds, units, has_mass, has_cost).into_iter().map(TableCell::new));
+            cells.extend(summary_cells(g, &kinds, editor.document().settings(), has_mass, has_cost).into_iter().map(TableCell::new));
             cells
         })
         .collect();
@@ -81,7 +81,7 @@ fn summary_table(editor: &Editor, groups: &[Group], units: &Units) -> Table {
     if total {
         let mut cells = vec![TableCell::strong(t!("parts_list.summary_total")), TableCell::new("")];
         cells.extend(kinds.iter().map(|_| TableCell::new("")));
-        cells.extend(summary_sums(groups, has_mass, has_cost).into_iter().map(TableCell::strong));
+        cells.extend(summary_sums(groups, editor.document().settings(), has_mass, has_cost).into_iter().map(TableCell::strong));
         rows.push(cells);
     }
     let n = headers.len();

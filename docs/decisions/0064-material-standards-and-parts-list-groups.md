@@ -92,7 +92,8 @@ asking: the undo brings it back. Nothing is kept aside for a return to the forme
   always **converted to a value per volume** from the stock's standard dimensions (per m²
   divided by the thickness, per metre by the section, per piece by the stock's volume), as
   OpenCutList's `_uv_to_inch3`. One conversion, in the model, for the estimate and the plans.
-- **One currency per document**, a setting: prices carry an amount, not a currency.
+- **One currency per document**, a setting: prices carry an amount, not a currency (since
+  2027-01-01 its symbol alone, [Properties](../model/properties.md#money)).
 
 ### Where they live
 

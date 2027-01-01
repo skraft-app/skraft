@@ -11,7 +11,7 @@
 use egui::{Align, Layout, Sense, vec2};
 use egui_extras::{Column as TableColumn, TableBuilder};
 use skraft_i18n::{t, tp};
-use skraft_model::{EntityPath, FastSet, Fit, Operation, Spec, StdDim, TypeSpec, Units};
+use skraft_model::{EntityPath, FastSet, Fit, Operation, Settings, Spec, StdDim, TypeSpec, Units};
 use skraft_tools::Editor;
 
 use crate::commands::Action;
@@ -757,7 +757,7 @@ fn summary_columns(editor: &Editor, groups: &[Group], units: &Units) -> (Vec<(us
     // The mass and the cost, when a group has them; their totals in a last row.
     let has_mass = groups.iter().any(|g| g.mass.is_some());
     let has_cost = groups.iter().any(|g| g.cost.is_some());
-    let currency = editor.document().settings().currency.symbol().to_owned();
+    let currency = &editor.document().settings().money.symbol;
     let mut extra: Vec<String> = Vec::new();
     if has_mass {
         extra.push(t!("parts_list.summary_column.mass"));
@@ -995,38 +995,40 @@ struct SummaryCx<'a> {
     has_cost: bool,
 }
 
-/// A sum of money, or a mass, with two decimals (on screen and on paper).
-fn money(x: f64) -> String {
-    skraft_i18n::number(&format!("{x:.2}"))
+/// A mass (kg) in the summary.
+fn mass(x: f64) -> String {
+    skraft_i18n::amount(x, Some(2))
 }
 
 /// The summary's cells of group `g` after its title, on screen and on paper: its count, its
 /// total in its column of `kinds` (empty in the others), its mass and its cost when the summary
 /// has their columns.
-fn summary_cells(g: &Group, kinds: &[(usize, String)], units: &Units, has_mass: bool, has_cost: bool) -> Vec<String> {
+fn summary_cells(g: &Group, kinds: &[(usize, String)], settings: &Settings, has_mass: bool, has_cost: bool) -> Vec<String> {
     let mut cells = vec![g.quantity().to_string()];
     cells.extend(
-        kinds.iter().map(|(kind, _)| g.total.filter(|t| total_kind(*t) == *kind).map_or(String::new(), |t| total_value(t, units).0)),
+        kinds
+            .iter()
+            .map(|(kind, _)| g.total.filter(|t| total_kind(*t) == *kind).map_or(String::new(), |t| total_value(t, &settings.units).0)),
     );
     if has_mass {
-        cells.push(g.mass.map_or(String::new(), money));
+        cells.push(g.mass.map_or(String::new(), mass));
     }
     if has_cost {
-        cells.push(g.cost.map_or(String::new(), money));
+        cells.push(g.cost.map_or(String::new(), |c| settings.money.bare_cost(c)));
     }
     cells
 }
 
 /// The summary's totals, on screen and on paper: the groups' masses summed, their costs, those
 /// the summary has a column for.
-fn summary_sums(groups: &[Group], has_mass: bool, has_cost: bool) -> Vec<String> {
-    let sum = |f: fn(&Group) -> Option<f64>| money(groups.iter().filter_map(f).sum::<f64>());
+fn summary_sums(groups: &[Group], settings: &Settings, has_mass: bool, has_cost: bool) -> Vec<String> {
+    let sum = |f: fn(&Group) -> Option<f64>| groups.iter().filter_map(f).sum::<f64>();
     let mut sums = Vec::new();
     if has_mass {
-        sums.push(sum(|g| g.mass));
+        sums.push(mass(sum(|g| g.mass)));
     }
     if has_cost {
-        sums.push(sum(|g| g.cost));
+        sums.push(settings.money.bare_cost(sum(|g| g.cost)));
     }
     sums
 }
@@ -1090,7 +1092,7 @@ fn summary_table(
 fn summary_totals(row: &mut egui_extras::TableRow<'_, '_>, cx: &SummaryCx<'_>, clip: egui::Rect) {
     let mut cells = vec![(String::new(), false), (t!("parts_list.summary_total"), false), (String::new(), true)];
     cells.extend(cx.kinds.iter().map(|_| (String::new(), true)));
-    cells.extend(summary_sums(cx.groups, cx.has_mass, cx.has_cost).into_iter().map(|s| (s, true)));
+    cells.extend(summary_sums(cx.groups, cx.editor.document().settings(), cx.has_mass, cx.has_cost).into_iter().map(|s| (s, true)));
     let n = cells.len();
     for (i, (text, right)) in cells.into_iter().enumerate() {
         row.col(|ui| {
@@ -1118,7 +1120,7 @@ fn summary_row(
     scroll_to: &mut Option<egui::Id>,
     actions: &mut Vec<Action>,
 ) {
-    let (editor, units) = (cx.editor, cx.units);
+    let editor = cx.editor;
     let g = &cx.groups[k];
     let key = group_key(g);
     let shown = !hidden.contains(&key);
@@ -1139,7 +1141,7 @@ fn summary_row(
         grid(ui, clip, false, bottom);
         summary_title(ui, cx, k, clip, shown, hidden, scroll_to, actions);
     });
-    let cells = summary_cells(g, &cx.kinds, units, cx.has_mass, cx.has_cost);
+    let cells = summary_cells(g, &cx.kinds, cx.editor.document().settings(), cx.has_mass, cx.has_cost);
     let n = cells.len();
     for (i, text) in cells.into_iter().enumerate() {
         row.col(|ui| {

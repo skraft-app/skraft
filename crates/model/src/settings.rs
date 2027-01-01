@@ -12,31 +12,71 @@ use skraft_i18n::t;
 pub struct Settings {
     pub display: Display,
     pub units: Units,
-    /// The currency of the materials' prices (docs/decisions/0064-material-standards-and-parts-list-groups.md):
-    /// ISO 4217 (« EUR »); one per document, the prices carry an amount alone.
-    pub currency: Currency,
+    /// How money is written: the materials' prices, the costs, the properties; one currency per
+    /// document, each amount alone (docs/model/properties.md#money).
+    pub money: Money,
 }
 
-/// A document's currency, an ISO 4217 code.
+/// A document's money: its currency's symbol, as the user types it (« € », « CHF », « zł »), and
+/// the decimals of the costs computed. Where the symbol goes, the separators: the system's
+/// (`skraft_i18n::money`).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct Currency(pub String);
+#[serde(default)]
+pub struct Money {
+    pub symbol: String,
+    /// The decimals a cost is rounded to: [`Money::DECIMALS`].
+    pub decimals: usize,
+}
 
-impl Default for Currency {
+impl Default for Money {
     fn default() -> Self {
-        Currency("EUR".to_owned())
+        Money { symbol: "€".to_owned(), decimals: 2 }
     }
 }
 
-impl Currency {
-    /// The currencies offered, their codes.
-    pub const OFFERED: [&'static str; 6] = ["EUR", "USD", "GBP", "CHF", "CAD", "AUD"];
+impl Money {
+    /// The decimals offered.
+    pub const DECIMALS: [usize; 2] = [0, 2];
 
-    /// Its symbol as shown after an amount: « € », « $ »…, else its code.
-    pub fn symbol(&self) -> &str {
-        match self.0.as_str() {
+    /// A cost computed, rounded to these decimals: `1 240,00 €`.
+    pub fn cost(&self, x: f64) -> String {
+        skraft_i18n::money(x, &self.symbol, Some(self.decimals))
+    }
+
+    /// A cost without its symbol, which its column's header has.
+    pub fn bare_cost(&self, x: f64) -> String {
+        skraft_i18n::amount(x, Some(self.decimals))
+    }
+
+    /// An amount given, never rounded: `12 €`, `12,50 €`.
+    pub fn given(&self, x: f64) -> String {
+        skraft_i18n::money(x, &self.symbol, None)
+    }
+
+    /// `text` without the symbol before or after it.
+    pub(crate) fn without_symbol<'a>(&self, text: &'a str) -> &'a str {
+        let text = text.trim();
+        let symbol = self.symbol.as_str();
+        if symbol.is_empty() {
+            return text;
+        }
+        let same = |s: Option<&str>| s.is_some_and(|s| s.to_lowercase() == symbol.to_lowercase());
+        let n = symbol.len();
+        if same(text.get(..n)) {
+            text[n..].trim()
+        } else if let Some(at) = text.len().checked_sub(n).filter(|&at| same(text.get(at..))) {
+            text[..at].trim()
+        } else {
+            text
+        }
+    }
+
+    /// The symbol of a currency known by its ISO 4217 code; the code itself when its symbol would
+    /// not tell it apart (« CAD »).
+    pub fn symbol_of(code: &str) -> &str {
+        match code {
             "EUR" => "€",
-            "USD" | "CAD" | "AUD" => "$",
+            "USD" => "$",
             "GBP" => "£",
             other => other,
         }

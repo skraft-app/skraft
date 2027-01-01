@@ -80,8 +80,8 @@ lignes se réordonnent en les glissant par leur poignée.
 
 ![Un prix par défaut, et un autre pour une épaisseur](../images/fr/materials-02-prices.png)
 
-La « Liste des pièces » en déduit la masse et le coût de chaque groupe. La devise est celle du
-modèle, choisie dans ses réglages.
+La « Liste des pièces » en déduit la masse et le coût de chaque groupe. Le symbole
+monétaire est celui du modèle, choisi dans ses [réglages](preferences.md).
 
 ### Options de débit
 

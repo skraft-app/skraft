@@ -17,7 +17,7 @@ use glam::DVec2;
 use skraft_i18n::t;
 use skraft_model::cutlist::{Group, GroupKind, Row, RowKey, Total};
 use skraft_model::cutting::{CuttingSettings, Instance, NoDiagram, PartShapes, instance};
-use skraft_model::{FastMap, Id, Units};
+use skraft_model::{FastMap, Id, Money, Units};
 use skraft_packing::linear::{self, Linear};
 use skraft_packing::sheet::guillotine::{self, Guillotine, Offcut, SawCut};
 use skraft_packing::sheet::rectangle::Rectangle;
@@ -81,23 +81,23 @@ struct Diagram {
 }
 
 /// What a summary's texts depend on besides its solution: the language, the units, the
-/// settings (the cuts drawn), the currency.
+/// settings (the cuts drawn), how money is written.
 #[derive(PartialEq)]
 struct Written {
     locale: String,
     units: Units,
     settings: CuttingSettings,
-    currency: String,
+    money: Money,
 }
 
 impl Written {
     fn of(ctx: &Ctx) -> Written {
-        let (units, settings, currency) = (ctx.units.clone(), ctx.settings.clone(), ctx.currency.to_owned());
-        Written { locale: skraft_i18n::locale(), units, settings, currency }
+        let (units, settings, money) = (ctx.units.clone(), ctx.settings.clone(), ctx.money.clone());
+        Written { locale: skraft_i18n::locale(), units, settings, money }
     }
 
     fn is_for(&self, ctx: &Ctx) -> bool {
-        self.units == *ctx.units && self.settings == *ctx.settings && self.currency == ctx.currency && self.locale == skraft_i18n::locale()
+        self.units == *ctx.units && self.settings == *ctx.settings && self.money == *ctx.money && self.locale == skraft_i18n::locale()
     }
 }
 
@@ -350,8 +350,7 @@ pub fn show(
         computing(ui);
         return;
     };
-    let currency = doc.settings().currency.symbol().to_owned();
-    let ctx = Ctx { group: &group, units, settings: &settings, currency: &currency, shapes: &shapes, lit: None };
+    let ctx = Ctx { group: &group, units, settings: &settings, money: &doc.settings().money, shapes: &shapes, lit: None };
     match solved {
         Ok(diagram) => browse(ui, diagram, ctx, hovered, actions),
         Err(e) => {
@@ -482,8 +481,7 @@ pub fn pdf(
     if !(shapes.missing.is_empty() && shapes.missing_behind.is_empty()) {
         return Err(t!("parts_list.diagram.computing"));
     }
-    let currency = doc.settings().currency.symbol().to_owned();
-    let ctx = Ctx { group: &group, units, settings: &settings, currency: &currency, shapes: &shapes, lit: None };
+    let ctx = Ctx { group: &group, units, settings: &settings, money: &doc.settings().money, shapes: &shapes, lit: None };
     let heading = crate::kit::paper::Heading {
         title: title(&group, units, checked),
         document: document.to_owned(),
@@ -499,7 +497,7 @@ struct Ctx<'a> {
     group: &'a Group,
     units: &'a Units,
     settings: &'a CuttingSettings,
-    currency: &'a str,
+    money: &'a Money,
     /// Its rows' shapes, in their order.
     shapes: &'a Shapes,
     /// The component of the row hovered under the sheet shown (the frame before): its pieces lit.
@@ -1235,11 +1233,6 @@ fn copies<I: Iterator<Item = usize>>(stocks: impl Iterator<Item = I>) -> Vec<Vec
         .collect()
 }
 
-/// The solution's cost when every stock used has a price: hundredths of the currency.
-fn money(cents: i64, currency: &str) -> String {
-    format!("{} {currency}", skraft_i18n::number(&format!("{:.2}", cents as f64 / 100.0)))
-}
-
 /// Sheets laid, by a guillotine solution or freely: each its stock and its pieces; the offcuts
 /// kept and each sheet's cuts, when the solution knows them.
 struct Sheets {
@@ -1338,7 +1331,7 @@ impl Bins for Sheets {
         // An offcut of the shelf is free; a format without a price, no cost at all.
         let cost: Option<i64> = self.laid.iter().map(|(s, _)| if self.stock[*s].offcut { Some(0) } else { self.stock[*s].cost }).sum();
         if let Some(c) = cost {
-            out.push((t!("parts_list.diagram.cost"), money(c, ctx.currency)));
+            out.push((t!("parts_list.diagram.cost"), ctx.money.cost(c as f64 / 100.0)));
         }
         out
     }
@@ -1510,7 +1503,7 @@ impl Bins for Bars {
         let cost: Option<i64> =
             solution.bins.iter().map(|b| if instance.stock[b.stock].offcut { Some(0) } else { instance.stock[b.stock].cost }).sum();
         if let Some(c) = cost {
-            out.push((t!("parts_list.diagram.cost"), money(c, ctx.currency)));
+            out.push((t!("parts_list.diagram.cost"), ctx.money.cost(c as f64 / 100.0)));
         }
         out
     }

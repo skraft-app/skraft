@@ -280,6 +280,15 @@ impl Preferences {
         }
     }
 
+    /// The new models' currency chosen by its code, before money had a symbol (`new_model`'s
+    /// `currency`, in the stored `text`), kept as its symbol.
+    fn currency_symbol(&mut self, text: &str) {
+        let stored: serde_json::Value = serde_json::from_str(text).unwrap_or_default();
+        if let Some(code) = stored["new_model"]["currency"].as_str() {
+            self.new_model.money.symbol = skraft_model::Money::symbol_of(code).to_owned();
+        }
+    }
+
     /// Reads the stored preferences: the defaults when there are none, and an error message
     /// when they cannot be read.
     pub fn load() -> (Preferences, Option<String>) {
@@ -296,6 +305,7 @@ impl Preferences {
                         }
                     }
                     p.taper_renamed();
+                    p.currency_symbol(&text);
                     p.adopt_material_defaults();
                     p.panels.normalize();
                     // A panel new to a workspace's layout shown if the workspace shows it at first.
@@ -489,6 +499,18 @@ mod tests {
         assert!(!p.shortcuts.contains_key("tool.draft"));
         assert_eq!(p.ribbon.pins["modelling/build/reshape"], ["tool.round", "tool.taper"]);
         assert!(p.tool_options.contains_key("taper") && !p.tool_options.contains_key("draft"));
+    }
+
+    #[test]
+    fn the_new_models_currency_keeps_its_symbol() {
+        let text = r#"{"new_model":{"currency":"CHF"}}"#;
+        let mut p: Preferences = serde_json::from_str(text).unwrap();
+        p.currency_symbol(text);
+        assert_eq!(p.new_model.money.symbol, "CHF");
+        let text = serde_json::to_string(&p).unwrap();
+        let mut back: Preferences = serde_json::from_str(&text).unwrap();
+        back.currency_symbol(&text);
+        assert_eq!(back, p);
     }
 
     #[test]

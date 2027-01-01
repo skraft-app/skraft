@@ -59,7 +59,7 @@ impl Fields<'_> {
             "scale" => self.scale.map(scale_label).unwrap_or_default(),
             _ => {
                 let (doc, sheet) = self.values?;
-                doc.field(sheet, path, key)?.shown(&doc.settings().units)
+                doc.field(sheet, path, key)?.shown(doc.settings())
             }
         })
     }

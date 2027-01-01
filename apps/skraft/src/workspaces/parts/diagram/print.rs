@@ -354,7 +354,7 @@ mod tests {
     fn printed(g: &Group, diagram: &mut Diagram, shapes: &Shapes, name: &str, page: egui::Vec2, colours: bool) -> usize {
         let units = Units::default();
         let settings = CuttingSettings::origin(&units);
-        let ctx = Ctx { group: g, units: &units, settings: &settings, currency: "€", shapes, lit: None };
+        let ctx = Ctx { group: g, units: &units, settings: &settings, money: &skraft_model::Money::default(), shapes, lit: None };
         let heading = super::Heading {
             title: "Calepinage · CP Bouleau / 18".into(),
             document: "Buffet.skraft".into(),

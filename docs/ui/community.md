@@ -148,6 +148,7 @@ limit per address, and the users' addresses go to Skraft's site only.
 
 ## Amounts and counts
 
-An amount is the catalog's (`support.money`: « 5 € », « $5 »), without cents when it has none,
-the system's decimal separator; its thousands, as every count of a plural, apart by a narrow
+An amount is written as every amount of the app ([Properties](../model/properties.md#money)), the
+system's way, in Open Collective's currency whatever the model's symbol, without cents when it
+has none. Every count of a plural has its thousands apart by a narrow
 no-break space (`skraft_i18n::integer`: « 2 542 donateurs »).
