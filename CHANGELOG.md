@@ -20,19 +20,19 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - Parts list: a part can have its own cutting allowances, added to those of its material. It can also be glued up from several layers, and the list then counts the pieces to cut.
 - Parts list: in the options, **Numbering** lets you mark parts with letters or numbers, by group or in one continuous sequence. These options are saved in the document.
 - **Shadows**: light the model from the sun, with the shadows it casts. This view option is off by default.
-- **Round** and **Chamfer**: one click now selects all the edges that smoothly continue the one you click. Hold Shift to select only one edge.
-- **Stretch**: you can now pull the end of a part from any point, such as a shoulder or a hole, and not only from its end face. Hold Shift to choose the point.
+- **Round** and **Chamfer**: one click now selects all the edges that smoothly continue the one you click. Hold Shift to select only one edge (reported by mobilarte, #81).
+- **Stretch**: you can now pull the end of a part from any point, such as a shoulder or a hole, and not only from its end face. Hold Shift to choose the point (suggested by mobilarte, #76).
 - **Export as DXF** and **Export as SVG**: **Outline shape** lets you choose between the part before machining, with each machining that cuts into the edge on its own line, and the finished part, as for laser cutting.
 - SketchUp import: parts keep the cutting allowances, layers and symmetric setting made in OpenCutList.
 - User guide: a new page presents the preferences.
 
 ### Changed
-- Drawings: you now adjust a view directly on the sheet instead of on a separate screen. Double-click it, or click **Orient**, then turn, zoom and pan as in the 3D view, with the gestures of your navigation style. You can type any scale.
+- Drawings: you now adjust a view directly on the sheet instead of on a separate screen. Double-click it, or click **Orient**, then turn, zoom and pan as in the 3D view, with the gestures of your navigation style. You can type any scale (suggested by mobilarte, #77).
 - Drawings: to choose what a view shows, you now combine two lists: the model's tree and the groups of the parts list.
 - Drawings: projected views can only be made from a straight view, not from an isometric or turned one. The focal length setting is gone: perspective views look the same as in the 3D view.
 - Files saved with this version may not open in older test versions. Older files still open.
 - To make several copies, type the sign first: `x5`, `*5` or `/5`. `5x` no longer works for this, because it is an offset in the shape tools.
-- When you edit a round, chamfer, taper, slicing, trimming or paneling, every tool now ends the same way: click outside the part or press Enter to confirm, or press Esc to cancel.
+- When you edit a round, chamfer, taper, slicing, trimming or paneling, every tool now ends the same way: click outside the part or press Enter to confirm, or press Esc to cancel (reported by mobilarte, #56).
 - SketchUp import: parts take the length, width and thickness that OpenCutList gives them.
 - The ribbon is reorganized. Drawings have three tabs, **Export as DXF** and **Export as SVG** are in a new **Export** tab, and **Imprint** is in a new **Joints** group.
 - The command palette also lists the commands that are not available right now, and tells you why.
@@ -45,8 +45,8 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - Tooltips appear immediately and take up less space.
 
 ### Fixed
-- **Round** and **Chamfer** no longer pick edges where the faces already meet smoothly, which could not be rounded and hid the sharp edge next to them. Seen from above, they pick the nearest edge, not the one below it.
-- Black lines no longer appear at a corner where three rounds meet.
+- **Round** and **Chamfer** no longer pick edges where the faces already meet smoothly, which could not be rounded and hid the sharp edge next to them. Seen from above, they pick the nearest edge, not the one below it (reported by mobilarte, #80).
+- Black lines no longer appear at a corner where three rounds meet (reported by mobilarte, #75).
 - **Panel**: a panel between two chamfers that meet no longer fails.
 - Drawings: a view no longer becomes empty when you group its parts into a module, ungroup them or move them to another module. Views that are already empty are not repaired.
 - Drawings: parts with free-form surfaces are drawn correctly. Some faces were missing, and visible edges were dashed.
@@ -65,7 +65,7 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 ### Changed
 - **Stretch**: in an open part, the tool now works on the bodies you select or click, as **Move** and **Rotate** do, and Esc lets you choose another body. It no longer stretches the whole part from inside. To do that, close the part first.
 - In an open part, the hints of the tools that work on bodies now say “body” instead of “part or module”. Those of **Reorient** make it clear that it changes the open part.
-- The English interface, user guide and changelog have been rewritten in simpler, more natural American English. Some labels and messages have changed.
+- The English interface, user guide and changelog have been rewritten in simpler, more natural American English. Some labels and messages have changed (reported by mobilarte, #67).
 - User guide: a few inaccurate statements have been corrected, about **Slice**, **Trim**, **Stretch**, fillets and resetting a field.
 - Materials: you can paste a whole size, such as “2440 x 1220”, into a size field. Each dimension goes into its own field.
 
@@ -83,11 +83,11 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 ### Added
 - The user guide is now available in German. It opens from the help when the interface is in German.
 - **Export as SVG**: when **Origin** is set to **Part**, the file marks the origin of the part with a small red triangle, which a Shaper Origin uses as its own origin. The preview shows it too.
-- When you lock a line with Shift or an arrow key, you can now see what it is aligned with: a marker, a dashed line to the point, and the name of the point in the tooltip.
-- **Navigation** preferences: on a trackpad, you can reverse the direction of the zoom made with two fingers and Ctrl or Cmd, independently of the mouse wheel.
+- When you lock a line with Shift or an arrow key, you can now see what it is aligned with: a marker, a dashed line to the point, and the name of the point in the tooltip (reported by jorismulliez, #71).
+- **Navigation** preferences: on a trackpad, you can reverse the direction of the zoom made with two fingers and Ctrl or Cmd, independently of the mouse wheel (suggested by EstOuest, #68).
 
 ### Changed
-- A line locked with Shift or an arrow key now snaps to guides and axes, like a free line.
+- A line locked with Shift or an arrow key now snaps to guides and axes, like a free line (reported by jorismulliez, #71).
 - **Stretch**, **Taper**, **Rotate**, **Profile** and locked lines snap to every crossing of guides, axes, edges or faces.
 - **Cuboid**: when you place the second corner on a crossing above the ground, the base stays flat, as it already did on a vertex.
 - Cutting diagram: the part under the cursor is outlined instead of filled, so that you can still see its color.
@@ -95,10 +95,10 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - Dates follow the format of the interface language: month/day/year in English.
 
 ### Fixed
-- When you draw a short side, its length no longer covers the point you are aiming at.
-- Drawings: the preview was blank while you framed a perspective view.
+- When you draw a short side, its length no longer covers the point you are aiming at (reported by jorismulliez, #72).
+- Drawings: the preview was blank while you framed a perspective view (reported by mobilarte, #70).
 - In a parallel view, the preview of a part moved or copied far from the model was cut off. So was the preview of a body that extended past the open part.
-- Windows: the text cursor could be missing from fields after launch, until you switched to another app and back.
+- Windows: the text cursor could be missing from fields after launch, until you switched to another app and back (reported by mobilarte, #69).
 - User guide: links to a section of another page work again.
 
 ## [0.0.21] - 2026-12-23
@@ -117,9 +117,9 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - In the navigator, bodies that follow another part now have their own icon and color: violet for bodies made by paneling or slicing, green for bodies shaped by another part. In an open part, a tag in the view shows which of the two they are.
 - In the navigator, **Erase the Branch** replaces **Erase** for a body that contains others, because they are erased with it.
 - If you open a paneling or its source part from a panel that was moved, it now appears where the other panels are. It used to be shifted by the same distance as the panel.
-- Drawings: two fingers on a trackpad now pan the sheet instead of zooming. To zoom, pinch, or scroll with Cmd or Ctrl held.
+- Drawings: two fingers on a trackpad now pan the sheet instead of zooming. To zoom, pinch, or scroll with Cmd or Ctrl held (suggested by dugoups, #64).
 - Drawings: the mouse wheel zooms the same way as in the 3D view and follows the navigation style.
-- Command palette: clicking outside it closes it, without affecting the view behind.
+- Command palette: clicking outside it closes it, without affecting the view behind (suggested by dugoups, #65).
 - The window no longer freezes on the first launch while the 3D view is being prepared.
 - If there is no usable graphics card, Skraft tells you at launch and offers the light quality.
 - The news on the start page and the list of supporters are updated more often.
@@ -131,7 +131,7 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - The app could freeze at random while drawing the title bar.
 - **Panel**: when you edit a paneling, pressing Esc no longer loses your changes.
 - Drawings: when you frame a view, shifting the image right after zooming is no longer undone.
-- Remote control: shapes drawn from exact points now use those points, instead of snapping to others nearby.
+- Remote control: shapes drawn from exact points now use those points, instead of snapping to others nearby (reported by olliwa-ifi, #66).
 - Exported files: characters that Windows does not allow in file names are replaced with a dash.
 
 ## [0.0.20] - 2026-12-22
@@ -141,7 +141,7 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - **Tangent edges**: the edges between a round and the faces next to it are now softened, so that they no longer look like sharp edges. A setting of the document (**Preferences** › **Model**) makes them visible, softened or hidden.
 - Drawings: tangent edges are drawn in thin gray lines. Each view has the same setting in its entity info.
 - Drawings: a new view style, **Visible edges**, leaves out the hidden edges. The “Lines” style is now called **Visible and hidden edges**.
-- Navigator: when you drag a row near the top or bottom of the list, the list scrolls. If you pause over a collapsed row, it expands.
+- Navigator: when you drag a row near the top or bottom of the list, the list scrolls. If you pause over a collapsed row, it expands (suggested by dugoups, #62).
 - **Support Skraft**: a button in the title bar shows how to support the development of Skraft with a donation.
 - The start page shows the latest news about Skraft, which it checks at most once a day. You can turn this off with **Show the news** in the preferences.
 
@@ -160,17 +160,17 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 ## [0.0.19] - 2026-12-21
 
 ### Added
-- **Regular prism**: you can now draw it from one of its sides (**Base** › **Side**): click the two ends of the side, then the side of that line where you want the prism. You can also enter the length of a side (**Measure** › **Side**).
+- **Regular prism**: you can now draw it from one of its sides (**Base** › **Side**): click the two ends of the side, then the side of that line where you want the prism. You can also enter the length of a side (**Measure** › **Side**) (suggested by EstOuest, #60).
 - **Profile**: hold Shift over a side to offset the whole outline. The fillets keep their centers. The outline is highlighted as soon as you hold Shift.
 - **Taper**: you can define the slope by its inset (the default) or by its angle. If you use the inset, it stays the same when you stretch the part. The steepest possible taper is shown next to the field (“36.8° max”). You can also drag a grip at the far end of the face to set the slope, and it stops at that limit.
-- Drawings: **Dimension** can measure from the outline of a cylinder, and **Diameter** works on a cylinder seen from the side (“Ø”). Dimensions also snap to the centers of circles and regular polygons, for example to measure the distance between the axes of two holes.
+- Drawings: **Dimension** can measure from the outline of a cylinder, and **Diameter** works on a cylinder seen from the side (“Ø”). Dimensions also snap to the centers of circles and regular polygons, for example to measure the distance between the axes of two holes (reported by jorismulliez, #59).
 - In 3D, tools can snap to the center of a regular prism.
 - In an open part, a selection rectangle selects bodies. Drag from left to right to select the bodies that are entirely inside, or from right to left to select all those it touches.
 - Web user guide: a search field finds the sections of the guide, and the words you searched for are highlighted on the page you open.
 - Remote control: **Open the Control Console** opens a page in the browser where you can try each method by hand. An AI assistant connected to Skraft can read the user guide and learn how to model from the app itself. It can also rename parts, bodies and instances.
 
 ### Changed
-- **Delete Guides** also deletes the guides of the modules and parts inside the open context. These guides are now drawn at full strength, as in SketchUp.
+- **Delete Guides** also deletes the guides of the modules and parts inside the open context. These guides are now drawn at full strength, as in SketchUp (reported by mobilarte, #57).
 - Drawings: the dashes of hidden lines now depend on the line width (ISO 128), instead of getting longer as you zoom in. This applies on the screen and in PDFs.
 - Drawings: the frame of a view is only visible when you hover over it (dashed) or select it (solid, with its scale), so it no longer hides the drawing. An empty view keeps a pale frame.
 - **Taper**: the inset is displayed along the path of the grip, and its values have a sign: positive to narrow, negative to widen.
@@ -214,11 +214,11 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 
 ### Added
 - You no longer lose unsaved work. Modified documents are saved automatically a few seconds after each change. After a crash, a forced quit or a closed page, Skraft offers to **Recover** them the next time it starts. It also shows the cause of the crash and lets you report it.
-- Free orbit: the camera turns about its own axes and the view can tilt sideways. The next normal orbit levels it again. Use Option (macOS) or Ctrl with the middle button in the SketchUp navigation style, the right button in the Onshape style, or Option (Alt) with two fingers on a trackpad. The normal orbit no longer stops at the top and bottom: it continues upside down.
+- Free orbit: the camera turns about its own axes and the view can tilt sideways. The next normal orbit levels it again. Use Option (macOS) or Ctrl with the middle button in the SketchUp navigation style, the right button in the Onshape style, or Option (Alt) with two fingers on a trackpad. The normal orbit no longer stops at the top and bottom: it continues upside down (suggested by mobilarte, #54).
 - **Show Combined Result**: in an open part or composition, shows the bodies combined, as the solid they produce together. You can still select and edit each body.
 - Preferences › **Rendering**: a **Light** quality for less powerful graphics cards. It uses much less graphics memory, but edges are not smoothed and textures are coarser.
 - Web: if the app stops because of an error or the graphics card runs out of memory, the page tells you instead of freezing. You can copy the report, send an issue and reload the page (in **Light** quality if memory was the problem).
-- **Profile**: when you move a corner, it snaps to the point where a guide crosses a side and to guide points, even if the guides are above the plane of the profile. The grip of a fillet also snaps where the fillet reaches the next corner and where it meets a guide.
+- **Profile**: when you move a corner, it snaps to the point where a guide crosses a side and to guide points, even if the guides are above the plane of the profile. The grip of a fillet also snaps where the fillet reaches the next corner and where it meets a guide (suggested by mobilarte, #45 and #53).
 - **Profile**: when you move a corner or a side, it snaps to the other corners and sides of the profile, even if the rest of the part is hidden.
 
 ### Changed
@@ -247,10 +247,10 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - Parts list: you can check parts in a group, independently of the selection in the view. The **Cutting diagram** of the group then only includes the checked parts. Click one of them to edit them all in a single dialog, which shows **Several values** where they differ.
 - Parts list: a search field only shows the parts whose name or material contains the words you type. The summary, the totals, the printout and the cutting diagrams follow the search.
 - Parts list: you can choose how groups and parts are sorted in **Options** (**Sort** tab), and save your choices as presets. A part keeps its letter when the list is limited to a selection or a search. Clicking the column headers no longer sorts the list.
-- **Hide Rest of Part** (Shift+W): around an open composition, it hides the shape of the part. Around an open profile, it hides all the bodies, so that you only see the outline.
+- **Hide Rest of Part** (Shift+W): around an open composition, it hides the shape of the part. Around an open profile, it hides all the bodies, so that you only see the outline (suggested by mobilarte, #43).
 - **Measure**: after clicking a point, click again to place a guide point, or type a distance to place it that far in the direction of the cursor. All the tools snap to guide points. You can select, move and erase them like other guides.
 - **Reorient** is in the ribbon of the parts list, so that you can correct the axes of a part without going back to modeling.
-- **Profile** and **Prism**: the grip of a fillet snaps to the radius at which it meets the next fillet.
+- **Profile** and **Prism**: the grip of a fillet snaps to the radius at which it meets the next fillet (suggested by mobilarte, #45).
 - **Profile** and **Prism**: when there is not enough room for the radius you asked for, the grip of the fillet becomes a half-moon. Both radii are displayed, such as “300 · asked 400”, with a dashed arc for the one you asked for.
 
 ### Changed
@@ -264,18 +264,18 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - When a body is open, the standard views face its profile: **Top** looks straight at the outline.
 - Around an open composition, **Hide Rest of Model** no longer hides the rest of the part.
 - The machinings inside a composition are no longer drawn over it at the level above. Open the composition to see them.
-- **Measure**: a **Line** guide that starts from a vertex now follows the cursor freely. Use the modifier key to make it parallel to the edges instead. The **None** option is gone: to measure without a guide, use **Auto** and press Esc.
-- Hints use the list separator of your system, like the measurements box.
+- **Measure**: a **Line** guide that starts from a vertex now follows the cursor freely. Use the modifier key to make it parallel to the edges instead. The **None** option is gone: to measure without a guide, use **Auto** and press Esc (suggested by mobilarte, #13).
+- Hints use the list separator of your system, like the measurements box (reported by mobilarte, #41).
 
 ### Fixed
-- Windows: **Print** opens the print dialog with a preview, instead of printing immediately on the default printer.
+- Windows: **Print** opens the print dialog with a preview, instead of printing immediately on the default printer (reported by mobilarte, #49).
 - Parts made by **Panel**, **Slice** or **Trim** keep the axes you gave them with **Reorient** when the panel or its source changes.
 - **Panel**: when the axes of a panel turn because of a new thickness or a stretch, the other bodies of the part stay in place. A panel that becomes empty keeps its position until it comes back.
 - **Panel**: **Edit the Paneling** works on a panel that has itself been paneled, and changing its source no longer makes the parts jump.
 - You can once again make a shared panel with a hole or a block thicker, and stretch the cabinet it belongs to.
-- **Slice** with **Reuse Parts**: when you change a slicing, slabs with the same shape become instances of a single part again.
+- **Slice** with **Reuse Parts**: when you change a slicing, slabs with the same shape become instances of a single part again (reported by jorismulliez, #51).
 - **Stretch**: you can choose the scope for a module that is placed twice. Stretching one copy with **This One** no longer stretches the panels and slabs of the others.
-- **Profile** and **Prism**: when you move a corner over a face seen at an angle, it stays under the cursor.
+- **Profile** and **Prism**: when you move a corner over a face seen at an angle, it stays under the cursor (reported by mobilarte, #47).
 - Cutting diagram: when no offcut is kept, the value is 0 instead of -0.
 
 ## [0.0.15] - 2026-12-12
@@ -286,14 +286,14 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - **Panel**: covers the faces of a part with panels of a given thickness, with flat or miter joints between them. Panels also work on curved faces and rounds, and follow the part when it changes. The tool is offered among the quick tools after you create a part.
 - To edit a part made by Slice, Trim or Panel, double-click it or use its right-click menu: the tool opens again. **Edit the source part** opens the part it was made from and hides the resulting parts in the meantime. If you make such a part unique with **This One**, it stays linked to its source.
 - **Print** for drawings, the cutting diagram and the parts list, using the print dialog of the system. You can also save the cutting diagram and the parts list as PDF files.
-- You can search for a command by its shortcut. Each workspace is now a command, so you can give it a shortcut, which is displayed in the menu for switching workspaces.
+- You can search for a command by its shortcut. Each workspace is now a command, so you can give it a shortcut, which is displayed in the menu for switching workspaces (suggested by mobilarte, #42).
 - When a part is closed, hover over one of its bodies in the navigator to see that body in the view. It is see-through, with solid lines for visible edges and dashed lines for hidden ones.
 - In an open part, the body you are drawing already has its final look: red for a machining, or the material of the part for a blank.
 - **Prism**: if you drop a corner on the next one, they merge. Press Delete over the diamond of a bent side to make it straight.
 
 ### Changed
 - **Draft** is now called **Taper**. Older files still open, but files saved with this version no longer open in 0.0.14. Shortcuts and pins you had set for Draft are kept.
-- **Taper**: the fixed face and the direction of the taper are shown in magenta. If you deselect all the faces of a taper, it is removed.
+- **Taper**: the fixed face and the direction of the taper are shown in magenta. If you deselect all the faces of a taper, it is removed (reported by mobilarte, #39).
 - In the navigator, a bar on the left marks the path to the module or part you are in. Leaving a level no longer selects anything. Esc exits the open level, at any depth.
 - Drawing navigator: clicking an item opens the levels that contain it. The + on the document row adds a presentation, and inactive presentations are dimmed.
 - If the active tool is not visible in the ribbon, its tab or group label is highlighted.
@@ -334,14 +334,14 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 
 ### Added
 - **Flip**, in the **Manipulate** group: flips instances, parts or the bodies of the open part in place, about the center of their bounding box, in the direction you choose.
-- Drawings: dimensions on perspective and oblique views follow the axes of the model and show true lengths. A 20 mm cube in an isometric view now measures 20, not 16.3.
-- Drawings: **Radius** works on rounds and turned edges seen from the side. A new **Chamfer** dimension describes a chamfer as “10 × 45°”.
+- Drawings: dimensions on perspective and oblique views follow the axes of the model and show true lengths. A 20 mm cube in an isometric view now measures 20, not 16.3 (reported by mobilarte, #35).
+- Drawings: **Radius** works on rounds and turned edges seen from the side. A new **Chamfer** dimension describes a chamfer as “10 × 45°” (suggested by mobilarte, #34).
 - Drawings: a linear dimension can go from a vertex to a straight edge, or between two parallel edges.
-- Drawings: you can choose the position of the **Text** and **Arrows** of a linear dimension. If there is not enough room, they are placed outside.
-- Drawings: you can snap to the corners, midpoints and center of the paper, to those of its border, and to the midpoints of lines and boxes.
+- Drawings: you can choose the position of the **Text** and **Arrows** of a linear dimension. If there is not enough room, they are placed outside (suggested by mobilarte, #36).
+- Drawings: you can snap to the corners, midpoints and center of the paper, to those of its border, and to the midpoints of lines and boxes (suggested by jorismulliez, #23).
 - **Prism**: click the corners as straight lines, then use the grips on the part to set the radius of each corner and the bend of each side. You can also type the values (40r gives a side a radius of 40). Fillets that are too large for their sides are reduced to fit, and you can round a corner next to a bent side.
 - **Parts list**: mirrored instances have their own row, marked with a mirror icon, like flipped parts in OpenCutList. If you check **Symmetric** for a component, it keeps a single row.
-- SketchUp import: instances that are hidden in SketchUp, or are on a hidden tag, are hidden after the import and are not in the **Parts list**.
+- SketchUp import: instances that are hidden in SketchUp, or are on a hidden tag, are hidden after the import and are not in the **Parts list** (suggested by jorismulliez, #31).
 
 ### Changed
 - **Group** (G) and **Ungroup** are now the only two commands for grouping: parts become a module, and bodies or sheet items become a composition. Shortcuts you had set for the previous commands are lost.
@@ -360,7 +360,7 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - SketchUp import: solids with a hidden face are no longer left out.
 - On Linux, Skraft no longer crashes if the graphics driver does not support what it needs. The view tells you which driver to install.
 - **Draw In** and **Eyedropper** work in the **Lathe** tool.
-- In the entity info, fields with long labels no longer extend past their card.
+- In the entity info, fields with long labels no longer extend past their card (reported by mobilarte, #33).
 
 ## [0.0.12] - 2026-12-04
 
@@ -384,14 +384,14 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 ### Added
 - You can connect an AI assistant, such as Claude Desktop, directly to Skraft. In the Remote Control menu of the title bar, **Copy the MCP Configuration** copies what the assistant needs. The assistant can now also manage materials and their textures, and it saves files in your project folder or in your Documents.
 - Drop a PNG or JPEG image on the window to use it as the texture of a material. It is added to the material whose dialog is open or, if there is none, to the material shown in the entity info.
-- User Guide: a new **Install Skraft** page, and a footer on every page with links to skraft.app and to the source code.
+- User Guide: a new **Install Skraft** page, and a footer on every page with links to skraft.app and to the source code (suggested by sciunto, #26).
 
 ### Changed
 - The cutting plan is now called the **Cutting diagram** and is drawn as in OpenCutList. Each part has the color of its letter, the dimensions run along the edges next to the origin, and saw cuts are drawn at the width of the kerf. Cuts are highlighted when you hover over them, and hovering over a part highlights its instance in the view. You can also highlight the origin and the first cuts.
 - The **Cutting diagram** button in the **Parts list** shows the icon of the type of diagram.
 
 ### Fixed
-- **First cuts** are now called **Horizontal** or **Vertical**, as they are drawn in the diagram, instead of the ambiguous “across the width”. If you choose a direction, the first cuts of a sheet always follow it.
+- **First cuts** are now called **Horizontal** or **Vertical**, as they are drawn in the diagram, instead of the ambiguous “across the width”. If you choose a direction, the first cuts of a sheet always follow it (reported by mobilarte, #25).
 
 ## [0.0.10] - 2026-12-02
 
@@ -400,8 +400,8 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - The **Parts list** groups parts by material and standard size (sheet thickness, profile section, solid wood thickness). It shows the mass and cost of each group, and the total.
 - Materials have standard dimensions (thicknesses, sheet sizes, sections, lengths), allowances, prices and densities. Skraft also reads them from SketchUp files made with OpenCutList. You can save the values of a material type as **Presets**.
 - You can edit a material, a part or an assembly in its own dialog, and **OK** applies all your changes in one step. The dialog of a material contains its standard dimensions and prices. The dialog of a part contains a 3D view you can rotate, its material, finish, source, description and link. Open these dialogs from the entity info, the library, the card of the item, or the pencil in the **Parts list**.
-- **Zoom Selection** (View menu and right-click menu of the navigator) fits the selection in the view, while **Zoom Extents** still fits everything.
-- A new pivot for orbiting, **The center of the selection, else the point aimed at**.
+- **Zoom Selection** (View menu and right-click menu of the navigator) fits the selection in the view, while **Zoom Extents** still fits everything (suggested by mobilarte, #22).
+- A new pivot for orbiting, **The center of the selection, else the point aimed at** (suggested by mobilarte, #19).
 - Drawings: a view can have a **Transparent background**, so that you can see what is under it on the sheet and in the PDF.
 - Drawings: you can set the text height of dimensions in ISO sizes, with a default for the drawing and a value for each dimension.
 - Dialogs that ask for settings before an action, such as **Export**, remember your last choices and let you save them as **Presets**.
@@ -410,7 +410,7 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - Files saved with 0.0.9 still open. From now on, when the file format changes in a test version, older files are converted instead of becoming unreadable.
 - When parts are selected in the 3D view, the **Parts list** only shows those parts, as in OpenCutList. Click a row to open the dialog of its part, or hover over it to highlight its parts in the view. A part marked as bought is now counted with the bought items.
 - All tools use the arrow pointer with their icon next to it, so the point you are aiming at is no longer hidden. The crosshair is gone.
-- When nothing is selected, the view orbits about the body, part or assembly you are editing, instead of the whole model.
+- When nothing is selected, the view orbits about the body, part or assembly you are editing, instead of the whole model (reported by mobilarte, #19).
 - Drawings: the line of a linear dimension snaps to the dimensions next to it and to the grid. The first point stays visible while you choose the second. The radius of an arc is drawn as a leader line from its text, and the arrows of an angle follow the chord of its arc.
 - All settings dialogs have the same look, with their fields arranged in columns.
 
@@ -422,20 +422,20 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - **Prism**: drag from the last corner to draw an arc tangent to the last side, then release to place its end.
 - **Prism** draws an infinite guide from the last corner toward the cursor, in the color of the axis it follows. It also snaps to the corners you have already placed.
 - **Reorient**: in **Origin** and **Adapt** modes, hold Shift over a part or a face to keep it, then place the origin or choose an edge anywhere.
-- **Rotate** marks the reference point you chose, and its new position as the part rotates.
+- **Rotate** marks the reference point you chose, and its new position as the part rotates (suggested by mobilarte, #5).
 
 ### Changed
 - The **Box** tool is now called **Cuboid**. If you had set a shortcut for it or saved its options, you need to set them again once.
 - Inference markers have a new look: a disk on points, a square on curves and an × where two of them cross, all with a white outline. The origin is a plain orange disk. The drawing workspace uses the same markers.
 - In the preview of the drawing tools, the lines hidden behind faces are dashed, so that you can see where a shape goes into or behind a part.
 - Windows such as the preferences always open in the center of the screen.
-- On the start page, recent files that no longer exist are grayed out, with an × to remove them from the list.
+- On the start page, recent files that no longer exist are grayed out, with an × to remove them from the list (reported by mobilarte, #11).
 - When you use copies of one part as tools in a boolean operation, they share a single body in the result. They change together until you make them unique.
 
 ### Fixed
-- Dimensions on a part made of several bodies stay attached to its corners when you resize it. This does not apply to dimensions created before this version.
-- In first-angle projection, top and bottom views are no longer rotated by 180°.
-- When you start a guide on an axis, a face or an edge, its crossing at the starting point is now detected.
+- Dimensions on a part made of several bodies stay attached to its corners when you resize it. This does not apply to dimensions created before this version (reported by 21ch182, #15).
+- In first-angle projection, top and bottom views are no longer rotated by 180° (reported by 21ch182, #14).
+- When you start a guide on an axis, a face or an edge, its crossing at the starting point is now detected (reported by mobilarte, #12).
 
 ## [0.0.8] - 2026-11-28
 
@@ -454,7 +454,7 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - The view bar moves to the edge of the view when the cards in its column end above it.
 
 ### Fixed
-- **Measure** can draw a guide parallel to the edges of a chamfer.
+- **Measure** can draw a guide parallel to the edges of a chamfer (reported by mobilarte, #10).
 - The thumbnails of the library are updated when the color palette changes.
 - When a file cannot be saved, such as the PDF of a drawing, the message no longer says that the materials could not be exported.
 - In the web version on iPhone and iPad, STEP files are no longer grayed out in **Import**.
@@ -497,7 +497,7 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - If the browser does not support WebGPU, the loading screen of the web version explains why Skraft cannot run.
 
 ### Changed
-- A material now belongs to the part, not to one of its copies. Painting an assembly paints every part in it. Painting only one copy makes it a separate part.
+- A material now belongs to the part, not to one of its copies. Painting an assembly paints every part in it. Painting only one copy makes it a separate part (reported by mobilarte, #4).
 - A material has either a color or a texture, not both. If you choose an image, the material gets the average color of the image, and you can only change this color after removing the image. Colorations only have a color.
 - The **Shortcuts** tab of the preferences has a new design. It has a search field, and the commands are listed under their menu. Click a row to type a new shortcut, or ↺ to restore the default. A warning appears when a shortcut is used twice.
 - The entity info first lists the properties of the part or assembly, then those of the selected instance. It no longer shows how many times a part or a material is used.
@@ -564,10 +564,10 @@ An entry is written when a version is tagged (`/sk-changelog` in Claude Code, fr
 - Opening a file with textures no longer freezes the window. Each material shows its color until its texture is loaded.
 
 ### Fixed
-- **Make Unique** and **Explode** now work on parts and assemblies selected with the Parts scope.
-- Rounds and chamfers: deselecting the last edge removes the round or chamfer. If you type a size before the edges are loaded, it is used.
+- **Make Unique** and **Explode** now work on parts and assemblies selected with the Parts scope (reported by mobilarte, #2).
+- Rounds and chamfers: deselecting the last edge removes the round or chamfer. If you type a size before the edges are loaded, it is used (reported by mobilarte, #3).
 - Drawing: a view is updated when the model, a material or a texture it shows changes. PDFs are only saved once the textures are loaded.
-- In the desktop version, links in the app (About Skraft, updates) now open in the browser.
+- In the desktop version, links in the app (About Skraft, updates) now open in the browser (reported by mobilarte, #1).
 - When you zoom in very close, faces behind the camera no longer sweep across the view. Edges no longer get thinner where they meet a face, and the axes are always visible on top of the edges they follow.
 
 ## [0.0.2] - 2026-11-22
