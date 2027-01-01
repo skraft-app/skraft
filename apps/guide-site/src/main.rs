@@ -214,7 +214,7 @@ fn render(markdown: &str) -> Page {
     let sections = sections(&events);
     let mut body = String::new();
     html::push_html(&mut body, events.into_iter());
-    let body = numbered(&body);
+    let body = scrollable_tables(&numbered(&body));
     Page { title, body, sections }
 }
 
@@ -333,6 +333,12 @@ fn png_size(path: &Path) -> Option<(u32, u32, bool)> {
     Some((at(16), at(20), animated))
 }
 
+/// Each table in a box of its own, which scrolls sideways when the table is wider than the page (a
+/// phone): the page never does.
+fn scrollable_tables(body: &str) -> String {
+    body.replace("<table>", "<div class=\"table\"><table>").replace("</table>", "</table></div>")
+}
+
 /// Each heading given an id from its words (`2-les-copies-restent-liées`), so that a link
 /// leads to a section: an app's help, a page to another.
 fn with_ids(mut events: Vec<Event<'_>>) -> Vec<Event<'_>> {
@@ -399,9 +405,9 @@ fn escape(text: &str) -> String {
 /// `(part, its words, [(page, its title)])`: the pages it has.
 type Contents<'a> = Vec<(&'a Part, String, Vec<(String, String)>)>;
 
-/// The menu beside a page: the parts, their pages, `here` lit.
-fn menu(contents: &Contents, label: &str, home: &str, here: &str) -> String {
-    let mut out = format!("<nav class=\"menu\" aria-label=\"{}\">\n", escape(label));
+/// The pages of the menu beside a page: the parts, their pages, `here` lit.
+fn menu(contents: &Contents, home: &str, here: &str) -> String {
+    let mut out = String::new();
     let lit = if here == HOME { r#" class="here" aria-current="page""# } else { "" };
     out.push_str(&format!("<ul class=\"home\">\n<li><a href=\"index.html\"{lit}>{}</a></li>\n</ul>\n", escape(home)));
     for (part, words, pages) in contents {
@@ -420,7 +426,6 @@ fn menu(contents: &Contents, label: &str, home: &str, here: &str) -> String {
             out.push_str("</ul>\n");
         }
     }
-    out.push_str("</nav>\n");
     out
 }
 
@@ -445,21 +450,42 @@ fn contents_body(contents: &Contents, w: &Words) -> String {
 }
 
 /// A page of `language` around `body`: its header leads to the contents, to the same page in
-/// the other languages (`page`, if it has a name), and to the app; `menu`, if any, beside it;
+/// the other languages (`page`, if it has a name), by a list that opens, and to the app; `menu`, if any, beside it;
 /// its footer to the home page (skraft.app), the source code and the licence.
 fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: &str, body: &str, menu: Option<&str>) -> String {
     let w = of(all, language);
     let site = w.title.clone();
     let full_title = if title == site { site.clone() } else { format!("{title} · {site}") };
-    let others: String = all
+    let languages: String = all
         .iter()
-        .filter(|(l, _)| l != language)
         .map(|(l, other)| {
             let target = page.map_or("index.html".to_string(), |p| format!("{p}.html"));
-            format!(r#"<a class="lang" href="../{l}/{target}" hreflang="{l}" lang="{l}">{}</a>"#, escape(&other.name))
+            let here = if l == language { r#" aria-current="true""# } else { "" };
+            format!(r#"<li><a href="../{l}/{target}" hreflang="{l}" lang="{l}"{here}>{}</a></li>"#, escape(&other.name))
         })
-        .collect::<Vec<_>>()
-        .join("");
+        .collect();
+    let languages = format!(
+        r#"<details class="langs"><summary><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="6.5"/><ellipse cx="8" cy="8" rx="2.8" ry="6.5"/><path d="M1.5 8h13"/></svg>{}<svg class="chevron" viewBox="0 0 10 10" width="10" height="10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5"/></svg></summary><ul>{languages}</ul></details>"#,
+        escape(&w.name)
+    );
+    let ways = format!(r#"{languages}<a class="try" href="../../">{} <span aria-hidden="true">→</span></a>"#, escape(&w.open_app));
+    // On a phone, the bar's button opens the menu over the page, with the bar's links above its
+    // pages: the bar has no room for them there.
+    let menu = menu.map(|pages| {
+        format!(
+            "<nav class=\"menu\" id=\"menu\" aria-label=\"{}\">\n<div class=\"ways\">{ways}</div>\n<div class=\"pages\" tabindex=\"-1\">\n{pages}</div>\n</nav>\n",
+            escape(&w.contents)
+        )
+    });
+    let menu_button = if menu.is_some() {
+        format!(
+            r#"<button type="button" class="menu-button" aria-label="{}" aria-controls="menu" aria-expanded="false"><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path class="lines" d="M2 4h12M2 8h12M2 12h12"/><path class="cross" d="{CROSS}"/></svg></button>
+"#,
+            escape(&w.contents)
+        )
+    } else {
+        String::new()
+    };
     format!(
         r#"<!doctype html>
 <html lang="{language}">
@@ -474,14 +500,14 @@ fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: 
 <body>
 <div class="sheet{wide}">
 <header class="bar">
-<a class="brand" href="index.html"><img src="../logo.svg" alt="" width="30" height="30"><span>{site}</span></a>
-<div class="search" role="search"><svg class="loupe" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5"/><path d="M10.2 10.2 15 15"/></svg><input type="search" placeholder="{search}" aria-label="{search}" autocomplete="off" spellcheck="false" data-none="{search_none}"><button type="button" class="clear" aria-label="{search_clear}" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5"/></svg></button><div class="results" hidden></div></div>
-<nav>{others}<a class="try" href="../../">{open_app} <span aria-hidden="true">→</span></a></nav>
+{menu_button}<a class="brand" href="index.html" aria-label="{site}"><img src="../logo.svg" alt="" width="30" height="30"><span>{site}</span></a>
+<div class="search" role="search"><svg class="loupe" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="6.5" cy="6.5" r="5"/><path d="M10.2 10.2 15 15"/></svg><input type="search" placeholder="{search}" aria-label="{search}" autocomplete="off" spellcheck="false" data-none="{search_none}"><button type="button" class="clear" aria-label="{search_clear}" hidden><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="{CROSS}"/></svg></button><div class="results" hidden></div></div>
+<nav>{ways}</nav>
 </header>
 {layout}
 <footer class="foot"><a href="{SITE}">skraft.app</a><a href="{REPOSITORY}">{source}</a><a href="{REPOSITORY}/blob/main/LICENSE">{license}</a></footer>
 </div>
-<script>{SEARCH_SCRIPT}</script>
+<script>{LANGUAGES_SCRIPT}{SEARCH_SCRIPT}</script>
 </body>
 </html>
 "#,
@@ -489,7 +515,6 @@ fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: 
         full_title = escape(&full_title),
         wide = if menu.is_some() { " wide" } else { "" },
         site = escape(&site),
-        open_app = escape(&w.open_app),
         source = escape(&w.source),
         license = escape(&w.license),
         search = escape(&w.search),
@@ -504,6 +529,9 @@ fn document(language: &str, all: &[(String, Words)], page: Option<&str>, title: 
     )
 }
 
+/// A cross, as a path in a 16 × 16 box: the button that empties the search, the one that closes
+/// the menu.
+const CROSS: &str = "M3.5 3.5 12.5 12.5M12.5 3.5 3.5 12.5";
 /// Skraft's home page: it sends the reader to their language.
 const SITE: &str = "https://skraft.app/";
 /// Skraft's source code.
@@ -541,7 +569,7 @@ fn write_site(guide: &Path, out: &Path) -> Result<usize, String> {
         }
         let w = of(&all, language);
         for (name, page) in &rendered {
-            let menu = menu(&contents, &w.contents, &w.home, name);
+            let menu = menu(&contents, &w.home, name);
             write(
                 &out.join(language).join(format!("{name}.html")),
                 &document(language, &all, Some(name), &page.title, &page.body, Some(&menu)),
@@ -553,7 +581,7 @@ fn write_site(guide: &Path, out: &Path) -> Result<usize, String> {
             Ok(markdown) => {
                 let mut page = render(&markdown);
                 page.body = sized(&page.body, &guide.join(language));
-                let menu = menu(&contents, &w.contents, &w.home, HOME);
+                let menu = menu(&contents, &w.home, HOME);
                 write(&out.join(language).join("index.html"), &document(language, &all, None, &w.title, &page.body, Some(&menu)))?;
                 // Searched first, as the menu shows it.
                 rendered.insert(0, ("index".to_string(), page));
@@ -639,10 +667,39 @@ const FONTS: [(&str, &[u8]); 3] = [
 ];
 
 /// On a page with its menu: the keys scroll the page (it has the focus), and the menu shows
-/// the page lit, scrolled to it — not to its top again at each page.
-const MENU_SCRIPT: &str = "(function () { var m = document.querySelector('.menu'), h = m && m.querySelector('.here'); \
-if (h) { m.scrollTop = h.offsetTop - m.clientHeight / 3; } var p = document.querySelector('.with-menu main'); \
-if (p && !location.hash) { p.focus({ preventScroll: true }); } })();";
+/// the page lit, scrolled to it — not to its top again at each page. On a phone, the bar's button
+/// opens the menu over the page; the button again, Esc or the search closes it.
+const MENU_SCRIPT: &str = r#"(function () {
+  var m = document.querySelector('.menu .pages'), h = m.querySelector('.here'), p = document.querySelector('.with-menu main');
+  var button = document.querySelector('.menu-button'), root = document.documentElement;
+  function reveal() { if (h) m.scrollTop = h.offsetTop - m.clientHeight / 3; }
+  function open(on) {
+    root.classList.toggle('menu-open', on); button.setAttribute('aria-expanded', on);
+    if (on) { reveal(); m.focus({ preventScroll: true }); }
+  }
+  button.addEventListener('click', function () { open(!root.classList.contains('menu-open')); });
+  document.querySelector('.search input').addEventListener('focus', function () { open(false); });
+  document.addEventListener('keydown', function (e) {
+    // The languages' list, open in the menu, closes first.
+    if (e.key === 'Escape' && !document.querySelector('.menu .langs[open]') && root.classList.contains('menu-open')) { open(false); button.focus(); }
+  });
+  // Back to a page the browser kept as it was left: its menu closed.
+  window.addEventListener('pageshow', function (e) { if (e.persisted) open(false); });
+  reveal();
+  if (!location.hash) p.focus({ preventScroll: true });
+})();"#;
+
+/// The languages' list (a `<details>`, which opens by itself): a click elsewhere or Esc closes it.
+const LANGUAGES_SCRIPT: &str = r#"(function () {
+  function close(but) { document.querySelectorAll('.langs[open]').forEach(function (d) { if (!d.contains(but)) d.open = false; }); }
+  document.addEventListener('click', function (e) { close(e.target); });
+  document.addEventListener('keydown', function (e) {
+    var d = e.key === 'Escape' && document.querySelector('.langs[open]');
+    if (d) { close(null); d.querySelector('summary').focus(); }
+  });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) close(null); });
+})();
+"#;
 
 /// The search field in the bar (docs/guide.md#search): the language's index read at its first
 /// focus; each word typed matches the start of a word, case and accents aside, a key's name any
@@ -853,6 +910,7 @@ const STYLE: &str = r#"@font-face {
   --hair: #d8d1c6;
   --accent: #d95f00;
   --on-accent: #ffffff;
+  --menu: 250px;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
 }
 @media (prefers-color-scheme: dark) {
@@ -893,13 +951,32 @@ a:hover { color: var(--accent); }
   font-size: 19px; font-weight: 600; letter-spacing: -.01em; text-decoration: none;
 }
 .brand img { display: block; width: 30px; height: 30px; }
+/* Above the menu, as wide as it: the rule after it goes on down between the menu and the page. */
+.wide .brand { flex: none; width: var(--menu); }
 .bar nav { display: flex; align-items: stretch; }
-.bar nav a { display: flex; align-items: center; padding: 0 16px; border-left: 1px solid var(--rule);
+.bar .try { display: flex; align-items: center; padding: 0 16px; border-left: 1px solid var(--rule);
   font-size: 14px; font-weight: 500; text-decoration: none; white-space: nowrap; }
-.bar .lang { color: var(--soft); font: 12px/1 var(--mono); }
-.bar .lang:hover { background: var(--ink); color: var(--paper); }
-.bar .try { gap: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
-.bar .try:hover { color: var(--on-accent); filter: brightness(.93); }
+/* The languages: the page's, a list of them all under it, however many. */
+.langs { position: relative; border-left: 1px solid var(--rule); }
+.langs summary { display: flex; align-items: center; justify-content: center; gap: 8px; height: 100%; padding: 0 14px;
+  color: var(--soft); font: 12px/1 var(--mono); white-space: nowrap; list-style: none; cursor: pointer; }
+.langs summary::-webkit-details-marker { display: none; }
+.langs summary:hover, .langs[open] summary { color: var(--ink); }
+.langs summary:focus-visible { outline-offset: -4px; }
+.langs svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.langs[open] .chevron { transform: rotate(180deg); }
+.langs ul { position: absolute; z-index: 1; top: 100%; right: -1px; min-width: calc(100% + 2px); max-height: min(60vh, 420px); overflow-y: auto;
+  margin: 0; padding: 0; list-style: none; border: 1px solid var(--rule); background: var(--paper); box-shadow: 0 10px 24px rgb(0 0 0 / .14); }
+.langs li { margin: 0; border-top: 1px solid var(--hair); }
+.langs li:first-child { border-top: 0; }
+.langs li a { display: block; margin: 0; padding: 10px 14px; font-size: 14px; line-height: 1.35; text-decoration: none; white-space: nowrap; }
+.langs li a:hover { background: var(--ink); color: var(--paper); }
+.langs li a[aria-current] { box-shadow: inset 3px 0 var(--accent); font-weight: 600; }
+.bar .try, .menu .ways .try { gap: 6px; background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.bar .try:hover, .menu .ways .try:hover { color: var(--on-accent); filter: brightness(.93); }
+
+/* The menu's button and the bar's links in the menu: on a phone only. */
+.menu-button, .menu .ways { display: none; }
 
 /* The search: the bar's cell between the logo and the links, the field filling it, a magnifier
    at its start; its results under the bar, across it. */
@@ -915,7 +992,7 @@ a:hover { color: var(--accent); }
 .search .clear:focus-visible { outline-offset: -4px; }
 /* The browser's own cross, replaced by the one above. */
 .search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; display: none; }
-.search input { flex: 1; min-width: 0; margin: 0; padding: 0 16px 0 10px; border: 0; border-radius: 0;
+.search input { flex: 1; min-width: 0; text-overflow: ellipsis; margin: 0; padding: 0 16px 0 10px; border: 0; border-radius: 0;
   background: transparent; color: var(--ink); font: 15px/1.2 "IBM Plex Sans", system-ui, sans-serif; -webkit-appearance: none; appearance: none; }
 .search input::placeholder { color: var(--soft); }
 .search input:focus, .search input:focus-visible { outline: 0; }
@@ -933,8 +1010,8 @@ main mark.hit { background: color-mix(in srgb, var(--accent) 28%, transparent); 
 .search .none { margin: 0; padding: 12px 18px; color: var(--soft); font-size: 14px; }
 
 /* The footer: the sheet's bottom row, its rule above; the way out of the guide. */
-.foot { display: flex; flex-wrap: wrap; border-top: 1.5px solid var(--rule); font: 12px/1 var(--mono); }
-.foot a { padding: 11px 16px; border-right: 1px solid var(--rule); color: var(--soft); text-decoration: none; }
+.foot { display: flex; flex-wrap: wrap; justify-content: flex-end; border-top: 1.5px solid var(--rule); font: 12px/1 var(--mono); }
+.foot a { padding: 11px 16px; border-left: 1px solid var(--rule); color: var(--soft); text-decoration: none; }
 .foot a:hover { background: var(--ink); color: var(--paper); }
 
 /* The page: a sheet, its frame and its hairline beside; the bar at its top, the text under. */
@@ -949,7 +1026,7 @@ main mark.hit { background: color-mix(in srgb, var(--accent) 28%, transparent); 
 /* A page with its menu: the sheet as high as the window, its bar on top; the menu and the page
    beside it scroll each in its own column, the window not at all. */
 .sheet.wide { max-width: 1140px; margin: 24px auto; height: calc(100vh - 48px); height: calc(100dvh - 48px); display: flex; flex-direction: column; }
-.with-menu { flex: 1; min-height: 0; display: grid; grid-template-columns: 250px minmax(0, 1fr); }
+.with-menu { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--menu) minmax(0, 1fr); }
 .with-menu main { grid-column: 2; grid-row: 1; min-width: 0; overflow-y: auto; border-left: 1px solid var(--rule); }
 .with-menu main:focus { outline: 0; }
 /* Their scroll bars: a thin line in the theme's colours, not the system's bars (Windows, macOS
@@ -957,15 +1034,16 @@ main mark.hit { background: color-mix(in srgb, var(--accent) 28%, transparent); 
    Firefox (-moz-appearance): set, it would make the others drop ::-webkit-scrollbar, and
    Firefox takes any ::-webkit- selector as known. */
 @supports (-moz-appearance: none) {
-  .with-menu main, .menu { scrollbar-width: thin; scrollbar-color: var(--hair) transparent; }
-  .with-menu main:hover, .menu:hover { scrollbar-color: var(--soft) transparent; }
+  .with-menu main, .pages { scrollbar-width: thin; scrollbar-color: var(--hair) transparent; }
+  .with-menu main:hover, .pages:hover { scrollbar-color: var(--soft) transparent; }
 }
-.with-menu main::-webkit-scrollbar, .menu::-webkit-scrollbar { width: 4px; }
-.with-menu main::-webkit-scrollbar-track, .menu::-webkit-scrollbar-track { background: transparent; }
-.with-menu main::-webkit-scrollbar-thumb, .menu::-webkit-scrollbar-thumb { background: var(--hair); border-radius: 2px; }
-.with-menu main:hover::-webkit-scrollbar-thumb, .menu:hover::-webkit-scrollbar-thumb { background: var(--soft); }
-.menu { grid-column: 1; grid-row: 1; position: relative; min-height: 0; overflow-y: auto; padding: 0 0 28px; font-size: 14px;
-  scrollbar-gutter: stable; }
+.with-menu main::-webkit-scrollbar, .pages::-webkit-scrollbar { width: 4px; }
+.with-menu main::-webkit-scrollbar-track, .pages::-webkit-scrollbar-track { background: transparent; }
+.with-menu main::-webkit-scrollbar-thumb, .pages::-webkit-scrollbar-thumb { background: var(--hair); border-radius: 2px; }
+.with-menu main:hover::-webkit-scrollbar-thumb, .pages:hover::-webkit-scrollbar-thumb { background: var(--soft); }
+.menu { grid-column: 1; grid-row: 1; display: flex; flex-direction: column; min-height: 0; font-size: 14px; }
+.menu .pages { flex: 1; position: relative; min-height: 0; overflow-y: auto; padding: 0 0 28px; scrollbar-gutter: stable; }
+.menu .pages:focus { outline: 0; }
 /* A part: a band across the menu, its rules above and under; a part within it: a hairline
    above its name. */
 .menu .part { margin: 12px 8px 4px; padding: 0 8px; color: var(--soft); font: 11px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
@@ -993,6 +1071,14 @@ strong { font-weight: 600; }
 
 .sheet main img { display: block; max-width: 100%; height: auto; margin: 18px auto; border: 1px solid var(--rule); }
 code { font: 0.88em var(--mono); padding: 0.05em 0.35em; border: 1px solid var(--hair); background: color-mix(in srgb, var(--hair) 25%, transparent); }
+/* A long path goes to the next line; in a table, it would squeeze its column instead. */
+code { overflow-wrap: anywhere; }
+td code { overflow-wrap: normal; white-space: nowrap; }
+.table { margin: 0 0 16px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 6px 14px 6px 0; border-bottom: 1px solid var(--hair); text-align: left; vertical-align: top; }
+th { border-bottom-color: var(--rule); font-weight: 600; }
+th:last-child, td:last-child { padding-right: 0; }
 pre { padding: 12px 14px; border: 1px solid var(--rule); overflow-x: auto; }
 pre code { padding: 0; border: 0; background: none; }
 
@@ -1009,25 +1095,59 @@ pre code { padding: 0; border: 0; background: none; }
 .contents a:hover::before, ul.contents a:hover::before { color: inherit; }
 h1 + h2 { border-top: 0; color: var(--soft); font: 12px/1.5 var(--mono); margin: 18px 0 0; padding: 0; }
 
+/* No room for the sheet's margin on its sides (its width and 24px each): it fills the window,
+   without its frame, above and below too. */
+@media (max-width: 907px) { .sheet { max-width: none; margin: 0; border: 0; outline: 0; } }
+@media (max-width: 1187px) {
+  .sheet.wide { max-width: none; height: 100vh; height: 100dvh; margin: 0; border: 0; outline: 0; }
+}
+/* A phone: the window scrolls, not the page and its menu. */
 @media (max-width: 700px) {
-  .brand { padding: 8px 12px; font-size: 16px; }
-  .brand img { width: 26px; height: 26px; }
-  .bar nav a { padding: 0 10px; font-size: 13px; }
-  /* The search on a row of its own, under the logo and the links. */
-  .bar { flex-wrap: wrap; }
-  .search { order: 3; flex-basis: 100%; height: 42px; border-left: 0; border-top: 1px solid var(--rule); }
+  html { scroll-padding-top: 62px; }
+  .sheet.wide { display: block; height: auto; }
+  .sheet main { padding: 20px 16px 24px; }
+  /* The bar on one row: the menu's button, the logo, the search. */
+  .bar { z-index: 2; height: 50px; }
+  .brand, .wide .brand { flex: none; width: auto; padding: 0 12px; }
+  .wide .brand span, .wide .bar nav { display: none; }
+  .menu-button { display: grid; place-items: center; flex: none; width: 50px; padding: 0;
+    border: 0; border-right: 1px solid var(--rule); background: none; color: var(--ink); cursor: pointer; }
+  .menu-button:focus-visible { outline-offset: -4px; }
+  .menu-button svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .menu-button .cross, .menu-open .menu-button .lines { display: none; }
+  .menu-open .menu-button .cross { display: inline; }
   .search .loupe { margin-left: 12px; }
-  .foot a { padding: 11px 12px; }
-  .sheet { margin: 14px 10px 24px; outline-offset: 4px; }
-  .sheet main { padding: 18px 16px 22px; }
-  /* The menu under the page. */
+  /* 16px: under it, Safari on iOS zooms the page in when the field takes the focus. */
+  .search input { font-size: 16px; }
+  .bar .try { padding: 0 10px; font-size: 13px; }
+  .foot a { padding: 14px 9px; }
+  /* The menu over the page, under the bar, its first row the links the bar leaves out, above
+     the pages, which scroll alone. */
   .with-menu { display: block; }
-  /* On a phone, the window scrolls: the menu under the page. */
-  .sheet.wide { height: auto; display: block; margin: 14px 10px 24px; }
   .with-menu main { border-left: 0; overflow: visible; }
-  .menu { overflow: visible; border-top: 1.5px solid var(--rule); }
+  .menu { display: none; position: fixed; z-index: 1; inset: 50px 0 0; background: var(--paper); font-size: 16px; }
+  .menu .pages { overscroll-behavior: contain; }
+  .menu-open, .menu-open body { overflow: hidden; }
+  .menu-open .menu { display: flex; }
+  .menu a { padding: 9px 8px; }
+  .menu .ways { position: relative; z-index: 1; display: flex; flex: none; border-bottom: 1px solid var(--rule); }
+  .menu .langs, .menu .ways .try { flex: 1 1 0; height: 46px; }
+  .menu .langs { border-left: 0; }
+  .menu .langs summary { font-size: 13px; }
+  .menu .langs ul { left: 0; right: 0; border-left: 0; }
+  .menu .langs li a { padding: 12px 14px; font-size: 16px; }
+  .menu .ways .try { display: flex; align-items: center; justify-content: center; margin: 0; padding: 0 8px;
+    font-size: 14px; white-space: nowrap; }
   h1 { font-size: 28px; }
   h2 { font-size: 18px; }
+  .table { font-size: 14px; line-height: 1.4; }
+  th, td { padding-right: 10px; hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 8 3 3; }
+  td code { white-space: normal; hyphens: none; -webkit-hyphens: none; }
+}
+/* Without scripts, no button opens the menu: it stays under the page. */
+@media (max-width: 700px) and (scripting: none) {
+  .menu-button { display: none; }
+  .menu { display: block; position: static; border-top: 1.5px solid var(--rule); }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 "#;
@@ -1142,6 +1262,11 @@ mod tests {
         // The style sheet linked with its version.
         let html = std::fs::read_to_string(out.join("fr/cuboid.html")).unwrap();
         assert!(html.contains(&format!("guide.css?v={}", style_version())), "{html}");
+        // On a phone: the menu opened by the bar's button, the bar's links in it, a wide table in
+        // its own box.
+        assert!(html.contains(r#"aria-controls="menu""#) && html.contains(r#"id="menu""#), "{html}");
+        assert!(html.contains(r#"<div class="ways"><details class="langs">"#), "{html}");
+        assert!(html.contains(r#"<div class="table"><table>"#) && html.contains("</table></div>"), "{html}");
         // The search index: every section leads to a heading of its page, its words there.
         for language in languages(&guide).unwrap() {
             let index: serde_json::Value =
