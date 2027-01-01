@@ -54,6 +54,9 @@ differently, what was broken and works now. Not how it was done.
      only (`locales/fr.yml`), by their English meaning followed by the French label the user
      sees: **Copy along a line** (« Copier en ligne »). No branch names, crate names, file
      names or commit hashes.
+   - **Credit who reported it**, as `CONTRIBUTING.md` promises: the item that answers an issue
+     of the "People to credit" list ends with `(reported by <login>, #84).`, or `(suggested by
+     <login>, #84).` for an idea. No `@`, which would notify them.
    - The most important items first in each section. One line each, a second sentence only
      when needed.
    - 0.0.1, the first test version, is an overview paragraph only (already in
@@ -64,6 +67,8 @@ differently, what was broken and works now. Not how it was done.
 5. **Version bump**, if the workspace version is not already `<version>`: `version` in the
    root `Cargo.toml`, then `cargo update --workspace` for `Cargo.lock`.
 6. **Check** `scripts/release-notes.sh <version>` prints the entry (it is the GitHub
-   Release's text).
+   Release's text). Then `scripts/changelog.sh --uncredited`: it lists the people the entry
+   forgets. Credit them, or tell the user which ones are left out and why (an issue only
+   mentioned, work the user does not feel).
 7. **Hand over.** Show the entry to the user for review. Never commit or tag: the user does
    it, e.g. `git tag v<version> && git push origin v<version>`.
