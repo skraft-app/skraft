@@ -48,7 +48,7 @@ jobs:
           key: web
 
       # wasm-pack for the three wasm, cargo-about for the third-party notices.
-      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2
+      - uses: taiki-e/install-action@72c3ce8c13229c05980c8b8d810f42bc12148908 # v2
         with:
           tool: wasm-pack@0.15.1,cargo-about@0.9.3
 
@@ -74,7 +74,7 @@ jobs:
           done
           du -ah dist/web
 
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist/web
 
