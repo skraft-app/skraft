@@ -46,6 +46,10 @@ in `lib.rs`), 84 pt are left for the traffic lights and a gap before the mark
 (`ViewportCommand::StartDrag`) and a double-click zooms it. The window title is still set
 (Window menu, Mission Control).
 
+On every platform, the title (the page's, in a browser) is set when it changes only
+(`window/title.rs`). **Why:** egui asks for a frame at each viewport command: one sent at each
+frame kept an idle window drawing, for a third of a core.
+
 ## Native menus on macOS
 
 `native_menu.rs`, `muda`: the app menu (About, Preferences, Services, Hide, Hide others, Show
