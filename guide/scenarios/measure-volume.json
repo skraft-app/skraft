@@ -16,7 +16,9 @@
     {"shot": "measure-volume-02-part", "around": "view"},
     {"note": "The second board with it.", "call": "tool.input", "params": {"inputs": [{"click": {"at": [560, 190, 50], "toggle": true}}]}},
     {"call": "app.wait", "params": {"idle": true}},
-    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "2 pièces : 5,2 dm³"}},
+    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "2 pièces : 5,2 dm³"}, "language": "fr"},
+    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "2 parts: 5,2 dm³"}, "language": "en"},
+    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "2 Teile: 5,2 dm³"}, "language": "de"},
     {"shot": "measure-volume-03-total", "around": "view"},
     {"call": "tool.input", "params": {"inputs": [{"key": {"name": "escape"}}, {"tool": "select"}]}}
   ]
