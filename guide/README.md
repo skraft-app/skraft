@@ -205,6 +205,7 @@ page is in a part and every heading's French is its keys'.
 
 - [La liste des pièces](fr/parts.md) · [The parts list](en/parts.md)
 - [Les groupes](fr/parts-groups.md) · [Groups](en/parts-groups.md)
+- [L'orientation des pièces](fr/parts-orientation.md)
 - [Trier et numéroter](fr/sort-parts.md) · [Sorting and numbering](en/sort-parts.md)
 - [Cocher des pièces](fr/check-parts.md) · [Checking parts](en/check-parts.md)
 - [Imprimer la liste](fr/print-parts.md) · [Printing the list](en/print-parts.md)

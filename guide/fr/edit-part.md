@@ -14,9 +14,14 @@ Dessous :
 - « Matériau », choisi dans la liste des matières, chacune avec l'icône de son type et sa
   couleur, et « Finition » ;
 - « Provenance » : « Fabriqué », « Acheté » ou « Existant » ;
+- « Description » et « URL », facultatives : ce qu'est la pièce, d'où elle vient.
+
+Une page « Axes » a deux cases :
+
 - « Symétrique » : la pièce est sa propre image en miroir, ses exemplaires en miroir comptent
   avec les autres ;
-- « Description » et « URL », facultatives : ce qu'est la pièce, d'où elle vient.
+- « Ignorer l'alerte d'orientation » : la liste ne signale plus que la pièce est plus épaisse que
+  large (voir [L'orientation des pièces](parts-orientation.md)).
 
 Une page « Options de débit » s'ajoute quand la pièce est dans un bois massif, un panneau ou un profilé,
 pour [une surcote](allowance.md) ou [plusieurs couches](glued-layers.md), et une page « Propriétés »
