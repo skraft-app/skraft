@@ -1,12 +1,25 @@
 <!-- src: b2275020a7a3 -->
 # Positioning an element
 
+<!-- src: 2633fd866adc -->
+You can position a text, a shape, a view, a parts list or a composition with the mouse, or to the
+millimeter in the entity info.
+
+<!-- src: 414b8355e310 -->
+## Snapping
+
 <!-- src: e17b4450b77c -->
 The pointer snaps to the corners, centers, ends and midpoints of elements and to the vertices of
 views. It also snaps to the sheet itself: its corners, the midpoints of its sides and its center,
 and the same points on its border. If none of these is close enough, the pointer aligns with them,
 and a red or green dotted line appears. You can use this to center a title on the sheet, for
 example. Otherwise, the pointer follows the grid of the sheet.
+
+<!-- src: fa413a31f52f -->
+The same applies when you move an element: its corners, sides and center snap in the same way.
+
+<!-- src: 089c33b1d398 -->
+## The position
 
 <!-- src: 5c2724e6ec99 -->
 “Position”, at the bottom of the entity info, shows where the selected element is. The element can be

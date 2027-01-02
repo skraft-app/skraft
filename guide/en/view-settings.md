@@ -13,6 +13,15 @@ Select a view to display its bar. These buttons take effect right away:
 If other views are projected from this one, only the straight directions are available, without
 perspective. A projected view has no bar, because it follows its base view.
 
+<!-- src: dd855ce7464f -->
+You can also turn and enlarge a selected view with the mouse: see [Orient View](orient-view.md).
+
+<!-- src: 18a5a2dfb5ab -->
+The other settings are in the entity info when the view is selected.
+
+<!-- src: 6f50b93077a9 -->
+![The entity info of a view](../images/en/drawing-tools-07-view-info.png)
+
 <!-- src: ee90263803f8 -->
 ## The frame
 

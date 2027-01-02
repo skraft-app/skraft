@@ -81,10 +81,9 @@ below shows a seven-sided top drawn on the front edge of a board.
 <!-- src: 3058f349e481 -->
 ![Drawing from a side: click both ends of the side on the edge of the board, the polygon follows the pointer, then set the height](../images/en/regular-prism-07-from-side.png)
 
-<!-- src: ef38fe442538 -->
+<!-- src: 810634e188ce -->
 In a drawing, you can dimension from the center of a regular prism as you would from a vertex. Use
-“Dimension” from the center to a corner to show the radius (see
-[Dimensioning and annotating a sheet](dimensions.md)).
+“Dimension” from the center to a corner to show the radius (see [Dimension](dim-linear.md)).
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions

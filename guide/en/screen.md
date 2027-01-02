@@ -77,9 +77,14 @@ The “Role” of a body is “Machining” (it removes material), “Blank” (
 (only the material it overlaps is kept). The setting is grayed out when the body follows another part, and
 its tooltip tells you why.
 
-<!-- src: 1096487a3fd3 -->
-The panel grows by itself when the window is tall enough. To choose its height, drag its bottom edge.
-Double-click that edge to go back to the automatic height.
+<!-- src: a6af88a8112a -->
+For a part or a module, the section above the line ends with its “Volume” and, if all its materials have
+a density, its “Mass”. To measure several parts together, use [Measure Volume](measure-volume.md).
+
+<!-- src: d39e3a12a56c -->
+The panel grows by itself to show everything it contains, if the window is tall enough. To set its height
+yourself, drag its bottom edge. Double-click that edge to fit the panel to its content and let it grow by
+itself again.
 
 <!-- src: 9d544e7282b3 -->
 ## The order of the “Navigator”
