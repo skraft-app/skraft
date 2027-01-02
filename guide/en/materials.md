@@ -105,9 +105,9 @@ Drag the rows by their handle to reorder them.
 <!-- src: 16c6bececd5e -->
 ![A default price, and a different price for one thickness](../images/en/materials-02-prices.png)
 
-<!-- src: ec22233ceb7c -->
-The “Parts list” uses these values to calculate the mass and cost of each group. The currency is set
-in the model's settings.
+<!-- src: fa926b713914 -->
+The “Parts list” uses these values to calculate the mass and cost of each group. The currency symbol
+is the one chosen in the model's [settings](preferences.md).
 
 <!-- src: 5f52e69e3c74 -->
 ### Cutting options
