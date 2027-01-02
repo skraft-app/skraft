@@ -648,6 +648,36 @@ struct Share {
     cost: Option<f64>,
 }
 
+/// The stock a part of `dims` (length, width, thickness) at the standard `std` is cut from: the
+/// key its rates are given at, its dimensions (thickness, width, length; those known). A generic
+/// material's: the part itself, at its default rates alone.
+fn stock_of(material: &MaterialSpec, std: StdDim, [l, w, t]: [f64; 3]) -> (Std, [Option<f64>; 3]) {
+    match (material, std) {
+        (MaterialSpec::Sheet { formats, .. }, StdDim::Thickness(th)) => {
+            let format = formats.first().copied();
+            (Std::Thickness(th), [Some(th), format.map(|f| f[1]), format.map(|f| f[0])])
+        }
+        (MaterialSpec::Solid { .. }, StdDim::Thickness(rough)) => (Std::Thickness(rough), [Some(rough), None, None]),
+        (MaterialSpec::Profile { lengths, .. }, StdDim::Section([sw, st])) => {
+            (Std::Section([sw, st]), [Some(st), Some(sw), lengths.first().copied()])
+        }
+        _ => (Std::Thickness(t), [Some(t), Some(w), Some(l)]),
+    }
+}
+
+/// What `part`, `volume` mm³ of its material, weighs (kg): as it is made, machined, where a
+/// group's mass is its stock's ([`Group::mass`]); its coverings left out. `dims`: its length,
+/// width, thickness. None without a material giving its density there.
+pub fn mass_of(doc: &Document, part: &crate::Part, dims: [f64; 3], volume: f64) -> Option<f64> {
+    let Spec::Material { kind, rates, .. } = &doc.material(part.material?).ok()?.spec else { return None };
+    let tolerance = tolerance(&doc.settings().units);
+    let (_, own_cut, layers) = cut_of(doc, part.material, part);
+    let dims = [dims[0], dims[1], dims[2] / f64::from(layers)];
+    let (std, _) = kind.standard(dims, own_cut, tolerance);
+    let (key, stock) = stock_of(kind, std, dims);
+    Some(rates.kg_per_mm3(key, None, tolerance, stock)? * volume)
+}
+
 /// A row's share of its group's totals, all its pieces' (docs/decisions/0064-material-standards-and-parts-list-groups.md):
 /// the stock they take at their cutting dimensions ([`Row::cut_size`]) — a sheet's area at its thickness, solid wood's volume at its rough thickness, a
 /// profile's length at its section, a generic part's own volume —, its mass and cost from the
@@ -664,21 +694,15 @@ fn share_of(spec: Option<&Spec>, kind: &GroupKind, row: &Row, tolerance: f64) ->
         GroupKind::Material { dim, .. } => *dim,
         _ => StdDim::None,
     };
-    // The stock's measure, its key, its dimensions (thickness, width, length), the volume taken.
-    let (total, key, stock, volume) = match (material, std) {
-        (MaterialSpec::Sheet { formats, .. }, StdDim::Thickness(th)) => {
-            let format = formats.first().copied();
-            (Some(Total::Area(n * cl * cw)), Std::Thickness(th), [Some(th), format.map(|f| f[1]), format.map(|f| f[0])], n * cl * cw * th)
-        }
-        (MaterialSpec::Solid { .. }, StdDim::Thickness(rough)) => {
-            (Some(Total::Volume(n * cl * cw * rough)), Std::Thickness(rough), [Some(rough), None, None], n * cl * cw * rough)
-        }
-        (MaterialSpec::Profile { lengths, .. }, StdDim::Section([sw, st])) => {
-            (Some(Total::Length(n * cl)), Std::Section([sw, st]), [Some(st), Some(sw), lengths.first().copied()], n * cl * sw * st)
-        }
-        // A generic material: the part itself, its default value alone.
-        _ => (None, Std::Thickness(t), [Some(t), Some(w), Some(l)], n * l * w * t),
+    // The stock's measure and the volume taken.
+    let (total, volume) = match (material, std) {
+        (MaterialSpec::Sheet { .. }, StdDim::Thickness(th)) => (Some(Total::Area(n * cl * cw)), n * cl * cw * th),
+        (MaterialSpec::Solid { .. }, StdDim::Thickness(rough)) => (Some(Total::Volume(n * cl * cw * rough)), n * cl * cw * rough),
+        (MaterialSpec::Profile { .. }, StdDim::Section([sw, st])) => (Some(Total::Length(n * cl)), n * cl * sw * st),
+        // A generic material: the part itself.
+        _ => (None, n * l * w * t),
     };
+    let (key, stock) = stock_of(material, std, [l, w, t]);
     Share {
         total,
         mass: rates.kg_per_mm3(key, None, tolerance, stock).map(|k| k * volume),
@@ -773,6 +797,31 @@ mod tests {
         assert_eq!(rows[1].quantity(), 1);
         assert_eq!(rows[1].dims, Some([50.0, 50.0, 700.0]));
         let _ = part_row(&rows, &shelf.name);
+    }
+
+    #[test]
+    fn a_part_weighs_its_own_volume_at_its_material_s_density() {
+        use crate::document::{Density, MassUnit, Per, Rated, Rates};
+        let mut h = History::new(Document::new());
+        let root = h.document().root();
+        let material = h
+            .apply(Operation::AddMaterial { name: "Chêne".into(), color: [200, 170, 120], kind: Some(MaterialKind::Solid), spec: None })
+            .unwrap()
+            .material
+            .unwrap();
+        let primitive = Primitive::Box { origin: DVec3::ZERO, size: DVec3::new(600.0, 400.0, 18.0) };
+        h.apply(Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: Some(material) })
+            .unwrap();
+        let weigh = |h: &History| {
+            let doc = h.document();
+            let id = doc.parts_below(root)[0].part;
+            mass_of(doc, doc.part(id).unwrap(), [600.0, 400.0, 18.0], 2_000_000.0)
+        };
+        assert_eq!(weigh(&h), None, "no density");
+        let densities = Rated { default: Some(Density { value: 700.0, mass: MassUnit::Kg, per: Per::M3 }), by_std: Vec::new() };
+        h.apply(Operation::SetMaterialRates { material, rates: Rates { densities, ..Default::default() } }).unwrap();
+        // The volume given, machined: not its stock's.
+        assert!(weigh(&h).is_some_and(|m| (m - 1.4).abs() < 1e-9), "{:?}", weigh(&h));
     }
 
     #[test]
