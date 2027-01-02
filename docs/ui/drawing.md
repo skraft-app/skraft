@@ -539,8 +539,9 @@ the sheet is off screen.
   alone, or added with Shift), drawn where it goes and changed once let go (one `SetElement`,
   a `Batch` of them for several): a base view anywhere, a projected view along its side only —
   it stays aligned (its distance to its base changes); what a view carries (its projections,
-  its dimensions) goes with it, not moved twice. Let go over another sheet, it moves there
-  ([Moving between sheets](#moving-between-sheets)).
+  its dimensions) goes with it, not moved twice. A linear dimension's line goes across itself
+  (`line_moved`): alone, as by its [handle](#handles) (`line_at`), its snapping too. Let go
+  over another sheet, it moves there ([Moving between sheets](#moving-between-sheets)).
 - **Projected views** (`drawing.project_view`, « Vue projetée », the view picked a straight
   one): the pointer off the base view's frame shows, dashed, the frame of the view projected
   to the side it is on — the side where it is the farthest out, the frame's half sizes
@@ -789,8 +790,9 @@ once when the drag starts, what moves with it left out): one of its 4 corners or
 point, its centre on the paper's; else, each axis apart, one of its sides or its middle aligned,
 its middle alone with the paper's centre; else its low side on the grid. Of the paper, it takes
 only the corners, its own and its border's: with the sides' middles, a corner would align with
-the centre's lines, which only its middle does. A projected view or a linear dimension, which go along one axis, snap along that one only
-(not at all in a turned composition). Carried over another sheet, it follows the pointer.
+the centre's lines, which only its middle does. A projected view or a linear dimension picked with
+others, which go along one axis, snap along that one only (not at all in a turned composition, nor
+for a slanted dimension). Carried over another sheet, it follows the pointer.
 
 The dimension tools have their own snapping, on the views' vertices and edges.
 

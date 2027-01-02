@@ -222,14 +222,18 @@ pub(super) struct Moving {
     pub(super) align: Vec<DVec2>,
     /// The paper's centre, which its box's middle snaps on.
     pub(super) centre: Option<DVec2>,
-    /// The sheet's axes it can move along (a projected view, a linear dimension: one).
+    /// The sheet's axes it can move along (a projected view, a linear dimension: one; a slanted
+    /// one: none).
     pub(super) free: (bool, bool),
+    /// The way each linear dimension's offset goes ([`dim_normal`]).
+    pub(super) normals: HashMap<Id, DVec2>,
     /// The level open is turned from the sheet.
     pub(super) turned: bool,
 }
 
-/// The axes (of the level) the elements `moved` can go along together.
-fn free_axes(d: &Drawing, moved: &[Id]) -> (bool, bool) {
+/// The axes (of the level) the elements `moved` can go along together; `normals`: the way
+/// the linear dimensions among them go.
+fn free_axes(d: &Drawing, moved: &[Id], normals: &HashMap<Id, DVec2>) -> (bool, bool) {
     let mut free = (true, true);
     for id in moved.iter().filter(|id| !carried(d, **id, moved)) {
         match d.element(*id).map(|el| &el.kind) {
@@ -237,9 +241,8 @@ fn free_axes(d: &Drawing, moved: &[Id]) -> (bool, bool) {
                 let along_x = side.dir().x != 0.0;
                 free = (free.0 && along_x, free.1 && !along_x);
             }
-            Some(ElementKind::Dimension(Dimension { kind, .. })) if let Some((orient, _)) = kind.line() => {
-                let along_x = matches!(orient, Orient::Vertical);
-                free = (free.0 && along_x, free.1 && !along_x);
+            Some(ElementKind::Dimension(_)) if let Some(n) = normals.get(id) => {
+                free = (free.0 && n.y.abs() < 1e-9, free.1 && n.x.abs() < 1e-9);
             }
             _ => {}
         }
@@ -269,7 +272,17 @@ pub(super) fn start_moving(e: &Editor, st: &mut SheetState, sheet: Id, to: Conta
     let (on, align) = sheet_points(e, d, &mut st.views, sheet, &open, &skip, false);
     let turned = place.matrix2.x_axis.y.abs() > 1e-12 || place.matrix2.x_axis.x < 0.0;
     let centre = d.sheet(sheet).map(|s| s.paper.size() / 2.0);
-    Moving { from, bounds, on, align, centre, free: free_axes(d, &st.selected), turned }
+    let dims: Vec<(Id, &Dimension)> = st
+        .selected
+        .iter()
+        .filter_map(|id| match &d.element(*id)?.kind {
+            ElementKind::Dimension(dim) => Some((*id, dim)),
+            _ => None,
+        })
+        .collect();
+    let normals = dims.into_iter().filter_map(|(id, dim)| Some((id, dim_normal(e, st, dim)?))).collect();
+    let free = free_axes(d, &st.selected, &normals);
+    Moving { from, bounds, on, align, centre, free, normals, turned }
 }
 
 impl Moving {

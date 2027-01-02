@@ -464,7 +464,13 @@ fn start_drag(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
                         }
                         st.selected.push(v);
                     }
-                    st.moving = Some(start_moving(e, st, id, to, place, lv.to_sheet(p)));
+                    // A linear dimension alone: its line, as by its handle.
+                    if let Some(g) = line_at(e, st, &lv, p) {
+                        let line = dim_line(e, st, id, &g);
+                        st.grip = Some(Grip { line, ..g });
+                    } else {
+                        st.moving = Some(start_moving(e, st, id, to, place, lv.to_sheet(p)));
+                    }
                 }
                 // A finger pans the board, as it turns the 3D view (docs/ui/touch.md).
                 None if ui.input(|i| i.any_touches()) => st.finger_pan = true,
@@ -609,12 +615,15 @@ fn end_drags(
         }
         st.amend = Some(Grip { kind, ..g });
     }
-    if response.drag_stopped() && st.moving.take().is_some() && offset != DVec2::ZERO {
+    if response.drag_stopped()
+        && let Some(m) = st.moving.take()
+        && offset != DVec2::ZERO
+    {
         if let Some(to) = drop_on {
             drop_on_sheet(e, st, board, id, to, offset);
             ui.ctx().request_repaint();
         } else {
-            let mut ops: Vec<Operation> = moves(e.document().drawing(), &st.selected, offset)
+            let mut ops: Vec<Operation> = moves(e.document().drawing(), &st.selected, offset, &m.normals)
                 .into_iter()
                 .map(|(element, kind)| Operation::SetElement { element, kind })
                 .collect();
@@ -738,7 +747,7 @@ fn previewed(e: &Editor, st: &SheetState, s: &OnSheet<'_>, aim: Option<Aim>, off
         (Some(g), Some(p)) => Some((g.element, regrip(g, s.grip_to(aim, g, p), shift))),
         _ => None,
     };
-    match st.moving {
+    match &st.moving {
         _ if let Some((id, kind)) = gripped.or_else(|| st.tried()) => {
             let mut d = e.document().drawing().clone();
             if let Some(el) = d.element_mut(id) {
@@ -746,9 +755,9 @@ fn previewed(e: &Editor, st: &SheetState, s: &OnSheet<'_>, aim: Option<Aim>, off
             }
             Some(d)
         }
-        Some(_) if offset != DVec2::ZERO => {
+        Some(m) if offset != DVec2::ZERO => {
             let mut d = e.document().drawing().clone();
-            for (v, kind) in moves(&d, &st.selected, offset) {
+            for (v, kind) in moves(&d, &st.selected, offset, &m.normals) {
                 if let Some(el) = d.element_mut(v) {
                     el.kind = kind;
                 }
@@ -1328,11 +1337,9 @@ mod tests {
         egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
     }
 
-    /// A run from a corner through points clicked, taken up again to add one and take one off; a
-    /// note, a hole's telling it, an edge's to write.
-    #[test]
-    fn a_run_and_notes_are_made_by_clicks() {
-        // Seen from above at full size on an A3 sheet.
+    /// A machined part 200 × 100 seen from above at full size on an A3 sheet: the sheet, where it
+    /// is on screen.
+    fn seen_from_above(frame: &mut impl FnMut(&mut Editor, &mut SheetState, Vec<egui::Event>)) -> (Editor, SheetState, Id, Paperview) {
         let pocket = (DVec3::new(100.0, 70.0, 10.0), DVec3::new(130.0, 90.0, 30.0));
         let holes = [(50.0, 40.0, 5.0, 6.0), (90.0, 60.0, 5.0, 6.0), (150.0, 40.0, 5.0, 6.0)];
         let (_, mut e, part) =
@@ -1359,13 +1366,77 @@ mod tests {
         let id = e.apply(add).unwrap().unwrap().element.unwrap();
         let mut st = SheetState { zoom: 2.0, pan: DVec2::new(210.0, 148.0), ..Default::default() };
         st.show_sheet(sheet);
-        let mut frame = frames();
         for _ in 0..3 {
             frame(&mut e, &mut st, vec![]);
         }
         assert_eq!(st.parts_shown(&e, id), 1);
         let origin = Board::of(e.document().drawing()).sheet(sheet).unwrap().origin;
         let pv = Paperview::new(egui::pos2(500.0, 400.0), st.pan, st.zoom).at(origin);
+        (e, st, sheet, pv)
+    }
+
+    /// A slanted dimension dragged by its body goes across its line, alone as by its handle, and
+    /// with another picked.
+    #[test]
+    fn a_slanted_dimension_dragged_goes_across_its_line() {
+        let mut frame = frames();
+        let (mut e, mut st, sheet, pv) = seen_from_above(&mut frame);
+        let on = |x: f64, y: f64| pv.to_screen(DVec2::new(110.0 + x, 98.0 + y));
+        st.set_tool(SheetTool::Linear);
+        for at in [on(0.0, 0.0), on(200.0, 100.0), on(100.0, 130.0)] {
+            for events in [vec![egui::Event::PointerMoved(at)], vec![button(at, true)], vec![button(at, false)], vec![]] {
+                frame(&mut e, &mut st, events);
+            }
+        }
+        let [id] = st.selected[..] else { panic!("{:?}", st.selected) };
+        let of = |e: &Editor, id: Id| match e.document().drawing().element(id).map(|el| el.kind.clone()) {
+            Some(ElementKind::Dimension(dim)) => dim,
+            other => panic!("{other:?}"),
+        };
+        let mut dim = of(&e, id);
+        let DimKind::Linear { orient, offset, .. } = &mut dim.kind else { panic!("{:?}", dim.kind) };
+        (*orient, *offset) = (Orient::Aligned, 20.0);
+        let slanted = ElementKind::Dimension(dim.clone());
+        e.apply(Operation::SetElement { element: id, kind: slanted.clone() }).unwrap();
+        st.set_tool(SheetTool::Select);
+        let shape = dim_shape(&e, &dim, Projection::default()).unwrap();
+        let [from, to] = *shape.lines.last().unwrap();
+        let along = (to - from).normalize();
+        let across = along.perp();
+        // By its body, away from its handle.
+        let body = shape.grip + along * 30.0;
+        let mut dragged = |e: &mut Editor, picked: &[Id], from: DVec2, by: DVec2| {
+            e.apply(Operation::SetElement { element: id, kind: slanted.clone() }).unwrap();
+            st.selected = picked.to_vec();
+            let (from, to) = (pv.to_screen(from), pv.to_screen(from + by));
+            use egui::Event::PointerMoved;
+            for events in
+                [vec![], vec![PointerMoved(from)], vec![button(from, true)], vec![PointerMoved(to)], vec![button(to, false)], vec![]]
+            {
+                frame(e, &mut st, events);
+            }
+            picked.iter().map(|id| of(e, *id).kind.line().unwrap().1).collect::<Vec<_>>()
+        };
+        // Its way: what is along the line counts for nothing, whichever way the pointer goes.
+        for by in [across * 10.0, across * 10.0 + along * 15.0, across * -10.0 - along * 15.0] {
+            let want = 20.0 + by.dot(across);
+            for at in [shape.grip, body] {
+                let offset = dragged(&mut e, &[id], at, by)[0];
+                assert!((offset - want).abs() < 1e-3, "{by}: {offset}");
+            }
+        }
+        let other = ElementKind::Dimension(Dimension { kind: dim.kind.with_offset(40.0), ..dim.clone() });
+        let other = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element: other }).unwrap().unwrap().element.unwrap();
+        let both = dragged(&mut e, &[id, other], body, across * 10.0 + along * 15.0);
+        assert!((both[0] - 30.0).abs() < 1e-3 && (both[1] - 50.0).abs() < 1e-3, "both: {both:?}");
+    }
+
+    /// A run from a corner through points clicked, taken up again to add one and take one off; a
+    /// note, a hole's telling it, an edge's to write.
+    #[test]
+    fn a_run_and_notes_are_made_by_clicks() {
+        let mut frame = frames();
+        let (mut e, mut st, _, pv) = seen_from_above(&mut frame);
         // Where a point of the part's top is on screen.
         let on = |x: f64, y: f64| pv.to_screen(DVec2::new(110.0 + x, 98.0 + y));
         let mut click = |e: &mut Editor, st: &mut SheetState, at: egui::Pos2| {
