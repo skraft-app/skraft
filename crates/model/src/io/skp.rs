@@ -332,6 +332,8 @@ impl Document {
                     let ocl: &[_] = p.definition.map_or(&[], |d| &skp.definitions[d].ocl);
                     part.allowances = ocl_allowances(ocl);
                     part.layers = ocl_layers(ocl);
+                    // Locked, its axes are as wanted.
+                    part.axes_kept = ocl_flag(ocl, "orientation_locked_on_axis");
                     let id = doc.insert_component(&name, named_def(p.definition), ComponentKind::Part(part));
                     let component = doc.component_mut(id)?;
                     component.behavior = crate::axes::turned_behavior(&behavior(p.definition), &p.axes);

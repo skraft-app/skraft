@@ -57,7 +57,7 @@ rappelle en tête de liste. Rien de sélectionné, la liste compte tout le modè
 ![Les trois tablettes sélectionnées dans la vue : la liste ne compte qu'elles](../images/fr/parts-04-selection.png)
 
 Dans l'autre sens, passer le pointeur sur une ligne marque dans la vue tous les exemplaires de
-cette pièce.
+cette pièce, avec une flèche blanche le long de leur longueur.
 
 ## Chercher une pièce
 
@@ -75,6 +75,7 @@ de tout le modèle : ses calepinages portent les mêmes repères que la liste co
 ## Voir aussi
 
 - [Les groupes](parts-groups.md) : par matière et par dimension, avec le « Récapitulatif ».
+- [L'orientation des pièces](parts-orientation.md) : choisir ce qui est la longueur.
 - [Modifier une pièce](edit-part.md) : son nom, sa matière, sa provenance.
 - [Calepiner un groupe](cutting-diagram.md) : débiter un groupe dans des panneaux ou des barres.
 - [Mettre en plan](lay-out.md) : une feuille avec ses vues et ses cotes.

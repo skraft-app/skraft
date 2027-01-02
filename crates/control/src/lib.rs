@@ -253,7 +253,7 @@ pub fn methods() -> Vec<Method> {
         ),
         m(
             "model.components.edit",
-            "A part's or a module's properties, any of `name` (trimmed, never empty, unique), `description`, `url`, `source`, `symmetric`, a part's own cutting `allowances` (mm: `length`, `width`, `thickness`, added to its material's), the `layers` it is glued up from (1 at least); the others kept. Every occurrence shows them; one undo.",
+            "A part's or a module's properties, any of `name` (trimmed, never empty, unique), `description`, `url`, `source`, `symmetric`, a part's own cutting `allowances` (mm: `length`, `width`, `thickness`, added to its material's), the `layers` it is glued up from (1 at least), `axes_kept` (its axes are as wanted: the parts list does not ask to check them); the others kept. Every occurrence shows them; one undo.",
             true,
             Effect::Changes,
             schema::<ComponentEditParams>,

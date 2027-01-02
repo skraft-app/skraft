@@ -82,7 +82,8 @@ OpenCutList reads a part by the sizes of its box, whatever its axes: the largest
 smallest its thickness, unless the part's axes are locked (`orientation_locked_on_axis`). **A part
 imported takes these axes** ([decision 0108](../decisions/0108-skp-parts-take-opencutlist-s-axes.md)):
 red along its largest size, blue along its smallest, equal ones in the file's order
-(`orient::axes_by_size`). Locked, or already so, it keeps the file's. Groups and files without
+(`orient::axes_by_size`). Locked, or already so, it keeps the file's; locked, the parts list does
+not ask to check them (`Part::axes_kept`, [Orientation](../ui/parts-list.md#orientation)). Groups and files without
 OpenCutList's data follow the same rule. A module keeps the file's axes.
 
 It is a quarter turn about the component's origin. The kernel builds the solid in its final axes, so

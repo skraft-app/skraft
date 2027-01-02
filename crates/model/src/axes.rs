@@ -30,6 +30,8 @@ impl Document {
         self.turn_axes(component, axes)?;
         if let Some((shape, faces)) = shape {
             let p = self.part_mut(component)?;
+            // Turned, they are to be judged again; an origin moved turns nothing.
+            p.axes_kept &= axes.matrix3.abs_diff_eq(DMat3::IDENTITY, 1e-9);
             // Brought back to its body's own axes, it is that body again.
             if p.is_plain() {
                 p.shape = None;

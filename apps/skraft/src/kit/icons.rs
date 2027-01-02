@@ -344,6 +344,8 @@ pub fn option(name: &str) -> Option<ImageSource<'static>> {
         "mirror",
         "bent",
         "layers",
+        "length_across",
+        "length_upright",
         "calculated",
         "allowance_material",
         "allowance_part",

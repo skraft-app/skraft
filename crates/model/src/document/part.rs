@@ -56,6 +56,11 @@ pub struct Part {
     /// docs/ui/parts-list.md#layers).
     #[serde(default = "one_layer", skip_serializing_if = "is_one_layer")]
     pub layers: u32,
+    /// Its axes are as the user wants them, its thickness past its width or not: the parts list
+    /// does not ask to check them (docs/ui/parts-list.md#orientation). Turned, they are to be
+    /// judged again.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub axes_kept: bool,
     /// The veneers and edges of single faces of the shape, by their index in its record. A
     /// boolean renumbers faces: an index may then name another face, or none (ignored).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
@@ -84,21 +89,22 @@ pub(crate) struct Making {
     finish: Option<Id>,
     allowances: Allowance3,
     layers: u32,
+    axes_kept: bool,
 }
 
 impl Default for Making {
     fn default() -> Self {
-        Making { material: None, finish: None, allowances: Allowance3::default(), layers: 1 }
+        Making { material: None, finish: None, allowances: Allowance3::default(), layers: 1, axes_kept: false }
     }
 }
 
 impl Part {
     pub(crate) fn making(&self) -> Making {
-        Making { material: self.material, finish: self.finish, allowances: self.allowances, layers: self.layers }
+        Making { material: self.material, finish: self.finish, allowances: self.allowances, layers: self.layers, axes_kept: self.axes_kept }
     }
 
-    pub(crate) fn made(self, Making { material, finish, allowances, layers }: Making) -> Part {
-        Part { material, finish, allowances, layers, ..self }
+    pub(crate) fn made(self, Making { material, finish, allowances, layers, axes_kept }: Making) -> Part {
+        Part { material, finish, allowances, layers, axes_kept, ..self }
     }
 
     /// A part of the single positive body `solid`, unplaced: its body `body`, the occurrence
@@ -120,6 +126,7 @@ impl Part {
             finish: None,
             allowances: Allowance3::default(),
             layers: 1,
+            axes_kept: false,
             coverings: BTreeMap::new(),
             faces: BTreeMap::new(),
         }
@@ -264,6 +271,7 @@ impl Part {
             finish: self.finish,
             allowances: self.allowances,
             layers: self.layers,
+            axes_kept: self.axes_kept,
             coverings: BTreeMap::new(),
             faces: BTreeMap::new(),
         };

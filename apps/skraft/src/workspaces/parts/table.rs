@@ -21,6 +21,7 @@ use crate::workspaces::common::parts_table::{Column, columns, group_title, made_
 
 use skraft_model::cutlist::{BentRow, Category, Group, GroupKind, PartsOptions, Row, RowKey, Total, dim_key, part_of, rows, whole};
 
+mod moved;
 pub(crate) mod print;
 
 /// The summary's key in the groups hidden: hidden, its title alone.
@@ -180,6 +181,8 @@ pub struct PartsListState {
     /// The search over the list, for the session (decision 0082).
     pub filter: Filter,
     checked: Checked,
+    /// The rows changing place as their part is turned.
+    moved: moved::Moved,
     /// The group whose cutting diagram slides over the list, and the solutions computed
     /// (docs/decisions/0066-cutting-plans-in-the-parts-list.md).
     slide: Option<egui::Id>,
@@ -593,12 +596,17 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
     crate::kit::search::field(ui, egui::Id::unique("parts_list_search"), "parts_list", &mut state.filter.text, |_, _| {});
     ui.add_space(GAP / 2.0);
     let groups = state.groups(editor).to_vec();
+    let (revision, now) = (editor.history().revision(), ui.input(|i| i.time));
+    state.moved.look(&groups, revision, editor.busy(), now);
+    let asked = actions.len();
     let mut checked = std::mem::take(&mut state.checked);
     checked.lit = std::mem::take(&mut checked.hot);
     let (filtered, searched) = (state.filtered, state.filter.is_active());
     let mut opened = None;
     let mut hovered: Option<Vec<EntityPath>> = None;
     let groups = groups.as_slice();
+    let to_turn = all_turned(groups);
+    let turning = Turning { all: &to_turn, found: state.moved.found() };
     if groups.is_empty() {
         let empty = if searched { t!("parts_list.search_empty") } else { t!("parts_list.empty") };
         ui.centered_and_justified(|ui| ui.weak(empty));
@@ -668,6 +676,7 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
                             &|r| r.paths.clone(),
                             &mut hovered,
                             Some(&mut checked),
+                            &turning,
                             actions,
                         );
                     });
@@ -689,6 +698,8 @@ pub fn list(ui: &mut egui::Ui, editor: &Editor, state: &mut PartsListState, side
         }
         ui.add_space(GAP);
     });
+    state.moved.drawn(now, FLASH_HOLD + FLASH_FADE);
+    state.moved.ask(groups, &actions[asked..], revision);
     state.hidden = hidden;
     state.checked = checked;
     state.scroll_to = scroll_to;
@@ -791,9 +802,9 @@ fn least_width(spacing: f32, g: &Group, dim_width: &dyn Fn(&Group, Column, bool)
 const FLASH_HOLD: f64 = 0.6;
 const FLASH_FADE: f64 = 0.9;
 
-/// Lights `rect` (a block scrolled to `since`, `egui`'s time) in the selection's colour: its
-/// outline and a faint fill, held a moment then fading out, so that the eye finds it. Whether
-/// it is still lit.
+/// Lights `rect` (a block scrolled to, a row that changed place) in the selection's colour since
+/// `since` (`egui`'s time): its outline and a faint fill, held a moment then fading out, so that
+/// the eye finds it. Whether it is still lit.
 fn light_up(ui: &egui::Ui, rect: egui::Rect, since: f64) -> bool {
     let age = ui.input(|i| i.time) - since;
     if age >= FLASH_HOLD + FLASH_FADE {
@@ -835,9 +846,22 @@ pub(super) fn pieces_block(
     if finger && ui.available_width() < least {
         ui.set_min_width(least);
     }
+    let to_turn = all_turned(std::slice::from_ref(g));
     let body = |ui: &mut egui::Ui| {
         lit = at_least(ui, "parts_list_diagram_pieces_scroll", least, |ui| {
-            block_table(ui, g, "parts_list_diagram", None, units, &dim_width, marks, hovered, None, actions)
+            block_table(
+                ui,
+                g,
+                "parts_list_diagram",
+                None,
+                units,
+                &dim_width,
+                marks,
+                hovered,
+                None,
+                &Turning { all: &to_turn, found: None },
+                actions,
+            )
         });
     };
     // No category's band: the diagram's group says it.
@@ -1352,10 +1376,12 @@ fn bent_told(b: &BentRow, layered: bool, units: &Units) -> String {
     }
 }
 
-/// How a part is made ([`made_marks`]), told: bent from a sheet, glued up in layers.
+/// How a part is made ([`made_marks`]), told: bent from a sheet, glued up in layers, its grain
+/// across.
 pub(super) fn made_told(r: &Row, units: &Units) -> Vec<(Mark, String)> {
     let told = |mark| match (mark, &r.bent) {
         (Mark::Bent, Some(b)) => bent_told(b, r.layers > 1, units),
+        (Mark::CrossGrain, _) => t!("parts_list.cross_grain_tip"),
         _ => {
             let thickness = r.dims.map_or_else(|| "—".to_owned(), |[_, _, t]| units.format(t));
             let text = t!("parts_list.layers_tip", count = r.layers, thickness = thickness);
@@ -1474,9 +1500,12 @@ fn block_table(
     marks: &dyn Fn(&Row) -> Vec<EntityPath>,
     hovered: &mut Option<Vec<EntityPath>>,
     mut checked: Option<&mut Checked>,
+    turning: &Turning<'_>,
     actions: &mut Vec<Action>,
 ) -> Option<RowKey> {
-    let mut lit = None;
+    let mut lit: Option<RowKey> = None;
+    let lit_id = ui.scope_id().with((handles, "lit", block.map(|(k, _)| k)));
+    let ctx = ui.ctx().clone();
     let columns = columns(g);
     let cx = BlockCx {
         g,
@@ -1487,7 +1516,10 @@ fn block_table(
         clip: ui.clip_rect(),
         last: columns.len() - 1,
         titled: !spans(&columns).is_empty(),
+        to_turn: turning.all,
+        lit: ui.data(|d| d.get_temp(lit_id)).flatten(),
     };
+    let mut moved: Vec<egui::Rect> = Vec::new();
     let mut table = TableBuilder::new(ui)
         .id_salt((handles, "block", block.map(|(k, _)| k)))
         .vscroll(false)
@@ -1514,9 +1546,36 @@ fn block_table(
                 if let Some(key) = block_row(&mut row, &cx, &columns, marks, hovered, checked.as_deref_mut(), actions) {
                     lit = Some(key);
                 }
+                let r = &g.rows[row.index()];
+                if turning.found.is_some_and(|f| f.rows.contains(&r.key())) {
+                    moved.push(row.response().rect);
+                }
             });
         });
+    if let Some(f) = turning.found {
+        for rect in moved {
+            light_up(ui, rect, f.since);
+        }
+        // The row to go to, from the table's bottom: out of sight, it is not drawn; and a target set
+        // within the table stays in it.
+        if let Some(k) = f.reveal.and_then(|key| g.rows.iter().position(|r| r.key() == key)) {
+            let table = ui.min_rect();
+            let top = table.bottom() - (g.rows.len() - k) as f32 * ROW_HEIGHT;
+            ui.scroll_to_rect(egui::Rect::from_x_y_ranges(table.x_range(), top..=top + ROW_HEIGHT), None);
+        }
+    }
+    if lit != cx.lit {
+        ctx.data_mut(|d| d.insert_temp(lit_id, lit));
+        ctx.request_repaint();
+    }
     lit
+}
+
+/// The parts turned from the list: what turns all those to check ([`all_turned`]), and those that
+/// changed place ([`moved`]).
+struct Turning<'a> {
+    all: &'a [Operation],
+    found: Option<&'a moved::Found>,
 }
 
 /// What a block's table draws with ([`block_table`]): its group and its key, its handles'
@@ -1531,6 +1590,10 @@ struct BlockCx<'a> {
     last: usize,
     /// Its headers under titles ([`spans`]): short.
     titled: bool,
+    /// What turns every part to check of the list ([`all_turned`]).
+    to_turn: &'a [Operation],
+    /// The row hovered at the last frame: lit, its buttons hovered too.
+    lit: Option<RowKey>,
 }
 
 /// A block's header of the column `c`, centred but the name's; the name's, in the list,
@@ -1601,9 +1664,16 @@ fn block_row(
     if on && checked.as_deref().is_some_and(|c| c.lit && c.count(gk) > 1) {
         row.set_hovered(true);
     }
+    if cx.lit == Some(r.key()) {
+        row.set_hovered(true);
+    }
+    // The pointer on it, its buttons included (the row's own response leaves them out), or on the
+    // menu one of them opened.
+    let mut over = false;
     for (i, c) in columns.iter().enumerate() {
         let c = *c;
         row.col(|ui| {
+            over |= row_hovered(ui, clip);
             grid(ui, clip, i == cx.last, bottom);
             match c {
                 // In the list, its letter alone; on a diagram's list, on its colour there,
@@ -1613,7 +1683,7 @@ fn block_row(
                     ui.centered_and_justified(|ui| ui.add(egui::Label::new(text).selectable(false)));
                 }
                 Column::Number => number_chip(ui, r, c.cell(g, r, units)),
-                Column::Name => name_cell(ui, cx, r, on, many.as_deref(), checked.as_deref_mut(), actions),
+                Column::Name => over |= name_cell(ui, cx, r, on, many.as_deref(), checked.as_deref_mut(), actions),
                 _ => {
                     let text = c.cell(g, r, units);
                     let text = if c.larger(r) { bold(ui, text) } else { egui::RichText::new(text) };
@@ -1646,7 +1716,7 @@ fn block_row(
         actions.push(edit_action(r, many.as_deref()));
     }
     // Hovered: its parts marked in the view, as the navigator's rows.
-    if !response.hovered() {
+    if !over && !response.hovered() {
         return None;
     }
     // Checked, with others: theirs too, as OpenCutList's.
@@ -1711,9 +1781,10 @@ fn allowance_mark(ui: &mut egui::Ui, [its, own]: [f64; 2], units: &Units) {
     }
 }
 
-/// A row's name cell: its name, then at its right end what it is (mirrored, a warning: its
-/// axes to check), its pencil — lit while the row is hovered, a click on it opening the box
-/// too — and, in the list, its check box (`on`: checked).
+/// A row's name cell: its name, then at its right end what it is (mirrored, bent, in layers), its
+/// orientation's arrow or warning, its pencil — lit while the row is hovered, a click on it
+/// opening the box too — and, in the list, its check box (`on`: checked). Is the warning's menu
+/// open? The row then stays lit.
 fn name_cell(
     ui: &mut egui::Ui,
     cx: &BlockCx<'_>,
@@ -1722,7 +1793,8 @@ fn name_cell(
     many: Option<&[skraft_model::Id]>,
     checked: Option<&mut Checked>,
     actions: &mut Vec<Action>,
-) {
+) -> bool {
+    let mut menu_open = false;
     let handles = cx.handles;
     // Its pencil at the cell's right end, as a group's (its box): lit
     // while the row is hovered, a click on it opening the box too.
@@ -1759,11 +1831,16 @@ fn name_cell(
         if r_edit.clicked() {
             actions.push(edit_action(r, many));
         }
+        // How its axes read it (docs/ui/parts-list.md#orientation): to check, or its length's way.
+        if r.suspect {
+            menu_open = axes_menu(ui, cx, r, actions);
+        } else if !r.article {
+            length_toggle(ui, cx, r, hot, actions);
+        }
         // What it is, at the right end before the actions, a small
-        // separator between (OpenCutList's): mirrored, how it is made, and a
-        // warning in its colour (its axes to check).
-        let made = made_told(r, cx.units);
-        if r.mirrored || r.suspect || !made.is_empty() {
+        // separator between (OpenCutList's): mirrored, how it is made.
+        let made: Vec<_> = made_told(r, cx.units).into_iter().filter(|(m, _)| *m != Mark::CrossGrain).collect();
+        if r.mirrored || !made.is_empty() {
             crate::kit::widgets::info_separator(ui);
         }
         if r.mirrored {
@@ -1775,13 +1852,93 @@ fn name_cell(
                 crate::kit::widgets::info_mark(ui, icon, tip);
             }
         }
-        if r.suspect {
-            crate::kit::widgets::warning_mark(ui, t!("parts_list.suspect_tip"));
-        }
         ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
             ui.add(egui::Label::new(&r.name).selectable(false).truncate());
         });
     });
+    menu_open
+}
+
+/// Which way a row's length runs, a double arrow: level along its longer side, upright along its
+/// shorter one, its tip saying so when the grain is then across. A mini-tool as the others, in
+/// their ink: a click swaps its length and its width, a second one puts them back; what else its
+/// axes may be is the tool's, in the view (docs/ui/parts-list.md#orientation).
+fn length_toggle(ui: &mut egui::Ui, cx: &BlockCx<'_>, r: &Row, hot: bool, actions: &mut Vec<Action>) {
+    use crate::kit::widgets::{IconButton, Look};
+    use skraft_model::cutlist::TurnKind;
+    let Some(turn) = r.turns.first() else { return };
+    let upright = turn.kind != TurnKind::Swapped;
+    let Some(icon) = crate::kit::icons::option(if upright { "length_upright" } else { "length_across" }) else { return };
+    let swap = t!("parts_list.axes_swap_tip");
+    let tip = if r.cross_grain { format!("{}\n{swap}", t!("parts_list.cross_grain_tip")) } else { swap };
+    let button = IconButton::new(icon, MINI_SIDE, 14.0).look(Look::Mini { hot }).show(ui).tip(tip);
+    crate::kit::handles::publish(|| format!("{}_row_axes:{}", cx.handles, row_handle(r)), button.rect);
+    if button.clicked() {
+        actions.push(Action::apply(turned(r.component, turn)));
+    }
+}
+
+/// The warning of a row whose axes are to check, and its menu: the axes proposed, by the
+/// dimensions they give, the tool, and what puts the warning out
+/// (docs/ui/parts-list.md#orientation). Is its menu open?
+fn axes_menu(ui: &mut egui::Ui, cx: &BlockCx<'_>, r: &Row, actions: &mut Vec<Action>) -> bool {
+    use crate::kit::widgets::{MenuEntry, MenuFace, bar_menu, menu_open};
+    use skraft_model::cutlist::TurnKind;
+    let handle = |what: &str| format!("{}_axes_{what}", cx.handles);
+    let face = MenuFace::Mini { icon: crate::kit::icons::WARNING, glyph: 14.0, ink: Some(ui.visuals().warn_fg_color) };
+    let button = bar_menu(ui, face, MINI_SIDE, |ui| {
+        for (k, turn) in r.turns.iter().enumerate() {
+            let dims = turn.dims.map(|d| cx.units.format(d)).join(" x ");
+            let about = match turn.kind {
+                TurnKind::BySize => t!("parts_list.axes_by_size"),
+                TurnKind::LengthKept => t!("parts_list.axes_length_kept"),
+                TurnKind::Swapped => t!("parts_list.axes_swapped"),
+            };
+            if MenuEntry::new(t!("parts_list.axes_turn", dims = dims)).about(about).handle(handle(&format!("turn:{k}"))).show(ui) {
+                actions.push(Action::apply(turned(r.component, turn)));
+            }
+        }
+        if !r.turns.is_empty() {
+            ui.separator();
+        }
+        if MenuEntry::new(t!("parts_list.axes_tool")).handle(handle("tool")).show(ui) {
+            actions.push(Action::Command("tool.reorient"));
+        }
+        if MenuEntry::new(t!("parts_list.axes_keep")).tip(t!("parts_list.axes_keep_tip")).handle(handle("keep")).show(ui) {
+            actions.push(Action::apply(Operation::SetAxesKept { part: r.component, kept: true }));
+        }
+        if cx.to_turn.len() > 1 {
+            ui.separator();
+            let all = t!("parts_list.axes_all", count = cx.to_turn.len());
+            if MenuEntry::new(all).tip(t!("parts_list.axes_all_tip")).handle(handle("all")).show(ui) {
+                actions.push(Action::apply(Operation::Batch(cx.to_turn.to_vec())));
+            }
+        }
+    });
+    crate::kit::handles::publish(|| format!("{}_row_axes:{}", cx.handles, row_handle(r)), button.rect);
+    let open = menu_open(&button);
+    button.tip(t!("parts_list.suspect_tip"));
+    open
+}
+
+/// `component` given the axes `turn` proposes.
+fn turned(component: skraft_model::Id, turn: &skraft_model::cutlist::Turn) -> Operation {
+    Operation::ChangeAxes { component, axes: glam::DAffine3::from_mat3(turn.axes) }
+}
+
+/// What gives every part to check among `groups` the axes its sizes say, each once whatever its
+/// hands.
+fn all_turned(groups: &[Group]) -> Vec<Operation> {
+    let mut seen: Vec<skraft_model::Id> = Vec::new();
+    let mut out = Vec::new();
+    for r in groups.iter().flat_map(|g| &g.rows).filter(|r| r.suspect) {
+        let by_size = r.turns.iter().find(|t| t.kind == skraft_model::cutlist::TurnKind::BySize);
+        if let (Some(turn), false) = (by_size, seen.contains(&r.component)) {
+            seen.push(r.component);
+            out.push(turned(r.component, turn));
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -1830,6 +1987,8 @@ mod tests {
             cut: Default::default(),
             own_cut: Default::default(),
             suspect: false,
+            cross_grain: false,
+            turns: Vec::new(),
             bent: None,
             pending: false,
             mirrored,
@@ -1891,6 +2050,8 @@ mod tests {
             cut: Default::default(),
             own_cut: Default::default(),
             suspect: false,
+            cross_grain: false,
+            turns: Vec::new(),
             bent: None,
             pending: false,
             mirrored: false,
@@ -1966,6 +2127,8 @@ mod tests {
             cut: Default::default(),
             own_cut: Default::default(),
             suspect: false,
+            cross_grain: false,
+            turns: Vec::new(),
             bent: None,
             pending: false,
             mirrored: false,

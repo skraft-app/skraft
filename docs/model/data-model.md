@@ -140,7 +140,8 @@ Not yet: the cut list itself; the cut-list dimensions show in the entity info.
   moving in the world: its occurrences, bodies or children, guides, stretch settings, the views
   of it and the dimensions on it are brought into them; `axes` is a direct rigid transform, the
   model's root refused ([decision 0054](../decisions/0054-changing-a-components-axes.md)). A
-  module's parts keep their axes. The tool: [Reorient](../tools/reorient.md).
+  module's parts keep their axes. The tool: [Reorient](../tools/reorient.md); the parts list changes
+  them too, and says when they look wrong ([Orientation](../ui/parts-list.md#orientation)).
 - **Parts a tool draws are born oriented** (`Operation::DrawPrimitive`), by OpenCutList's rule: blue
   across their largest faces, red along their longest edges, oblique on a slanted prism (decision
   0054); the profile stays the outline drawn, a tall shape's body placed. Imports, copies, pastes,
