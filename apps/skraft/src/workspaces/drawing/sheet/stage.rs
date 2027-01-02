@@ -609,7 +609,7 @@ fn end_drags(
         && let Some(g) = st.grip.take()
         && let Some(p) = pointer
     {
-        let kind = regrip(&g, s.grip_to(aim, &g, p), shift);
+        let kind = settled(e, st, regrip(&g, s.grip_to(aim, &g, p), shift));
         if kind != g.kind {
             let _ = e.apply(Operation::SetElement { element: g.element, kind: kind.clone() });
         }
@@ -625,7 +625,7 @@ fn end_drags(
         } else {
             let mut ops: Vec<Operation> = moves(e.document().drawing(), &st.selected, offset, &m.normals)
                 .into_iter()
-                .map(|(element, kind)| Operation::SetElement { element, kind })
+                .map(|(element, kind)| Operation::SetElement { element, kind: settled(e, st, kind) })
                 .collect();
             let _ = match ops.len() {
                 0 => Ok(None),

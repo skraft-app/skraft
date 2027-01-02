@@ -1498,6 +1498,64 @@ fn an_overall_dimension_reaches_the_farthest_points() {
     }
 }
 
+/// Issue #89: a radius's and a diameter's arrow stay on the arc and along its radius wherever the
+/// text is put, the part mirrored too: the text where it is put when its radius meets the arc, on
+/// either side of the centre, else on the nearest end's.
+#[test]
+fn a_radius_arrow_stays_on_its_arc() {
+    let corner = |x: f64, y: f64, bulge: f64| kernel::profile::Corner { p: DVec2::new(x, y), bulge, fillet: 0.0, id: 0 };
+    // A board 300 × 100, its left end a shallow arc.
+    let profile = vec![corner(0.0, 0.0, 0.0), corner(300.0, 0.0, 0.0), corner(300.0, 100.0, 0.0), corner(0.0, 100.0, 0.2)];
+    for side in [1.0, -1.0] {
+        let mut h = History::new(Document::new());
+        let context = h.document().root();
+        let primitive = Primitive::Prism { origin: DVec3::ZERO, profile: profile.clone(), height: 18.0 };
+        let placement = DAffine3::from_scale(DVec3::new(side, 1.0, 1.0));
+        h.apply(Operation::AddPrimitive { context, primitive, placement, material: None }).unwrap();
+        let s = sheet(&mut h);
+        let view = add(&mut h, s, base(Look::Standard(Direction::Top))).unwrap();
+        let doc = h.document();
+        let r = doc.drawing().resolve(view).unwrap();
+        let placed = doc.subject_parts(&r).remove(0);
+        let solid = doc.part(placed.part).unwrap().shape().clone();
+        let is_arc = |e: &u32| matches!(solid.edge_shape(*e), Some(EdgeShape::Circle { .. }));
+        let e = (0..solid.edge_count() as u32).find(is_arc).unwrap();
+        let anchor = doc.anchor(&placed, Entity::Edge, e, solid.edge_shape(e).unwrap().points(2)[1]).unwrap();
+        let arc = doc.find_arc(&r, &anchor).unwrap();
+        let EdgeShape::Circle { centre, radius, .. } = arc else { panic!("{arc:?}") };
+        let sight = drawing::dims::Sight::of(&r, DVec2::ZERO);
+        let (c, ends) = (sight.on_sheet(centre), [arc.ends().0, arc.ends().1].map(|p| sight.on_sheet(p)));
+        let rim = radius * sight.per_mm(centre);
+        for diameter in [false, true] {
+            for turn in 0..24 {
+                let way = DVec2::from_angle(f64::from(turn) * std::f64::consts::TAU / 24.0);
+                for far in [0.5, 1.5] {
+                    let at = way * rim * far;
+                    let dim = Dimension::new(view, DimKind::Radius { edge: anchor.clone(), diameter, at });
+                    let shape = drawing::dims::shape(doc, &r, DVec2::ZERO, &dim);
+                    let [text, tip] = shape.lines[0];
+                    assert!(!shape.orphan && text == shape.grip);
+                    let middle = (sight.on_sheet(arc.points(2)[1]) - c).normalize();
+                    let along = (tip - c).normalize();
+                    let reach = (ends[0] - c).normalize().dot(middle);
+                    assert!((tip.distance(c) - rim).abs() < 1e-6 && along.dot(middle) >= reach - 1e-9, "on the arc");
+                    assert!((text - c).perp_dot(along).abs() < 1e-6, "along a radius");
+                    let asked = c + at;
+                    if way.dot(middle).abs() >= reach {
+                        assert!(text.distance(asked) < 1e-6, "where it is put");
+                    } else {
+                        let off = |q: DVec2| at.perp_dot((q - c).normalize()).abs();
+                        assert!((text.distance(asked) - off(ends[0]).min(off(ends[1]))).abs() < 1e-6, "no farther than it must");
+                    }
+                    // Kept where it is drawn.
+                    let kept = drawing::dims::settled(doc, &r, DVec2::ZERO, dim);
+                    assert!(matches!(kept.kind, DimKind::Radius { at, .. } if (c + at).distance(text) < 1e-9));
+                }
+            }
+        }
+    }
+}
+
 /// A board stretched: its overall dimension reads its new length, its ends square or round.
 #[test]
 fn an_overall_dimension_follows_its_part() {

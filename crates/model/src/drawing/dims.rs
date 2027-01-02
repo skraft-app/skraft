@@ -509,6 +509,39 @@ fn angle_value(oblique: bool, sweep: f64, e1: DVec3, e2: DVec3) -> f64 {
     if oblique { e1.dot(e2).clamp(-1.0, 1.0).acos() } else { sweep.abs() }.to_degrees()
 }
 
+/// The text of a radius or a diameter put at `at` from the centre of `arc`, seen face on, kept on
+/// a radius that meets the arc: the way of its arrow from the centre, where it is. It stays where
+/// it is put when its line through the centre meets the arc, on either side of the centre; else
+/// it goes square to the line of the arc's nearest end.
+fn on_radius(s: &Sight, arc: &EdgeShape, at: DVec2) -> (DVec2, DVec2) {
+    let &EdgeShape::Circle { centre, .. } = arc else { return (at.normalize_or(DVec2::X), at) };
+    let c = s.on_sheet(centre);
+    let (a, b) = arc.ends();
+    let ends = [a, b].map(|p| (s.on_sheet(p) - c).normalize_or(DVec2::X));
+    let dir = at.normalize_or(ends[0]);
+    let meets = |d: DVec2| arc.covers(centre + s.frame.right * d.x + s.frame.up * d.y);
+    if let Some(d) = [dir, -dir].into_iter().find(|d| meets(*d)) {
+        return (d, at);
+    }
+    let end = if at.dot(ends[0]).abs() >= at.dot(ends[1]).abs() { ends[0] } else { ends[1] };
+    (end, end * at.dot(end))
+}
+
+/// Dimension `dim` as it is to be kept once put or moved: a radius's or a diameter's text where
+/// it is drawn, on a radius of its arc, not where the pointer left it.
+pub fn settled(doc: &Document, r: &Resolved<'_>, centre: DVec2, mut dim: Dimension) -> Dimension {
+    if !matches!(dim.kind, DimKind::Radius { .. }) {
+        return dim;
+    }
+    let grip = shape(doc, r, centre, &dim).grip;
+    if let DimKind::Radius { edge, at, .. } = &mut dim.kind
+        && let Some(Found::Edge(EdgeShape::Circle { centre: c, .. })) = doc.find(r, edge)
+    {
+        *at = grip - Sight::of(r, centre).on_sheet(c);
+    }
+    dim
+}
+
 /// A circle's plane is square to the view: it shows as a circle (in perspective too).
 pub fn face_on(f: &Frame, circle: &EdgeShape) -> bool {
     matches!(circle, EdgeShape::Circle { normal, .. } if normal.normalize_or_zero().dot(f.forward).abs() > 0.999)
@@ -867,11 +900,12 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             }
             let c = see(c3);
             let rs = radius * sight.per_mm(c3);
-            let dir = at.normalize_or(DVec2::X);
-            let text_at = c + *at;
+            let arc = if whole { None } else { doc.find_arc(r, edge).filter(|arc| face_on(&sight.frame, arc)) };
+            let (dir, at) = arc.map_or_else(|| (at.normalize_or(DVec2::X), *at), |arc| on_radius(&sight, &arc, *at));
+            let text_at = c + at;
             s.grip = text_at;
             let rim = c + dir * rs;
-            let outside = at.length() > rs;
+            let outside = at.dot(dir) > rs;
             // Not seen face on (an ellipse on the sheet): a leader from the text to the point of
             // the circle seen the nearest its way from the centre.
             let slanted = found.filter(|f| !face_on(&sight.frame, f)).map(|f| {
@@ -905,8 +939,8 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             let (value, text) = radius_text(units, radius, *diameter);
             s.value = circle.map(|_| value);
             s.text = text;
-            // Along its leader when slanted.
-            let dir = slanted.map_or(dir, |rim| (text_at - rim).normalize_or(dir));
+            // Along its leader when slanted; past the centre, on the side it is on.
+            let dir = slanted.map_or(at.normalize_or(dir), |rim| (text_at - rim).normalize_or(dir));
             s.text_at = text_at + dir.perp() * (text_mm * 0.8);
             s.text_angle = readable(dir.y.atan2(dir.x));
         }

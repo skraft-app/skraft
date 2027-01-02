@@ -379,13 +379,19 @@ impl Document {
 
     /// The rise of the arc edge anchor `a` is of (the subject's axes).
     pub fn find_rise<'a>(&self, shown: impl Into<Shown<'a>>, a: &Anchor) -> Option<Rise> {
-        let (t, part, index) = self.locate(shown, a).filter(|_| a.entity == Entity::Edge)?;
-        let arc = part.shape().edge_arc(index)?;
-        // Placed once found: a mirror would turn the arc the other way.
+        let arc = self.find_arc(shown, a)?;
         let (chord, top) = arc.rise()?;
-        let p = |v: DVec3| t.transform_point3(v);
         let (start, end) = arc.ends();
-        Some(Rise { chord: p(chord), top: p(top), ends: [p(start), p(end)] })
+        Some(Rise { chord, top, ends: [start, end] })
+    }
+
+    /// The whole arc the edge anchor `a` is of, in one edge or several ([`Solid::edge_arc`]; the
+    /// subject's axes); none for a whole circle.
+    ///
+    /// [`Solid::edge_arc`]: crate::kernel::Solid::edge_arc
+    pub fn find_arc<'a>(&self, shown: impl Into<Shown<'a>>, a: &Anchor) -> Option<EdgeShape> {
+        let (t, part, index) = self.locate(shown, a).filter(|_| a.entity == Entity::Edge)?;
+        Some(part.shape().edge_arc(index)?.placed(&t))
     }
 
     /// The size of the chamfer edge anchor `a` bounds, and the edge's point nearest the one
