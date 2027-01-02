@@ -139,6 +139,7 @@ menu:
     dim_linear: "Maß"
     dim_radius: "Radius"
     dim_diameter: "Durchmesser"
+    dim_rise: "Stichhöhe"
     dim_angle: "Winkel"
     dim_chamfer: "Fase"
     dim_run: "Steigende Bemaßung"
@@ -284,6 +285,7 @@ command_about:
     paint: "Das im Bedienfeld „Materialien“ gewählte Material auf Teile auftragen."
     sample: "Das Material eines Teils oder einer Fläche aufnehmen, um es anderswo aufzutragen."
     measure: "Den Abstand zwischen zwei Punkten messen sowie Hilfslinien und Hilfspunkte ziehen."
+    measure_angle: "Den Winkel zwischen zwei Kanten, zwei Flächen oder drei Punkten messen und eine Hilfslinie in einem bestimmten Winkel zeichnen."
     section: "Die Ansicht mit einer Ebene schneiden, um in die Teile hineinzusehen; die Teile ändern sich nicht."
     capture: "Ein Bild der Ansicht in der gewünschten Größe speichern."
   app:
@@ -343,6 +345,7 @@ command_about:
     dim_linear: "Eine Länge zwischen zwei Punkten einer Ansicht bemaßen."
     dim_radius: "Den Radius eines Bogens oder Kreises einer Ansicht bemaßen."
     dim_diameter: "Den Durchmesser eines Kreises einer Ansicht bemaßen."
+    dim_rise: "Die Stichhöhe eines Bogens einer Ansicht bemaßen, von seiner Sehne bis zu seiner Mitte."
     dim_angle: "Den Winkel zwischen zwei Kanten einer Ansicht bemaßen."
     dim_chamfer: "Eine Fase einer Ansicht bemaßen."
     dim_run: "Mehrere Punkte einer Ansicht von einem gemeinsamen Ursprung aus auf einer einzigen Linie bemaßen."
@@ -1128,6 +1131,7 @@ drawing:
     linear_place: "Klicken, um das Maß zu setzen: horizontal, vertikal, entlang einer Achse oder ausgerichtet, je nach Mauszeiger"
     circle_pick: "Eine von vorne gesehene Kreiskante oder eine Kante einer Abrundung anklicken · Leertaste: fertig"
     diameter_pick: "Eine von vorne gesehene Kreiskante, eine Kante einer Abrundung oder die Kontur eines von der Seite gesehenen Zylinders anklicken · Leertaste: fertig"
+    rise_pick: "Einen Bogen anklicken · Leertaste: fertig"
     chamfer_pick: "Eine Kante einer Fase anklicken · Leertaste: fertig"
     run_origin: "In einer Ansicht den Ursprung der Maße anklicken (Eckpunkt oder Mittelpunkt) oder eine steigende Bemaßung, um sie zu ändern · Leertaste: fertig"
     run_point: "Einen Eckpunkt oder Mittelpunkt anklicken, der bemaßt werden soll"
@@ -1169,6 +1173,7 @@ drawing:
     along_axis: "Maß entlang einer Achse"
     radius: "Radiusmaß"
     diameter: "Durchmessermaß"
+    rise: "Stichhöhenmaß"
     angle: "Winkelmaß"
     chamfer: "Fasenmaß"
     run: "Steigende Bemaßung"
@@ -2378,7 +2383,7 @@ tool:
       axes: "Achsen"
       axes_tip: "Achsen und Raster im Bild behalten"
   measure:
-    name: "Messen"
+    name: "Abstand messen"
     hint:
       first: "Einen Punkt anklicken, um zu messen und einen Hilfspunkt zu setzen, oder eine Kante oder einen Bogen für eine parallele oder konzentrische Hilfslinie"
       first_line: "Eine Kante für eine parallele Hilfslinie anklicken, einen Bogen für eine tangentiale oder einen Punkt für eine Hilfslinie durch zwei Punkte"
@@ -2412,6 +2417,26 @@ tool:
       no_line: "Die Punkte fallen zusammen: keine Hilfslinie"
       no_direction: "In die Richtung zeigen, in der der Hilfspunkt gesetzt werden soll"
       no_radius: "Der Kreis hätte keinen Radius mehr: keine Hilfslinie"
+  measure_angle:
+    name: "Winkel messen"
+    hint:
+      first: "Eine gerade Kante oder eine ebene Fläche anklicken, oder einen Eckpunkt, um zwischen drei Punkten zu messen"
+      second: "Die zweite Kante oder eine Fläche anklicken oder den Winkel einer Hilfslinie eingeben · Esc: zurück"
+      second_face: "Die zweite Fläche oder eine Kante anklicken · Esc: zurück"
+      side: "Einen Punkt der ersten Seite anklicken · Esc: zurück"
+      other_side: "Einen Punkt der zweiten Seite anklicken oder den Winkel einer Hilfslinie eingeben · Esc: zurück"
+      shown: "Klicken, um einen weiteren Winkel zu messen · Esc: diesen ausblenden"
+      keep: "Umschalttaste gedrückt halten: die Kante oder Fläche festhalten und auf einen genauen Punkt zeigen"
+      kept: "Auf den Punkt zeigen, an dem der Winkel stehen soll, dann klicken · Umschalttaste loslassen: abbrechen"
+      again: "Einen anderen Winkel eingeben, um diese Hilfslinie neu zu erstellen"
+    vcb:
+      angle: "Winkel"
+    say:
+      nothing: "Eine gerade Kante, eine ebene Fläche oder einen Eckpunkt anklicken"
+      curved: "Kein Winkel auf einer gekrümmten Fläche: Auf eine ebene Fläche, eine gerade Kante oder einen Eckpunkt zeigen"
+      same: "Das ist dasselbe Element: Ein anderes anklicken"
+      too_close: "Dieser Punkt ist der Scheitelpunkt des Winkels: Weiter entfernt klicken"
+      no_direction: "Eine Fläche gibt der Hilfslinie keine Richtung: Von einer Kante oder einem Eckpunkt ausgehen"
   # Rounds edges of a body or a part (docs/tools/rounds.md).
   round:
     name: "Abrunden"
@@ -3164,6 +3189,8 @@ error:
     unreadable: "nicht lesbare Datei: %{error}"
     not_skraft: "keine Skraft-Datei (%{format})"
     not_zip: "keine Skraft-Datei (ein ZIP-Archiv wird erwartet)"
+    bad_archive: "das ZIP-Archiv ist nicht lesbar"
+    empty_archive: "das ZIP-Archiv enthält keine Skraft-Datei"
     missing_entry: "Eintrag %{entry} fehlt"
     bad_solid: "ungültiger Volumenkörper %{entry}: %{reason}"
     too_large: "Datei nach dem Entpacken zu groß"
