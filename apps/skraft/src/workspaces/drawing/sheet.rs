@@ -451,11 +451,16 @@ fn follows(d: &Drawing, id: Id, others: &[Id], on: fn(&ElementKind) -> Option<Id
     others.contains(&by) || follows(d, by, others, on)
 }
 
-/// The elements of `moved` that move themselves, and what they become moved by `offset`.
-fn moves(d: &Drawing, moved: &[Id], offset: DVec2) -> Vec<(Id, ElementKind)> {
+/// The elements of `moved` that move themselves, and what they become moved by `offset`; `normals`:
+/// the way the linear dimensions' offsets go ([`Moving::normals`]).
+fn moves(d: &Drawing, moved: &[Id], offset: DVec2, normals: &HashMap<Id, DVec2>) -> Vec<(Id, ElementKind)> {
+    let to = |el: &skraft_model::Element| match (&el.kind, normals.get(&el.id)) {
+        (ElementKind::Dimension(dim), Some(n)) => line_moved(dim, *n, offset),
+        (kind, _) => kind.dragged(offset),
+    };
     let own = moved.iter().filter(|id| !carried(d, **id, moved)).filter_map(|id| d.element(*id));
     // Marks go by themselves nowhere.
-    own.map(|el| (el.id, el, el.kind.dragged(offset))).filter(|(_, el, kind)| el.kind != *kind).map(|(id, _, kind)| (id, kind)).collect()
+    own.map(|el| (el.id, el, to(el))).filter(|(_, el, kind)| el.kind != *kind).map(|(id, _, kind)| (id, kind)).collect()
 }
 
 /// What is asked of the stage for its next frame.
