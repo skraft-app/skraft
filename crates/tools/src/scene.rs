@@ -1716,11 +1716,12 @@ pub(crate) fn ray_placed(m: &Mesh, t: &DAffine3, ray: &crate::camera::Ray) -> Op
 fn ray_mesh(o: DVec3, d: DVec3, m: &Mesh, t_min: f64, clip: Option<(DVec3, DVec3)>) -> Option<(f64, usize, DVec3)> {
     let clip = clip.map(|(p, n)| (p - m.origin, n));
     let o = o - m.origin;
+    let ray = skraft_kernel::TriangleRay::new(o, d);
     let v = |i: u32| m.positions.get(i as usize).map(|p| DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64));
     let mut best: Option<(f64, usize, DVec3)> = None;
     for (k, tri) in m.indices.chunks_exact(3).enumerate() {
         let (Some(a), Some(b), Some(c)) = (v(tri[0]), v(tri[1]), v(tri[2])) else { continue };
-        let Some((t, ..)) = skraft_kernel::ray_triangle(o, d, [a, b, c]) else { continue };
+        let Some((t, ..)) = ray.crosses([a, b, c]) else { continue };
         if t < t_min || best.is_some_and(|(bt, _, _)| bt <= t) {
             continue;
         }

@@ -204,6 +204,9 @@ inside), then the smaller bounding box, then the scene order.
 **Why:** the choice must not flicker from one pixel to the next, and the same rule serves every
 tool (selection, inferences, paint, booleans).
 
+A ray never passes between two triangles of a face (`TriangleRay`): both find it on the same side
+of the edge they share, so the middle of a face, often on its mesh's diagonal, is always picked.
+
 Not yet: reaching the other solid of a tie (cycling, a list under the cursor).
 
 ## Renderer and document

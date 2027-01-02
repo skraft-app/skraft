@@ -15102,6 +15102,25 @@ fn an_angle_between_faces_follows_the_cursor() {
     }
 }
 
+/// The middle of a face is often on its mesh's diagonal: the face under it is never picked instead.
+#[test]
+fn a_face_is_picked_all_along_its_mesh_s_diagonals() {
+    let mut e = top_editor(Document::new());
+    let (w, h) = (300.0, 200.0);
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(w, h, 0.0), "100");
+    let top = |p: DVec3, e: &Editor| {
+        let hit = e.scene().pick(&e.camera.ray(px(e, p), e.viewport_size()), |_| true);
+        hit.is_some_and(|h| (h.point.z - 100.0).abs() < 1e-3)
+    };
+    for k in 1..1000 {
+        let x = f64::from(k) / 1000.0;
+        for y in [x, 1.0 - x] {
+            let p = DVec3::new(x * w, y * h, 100.0);
+            assert!(top(p, &e), "{p} seen through");
+        }
+    }
+}
+
 /// The measures written in the view.
 fn sizes_written(e: &Editor) -> Vec<String> {
     e.preview().drawing.lengths.iter().map(|l| l.text.clone()).collect()
