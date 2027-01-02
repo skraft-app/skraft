@@ -1546,7 +1546,6 @@ panel:
     border: "Border"
     margin: "Margin"
     border_width: "Line"
-    sheets: "Sheets"
     values: "Values"
     type_image: "Image"
     type_body: "Body"

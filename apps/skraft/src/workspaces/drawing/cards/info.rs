@@ -1146,7 +1146,7 @@ fn document_info(ui: &mut egui::Ui, doc: &Document, title: &str, field: f32, act
     value_rows(ui, doc, &ValuesOn::Document, names, field, actions);
 }
 
-/// The entity info of a presentation: its name, its sheets, where its projected views go, the
+/// The entity info of a presentation: its name, where its projected views go, the
 /// values of its fields.
 fn presentation_info(ui: &mut egui::Ui, doc: &Document, p: &skraft_model::Presentation, field: f32, actions: &mut Vec<Action>) {
     use skraft_model::Projection;
@@ -1156,8 +1156,6 @@ fn presentation_info(ui: &mut egui::Ui, doc: &Document, p: &skraft_model::Presen
     if let Some(name) = text_field(ui, (p.id, 18), &p.name, field) {
         actions.push(Action::apply(Operation::SetPresentation { presentation: p.id, name, projection: p.projection }));
     }
-    card_label(ui, t!("panel.entity_info.sheets"));
-    ui.label(p.sheets.len().to_string());
     card_label(ui, t!("panel.entity_info.projection"));
     let label = |x: Projection| match x {
         Projection::FirstAngle => t!("drawing.projection.first_angle"),

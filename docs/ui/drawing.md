@@ -1182,8 +1182,8 @@ In « Mise en plan », the entity info panel shows (`drawing::cards::info`):
 - **else the sheet**: its name (edited), its size (A4 to A0) and orientation (landscape,
   portrait), its grid ([Snapping](#snapping)), its **border** (« Bordure », with its margin and line
   width), its values;
-- **the presentation** when chosen in the navigator (`SheetState::info`): its name, its number of
-  sheets, its projection (first-angle « Européenne », third-angle « Américaine »), its values;
+- **the presentation** when chosen in the navigator (`SheetState::info`): its name, its
+  projection (first-angle « Européenne », third-angle « Américaine »), its values;
 - **the document**, the navigator's first row: its name and its values.
 
 Each change is one operation (`SetElement`, `SetSheet`, `SetPresentation`, `SetField`,

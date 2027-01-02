@@ -1663,7 +1663,6 @@ panel:
     border: "Bordure"
     margin: "Marge"
     border_width: "Trait"
-    sheets: "Feuilles"
     values: "Valeurs"
     type_image: "Image"
     # A body of the open part (docs/model/bodies.md), or a composition of its bodies.
