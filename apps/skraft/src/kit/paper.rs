@@ -533,6 +533,8 @@ pub enum Mark {
     Bent,
     /// Two sheets over one another (a part glued up in layers).
     Layers,
+    /// A board ruled across (a part whose grain runs along its short side).
+    CrossGrain,
     /// A dashed square in a plain one (a dimension cut larger by the part's own allowance), a
     /// full one within when its `material` adds one too.
     Allowance { material: bool },
@@ -574,6 +576,13 @@ pub fn mark(c: &mut dyn Canvas, mark: Mark, r: Rect, ink: Color32) {
             // assets/icons/options/layers.svg.
             c.line(&[at(12.0, 3.0), at(21.5, 9.25), at(12.0, 15.5), at(2.5, 9.25), at(12.0, 3.0), at(21.5, 9.25)], stroke);
             c.line(&[at(5.6, 12.7), at(2.5, 14.75), at(12.0, 21.0), at(21.5, 14.75), at(18.4, 12.7)], stroke);
+        }
+        Mark::CrossGrain => {
+            // A board, its grain along its short side.
+            c.rect(Rect::from_min_max(at(2.5, 6.0), at(21.5, 18.0)), Color32::TRANSPARENT, stroke);
+            for x in [7.25, 12.0, 16.75] {
+                c.line(&[at(x, 9.0), at(x, 15.0)], stroke);
+            }
         }
         Mark::Allowance { material } => {
             // assets/icons/options/allowance_part.svg and allowance_both.svg.

@@ -456,6 +456,10 @@ fn buttons(ui: &mut egui::Ui, g: &mut KitGallery) {
                 let ink = ui.visuals().text_color();
                 bar_menu(ui, MenuFace::Icon { icon: icons::REMOTE, glyph: 16.0, ink }, BAR_BUTTON, items)
             });
+            specimen(ui, 1, "MenuFace::Mini", |ui| {
+                let ink = Some(ui.visuals().warn_fg_color);
+                bar_menu(ui, MenuFace::Mini { icon: icons::WARNING, glyph: 14.0, ink }, 16.0, items)
+            });
         });
     });
     entry(ui, "bar_menu_kept_open", |ui| {

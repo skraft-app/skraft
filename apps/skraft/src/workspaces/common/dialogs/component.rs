@@ -105,6 +105,7 @@ pub enum Page {
     #[default]
     General,
     Cutting,
+    Axes,
     Properties,
 }
 
@@ -239,7 +240,8 @@ impl Dialog {
             | (Operation::SetSource { .. }, Operation::SetSource { .. })
             | (Operation::SetSymmetric { .. }, Operation::SetSymmetric { .. })
             | (Operation::SetAllowances { .. }, Operation::SetAllowances { .. })
-            | (Operation::SetLayers { .. }, Operation::SetLayers { .. }) => true,
+            | (Operation::SetLayers { .. }, Operation::SetLayers { .. })
+            | (Operation::SetAxesKept { .. }, Operation::SetAxesKept { .. }) => true,
             (Operation::PaintPart { layer: x, .. }, Operation::PaintPart { layer: y, .. }) => x == y,
             _ => false,
         };
@@ -249,7 +251,10 @@ impl Dialog {
             | Operation::SetComponentNotes { component, .. }
             | Operation::SetSource { component, .. }
             | Operation::SetSymmetric { component, .. } => Some(*component),
-            Operation::PaintPart { part, .. } | Operation::SetAllowances { part, .. } | Operation::SetLayers { part, .. } => Some(*part),
+            Operation::PaintPart { part, .. }
+            | Operation::SetAllowances { part, .. }
+            | Operation::SetLayers { part, .. }
+            | Operation::SetAxesKept { part, .. } => Some(*part),
             _ => None,
         };
         let same = |a: &Operation, b: &Operation| same(a, b) && target(a) == target(b);
@@ -315,6 +320,7 @@ impl Dialog {
         if self.allowances.len() == many && self.takes_allowance().contains(&true) {
             pages.push(Page::Cutting);
         }
+        pages.push(Page::Axes);
         // The properties are each component's own: not edited at once.
         if many == 1 && props::any(self.draft.document(), &target) {
             pages.push(Page::Properties);
@@ -328,6 +334,7 @@ impl Dialog {
                 let of = |p: &Page| match p {
                     Page::General => (t!("component_box.page.general"), "general", bad_name),
                     Page::Cutting => (t!("material_box.tab.cutting"), "cutting", bad_cutting),
+                    Page::Axes => (t!("component_box.page.axes"), "axes", false),
                     Page::Properties => (t!("component_box.page.properties"), "properties", false),
                 };
                 let labels: Vec<String> = pages.iter().map(|p| of(p).0).collect();
@@ -345,6 +352,12 @@ impl Dialog {
                         scope_notice(ui, many);
                     }
                     self.cutting(ui, &mut actions);
+                }),
+                Page::Axes => parts.body(|ui| {
+                    if many > 1 {
+                        scope_notice(ui, many);
+                    }
+                    self.axes(ui, &mut actions);
                 }),
                 Page::General => parts.body(|ui| {
                     self.view(ui, thumbnails, editor, nav);
@@ -500,7 +513,6 @@ impl Dialog {
                 });
             }
             source_row(f, c, actions);
-            symmetric_row(f, c, actions);
             // Optional both: what it is, in the user's words; where it comes from.
             f.block(&t!("material_box.description"), |ui| {
                 let look = field_look(ui.available_width() - TOOLS_ROOM, false, "description", egui::Align2::LEFT_TOP, None);
@@ -559,23 +571,6 @@ impl Dialog {
                     actions.push(Action::apply(Operation::SetSource { component: c.id, source: Source::ALL[k] }));
                 }
             }
-            // Symmetric: all, none, or some (egui's mixed mark); clicked, all once not all are.
-            let (clicked, _) = f.row(&t!("panel.entity_info.symmetric"), false, |ui| {
-                let tick = match common_by(&all, |c| c.symmetric) {
-                    Some(true) => crate::kit::widgets::Tick::Yes,
-                    Some(false) => crate::kit::widgets::Tick::No,
-                    None => crate::kit::widgets::Tick::Partly,
-                };
-                let r = crate::kit::widgets::tick(ui, tick).tip(t!("panel.entity_info.symmetric_tip"));
-                crate::kit::handles::publish(|| format!("{ID}:symmetric"), r.rect);
-                r.clicked()
-            });
-            if clicked {
-                let on = !all.iter().all(|c| c.symmetric);
-                for c in all.iter().filter(|c| c.symmetric != on) {
-                    actions.push(Action::apply(Operation::SetSymmetric { component: c.id, symmetric: on }));
-                }
-            }
             // Typed, set on each; left as it opened, each keeps its own: « Plusieurs valeurs » in
             // the empty field when they differ.
             let differ = (common(&all, |c| &c.description).is_none(), common(&all, |c| &c.url).is_none());
@@ -589,6 +584,30 @@ impl Dialog {
                 let look = field_look(ui.available_width(), false, "url", egui::Align2::LEFT_CENTER, Some(hint));
                 live_link(ui, egui::Id::unique("component_box.url"), &mut texts.url, look);
             });
+        });
+    }
+
+    /// « Axes », as OpenCutList's: what the parts list reads of them. Whether each is its own
+    /// mirror image, its mirrored occurrences then counted with the others (docs/ui/parts-list.md#rows);
+    /// for parts, whether the list leaves their axes unchecked (docs/ui/parts-list.md#orientation).
+    /// Several: all, none, or some (the mixed mark); clicked, all once not all are.
+    fn axes(&self, ui: &mut egui::Ui, actions: &mut Vec<Action>) {
+        let doc = self.draft.document();
+        let all: Vec<&Component> = self.all().into_iter().filter_map(|id| doc.component(id).ok()).collect();
+        // Wider labels: the warning's whole name.
+        crate::kit::widgets::form_columns(ui, 5.0, |f| {
+            let mut ticks = |what: &str, items: &[(Id, bool)], set: fn(Id, bool) -> Operation| {
+                if tick_row(f, what, common_by(items, |i| i.1)) {
+                    let on = !items.iter().all(|i| i.1);
+                    actions.extend(items.iter().filter(|i| i.1 != on).map(|i| Action::apply(set(i.0, on))));
+                }
+            };
+            let symmetric: Vec<(Id, bool)> = all.iter().map(|c| (c.id, c.symmetric)).collect();
+            ticks("symmetric", &symmetric, |component, symmetric| Operation::SetSymmetric { component, symmetric });
+            let parts: Option<Vec<(Id, bool)>> = all.iter().map(|c| c.as_part().map(|p| (c.id, p.axes_kept))).collect();
+            if let Some(parts) = parts {
+                ticks("axes_kept", &parts, |part, kept| Operation::SetAxesKept { part, kept });
+            }
         });
     }
 
@@ -768,19 +787,21 @@ fn field_look<'a>(width: f32, bad: bool, handle: &str, align: egui::Align2, hint
     }
 }
 
-/// Whether it is its own mirror image: the parts list then counts its mirrored occurrences
-/// with the others (OpenCutList's « symmetrical », docs/ui/parts-list.md#rows).
-fn symmetric_row(f: &mut crate::kit::widgets::Form, c: &Component, actions: &mut Vec<Action>) {
+/// A row of one check box, `what` its texts' key and its handle; `on`: none when those edited
+/// differ. Clicked?
+fn tick_row(f: &mut crate::kit::widgets::Form, what: &str, on: Option<bool>) -> bool {
+    use crate::kit::widgets::{Tick, tick};
+    let (label, tip) = match what {
+        "axes_kept" => (t!("panel.entity_info.axes_kept"), t!("panel.entity_info.axes_kept_tip")),
+        _ => (t!("panel.entity_info.symmetric"), t!("panel.entity_info.symmetric_tip")),
+    };
     // The handle on the box ticked, not the row's label.
-    let (clicked, _) = f.row(&t!("panel.entity_info.symmetric"), false, |ui| {
-        let tick = if c.symmetric { crate::kit::widgets::Tick::Yes } else { crate::kit::widgets::Tick::No };
-        let r = crate::kit::widgets::tick(ui, tick).tip(t!("panel.entity_info.symmetric_tip"));
-        crate::kit::handles::publish(|| format!("{ID}:symmetric"), r.rect);
+    f.row(&label, false, |ui| {
+        let r = tick(ui, on.map_or(Tick::Partly, |on| if on { Tick::Yes } else { Tick::No })).tip(tip);
+        crate::kit::handles::publish(|| format!("{ID}:{what}"), r.rect);
         r.clicked()
-    });
-    if clicked {
-        actions.push(Action::apply(Operation::SetSymmetric { component: c.id, symmetric: !c.symmetric }));
-    }
+    })
+    .0
 }
 
 /// The value all of `items` share, if they do.

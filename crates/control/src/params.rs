@@ -47,6 +47,10 @@ pub struct ComponentEditParams {
     /// its thickness shared out (docs/ui/parts-list.md#layers).
     #[serde(default)]
     pub layers: Option<u32>,
+    /// A part's axes are as wanted, its thickness past its width or not: the parts list does not
+    /// ask to check them (docs/ui/parts-list.md#orientation).
+    #[serde(default)]
+    pub axes_kept: Option<bool>,
 }
 
 /// A part's own cutting allowances (mm).

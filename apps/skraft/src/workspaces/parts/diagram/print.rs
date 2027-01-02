@@ -310,6 +310,8 @@ mod tests {
                 cut: Default::default(),
                 own_cut: Default::default(),
                 suspect: false,
+                cross_grain: false,
+                turns: Vec::new(),
                 bent: (i == 0).then_some(skraft_model::cutlist::BentRow { stands: [600.0, 200.0, w], flat: true }),
                 pending: false,
                 number: i,

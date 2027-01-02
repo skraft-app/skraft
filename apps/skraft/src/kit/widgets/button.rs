@@ -389,8 +389,21 @@ impl TintedButton {
 /// What a bar's menu button shows: its label, with side margins of its own, or an icon `glyph`
 /// wide in `ink`.
 pub(crate) enum MenuFace {
-    Text { label: String, padding: f32 },
-    Icon { icon: egui::ImageSource<'static>, glyph: f32, ink: egui::Color32 },
+    Text {
+        label: String,
+        padding: f32,
+    },
+    Icon {
+        icon: egui::ImageSource<'static>,
+        glyph: f32,
+        ink: egui::Color32,
+    },
+    /// A table row's mini-tool ([`Look::Mini`]), in `ink` when it tells something.
+    Mini {
+        icon: egui::ImageSource<'static>,
+        glyph: f32,
+        ink: Option<egui::Color32>,
+    },
 }
 
 /// A bar's menu button (the title bar's « Fichier », its remote control mark), `height` high
@@ -437,6 +450,14 @@ fn bar_menu_closed_by(
             egui::Popup::menu(&r).style(style).close_behavior(close).show(content);
             r
         }
+        MenuFace::Mini { icon, glyph, ink } => {
+            let hot = egui::Popup::is_id_open(ui.ctx(), ui.next_auto_id().with("popup"));
+            let mut button = IconButton::new(icon, height, glyph).look(Look::Mini { hot });
+            button.ink = ink;
+            let r = button.show(ui);
+            egui::Popup::menu(&r).style(style).close_behavior(close).show(content);
+            r
+        }
     }
 }
 
@@ -447,6 +468,8 @@ pub(crate) fn menu_open(r: &egui::Response) -> bool {
 
 /// How much fainter than the faint text a [`Look::Mini`]'s icon is at rest.
 const MINI_FAINT: f32 = 0.55;
+/// How far a [`Look::Mini`]'s own ink goes to the strong text's when hovered.
+const MINI_DARKER: f32 = 0.5;
 
 /// How an [`IconButton`] shows itself.
 #[derive(Clone, Copy)]
@@ -593,13 +616,17 @@ impl IconButton {
     }
 
     /// A [`Look::Mini`]: its icon alone, in the faint text's colour, the strong text's when it
-    /// or its row (`hot`) is hovered.
+    /// or its row (`hot`) is hovered; one with an ink of its own (a warning), in it, then darker.
     fn mini(self, ui: &mut egui::Ui, hot: bool) -> egui::Response {
         let (rect, response) = ui.allocate_exact_size(egui::Vec2::splat(self.side), self.sense());
         let response = if self.enabled { response.on_hover_cursor(egui::CursorIcon::PointingHand) } else { response };
         let visuals = ui.visuals();
-        let rest = visuals.weak_text_color().gamma_multiply(MINI_FAINT);
-        let mut ink = if self.enabled && (hot || response.hovered()) { visuals.strong_text_color() } else { rest };
+        let strong = visuals.strong_text_color();
+        let (rest, lit) = match self.ink {
+            Some(ink) => (ink, ink.lerp_to_gamma(strong, MINI_DARKER)),
+            None => (visuals.weak_text_color().gamma_multiply(MINI_FAINT), strong),
+        };
+        let mut ink = if self.enabled && (hot || response.hovered()) { lit } else { rest };
         if !self.enabled {
             ink = ink.gamma_multiply(0.35);
         }

@@ -139,6 +139,8 @@ mod tests {
                 cut: [if i == 1 { 30.0 } else { 20.0 }, 5.0, 0.0].into(),
                 own_cut: [if i == 1 { 10.0 } else { 0.0 }, 0.0, 0.0].into(),
                 suspect: false,
+                cross_grain: false,
+                turns: Vec::new(),
                 bent: (i == 1).then_some(BentRow { stands: [l, w, t], flat: true }),
                 pending: false,
                 number: i,

@@ -671,6 +671,12 @@ impl MaterialSpec {
         }
     }
 
+    /// Do its parts have a direction along their length (a grain) they could run across? A
+    /// profile's length is its bar's.
+    pub fn is_directed(&self) -> bool {
+        matches!(self, MaterialSpec::Solid { directed: true, .. } | MaterialSpec::Sheet { directed: true, .. })
+    }
+
     /// Is what is cut from it glued up in layers, over one another in the part's thickness?
     pub fn takes_layers(&self) -> bool {
         matches!(self, MaterialSpec::Solid { .. } | MaterialSpec::Sheet { .. })

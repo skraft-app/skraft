@@ -231,9 +231,9 @@ pub(crate) fn rows_table(g: &Group, units: &Units) -> Table {
     table_of(g.rows.iter().map(|r| (g, r)), &columns(g), units)
 }
 
-/// How a part is made, as marks: bent from a sheet, glued up in layers.
+/// How a part is made, as marks: bent from a sheet, glued up in layers, its grain across.
 pub(crate) fn made_marks(r: &Row) -> impl Iterator<Item = Mark> {
-    [r.bent.map(|_| Mark::Bent), (r.layers > 1).then_some(Mark::Layers)].into_iter().flatten()
+    [r.bent.map(|_| Mark::Bent), (r.layers > 1).then_some(Mark::Layers), r.cross_grain.then_some(Mark::CrossGrain)].into_iter().flatten()
 }
 
 /// A table of `rows`, each with its group, under the columns `cols`: a part's number in bold, a
