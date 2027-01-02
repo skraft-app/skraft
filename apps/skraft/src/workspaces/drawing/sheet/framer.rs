@@ -19,6 +19,9 @@ use crate::workspaces::drawing::dialogs::view_picker::first_path;
 const KEPT: f64 = 0.25;
 /// The least side of a perspective view's frame fitted to its subject (paper millimetres).
 const MIN_FITTED: f64 = 5.0;
+/// How far from the subject's middle the eye stands at least, looking along a direction: this much
+/// of its radius, so that no part is behind it whatever the direction.
+const EYE_CLEAR: f64 = 1.1;
 /// How far below its view the bar stands, or above its name (points).
 const BAR_GAP: f32 = 14.0;
 const NAME_GAP: f32 = 22.0;
@@ -556,13 +559,23 @@ impl ViewFramer {
     }
 
     /// Looking along a standard direction, in the projection it is in, the subject in the middle of
-    /// the frame.
+    /// the frame. An automatic frame keeps the size of the drawing, in perspective too; a window
+    /// keeps its own, the whole subject in it.
     fn look_along(&mut self, d: Direction) {
         let size = self.room().max(DVec2::splat(MIN_FITTED));
         match self.look.frame().1 {
             None => {
                 self.look = Look::Standard(d);
                 self.crop = Crop { lo: -size / 2.0, hi: size / 2.0 };
+            }
+            // Never the eye that fits the last frame: a subject seldom fills it both ways, and each
+            // direction would draw it smaller.
+            Some(p) if self.auto && self.subject_on_paper().is_some() => {
+                let from_eye = (self.centre - p.eye).dot(self.look.frame().0.forward);
+                let clear = from_eye.max(self.radius * EYE_CLEAR);
+                let frame = Frame::of(d);
+                let lens = Perspective { eye: self.centre - frame.forward * clear, size: p.size * (clear / from_eye), ..p };
+                self.look = Look::Camera { forward: frame.forward, up: frame.up, perspective: Some(lens) };
             }
             Some(p) => {
                 let frame = Frame::of(d);
@@ -1250,11 +1263,45 @@ mod tests {
                 f.look_along(Direction::Front);
                 f.look_along(Direction::Iso);
             }
-            assert!(perspective || (f.crop.size() - size).length() < 1e-9);
+            assert!((f.crop.size() - size).length() < 1e-9);
             let place = on(&f);
             f.zoom_at(&editor(), &place, egui::pos2(530.0, 380.0), 1.5);
             assert!(around(&f) < 1e-9 && f.auto);
             assert_eq!(f.shown().crop.is_some(), perspective);
+        }
+    }
+
+    /// Parts at several depths, and a long one whose end is seen from close: from a direction to
+    /// another and back, the drawing keeps its size and no part passes behind the eye.
+    #[test]
+    fn a_perspective_keeps_its_size_from_a_direction_to_another() {
+        let cuboid = |lo: DVec3, size: DVec3| skraft_model::kernel::box_corners(lo, lo + size).to_vec();
+        let post = cuboid(DVec3::ZERO, DVec3::new(100.0, 100.0, 700.0));
+        let low = cuboid(DVec3::new(300.0, 300.0, 0.0), DVec3::new(100.0, 100.0, 400.0));
+        let long = cuboid(DVec3::ZERO, DVec3::new(3000.0, 20.0, 20.0));
+        for corners in [[post, low].concat(), long] {
+            let (lo, hi) = corners.iter().fold((DVec3::INFINITY, DVec3::NEG_INFINITY), |(a, z), c| (a.min(*c), z.max(*c)));
+            let base = cube_framer(Look::Standard(Direction::Right));
+            let mut f = ViewFramer { corners, centre: (lo + hi) / 2.0, radius: (hi - lo).length() / 2.0, ..base };
+            f.refit();
+            f.switch_to_perspective();
+            let drawn = |f: &ViewFramer| {
+                let (frame, lens) = f.look.frame();
+                let p = lens.unwrap();
+                p.to_paper() / (f.centre - p.eye).dot(frame.forward)
+            };
+            let size = drawn(&f);
+            let mut first = HashMap::new();
+            for _ in 0..3 {
+                for d in Direction::ALL {
+                    f.look_along(d);
+                    assert!(f.subject_on_paper().is_some(), "{d:?}: all of it before the eye");
+                    assert!((drawn(&f) / size - 1.0).abs() < 1e-9, "{d:?}: drawn at the same size");
+                    let was = *first.entry(d.label()).or_insert(f.crop.size());
+                    assert!((f.crop.size() - was).length() < 1e-9, "{d:?}: the same view again");
+                }
+            }
+            assert!(f.auto);
         }
     }
 

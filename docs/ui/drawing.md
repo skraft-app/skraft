@@ -254,8 +254,13 @@ takes the crop along. Another direction from the entity info drops the crop.
 The bar's toggle puts the eye where the subject fills the frame the view has, with the 3D view's
 opening (`camera::DEFAULT_FOV`, 35°). No focal length can be set, as in the 3D view: a perspective looks
 the same in both. In a free frame the wheel moves the eye towards the point under the pointer; with an
-automatic one it enlarges the drawing. The standard directions stay in perspective. A view others are
-projected from stays parallel.
+automatic one it enlarges the drawing. A view others are projected from stays parallel.
+
+The standard directions stay in perspective. In an automatic frame, the eye goes round the subject's middle
+at the distance it had, so the drawing keeps its size, and going back to a direction gives the same view
+again. An eye too close to clear the subject from every side stands further off, its picture enlarged as
+much. **Why** not fit the subject in the frame of the last direction: it seldom fills that frame both ways,
+so each click drew it smaller. A free frame keeps its size, and the eye is placed to hold the whole subject.
 
 A perspective view (`Perspective`: eye, opening, and the size on the paper that opening spans) keeps
 **its own frame** in `View::crop`, cropped as above. It is automatic while it is its subject's box on
