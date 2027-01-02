@@ -3454,6 +3454,9 @@ guide_site:
   part:
     start: "Getting started"
     everywhere: "In every workspace"
+    # The parts list's own: its workspace has one tab.
+    list: "The list"
+    pieces: "The parts"
 preset:
   label: "Presets"
   tip: "Load saved settings, or save the current ones"

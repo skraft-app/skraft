@@ -48,5 +48,5 @@ Elles sont dans les infos sur l'entité, l'annotation sélectionnée.
 ## Voir aussi
 
 - [Les cotes](dimensions.md) : leur taille, leur poignée, les vues en biais et en perspective.
-- [Coter les usinages](parts.md#coter-les-usinages) : des annotations posées toutes seules.
+- [Coter les usinages](dimension-machinings.md) : des annotations posées toutes seules.
 - [Texte](sheet-text.md) : un texte sans flèche.

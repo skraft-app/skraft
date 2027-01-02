@@ -118,9 +118,9 @@ Die “Stückliste” berechnet daraus die Masse und die Kosten jeder Gruppe. Da
 <!-- src: 5f52e69e3c74 -->
 ### Schnittparameter
 
-<!-- src: 8050d574d403 -->
+<!-- src: c6514261151b -->
 **Übermaße** geben an, wie viel jedem Maß eines Teils für den Zuschnitt hinzugefügt wird. Ein
-einzelnes Teil kann ein [zusätzliches eigenes Übermaß](parts.md#übermaß-für-ein-teil-hinzufügen)
+einzelnes Teil kann ein [zusätzliches eigenes Übermaß](allowance.md)
 haben.
 
 <!-- src: b0abb0b21385 -->

@@ -60,7 +60,7 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 ## Bon à savoir
 
 - Un module se réoriente comme une pièce.
-- Un [panneau cintré](parts.md#une-pièce-cintrée) est lu à plat, comme dans la liste : sa face est celle du
+- Un [panneau cintré](bent-part.md) est lu à plat, comme dans la liste : sa face est celle du
   panneau, même quand il est posé sur son chant.
 - « La pièce a déjà ces axes » : le clic ne changerait rien.
 - « Viser une face plane » : en mode « Adapter », la face visée est courbe.

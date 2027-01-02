@@ -236,7 +236,11 @@ dimensions share is on a page of its own (`dimensions.md`), as is what places an
 (`compositions.md`, `view-style.md`), as in Modelling (`bodies.md`); what only the entity info sets has one by
 subject (`view-settings.md`, `explode-view.md`).
 
-**Why** a page per tool and not a section of a longer one: a page's address is the same in every language
+**The parts list** has no tools of its own, only a table and dialog boxes: its pages are by subject, what one
+comes to do (`sort-parts.md`, `allowance.md`, `cutting-diagram.md`), off the template, grouped in the
+menu under headings of their own (`guide_site.part`) or the buttons' words.
+
+**Why** a page per tool or subject and not a section of a longer one: a page's address is the same in every language
 and survives a heading reworded, so it can be sent to someone.
 
 ## Translations

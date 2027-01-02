@@ -174,9 +174,9 @@ Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 <!-- src: 77c43a270dc4 -->
 ## Siehe auch
 
-<!-- src: 6dd52b589aae -->
+<!-- src: 65af77b1365b -->
 - [Gruppieren und Gruppierung aufheben](bodies.md): Bearbeitungen zu einer einzigen Kontur
   zusammenfassen.
-- [Die Stückliste](parts.md#den-schnittplan-als-dxf-oder-svg-exportieren): einen ganzen Schnittplan
+- [Die Stückliste](export-diagram.md): einen ganzen Schnittplan
   exportieren, mit den Teilen an ihrem Platz auf den Platten.
 - [Dateien und Dokumente](files.md): das Modell in 3D exportieren.

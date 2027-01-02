@@ -41,4 +41,4 @@ Elles sont dans les infos sur l'entité, la cote sélectionnée.
 
 - [Les cotes](dimensions.md) : leur taille, leur poignée, les vues en biais et en perspective.
 - [Rayon](dim-radius.md) : le rayon de l'arc.
-- [Une pièce cintrée](parts.md#une-pièce-cintrée) : sa longueur et sa largeur dans la liste des pièces.
+- [Une pièce cintrée](bent-part.md) : sa longueur et sa largeur dans la liste des pièces.

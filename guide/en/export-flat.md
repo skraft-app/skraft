@@ -164,8 +164,8 @@ The alternate key is Cmd on a Mac and Alt on other systems.
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: 6dd52b589aae -->
+<!-- src: 65af77b1365b -->
 - [Group and ungroup](bodies.md): combine machinings into a single outline.
-- [The parts list](parts.md#exporting-the-cutting-diagram-as-dxf-or-svg): export a whole cutting
+- [The parts list](export-diagram.md): export a whole cutting
   diagram, with the parts in position on their sheets.
 - [Files and documents](files.md): export the model in 3D.
