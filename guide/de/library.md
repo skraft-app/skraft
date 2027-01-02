@@ -37,10 +37,10 @@ bricht ab. Ist ein Modul geöffnet, wird sie in diesem Modul platziert, sonst im
 <!-- src: 0390b0fc5d07 -->
 ## Teile verwalten
 
-<!-- src: dc5fd41ec9be -->
+<!-- src: a11b75df9e31 -->
 Ein Klick auf ein Teil wählt es aus. Die “Elementinfos” zeigen dann seinen Namen, sein Material und
 seine Maße, die sich dort auch ändern lassen. Ein Doppelklick oder “Bearbeiten” im Kontextmenü
-(Rechtsklick) öffnet [den Dialog des Teils](parts.md#ein-teil-ändern) mit Name, Material, Herkunft
+(Rechtsklick) öffnet [den Dialog des Teils](edit-part.md) mit Name, Material, Herkunft
 und Beschreibung.
 
 <!-- src: 111e43ebf672 -->

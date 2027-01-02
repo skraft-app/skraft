@@ -1,5 +1,5 @@
 {
-  "summary": "A small shelf with a top counted in the « Liste des pièces » workspace: sorted, filtered by the selection, a part's box (guide/fr/parts.md).",
+  "summary": "A small shelf with a top counted in the « Liste des pièces » workspace: sorted, filtered by the selection, a part's box (guide/fr/parts.md and the pages of its menu).",
   "steps": [
     { "note": "Two uprights, 18 thick, 300 deep, 800 high: one and its copy.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "18;300" }, { "vcb": "800" }, { "tool": "select" }] } },

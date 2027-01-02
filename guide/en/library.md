@@ -35,9 +35,9 @@ have opened or, if none is open, into the model.
 <!-- src: 0390b0fc5d07 -->
 ## Managing the parts
 
-<!-- src: dc5fd41ec9be -->
+<!-- src: a11b75df9e31 -->
 Click a part to choose it. Its name, material and dimensions appear in the “Entity Info”, where you
-can change them. To open [its properties](parts.md#editing-a-part), double-click it, or right-click
+can change them. To open [its properties](edit-part.md), double-click it, or right-click
 it and choose “Edit”. There you can change its name, material, source and description.
 
 <!-- src: 111e43ebf672 -->

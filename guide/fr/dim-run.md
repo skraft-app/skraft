@@ -50,4 +50,4 @@ Elles sont dans les infos sur l'entité, la cote sélectionnée.
 
 - [Les cotes](dimensions.md) : leur taille, leur poignée, les vues en biais et en perspective.
 - [Cote](dim-linear.md) : une seule longueur.
-- [Coter les usinages](parts.md#coter-les-usinages) : des cotes cumulées posées toutes seules.
+- [Coter les usinages](dimension-machinings.md) : des cotes cumulées posées toutes seules.

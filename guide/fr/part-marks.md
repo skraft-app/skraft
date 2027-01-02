@@ -1,7 +1,7 @@
 # Repères
 
 « Repères » pose autour d'une vue le numéro de chaque pièce, relié à elle par un trait. Ce sont les numéros de
-la [liste des pièces](parts.md#numéroter-les-pièces).
+la [liste des pièces](sort-parts.md#numéroter-les-pièces).
 
 Où : onglet « Feuille », groupe « Pièces », dans l'espace de travail « Mise en plan ». Pas de raccourci par
 défaut.
@@ -48,4 +48,4 @@ Un clic sur un repère les sélectionne tous. Leurs infos sur l'entité règlent
 
 - [Nomenclature](parts-table.md) : le tableau qui va avec les numéros.
 - [Éclater une vue](explode-view.md) : écarter les pièces pour mieux les repérer.
-- [Numéroter les pièces](parts.md#numéroter-les-pièces) : choisir les numéros.
+- [Numéroter les pièces](sort-parts.md#numéroter-les-pièces) : choisir les numéros.

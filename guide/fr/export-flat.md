@@ -132,6 +132,6 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 ## Voir aussi
 
 - [Grouper et dégrouper](bodies.md) : réunir des usinages en un seul contour.
-- [La liste des pièces](parts.md#exporter-le-calepinage-en-dxf-ou-en-svg) : exporter tout un
+- [La liste des pièces](export-diagram.md) : exporter tout un
   calepinage, les pièces en place sur leurs panneaux.
 - [Fichiers et documents](files.md) : exporter le modèle en 3D.

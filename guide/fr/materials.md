@@ -86,7 +86,7 @@ monétaire est celui du modèle, choisi dans ses [réglages](preferences.md).
 ### Options de débit
 
 Les **Surcotes** : ce qui s'ajoute à la pièce pour la débiter, pour chacune de ses dimensions.
-Une pièce peut en avoir une [de plus, à elle](parts.md#ajouter-une-surcote-à-une-pièce).
+Une pièce peut en avoir une [de plus, à elle](allowance.md).
 
 ## Apparence
 

@@ -1,5 +1,5 @@
 {
-  "summary": "A bent panel with a window, a groove and a bore, laid flat on its cutting diagram (guide/fr/parts.md).",
+  "summary": "A bent panel with a window, a groove and a bore, laid flat on its cutting diagram (guide/fr/bent-part.md).",
   "steps": [
     {"call": "view.camera", "params": {"perspective": true, "eye": [1700, 1900, 1700], "target": [400, 0, 250]}},
     {"note": "« Contreplaqué », made a sheet below, with the standards a sheet starts with.", "call": "model.materials.add", "params": {"name": "Contreplaqué", "color": [224, 198, 158]}, "expect": {"/material": 2}},
