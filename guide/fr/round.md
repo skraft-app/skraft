@@ -82,5 +82,5 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 ## Voir aussi
 
 - [Chanfreiner](chamfer.md) : couper l'arête en biais plutôt que l'arrondir.
-- [Coter et annoter une feuille](annotate.md) : coter le rayon d'un arrondi.
+- [Rayon](dim-radius.md) : coter un arrondi sur une feuille.
 - [Le principe de modélisation](modelling.md) : les solides d'une pièce.

@@ -21,11 +21,11 @@ die Liste der Arbeitsbereiche. Dort “Zeichnung” wählen.
 Statt der 3D-Ansicht erscheint der Zeichentisch, auf dem alle Blätter liegen. Das Menüband hat drei
 Registerkarten:
 
-<!-- src: 0a6a6346f607 -->
+<!-- src: 22799d6d7dd1 -->
 - “Blatt”: Präsentationen, Ansichten und ihr Stil, Positionsnummern und Stückliste.
-- “Beschriften”: [Maße, Texte und Formen](annotate.md).
+- “Beschriften”: [Maße](dimensions.md), Texte und Formen.
 - “Zusammenstellen”: Elemente gruppieren, um [sie an anderer Stelle zu
-  verwenden](annotate.md#kompositionen).
+  verwenden](compositions.md).
 
 <!-- src: 5378b3192728 -->
 ![Das Menüband der Zeichnung](../images/de/drawing-02-ribbon.png)
@@ -43,10 +43,10 @@ einstellen. In den Elementinfos einer Präsentation legt “Projektion” fest, 
 projizierte Ansichten liegen: Bei “Europäisch” liegt die Draufsicht unter der Vorderansicht, bei
 “Amerikanisch” darüber.
 
-<!-- src: 1ad29ec488bd -->
+<!-- src: ebde344a4dbe -->
 Wenn sich “Format” oder “Ausrichtung” ändert, behalten die Elemente ihre Größe und ihren Maßstab und
 werden auf dem neuen Papier neu angeordnet. Für jedes Element lässt sich [festlegen,
-wie](annotate.md#ein-element-positionieren).
+wie](place-element.md).
 
 <!-- src: 462f715c5ffc -->
 Es ist immer nur ein Blatt aktiv, nämlich das Blatt, das Sie gerade bearbeiten. Ein Klick auf ein
@@ -71,7 +71,7 @@ am linken Rand den aktiven Pfad: das Dokument, die aktive Präsentation, das akt
 geöffneten Kompositionen. Mit einem Doppelklick oder mit F2 lässt sich eine Präsentation, ein Blatt
 oder eine Ansicht umbenennen.
 
-<!-- src: 3239b9a5e8b9 -->
+<!-- src: 69de1072dd7a -->
 - Um ein Blatt zu verschieben, seine Zeile an eine andere Stelle oder in eine andere Präsentation
   ziehen. Bei gedrückter Kopiertaste (Option auf dem Mac, sonst Strg) wird stattdessen eine Kopie
   dort eingefügt.
@@ -85,7 +85,7 @@ oder eine Ansicht umbenennen.
 - Ein Rechtsklick auf eine Präsentation öffnet ein Menü mit “Als Vorlage speichern” und
   “Präsentation löschen”, ein Rechtsklick auf ein Blatt ein Menü mit “Blatt löschen”.
 - Das “+” am Ende der Dokumentzeile erstellt eine Präsentation, entweder leer (“Leere Präsentation”)
-  oder aus einer [Vorlage](annotate.md#blattvorlagen). Das “+” einer Präsentation fügt ihr ein
+  oder aus einer [Vorlage](sheet-templates.md). Das “+” einer Präsentation fügt ihr ein
   Blatt hinzu.
 
 <!-- src: 8a26da7f737f -->

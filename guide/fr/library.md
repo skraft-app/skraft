@@ -3,7 +3,7 @@
 Le panneau « Bibliothèque » montre les pièces et les modules du document, chacun avec le
 nombre de ses exemplaires dans le modèle. Il est masqué au départ : on l'affiche par la
 [« Palette de commandes »](palette.md) : « Panneau Bibliothèque ». Sur une feuille de la
-[mise en plan](annotate.md#les-compositions), le même panneau montre les compositions.
+[mise en plan](compositions.md), le même panneau montre les compositions.
 
 Deux onglets, « Pièces » et « Modules », chacun avec le nombre de ce qu'il montre. Dans
 chacun, « Dans le modèle » liste ce qui est placé ; « Inutilisés », ce qui ne l'est plus : une

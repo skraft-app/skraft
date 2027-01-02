@@ -84,7 +84,7 @@ below shows a seven-sided top drawn on the front edge of a board.
 <!-- src: ef38fe442538 -->
 In a drawing, you can dimension from the center of a regular prism as you would from a vertex. Use
 “Dimension” from the center to a corner to show the radius (see
-[Dimensioning and annotating a sheet](annotate.md#dimensions)).
+[Dimensioning and annotating a sheet](dimensions.md)).
 
 <!-- src: 8638e33fd08a -->
 ## Typing dimensions

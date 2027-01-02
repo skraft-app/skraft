@@ -475,7 +475,7 @@ Pour percer ou rainurer une pièce d'après sa feuille, choisir « Encombrement 
 La feuille dit alors, en plus de la longueur, de la largeur et de l'épaisseur :
 
 - **où** sont les trous, les rainures, les poches et les encoches, en
-  [cotes cumulées](annotate.md#les-cotes-cumulées) depuis le coin en bas à gauche ;
+  [cotes cumulées](dim-run.md) depuis le coin en bas à gauche ;
 - **quels trous vont par série** : au moins trois trous alignés à pas égal sont cotés une fois, "7 × 32 = 224" ;
 - **ce que sont** ces usinages, une seule fois par sorte : "8 × Ø5 prof. 12".
 

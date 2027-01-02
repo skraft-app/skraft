@@ -1,5 +1,5 @@
 {
- "summary": "Dimensions, shapes and a text on the drilled block's sheet (guide/fr/annotate.md).",
+ "summary": "Dimensions, shapes and a text on the drilled block's sheet (guide/fr/dimensions.md and its tools' pages).",
  "steps": [
   {
    "call": "view.camera",
