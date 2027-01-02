@@ -1,6 +1,13 @@
 <!-- src: b2275020a7a3 -->
 # Ein Element positionieren
 
+<!-- src: 2633fd866adc -->
+Ein Text, eine Form, eine Ansicht, eine Stückliste oder eine Komposition lässt sich mit der Maus
+platzieren oder in den Elementinfos auf den Millimeter genau.
+
+<!-- src: 414b8355e310 -->
+## Einrasten
+
 <!-- src: e17b4450b77c -->
 Der Mauszeiger rastet an den Ecken, Mittelpunkten, Endpunkten und Mitten der Elemente und an den
 Eckpunkten der Ansichten ein, ebenso am Blatt selbst: an seinen Ecken, den Mitten seiner Seiten,
@@ -8,6 +15,13 @@ seinem Mittelpunkt und an denselben Punkten seiner Umrandung. Ist keiner dieser 
 richtet sich der Mauszeiger an ihnen aus, und eine rot oder grün gestrichelte Linie erscheint. So
 lässt sich zum Beispiel ein Titel auf dem Blatt zentrieren. Andernfalls folgt der Mauszeiger dem
 Raster des Blatts.
+
+<!-- src: fa413a31f52f -->
+Dasselbe gilt, wenn Sie ein Element verschieben: Seine Ecken, seine Seiten und sein Mittelpunkt rasten
+genauso ein.
+
+<!-- src: 089c33b1d398 -->
+## Position
 
 <!-- src: 5c2724e6ec99 -->
 “Position” unten in den Elementinfos gibt an, wo sich das ausgewählte Element befindet. Das kann ein

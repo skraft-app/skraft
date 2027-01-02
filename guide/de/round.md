@@ -117,7 +117,7 @@ Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 <!-- src: 77c43a270dc4 -->
 ## Siehe auch
 
-<!-- src: 4ee69028d6dc -->
+<!-- src: dff264cc2046 -->
 - [Anfasen](chamfer.md): eine Kante schräg abschneiden, statt sie abzurunden.
-- [Ein Blatt bemaßen und beschriften](dimensions.md): den Radius einer Abrundung bemaßen.
+- [Radius](dim-radius.md): eine Abrundung auf einem Blatt bemaßen.
 - [Das Modellierprinzip](modelling.md): die Volumenkörper, aus denen ein Teil besteht.

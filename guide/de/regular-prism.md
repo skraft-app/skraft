@@ -87,10 +87,9 @@ der Vorderkante eines Bretts.
 <!-- src: 3058f349e481 -->
 ![Von einer Seite aus zeichnen: Die beiden Enden der Seite auf der Brettkante anklicken, das Vieleck folgt der Maus, dann die Höhe angeben](../images/de/regular-prism-07-from-side.png)
 
-<!-- src: ef38fe442538 -->
-In der Zeichnung lässt sich die Mitte eines regelmäßigen Prismas wie ein Eckpunkt bemaßen. Setzen
-Sie ein “Maß” von der Mitte zu einer Ecke, gibt es den Radius an (siehe [Ein Blatt bemaßen und
-beschriften](dimensions.md)).
+<!-- src: 810634e188ce -->
+In der Zeichnung lässt sich der Mittelpunkt eines regelmäßigen Prismas wie ein Eckpunkt bemaßen. Vom
+Mittelpunkt zu einer Ecke gibt “Maß” den Radius an (siehe [Maß](dim-linear.md)).
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben

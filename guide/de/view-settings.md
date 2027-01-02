@@ -14,6 +14,16 @@ Sind aus der Ansicht andere projiziert, stehen nur die geraden Richtungen zur Wa
 Perspektive. Eine projizierte Ansicht hat keine Leiste, denn sie richtet sich nach ihrer
 Grundansicht.
 
+<!-- src: dd855ce7464f -->
+Eine ausgewählte Ansicht lässt sich auch mit der Maus drehen und vergrößern: siehe [Ansicht
+ausrichten](orient-view.md).
+
+<!-- src: 18a5a2dfb5ab -->
+Die übrigen Einstellungen stehen in den Elementinfos, wenn die Ansicht ausgewählt ist.
+
+<!-- src: 6f50b93077a9 -->
+![Die Elementinfos einer Ansicht](../images/de/drawing-tools-07-view-info.png)
+
 <!-- src: ee90263803f8 -->
 ## Rahmen
 

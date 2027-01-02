@@ -21,11 +21,11 @@ die Liste der Arbeitsbereiche. Dort “Zeichnung” wählen.
 Statt der 3D-Ansicht erscheint der Zeichentisch, auf dem alle Blätter liegen. Das Menüband hat drei
 Registerkarten:
 
-<!-- src: 22799d6d7dd1 -->
-- “Blatt”: Präsentationen, Ansichten und ihr Stil, Positionsnummern und Stückliste.
+<!-- src: a2f0b7c23bfe -->
+- “Blatt”: [Präsentationen](presentations.md), Ansichten und [ihr Stil](view-style.md), Positionsnummern
+  und Stückliste.
 - “Beschriften”: [Maße](dimensions.md), Texte und Formen.
-- “Zusammenstellen”: Elemente gruppieren, um [sie an anderer Stelle zu
-  verwenden](compositions.md).
+- “Zusammenstellen”: Elemente gruppieren, um [sie an anderer Stelle zu verwenden](compositions.md).
 
 <!-- src: 5378b3192728 -->
 ![Das Menüband der Zeichnung](../images/de/drawing-02-ribbon.png)
