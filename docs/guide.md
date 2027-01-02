@@ -45,7 +45,9 @@ checks of what such a call did. The tests cover the rest of the scenario; `guide
 plays it all, and fails when a window step no longer works. A call marked **`language`**
 (`"fr"`, `"en"`, `"de"`) is played only for that language's images, the French ones headless: words
 typed into the interface (`ui.text` in the command palette), which differ from one language to
-another — one step per language.
+another — one step per language. The same goes for a text a step expects (`expect`), such as a
+total with its unit's name: one step per language, or the scenario fails before its images in the
+others.
 
 After an `app.run` that starts a placing tool, `app.wait` before the first click: sent too early,
 the click is lost and the next one places the element, with no test failing. Look at each new
