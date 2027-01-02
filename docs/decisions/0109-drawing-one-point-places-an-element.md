@@ -21,6 +21,8 @@ kind then grew its own way, whatever the user had aligned.
 - **X and Y are measured from that point of the paper, going into it**, in automatic as well, and in a composition too.
 - **Scales never change** with the paper.
 - **The grid does not depend on the point**: it starts at the bottom left corner for every element.
+- **An element turns about its middle**, whichever point gives its position, and a view turns with all that hangs on
+  it. The nine points are those seen on the paper.
 - **The moves that follow from a change are not steps**: undoing the change undoes them.
 
 ## Alternatives considered
@@ -33,6 +35,12 @@ kind then grew its own way, whatever the user had aligned.
 - **« Centré » on a text**, beside the anchor: it said one case of the same thing.
 - **An occurrence always held by its point**, its content edited included (built first): on leaving the composition, what
   the user had just placed moved.
+
+- **Turning about the point that gives the position**: one point for everything, but where the element goes is harder to
+  foresee, and in automatic that point was not chosen.
+- **Dimension texts kept upright on a turned view**: a view turned by little would have texts at two angles. It turns
+  as a block.
+- **Several elements turned together**: no single angle to show or type. Grouping them does it.
 
 ## Consequences
 

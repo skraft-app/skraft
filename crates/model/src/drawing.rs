@@ -59,6 +59,21 @@ fn is_zero(x: &f64) -> bool {
     *x == 0.0
 }
 
+/// The corners of box `lo`–`hi` taken by `t`, from its low one, counterclockwise.
+pub fn corners_through(t: DAffine2, (lo, hi): (DVec2, DVec2)) -> [DVec2; 4] {
+    [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| t.transform_point2(q))
+}
+
+/// The upright box around [`corners_through`].
+pub fn box_through(t: DAffine2, bounds: (DVec2, DVec2)) -> (DVec2, DVec2) {
+    corners_through(t, bounds).into_iter().fold((DVec2::INFINITY, DVec2::NEG_INFINITY), |(a, z), q| (a.min(q), z.max(q)))
+}
+
+/// The quarter turn nearest `angle`.
+fn quarters(angle: f64) -> i32 {
+    (angle / std::f64::consts::FRAC_PI_2).round() as i32
+}
+
 fn no_grid(g: &f64) -> bool {
     *g <= 0.0
 }
@@ -197,10 +212,78 @@ pub struct Element {
     /// own ([`ElementKind::takes_anchor`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub anchor: Option<PaperAnchor>,
+    /// Radians, counterclockwise: the coordinates of `kind` are in its container's axes turned so
+    /// about their origin ([`Element::axes`]). Only on what takes one ([`ElementKind::takes_turn`]);
+    /// an occurrence's is its place's.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rotation: f64,
     pub kind: ElementKind,
 }
 
 impl Element {
+    /// How much it is turned in its container (radians, counterclockwise).
+    pub fn turn(&self) -> f64 {
+        self.kind.occurrence().map_or(self.rotation, |i| i.place.rotation)
+    }
+
+    /// From the axes of its kind's coordinates to its container's; what hangs on a view is in
+    /// that view's ([`Drawing::axes_of`]).
+    pub fn axes(&self) -> DAffine2 {
+        DAffine2::from_angle(self.rotation)
+    }
+
+    /// From the axes its box is square to, turned with it, to its container's: its own
+    /// ([`Self::axes`]), but an occurrence's.
+    pub fn box_axes(&self) -> DAffine2 {
+        DAffine2::from_angle(self.turn())
+    }
+
+    /// The point of its own box seen nearest where `by` is on an upright one.
+    fn own(&self, by: PaperAnchor) -> PaperAnchor {
+        by.turned(-quarters(self.turn()))
+    }
+
+    /// [`Self::held_by`], on its own box ([`Self::box_axes`]).
+    pub fn held_own(&self) -> PaperAnchor {
+        self.own(self.held_by())
+    }
+
+    /// Its kind placed by the point of its box `bounds` ([`Self::box_axes`]) seen where `by` says
+    /// ([`ElementKind::held_at`]).
+    pub fn held_at(&self, by: PaperAnchor, bounds: (DVec2, DVec2)) -> ElementKind {
+        self.kind.held_at(self.own(by), bounds)
+    }
+
+    /// It turned to `rotation` about the middle of its box `lo`–`hi` ([`Self::box_axes`]), held
+    /// by the point seen where the one that held it was.
+    pub fn turned(&self, rotation: f64, (lo, hi): (DVec2, DVec2)) -> Element {
+        let rotation = skraft_kernel::profile::wrapped(rotation);
+        let middle = self.box_axes().transform_point2((lo + hi) / 2.0);
+        if let ElementKind::Occurrence(i) = &self.kind {
+            let i = Occurrence { place: i.place.turned_about(middle, rotation), hold: None, ..i.clone() };
+            return Element { kind: ElementKind::Occurrence(i), ..self.clone() };
+        }
+        let by = self.held_by();
+        let moved = DAffine2::from_angle(-rotation).transform_point2(middle) - (lo + hi) / 2.0;
+        let mut out = Element { rotation, kind: self.kind.dragged(moved), ..self.clone() };
+        out.kind = out.held_at(by, (lo + moved, hi + moved));
+        out
+    }
+
+    /// It as its container's axes become `t`'s, turned by `rotation`; what hangs on a view moves
+    /// with it.
+    fn placed_by(&mut self, t: DAffine2, rotation: f64) {
+        let quarter = quarters(self.turn());
+        if self.kind.takes_turn() && self.kind.occurrence().is_none() {
+            self.rotation = skraft_kernel::profile::wrapped(self.rotation + rotation);
+            self.kind = self.kind.dragged(self.axes().inverse().transform_vector2(t.translation));
+        } else {
+            self.kind = self.kind.placed_by(t, rotation);
+        }
+        // The same point of it, seen elsewhere.
+        self.anchor = self.anchor.map(|a| a.turned(quarters(self.turn()) - quarter));
+    }
+
     /// Anchored by `anchor` from now on: what its size is told by is to be taken again
     /// ([`View::size`], [`Occurrence::hold`]).
     pub(crate) fn set_anchor(&mut self, anchor: Option<PaperAnchor>) {
@@ -215,25 +298,26 @@ impl Element {
     /// The point of its box that stays where it is when its size changes, its position is given of
     /// and the grid takes (docs/ui/drawing.md#the-point-an-element-is-held-by): the one it is
     /// anchored by, else a view's middle, the one a text or a parts list is placed by, and the
-    /// bottom left corner of the others.
+    /// bottom left corner of the others. As seen on the paper: on a turned one, the point of its
+    /// box nearest there ([`Self::held_own`]).
     pub fn held_by(&self) -> PaperAnchor {
         self.anchor.unwrap_or(match &self.kind {
             ElementKind::View(_) => PaperAnchor::Center,
-            ElementKind::Text { by, .. } => *by,
-            ElementKind::PartsTable(t) => t.by,
+            ElementKind::Text { by, .. } => by.turned(quarters(self.rotation)),
+            ElementKind::PartsTable(t) => t.by.turned(quarters(self.rotation)),
             _ => PaperAnchor::BottomLeft,
         })
     }
 
     /// An element shown and free.
     pub(crate) fn new(id: Id, kind: ElementKind) -> Self {
-        Element { id, hidden: false, locked: false, anchor: None, kind }
+        Element { id, hidden: false, locked: false, anchor: None, rotation: 0.0, kind }
     }
 
     /// It on paper `to` after `from`, as far from its anchor.
-    fn follow(&mut self, from: Paper, to: Paper) {
+    pub(crate) fn follow(&mut self, from: Paper, to: Paper) {
         if let Some(a) = self.anchor {
-            self.kind = self.kind.placed_by(DAffine2::from_translation(a.on(to) - a.on(from)), 0.0);
+            self.placed_by(DAffine2::from_translation(a.on(to) - a.on(from)), 0.0);
         }
     }
 }
@@ -395,6 +479,13 @@ impl PaperAnchor {
     /// Where it is on `paper`.
     pub fn on(self, paper: Paper) -> DVec2 {
         self.of_box(DVec2::ZERO, paper.size())
+    }
+
+    /// The one where it goes as its box turns by `quarters` of a turn, counterclockwise.
+    pub fn turned(self, quarters: i32) -> PaperAnchor {
+        let at = self.of_box(-DVec2::ONE, DVec2::ONE);
+        let to = (0..quarters.rem_euclid(4)).fold(at, |q, _| q.perp());
+        Self::ALL.into_iter().find(|a| a.of_box(-DVec2::ONE, DVec2::ONE) == to).unwrap_or(self)
     }
 
     /// The same point of box `lo`–`hi`.
@@ -590,6 +681,21 @@ impl Drawing {
     /// The element `id`, on a sheet or in a composition.
     pub fn element(&self, id: Id) -> Option<&Element> {
         self.containers().flat_map(|(_, list)| list).find(|e| e.id == id)
+    }
+
+    /// From the axes of element `id`'s coordinates to its container's: turned with it, or with the
+    /// view it hangs on.
+    pub fn axes_of(&self, id: Id) -> DAffine2 {
+        let list = self.containers().map(|(_, list)| list).find(|list| list.iter().any(|e| e.id == id)).unwrap_or(&[]);
+        list.iter().find(|e| e.id == id).map_or(DAffine2::IDENTITY, |e| axes_in(list, e))
+    }
+
+    /// From the axes the box of element `id` is square to, to its container's ([`Element::box_axes`]).
+    pub fn box_axes_of(&self, id: Id) -> DAffine2 {
+        match self.element(id) {
+            Some(e) if e.kind.occurrence().is_some() => e.box_axes(),
+            _ => self.axes_of(id),
+        }
     }
 
     /// The element `id`, to change (a preview: the document's change through operations).
@@ -825,10 +931,12 @@ impl Drawing {
     }
 
     fn walk<'a>(&'a self, list: &'a [Element], at: &Walk, out: &mut Vec<Placed<'a>>) {
+        let turned = list.iter().any(|e| e.rotation != 0.0);
         for e in list {
             let (hidden, locked) = (at.hidden || e.hidden, at.locked || e.locked);
             let ElementKind::Occurrence(i) = &e.kind else {
-                out.push(Placed { element: e, path: at.path.clone(), transform: at.transform, hidden, locked, projection: at.projection });
+                let transform = if turned { at.transform * axes_in(list, e) } else { at.transform };
+                out.push(Placed { element: e, path: at.path.clone(), transform, hidden, locked, projection: at.projection });
                 continue;
             };
             // Compositions never hold themselves (refused, and checked in a file).
@@ -839,6 +947,12 @@ impl Drawing {
             self.walk(&composition.elements, &inner, out);
         }
     }
+}
+
+/// [`Drawing::axes_of`] `e`, among the elements `list` of its container.
+fn axes_in(list: &[Element], e: &Element) -> DAffine2 {
+    let base = |e: &&Element| e.kind.carried_by().and_then(|id| list.iter().find(|x| x.id == id));
+    std::iter::successors(Some(e), base).take(MAX_CHAIN + 2).last().unwrap_or(e).axes()
 }
 
 /// How deep occurrences may nest in [`Drawing::placed`] and [`Drawing::placed_in`].
@@ -895,9 +1009,10 @@ impl ElementKind {
         self.carried_by().is_none()
     }
 
-    /// Can it take a rotation? The others are drawn upright.
-    fn turns(&self) -> bool {
-        matches!(self, ElementKind::Line { .. } | ElementKind::Circle { .. } | ElementKind::Occurrence(_))
+    /// May it be turned? Not what hangs on a view, turned with it, nor what its points place: a line,
+    /// a circle.
+    pub fn takes_turn(&self) -> bool {
+        self.takes_anchor() && !matches!(self, ElementKind::Line { .. } | ElementKind::Circle { .. })
     }
 
     /// A text, a parts list where it is, its box `bounds`, placed by the point `by` of it from now
@@ -962,22 +1077,18 @@ impl ElementKind {
         }
     }
 
-    /// As it is once its composition's axes are `t`'s: what hangs on a view moves with it.
+    /// What its points place, or an occurrence, as it is once its container's axes are `t`'s, turned by
+    /// `rotation`; any other, unchanged ([`Element::placed_by`]).
     fn placed_by(&self, t: DAffine2, rotation: f64) -> ElementKind {
         let mut out = self.clone();
         match &mut out {
-            ElementKind::View(View { kind: ViewKind::Base { at, .. }, .. }) | ElementKind::Text { at, .. } => *at = t.transform_point2(*at),
             ElementKind::Circle { center, .. } => *center = t.transform_point2(*center),
-            ElementKind::PartsTable(table) => table.at = t.transform_point2(table.at),
             ElementKind::Line { from, to } => (*from, *to) = (t.transform_point2(*from), t.transform_point2(*to)),
-            ElementKind::Rect { min, max } | ElementKind::Image { min, max, .. } => {
-                (*min, *max) = (t.transform_point2(*min), t.transform_point2(*max));
-            }
             ElementKind::Occurrence(i) => {
                 i.place.at = t.transform_point2(i.place.at);
                 i.place.rotation += rotation;
             }
-            ElementKind::View(_) | ElementKind::Dimension(_) | ElementKind::Marks(_) => {}
+            _ => {}
         }
         out
     }

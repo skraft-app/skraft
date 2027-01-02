@@ -30,7 +30,7 @@ drawing
 ├─ compositions        : Id → ElementComposition { name, named, elements, source }
 └─ presentations : { name, projection, props }
    └─ sheets     : { name, paper, grid, border, props }
-      └─ elements: { hidden, locked, anchor, kind }
+      └─ elements: { hidden, locked, anchor, rotation, kind }
          kind = View | Text | Line | Rect | Circle | Image | Dimension
               | Marks | PartsTable
               | Occurrence { composition, place, props }
@@ -51,14 +51,14 @@ Operations: `AddPresentation` (with a first sheet if a paper is given), `AddPres
 the first, made if there is none), `AddSheetFrom`, `SetSheet`, `DeleteSheet`, `CopySheet`, `MoveSheet` (within
 its presentation or to another); `AddElement` (on top of a sheet or a composition), `SetElement` (same
 kind; consecutive changes of one element merge in the history), `DeleteElements` (and what hangs
-on them), `SetElementState` (hidden, locked), `SetAnchor` ([The point an element is held by](#the-point-an-element-is-held-by)), `MoveElement` (its order); `GroupElements`,
+on them), `SetElementState` (hidden, locked), `SetAnchor` ([The point an element is held by](#the-point-an-element-is-held-by)), `TurnElement` ([Turning an element](#turning-an-element)), `MoveElement` (its order); `GroupElements`,
 `UngroupOccurrence`, `MakeOccurrenceUnique`, `RenameComposition`, `DeleteComposition`, `PurgeCompositions`; `SetField`. Refused: a
 paper outside 1 mm – 10 m, a border leaving no paper inside, an element not finite or of scale
 not positive, a view of a component gone, a view projected from itself or from one of its
 projections, or from a view that is not straight ([Views](#views)), a view's projection, dimension, marks or parts list in another container
 (`SplitView`), a composition made to hold itself (`CompositionLoop`). A file whose drawing has an id taken or
 above `next_id`, an image missing, a view that does not resolve, what hangs on a view away from
-it, an occurrence of a composition gone, a composition holding itself or an anchor on what hangs on a view is refused
+it, an occurrence of a composition gone, a composition holding itself, or an anchor or a rotation on what hangs on a view is refused
 (`FileError::BadDrawing`).
 
 ## Views
@@ -647,8 +647,7 @@ what takes it to the sheet, whether it or an occurrence above it is hidden or lo
   `MakeOccurrenceUnique`) gives one a copy of its own.
 - **Ungrouping** (« Dégrouper », `drawing.ungroup`, `UngroupOccurrence`) puts copies of what the composition holds where the occurrence shows
   them. Each takes the occurrence's anchor if it has one, so that what it held together stays together when the
-  paper changes; otherwise it keeps its own. Refused when the occurrence is turned over a text, a rectangle, an image or a view, which
-  have no rotation of their own.
+  paper changes; otherwise it keeps its own. Each takes the occurrence's rotation too ([Turning an element](#turning-an-element)).
 - A composition **neither named nor placed** goes away; a named one stays until `DeleteComposition`, which
   takes its occurrences.
 - **The place** (`Place`): a move and a rotation, never a scale (a view at 1:10 stays true). On
@@ -660,7 +659,7 @@ what takes it to the sheet, whether it or an occurrence above it is hidden or lo
 drawn in its place and turned with it: lines, boxes, texts, dimensions, views (their picture on
 their turned frame, asked for once per projection however many times the view is placed). **An occurrence is
 picked whole**: a click, the selection rectangle and a drag take what is right on the sheet, by
-the box of all it shows, outlined when picked; it has no handles, and moving it keeps its anchor
+the box of all it shows (`Extent`, turned with it), outlined when picked; its only handle [turns it](#turning-an-element), and moving it keeps its anchor
 (its distance to it changes). Hidden, nothing of it is drawn; locked, it is drawn and not
 picked. Its content is snapped on as the sheet's ([Snapping](#snapping)), but a dimension tool
 picks only in the views right in the level open: a dimension stays beside its view.
@@ -762,6 +761,34 @@ there.
 
 **Limit**: for an occurrence, a text counts by the words it was given, not by the values of its fields.
 
+### Turning an element
+
+A text, a rectangle, an image, a parts list, a view and an occurrence can be turned
+(`ElementKind::takes_turn`), one at a time, **about the middle of their box** (`Element::turned`).
+
+- **On the sheet**: a round handle on a stem, over the element picked alone. The angle is free, by tenths of a
+  degree, and snaps to the multiples of 15° within 3°; Shift keeps it on them. The measurements box shows it and
+  takes one typed.
+- **In the entity info**: « Rotation », on a row of its own.
+- **A view turns as a block**, with its projected views, dimensions and marks, their texts included. None of these turns
+  alone, nor does a line or a circle, which its points already place.
+- **The nine points are those seen on the paper.** After a quarter turn, the bottom left point is another corner of
+  the element; at any angle, it is the corner nearest to that place (`Element::held_own`).
+- A handle then reshapes the element along its own sides, and its turned corners are still snapped on.
+
+**How it is kept**: `Element::rotation` turns the element's axes about the origin of its container, and its coordinates are in
+those axes. What hangs on a view has the view's (`Drawing::axes_of`). An occurrence keeps its rotation in its place. **Why** not
+about a pivot kept beside it: a size or a text edited would have to move the pivot too, or the element would
+drift. `Drawing::placed` gives the axes with each element, so the sheet, the PDF and the snapping have
+nothing of their own to do.
+
+**Why** the middle and not the point that gives the position: turning is easier to foresee, and the rotation is kept
+apart from the nine points so that they do not seem to be its center.
+
+**What a turned element covers** is measured on what it draws (`Extent`), not on the turned box around it, which would be
+larger: a composition's frame, its handle, its point and its X and Y all use it. A press lands in the turned box, not in
+the upright one around it (`SheetState::turned`).
+
 ### Changing the paper
 
 When a sheet changes format or orientation, its elements keep their sizes and scales, and move
@@ -790,7 +817,7 @@ picked. Texts are drawn at their size in paper millimetres, lines, rectangles an
 
 ## Handles
 
-The element picked alone shows its **handles** (white squares, 7 points, with Select; none on
+The element picked alone shows its **handles** (white squares, 7 points, and a disc that [turns it](#turning-an-element), with Select; none on
 a locked one), as a vector drawing tool's; the pointer over one shows what it does (a
 resize or move cursor), a drag from it (within 6 points; before the element's own drag)
 reshapes the element, previewed, changed once let go (one `SetElement`); Esc drops it
@@ -846,7 +873,7 @@ circle's or a line's handle dragged (`Aim`, `aim_for`), as the 3D view's inferen
 once when the drag starts, what moves with it left out): one of its 4 corners or its centre on a
 point, its centre on the paper's; else, each axis apart, one of its sides or its middle aligned,
 its middle alone with the paper's centre; else, on the grid, the point an element alone is held by
-(`Moving::by`; several picked, their box's bottom left corner). Of the paper, it takes
+(`Moving::held`; several picked, their box's bottom left corner). Of the paper, it takes
 only the corners, its own and its border's: with the sides' middles, a corner would align with
 the centre's lines, which only its middle does. A projected view or a linear dimension picked with
 others, which go along one axis, snap along that one only (not at all in a turned composition, nor
@@ -865,6 +892,7 @@ whatever a view's scale. It measures (`measure_of`, `typed_kind`):
 - **the shape being drawn**, after its first point: a rectangle's `width;height` from that
   corner, towards the pointer; a circle's radius; a line's length along where it goes, or its end at `<dx;dy>`
   from its start, or at `[x;y]` on the sheet;
+- **an element being turned**: its angle on the sheet;
 - **the handle being dragged**: a box's corner `width;height`, a side its one length, from what
   stays fixed; a line's end its length, its direction kept; a circle's point its radius; a view's corner its scale (`1:20`,
   `2:1`, `1/4`, a ratio: any, not only the standard ones); a text's height; a dimension's
@@ -1230,14 +1258,15 @@ In « Mise en plan », the entity info panel shows (`drawing::cards::info`):
 - **a note picked**: its text, in a field of several lines ([Notes](#notes)); a machining's own text is the field's hint;
 - **a composition picked** (an occurrence): its name (edited) and its values ([Fields](#fields));
 - **whatever is picked, last, its « Position »**, when it has a place of its own (not a projected view, a dimension
-  or marks): the nine points of its box (`point_grid`), beside its **X** and **Y** and, for an occurrence, its
-  **rotation** (about its box's middle, which stays), then « Ancrage automatique »
-  ([The point an element is held by](#the-point-an-element-is-held-by));
+  or marks): the nine points of its box (`point_grid`), beside its **X** and **Y**, then « Ancrage automatique »
+  ([The point an element is held by](#the-point-an-element-is-held-by)); then, under it, its **« Rotation »** when it
+  can be turned ([Turning an element](#turning-an-element));
 - several picked, how many;
 - **else the sheet**: its name (edited), its size (A4 to A0) and orientation (landscape,
   portrait), its grid ([Snapping](#snapping)), its **border** (« Bordure », with its margin and line
   width), its values;
-- **the presentation** when chosen in the navigator (`SheetState::info`): its name, its projection (first-angle « Européenne », third-angle « Américaine »), its values;
+- **the presentation** when chosen in the navigator (`SheetState::info`): its name, its
+  projection (first-angle « Européenne », third-angle « Américaine »), its values;
 - **the document**, the navigator's first row: its name and its values.
 
 Each change is one operation (`SetElement`, `SetSheet`, `SetPresentation`, `SetField`,
@@ -1269,7 +1298,7 @@ the command search keep it.
 
 Handles ([Control protocol](../control-protocol.md)): `sheet` (the stage), `sheet_paper:<id>`
 (a sheet's paper on the board), `sheet_view:<id>` (a view's frame on the active sheet),
-`sheet_element:<id>` (another element's box there); in the navigator, `navigator:add_sheet:<id>` (a
+`sheet_element:<id>` (another element's box there), `sheet_turn:<id>` (the handle that turns the element picked); in the navigator, `navigator:add_sheet:<id>` (a
 presentation's « + ») and its menu's `navigator:menu:blank_sheet`, `navigator:menu:sheet_template:<n>`
 (the n-th template), `navigator:menu:sheet_template:<n>:<k>` (its k-th sheet), `navigator:add` and its
 menu's `navigator:menu:new_presentation`, `navigator:menu:presentation_template:<n>`; the navigator's

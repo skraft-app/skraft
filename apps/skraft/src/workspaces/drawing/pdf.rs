@@ -569,6 +569,19 @@ mod tests {
         if let Ok(out) = std::env::var("DRAW_OUT") {
             std::fs::write(std::path::Path::new(&out).join("parts_table.pdf"), &marked).unwrap();
         }
+        // Turned, they print as much, elsewhere.
+        let list = e.document().drawing().presentations[0].sheets[0].elements.clone();
+        let table = list.iter().find(|el| matches!(el.kind, ElementKind::PartsTable(_))).unwrap();
+        let view = list.iter().find(|el| el.id == view).unwrap();
+        for (el, b) in [(view, (DVec2::new(80.0, 95.0), DVec2::new(140.0, 125.0))), (table, (lo, hi))] {
+            let el = el.turned(0.5, b);
+            e.apply(Operation::TurnElement { element: el.id, rotation: el.rotation, kind: el.kind }).unwrap();
+        }
+        let turned = super::drawing_pdf(&ctx, &e, "T", presentation, |_| None).unwrap();
+        assert!(turned != marked && turned.len().abs_diff(marked.len()) < marked.len() / 10, "{} {}", turned.len(), marked.len());
+        if let Ok(out) = std::env::var("DRAW_OUT") {
+            std::fs::write(std::path::Path::new(&out).join("turned.pdf"), &turned).unwrap();
+        }
     }
 
     #[test]

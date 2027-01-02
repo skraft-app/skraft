@@ -3143,7 +3143,6 @@ error:
     composition_loop: "eine Komposition kann sich nicht selbst enthalten"
     nothing_to_paste: "nichts einzufügen: Ansichten und Maße bleiben in ihrem Dokument"
     split_view: "eine Ansicht, ihre Projektionen und ihre Maße bleiben zusammen"
-    turned_occurrence: "bei einer gedrehten Instanz lässt sich die Gruppierung nicht aufheben: Ihre Texte, Rechtecke, Bilder oder Ansichten drehen sich nicht"
     blend_lost: "%{count} Kante existiert nicht mehr"
     blend_lost_plural: "%{count} Kanten existieren nicht mehr"
     blend_no_edge: "keine Kante an dieser Stelle"

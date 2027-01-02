@@ -258,7 +258,7 @@ impl ViewFramer {
             unrounded: *scale,
             projected: e.document().drawing().has_projected_views(id),
             crop: Crop { lo: -DVec2::ONE, hi: DVec2::ONE },
-            by: e.document().drawing().element(id).map_or(PaperAnchor::Center, |el| el.held_by()),
+            by: e.document().drawing().element(id).map_or(PaperAnchor::Center, |el| el.held_own()),
             held: *at,
             auto: false,
             parallel: None,
@@ -615,10 +615,25 @@ impl ViewFramer {
     }
 
     /// As a grip of its frame, for the measurements box to show and take its scale.
-    pub(super) fn grip(&self) -> Grip {
+    pub(super) fn grip(&self, d: &Drawing) -> Grip {
         let (lo, hi) = (self.mid() - self.crop.size() / 2.0, self.mid() + self.crop.size() / 2.0);
         let kind = ElementKind::View(self.shown());
-        Grip { element: self.id, handle: Handle::Scale(1, 1), start: hi, from: hi, kind, lo, hi, by: self.by, line: None, mark: None }
+        let axes = d.axes_of(self.id);
+        let rotation = d.element(self.id).map_or(0.0, |el| el.turn());
+        Grip {
+            element: self.id,
+            handle: Handle::Scale(1, 1),
+            axes,
+            rotation,
+            start: hi,
+            from: hi,
+            kind,
+            lo,
+            hi,
+            by: self.by,
+            line: None,
+            mark: None,
+        }
     }
 }
 
@@ -670,6 +685,7 @@ pub(super) fn steer(
         let Ok(new) = ViewFramer::load(e, f.id) else { return };
         f = ViewFramer { active: f.active, parallel: f.parallel, pivot: f.pivot, bar_above: f.bar_above, ..new };
     }
+    let lv = lv.within(e.document().drawing().axes_of(f.id));
     let half = f.crop.size() / 2.0;
     f.window = lv.rect(f.mid() - half, f.mid() + half);
     let before = f.shown();
@@ -733,7 +749,7 @@ fn gestures(ui: &egui::Ui, response: &egui::Response, e: &Editor, f: &mut ViewFr
     if m.orbit != DVec2::ZERO && !f.turns() {
         f.slide(m.orbit, &on);
     } else if m.orbit != DVec2::ZERO {
-        // As its level is turned on the sheet.
+        // As it is turned on the sheet.
         f.turn(DVec2::from_angle(-on.lv.angle() as f64).rotate(m.orbit));
     }
     if m.pan != DVec2::ZERO {
@@ -1053,14 +1069,12 @@ mod tests {
         assert!(f.at().distance(at) < 1e-9 && corner(&f).distance(was + 5.0) < 1e-9);
     }
 
-    #[test]
-    fn an_anchored_view_stays_in_place_as_the_model_grows() {
-        let ctx = crate::kit::paper::tests::context();
-        let mut holding = hold::Holding::default();
+    /// A model of a cuboid, what adds another at some x, and an A3 sheet.
+    fn one_cuboid_and_a_sheet() -> (skraft_kernel::Held, Editor, impl Fn(f64) -> Operation, Id) {
         let hold = skraft_kernel::Held::default();
         let mut e = Editor::new(Document::new(), Box::new(hold.clone()));
         let root = e.document().root();
-        let cuboid = |x: f64| Operation::AddPrimitive {
+        let cuboid = move |x: f64| Operation::AddPrimitive {
             context: root,
             primitive: skraft_model::Primitive::Box { origin: DVec3::new(x, 0.0, 0.0), size: DVec3::new(600.0, 400.0, 300.0) },
             placement: glam::DAffine3::IDENTITY,
@@ -1068,8 +1082,16 @@ mod tests {
         };
         e.apply(cuboid(0.0)).unwrap();
         hold.settle(|| e.poll());
-        let sheet =
-            e.apply(Operation::AddPresentation { name: None, paper: Some(skraft_model::Paper::A3) }).unwrap().unwrap().sheet.unwrap();
+        let paper = Some(skraft_model::Paper::A3);
+        let sheet = e.apply(Operation::AddPresentation { name: None, paper }).unwrap().unwrap().sheet.unwrap();
+        (hold, e, cuboid, sheet)
+    }
+
+    #[test]
+    fn an_anchored_view_stays_in_place_as_the_model_grows() {
+        let ctx = crate::kit::paper::tests::context();
+        let mut holding = hold::Holding::default();
+        let (hold, mut e, cuboid, sheet) = one_cuboid_and_a_sheet();
         let bare = cube_framer(Look::Standard(Direction::Front)).view;
         let add = |e: &mut Editor, kind, anchor| {
             let element = ElementKind::View(View { kind, ..bare.clone() });
@@ -1132,19 +1154,7 @@ mod tests {
     fn an_anchored_composition_stays_in_place_as_its_view_grows() {
         let ctx = crate::kit::paper::tests::context();
         let mut holding = hold::Holding::default();
-        let hold = skraft_kernel::Held::default();
-        let mut e = Editor::new(Document::new(), Box::new(hold.clone()));
-        let root = e.document().root();
-        let cuboid = |x: f64| Operation::AddPrimitive {
-            context: root,
-            primitive: skraft_model::Primitive::Box { origin: DVec3::new(x, 0.0, 0.0), size: DVec3::new(600.0, 400.0, 300.0) },
-            placement: glam::DAffine3::IDENTITY,
-            material: None,
-        };
-        e.apply(cuboid(0.0)).unwrap();
-        hold.settle(|| e.poll());
-        let paper = Some(skraft_model::Paper::A3);
-        let sheet = e.apply(Operation::AddPresentation { name: None, paper }).unwrap().unwrap().sheet.unwrap();
+        let (hold, mut e, cuboid, sheet) = one_cuboid_and_a_sheet();
         let bare = cube_framer(Look::Standard(Direction::Front)).view;
         // Two compositions of a view each: one turned in another, the view of the other anchored too.
         let group = |e: &mut Editor, x: f64, inner: Option<PaperAnchor>| {

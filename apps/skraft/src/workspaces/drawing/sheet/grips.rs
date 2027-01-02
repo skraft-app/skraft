@@ -1,5 +1,7 @@
 //! The handles of what is picked on a sheet, and what dragging or typing on them does.
 
+use skraft_tools::tools::SNAP_STEP;
+
 use super::*;
 
 /// How near a handle the pointer takes it (points), and its square's side.
@@ -27,42 +29,75 @@ pub(super) enum Handle {
     Dim,
     /// A part mark's bubble ([`Grip::mark`]).
     Mark,
+    /// The disc over an element: its turn about its middle.
+    Turn,
 }
 
+/// How far over its box an element's turn handle stands (points).
+const TURN_GAP: f64 = 22.0;
+/// How near one of its steps a turn snaps (radians); a free one is rounded to a tenth of a degree.
+const TURN_NEAR: f64 = std::f64::consts::PI / 60.0;
+const TURN_FINE: f64 = std::f64::consts::PI / 1800.0;
+
 impl Handle {
-    /// The pointer over it.
-    pub(super) fn cursor(self) -> egui::CursorIcon {
+    /// The pointer over it, its element turned by `turn` on the sheet; none: the kit's, over a turn's.
+    pub(super) fn cursor(self, turn: f64) -> Option<egui::CursorIcon> {
         use egui::CursorIcon as C;
-        match self {
-            Handle::Side(0, _) | Handle::Round(0, _) => C::ResizeVertical,
-            Handle::Side(_, 0) | Handle::Round(..) => C::ResizeHorizontal,
-            Handle::Side(x, y) | Handle::Scale(x, y) | Handle::Size(x, y) if x == y => C::ResizeNeSw,
-            Handle::Side(..) | Handle::Scale(..) | Handle::Size(..) => C::ResizeNwSe,
+        // The sides it pulls, as they are seen: by eighths of a turn, two opposite ones alike.
+        let seen = |x: i8, y: i8| {
+            let eighth = std::f64::consts::FRAC_PI_4;
+            let k = ((DVec2::new(x as f64, y as f64).to_angle() + turn) / eighth).round() as i64;
+            [C::ResizeHorizontal, C::ResizeNeSw, C::ResizeVertical, C::ResizeNwSe][k.rem_euclid(4) as usize]
+        };
+        Some(match self {
+            Handle::Side(x, y) | Handle::Round(x, y) | Handle::Scale(x, y) | Handle::Size(x, y) => seen(x, y),
             Handle::End(_) | Handle::Dim | Handle::Mark => C::Move,
-        }
+            Handle::Turn => return None,
+        })
     }
 }
 
-/// A handle taken: the element as it was, where the handle was and where it was taken (sheet
-/// millimetres), its box then; a linear dimension's line, what it snaps on.
+/// A handle taken: the element as it was, where the handle was and where it was taken, its box
+/// then, all in its own axes; a linear dimension's line, what it snaps on.
 #[derive(Clone, Debug)]
 pub(super) struct Grip {
     pub(super) element: Id,
     pub(super) handle: Handle,
+    /// From its own axes then to the level's ([`Drawing::box_axes_of`]), and its turn.
+    pub(super) axes: DAffine2,
+    pub(super) rotation: f64,
     pub(super) start: DVec2,
     pub(super) from: DVec2,
     pub(super) kind: ElementKind,
     pub(super) lo: DVec2,
     pub(super) hi: DVec2,
-    /// The point of that box that stays ([`skraft_model::Element::held_by`]).
+    /// The point of that box that stays ([`skraft_model::Element::held_own`]).
     pub(super) by: PaperAnchor,
     pub(super) line: Option<DimLine>,
     /// The bubble taken, and where its view stands.
     pub(super) mark: Option<(skraft_model::PartMark, DVec2)>,
 }
 
-/// The handles of element `el` (`frame`: its box on the sheet as last drawn), on the sheet.
+/// The handles of element `el` (`frame`: its box as last drawn), in its own axes; `zoom`: the
+/// points of a millimetre of paper.
 pub(super) fn handles(
+    e: &Editor,
+    d: &Drawing,
+    views: &mut ViewsCache,
+    el: &skraft_model::Element,
+    frame: Option<(DVec2, DVec2)>,
+    projection: Projection,
+    zoom: f64,
+) -> Vec<(Handle, DVec2)> {
+    let mut out = reshaping(e, d, views, el, frame, projection);
+    if let Some((lo, hi)) = frame.filter(|_| el.kind.takes_turn()) {
+        out.push((Handle::Turn, DVec2::new((lo.x + hi.x) / 2.0, hi.y + TURN_GAP / zoom)));
+    }
+    out
+}
+
+/// Those that change its shape.
+fn reshaping(
     e: &Editor,
     d: &Drawing,
     views: &mut ViewsCache,
@@ -99,7 +134,7 @@ pub(super) fn handles(
                 .collect()
         }),
         ElementKind::Text { .. } | ElementKind::PartsTable(_) => frame.map_or_else(Vec::new, |(lo, hi)| {
-            let way = el.held_by().inward();
+            let way = el.held_own().inward();
             let (sx, sy) = (way.x as i8, way.y as i8);
             vec![(Handle::Size(sx, sy), DVec2::new(pick(sx, lo.x, hi.x), pick(sy, lo.y, hi.y)))]
         }),
@@ -147,7 +182,7 @@ pub(super) fn line_moved(dim: &Dimension, normal: DVec2, by: DVec2) -> ElementKi
     ElementKind::Dimension(Dimension { kind: dim.kind.with_offset(offset), ..dim.clone() })
 }
 
-/// The element of grip `g` with its handle at `p` (sheet millimetres); `shift` keeps a box's
+/// The element of grip `g` with its handle at `p` (in its axes); `shift` keeps a box's
 /// proportions.
 pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
     match (&g.kind, g.handle) {
@@ -221,31 +256,62 @@ pub(super) fn held(e: &Editor, g: &Grip, kind: ElementKind) -> ElementKind {
     }
 }
 
-/// An element, its box on the sheet, its handles.
+/// The element of grip `g` with its handle at `p` (in its axes), its level turned by `level` on the
+/// sheet: turned, or [`regripped`]. None once it is gone.
+pub(super) fn gripped(e: &Editor, g: &Grip, p: DVec2, shift: bool, level: f64) -> Option<skraft_model::Element> {
+    let el = e.document().drawing().element(g.element)?;
+    Some(match g.handle {
+        Handle::Turn => {
+            let c = (g.lo + g.hi) / 2.0;
+            let seen = g.rotation + (g.start - c).angle_to(p - c) + level;
+            let step = (seen / SNAP_STEP).round() * SNAP_STEP;
+            let fine = (seen / TURN_FINE).round() * TURN_FINE;
+            let to = if shift || (seen - step).abs() < TURN_NEAR { step } else { fine };
+            el.turned(to - level, (g.lo, g.hi))
+        }
+        _ => skraft_model::Element { kind: regripped(e, g, p, shift), ..el.clone() },
+    })
+}
+
+/// What makes of its element what it became, `el`, by grip `g`.
+pub(super) fn change(g: &Grip, el: skraft_model::Element) -> Operation {
+    let (element, kind) = (el.id, el.kind);
+    match g.handle {
+        Handle::Turn => Operation::TurnElement { element, rotation: el.rotation, kind },
+        _ => Operation::SetElement { element, kind },
+    }
+}
+
+/// An element, its box in its own axes, its handles there.
 pub(super) type Picked = (skraft_model::Element, (DVec2, DVec2), Vec<(Handle, DVec2)>);
 
-/// The element picked alone, its box as last drawn (sheet millimetres) and its handles —
-/// none on a locked element (not in `frames`).
+/// The element picked alone, its box as last drawn and its handles — none on a locked element
+/// (not in `frames`).
 pub(super) fn picked_handles(e: &Editor, st: &mut SheetState) -> Option<Picked> {
     let el = selected_element(e, st)?.clone();
     st.frames.iter().find(|(id, _)| *id == el.id)?;
-    let frame = *st.boxes.get(&el.id)?;
+    let frame = st.box_of(el.id)?;
     let d = e.document().drawing();
     let projection = st.projection(d);
-    let hs = handles(e, d, &mut st.views, &el, Some(frame), projection);
+    let mut hs = handles(e, d, &mut st.views, &el, Some(frame), projection, st.zoom);
+    // The mouse is turning what it shows.
+    if st.oriented().is_some() {
+        hs.retain(|(h, _)| *h != Handle::Turn);
+    }
     Some((el, frame, hs))
 }
 
 /// The handle of the element picked alone under `p` (screen points), the nearest.
 pub(super) fn handle_at(e: &Editor, st: &mut SheetState, pv: &Paperview, p: egui::Pos2) -> Option<Grip> {
     let (el, (lo, hi), hs) = picked_handles(e, st)?;
-    let by = el.held_by();
+    let (by, axes, rotation) = (el.held_own(), e.document().drawing().box_axes_of(el.id), el.turn());
+    let pv = pv.within(axes);
     let (handle, start, _) = hs
         .into_iter()
         .map(|(h, q)| (h, q, pv.to_screen(q).distance(p)))
         .filter(|(_, _, dist)| *dist <= GRIP_PT)
         .min_by(|a, b| a.2.total_cmp(&b.2))?;
-    Some(Grip { element: el.id, handle, start, from: pv.to_sheet(p), kind: el.kind, lo, hi, by, line: None, mark: None })
+    Some(Grip { element: el.id, handle, axes, rotation, start, from: pv.to_sheet(p), kind: el.kind, lo, hi, by, line: None, mark: None })
 }
 
 /// The handle of the linear dimension picked alone, taken by its body at `p` (screen points): its
@@ -255,11 +321,14 @@ pub(super) fn line_at(e: &Editor, st: &mut SheetState, pv: &Paperview, p: egui::
     let ElementKind::Dimension(dim) = &el.kind else { return None };
     dim.kind.line()?;
     let (handle, start) = hs.into_iter().next()?;
+    let axes = e.document().drawing().axes_of(el.id);
     Some(Grip {
         element: el.id,
         handle,
+        axes,
+        rotation: 0.0,
         start,
-        from: pv.to_sheet(p),
+        from: pv.within(axes).to_sheet(p),
         kind: el.kind,
         lo,
         hi,
@@ -276,13 +345,16 @@ pub(super) fn mark_at(e: &Editor, st: &mut SheetState, pv: &Paperview, p: egui::
     let ElementKind::Marks(m) = &d.element(element)?.kind else { return None };
     let projection = st.projection(d);
     let shown = st.views.marks(e, d, m, projection)?;
-    let from = pv.to_sheet(p);
+    let axes = d.axes_of(element);
+    let from = pv.within(axes).to_sheet(p);
     let mark = shown.marks.into_iter().rev().find(|x| x.holds(from - shown.origin))?;
     let start = shown.origin + mark.at;
     let kind = ElementKind::Marks(m.clone());
     Some(Grip {
         element,
         handle: Handle::Mark,
+        axes,
+        rotation: 0.0,
         start,
         from,
         kind,
@@ -295,7 +367,7 @@ pub(super) fn mark_at(e: &Editor, st: &mut SheetState, pv: &Paperview, p: egui::
 }
 
 impl Grip {
-    /// Where its handle goes for the pointer at `p` (sheet millimetres): as far from where it
+    /// Where its handle goes for the pointer at `p` (in its axes): as far from where it
     /// was as the pointer from where it took it.
     pub(super) fn target(&self, p: DVec2) -> DVec2 {
         self.start + (p - self.from)
@@ -315,7 +387,7 @@ impl Grip {
 }
 
 /// What the measurements box takes for grip `g` (docs/ui/drawing.md#measurements): lengths
-/// (paper millimetres, shown and typed in the document's unit) or a view's scale.
+/// (paper millimetres, shown and typed in the document's unit), an angle, or a view's scale.
 pub(super) enum Measure {
     Lengths(Vcb),
     Scale(f64),
@@ -331,11 +403,16 @@ fn line_ends(from: DVec2, to: DVec2, k: u8) -> (DVec2, DVec2) {
     if k == 0 { (to, from) } else { (from, to) }
 }
 
-/// What the measurements box measures for grip `g` (its element as `g.kind` is), signed as the
-/// gesture goes.
-pub(super) fn measure_of(g: &Grip) -> Option<Measure> {
+/// What the measurements box measures for grip `g` (its element as `g.kind` is, turned by
+/// `g.rotation`), signed as the gesture goes; a turn as seen on the sheet, its level turned by
+/// `level`.
+pub(super) fn measure_of(g: &Grip, level: f64) -> Option<Measure> {
     let lengths = |label: String, v: Vec<f64>| Some(Measure::Lengths(Vcb::new(label, VcbKind::Lengths(v))));
     match (&g.kind, g.handle) {
+        (_, Handle::Turn) => Some(Measure::Lengths(Vcb::new(
+            t!("panel.entity_info.rotation"),
+            VcbKind::Angle(skraft_model::kernel::profile::wrapped(g.rotation + level)),
+        ))),
         (ElementKind::Rect { min, max } | ElementKind::Image { min, max, .. }, Handle::Side(sx, sy)) => {
             let size = *max - *min;
             let (w, h) = (sx as f64 * size.x, sy as f64 * size.y);
@@ -389,7 +466,7 @@ pub(super) fn typed_kind(g: &Grip, text: &str, units: &skraft_model::Units) -> R
         VcbValue::Lengths(v) => Ok(v),
         _ => Err(refused()),
     };
-    let measure = measure_of(g).ok_or_else(refused)?;
+    let measure = measure_of(g, 0.0).ok_or_else(refused)?;
     let vcb = match &measure {
         Measure::Lengths(v) => Some(v),
         Measure::Scale(_) => None,
@@ -469,6 +546,16 @@ pub(super) fn typed_kind(g: &Grip, text: &str, units: &skraft_model::Units) -> R
     }
 }
 
+/// The turn typed as `text` for grip `g` (radians), as seen on the sheet.
+pub(super) fn typed_turn(g: &Grip, text: &str, units: &skraft_model::Units, level: f64) -> Result<f64, String> {
+    let refused = || t!("drawing.vcb.refused", text = text.trim());
+    let Some(Measure::Lengths(vcb)) = measure_of(g, level) else { return Err(refused()) };
+    match skraft_tools::vcb::read(&vcb, text, units, &glam::DAffine3::IDENTITY)? {
+        VcbValue::Angle(a) => Ok(a),
+        _ => Err(refused()),
+    }
+}
+
 /// The shape being drawn from `from` to `to` (a rectangle, a circle from its centre, a line), as
 /// a grip on its moving corner, edge or end — what the measurements box measures and a value typed makes.
 pub(super) fn sketch_grip(tool: SheetTool, from: DVec2, to: DVec2) -> Grip {
@@ -483,6 +570,8 @@ pub(super) fn sketch_grip(tool: SheetTool, from: DVec2, to: DVec2) -> Grip {
     Grip {
         element: Id(0),
         handle,
+        axes: DAffine2::IDENTITY,
+        rotation: 0.0,
         start: to,
         from: to,
         kind,

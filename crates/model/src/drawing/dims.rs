@@ -74,14 +74,19 @@ impl DimShape {
         !self.unseen && !self.apart
     }
 
-    /// Its extent on the sheet.
+    /// Its extent, in its view's axes.
     pub fn bounds(&self) -> (DVec2, DVec2) {
-        let ends = |t: DimText| {
+        self.points().fold((DVec2::MAX, DVec2::MIN), |(l, h), p| (l.min(p), h.max(p)))
+    }
+
+    /// The ends of what it draws.
+    pub fn points(&self) -> impl Iterator<Item = DVec2> + '_ {
+        let ends = move |t: DimText| {
             let half = DVec2::from_angle(t.angle) * text_width(&t.text, self.text_mm) / 2.0;
             [t.at - half, t.at + half]
         };
         let drawn = self.lines.iter().chain(&self.fine).flatten().chain(self.arrows.iter().flatten()).copied();
-        drawn.chain(self.texts().flat_map(ends)).fold((DVec2::MAX, DVec2::MIN), |(l, h), p| (l.min(p), h.max(p)))
+        drawn.chain(self.texts().flat_map(ends))
     }
 
     /// The corners of the grounds its texts are on, when they have one.

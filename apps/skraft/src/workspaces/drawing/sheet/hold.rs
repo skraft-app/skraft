@@ -79,7 +79,8 @@ pub(super) fn held_views(e: &Editor) -> (Vec<Operation>, bool) {
     let (mut known, mut ops) = (true, Vec::new());
     let d = e.document().drawing();
     for el in d.containers().flat_map(|(_, list)| list) {
-        let (Some(by), ElementKind::View(v)) = (el.anchor, &el.kind) else { continue };
+        let (Some(_), ElementKind::View(v)) = (el.anchor, &el.kind) else { continue };
+        let by = el.held_own();
         let Some(r) = d.resolve(el.id) else { continue };
         if by == PaperAnchor::Center || !matches!(v.kind, ViewKind::Base { .. }) || r.crop.is_some() || r.perspective.is_some() {
             continue;
@@ -109,7 +110,8 @@ pub(super) fn held_occurrences(ctx: &egui::Context, e: &Editor, edited: &[Id], c
     let d = e.document().drawing();
     let mut inside = false;
     for (container, el) in d.containers().flat_map(|(c, list)| list.iter().map(move |el| (c, el))) {
-        let (Some(by), Some(i)) = (el.anchor, el.kind.occurrence()) else { continue };
+        let (Some(_), Some(i)) = (el.anchor, el.kind.occurrence()) else { continue };
+        let axes = el.box_axes();
         let shown = d.placed_in(i.composition, d.projection_of(el.id));
         let seen = |p: &skraft_model::drawing::Placed<'_>| {
             !matches!(p.element.kind, ElementKind::View(_)) || d.resolve(p.element.id).is_none_or(|r| boxes_known(e, &r))
@@ -118,13 +120,13 @@ pub(super) fn held_occurrences(ctx: &egui::Context, e: &Editor, edited: &[Id], c
             known = false;
             continue;
         }
-        let place = i.place.transform();
+        let place = axes.inverse() * i.place.transform();
         let boxes = shown.into_iter().filter(|p| !p.hidden).filter_map(|mut p| {
             p.transform = place * p.transform;
             super::shown_box(ctx, e, cache, &p)
         });
         let Some((lo, hi)) = boxes.reduce(around) else { continue };
-        let now = by.of_box(lo, hi) - i.place.at;
+        let now = axes.transform_point2(el.held_own().of_box(lo, hi)) - i.place.at;
         let changed = edited.iter().any(|c| *c == i.composition || d.reaches(i.composition, *c));
         let was = i.hold.filter(|_| !changed).unwrap_or(now);
         if i.hold.is_some_and(|hold| now.distance(hold) < STILL) {

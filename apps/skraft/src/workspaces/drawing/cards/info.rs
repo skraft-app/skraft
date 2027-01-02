@@ -390,7 +390,7 @@ fn parts_table_rows(
     // Whatever it was placed by, the point it is held by stays.
     let set = |t: PartsTable| {
         put(ElementKind::PartsTable(match shown {
-            Some(b) => t.placed_by(el.held_by(), b),
+            Some(b) => t.placed_by(el.held_own(), b),
             None => t,
         }))
     };
@@ -398,7 +398,7 @@ fn parts_table_rows(
     alike_row(ui, cx, t.view, &t.groups, st, actions);
     let default = t!("drawing.parts_table.text_default", size = mm(skraft_model::TABLE_TEXT_MM));
     if let Some(text) = text_height_row(ui, cx, id, t.text, default) {
-        let held = st.box_of(id).map_or(t.at, |(lo, hi)| el.held_by().of_box(lo, hi));
+        let held = st.box_of(id).map_or(t.at, |(lo, hi)| el.held_own().of_box(lo, hi));
         actions.push(put(el.kind.with_text_size(text, held)));
     }
     groups_row(ui, cx, id, t.view, &t.groups, st, |groups| actions.push(set(PartsTable { groups, ..t.clone() })));
@@ -471,7 +471,7 @@ fn dim_layout_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_mo
 fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, shown: Option<(DVec2, DVec2)>, actions: &mut Vec<Action>) {
     let DrawingCx { d, field, .. } = cx;
     // Whatever it was placed by, the point it is held by stays.
-    let kind = shown.map_or_else(|| el.kind.clone(), |b| el.kind.held_at(el.held_by(), b));
+    let kind = shown.map_or_else(|| el.kind.clone(), |b| el.held_at(el.held_by(), b));
     let ElementKind::Text { at, text, size, by } = &kind else { return };
     let id = el.id;
     let put = |kind: ElementKind| Action::apply(Operation::SetElement { element: id, kind });
@@ -497,7 +497,7 @@ fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, shown: Option<(
         && let Ok(v) = skraft_model::measure::length(&typed, &units, *size)
     {
         let range = skraft_model::TEXT_RANGE;
-        let held = shown.map_or(*at, |(lo, hi)| el.held_by().of_box(lo, hi));
+        let held = shown.map_or(*at, |(lo, hi)| el.held_own().of_box(lo, hi));
         actions.push(put(kind.with_text_size(Some(v.clamp(*range.start(), *range.end())), held)));
     }
 }
@@ -566,10 +566,10 @@ fn occurrence_rows(
 const POINTS_SIDE: f32 = 54.0;
 
 /// Where `el` is, when it has a place of its own, last in its info: the nine points of its box
-/// `bx` (last frame, in the axes of the level `open`), the one it is placed by beside its X and Y
-/// on the sheet — where the occurrence open puts it — from the same point of the paper, into it
-/// ([`PaperAnchor::distance_to`]), an occurrence's turn, and whether it is anchored by itself
-/// (docs/ui/drawing.md#the-point-an-element-is-held-by).
+/// `bx` (last frame, in its own axes), the one it is placed by beside its X and Y on the sheet —
+/// where the occurrence open puts it — from the same point of the paper, into it
+/// ([`PaperAnchor::distance_to`]), and whether it is anchored by itself
+/// (docs/ui/drawing.md#the-point-an-element-is-held-by); then its rotation, about its middle.
 fn position_rows(
     ui: &mut egui::Ui,
     cx: DrawingCx<'_>,
@@ -582,24 +582,17 @@ fn position_rows(
     let settings = cx.doc.settings();
     let Some((_, level)) = cx.d.opened(sheet.id, open) else { return };
     let by = el.held_by();
-    let (at, way) = (by.distance_to(sheet.paper, level.transform_point2(by.of_box(lo, hi))), by.inward());
-    let moved = |offset: DVec2| el.kind.dragged(level.inverse().transform_vector2(offset * way));
-    let turn = el.kind.occurrence().map(|i| i.place);
+    let held = el.box_axes().transform_point2(el.held_own().of_box(lo, hi));
+    let (at, way) = (by.distance_to(sheet.paper, level.transform_point2(held)), by.inward());
+    let moved = |offset: DVec2| el.kind.dragged((level * el.axes()).inverse().transform_vector2(offset * way));
     let level_turn = level.matrix2.x_axis.to_angle();
     // Each after its letter, as a part's position: X, Y, its turn.
     let ink = ui.visuals().weak_text_color();
-    let rows = [
-        (Addon::Letter("X", ink), 13, Value::Length(at.x)),
-        (Addon::Letter("Y", ink), 14, Value::Length(at.y)),
-        (Addon::Icon(&icons::DIM_ANGLE, ink), 15, Value::Angle(turn.map_or(0.0, |p| p.rotation + level_turn))),
-    ];
+    let rows = [(Addon::Letter("X", ink), 13, Value::Length(at.x)), (Addon::Letter("Y", ink), 14, Value::Length(at.y))];
     let mut typed = None;
     let mut cell = |ui: &mut egui::Ui, k: usize, width: f32| {
         let (addon, key, value) = &rows[k];
-        let tip = match k {
-            2 => Some(t!("panel.entity_info.rotation")),
-            _ => Some(distance_name(by, k)),
-        };
+        let tip = Some(distance_name(by, k));
         let f = Field { tip: tip.as_deref(), ..Field::joined(width, *addon, "0") };
         if let Some(v) = typed_field(ui, (el.id, *key), value, settings, f) {
             typed = Some((k, v));
@@ -608,13 +601,13 @@ fn position_rows(
     let set = |anchor| Action::apply(Operation::SetAnchor { element: el.id, anchor });
     card_label(ui, t!("panel.entity_info.position"));
     ui.horizontal_top(|ui| {
-        let side = (OPTION_HEIGHT * if turn.is_some() { 3.0 } else { 2.0 }).max(POINTS_SIDE);
+        let side = (OPTION_HEIGHT * 2.0).max(POINTS_SIDE);
         let used = PaperAnchor::ALL.iter().position(|a| *a == by).unwrap_or_default();
         let look = if el.anchor.is_some() { PointUse::Chosen } else { PointUse::Default };
         if let Some(k) = point_grid(ui, side, (used, look), |k| anchor_name(PaperAnchor::ALL[k]), "drawing_anchor") {
             let by = PaperAnchor::ALL[k];
             // A text and a parts list are placed by it too: it stays there as they change.
-            let placed = el.kind.held_at(by, (lo, hi));
+            let placed = el.held_at(by, (lo, hi));
             let anchored = Operation::SetAnchor { element: el.id, anchor: Some(by) };
             actions.push(Action::apply(if placed == el.kind {
                 anchored
@@ -624,11 +617,7 @@ fn position_rows(
         }
         ui.vertical(|ui| {
             // Under each other, beside the points.
-            if turn.is_some() {
-                joined_fields::<3>(ui, f32::INFINITY, &mut cell);
-            } else {
-                joined_fields::<2>(ui, f32::INFINITY, &mut cell);
-            }
+            joined_fields::<2>(ui, f32::INFINITY, &mut cell);
         });
     });
     let mut on = el.anchor.is_none();
@@ -638,19 +627,23 @@ fn position_rows(
     if check.changed() {
         actions.push(set((!on).then_some(by)));
     }
-    let kind = match (typed, turn) {
-        (Some((0, Value::Length(x))), _) => moved(DVec2::new(x - at.x, 0.0)),
-        (Some((1, Value::Length(y))), _) => moved(DVec2::new(0.0, y - at.y)),
-        // About its box's middle, which stays where it is.
-        (Some((2, Value::Angle(r))), Some(place)) => match &el.kind {
-            ElementKind::Occurrence(i) => {
-                ElementKind::Occurrence(Occurrence { place: place.turned_about((lo + hi) / 2.0, r - level_turn), hold: None, ..i.clone() })
-            }
-            _ => return,
-        },
-        _ => return,
+    let kind = match typed {
+        Some((0, Value::Length(x))) => Some(moved(DVec2::new(x - at.x, 0.0))),
+        Some((1, Value::Length(y))) => Some(moved(DVec2::new(0.0, y - at.y))),
+        _ => None,
     };
-    actions.push(Action::apply(Operation::SetElement { element: el.id, kind }));
+    actions.extend(kind.map(|kind| Action::apply(Operation::SetElement { element: el.id, kind })));
+    if !el.kind.takes_turn() {
+        return;
+    }
+    // Apart from its position: about its middle, whichever point that is given of.
+    card_label(ui, t!("panel.entity_info.rotation"));
+    let value = Value::Angle(skraft_model::kernel::profile::wrapped(el.turn() + level_turn));
+    let f = Field { addon: Some(Addon::Icon(&icons::DIM_ANGLE, ink)), ..Field::number(cx.field, "0") };
+    if let Some(Value::Angle(r)) = typed_field(ui, (el.id, 15), &value, settings, f) {
+        let el = el.turned(r - level_turn, (lo, hi));
+        actions.push(Action::apply(Operation::TurnElement { element: el.id, rotation: el.rotation, kind: el.kind }));
+    }
 }
 
 /// What the X (`axis` 0) or the Y (1) of an element anchored by `a` measures.

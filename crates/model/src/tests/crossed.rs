@@ -87,6 +87,7 @@ const APART: &[&str] = &[
     "DeleteElements",
     "SetElementState",
     "SetAnchor",
+    "TurnElement",
     "MoveElement",
     "AddSheetFrom",
     "GroupElements",

@@ -707,6 +707,9 @@ pub enum Operation {
     /// The point of the paper an element is held to, without moving it (none: its place is worked out
     /// when the paper changes).
     SetAnchor { element: Id, anchor: Option<PaperAnchor> },
+    /// An element turned to `rotation` (radians, counterclockwise; an occurrence's in its place),
+    /// `kind` in its new axes ([`crate::Element::turned`]).
+    TurnElement { element: Id, rotation: f64, kind: ElementKind },
     /// An element moved to `index` in its container's order (bottom first).
     MoveElement { element: Id, index: usize },
     /// A sheet added from a template's sheet (none: its first), its compositions brought in once.
@@ -793,7 +796,7 @@ impl Operation {
             Operation::CopySheet { .. } => t!("operation.copy_sheet"),
             Operation::AddElement { element: ElementKind::View(_), .. } => t!("operation.add_view"),
             Operation::AddElement { .. } => t!("operation.add_element"),
-            Operation::SetElement { .. } => t!("operation.set_element"),
+            Operation::SetElement { .. } | Operation::TurnElement { .. } => t!("operation.set_element"),
             Operation::DeleteElements { .. } => t!("operation.delete"),
             Operation::AddSheetFrom { .. } => t!("operation.add_sheet"),
             Operation::AddPresentation { .. } | Operation::AddPresentationFrom { .. } => t!("operation.add_presentation"),
@@ -965,6 +968,7 @@ impl Operation {
             (Operation::SetMaterialRates { material: a, .. }, Operation::SetMaterialRates { material: b, .. }) => a == b,
             (Operation::SetCutting { material: a, dim: d, .. }, Operation::SetCutting { material: b, dim: e, .. }) => a == b && d == e,
             (Operation::SetElement { element: a, .. }, Operation::SetElement { element: b, .. }) => a == b,
+            (Operation::TurnElement { element: a, .. }, Operation::TurnElement { element: b, .. }) => a == b,
             (Operation::SetBehavior { component: a, .. }, Operation::SetBehavior { component: b, .. }) => a == b,
             (Operation::SetProps { target: a, props: pa }, Operation::SetProps { target: b, props: pb }) => {
                 a == b && pa.keys().eq(pb.keys())

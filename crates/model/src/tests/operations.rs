@@ -603,6 +603,7 @@ fn samples() -> Vec<Sample> {
         |h| Operation::DeleteElements { elements: vec![rect_on_sheet(h).1] },
         |h| Operation::SetElementState { elements: vec![rect_on_sheet(h).1], hidden: Some(true), locked: None },
         |h| Operation::SetAnchor { element: rect_on_sheet(h).1, anchor: Some(crate::drawing::PaperAnchor::TopRight) },
+        |h| Operation::TurnElement { element: rect_on_sheet(h).1, rotation: 0.5, kind: d::rect() },
         |h| {
             let (sheet, _) = rect_on_sheet(h);
             let top = d::add(h, sheet, d::rect()).unwrap();

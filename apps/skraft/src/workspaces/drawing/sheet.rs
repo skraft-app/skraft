@@ -124,8 +124,12 @@ pub struct SheetState {
     pub esc_eaten: bool,
     /// The views' frames on screen last frame, bottom first: what a press lands on.
     frames: Vec<(Id, egui::Rect)>,
-    /// Their boxes in the axes of the level open, last frame.
+    /// The boxes of those turned, within their frames: a press lands in them.
+    turned: HashMap<Id, [egui::Pos2; 4]>,
+    /// Their boxes in the axes of the level open, last frame, and in their own, turned with them
+    /// ([`Drawing::box_axes_of`]).
     boxes: HashMap<Id, (DVec2, DVec2)>,
+    own: HashMap<Id, (DVec2, DVec2)>,
     /// The occurrences entered, from the sheet down (docs/ui/drawing.md#compositions): what they place
     /// is edited, the rest faded.
     pub open: Vec<Id>,
@@ -229,18 +233,60 @@ fn offset_into(lo: DVec2, hi: DVec2, paper: Paper) -> DVec2 {
     DVec2::new(along(lo.x, hi.x, paper.width), along(lo.y, hi.y, paper.height))
 }
 
-/// The box of `el` in its container's axes; an occurrence has none of its own.
-fn element_box(
+/// What something drawn covers, measured alike in any axes: discs, a point's without a radius. A
+/// box would grow as it turns, and a composition's with it.
+#[derive(Clone, Debug, Default)]
+struct Extent(Vec<(DVec2, f64)>);
+
+impl Extent {
+    fn boxed((lo, hi): (DVec2, DVec2)) -> Self {
+        Self::points(skraft_model::corners_through(DAffine2::IDENTITY, (lo, hi)))
+    }
+
+    fn points(points: impl IntoIterator<Item = DVec2>) -> Self {
+        Extent(points.into_iter().map(|q| (q, 0.0)).collect())
+    }
+
+    fn disc(center: DVec2, radius: f64) -> Self {
+        Extent(vec![(center, radius)])
+    }
+
+    /// A line's, a circle's, the box `bounds` of any other figure.
+    fn of_figure(kind: &ElementKind, bounds: (DVec2, DVec2)) -> Self {
+        match kind {
+            ElementKind::Line { from, to } => Self::points([*from, *to]),
+            ElementKind::Circle { center, radius } => Self::disc(*center, *radius),
+            _ => Self::boxed(bounds),
+        }
+    }
+
+    /// The upright box around it taken by `t`, which keeps the lengths.
+    fn through(&self, t: DAffine2) -> Option<(DVec2, DVec2)> {
+        let of = |(q, r): &(DVec2, f64)| {
+            let q = t.transform_point2(*q);
+            (q - DVec2::splat(*r), q + DVec2::splat(*r))
+        };
+        self.0.iter().map(of).reduce(around)
+    }
+}
+
+/// What the bubble of `mark` covers, its view's marks counted from `origin`.
+fn mark_extent(origin: DVec2, mark: &skraft_model::PartMark) -> Extent {
+    let (at, half) = (origin + mark.at, mark.size / 2.0);
+    if mark.round { Extent::disc(at, half.x) } else { Extent::boxed((at - half, at + half)) }
+}
+
+/// What `el` covers, in its own axes; an occurrence nothing of its own.
+fn extent_of(
     ctx: &egui::Context,
     e: &Editor,
     views: &mut ViewsCache,
     el: &skraft_model::Element,
     projection: Projection,
-) -> Option<(DVec2, DVec2)> {
-    Some(match &el.kind {
+) -> Option<Extent> {
+    Some(Extent::boxed(match &el.kind {
         ElementKind::Rect { min, max } | ElementKind::Image { min, max, .. } => (*min, *max),
-        ElementKind::Line { from, to } => (from.min(*to), from.max(*to)),
-        ElementKind::Circle { center, radius } => (*center - DVec2::splat(*radius), *center + DVec2::splat(*radius)),
+        kind @ (ElementKind::Line { .. } | ElementKind::Circle { .. }) => return Some(Extent::of_figure(kind, Default::default())),
         ElementKind::Text { at, text, size, by } => {
             let longest = text.lines().max_by_key(|l| l.chars().count()).unwrap_or("x");
             let width = text_width(longest, *size);
@@ -250,11 +296,14 @@ fn element_box(
             (lo, lo + size)
         }
         ElementKind::View(_) => view_frame(e, &e.document().drawing().resolve_as(el.id, projection)?),
-        ElementKind::Dimension(dim) => dim_shape(e, dim, projection)?.bounds(),
+        ElementKind::Dimension(dim) => return Some(Extent::points(dim_shape(e, dim, projection)?.points())),
         ElementKind::PartsTable(t) => views.table(ctx, e, e.document().drawing(), t).bounds(t),
-        ElementKind::Marks(m) => views.marks(e, e.document().drawing(), m, projection)?.bounds()?,
+        ElementKind::Marks(m) => {
+            let marks = views.marks(e, e.document().drawing(), m, projection)?;
+            return Some(Extent(marks.marks.iter().flat_map(|x| mark_extent(marks.origin, x).0).collect()));
+        }
         ElementKind::Occurrence(_) => return None,
-    })
+    }))
 }
 
 /// The box around both.
@@ -264,9 +313,7 @@ fn around(a: (DVec2, DVec2), b: (DVec2, DVec2)) -> (DVec2, DVec2) {
 
 /// The box on its sheet of what `shown` shows.
 fn shown_box(ctx: &egui::Context, e: &Editor, views: &mut ViewsCache, shown: &skraft_model::drawing::Placed) -> Option<(DVec2, DVec2)> {
-    let (lo, hi) = element_box(ctx, e, views, shown.element, shown.projection)?;
-    let corners = [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| shown.transform.transform_point2(q));
-    Some(corners.into_iter().fold((DVec2::INFINITY, DVec2::NEG_INFINITY), |(a, z), q| (a.min(q), z.max(q))))
+    extent_of(ctx, e, views, shown.element, shown.projection)?.through(shown.transform)
 }
 
 /// Is element `id` held to a point of the paper, which it follows by itself?
@@ -301,11 +348,10 @@ pub fn sketch_of(ctx: &egui::Context, e: &Editor, id: Id, projection: Projection
     let mut s = Sketch { segments: Vec::new(), lo: DVec2::INFINITY, hi: DVec2::NEG_INFINITY };
     for p in d.placed_in(id, projection).iter().filter(|p| !p.hidden) {
         let (el, to) = (p.element, p.transform);
-        let Some((lo, hi)) = element_box(ctx, e, &mut views, el, projection) else { continue };
-        let corners = [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| to.transform_point2(q));
-        for q in corners {
-            (s.lo, s.hi) = (s.lo.min(q), s.hi.max(q));
-        }
+        let Some(extent) = extent_of(ctx, e, &mut views, el, projection) else { continue };
+        let Some(((lo, hi), b)) = extent.through(DAffine2::IDENTITY).zip(extent.through(to)) else { continue };
+        let corners = skraft_model::corners_through(to, (lo, hi));
+        (s.lo, s.hi) = around((s.lo, s.hi), b);
         match &el.kind {
             ElementKind::Line { from, to: end } => s.segments.push((to.transform_point2(*from), to.transform_point2(*end))),
             ElementKind::Text { text, size, .. } => {
@@ -467,9 +513,12 @@ fn follows(d: &Drawing, id: Id, others: &[Id], on: fn(&ElementKind) -> Option<Id
 /// The elements of `moved` that move themselves, and what they become moved by `offset`; `normals`:
 /// the way the linear dimensions' offsets go ([`Moving::normals`]).
 fn moves(d: &Drawing, moved: &[Id], offset: DVec2, normals: &HashMap<Id, DVec2>) -> Vec<(Id, ElementKind)> {
-    let to = |el: &skraft_model::Element| match (&el.kind, normals.get(&el.id)) {
-        (ElementKind::Dimension(dim), Some(n)) => line_moved(dim, *n, offset),
-        (kind, _) => kind.dragged(offset),
+    let to = |el: &skraft_model::Element| {
+        let offset = d.axes_of(el.id).inverse().transform_vector2(offset);
+        match (&el.kind, normals.get(&el.id)) {
+            (ElementKind::Dimension(dim), Some(n)) => line_moved(dim, *n, offset),
+            (kind, _) => kind.dragged(offset),
+        }
     };
     let own = moved.iter().filter(|id| !carried(d, **id, moved)).filter_map(|id| d.element(*id));
     // Marks go by themselves nowhere.
@@ -586,6 +635,14 @@ pub const SCALES: &[f64] = &[
 
 use skraft_tools::vcb::{Vcb, VcbKind, VcbValue};
 
+/// Is `p` in the convex `quad`, drawn clockwise on screen?
+fn encloses(quad: &[egui::Pos2; 4], p: egui::Pos2) -> bool {
+    (0..4).all(|k| {
+        let (a, b) = (quad[k], quad[(k + 1) % 4]);
+        (b - a).rot90().dot(p - a) <= 0.0
+    })
+}
+
 impl SheetState {
     /// What a press at `p` (on screen) lands on: the topmost element right in the level open,
     /// by its frame drawn last frame.
@@ -595,7 +652,8 @@ impl SheetState {
 
     /// Every one there, the topmost first.
     fn frames_at(&self, p: egui::Pos2) -> impl Iterator<Item = Id> {
-        self.frames.iter().rev().filter(move |(_, r)| r.contains(p)).map(|(id, _)| *id)
+        let within = move |(id, r): &&(Id, egui::Rect)| r.contains(p) && self.turned.get(id).is_none_or(|q| encloses(q, p));
+        self.frames.iter().rev().filter(within).map(|(id, _)| *id)
     }
 
     /// What is anchored put back as it changed size by itself ([`hold::Holding::hold`]), the drawing
@@ -604,9 +662,9 @@ impl SheetState {
         self.holding.hold(ctx, e, shown, &mut self.views);
     }
 
-    /// Element `id`'s box in the axes of the level open, as drawn last frame.
+    /// Element `id`'s box in its own axes ([`Drawing::box_axes_of`]), as drawn last frame.
     pub fn box_of(&self, id: Id) -> Option<(DVec2, DVec2)> {
-        self.boxes.get(&id).copied()
+        self.own.get(&id).copied()
     }
 
     /// The box that places it: [`Self::box_of`], without what nothing shows of a view's frame
@@ -673,6 +731,7 @@ impl SheetState {
             // What the pointer landed on was the other sheet's.
             self.frames.clear();
             self.boxes.clear();
+            self.own.clear();
             self.open_box = None;
             self.grip = None;
             self.moving = None;
@@ -1090,7 +1149,7 @@ pub fn delete_selected(e: &mut Editor, st: &mut SheetState) -> Result<(), String
     e.apply(Operation::DeleteElements { elements }).map(|_| ())
 }
 
-/// Where a view projected from `base` goes for the pointer at `p` (sheet millimetres): the
+/// Where a view projected from `base` goes for the pointer at `p` (in its axes): the
 /// side it is on, past the base view's frame, and the distance between the frames' centres.
 fn projection_at(e: &Editor, d: &Drawing, base: Id, p: DVec2, projection: Projection) -> Option<(Side, f64)> {
     let r = d.resolve_as(base, projection)?;
@@ -1557,6 +1616,20 @@ mod tests {
         // The pointer read in its axes: the paper's (287, 10) is its origin.
         let lv = Paperview::new(egui::Pos2::ZERO, DVec2::ZERO, 1.0).placed(place);
         assert!(lv.to_sheet(egui::pos2(287.0, -10.0)).length() < 1e-3);
+    }
+
+    /// Marks turned with their view cover their bubbles, not the turned box around them: the
+    /// composition that holds them is framed on what it shows.
+    #[test]
+    fn what_is_turned_covers_no_more_than_it_shows() {
+        let (a, b) = (DVec2::new(10.0, 10.0), DVec2::new(110.0, 110.0));
+        let bubbles = Extent([Extent::disc(a, 3.0).0, Extent::disc(b, 3.0).0].concat());
+        let t = DAffine2::from_angle(std::f64::consts::FRAC_PI_4);
+        let (lo, hi) = bubbles.through(t).unwrap();
+        let far = b.length();
+        assert!(lo.distance(DVec2::new(-3.0, a.length() - 3.0)) < 1e-9 && hi.distance(DVec2::new(3.0, far + 3.0)) < 1e-9, "{lo} {hi}");
+        let (lo, hi) = Extent::points([a, b]).through(t).unwrap();
+        assert!((hi.x - lo.x).abs() < 1e-9, "a line upright");
     }
 
     /// A free frame stays on the paper as what its view shows changes, what it still shows not
@@ -2384,27 +2457,43 @@ mod tests {
         assert_eq!(aim_at(&on, &align, p, 2.0, None, 0.0).at, p);
     }
 
+    /// What an upright box held by `by` snaps with.
+    fn taken((lo, hi): (DVec2, DVec2), by: PaperAnchor) -> ([DVec2; 4], DVec2) {
+        (skraft_model::corners_through(DAffine2::IDENTITY, (lo, hi)), by.of_box(lo, hi))
+    }
+
     #[test]
     fn a_box_moved_snaps_on_a_point_then_aligns_then_takes_the_grid() {
         let (lo, hi) = (DVec2::ZERO, DVec2::new(10.0, 20.0));
         let (free, low) = ((true, true), PaperAnchor::BottomLeft);
         let q = DVec2::new(50.0, 50.0);
         // Its top right corner comes on the point.
-        let (o, a) = aim_box(&[(q, SnapKind::End)], &[q], None, (lo, hi), low, DVec2::new(39.0, 30.5), 2.0, 5.0, free);
+        let (o, a) = aim_box(&[(q, SnapKind::End)], &[q], None, (lo, hi), taken((lo, hi), low), DVec2::new(39.0, 30.5), 2.0, 5.0, free);
         assert_eq!(a.point, Some(SnapKind::End));
         assert_eq!(o, DVec2::new(40.0, 30.0));
         // Its middle aligned along x, its low side on the grid along y.
-        let (o, a) = aim_box(&[], &[q], None, (lo, hi), low, DVec2::new(44.5, 3.2), 2.0, 5.0, free);
+        let (o, a) = aim_box(&[], &[q], None, (lo, hi), taken((lo, hi), low), DVec2::new(44.5, 3.2), 2.0, 5.0, free);
         assert_eq!(o, DVec2::new(45.0, 5.0));
         assert_eq!((a.along_y, a.along_x), (Some(q), None));
         // No point, no grid: as the pointer went.
         let free_offset = DVec2::new(3.3, 7.7);
-        assert_eq!(aim_box(&[], &[], None, (lo, hi), low, free_offset, 2.0, 0.0, free).0, free_offset);
+        assert_eq!(aim_box(&[], &[], None, (lo, hi), taken((lo, hi), low), free_offset, 2.0, 0.0, free).0, free_offset);
         // Anchored by its top right corner, that one on the grid.
-        let (o, _) = aim_box(&[], &[], None, (lo, DVec2::new(11.0, 22.0)), PaperAnchor::TopRight, DVec2::new(3.3, 7.7), 2.0, 5.0, free);
+        let (o, _) = aim_box(
+            &[],
+            &[],
+            None,
+            (lo, DVec2::new(11.0, 22.0)),
+            taken((lo, DVec2::new(11.0, 22.0)), PaperAnchor::TopRight),
+            DVec2::new(3.3, 7.7),
+            2.0,
+            5.0,
+            free,
+        );
         assert!(o.distance(DVec2::new(4.0, 8.0)) < 1e-9, "{o}");
         // Along x only: y left alone, and no point can take it.
-        let (o, _) = aim_box(&[(q, SnapKind::End)], &[q], None, (lo, hi), low, DVec2::new(39.0, 30.5), 2.0, 5.0, (true, false));
+        let (o, _) =
+            aim_box(&[(q, SnapKind::End)], &[q], None, (lo, hi), taken((lo, hi), low), DVec2::new(39.0, 30.5), 2.0, 5.0, (true, false));
         assert_eq!(o, DVec2::new(40.0, 30.5));
     }
 
@@ -2414,16 +2503,16 @@ mod tests {
         let low = PaperAnchor::BottomLeft;
         let c = Some(DVec2::new(100.0, 100.0));
         // Its middle comes on the centre.
-        let (o, a) = aim_box(&[], &[], c, (lo, hi), low, DVec2::new(94.0, 91.0), 2.0, 0.0, (true, true));
+        let (o, a) = aim_box(&[], &[], c, (lo, hi), taken((lo, hi), low), DVec2::new(94.0, 91.0), 2.0, 0.0, (true, true));
         assert_eq!(o, DVec2::new(95.0, 90.0));
         assert_eq!(a.point, Some(SnapKind::Center));
         // Centred along x alone.
-        let (o, a) = aim_box(&[], &[], c, (lo, hi), low, DVec2::new(94.0, 40.0), 2.0, 0.0, (true, true));
+        let (o, a) = aim_box(&[], &[], c, (lo, hi), taken((lo, hi), low), DVec2::new(94.0, 40.0), 2.0, 0.0, (true, true));
         assert_eq!(o, DVec2::new(95.0, 40.0));
         assert_eq!((a.along_y, a.along_x), (c, None));
         // Its corner on the centre's line does not snap.
         let free = DVec2::new(99.0, 40.0);
-        assert_eq!(aim_box(&[], &[], c, (lo, hi), low, free, 2.0, 0.0, (true, true)).0, free);
+        assert_eq!(aim_box(&[], &[], c, (lo, hi), taken((lo, hi), low), free, 2.0, 0.0, (true, true)).0, free);
     }
 
     #[test]
@@ -2481,6 +2570,8 @@ mod tests {
         let g = Grip {
             element: Id(1),
             handle: Handle::Side(-1, 0),
+            axes: DAffine2::IDENTITY,
+            rotation: 0.0,
             start: DVec2::ZERO,
             from: DVec2::ZERO,
             kind,
@@ -2543,6 +2634,8 @@ mod tests {
         let g = Grip {
             element: Id(2),
             handle: Handle::Dim,
+            axes: DAffine2::IDENTITY,
+            rotation: 0.0,
             start: DVec2::ZERO,
             from: DVec2::ZERO,
             kind,
@@ -2561,13 +2654,14 @@ mod tests {
         let e = Editor::new(Document::new(), Box::new(skraft_kernel::Held::default()));
         let ctx = crate::kit::paper::tests::context();
         let bounds_of = |kind| {
-            element_box(
+            extent_of(
                 &ctx,
                 &e,
                 &mut ViewsCache::default(),
-                &skraft_model::Element { id: Id(1), hidden: false, locked: false, anchor: None, kind },
+                &skraft_model::Element { id: Id(1), hidden: false, locked: false, anchor: None, rotation: 0.0, kind },
                 Projection::FirstAngle,
             )
+            .and_then(|x| x.through(DAffine2::IDENTITY))
             .unwrap()
         };
         let at = DVec2::new(200.0, 20.0);
@@ -2593,6 +2687,8 @@ mod tests {
         let g = Grip {
             element: Id(1),
             handle: Handle::Size(1, 1),
+            axes: DAffine2::IDENTITY,
+            rotation: 0.0,
             start: DVec2::ZERO,
             from: DVec2::ZERO,
             kind,
@@ -2628,6 +2724,8 @@ mod tests {
             let g = Grip {
                 element: Id(1),
                 handle: Handle::Size(by.inward().x as i8, by.inward().y as i8),
+                axes: DAffine2::IDENTITY,
+                rotation: 0.0,
                 start: DVec2::ZERO,
                 from: DVec2::ZERO,
                 kind: ElementKind::PartsTable(t.clone()),

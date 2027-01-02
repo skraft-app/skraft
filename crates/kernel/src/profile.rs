@@ -1021,10 +1021,10 @@ fn corner_turn(a: &Side, b: &Side) -> Option<f64> {
     (turn.abs() >= 1e-9 && turn.abs() <= PI - 1e-9).then_some(turn)
 }
 
-/// `angle` brought into (−π, π].
-fn wrapped(angle: f64) -> f64 {
+/// `angle` brought into (−π, π], a half turn staying positive whatever its rounding.
+pub fn wrapped(angle: f64) -> f64 {
     let a = angle.rem_euclid(TAU);
-    if a > PI { a - TAU } else { a }
+    if a > PI + 1e-12 { a - TAU } else { a }
 }
 
 /// The fillet of radius `r` tangent to `a` and `b`, at the corner where `a` runs into `b`

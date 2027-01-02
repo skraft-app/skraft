@@ -310,12 +310,17 @@ struct OnSheet<'a> {
 }
 
 impl OnSheet<'_> {
-    /// A handle's point: where it aims, else as far as the pointer went.
+    /// How much the level open is turned on the sheet.
+    fn turn(&self) -> f64 {
+        self.place.matrix2.x_axis.to_angle()
+    }
+
+    /// A handle's point, in its element's axes: where it aims, else as far as the pointer went.
     fn grip_to(&self, aim: Option<Aim>, g: &Grip, p: egui::Pos2) -> DVec2 {
         aim.map_or_else(
             || {
-                let q = g.target(self.lv.to_sheet(p));
-                if matches!(g.handle, Handle::Size(..)) { top_on_grid(q, self.place, self.grid) } else { q }
+                let q = g.target(self.lv.within(g.axes).to_sheet(p));
+                if matches!(g.handle, Handle::Size(..)) { top_on_grid(q, self.place * g.axes, self.grid) } else { q }
             },
             |a| a.at,
         )
@@ -400,7 +405,8 @@ fn active_sheet(ui: &mut egui::Ui, e: &mut Editor, st: &mut SheetState, stage: S
         fields.as_ref(),
     );
     out.others.retain(|w| !asked.contains(&w.slot));
-    (st.frames, st.boxes, st.open_box) = (drawn.frames, drawn.boxes, drawn.level_box);
+    (st.frames, st.turned) = (drawn.frames, drawn.turned);
+    (st.boxes, st.own, st.open_box) = (drawn.boxes, drawn.own, drawn.level_box);
     draw_aids(ui, e, st, &s, drawing, aim, move_aim);
     tool_frame(ui, e, st, &s, &preview, aim, out.lines);
     carry_composition(ui, e, st, paper_room, board, Paperview::new(centre, st.pan, st.zoom), Some((id, to, lv)));
@@ -477,7 +483,7 @@ fn start_drag(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
             },
             // A drag from where the button went down (the first click's point, if made).
             SheetTool::Rect | SheetTool::Circle | SheetTool::Line if st.sketch.is_none() => {
-                st.sketch = Some(aim_for(e, st, id, pv.zoom, lv.to_sheet(p), None, None, false).at);
+                st.sketch = Some(aim_for(e, st, id, place, pv.zoom, lv.to_sheet(p), None, None, false).at);
             }
             _ => {}
         }
@@ -494,10 +500,11 @@ fn aim_now(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>) -> Option<Aim> 
     match (pointer, grip.as_ref()) {
         // A linear dimension's line: across itself, on its neighbours' lines or the grid.
         (Some(p), Some(g)) if let Some(l) = &g.line => {
-            Some(l.aim(g.start, g.target(lv.to_sheet(p)), s.place, SNAP_PT as f64 / pv.zoom, s.grid))
+            Some(l.aim(g.start, g.target(lv.within(g.axes).to_sheet(p)), s.place * g.axes, SNAP_PT as f64 / pv.zoom, s.grid))
         }
         (Some(p), Some(g)) => {
-            g.snaps().map(|from| aim_for(e, st, id, pv.zoom, g.target(lv.to_sheet(p)), Some(g.element), from, shift && line_end))
+            let to = g.target(lv.within(g.axes).to_sheet(p));
+            g.snaps().map(|from| aim_for(e, st, id, s.place * g.axes, pv.zoom, to, Some(g.element), from, shift && line_end))
         }
         (Some(p), None)
             if matches!(
@@ -506,7 +513,7 @@ fn aim_now(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>) -> Option<Aim> 
             ) =>
         {
             let lock = shift && st.tool == SheetTool::Line && st.sketch.is_some();
-            Some(aim_for(e, st, id, pv.zoom, lv.to_sheet(p), None, st.sketch, lock))
+            Some(aim_for(e, st, id, s.place, pv.zoom, lv.to_sheet(p), None, st.sketch, lock))
         }
         _ => None,
     }
@@ -522,11 +529,8 @@ fn measure_now(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Option
     // The measurements box (docs/ui/drawing.md#measurements): the shape being drawn, the
     // handle dragged, else the shape last made or the handle last let go, while its element
     // is as it was left and picked alone.
-    if st
-        .amend
-        .as_ref()
-        .is_some_and(|a| st.selected != [a.element] || e.document().drawing().element(a.element).map(|el| &el.kind) != Some(&a.kind))
-    {
+    let stands = |a: &Grip| e.document().drawing().element(a.element).is_some_and(|el| el.kind == a.kind && el.turn() == a.rotation);
+    if st.amend.as_ref().is_some_and(|a| st.selected != [a.element] || !stands(a)) {
         st.amend = None;
     }
     if let Some(a) = &aim {
@@ -536,11 +540,13 @@ fn measure_now(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Option
         (Some(from), _, _) if matches!(st.tool, SheetTool::Rect | SheetTool::Circle | SheetTool::Line) => {
             Some(sketch_grip(st.tool, from, st.sketch_to.unwrap_or(from)))
         }
-        (_, Some(g), Some(p)) => Some(Grip { kind: regripped(e, g, s.grip_to(aim, g, p), shift), ..g.clone() }),
-        _ => st.amend.clone().or_else(|| st.oriented().map(|f| f.grip())),
+        (_, Some(g), Some(p)) => {
+            gripped(e, g, s.grip_to(aim, g, p), shift, s.turn()).map(|el| Grip { rotation: el.turn(), kind: el.kind, ..g.clone() })
+        }
+        _ => st.amend.clone().or_else(|| st.oriented().map(|f| f.grip(e.document().drawing()))),
     };
     let units = e.document().settings().units.clone();
-    st.measure = measured.as_ref().and_then(measure_of).map(|m| match m {
+    st.measure = measured.as_ref().and_then(|g| measure_of(g, s.turn())).map(|m| match m {
         Measure::Lengths(v) => (v.label.clone(), skraft_tools::vcb::display(&v, &units)),
         Measure::Scale(s) => (t!("drawing.vcb.scale"), scale_label(s)),
     });
@@ -548,6 +554,23 @@ fn measure_now(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Option
     if let Some(text) = st.typed.take()
         && let Some(g) = &measured
     {
+        if g.handle == Handle::Turn {
+            // From as it is, its box as drawn.
+            let el = e.document().drawing().element(g.element).cloned();
+            match typed_turn(g, &text, &units, s.turn()) {
+                Ok(to) => {
+                    if let Some((el, b)) = el.zip(st.grip.as_ref().map(|g| (g.lo, g.hi)).or_else(|| st.box_of(g.element))) {
+                        let el = el.turned(to - s.turn(), b);
+                        let amend = Grip { rotation: el.turn(), kind: el.kind.clone(), ..g.clone() };
+                        if e.apply(change(g, el)).is_ok() {
+                            (st.grip, st.amend) = (None, Some(amend));
+                        }
+                    }
+                }
+                Err(m) => e.refuse(m),
+            }
+            return;
+        }
         match typed_kind(g, &text, &units).map(|kind| held(e, g, kind)) {
             Ok(kind) if g.element == Id(0) => {
                 st.sketch = None;
@@ -607,12 +630,14 @@ fn end_drags(
     if response.drag_stopped()
         && let Some(g) = st.grip.take()
         && let Some(p) = pointer
+        && let Some(mut el) = gripped(e, &g, s.grip_to(aim, &g, p), shift, s.turn())
     {
-        let kind = settled(e, st, regripped(e, &g, s.grip_to(aim, &g, p), shift));
-        if kind != g.kind {
-            let _ = e.apply(Operation::SetElement { element: g.element, kind: kind.clone() });
+        el.kind = settled(e, st, el.kind);
+        let amend = Grip { rotation: el.turn(), kind: el.kind.clone(), ..g.clone() };
+        if (&amend.kind, amend.rotation) != (&g.kind, g.rotation) {
+            let _ = e.apply(change(&g, el));
         }
-        st.amend = Some(Grip { kind, ..g });
+        st.amend = Some(amend);
     }
     if response.drag_stopped()
         && let Some(m) = st.moving.take()
@@ -742,12 +767,19 @@ fn draw_sheet_grid(painter: &egui::Painter, pv: &Paperview, page: egui::Rect, gr
 /// The drawing with what is dragged where it goes; none while nothing is.
 fn previewed(e: &Editor, st: &SheetState, s: &OnSheet<'_>, aim: Option<Aim>, offset: DVec2) -> Option<Drawing> {
     let OnSheet { pointer, shift, .. } = *s;
-    let gripped = match (&st.grip, pointer) {
-        (Some(g), Some(p)) => Some((g.element, regripped(e, g, s.grip_to(aim, g, p), shift))),
+    let taken = match (&st.grip, pointer) {
+        (Some(g), Some(p)) => gripped(e, g, s.grip_to(aim, g, p), shift, s.turn()),
         _ => None,
     };
     match &st.moving {
-        _ if let Some((id, kind)) = gripped.or_else(|| st.tried()) => {
+        _ if let Some(new) = taken => {
+            let mut d = e.document().drawing().clone();
+            if let Some(el) = d.element_mut(new.id) {
+                *el = new;
+            }
+            Some(d)
+        }
+        _ if let Some((id, kind)) = st.tried() => {
             let mut d = e.document().drawing().clone();
             if let Some(el) = d.element_mut(id) {
                 el.kind = kind;
@@ -776,24 +808,39 @@ fn draw_aids(ui: &egui::Ui, e: &Editor, st: &mut SheetState, s: &OnSheet<'_>, dr
     if st.tool == SheetTool::Select && st.moving.is_none() && st.marquee.is_none() {
         let shown = match &st.grip {
             Some(g) => drawing.element(g.element).cloned().map(|el| {
-                let frame = st.boxes.get(&el.id).copied();
-                handles(e, drawing, &mut st.views, &el, frame, projection)
+                let frame = st.box_of(el.id);
+                (el.id, handles(e, drawing, &mut st.views, &el, frame, projection, pv.zoom))
             }),
-            None => picked_handles(e, st).map(|(_, _, hs)| hs),
+            None => picked_handles(e, st).map(|(el, _, hs)| (el.id, hs)),
         };
         let held = st.grip.as_ref().map(|g| g.mark.is_some());
         if let Some(p) = pointer
             && held.unwrap_or_else(|| mark_at(e, st, &lv, p).is_some())
         {
-            ui.ctx().set_cursor_icon(Handle::Mark.cursor());
+            ui.ctx().set_cursor_icon(egui::CursorIcon::Move);
         }
         let stroke = egui::Stroke::new(1.0, aids.paper);
-        for (h, q) in shown.unwrap_or_default() {
-            let at = lv.to_screen(q);
-            overlay::square_grip(painter, at, GRIP_SIDE, egui::Color32::WHITE, stroke);
+        let (id, shown) = shown.unwrap_or((Id(0), Vec::new()));
+        let own = lv.within(drawing.box_axes_of(id));
+        for (h, q) in shown {
+            let at = own.to_screen(q);
+            if h == Handle::Turn {
+                // On a stem from its box.
+                if let Some((_, hi)) = st.box_of(id) {
+                    painter.line_segment([own.to_screen(DVec2::new(q.x, hi.y)), at], stroke);
+                }
+                overlay::grip(painter, at, overlay::Grip::Round, GRIP_SIDE / 2.0 + 0.5, egui::Color32::WHITE, stroke);
+                let zone = egui::Rect::from_center_size(at, egui::Vec2::splat(2.0 * GRIP_PT));
+                crate::kit::handles::publish(|| format!("sheet_turn:{}", id.0), zone);
+            } else {
+                overlay::square_grip(painter, at, GRIP_SIDE, egui::Color32::WHITE, stroke);
+            }
             let over = st.grip.as_ref().map(|g| g.handle == h).unwrap_or_else(|| pointer.is_some_and(|p| p.distance(at) <= GRIP_PT));
             if over {
-                ui.ctx().set_cursor_icon(h.cursor());
+                match h.cursor(-own.angle() as f64) {
+                    Some(icon) => ui.ctx().set_cursor_icon(icon),
+                    None => crate::kit::cursors::ask(ui.ctx(), Cursor::Rotate),
+                }
             }
         }
     }
@@ -806,9 +853,9 @@ fn draw_aids(ui: &egui::Ui, e: &Editor, st: &mut SheetState, s: &OnSheet<'_>, dr
                 continue;
             }
             let Some((lo, hi)) = st.place_of(drawing, el.id) else { continue };
-            let a = el.held_by();
-            let to = pv.to_screen(a.on(s.paper));
-            overlay::anchored(painter, to, lv.to_screen(a.of_box(lo, hi)), aids.paper, el.anchor.is_some());
+            let to = pv.to_screen(el.held_by().on(s.paper));
+            let held = lv.within(drawing.box_axes_of(el.id)).to_screen(el.held_own().of_box(lo, hi));
+            overlay::anchored(painter, to, held, aids.paper, el.anchor.is_some());
         }
     }
     // The selection rectangle being drawn: solid left to right, dashed right to left.
@@ -1027,7 +1074,7 @@ fn dimension_tool(
             if let Some((r, c)) = view_map(e, drawing, &mut st.views, dim.view, projection) {
                 let shape = skraft_model::drawing::dims::shape(e.document(), &r, c, &dim);
                 if shape.drawn() {
-                    draw_dim(painter, &lv, &shape);
+                    draw_dim(painter, &lv.within(drawing.axes_of(dim.view)), &shape);
                 }
             }
             if clicked {
@@ -1083,8 +1130,10 @@ fn snap_line(e: &Editor, st: &mut SheetState, s: &OnSheet<'_>, dim: &mut Dimensi
         Some(lines) => lines,
         None => dim_lines(e, st, id, st.taken.as_ref().map(|t| t.0)),
     };
+    let axes = e.document().drawing().axes_of(dim.view);
+    let at = axes.inverse().transform_point2(at);
     let line = DimLine { normal, offset, others };
-    let aim = line.aim(at, at, place, SNAP_PT as f64 / pv.zoom, grid);
+    let aim = line.aim(at, at, place * axes, SNAP_PT as f64 / pv.zoom, grid);
     draw_aim(stage.painter, &pv, &aim, stage.theme);
     dim.kind = dim.kind.with_offset(offset + (aim.at - at).dot(normal));
     st.dim_lines = Some(line.others);
@@ -1127,12 +1176,14 @@ fn run_tool(
         let Some((r, c)) = view_map(e, drawing, &mut st.views, dim.view, projection) else { return };
         let shape = skraft_model::drawing::dims::shape(e.document(), &r, c, dim);
         let mark = egui::Stroke::new(2.0, crate::kit::style::color(Inks::LIGHT.pick));
+        let axes = drawing.axes_of(dim.view);
+        let own = lv.within(axes);
         for [a, b] in shape.lines.iter().chain(&shape.fine) {
-            painter.line_segment([lv.to_screen(*a), lv.to_screen(*b)], mark);
+            painter.line_segment([own.to_screen(*a), own.to_screen(*b)], mark);
         }
         if clicked {
             st.picks = std::iter::once(from).chain(points).map(|a| (dim.view, a.clone())).collect();
-            st.run_to = Some(shape.grip);
+            st.run_to = Some(axes.transform_point2(shape.grip));
             st.dim_lines = None;
             st.selected.clear();
             st.taken = Some((id, dim.clone()));
@@ -1166,7 +1217,8 @@ fn run_tool(
     } else if let Some(dim) = &dim
         && let Some((r, c)) = view_map(e, drawing, &mut st.views, dim.view, projection)
     {
-        draw_dim(painter, &lv, &skraft_model::drawing::dims::shape(e.document(), &r, c, dim));
+        let own = lv.within(drawing.axes_of(dim.view));
+        draw_dim(painter, &own, &skraft_model::drawing::dims::shape(e.document(), &r, c, dim));
     }
     for x in &st.picks {
         if let Some([q]) = pick_mark(e, drawing, &mut st.views, projection, x).as_deref() {
@@ -1268,16 +1320,17 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
     let OnSheet { stage, to, projection, lv, .. } = *s;
     let Stage { painter, response, clicked, .. } = stage;
     let drawing = shown_drawing(preview, e);
+    let own = lv.within(drawing.axes_of(base));
     if drawing.resolve_as(base, projection).is_none() || drawing.container_of(base) != Some(to) {
         st.tool = SheetTool::Select;
     } else if let Some(p) = response.hover_pos()
-        && let Some((side, distance)) = projection_at(e, drawing, base, lv.to_sheet(p), projection)
+        && let Some((side, distance)) = projection_at(e, drawing, base, own.to_sheet(p), projection)
     {
         // Its frame where a click puts it.
         let r = drawing.resolve_as(base, projection).unwrap();
         let ghost = Resolved { frame: r.frame.projected(side, projection), at: r.at + side.dir() * distance, crop: None, ..r.clone() };
         let (lo, hi) = view_frame(e, &ghost);
-        let q = lv.quad(lo, hi);
+        let q = own.quad(lo, hi);
         overlay::dashed_quad(painter, q, egui::Stroke::new(1.0, GHOST_INK), overlay::GHOST);
         tool_cursor(ui, s, Cursor::ProjectView);
         if clicked {
@@ -1390,6 +1443,67 @@ mod tests {
         let origin = Board::of(e.document().drawing()).sheet(sheet).unwrap().origin;
         let pv = Paperview::new(egui::pos2(500.0, 400.0), st.pan, st.zoom).at(origin);
         (e, st, sheet, pv)
+    }
+
+    /// A view turned by its handle turns about its middle, on the steps near one, with what hangs on
+    /// it; a dimension picked on it then is the one picked upright.
+    #[test]
+    fn a_view_turns_by_its_handle() {
+        let mut frame = frames();
+        let (mut e, mut st, _, pv) = seen_from_above(&mut frame);
+        let id = e.document().drawing().sheets().next().unwrap().elements[0].id;
+        st.selected = vec![id];
+        frame(&mut e, &mut st, vec![]);
+        let (lo, hi) = st.box_of(id).unwrap();
+        let c = (lo + hi) / 2.0;
+        let handle = DVec2::new(c.x, hi.y + 22.0 / st.zoom);
+        let arm = handle.y - c.y;
+        // A quarter turn clockwise, two degrees short of it.
+        let to = c + DVec2::from_angle(2f64.to_radians()) * arm;
+        let (from, to) = (pv.to_screen(handle), pv.to_screen(to));
+        for events in [
+            vec![egui::Event::PointerMoved(from)],
+            vec![button(from, true)],
+            vec![egui::Event::PointerMoved(from + (to - from) / 2.0)],
+            vec![egui::Event::PointerMoved(to)],
+            vec![button(to, false)],
+            vec![],
+            vec![],
+        ] {
+            frame(&mut e, &mut st, events);
+        }
+        let d = e.document().drawing();
+        let turn = d.element(id).unwrap().rotation;
+        assert!((turn + std::f64::consts::FRAC_PI_2).abs() < 1e-9, "{turn}");
+        let (lo, hi) = st.box_of(id).unwrap();
+        assert!(d.axes_of(id).transform_point2((lo + hi) / 2.0).distance(c) < 1e-6, "about its middle");
+        // Turned askew, a press lands in its own box, not in the corners of the one around.
+        let quarter = d.element(id).unwrap().clone();
+        let el = quarter.turned(0.5, (lo, hi));
+        e.apply(Operation::TurnElement { element: id, rotation: el.rotation, kind: el.kind }).unwrap();
+        frame(&mut e, &mut st, vec![]);
+        let around = st.frames.iter().find(|(f, _)| *f == id).unwrap().1;
+        assert_eq!(st.frame_at(around.center()), Some(id));
+        assert_eq!(st.frame_at(around.min + egui::vec2(5.0, 5.0)), None);
+        e.apply(Operation::TurnElement { element: id, rotation: quarter.rotation, kind: quarter.kind }).unwrap();
+        frame(&mut e, &mut st, vec![]);
+        // The long side, now upright, by its ends, its dimension beside it.
+        let on = |x: f64, y: f64| pv.to_screen(c + DVec2::new(y, -x));
+        st.set_tool(SheetTool::Linear);
+        for at in [on(-100.0, -50.0), on(100.0, -50.0), on(0.0, -70.0)] {
+            for events in [vec![egui::Event::PointerMoved(at)], vec![button(at, true)], vec![button(at, false)], vec![]] {
+                frame(&mut e, &mut st, events);
+            }
+        }
+        let [dim] = st.selected[..] else { panic!("{:?}", st.selected) };
+        let d = e.document().drawing();
+        assert!((d.axes_of(dim).matrix2.x_axis - d.axes_of(id).matrix2.x_axis).length() < 1e-12, "turned with it");
+        match &d.element(dim).unwrap().kind {
+            ElementKind::Dimension(Dimension { kind: DimKind::Linear { offset, .. }, .. }) => {
+                assert!((offset.abs() - 20.0).abs() < 0.5, "{offset}")
+            }
+            other => panic!("{other:?}"),
+        }
     }
 
     /// A slanted dimension dragged by its body goes across its line, alone as by its handle, and
@@ -1637,7 +1751,7 @@ mod tests {
         for (border, size) in [(None, DVec2::new(90.0, 50.0)), (Some(0.25), DVec2::new(94.0, 54.0))] {
             let Some(ElementKind::View(v)) = e.document().drawing().element(other).map(|el| el.kind.clone()) else { panic!() };
             e.apply(Operation::SetElement { element: other, kind: ElementKind::View(View { border, ..v }) }).unwrap();
-            let mut st = SheetState { selected: vec![other], boxes: st.boxes.clone(), ..Default::default() };
+            let mut st = SheetState { selected: vec![other], own: st.own.clone(), ..Default::default() };
             let (lo, hi) = start_moving(&e, &mut st, sheet, level.0, level.1, DVec2::ZERO).bounds.unwrap();
             assert!((hi - lo - size).length() < 1e-6, "{lo} {hi}");
             let (_, align) = snap_points(&e, e.document().drawing(), &mut st.views, sheet, &[], &[id]);

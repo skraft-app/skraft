@@ -3143,7 +3143,6 @@ error:
     composition_loop: "a composition cannot contain itself"
     nothing_to_paste: "there is nothing to paste. Views and dimensions cannot be pasted into another document"
     split_view: "a view must stay with its projections and its dimensions"
-    turned_occurrence: "a rotated instance cannot be ungrouped, because its texts, rectangles, images and views cannot be rotated"
     blend_lost: "%{count} edge no longer exists"
     blend_lost_plural: "%{count} edges no longer exist"
     blend_no_edge: "there is no edge here"

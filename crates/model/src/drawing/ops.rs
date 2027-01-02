@@ -438,6 +438,16 @@ impl Document {
         Ok(())
     }
 
+    /// Element `id` turned to `rotation`, as `kind` in its new axes ([`Element::turned`]).
+    pub(crate) fn turn_element(&mut self, id: Id, rotation: f64, kind: &ElementKind) -> Result<()> {
+        if !rotation.is_finite() || (rotation != 0.0 && (!kind.takes_turn() || kind.occurrence().is_some())) {
+            return Err(Error::Invalid(Refusal::BadElement));
+        }
+        self.set_element(id, kind)?;
+        self.drawing_mut().element_mut(id).ok_or(Error::NotFound(id))?.rotation = rotation;
+        Ok(())
+    }
+
     /// An element moved to `index` in its container's order (bottom first).
     pub(crate) fn move_element(&mut self, id: Id, index: usize) -> Result<()> {
         let c = self.drawing.container_of(id).ok_or(Error::NotFound(id))?;
@@ -523,19 +533,16 @@ impl Document {
         Ok((container, e, i, b))
     }
 
-    /// An occurrence replaced by copies of what its composition holds, where it shows them. Refused
-    /// when turned over what has no rotation of its own. Gives the copies.
+    /// An occurrence replaced by copies of what its composition holds, where it shows
+    /// them, turned with it. Gives the copies.
     pub(crate) fn ungroup_occurrence(&mut self, id: Id) -> Result<Vec<Id>> {
         let (container, e, i, b) = self.occurrence(id)?;
         let (hidden, locked, anchor, rotation) = (e.hidden, e.locked, e.anchor, i.place.rotation);
-        if rotation != 0.0 && b.elements.iter().any(|x| !x.kind.turns()) {
-            return Err(Error::Invalid(Refusal::TurnedOccurrence));
-        }
         let t: DAffine2 = i.place.transform();
         let elements = b.elements.clone();
         let mut copies = self.fresh_copies(&elements);
         for c in &mut copies {
-            c.kind = c.kind.placed_by(t, rotation);
+            c.placed_by(t, rotation);
             c.hidden |= hidden;
             c.locked |= locked;
             // The occurrence's first: what it held together stays so when the paper changes.

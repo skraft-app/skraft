@@ -425,14 +425,21 @@ fn an_element_keeps_the_point_it_is_held_by_in_a_composition() {
 }
 
 #[test]
-fn a_turned_occurrence_ungroups_only_what_turns() {
+fn a_turned_occurrence_ungroups_with_its_turn() {
     let mut h = History::new(Document::new());
     let s = sheet(&mut h);
     let turned = Place { at: DVec2::new(10.0, 0.0), rotation: std::f64::consts::FRAC_PI_2 };
     let (a, ai) = composition_with(&mut h, s, rect(), "A");
     h.apply(Operation::SetElement { element: ai, kind: occurrence(a, turned) }).unwrap();
-    let err = h.apply(Operation::UngroupOccurrence { occurrence: ai }).unwrap_err();
-    assert!(matches!(err, Error::Invalid(Refusal::TurnedOccurrence)));
+    let shown = |h: &History| {
+        let placed = h.document().drawing().placed(s);
+        let ElementKind::Rect { min, max } = placed[0].element.kind else { panic!() };
+        corners_through(placed[0].transform, (min, max))
+    };
+    let was = shown(&h);
+    let out = h.apply(Operation::UngroupOccurrence { occurrence: ai }).unwrap().elements;
+    assert!(shown(&h).iter().zip(was).all(|(p, q)| near(*p, q)));
+    assert_eq!(h.document().drawing().element(out[0]).unwrap().rotation, std::f64::consts::FRAC_PI_2);
     let (b, bi) = composition_with(&mut h, s, line(), "B");
     h.apply(Operation::SetElement { element: bi, kind: occurrence(b, turned) }).unwrap();
     let out = h.apply(Operation::UngroupOccurrence { occurrence: bi }).unwrap().elements;
@@ -443,7 +450,7 @@ fn a_turned_occurrence_ungroups_only_what_turns() {
     assert!(h.document().drawing().composition(b).is_some(), "named: it stays");
     h.apply(Operation::DeleteComposition { composition: a }).unwrap();
     let d = h.document().drawing();
-    assert!(d.composition(a).is_none() && d.element(ai).is_none(), "with its occurrences");
+    assert!(d.composition(a).is_none() && d.element(ai).is_none());
     h.apply(Operation::RenameComposition { composition: b, name: "Logo".into() }).unwrap();
     assert_eq!(h.document().drawing().composition(b).unwrap().name, "Logo");
     assert!(h.apply(Operation::RenameComposition { composition: b, name: "  ".into() }).is_err());
@@ -1804,4 +1811,68 @@ fn a_distance_from_a_paper_anchor_goes_into_the_paper() {
     ] {
         assert_eq!(a.distance_to(paper, at), want, "{a:?}");
     }
+}
+
+#[test]
+fn an_element_turns_about_its_middle() {
+    let mut h = History::new(Document::new());
+    let s = sheet(&mut h);
+    let id = add(&mut h, s, rect()).unwrap();
+    let bounds = (DVec2::ZERO, DVec2::new(10.0, 5.0));
+    let el = h.document().drawing().element(id).unwrap().clone();
+    let turned = el.turned(std::f64::consts::FRAC_PI_2, bounds);
+    h.apply(Operation::TurnElement { element: id, rotation: turned.rotation, kind: turned.kind.clone() }).unwrap();
+    let placed = &h.document().drawing().placed(s)[0];
+    let ElementKind::Rect { min, max } = placed.element.kind else { panic!() };
+    let (lo, hi) = box_through(placed.transform, (min, max));
+    assert!(near(lo, DVec2::new(2.5, -2.5)) && near(hi, DVec2::new(7.5, 7.5)), "{lo} {hi}");
+    // Its bottom left corner on the paper is another one of it.
+    let el = h.document().drawing().element(id).unwrap();
+    assert_eq!((el.held_by(), el.held_own()), (PaperAnchor::BottomLeft, PaperAnchor::TopLeft));
+    assert!(near(placed.transform.transform_point2(el.held_own().of_box(min, max)), lo));
+    // And back.
+    let back = el.turned(0.0, (min, max));
+    let ElementKind::Rect { min, .. } = back.kind else { panic!() };
+    assert!(near(min, DVec2::ZERO) && back.rotation == 0.0);
+}
+
+#[test]
+fn what_hangs_on_a_view_turns_with_it_and_not_alone() {
+    let mut h = History::new(Document::new());
+    let s = sheet(&mut h);
+    let front = add(&mut h, s, base(Look::Standard(Direction::Front))).unwrap();
+    let left = add(&mut h, s, projected(front, Side::Right)).unwrap();
+    let kind = |h: &History, id: Id| h.document().drawing().element(id).unwrap().kind.clone();
+    let k = kind(&h, front);
+    h.apply(Operation::TurnElement { element: front, rotation: 0.5, kind: k }).unwrap();
+    let d = h.document().drawing();
+    assert_eq!(d.axes_of(left), d.axes_of(front));
+    assert!(d.placed(s).iter().all(|p| p.transform == d.axes_of(front)));
+    let k = kind(&h, left);
+    assert!(h.apply(Operation::TurnElement { element: left, rotation: 0.5, kind: k }).is_err());
+    let l = add(&mut h, s, line()).unwrap();
+    assert!(h.apply(Operation::TurnElement { element: l, rotation: 0.5, kind: line() }).is_err());
+    let r = add(&mut h, s, rect()).unwrap();
+    assert!(h.apply(Operation::TurnElement { element: r, rotation: f64::NAN, kind: rect() }).is_err());
+}
+
+#[test]
+fn a_turned_element_moves_straight_and_keeps_its_turn_in_the_file() {
+    let mut h = History::new(Document::new());
+    let s = sheet(&mut h);
+    let id = add(&mut h, s, rect()).unwrap();
+    h.apply(Operation::TurnElement { element: id, rotation: 0.5, kind: rect() }).unwrap();
+    h.apply(Operation::SetAnchor { element: id, anchor: Some(PaperAnchor::TopRight) }).unwrap();
+    let el = h.document().drawing().element(id).unwrap().clone();
+    let at = |el: &Element| {
+        let ElementKind::Rect { min, .. } = el.kind else { panic!() };
+        el.axes().transform_point2(min)
+    };
+    let mut other = el.clone();
+    other.follow(Paper::A3, Paper::A4);
+    let (from, to) = (PaperAnchor::TopRight.on(Paper::A3), PaperAnchor::TopRight.on(Paper::A4));
+    assert!(near(at(&other) - at(&el), to - from) && other.rotation == 0.5);
+    let json = serde_json::to_value(&el).unwrap();
+    assert_eq!(json["rotation"], 0.5);
+    assert_eq!(serde_json::from_value::<Element>(json).unwrap(), el);
 }

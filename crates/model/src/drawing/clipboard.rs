@@ -150,7 +150,7 @@ impl Document {
                 }
                 _ => {}
             }
-            c.kind = c.kind.placed_by(t, 0.0);
+            c.placed_by(t, 0.0);
         }
         let ids: Vec<Id> = copies.iter().map(|c| c.id).collect();
         self.drawing_mut().elements_in_mut(to).ok_or(Error::Invalid(Refusal::BadElement))?.extend(copies);
@@ -178,7 +178,7 @@ impl Document {
             if e.anchor.is_some() {
                 e.follow(here, there);
             } else {
-                e.kind = e.kind.placed_by(t, 0.0);
+                e.placed_by(t, 0.0);
             }
         }
         let out: Vec<Id> = moved.iter().map(|e| e.id).collect();

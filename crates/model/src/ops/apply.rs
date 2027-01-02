@@ -102,6 +102,7 @@ impl Document {
             Operation::SetElementState { elements, hidden, locked } => {
                 self.set_element_state(elements, *hidden, *locked).map(|_| Outcome::default())
             }
+            Operation::TurnElement { element, rotation, kind } => self.turn_element(*element, *rotation, kind).map(|_| Outcome::default()),
             Operation::SetAnchor { element, anchor } => self.set_anchor(*element, *anchor).map(|_| Outcome::default()),
             Operation::MoveElement { element, index } => self.move_element(*element, *index).map(|_| Outcome::default()),
             Operation::AddSheetFrom { template, sheet, presentation, name } => {

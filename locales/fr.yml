@@ -3406,7 +3406,6 @@ error:
     composition_loop: "une composition ne peut pas se contenir elle-même"
     nothing_to_paste: "rien à coller : les vues et les cotes restent dans leur document"
     split_view: "une vue, ses projections et ses cotes restent ensemble"
-    turned_occurrence: "un exemplaire tourné ne se dégroupe pas : ses textes, rectangles, images ou vues ne tournent pas"
     blend_lost: "%{count} arête n'existe plus"
     blend_lost_plural: "%{count} arêtes n'existent plus"
     blend_no_edge: "aucune arête à cet endroit"

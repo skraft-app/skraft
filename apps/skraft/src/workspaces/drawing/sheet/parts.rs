@@ -281,12 +281,6 @@ const MARK_LINE_MM: f64 = 0.18;
 const MARK_DOT_MM: f64 = 0.5;
 
 impl ShownMarks {
-    /// Their box on the sheet; none without a mark.
-    pub fn bounds(&self) -> Option<(DVec2, DVec2)> {
-        let boxes = self.marks.iter().map(|m| (m.anchor.min(m.at - m.size / 2.0), m.anchor.max(m.at + m.size / 2.0)));
-        boxes.reduce(super::around).map(|(lo, hi)| (lo + self.origin, hi + self.origin))
-    }
-
     /// What they are drawn in on the page: its scale (millimetres a point).
     pub fn scale(&self) -> f64 {
         self.scale
