@@ -233,147 +233,9 @@ fn offset_into(lo: DVec2, hi: DVec2, paper: Paper) -> DVec2 {
     DVec2::new(along(lo.x, hi.x, paper.width), along(lo.y, hi.y, paper.height))
 }
 
-/// What something drawn covers, measured alike in any axes: discs, a point's without a radius. A
-/// box would grow as it turns, and a composition's with it.
-#[derive(Clone, Debug, Default)]
-struct Extent(Vec<(DVec2, f64)>);
-
-impl Extent {
-    fn boxed((lo, hi): (DVec2, DVec2)) -> Self {
-        Self::points(skraft_model::corners_through(DAffine2::IDENTITY, (lo, hi)))
-    }
-
-    fn points(points: impl IntoIterator<Item = DVec2>) -> Self {
-        Extent(points.into_iter().map(|q| (q, 0.0)).collect())
-    }
-
-    fn disc(center: DVec2, radius: f64) -> Self {
-        Extent(vec![(center, radius)])
-    }
-
-    /// A line's, a circle's, the box `bounds` of any other figure.
-    fn of_figure(kind: &ElementKind, bounds: (DVec2, DVec2)) -> Self {
-        match kind {
-            ElementKind::Line { from, to } => Self::points([*from, *to]),
-            ElementKind::Circle { center, radius } => Self::disc(*center, *radius),
-            _ => Self::boxed(bounds),
-        }
-    }
-
-    /// The upright box around it taken by `t`, which keeps the lengths.
-    fn through(&self, t: DAffine2) -> Option<(DVec2, DVec2)> {
-        let of = |(q, r): &(DVec2, f64)| {
-            let q = t.transform_point2(*q);
-            (q - DVec2::splat(*r), q + DVec2::splat(*r))
-        };
-        self.0.iter().map(of).reduce(around)
-    }
-}
-
-/// What the bubble of `mark` covers, its view's marks counted from `origin`.
-fn mark_extent(origin: DVec2, mark: &skraft_model::PartMark) -> Extent {
-    let (at, half) = (origin + mark.at, mark.size / 2.0);
-    if mark.round { Extent::disc(at, half.x) } else { Extent::boxed((at - half, at + half)) }
-}
-
-/// What `el` covers, in its own axes; an occurrence nothing of its own.
-fn extent_of(
-    ctx: &egui::Context,
-    e: &Editor,
-    views: &mut ViewsCache,
-    el: &skraft_model::Element,
-    projection: Projection,
-) -> Option<Extent> {
-    Some(Extent::boxed(match &el.kind {
-        ElementKind::Rect { min, max } | ElementKind::Image { min, max, .. } => (*min, *max),
-        kind @ (ElementKind::Line { .. } | ElementKind::Circle { .. }) => return Some(Extent::of_figure(kind, Default::default())),
-        ElementKind::Text { at, text, size, by } => {
-            let longest = text.lines().max_by_key(|l| l.chars().count()).unwrap_or("x");
-            let width = text_width(longest, *size);
-            let rows = text.lines().count().max(1) as f64;
-            let size = DVec2::new(width, rows * size * LINE_STEP_EM);
-            let lo = *at - by.of_box(DVec2::ZERO, size);
-            (lo, lo + size)
-        }
-        ElementKind::View(_) => view_frame(e, &e.document().drawing().resolve_as(el.id, projection)?),
-        ElementKind::Dimension(dim) => return Some(Extent::points(dim_shape(e, dim, projection)?.points())),
-        ElementKind::PartsTable(t) => views.table(ctx, e, e.document().drawing(), t).bounds(t),
-        ElementKind::Marks(m) => {
-            let marks = views.marks(e, e.document().drawing(), m, projection)?;
-            return Some(Extent(marks.marks.iter().flat_map(|x| mark_extent(marks.origin, x).0).collect()));
-        }
-        ElementKind::Occurrence(_) => return None,
-    }))
-}
-
-/// The box around both.
-fn around(a: (DVec2, DVec2), b: (DVec2, DVec2)) -> (DVec2, DVec2) {
-    (a.0.min(b.0), a.1.max(b.1))
-}
-
-/// The box on its sheet of what `shown` shows.
-fn shown_box(ctx: &egui::Context, e: &Editor, views: &mut ViewsCache, shown: &skraft_model::drawing::Placed) -> Option<(DVec2, DVec2)> {
-    extent_of(ctx, e, views, shown.element, shown.projection)?.through(shown.transform)
-}
-
 /// Is element `id` held to a point of the paper, which it follows by itself?
 fn is_anchored(d: &Drawing, id: Id) -> bool {
     d.element(id).is_some_and(|el| el.anchor.is_some())
-}
-
-/// A composition's outline in its axes, what stands for it in the card and while it is dragged:
-/// its lines, its rectangles, a view's frame, a bar per line of text.
-#[derive(Clone, Debug)]
-pub struct Sketch {
-    pub segments: Vec<(DVec2, DVec2)>,
-    pub lo: DVec2,
-    pub hi: DVec2,
-}
-
-impl Sketch {
-    /// Its lines, as large as they fit in the middle of `rect`.
-    pub fn paint_in(&self, painter: &egui::Painter, rect: egui::Rect, stroke: egui::Stroke) {
-        let size = (self.hi - self.lo).max(DVec2::splat(1e-6));
-        let scale = (rect.width() as f64 / size.x).min(rect.height() as f64 / size.y);
-        let middle = (self.lo + self.hi) / 2.0;
-        let at = |q: DVec2| rect.center() + egui::vec2(((q.x - middle.x) * scale) as f32, ((middle.y - q.y) * scale) as f32);
-        painter.extend(self.segments.iter().map(|(a, b)| egui::Shape::line_segment([at(*a), at(*b)], stroke)));
-    }
-}
-
-/// The outline of composition `id`, what is hidden left out; none when it shows nothing.
-pub fn sketch_of(ctx: &egui::Context, e: &Editor, id: Id, projection: Projection) -> Option<Sketch> {
-    let d = e.document().drawing();
-    let mut views = ViewsCache::default();
-    let mut s = Sketch { segments: Vec::new(), lo: DVec2::INFINITY, hi: DVec2::NEG_INFINITY };
-    for p in d.placed_in(id, projection).iter().filter(|p| !p.hidden) {
-        let (el, to) = (p.element, p.transform);
-        let Some(extent) = extent_of(ctx, e, &mut views, el, projection) else { continue };
-        let Some(((lo, hi), b)) = extent.through(DAffine2::IDENTITY).zip(extent.through(to)) else { continue };
-        let corners = skraft_model::corners_through(to, (lo, hi));
-        (s.lo, s.hi) = around((s.lo, s.hi), b);
-        match &el.kind {
-            ElementKind::Line { from, to: end } => s.segments.push((to.transform_point2(*from), to.transform_point2(*end))),
-            ElementKind::Text { text, size, .. } => {
-                for (k, line) in text.lines().enumerate() {
-                    let y = lo.y + size * (0.5 + LINE_STEP_EM * (text.lines().count() - 1 - k) as f64);
-                    let width = text_width(line, *size);
-                    s.segments.push((to.transform_point2(DVec2::new(lo.x, y)), to.transform_point2(DVec2::new(lo.x + width, y))));
-                }
-            }
-            ElementKind::Circle { center, radius } => {
-                const SIDES: usize = 32;
-                let on = |k: usize| {
-                    let a = k as f64 / SIDES as f64 * std::f64::consts::TAU;
-                    to.transform_point2(*center + DVec2::from_angle(a) * *radius)
-                };
-                s.segments.extend((0..SIDES).map(|k| (on(k), on(k + 1))));
-            }
-            ElementKind::Dimension(_) | ElementKind::Marks(_) => {}
-            _ => s.segments.extend((0..4).map(|k| (corners[k], corners[(k + 1) % 4]))),
-        }
-    }
-    (s.lo.x <= s.hi.x).then_some(s)
 }
 
 /// Is point `p` on the stage itself, no card over it?
@@ -614,14 +476,6 @@ impl SheetTool {
 /// The paper's margin around a sheet framed whole, as a share of its size.
 const FIT_MARGIN: f64 = 1.08;
 use skraft_tools::vcb::{Vcb, VcbKind, VcbValue};
-
-/// Is `p` in the convex `quad`, drawn clockwise on screen?
-fn encloses(quad: &[egui::Pos2; 4], p: egui::Pos2) -> bool {
-    (0..4).all(|k| {
-        let (a, b) = (quad[k], quad[(k + 1) % 4]);
-        (b - a).rot90().dot(p - a) <= 0.0
-    })
-}
 
 impl SheetState {
     /// What a press at `p` (on screen) lands on: the topmost element right in the level open,
@@ -1172,6 +1026,7 @@ mod board;
 mod centre_lines;
 mod compositions;
 mod dimensions;
+mod extent;
 mod fields;
 pub(crate) mod framer;
 mod grips;
@@ -1192,6 +1047,7 @@ mod visible;
 
 pub(crate) use compositions::*;
 pub(crate) use dimensions::*;
+use extent::*;
 pub(crate) use fields::*;
 pub(crate) use grips::*;
 pub(crate) use lay_out::*;
