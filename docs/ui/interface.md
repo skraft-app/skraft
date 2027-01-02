@@ -34,12 +34,14 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   (`PanelId::command`). A card keeps the height given by dragging its bottom edge, except the
   last unfolded list of its column (Materials, Navigator or Library; never Entity info, which would only
   grow empty: `PanelId::fills`), which fills the height left. Without a height
-  given, Entity info grows to a part's whole form where the filling card keeps some rows
-  (`PanelId::roomy_height`, `FILLER_ROOM`). **Why** not that height everywhere: in a window 800
-  points high, it left the navigator a single row. A double click on the bottom edge gives Entity
-  info the height of what it shows then, kept as a dragged one (**why** not followed from one
-  selection to the next: the cards under it would jump at each click), and a list its own height
-  again. A card keeps a least height, more
+  given, a list has its default one and Entity info follows its content (`Card::own_height`): it
+  grows to the tallest one shown since the app started, past 280 points only where the filling
+  card keeps some rows (`FILLER_ROOM`), and never shrinks by itself. **Why:** following each
+  selection both ways, the cards under it would jump at each click; growing whatever the room, in
+  a window 800 points high, it left the navigator a single row. A double click on the bottom edge
+  gives a card its own height again, Entity info's fitted to what it shows then, over the
+  filling card's rows if need be (`Card::fit`): from there it still grows; only a drag fixes its
+  height. A card keeps a least height, more
   for one opening on tabs and a search (Materials, Library: room for them and some of the list,
   `TABBED_MIN`); its body is cut at its bottom, never growing over what is under it (the status
   bar), and no line separates its title from its tabs, whose band goes on from the title's; the inner edge sets the column's
