@@ -535,10 +535,11 @@ fn slider_height(ui: &egui::Ui) -> f32 {
     figures.max(ui.spacing().interact_size.y)
 }
 
+/// The room of a [`slider`]'s figures.
+const FIGURES: f32 = 36.0;
+
 /// A value slid between two bounds by tenths, its figures beside, `width` wide in all.
 pub(crate) fn slider(ui: &mut egui::Ui, value: &mut f64, range: std::ops::RangeInclusive<f64>, width: f32) -> egui::Response {
-    /// Its figures' room.
-    const FIGURES: f32 = 36.0;
     ui.scope(|ui| {
         let gap = ui.spacing().item_spacing.x;
         ui.spacing_mut().slider_width = (width - FIGURES - gap).max(40.0);
@@ -556,7 +557,7 @@ pub(crate) fn slider(ui: &mut egui::Ui, value: &mut f64, range: std::ops::RangeI
 /// [`slider`] from 0 to `max` for a value along each axis, `width` wide in all: one for the three,
 /// or, `apart` (or as they differ), one an axis. The link at its right end sets which; linked
 /// again, the three take the largest. Published as `handle` (`:y` and `:z` for the other axes,
-/// `:link` for the link). The sliders' response, the link's left out.
+/// `:link` for the link, `:value` for the first one's figures). The sliders' response, the link's left out.
 pub(crate) fn axes_slider(
     ui: &mut egui::Ui,
     value: &mut glam::DVec3,
@@ -590,11 +591,16 @@ pub(crate) fn axes_slider(
             })
             .inner
         };
+        let figures = |r: &egui::Response| {
+            let figures = egui::Rect::from_min_max(egui::pos2(r.rect.right() - FIGURES, r.rect.top()), r.rect.max);
+            crate::kit::handles::publish(|| format!("{handle}:value"), figures);
+        };
         let (mut all, link) = if split {
             let (x, link) = row(ui, &mut value.x, Some("X"), true);
             let (y, _) = row(ui, &mut value.y, Some("Y"), false);
             let (z, _) = row(ui, &mut value.z, Some("Z"), false);
             published("", &x);
+            figures(&x);
             published(":y", &y);
             published(":z", &z);
             (x | y | z, link)
@@ -603,6 +609,7 @@ pub(crate) fn axes_slider(
             let (r, link) = row(ui, &mut one, None, true);
             *value = glam::DVec3::splat(one);
             published("", &r);
+            figures(&r);
             (r, link)
         };
         if let Some(link) = link {
