@@ -67,6 +67,16 @@ const TOOL_SECTIONS: [&str; 6] = ["Pas à pas", "Taper les cotes", "Les options"
 /// has no setting.
 const SHEET_OPTIONAL: [&str; 2] = ["Taper les cotes", "Les options"];
 
+/// The commands of « Feuille » with a gesture or settings of their own; the others act at once and
+/// share a page.
+const SHEET_COMMANDS: [&str; 5] =
+    ["drawing.add_view", "drawing.project_view", "drawing.frame_view", "drawing.add_marks", "drawing.add_parts_table"];
+
+/// Is the command `id` a tool of the sheet's?
+fn on_sheet(id: &str) -> bool {
+    SheetTool::of(id).is_some() || SHEET_COMMANDS.contains(&id)
+}
+
 use skraft_guide::tool_pages;
 
 /// What `kind` shows in its card at its first step, in a new document: its options' names and
@@ -88,14 +98,14 @@ fn every_tool_page_follows_the_template() {
     let pages = skraft_guide::pages::pages("fr").unwrap();
     let listed = tool_pages();
     let mut problems = Vec::new();
-    for c in for_users().filter(|c| crate::app::tool_of(c.id).is_some() || SheetTool::of(c.id).is_some()) {
+    for c in for_users().filter(|c| crate::app::tool_of(c.id).is_some() || on_sheet(c.id)) {
         if !listed.iter().any(|t| t.command == c.id) {
             problems.push(format!("{} « {} »: not in guide/tools.txt — give it its page", c.id, label(c)));
         }
     }
     for tool in &listed {
         let kind = crate::app::tool_of(&tool.command);
-        if kind.is_none() && SheetTool::of(&tool.command).is_none() {
+        if kind.is_none() && !on_sheet(&tool.command) {
             problems.push(format!("guide/tools.txt: {} is no tool", tool.command));
             continue;
         }
