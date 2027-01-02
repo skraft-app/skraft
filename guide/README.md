@@ -201,7 +201,33 @@ page is in a part and every heading's French is its keys'.
 
 ### Liste des pièces · `ribbon.workspace.parts`
 
+#### La liste · `guide_site.part.list`
+
 - [La liste des pièces](fr/parts.md) · [The parts list](en/parts.md)
+- [Les groupes](fr/parts-groups.md) · [Groups](en/parts-groups.md)
+- [Trier et numéroter](fr/sort-parts.md) · [Sorting and numbering](en/sort-parts.md)
+- [Cocher des pièces](fr/check-parts.md) · [Checking parts](en/check-parts.md)
+- [Imprimer la liste](fr/print-parts.md) · [Printing the list](en/print-parts.md)
+
+#### Les pièces · `guide_site.part.pieces`
+
+- [Modifier une pièce](fr/edit-part.md) · [Editing a part](en/edit-part.md)
+- [Ajouter une surcote à une pièce](fr/allowance.md) · [Adding an allowance to a part](en/allowance.md)
+- [Coller une pièce en plusieurs couches](fr/glued-layers.md) · [Gluing up a part in layers](en/glued-layers.md)
+- [Une pièce cintrée](fr/bent-part.md) · [Bent parts](en/bent-part.md)
+
+#### Calepinage · `parts_list.diagram.open`
+
+- [Calepiner un groupe](fr/cutting-diagram.md) · [Making a cutting diagram](en/cutting-diagram.md)
+- [Lire un calepinage](fr/read-diagram.md) · [Reading a cutting diagram](en/read-diagram.md)
+- [Les formes des pièces](fr/diagram-shapes.md) · [Part shapes](en/diagram-shapes.md)
+- [Imprimer le calepinage](fr/print-diagram.md) · [Printing the cutting diagram](en/print-diagram.md)
+- [Exporter le calepinage en DXF ou en SVG](fr/export-diagram.md) · [Exporting the cutting diagram as DXF or SVG](en/export-diagram.md)
+
+#### Mettre en plan · `lay_out.title`
+
+- [Mettre en plan](fr/lay-out.md) · [Laying out](en/lay-out.md)
+- [Coter les usinages](fr/dimension-machinings.md) · [Dimensioning the machinings](en/dimension-machinings.md)
 
 ### Mise en plan · `ribbon.workspace.drawing`
 

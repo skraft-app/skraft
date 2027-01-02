@@ -112,9 +112,9 @@ is the one chosen in the model's [settings](preferences.md).
 <!-- src: 5f52e69e3c74 -->
 ### Cutting options
 
-<!-- src: 8050d574d403 -->
+<!-- src: c6514261151b -->
 **Allowances** are the extra material added to each dimension of a part when you cut it. A part can
-also have [an allowance of its own](parts.md#adding-an-allowance-to-a-part), on top of this one.
+also have [an allowance of its own](allowance.md), on top of this one.
 
 <!-- src: b0abb0b21385 -->
 ## Appearance

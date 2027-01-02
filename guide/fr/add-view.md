@@ -66,4 +66,4 @@ place » le laisse tourné comme dans le modèle.
 - [Vue projetée](project-view.md) : les vues de dessus et de côté, alignées sur celle-ci.
 - [Régler une vue](view-settings.md) : sa direction, son cadre, son échelle.
 - [Le style d'une vue](view-style.md) : arêtes, rendu ou les deux.
-- [Mettre en plan](parts.md#mettre-en-plan) : une feuille avec ses vues et ses cotes, d'un coup.
+- [Mettre en plan](lay-out.md) : une feuille avec ses vues et ses cotes, d'un coup.

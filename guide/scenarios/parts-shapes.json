@@ -1,5 +1,5 @@
 {
-  "summary": "A machined board and a bracket drawn by their shape on their cutting diagram (guide/fr/parts.md).",
+  "summary": "A machined board and a bracket drawn by their shape on their cutting diagram (guide/fr/diagram-shapes.md).",
   "steps": [
     { "note": "A board, 700 × 400, 18 thick, opened to machine it: a hole through, a blind bore, a groove across.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "700;400" }, { "vcb": "18" }, { "tool": "select" }] } },

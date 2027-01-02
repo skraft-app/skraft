@@ -28,7 +28,7 @@ s'il y en a un, sinon dans le modèle.
 
 Un clic sur une pièce la choisit : les « Infos sur l'entité » la montrent, son nom, sa matière,
 ses dimensions, à modifier là. Un double-clic, ou « Modifier » dans son menu (clic droit), ouvre
-[sa boîte](parts.md#modifier-une-pièce) : son nom, sa matière, sa provenance, sa description.
+[sa boîte](edit-part.md) : son nom, sa matière, sa provenance, sa description.
 
 Le menu propose aussi :
 

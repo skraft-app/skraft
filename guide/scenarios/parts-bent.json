@@ -1,5 +1,5 @@
 {
-  "summary": "A bent panel listed as the sheet it is cut from, beside a flat one (guide/fr/parts.md).",
+  "summary": "A bent panel listed as the sheet it is cut from, beside a flat one (guide/fr/bent-part.md).",
   "steps": [
     {"call": "view.camera", "params": {"perspective": true, "eye": [1700, 1900, 1700], "target": [400, 0, 250]}},
     {"note": "« Contreplaqué », a sheet.", "call": "model.materials.add", "params": {"name": "Contreplaqué", "kind": "sheet", "color": [224, 198, 158]}, "expect": {"/material": 2}},

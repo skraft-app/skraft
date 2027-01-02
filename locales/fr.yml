@@ -3733,6 +3733,9 @@ guide_site:
   part:
     start: "Premiers pas"
     everywhere: "Dans tous les espaces de travail"
+    # The parts list's own: its workspace has one tab.
+    list: "La liste"
+    pieces: "Les pièces"
 preset:
   label: "Préréglages"
   tip: "Reprendre des réglages enregistrés, ou enregistrer ceux-ci"

@@ -1,5 +1,5 @@
 {
-  "summary": "A small shelf laid out from the parts list: a view, its part marks, its parts list, then exploded (guide/fr/parts.md, guide/fr/drawing.md).",
+  "summary": "A small shelf laid out from the parts list: a view, its part marks, its parts list, then exploded (guide/fr/lay-out.md, guide/fr/explode-view.md).",
   "steps": [
     { "note": "Two uprights, 18 thick, 300 deep, 800 high: one and its copy.",
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "18;300" }, { "vcb": "800" }, { "tool": "select" }] } },

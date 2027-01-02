@@ -81,9 +81,9 @@ The alternate key is Cmd on a Mac and Alt on other systems.
 <!-- src: af1b7967e28a -->
 ## Good to know
 
-<!-- src: c045f3f27e96 -->
+<!-- src: 65182c9af3ab -->
 - You can reorient a module in the same way as a part.
-- A [bent panel](parts.md#bent-parts) is treated as if it were flat, as in the parts list: its face
+- A [bent panel](bent-part.md) is treated as if it were flat, as in the parts list: its face
   is that of the panel, even when it stands on its edge.
 - “The part already has these axes”: the click would not change anything.
 - “Point to a flat face”: in “Align” mode, you are pointing at a curved face.

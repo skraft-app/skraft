@@ -3422,6 +3422,9 @@ guide_site:
   part:
     start: "Erste Schritte"
     everywhere: "In allen Arbeitsbereichen"
+    # The parts list's own: its workspace has one tab.
+    list: "Die Liste"
+    pieces: "Die Teile"
 preset:
   label: "Voreinstellungen"
   tip: "Gespeicherte Einstellungen übernehmen oder diese speichern"

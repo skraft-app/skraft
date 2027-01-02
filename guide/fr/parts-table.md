@@ -41,5 +41,5 @@ Elles sont dans les infos sur l'entité, le tableau sélectionné.
 
 - [Repères](part-marks.md) : les numéros autour de la vue.
 - [La liste des pièces](parts.md) : les groupes, les numéros, les dimensions.
-- [Mettre en plan](parts.md#mettre-en-plan) : une feuille avec ses vues, ses cotes, ses repères et sa
+- [Mettre en plan](lay-out.md) : une feuille avec ses vues, ses cotes, ses repères et sa
   nomenclature, d'un coup.
