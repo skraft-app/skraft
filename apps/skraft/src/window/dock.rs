@@ -52,19 +52,14 @@ impl PanelId {
         self != PanelId::EntityInfo
     }
 
-    /// Its height until its bottom edge is dragged.
+    /// Its height until its bottom edge is dragged; the entity info's, the most it takes from the
+    /// card filling its column for a content it was not fitted to ([`Card::own_height`]).
     fn default_height(self) -> f32 {
         match self {
             PanelId::EntityInfo => 280.0,
             PanelId::Navigator => 300.0,
             PanelId::Materials | PanelId::Library => 240.0,
         }
-    }
-
-    /// How tall it grows from its default height in a column with room for it, until its bottom
-    /// edge is dragged: the entity info, to a part's form whole.
-    fn roomy_height(self) -> f32 {
-        if self == PanelId::EntityInfo { 390.0 } else { self.default_height() }
     }
 
     /// Shown in a first layout, or once added to one written by an older build: the library
@@ -75,7 +70,7 @@ impl PanelId {
 
     /// Its card as a first layout has it.
     fn first_card(self) -> Card {
-        Card { id: self, height: None, shown: self.shown_by_default(), folded: false }
+        Card { id: self, height: None, fitted: None, tallest: None, shown: self.shown_by_default(), folded: false }
     }
 }
 
@@ -93,14 +88,50 @@ pub enum Dock {
 pub struct Card {
     pub id: PanelId,
     /// Its whole height (frame included) when it does not fill its column, as its bottom edge
-    /// was dragged or fitted to its content; none: its own, the room there is deciding
-    /// (`PanelId::roomy_height`).
+    /// was dragged; none: its own ([`Card::own_height`]).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<f32>,
+    /// The height of the content it was last fitted to, by a double click on its bottom edge.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    fitted: Option<f32>,
+    /// The height of the tallest content shown since then, or since the app started.
+    #[serde(skip)]
+    tallest: Option<f32>,
     /// Closed from the View menu: it keeps its place to come back to.
     pub shown: bool,
     /// Only its header shows.
     pub folded: bool,
+}
+
+impl Card {
+    /// Its own height again, fitted to its content, `whole` tall (none: a list, which has no
+    /// height of its content).
+    pub fn fit(&mut self, whole: Option<f32>) {
+        (self.height, self.fitted, self.tallest) = (None, whole, whole);
+    }
+
+    /// It shows a content `whole` tall: is it its tallest?
+    pub fn show_whole(&mut self, whole: f32) -> bool {
+        let taller = self.tallest.is_none_or(|t| whole > t);
+        if taller {
+            self.tallest = Some(whole);
+        }
+        taller
+    }
+
+    /// Its height when its bottom edge was not dragged: the one it takes, and the one it grows to
+    /// where the card filling its column keeps some rows ([`FILLER_ROOM`]). The entity info
+    /// follows its tallest content, never shrinking by itself: the cards under it would jump at
+    /// each selection.
+    fn own_height(&self) -> (f32, f32) {
+        let default = self.id.default_height();
+        if self.id != PanelId::EntityInfo {
+            return (default, default);
+        }
+        let tallest = self.tallest.unwrap_or(0.0);
+        let taken = self.fitted.unwrap_or(0.0).max(tallest.min(default));
+        (taken, taken.max(tallest))
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -286,7 +317,7 @@ pub fn place_with(
             } else if Some(k) == filler {
                 min(c.id)
             } else {
-                c.height.unwrap_or(c.id.default_height()).max(min(c.id))
+                c.height.unwrap_or(c.own_height().0).max(min(c.id))
             }
         })
         .collect();
@@ -298,7 +329,7 @@ pub fn place_with(
         let mut spare = room - used;
         for (k, c) in cards.iter().enumerate() {
             if c.height.is_none() && !c.folded && Some(k) != filler {
-                let grow = (c.id.roomy_height() - heights[k]).min(spare - kept).max(0.0);
+                let grow = (c.own_height().1 - heights[k]).min(spare - kept).max(0.0);
                 heights[k] += grow;
                 spare -= grow;
             }
@@ -339,7 +370,7 @@ mod tests {
     const M: Metrics = Metrics { header: 30.0, min_height: 80.0, gap: 8.0 };
 
     fn card(id: PanelId, height: f32) -> Card {
-        Card { id, height: Some(height), shown: true, folded: false }
+        Card { id, height: Some(height), fitted: None, tallest: None, shown: true, folded: false }
     }
 
     #[test]
@@ -399,18 +430,54 @@ mod tests {
     fn the_entity_info_grows_where_the_navigator_keeps_some_rows() {
         let heights = |l: &Layout, room| place(&l.left, 0.0, room, M, None).iter().map(|p| p.height).collect::<Vec<_>>();
         let mut l = Layout::default();
+        // Nothing shown yet, then a short content: the least height.
+        assert_eq!(heights(&l, 1000.0), [80.0, 240.0, 664.0]);
+        let info = |l: &mut Layout, whole| l.card_mut(PanelId::EntityInfo).unwrap().show_whole(whole);
+        assert!(info(&mut l, 60.0));
+        assert_eq!(heights(&l, 1000.0)[0], 80.0);
+        assert!(info(&mut l, 390.0));
         // Short: the navigator has less than its rows already, nothing grows.
         assert_eq!(heights(&l, 700.0), [280.0, 240.0, 164.0]);
         // Between: what the navigator has over its rows.
         assert_eq!(heights(&l, 800.0), [344.0, 240.0, 200.0]);
         assert_eq!(heights(&l, 1000.0), [390.0, 240.0, 354.0]);
+        // A shorter content leaves it as it is.
+        assert!(!info(&mut l, 60.0));
+        assert_eq!(heights(&l, 1000.0)[0], 390.0);
         // Its edge dragged, the height given, whatever the room.
         l.card_mut(PanelId::EntityInfo).unwrap().height = Some(300.0);
         assert_eq!(heights(&l, 1000.0)[0], 300.0);
         // Never dragged, nothing written; a height written is kept.
         let written = serde_json::to_string(&l).unwrap();
         assert_eq!(written.matches("height").count(), 1);
-        assert_eq!(serde_json::from_str::<Layout>(&written).unwrap(), l);
+        let read: Layout = serde_json::from_str(&written).unwrap();
+        assert_eq!(heights(&read, 1000.0), heights(&l, 1000.0));
+    }
+
+    #[test]
+    fn a_card_fitted_to_its_content_still_grows() {
+        let heights = |l: &Layout, room| place(&l.left, 0.0, room, M, None).iter().map(|p| p.height).collect::<Vec<_>>();
+        let mut l = Layout::default();
+        // Dragged, then fitted: its content whole, over the navigator's rows.
+        let info = l.card_mut(PanelId::EntityInfo).unwrap();
+        info.height = Some(500.0);
+        info.fit(Some(360.0));
+        assert_eq!(heights(&l, 722.0), [360.0, 240.0, 106.0]);
+        // A taller content: it grows, and that is not kept for the next launch.
+        l.card_mut(PanelId::EntityInfo).unwrap().show_whole(450.0);
+        assert_eq!(heights(&l, 1000.0)[0], 450.0);
+        let read: Layout = serde_json::from_str(&serde_json::to_string(&l).unwrap()).unwrap();
+        assert_eq!(heights(&read, 1000.0)[0], 360.0);
+        // Fitted to a short one: it shrinks, and grows again.
+        l.card_mut(PanelId::EntityInfo).unwrap().fit(Some(100.0));
+        assert_eq!(heights(&l, 1000.0)[0], 100.0);
+        l.card_mut(PanelId::EntityInfo).unwrap().show_whole(360.0);
+        assert_eq!(heights(&l, 1000.0)[0], 360.0);
+        // A list: its default height again.
+        let list = l.card_mut(PanelId::Materials).unwrap();
+        list.height = Some(300.0);
+        list.fit(None);
+        assert_eq!(heights(&l, 1000.0)[1], 240.0);
     }
 
     #[test]

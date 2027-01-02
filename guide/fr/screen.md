@@ -70,8 +70,9 @@ Le « Rôle » d'un corps est « Usinage » (il enlève de la matière), « Brut
 « Intersection » (seule la matière qu'il recouvre est gardée). Il est grisé quand le corps suit une
 autre pièce ; son infobulle dit pourquoi.
 
-La carte s'agrandit d'elle-même quand la fenêtre est assez haute. Pour choisir sa hauteur, tirer son
-bord bas ; un double-clic sur ce bord l'ajuste à ce qu'elle affiche.
+La carte s'agrandit d'elle-même pour montrer tout son contenu, quand la fenêtre est assez haute.
+Pour fixer sa hauteur, tirer son bord bas ; un double-clic sur ce bord l'ajuste à ce qu'elle affiche
+et la laisse de nouveau s'agrandir.
 
 ## L'ordre du « Navigateur »
 

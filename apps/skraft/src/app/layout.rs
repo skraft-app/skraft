@@ -473,8 +473,14 @@ impl SkraftApp {
             if edge.double_clicked() {
                 column.width = dock::COLUMN_WIDTH;
             }
+            if let Some(h) = whole
+                && let Some(c) = self.prefs.layout_mut(workspace).card_mut(id)
+                && c.show_whole(h)
+            {
+                ui.ctx().request_repaint();
+            }
             // The bottom edge sets its height (the card filling the column takes the rest; double
-            // click: its content's for a form, else its own again).
+            // click: its own again, a form's fitted to its content).
             if !edges.bottom || folded {
                 return;
             }
@@ -486,8 +492,11 @@ impl SkraftApp {
             if (edge.dragged() || edge.double_clicked())
                 && let Some(c) = self.prefs.layout_mut(workspace).card_mut(id)
             {
-                let dragged = (rect.height() + edge.drag_delta().y).max(edges.min_height);
-                c.height = if edge.double_clicked() { whole.map(|h| h.max(edges.min_height)) } else { Some(dragged) };
+                if edge.double_clicked() {
+                    c.fit(whole);
+                } else {
+                    c.height = Some((rect.height() + edge.drag_delta().y).max(edges.min_height));
+                }
             }
         });
         event
