@@ -55,6 +55,7 @@ pub mod flat_file;
 pub mod hollows;
 mod imprint;
 mod job;
+mod measures;
 mod mesh_export;
 pub mod names;
 #[cfg(feature = "engine")]
@@ -94,6 +95,7 @@ pub use export::{ExportBody, ExportProduct, Facets, MIRROR, Paint, PaintTexture,
 pub use fast_hash::{FastBuild, FastHasher, FastMap, FastSet};
 pub use imprint::Clearance;
 pub use job::{Display, EARLIER, Job, JobId, JobResult, KernelService, Output, Progress, Quality, Task, Waker, decode, encode};
+pub use measures::Measures;
 pub use mesh_export::{MeshExport, MeshFormat};
 pub use names::STEEPEST;
 pub use polyhedron::{PolyFace, Polyhedron};
@@ -272,7 +274,8 @@ pub struct Solid {
     measured: Measured,
 }
 
-/// A solid's measures, each taken once (engine): its volume, its exact box, the bent sheet it is. **Why:** the
+/// A solid's measures, each taken once (engine): its volume, its exact box, the bent sheet it is,
+/// its volume with its faces' areas and its edges' lengths ([`Measures`]). **Why:** the
 /// control protocol's `model.geometry` asks them again at every call, on the thread that
 /// answers it (docs/control-protocol.md#methods).
 #[derive(Clone, Default)]
@@ -281,6 +284,7 @@ struct Measured {
     volume: std::sync::OnceLock<f64>,
     bounds: std::sync::OnceLock<(DVec3, DVec3)>,
     bent: std::sync::OnceLock<Option<Bent>>,
+    all: std::sync::OnceLock<std::sync::Arc<Measures>>,
 }
 
 /// The record alone: what is measured on it follows from it.

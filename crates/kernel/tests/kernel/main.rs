@@ -5,6 +5,7 @@ mod bounds;
 mod common;
 mod flat_file;
 mod imprint;
+mod measures;
 mod mesh_budget;
 mod node;
 mod part_model;

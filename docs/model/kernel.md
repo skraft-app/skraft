@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/kernel/src/engine.rs, crates/kernel/src/job.rs, crates/kernel/src/lib.rs, crates/model/src/ops/solver.rs, apps/kernel-worker/src/lib.rs, apps/skraft/src/system/worker.rs, apps/skraft/src/system/web_worker.rs, web/kernel-worker.js]
+code: [crates/kernel/src/engine.rs, crates/kernel/src/job.rs, crates/kernel/src/lib.rs, crates/kernel/src/measures.rs, crates/model/src/ops/solver.rs, apps/kernel-worker/src/lib.rs, apps/skraft/src/system/worker.rs, apps/skraft/src/system/web_worker.rs, web/kernel-worker.js]
 ---
 
 # The kernel: the SolidCore record, booleans, asynchronous jobs
@@ -103,3 +103,20 @@ Decision record: [The kernel runs off the UI thread, as stateless jobs](../decis
   normal task that must succeed). The menu is always there in a dev build; in a release build it is
   turned on at launch: `?debug` in the page's address, `SKRAFT_DEBUG` in the environment on the
   desktop.
+
+## Measures
+
+`Task::Measure` measures a solid: its volume, the area of each face and the length of each edge, in
+the order of its record (`Measures`). They are integrated on the exact geometry, so a curved face or
+edge is not approximated by its mesh.
+
+- **They are kept with the solid** (`Solid::keep_measures`, `known_measures`). A record never
+  changes, so a solid is measured once, and the copies of a part share the result. They are not
+  written to the file.
+- **They run in the background**, one job at a time (`editor/measures.rs`): first what the tool asks
+  for (`Tool::measured`), then the component shown by the entity info card. A job is canceled when
+  nothing it measures is needed anymore. The card waits until a file has finished loading.
+- **A failure is kept apart**: a face or an edge that cannot be measured is `None`, and the rest
+  stays valid.
+
+The [measuring tools](../tools/measure-size.md) and the entity info card use them.

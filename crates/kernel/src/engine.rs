@@ -517,6 +517,7 @@ fn run_tasks(job: &Job, cx: &Context) -> JobResult {
                 let tools = projection.bodies().map(|(i, _)| input(*i)).collect::<Result<Vec<_>>>()?;
                 Output::Projection(input(*i)?.project(projection, &tools).map(Box::new).map_err(|e| e.to_string()))
             }
+            Task::Measure { solid: i } => Output::Measures(input(*i)?.measures().map_err(|e| e.to_string())),
             Task::Congruent { solid: i, candidates } => {
                 let solid = input(*i)?;
                 let mut found = None;
