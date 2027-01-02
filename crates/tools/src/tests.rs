@@ -14704,3 +14704,400 @@ fn the_picking_hints_name_the_bodies_of_an_open_part() {
     e.input(ToolInput::Click { px: at, mods: Modifiers { toggle: true, copy: false } });
     assert!(e.status().contains("cliquer un corps"), "{}", e.status());
 }
+
+/// The angle the measurements box shows, and the one written beside it.
+fn angles_read(e: &Editor) -> (String, Option<String>) {
+    let labels = e.labels("");
+    (e.vcb().map(|v| v.1).unwrap_or_default(), labels.get(1).map(|l| l.text.clone()))
+}
+
+fn guide_lines(e: &Editor) -> Vec<(DVec3, DVec3)> {
+    let guides = &e.document().component(e.document().root()).unwrap().guides;
+    guides
+        .iter()
+        .map(|g| if let skraft_model::GuideShape::Line { origin, dir } = g.shape { (origin, dir) } else { panic!("{g:?}") })
+        .collect()
+}
+
+#[test]
+fn an_angle_between_edges_and_a_guide_typed_from_one() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0), "100");
+    e.select(vec![]);
+    let hover = |e: &mut Editor, p: DVec3| e.input(ToolInput::Hover { px: px(e, p) });
+    let esc = |e: &mut Editor| e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    let top = |x: f64, y: f64| DVec3::new(x, y, 100.0);
+    e.set_tool(ToolKind::MeasureAngle);
+    assert!(e.vcb().is_none());
+
+    // From an edge (its middle is a point of it, not a centre), 30° typed: a guide through it, on the cursor's side.
+    click(&mut e, top(150.0, 0.0));
+    hover(&mut e, top(200.0, 40.0));
+    e.input(ToolInput::Vcb("30".into()));
+    let (s, c) = 30f64.to_radians().sin_cos();
+    let along = |d: DVec3, x: f64, y: f64| d.cross(DVec3::new(x, y, 0.0)).length() < 1e-9;
+    let lines = guide_lines(&e);
+    assert!(lines.len() == 1 && close(lines[0].0, top(150.0, 0.0)) && along(lines[0].1, c, s), "{lines:?}");
+    // Another typed after it lays it again, in its place; a negative one, on the other side.
+    assert_eq!(e.previous_tool(), Some(ToolKind::MeasureAngle));
+    e.input(ToolInput::Vcb("-30".into()));
+    let lines = guide_lines(&e);
+    assert!(lines.len() == 1 && along(lines[0].1, c, -s), "{lines:?}");
+    e.input(ToolInput::Vcb("30".into()));
+    let lines = guide_lines(&e);
+    assert!(lines.len() == 1 && along(lines[0].1, c, s), "{lines:?}");
+
+    // The guide measured from the edge: where each is clicked says which of the two angles.
+    let on_guide = top(150.0 + 120.0 * c, 120.0 * s);
+    click(&mut e, top(250.0, 0.0));
+    hover(&mut e, on_guide);
+    assert_eq!(angles_read(&e), ("30°".into(), Some("150°".into())));
+    esc(&mut e);
+    click(&mut e, top(60.0, 0.0));
+    click(&mut e, on_guide);
+    assert_eq!(angles_read(&e), ("150°".into(), Some("30°".into())));
+    // Measured: it stays as the cursor goes, lays nothing, and Esc clears it.
+    hover(&mut e, top(150.0, 150.0));
+    assert_eq!(angles_read(&e).0, "150°");
+    assert_eq!(guide_lines(&e).len(), 1);
+    esc(&mut e);
+    assert!(e.vcb().is_none());
+
+    // Square edges: no second angle. Parallel ones: 0°.
+    click(&mut e, top(200.0, 0.0));
+    hover(&mut e, top(300.0, 70.0));
+    assert_eq!(angles_read(&e), ("90°".into(), None));
+    hover(&mut e, top(200.0, 200.0));
+    assert_eq!(angles_read(&e), ("0°".into(), None));
+    // The same edge: refused, the first kept.
+    click(&mut e, top(240.0, 0.0));
+    assert_eq!(e.last_notice(), "C'est le même élément : en cliquer un autre");
+    click(&mut e, top(300.0, 70.0));
+    assert_eq!(angles_read(&e).0, "90°");
+    // The next click starts another.
+    click(&mut e, top(300.0, 70.0));
+    hover(&mut e, top(240.0, 0.0));
+    assert_eq!(angles_read(&e).0, "90°");
+    // Typed: a guide from the first edge, through where the two meet, towards the second —
+    // only aimed at, or measured.
+    for measured in [false, true] {
+        esc(&mut e);
+        click(&mut e, top(240.0, 0.0));
+        hover(&mut e, top(300.0, 70.0));
+        assert!(e.preview().inference.is_none(), "the edge says it");
+        if measured {
+            click(&mut e, top(300.0, 70.0));
+        }
+        e.input(ToolInput::Vcb("30".into()));
+        let (o, d) = *guide_lines(&e).last().unwrap();
+        assert!(guide_lines(&e).len() == 2 && close(o, top(300.0, 0.0)) && along(d, -c, s), "{o} {d}");
+        e.undo();
+    }
+    // A corner aimed at: the angle goes to it, its inference shown.
+    click(&mut e, top(150.0, 0.0));
+    hover(&mut e, top(0.0, 200.0));
+    assert_eq!(e.preview().inference.map(|i| i.kind), Some(crate::infer::InferKind::Endpoint));
+    // atan(200 / 150)
+    assert_eq!(angles_read(&e).0, "~ 53,1°");
+}
+
+#[test]
+fn an_angle_about_a_point() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 300.0, 0.0), "100");
+    e.select(vec![]);
+    e.set_tool(ToolKind::MeasureAngle);
+    let top = |x: f64, y: f64| DVec3::new(x, y, 100.0);
+    click(&mut e, top(0.0, 0.0));
+    // The point itself gives no side.
+    click(&mut e, top(0.0, 0.0));
+    assert_eq!(e.last_notice(), "Ce point est le sommet de l'angle : cliquer plus loin");
+    click(&mut e, top(300.0, 0.0));
+    let at = px(&e, top(300.0, 300.0));
+    e.input(ToolInput::Hover { px: at });
+    assert_eq!(angles_read(&e), ("45°".into(), Some("135°".into())));
+    // Typed: a guide through the point, from the first side.
+    e.input(ToolInput::Vcb("60".into()));
+    let lines = guide_lines(&e);
+    let way = DVec3::new(0.5, 0.75f64.sqrt(), 0.0);
+    assert!(lines.len() == 1 && close(lines[0].0, top(0.0, 0.0)) && lines[0].1.cross(way).length() < 1e-9, "{lines:?}");
+}
+
+#[test]
+fn an_angle_between_faces_is_the_material_s() {
+    let pi = std::f64::consts::PI;
+    // An outline whose corner at the origin points to +x (a wedge of 30°) or opens to it (an L).
+    let (s, c) = (pi / 12.0).sin_cos();
+    let wedge = vec![DVec2::ZERO, DVec2::new(-300.0 * c, 300.0 * s), DVec2::new(-300.0 * c, -300.0 * s)];
+    let q = |x: f64, y: f64| DVec2::from_angle(-pi / 4.0).rotate(DVec2::new(x, y));
+    let l = vec![q(0.0, 0.0), q(300.0, 0.0), q(300.0, -100.0), q(-100.0, -100.0), q(-100.0, 300.0), q(0.0, 300.0)];
+    let side = |p: &[DVec2], i: usize| (p[i] + p[(i + 1) % p.len()]) / 2.0;
+    for (outline, faces, expected) in [(wedge, [0, 2], ("30°", "150°")), (l, [0, 5], ("270°", "90°"))] {
+        for mirrored in [false, true] {
+            let mut e = top_editor(Document::new());
+            let root = e.document().root();
+            // The axes as drawn are edges too: out of the way.
+            let mut settings = e.document().settings().clone();
+            settings.display.axes = false;
+            e.apply(Operation::SetSettings(settings)).unwrap();
+            let area = crate::camera::ViewArea::full(e.viewport_size());
+            e.camera.set_standard_view(StandardView::Iso, glam::DMat3::IDENTITY, Some((DVec3::splat(-500.0), DVec3::splat(500.0))), area);
+            // Turned to the eye.
+            let f = e.camera.forward();
+            let mut placement = glam::DAffine3::from_rotation_z((-f.y).atan2(-f.x));
+            if mirrored {
+                placement *= glam::DAffine3::from_scale(DVec3::new(1.0, -1.0, 1.0));
+            }
+            let profile = skraft_kernel::profile::polygon(&outline);
+            let primitive = Primitive::Prism { origin: DVec3::ZERO, profile, height: 300.0 };
+            e.apply(Operation::AddPrimitive { context: root, primitive, placement, material: None }).unwrap();
+            e.set_tool(ToolKind::MeasureAngle);
+            let on = |i: usize, z: f64| placement.transform_point3(side(&outline, i).extend(z));
+            click(&mut e, on(faces[0], 150.0));
+            // No direction in a face: an angle typed is refused, the face kept.
+            e.input(ToolInput::Vcb("30".into()));
+            assert_eq!(e.last_notice(), "Une face ne donne pas de direction au guide : partir d'une arête ou d'un sommet");
+            click(&mut e, on(faces[1], 150.0));
+            assert_eq!(angles_read(&e), (expected.0.into(), Some(expected.1.into())), "mirrored: {mirrored}");
+            let fills = &e.preview().drawing.fills;
+            assert!(!fills.is_empty() && fills.iter().all(|f| f.brush.layer == crate::draw::Layer::Scene), "hidden by what stands before");
+            // An upright edge on the top: 90°, nothing beside.
+            e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+            let inside = placement.transform_point3(DVec3::new(-200.0, 25.0, 300.0));
+            if expected.0 == "30°" {
+                click(&mut e, placement.transform_point3(DVec3::new(0.0, 0.0, 150.0)));
+                click(&mut e, inside);
+                assert_eq!(angles_read(&e), ("90°".into(), None));
+                assert!(e.preview().inference.is_none(), "the face says it");
+                // Typed: a guide in the angle's upright plane, through its vertex.
+                e.input(ToolInput::Vcb("30".into()));
+                let (o, d) = guide_lines(&e)[0];
+                assert!(close(o, DVec3::new(0.0, 0.0, 300.0)) && (d.z.abs() - 0.75f64.sqrt()).abs() < 1e-9, "{o} {d}");
+            }
+        }
+    }
+}
+
+#[test]
+fn an_angle_takes_no_axis_behind_a_face() {
+    let mut e = top_editor(Document::new());
+    // The axes run under it.
+    draw_box(&mut e, DVec3::new(-300.0, -300.0, 0.0), DVec3::new(330.0, 330.0, 0.0), "100");
+    e.select(vec![]);
+    e.set_tool(ToolKind::MeasureAngle);
+    click(&mut e, DVec3::new(160.0, 0.0, 100.0));
+    assert!(e.status().starts_with("Cliquer la seconde face"), "{}", e.status());
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    // Out of it, the axis is seen: taken.
+    click(&mut e, DVec3::new(600.0, 0.0, 0.0));
+    assert!(e.status().starts_with("Cliquer la seconde arête"), "{}", e.status());
+}
+
+#[test]
+fn an_angle_between_lines_that_do_not_meet_is_where_they_pass() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0), "100");
+    draw_box(&mut e, DVec3::new(500.0, 20.0, 0.0), DVec3::new(700.0, 320.0, 0.0), "40");
+    e.select(vec![]);
+    let passing = DVec3::new(500.0, 0.0, 100.0);
+    // Wherever each is clicked: on the first line, over the second.
+    for (x, y) in [(240.0, 70.0), (60.0, 270.0)] {
+        e.set_tool(ToolKind::MeasureAngle);
+        click(&mut e, DVec3::new(x, 0.0, 100.0));
+        click(&mut e, DVec3::new(500.0, y, 40.0));
+        assert_eq!(angles_read(&e).0, "90°");
+        let below = passing.with_z(40.0);
+        let joined = e.preview().drawing.lines.iter().any(|l| close(l.a, passing) && close(l.b, below));
+        assert!(joined, "the two lines joined where they pass");
+        // A guide typed goes through there.
+        e.input(ToolInput::Vcb("30".into()));
+        let (o, d) = *guide_lines(&e).last().unwrap();
+        let (s, c) = 30f64.to_radians().sin_cos();
+        assert!(close(o, passing) && d.cross(DVec3::new(-c, s, 0.0)).length() < 1e-9, "{o} {d}");
+        e.undo();
+    }
+}
+
+#[test]
+fn shift_keeps_an_edge_while_the_angle_s_point_is_aimed_at() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0), "100");
+    e.select(vec![]);
+    let top = |x: f64, y: f64| DVec3::new(x, y, 100.0);
+    let hover = |e: &mut Editor, p: DVec3| e.input(ToolInput::Hover { px: px(e, p) });
+    let (s, c) = 30f64.to_radians().sin_cos();
+    let laid = |e: &Editor, at: DVec3, x: f64, y: f64| {
+        let (o, d) = *guide_lines(e).last().unwrap();
+        assert!(close(o, at) && d.cross(DVec3::new(x, y, 0.0)).length() < 1e-9, "{o} {d}");
+    };
+    e.set_tool(ToolKind::MeasureAngle);
+
+    // The first edge kept, a corner off it aimed at: a guide typed goes through that corner.
+    hover(&mut e, top(240.0, 0.0));
+    e.set_shift(true);
+    assert!(e.status().starts_with("Pointer le point"), "{}", e.status());
+    click(&mut e, top(300.0, 200.0));
+    assert!(e.status().starts_with("Cliquer la seconde arête"), "{}", e.status());
+    e.set_shift(false);
+    hover(&mut e, top(200.0, 130.0));
+    e.input(ToolInput::Vcb("30".into()));
+    laid(&e, top(300.0, 200.0), -c, -s);
+    e.undo();
+
+    // The second kept: the angle is the edges', at the corner.
+    click(&mut e, top(240.0, 0.0));
+    hover(&mut e, top(300.0, 70.0));
+    e.set_shift(true);
+    hover(&mut e, top(0.0, 200.0));
+    assert_eq!(e.preview().inference.map(|i| i.kind), Some(crate::infer::InferKind::Endpoint));
+    assert_eq!(angles_read(&e).0, "90°");
+    // Released: what is under the cursor again.
+    e.set_shift(false);
+    assert_ne!(angles_read(&e).0, "90°");
+    hover(&mut e, top(300.0, 70.0));
+    e.set_shift(true);
+    click(&mut e, top(0.0, 200.0));
+    e.set_shift(false);
+    assert_eq!(angles_read(&e).0, "90°");
+    e.input(ToolInput::Vcb("30".into()));
+    laid(&e, top(0.0, 200.0), -c, s);
+}
+
+#[test]
+fn an_angle_whose_vertex_is_out_of_sight_is_drawn_where_clicked() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0), "100");
+    e.select(vec![]);
+    let top = |x: f64, y: f64| DVec3::new(x, y, 100.0);
+    e.set_tool(ToolKind::MeasureAngle);
+    click(&mut e, top(60.0, 0.0));
+    click(&mut e, top(300.0, 130.0));
+    let (vertex, near) = (top(300.0, 0.0), top(60.0, 0.0));
+    // The two sides leave from where it is drawn.
+    let drawn_at = |e: &Editor, p: DVec3| e.preview().drawing.lines.iter().filter(|l| close(l.a, p)).count() >= 2;
+    let dots = |e: &Editor| e.preview().drawing.lines.iter().any(|l| close(l.a, near) && close(l.b, vertex));
+    assert!(drawn_at(&e, vertex) && !dots(&e));
+
+    // A panel over the vertex: drawn on the first edge, dots going to the vertex.
+    let covered = px(&e, vertex);
+    e.set_free_area(DVec2::ZERO, DVec2::new(covered.x - 5.0, 1000.0));
+    assert!(drawn_at(&e, near) && dots(&e) && !drawn_at(&e, vertex));
+    assert_eq!(angles_read(&e).0, "90°");
+
+    // Seen again, without another click: back at it.
+    e.set_free_area(DVec2::ZERO, DVec2::splat(1000.0));
+    assert!(drawn_at(&e, vertex) && !dots(&e));
+
+    // Covered again, a guide typed still goes through the vertex.
+    e.set_free_area(DVec2::ZERO, DVec2::new(covered.x - 5.0, 1000.0));
+    e.input(ToolInput::Vcb("30".into()));
+    assert!(close(guide_lines(&e).last().unwrap().0, vertex));
+}
+
+#[test]
+fn an_angle_refuses_a_curved_face_as_it_is_hovered() {
+    use crate::tools::{Cursor, TipKind};
+    let mut e = top_editor(Document::new());
+    let mut settings = e.document().settings().clone();
+    settings.display.axes = false;
+    e.apply(Operation::SetSettings(settings)).unwrap();
+    draw_box(&mut e, DVec3::new(200.0, -100.0, 0.0), DVec3::new(500.0, 100.0, 0.0), "100");
+    e.set_tool(ToolKind::Cylinder);
+    click(&mut e, DVec3::ZERO);
+    e.input(ToolInput::Vcb("100".into()));
+    e.input(ToolInput::Vcb("100".into()));
+    e.select(vec![]);
+    let area = crate::camera::ViewArea::full(e.viewport_size());
+    e.camera.set_standard_view(StandardView::Iso, glam::DMat3::IDENTITY, Some((DVec3::splat(-500.0), DVec3::splat(500.0))), area);
+    // On its side, turned to the eye, clear of its silhouette.
+    let f = e.camera.forward();
+    let round = DVec2::new(-f.x, -f.y).normalize().extend(0.0) * 100.0 + DVec3::Z * 50.0;
+    let hover = |e: &mut Editor, p: DVec3| e.input(ToolInput::Hover { px: px(e, p) });
+    let refused = |e: &Editor| {
+        let p = e.preview();
+        assert!(
+            p.inference.is_none()
+                && p.tip_kind == TipKind::Error
+                && p.tip.is_some_and(|t| t.starts_with("Pas d'angle sur une face courbe"))
+        );
+        assert_eq!(e.tool_cursor(), Some(Cursor::Refused));
+    };
+    e.set_tool(ToolKind::MeasureAngle);
+    hover(&mut e, round);
+    refused(&e);
+    // Its flat top is a face as another, and gives no such word.
+    hover(&mut e, DVec3::new(30.0, 45.0, 100.0));
+    assert!(e.preview().tip.is_none() && e.tool_cursor() == Some(Cursor::MeasureAngle));
+    // As the second element too, after a face as after an edge.
+    for first in [DVec3::new(310.0, 20.0, 100.0), DVec3::new(275.0, -100.0, 100.0)] {
+        e.set_tool(ToolKind::MeasureAngle);
+        click(&mut e, first);
+        hover(&mut e, round);
+        refused(&e);
+        click(&mut e, round);
+        assert!(!e.status().starts_with("Cliquer pour une autre mesure"), "{}", e.status());
+    }
+}
+
+#[test]
+fn an_angle_between_touching_parts_is_where_they_touch() {
+    let mut e = top_editor(Document::new());
+    let mut settings = e.document().settings().clone();
+    settings.display.axes = false;
+    e.apply(Operation::SetSettings(settings)).unwrap();
+    // A block standing on a board: its front on the line y = 60, from x = 100 to 200.
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(400.0, 300.0, 0.0), "20");
+    let root = e.document().root();
+    let primitive = Primitive::Box { origin: DVec3::new(100.0, 60.0, 20.0), size: DVec3::splat(100.0) };
+    e.apply(Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material: None }).unwrap();
+    e.select(vec![]);
+    let area = crate::camera::ViewArea::full(e.viewport_size());
+    e.camera.set_standard_view(StandardView::Iso, glam::DMat3::IDENTITY, Some((DVec3::splat(-400.0), DVec3::splat(400.0))), area);
+    let front = DVec3::new(137.0, 60.0, 77.0);
+    // The board clicked before the block, and far past it, behind its front.
+    for (board, along) in [(DVec3::new(123.0, 23.0, 20.0), 123.0), (DVec3::new(370.0, 270.0, 20.0), 200.0)] {
+        for swapped in [false, true] {
+            e.set_tool(ToolKind::MeasureAngle);
+            // By the cursor on the second face, no further than both faces are.
+            let (first, then, x) = if swapped { (front, board, along) } else { (board, front, 137.0) };
+            click(&mut e, first);
+            click(&mut e, then);
+            assert_eq!(angles_read(&e).0, "90°");
+            // Its sides: on the board before the block, and up the block's front.
+            let lines = e.preview().drawing.lines;
+            let from = |d: DVec3| {
+                lines.iter().any(|l| l.a.distance(DVec3::new(x, 60.0, 20.0)) < 1e-3 && (l.b - l.a).normalize().distance(d) < 1e-6)
+            };
+            assert!(from(-DVec3::Y) && from(DVec3::Z), "{board} {swapped}");
+        }
+    }
+}
+
+#[test]
+fn an_angle_between_faces_follows_the_cursor() {
+    let mut e = top_editor(Document::new());
+    let mut settings = e.document().settings().clone();
+    settings.display.axes = false;
+    e.apply(Operation::SetSettings(settings)).unwrap();
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(400.0, 300.0, 0.0), "200");
+    // Apart from it, lower.
+    draw_box(&mut e, DVec3::new(0.0, -300.0, 0.0), DVec3::new(400.0, -100.0, 0.0), "50");
+    e.select(vec![]);
+    let area = crate::camera::ViewArea::full(e.viewport_size());
+    e.camera.set_standard_view(StandardView::Iso, glam::DMat3::IDENTITY, Some((DVec3::splat(-500.0), DVec3::splat(500.0))), area);
+    let drawn_at = |e: &Editor, p: DVec3| e.preview().drawing.lines.iter().filter(|l| l.a.distance(p) < 1e-3).count() >= 2;
+    // The top, then the front of the same box: along their edge. The low top, then that front:
+    // along the line where their planes meet.
+    for (first, line) in [(DVec3::new(330.0, 170.0, 200.0), 200.0), (DVec3::new(330.0, -180.0, 50.0), 50.0)] {
+        e.set_tool(ToolKind::MeasureAngle);
+        click(&mut e, first);
+        for x in [83.0, 230.0, 310.0] {
+            e.input(ToolInput::Hover { px: px(&e, DVec3::new(x, 0.0, 130.0)) });
+            assert!(drawn_at(&e, DVec3::new(x, 0.0, line)), "{first} {x}");
+        }
+        // Clicked, it stays.
+        click(&mut e, DVec3::new(310.0, 0.0, 130.0));
+        e.input(ToolInput::Hover { px: px(&e, DVec3::new(83.0, 0.0, 130.0)) });
+        assert!(drawn_at(&e, DVec3::new(310.0, 0.0, line)), "{first}: fixed");
+    }
+}

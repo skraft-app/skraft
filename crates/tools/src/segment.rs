@@ -1,5 +1,5 @@
 //! A segment on a plane (the screen, a sheet): the point of it nearest a point, whether it meets
-//! a rectangle; in space, the point of it nearest a point too.
+//! a rectangle; in space, the point of it nearest a point too, and where two lines pass nearest.
 
 use glam::{DVec2, DVec3};
 
@@ -21,6 +21,18 @@ pub fn nearest_3d(p: DVec3, a: DVec3, b: DVec3) -> (f64, f64) {
     let length2 = ab.length_squared();
     let t = if length2 < POINT { 0.0 } else { ((p - a).dot(ab) / length2).clamp(0.0, 1.0) };
     (t, p.distance(a + ab * t))
+}
+
+/// Where two lines (a point, a unit direction) pass nearest each other: the point of each. None
+/// when the sine of their angle is under `parallel`.
+pub fn lines_nearest((p, d): (DVec3, DVec3), (q, e): (DVec3, DVec3), parallel: f64) -> Option<(DVec3, DVec3)> {
+    let n = d.cross(e);
+    let n2 = n.length_squared();
+    if n2 < parallel * parallel {
+        return None;
+    }
+    let w = q - p;
+    Some((p + d * (w.cross(e).dot(n) / n2), q + e * (w.cross(d).dot(n) / n2)))
 }
 
 /// Does `a`–`b` meet the rectangle (Liang–Barsky clipping)?
@@ -74,6 +86,13 @@ mod tests {
         let (a, b) = (DVec3::ZERO, DVec3::new(0.0, 0.0, 10.0));
         assert_eq!(nearest_3d(DVec3::new(3.0, 0.0, 4.0), a, b), (0.4, 3.0));
         assert_eq!(nearest_3d(DVec3::new(0.0, 4.0, 13.0), a, b), (1.0, 5.0));
+    }
+
+    #[test]
+    fn two_lines_pass_nearest_on_their_common_perpendicular() {
+        let (x, y) = ((DVec3::new(7.0, 0.0, 0.0), DVec3::X), (DVec3::new(2.0, 9.0, 4.0), DVec3::Y));
+        assert_eq!(lines_nearest(x, y, 1e-9), Some((DVec3::new(2.0, 0.0, 0.0), DVec3::new(2.0, 0.0, 4.0))));
+        assert_eq!(lines_nearest(x, (DVec3::Y, DVec3::NEG_X), 1e-9), None);
     }
 
     #[test]

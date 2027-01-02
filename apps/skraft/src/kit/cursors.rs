@@ -69,6 +69,7 @@ fn source(cursor: Cursor) -> (Drawing, &'static str, [u32; 2]) {
         Cursor::Flip => badge!("flip", "options/mirror"),
         Cursor::Erase => badge!("erase", "erase"),
         Cursor::Measure => badge!("measure", "measure"),
+        Cursor::MeasureAngle => badge!("measure-angle", "measure_angle"),
         Cursor::Section => badge!("section", "section"),
         Cursor::Profile => badge!("profile", "profile"),
         Cursor::Round => badge!("round", "round"),

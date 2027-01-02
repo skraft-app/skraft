@@ -179,6 +179,10 @@ magenta of their rings stood too close to.
   arc as a curve; an axis bold in the scene), the measure or offset `x_ray` (plain where seen,
   translucent long dashes where hidden), its heads over the scene (`arrow_heads`), its length, its mark; its
   guides through `Drawer::guide`.
+- **Measure angle**: the arc over the scene in its axis's colour (`protractor_ink`), its sides
+  `Pen::dimension`, the completing angle dashed and translucent, fine dots to what lies off the
+  vertex, the edges clicked in magenta as the tape's, the faces clicked tinted
+  in the scene, so that what stands before them hides them.
 - **Rotate**: the protractor (its circle a curve, its ticks) over the scene, the radii `Pen::dimension`,
   the angle (`label`) and the centre's mark.
 - **Move**: the move's line `x_ray`, its head over the scene, its length (`length_always`), the

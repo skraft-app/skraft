@@ -164,8 +164,13 @@ pub const WORKSPACES: &[Workspace] = &[
                 id: "inspect",
                 label: || t!("ribbon.tab.inspect"),
                 groups: &[
-                    group("measure", || t!("ribbon.group.measure"), &["tool.measure", "edit.delete_guides"], &["tool.measure"])
-                        .breaks(&["edit.delete_guides"]),
+                    group(
+                        "measure",
+                        || t!("ribbon.group.measure"),
+                        &["tool.measure", "tool.measure_angle", "edit.delete_guides"],
+                        &["tool.measure", "tool.measure_angle"],
+                    )
+                    .breaks(&["edit.delete_guides"]),
                     group("section", || t!("ribbon.group.section"), &["tool.section", "view.section_clear"], &["tool.section"])
                         .breaks(&["view.section_clear"]),
                     group("view", || t!("ribbon.group.view"), VIEWS_AND_CAPTURE, &["view.zoom_extents", "tool.capture"])

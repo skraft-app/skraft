@@ -12,6 +12,7 @@ pub(in crate::tools) mod face;
 pub(in crate::tools) mod face_aim;
 pub(in crate::tools) mod face_dots;
 pub(crate) mod generator;
+pub(in crate::tools) mod guides;
 pub(crate) mod handle;
 pub(in crate::tools) mod marquee;
 pub(in crate::tools) mod node_tool;

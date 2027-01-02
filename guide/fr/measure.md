@@ -1,6 +1,6 @@
-# Mesurer
+# Mesurer une distance
 
-« Mesurer » donne la distance entre deux points, et trace des guides : des lignes ou des cercles
+« Mesurer une distance » donne la distance entre deux points, et trace des guides : des lignes ou des cercles
 de construction, en pointillés, et des points guides, en petites croix, sur lesquels tous les
 outils s'accrochent ensuite. Un guide aide
 à placer une pièce ou un perçage à une distance précise d'une arête.
@@ -9,9 +9,9 @@ Où : onglet « Inspecter », groupe « Mesurer ». Raccourci : T.
 
 ## Pas à pas
 
-1. Choisir « Mesurer ».
+1. Choisir « Mesurer une distance ».
 
-   ![« Mesurer » dans le groupe « Mesurer » du ruban](../images/fr/measure-01-tool.png)
+   ![« Mesurer une distance » dans le groupe « Mesurer » du ruban](../images/fr/measure-01-tool.png)
 
 2. Pour un guide parallèle, cliquer une arête, ailleurs qu'à ses bouts, son milieu ou ses
    tiers : l'arête passe en magenta.
@@ -47,7 +47,7 @@ Les valeurs s'écrivent dans les « Mesures », sans cliquer nulle part, et Entr
 
 L'option s'affiche dans la carte de l'outil, sous le ruban, et se garde d'une fois sur l'autre.
 
-![L'option « Guide » de « Mesurer », numérotée comme ci-dessous](../images/fr/measure-04-options.png)
+![L'option « Guide » de « Mesurer une distance », numérotée comme ci-dessous](../images/fr/measure-04-options.png)
 
 1. **« Guide » : « Auto »** : selon ce qui est cliqué : parallèle à une arête, concentrique à un
    arc ; ailleurs, une mesure et un point guide. C'est le réglage par défaut.
@@ -93,5 +93,7 @@ celui que le clic prendra (guide tangent, guide parallèle…), et Cmd passe au 
 
 ## Voir aussi
 
+- [Mesurer un angle](measure-angle.md) : l'angle entre deux arêtes ou deux faces, et un guide à un
+  angle donné.
 - [Plan de coupe](section.md) : voir l'intérieur des pièces.
 - [Taper des valeurs](values.md) : unités, calculs, listes.
