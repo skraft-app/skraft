@@ -24,7 +24,7 @@ Les deux trous forment maintenant une composition.
 
 « Grouper » est la même commande partout : hors d'une pièce, elle réunit les pièces
 sélectionnées en un [module](modelling.md#grouper-les-pièces-en-modules) ; sur une feuille, les
-éléments en une [composition](annotate.md#les-compositions). « Dégrouper », à côté, défait ce
+éléments en une [composition](compositions.md). « Dégrouper », à côté, défait ce
 que « Grouper » a fait : une composition sélectionnée rend ses corps à la pièce, un module
 ses pièces. Les deux sont aussi au clic droit, dans la vue, sur ce qui est sélectionné
 ([Le menu d'une pièce](view.md#le-menu-dune-pièce)).

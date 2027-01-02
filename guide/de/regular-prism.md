@@ -90,7 +90,7 @@ der Vorderkante eines Bretts.
 <!-- src: ef38fe442538 -->
 In der Zeichnung lässt sich die Mitte eines regelmäßigen Prismas wie ein Eckpunkt bemaßen. Setzen
 Sie ein “Maß” von der Mitte zu einer Ecke, gibt es den Radius an (siehe [Ein Blatt bemaßen und
-beschriften](annotate.md#maße)).
+beschriften](dimensions.md)).
 
 <!-- src: 8638e33fd08a -->
 ## Maße eingeben

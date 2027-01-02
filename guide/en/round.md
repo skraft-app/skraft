@@ -109,5 +109,5 @@ The alternate key is Cmd on a Mac and Alt on other systems.
 
 <!-- src: 4ee69028d6dc -->
 - [Chamfer](chamfer.md): cut an edge at an angle instead of rounding it.
-- [Dimensioning and annotating a sheet](annotate.md): add a dimension for the radius of a round.
+- [Dimensioning and annotating a sheet](dimensions.md): add a dimension for the radius of a round.
 - [How Skraft models](modelling.md): the solids that make up a part.

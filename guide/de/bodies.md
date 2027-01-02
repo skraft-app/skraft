@@ -35,10 +35,10 @@ Die beiden Löcher bilden jetzt eine Komposition.
 <!-- src: 533fb05c8be1 -->
 ![Die Komposition im “Navigator”](../images/de/bodies-03-grouped.png)
 
-<!-- src: 977ec691447d -->
+<!-- src: e0f9d89cdbc5 -->
 “Gruppieren” ist überall derselbe Befehl. Außerhalb eines Teils fasst er die ausgewählten Teile zu
 einem [Modul](modelling.md#teile-zu-modulen-gruppieren) zusammen, auf einem Blatt die Elemente zu
-einer [Komposition](annotate.md#kompositionen). “Gruppierung aufheben” daneben macht das wieder
+einer [Komposition](compositions.md). “Gruppierung aufheben” daneben macht das wieder
 rückgängig: Die Körper der ausgewählten Komposition gehören dann wieder direkt zum Teil, und die
 Teile eines Moduls sind wieder einzeln. Beide Befehle erreichen Sie auch, indem Sie in der Ansicht
 mit der rechten Maustaste auf die Auswahl klicken (siehe [Das Menü eines

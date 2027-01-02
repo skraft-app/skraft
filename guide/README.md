@@ -206,7 +206,31 @@ page is in a part and every heading's French is its keys'.
 ### Mise en plan · `ribbon.workspace.drawing`
 
 - [La mise en plan](fr/drawing.md) · [Drawing](en/drawing.md)
-- [Coter et annoter une feuille](fr/annotate.md) · [Dimensioning and annotating a sheet](en/annotate.md)
+- [Les modèles de feuilles](fr/sheet-templates.md) · [Sheet templates](en/sheet-templates.md)
+
+#### Annoter › Coter · `ribbon.tab.annotate` › `ribbon.group.dimension`
+
+- [Les cotes](fr/dimensions.md) · [Dimensions](en/dimensions.md)
+- [Cote](fr/dim-linear.md)
+- [Cotes cumulées](fr/dim-run.md)
+- [Rayon](fr/dim-radius.md)
+- [Diamètre](fr/dim-diameter.md)
+- [Flèche d'arc](fr/dim-rise.md)
+- [Angle](fr/dim-angle.md)
+- [Chanfrein](fr/dim-chamfer.md)
+- [Annotation](fr/dim-note.md)
+
+#### Annoter › Dessiner · `ribbon.tab.annotate` › `ribbon.group.draw`
+
+- [Texte](fr/sheet-text.md)
+- [Rectangle](fr/sheet-rectangle.md)
+- [Cercle](fr/sheet-circle.md)
+- [Trait](fr/sheet-line.md)
+- [Placer un élément](fr/place-element.md) · [Placing an element](en/place-element.md)
+
+#### Composer · `ribbon.tab.compose`
+
+- [Les compositions](fr/compositions.md) · [Compositions](en/compositions.md)
 
 ### Dans tous les espaces de travail · `guide_site.part.everywhere`
 

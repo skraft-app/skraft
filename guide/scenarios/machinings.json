@@ -1,5 +1,5 @@
 {
- "summary": "A drilled and grooved board laid out with its machinings dimensioned, then annotated by hand (guide/fr/parts.md, guide/fr/annotate.md).",
+ "summary": "A drilled and grooved board laid out with its machinings dimensioned, then annotated by hand (guide/fr/parts.md, guide/fr/dim-run.md, guide/fr/dim-note.md).",
  "steps": [
   {
    "call": "view.camera",

@@ -634,7 +634,7 @@ Zusätzlich zu Länge, Breite und Dicke gibt das Blatt dann Folgendes an:
 
 <!-- src: 60f80b8d20b5 -->
 - **wo** die Bohrungen, Nuten, Taschen und Ausklinkungen liegen, als [steigende
-  Bemaßung](annotate.md#steigende-bemaßung) ab der linken unteren Ecke;
+  Bemaßung](dimensions.md) ab der linken unteren Ecke;
 - **welche Bohrungen eine Reihe bilden**: Mindestens drei Bohrungen in einer Linie und mit gleichem
   Abstand werden gemeinsam bemaßt, zum Beispiel "7 × 32 = 224";
 - **worum es sich handelt**, nur einmal für jede Art von Bearbeitung: "8 × Ø5, 12 tief".
