@@ -440,7 +440,7 @@ aussi grandes que possible, à une échelle normalisée, et les numéros sont ce
 ![La feuille obtenue : le titre, la vue, ses repères, sa nomenclature](../images/fr/layout-02-sheet.png)
 
 Tout s'y modifie ensuite comme sur n'importe quelle feuille : [tourner la
-vue](drawing.md#régler-une-vue), [l'éclater](drawing.md#éclater-une-vue), déplacer un repère ou une cote,
+vue](view-settings.md), [l'éclater](explode-view.md), déplacer un repère ou une cote,
 choisir les colonnes.
 
 La feuille d'un groupe entier suit le modèle : une pièce ajoutée au groupe y apparaît. Si des pièces du

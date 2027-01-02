@@ -1,0 +1,372 @@
+{
+ "summary": "The tools of « Feuille » in the ribbon, a view's entity info, a parts list placed (guide/fr/add-view.md and its neighbours).",
+ "steps": [
+  {
+   "call": "view.camera",
+   "params": {
+    "perspective": true,
+    "eye": [
+     380,
+     -330,
+     320
+    ],
+    "target": [
+     80,
+     50,
+     30
+    ]
+   }
+  },
+  {
+   "note": "A block, 160 × 100, 60 high, a hole through it.",
+   "call": "tool.input",
+   "params": {
+    "inputs": [
+     {
+      "tool": "cuboid"
+     },
+     {
+      "click": {
+       "at": [
+        0,
+        0,
+        0
+       ]
+      }
+     },
+     {
+      "vcb": "160;100"
+     },
+     {
+      "vcb": "60"
+     },
+     {
+      "tool": "select"
+     }
+    ]
+   }
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   }
+  },
+  {
+   "call": "tool.input",
+   "params": {
+    "inputs": [
+     {
+      "double_click": {
+       "at": [
+        30,
+        30,
+        60
+       ]
+      }
+     },
+     {
+      "tool": "cylinder"
+     },
+     {
+      "click": {
+       "at": [
+        55,
+        45,
+        60
+       ]
+      }
+     },
+     {
+      "vcb": "20;-60"
+     },
+     {
+      "tool": "select"
+     }
+    ]
+   }
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   }
+  },
+  {
+   "call": "model.geometry",
+   "params": {
+    "volume": false
+   },
+   "expect": {
+    "/parts/0/children/1/sign": "negative",
+    "/parts/0/children/1/placement/translation": [
+     55,
+     45,
+     0
+    ]
+   }
+  },
+  {
+   "call": "model.context.close",
+   "params": {
+    "all": true
+   }
+  },
+  {
+   "call": "model.context.select",
+   "params": {
+    "ids": []
+   }
+  },
+  {
+   "note": "The « Mise en plan » workspace, from the ribbon's workspace cell.",
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "ribbon_workspace"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "ribbon_workspace:drawing"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "note": "« Nouvelle présentation »: an A4 sheet.",
+   "call": "app.run",
+   "params": {
+    "id": "drawing.new_presentation"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.add_view"
+   },
+   "window": true,
+   "note": "The front view, picked: the tools that need one are on."
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "view_picker.ok"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      90,
+      140
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      90,
+      140
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "shot": "drawing-tools-01-new-presentation",
+   "around": [
+    "ribbon_label:drawing/sheet/presentation",
+    "ribbon:drawing.new_presentation"
+   ],
+   "mark": [
+    "ribbon:drawing.new_presentation"
+   ]
+  },
+  {
+   "shot": "drawing-tools-02-add-view",
+   "around": [
+    "ribbon_label:drawing/sheet/views",
+    "ribbon:drawing.add_view"
+   ],
+   "mark": [
+    "ribbon:drawing.add_view"
+   ]
+  },
+  {
+   "shot": "drawing-tools-03-project-view",
+   "around": [
+    "ribbon_label:drawing/sheet/views",
+    "ribbon:drawing.project_view"
+   ],
+   "mark": [
+    "ribbon:drawing.project_view"
+   ]
+  },
+  {
+   "shot": "drawing-tools-04-frame-view",
+   "around": [
+    "ribbon_label:drawing/sheet/views",
+    "ribbon:drawing.frame_view"
+   ],
+   "mark": [
+    "ribbon:drawing.frame_view"
+   ]
+  },
+  {
+   "shot": "drawing-tools-05-add-marks",
+   "around": [
+    "ribbon_label:drawing/sheet/parts",
+    "ribbon:drawing.add_marks"
+   ],
+   "mark": [
+    "ribbon:drawing.add_marks"
+   ]
+  },
+  {
+   "shot": "drawing-tools-06-add-parts-table",
+   "around": [
+    "ribbon_label:drawing/sheet/parts",
+    "ribbon:drawing.add_parts_table"
+   ],
+   "mark": [
+    "ribbon:drawing.add_parts_table"
+   ]
+  },
+  {
+   "shot": "drawing-tools-07-view-info",
+   "around": "card:view.entity_info"
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "drawing.add_parts_table"
+   },
+   "window": true,
+   "note": "« Nomenclature »: placed by its top left corner."
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.move",
+   "params": {
+    "where": {
+     "paper": [
+      50,
+      100
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      50,
+      100
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      280,
+      20
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "shot": "drawing-tools-08-parts-table",
+   "around": "sheet_paper:9"
+  }
+ ]
+}

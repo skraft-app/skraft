@@ -229,11 +229,12 @@ tool whose page is not on the template yet is marked `waiting`, a mark that only
 message fails the test until its page says it. The keys are not checked: the hints say them
 in sentences, a review reads them against the table.
 
-**The sheet's tools** (« Annoter », in « Mise en plan ») follow the same template, without « Taper les
+**The sheet's tools** (« Annoter » and « Feuille », in « Mise en plan ») follow the same template, without « Taper les
 cotes » or « Les options » when the tool has none; their « options » are what the entity info sets. What all
 dimensions share is on a page of its own (`dimensions.md`), as is what places any element
 (`place-element.md`). Commands that act at once, without a gesture, share a page
-(`compositions.md`), as in Modelling (`bodies.md`).
+(`compositions.md`, `view-style.md`), as in Modelling (`bodies.md`); what only the entity info sets has one by
+subject (`view-settings.md`, `explode-view.md`).
 
 **Why** a page per tool and not a section of a longer one: a page's address is the same in every language
 and survives a heading reworded, so it can be sent to someone.

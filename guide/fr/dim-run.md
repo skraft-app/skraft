@@ -44,7 +44,7 @@ Elles sont dans les infos sur l'entité, la cote sélectionnée.
   du bas sont alors négatives.
 - L'outil ne prend rien dans une vue isométrique ou en perspective.
 - « Ces deux pièces sont écartées par la vue éclatée : mesurez-les dans une vue qui ne l'est pas » : les
-  points doivent être sur des pièces que la [vue éclatée](drawing.md#éclater-une-vue) n'écarte pas.
+  points doivent être sur des pièces que la [vue éclatée](explode-view.md) n'écarte pas.
 
 ## Voir aussi
 

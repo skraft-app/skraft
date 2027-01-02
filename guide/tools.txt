@@ -53,3 +53,9 @@ drawing.tool_text    sheet-text
 drawing.tool_rect    sheet-rectangle
 drawing.tool_circle  sheet-circle
 drawing.tool_line    sheet-line
+# « Feuille »: those of its commands that have a gesture or settings of their own.
+drawing.add_view        add-view
+drawing.project_view    project-view
+drawing.frame_view      orient-view  say: drawing.framer.empty drawing.framer.has_projections
+drawing.add_marks       part-marks   say: drawing.marks.there
+drawing.add_parts_table parts-table

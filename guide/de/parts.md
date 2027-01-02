@@ -580,10 +580,10 @@ sind so groß wie möglich und haben einen genormten Maßstab. Die Nummern sind 
 <!-- src: 58069a57ed37 -->
 ![Das fertige Blatt mit Titel, Ansicht, Positionsnummern und Stückliste](../images/de/layout-02-sheet.png)
 
-<!-- src: 07474270c5b6 -->
+<!-- src: a6504e3b255b -->
 Danach lässt sich alles wie auf jedem anderen Blatt ändern: [die Ansicht
-drehen](drawing.md#eine-ansicht-einstellen), [ihre Teile
-auseinanderziehen](drawing.md#explosionsdarstellung), eine Positionsnummer oder ein Maß verschieben,
+drehen](view-settings.md), [ihre Teile
+auseinanderziehen](explode-view.md), eine Positionsnummer oder ein Maß verschieben,
 die Spalten wählen.
 
 <!-- src: e0b8d45f9f3d -->
@@ -632,7 +632,7 @@ Bearbeitungen” wählen.
 <!-- src: 8d4597442012 -->
 Zusätzlich zu Länge, Breite und Dicke gibt das Blatt dann Folgendes an:
 
-<!-- src: 60f80b8d20b5 -->
+<!-- src: 3733d5de9211 -->
 - **wo** die Bohrungen, Nuten, Taschen und Ausklinkungen liegen, als [steigende
   Bemaßung](dimensions.md) ab der linken unteren Ecke;
 - **welche Bohrungen eine Reihe bilden**: Mindestens drei Bohrungen in einer Linie und mit gleichem

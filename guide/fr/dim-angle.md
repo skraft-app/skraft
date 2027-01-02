@@ -35,7 +35,7 @@ Elles sont dans les infos sur l'entité, la cote sélectionnée.
 - Les deux arêtes n'ont pas besoin de se toucher : elles sont prolongées jusqu'à l'arc.
 - Dans une vue en biais ou en perspective, la cote donne l'angle vrai : 90° au coin d'un cube.
 - « Ces deux pièces sont écartées par la vue éclatée : mesurez-les dans une vue qui ne l'est pas » : les deux
-  arêtes doivent être sur des pièces que la [vue éclatée](drawing.md#éclater-une-vue) n'écarte pas.
+  arêtes doivent être sur des pièces que la [vue éclatée](explode-view.md) n'écarte pas.
 
 ## Voir aussi
 
