@@ -6,6 +6,7 @@
 use std::collections::BTreeSet;
 
 use crate::commands::{COMMANDS, Command, Menu, recent_slot};
+use crate::workspaces::drawing::sheet::SheetTool;
 
 /// The commands the guide is for: not the debug menu's, nor the recent files' slots (their
 /// labels are the files').
@@ -62,6 +63,10 @@ fn every_command_has_its_page() {
 /// The sections of a page on the tool template, in order (docs/guide.md#tool-pages).
 const TOOL_SECTIONS: [&str; 6] = ["Pas à pas", "Taper les cotes", "Les options", "Les touches", "Bon à savoir", "Voir aussi"];
 
+/// Those a sheet's tool may leave out (docs/guide.md#tool-pages): most take no value, and a shape
+/// has no setting.
+const SHEET_OPTIONAL: [&str; 2] = ["Taper les cotes", "Les options"];
+
 use skraft_guide::tool_pages;
 
 /// What `kind` shows in its card at its first step, in a new document: its options' names and
@@ -83,16 +88,17 @@ fn every_tool_page_follows_the_template() {
     let pages = skraft_guide::pages::pages("fr").unwrap();
     let listed = tool_pages();
     let mut problems = Vec::new();
-    for c in for_users().filter(|c| crate::app::tool_of(c.id).is_some()) {
+    for c in for_users().filter(|c| crate::app::tool_of(c.id).is_some() || SheetTool::of(c.id).is_some()) {
         if !listed.iter().any(|t| t.command == c.id) {
             problems.push(format!("{} « {} »: not in guide/tools.txt — give it its page", c.id, label(c)));
         }
     }
     for tool in &listed {
-        let Some(kind) = crate::app::tool_of(&tool.command) else {
+        let kind = crate::app::tool_of(&tool.command);
+        if kind.is_none() && SheetTool::of(&tool.command).is_none() {
             problems.push(format!("guide/tools.txt: {} is no tool", tool.command));
             continue;
-        };
+        }
         let Some(page) = pages.iter().find(|p| p.name.trim_end_matches(".md") == tool.page) else {
             problems.push(format!("guide/tools.txt: {}'s page guide/fr/{}.md does not exist", tool.command, tool.page));
             continue;
@@ -105,20 +111,22 @@ fn every_tool_page_follows_the_template() {
         let quotes = |text: &String| quoted.iter().any(|l| skraft_guide::pages::is_text(l, [text]));
         // Its sections, in order.
         let sections: Vec<&str> = page.text.lines().filter_map(|l| l.strip_prefix("## ")).map(str::trim).collect();
-        if sections != TOOL_SECTIONS {
-            problems.push(format!("{at}: its sections are {sections:?}, the template's {TOOL_SECTIONS:?}"));
+        let template: Vec<&str> =
+            TOOL_SECTIONS.into_iter().filter(|s| kind.is_some() || !SHEET_OPTIONAL.contains(s) || sections.contains(s)).collect();
+        if sections != template {
+            problems.push(format!("{at}: its sections are {sections:?}, the template's {template:?}"));
         }
         // Every option its card shows.
-        for option in option_labels(kind) {
+        for option in kind.map(option_labels).unwrap_or_default() {
             if !quotes(&option) {
                 problems.push(format!("{at}: the option « {option} » of {} is not quoted", tool.command));
             }
         }
         // Every message of its catalog, and of the groups it shares.
         // The command's id is its catalog group (`tool.cuboid`); a shared entry is a group, or
-        // one message's key (`tool.prism.say.too_few`).
+        // one message's key (`tool.prism.say.too_few`, `drawing.dim.apart_refused`).
         for group in std::iter::once(tool.command.clone()).chain(tool.shared.iter().cloned()) {
-            let prefix = if group.contains(".say.") { group.clone() } else { format!("{group}.say.") };
+            let prefix = if group.contains(".say.") || texts.contains_key(&group) { group.clone() } else { format!("{group}.say.") };
             for (key, text) in texts.iter().filter(|(k, _)| *k == &prefix || k.starts_with(&prefix) && prefix.ends_with('.')) {
                 if !quotes(text) {
                     problems.push(format!("{at}: the message « {text} » ({key}) is not quoted"));
