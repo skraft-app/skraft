@@ -6,7 +6,7 @@
       "call": "tool.input", "params": { "inputs": [{ "tool": "cuboid" }, { "click": { "at": [0, 0, 0] } }, { "vcb": "600;400" }, { "vcb": "20" }, { "tool": "select" }] } },
     { "call": "app.wait", "params": { "idle": true } },
     { "call": "model.context.select", "params": { "ids": [] } },
-    { "note": "« Mesurer » is in the « Inspecter » tab.",
+    { "note": "« Mesurer une distance » is in the « Inspecter » tab.",
       "call": "ui.click", "params": { "where": { "handle": "ribbon_tab:inspect" } }, "window": true },
     { "call": "tool.input", "params": { "inputs": [{ "tool": "measure" }] } },
     { "shot": "measure-01-tool", "around": ["ribbon_label:modelling/inspect/measure", "ribbon:tool.measure"], "mark": ["ribbon:tool.measure"] },

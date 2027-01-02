@@ -48,5 +48,5 @@ Le « Plan de coupe » n'a pas d'option.
 
 ## Voir aussi
 
-- [Mesurer](measure.md) : mesurer et tracer des guides.
+- [Mesurer une distance](measure.md) : mesurer et tracer des guides.
 - [La vue](view.md) : les autres réglages de la vue.

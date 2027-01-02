@@ -325,6 +325,7 @@ command_about:
     paint: "Poser sur les pièces la matière choisie dans le panneau « Matières »."
     sample: "Prendre la matière d'une pièce ou d'une face, puis la peindre ailleurs."
     measure: "Mesurer la distance entre deux points, et tracer des lignes et des points guides."
+    measure_angle: "Mesurer l'angle entre deux arêtes, deux faces ou trois points, et tracer une ligne guide à un angle donné."
     section: "Couper la vue d'un plan pour voir l'intérieur des pièces ; les pièces ne changent pas."
     capture: "Enregistrer une image de la vue, à la taille voulue."
   app:
@@ -2576,7 +2577,7 @@ tool:
       axes: "Axes"
       axes_tip: "Garder les axes et la grille dans l'image"
   measure:
-    name: "Mesurer"
+    name: "Mesurer une distance"
     hint:
       first: "Cliquer un point pour mesurer et poser un point guide, ou une arête ou un arc pour tracer un guide parallèle ou concentrique"
       first_line: "Cliquer une arête pour un guide parallèle, un arc pour un guide tangent, ou un point pour un guide passant par deux points"
@@ -2611,6 +2612,27 @@ tool:
       no_line: "Points confondus : pas de guide"
       no_direction: "Pointer la direction où poser le point guide"
       no_radius: "Le cercle n'aurait plus de rayon : pas de guide"
+  # docs/tools/measure-angle.md
+  measure_angle:
+    name: "Mesurer un angle"
+    hint:
+      first: "Cliquer une arête droite ou une face plane, ou un sommet pour mesurer entre trois points"
+      second: "Cliquer la seconde arête ou une face, ou taper l'angle d'une ligne guide · Échap : revenir"
+      second_face: "Cliquer la seconde face ou une arête · Échap : revenir"
+      side: "Cliquer un point du premier côté · Échap : revenir"
+      other_side: "Cliquer un point du second côté, ou taper l'angle d'une ligne guide · Échap : revenir"
+      shown: "Cliquer pour une autre mesure · Échap : effacer celle-ci"
+      keep: "Maj maintenue : garder l'arête ou la face, et viser un point précis"
+      kept: "Pointer le point où placer l'angle, puis cliquer · relâcher Maj : annuler"
+      again: "Taper un autre angle pour refaire ce guide"
+    vcb:
+      angle: "Angle"
+    say:
+      nothing: "Cliquer une arête droite, une face plane ou un sommet"
+      curved: "Pas d'angle sur une face courbe : viser une face plane, une arête droite ou un sommet"
+      same: "C'est le même élément : en cliquer un autre"
+      too_close: "Ce point est le sommet de l'angle : cliquer plus loin"
+      no_direction: "Une face ne donne pas de direction au guide : partir d'une arête ou d'un sommet"
   # Rounds edges of a body or a part (docs/tools/rounds.md).
   round:
     name: "Arrondir"

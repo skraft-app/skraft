@@ -13,6 +13,7 @@ mod flip;
 pub mod imprint;
 pub(crate) mod kit;
 mod measure;
+mod measure_angle;
 mod mover;
 mod paint;
 mod paneling;
@@ -42,6 +43,7 @@ pub use kit::generator::{GeneratorEdit, generator_edit_label, generator_remove_e
 pub use kit::node_tool::{BlendPreview, Modifier};
 pub use kit::protractor::SNAP_STEP;
 pub use measure::MeasureTool;
+pub use measure_angle::MeasureAngleTool;
 pub use mover::MoveTool;
 pub use paint::PaintTool;
 pub use paneling::PanelingTool;
@@ -731,6 +733,8 @@ pub enum ToolKind {
     Section,
     /// Measures, and draws guides (docs/tools/tape-measure.md).
     Measure,
+    /// Measures an angle; one typed lays a guide (docs/tools/measure-angle.md).
+    MeasureAngle,
     /// Stretches a part along one of its axes (docs/tools/stretch.md).
     Stretch,
     /// Turns occurrences over in place (docs/tools/flip.md).
@@ -776,7 +780,7 @@ impl ToolKind {
     }
 
     /// Every tool.
-    pub const ALL: [ToolKind; 33] = [
+    pub const ALL: [ToolKind; 34] = [
         ToolKind::Select,
         ToolKind::Cuboid,
         ToolKind::Cylinder,
@@ -794,6 +798,7 @@ impl ToolKind {
         ToolKind::Sample,
         ToolKind::Section,
         ToolKind::Measure,
+        ToolKind::MeasureAngle,
         ToolKind::Stretch,
         ToolKind::CopyLine,
         ToolKind::CopyGrid,
@@ -846,6 +851,7 @@ impl ToolKind {
             ToolKind::Sample => "sample",
             ToolKind::Section => "section",
             ToolKind::Measure => "measure",
+            ToolKind::MeasureAngle => "measure_angle",
             ToolKind::Stretch => "stretch",
             ToolKind::CopyLine => "copy_line",
             ToolKind::CopyGrid => "copy_grid",
@@ -885,6 +891,7 @@ impl ToolKind {
             ToolKind::Sample => t!("tool.sample.name"),
             ToolKind::Section => t!("tool.section.name"),
             ToolKind::Measure => t!("tool.measure.name"),
+            ToolKind::MeasureAngle => t!("tool.measure_angle.name"),
             ToolKind::Stretch => t!("tool.stretch.name"),
             ToolKind::CopyLine => t!("tool.copy_line.name"),
             ToolKind::CopyGrid => t!("tool.copy_grid.name"),
@@ -1163,6 +1170,14 @@ impl Cx<'_> {
         self.nearest_guide(px, |g| g.is_under(self.context)).map(|g| GuidePath::new(g.path.clone(), g.id))
     }
 
+    /// Is `p`, a point under the cursor's ray `ray`, behind the model there (a few pixels of
+    /// slack)? What is drawn depth-tested, a guide or an axis, is then hidden.
+    fn hides(&self, ray: &Ray, p: DVec3) -> bool {
+        let depth = (p - ray.origin).dot(ray.dir);
+        let slack = self.camera.world_per_pixel(self.size, p) * 3.0;
+        self.scene.pick(ray, |_| true).is_some_and(|h| h.t < depth - slack)
+    }
+
     /// The guide `keep` keeps near `px` (within [`GUIDE_PICK_PX`], not hidden by the model),
     /// the nearest on screen.
     fn nearest_guide(&self, px: DVec2, keep: impl Fn(&crate::scene::SceneGuide) -> bool) -> Option<&crate::scene::SceneGuide> {
@@ -1173,10 +1188,7 @@ impl Cx<'_> {
             if dist > GUIDE_PICK_PX || best.is_some_and(|b| dist >= b.0) {
                 continue;
             }
-            // Behind the model where the cursor is: hidden (a few pixels of slack).
-            let depth = (p - ray.origin).dot(ray.dir);
-            let slack = self.camera.world_per_pixel(self.size, p) * 3.0;
-            if self.scene.pick(&ray, |_| true).is_some_and(|h| h.t < depth - slack) {
+            if self.hides(&ray, p) {
                 continue;
             }
             best = Some((dist, g));
@@ -1186,7 +1198,7 @@ impl Cx<'_> {
 
     /// The straight line under `px` for a tool that takes a direction, with no point inferred
     /// (no vertex, no tracked point): a straight edge seen within the aperture, else a guide
-    /// line, else an axis as drawn ([`Curve::Segment`], [`Curve::Guide`], [`Curve::Axis`]).
+    /// line, else an axis as drawn, where it is not hidden ([`Curve::Segment`], [`Curve::Guide`], [`Curve::Axis`]).
     pub fn straight_at(&self, px: DVec2) -> Option<Curve> {
         if let Some(e) = infer::edge_at(self.scene, self.camera, self.size, px, &|_| true, &|_| true, &|_| true) {
             return (e.drawn.len() == 2).then(|| Curve::Segment(e.drawn[0], e.drawn[1]));
@@ -1202,7 +1214,7 @@ impl Cx<'_> {
             .filter_map(|k| {
                 let p = ray.closest_on_line(origin, self.axis(k));
                 let d = self.camera.project(p, self.size)?.distance(px);
-                (d <= infer::APERTURE_PX).then_some((d, Curve::Axis { origin, dir: self.axis(k) }))
+                (d <= infer::APERTURE_PX && !self.hides(&ray, p)).then_some((d, Curve::Axis { origin, dir: self.axis(k) }))
             })
             .min_by(|a, b| a.0.total_cmp(&b.0))
             .map(|(_, c)| c)
@@ -1776,6 +1788,7 @@ cursors! {
     Flip,
     Erase,
     Measure,
+    MeasureAngle,
     Section,
     Profile,
     Round,
@@ -2270,6 +2283,7 @@ pub fn make(kind: ToolKind) -> Box<dyn Tool> {
         ToolKind::Sample => Box::new(SampleTool::default()),
         ToolKind::Section => Box::new(SectionTool::default()),
         ToolKind::Measure => Box::new(MeasureTool::default()),
+        ToolKind::MeasureAngle => Box::new(MeasureAngleTool::default()),
         ToolKind::Stretch => Box::new(StretchTool::default()),
         ToolKind::Reorient => Box::new(ReorientTool::default()),
         ToolKind::Imprint => Box::new(imprint::ImprintTool::default()),

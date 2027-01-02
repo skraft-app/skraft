@@ -187,7 +187,8 @@ page is in a part and every heading's French is its keys'.
 
 #### Inspecter · `ribbon.tab.inspect`
 
-- [Mesurer](fr/measure.md) · [Measure](en/measure.md)
+- [Mesurer une distance](fr/measure.md) · [Measure](en/measure.md)
+- [Mesurer un angle](fr/measure-angle.md)
 - [Plan de coupe](fr/section.md) · [Section Plane](en/section.md)
 - [Capturer](fr/capture.md) · [Capture](en/capture.md)
 

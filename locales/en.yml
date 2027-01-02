@@ -285,6 +285,7 @@ command_about:
     paint: "Apply the material chosen in the “Materials” panel to parts."
     sample: "Pick up the material of a part or a face, then apply it elsewhere."
     measure: "Measure the distance between two points, and draw guide lines and guide points."
+    measure_angle: "Measure the angle between two edges, two faces or three points, and draw a guide line at a given angle."
     section: "Cut the view with a plane to see inside the parts. The parts themselves do not change."
     capture: "Save an image of the view, at the size you want."
   app:
@@ -2380,7 +2381,7 @@ tool:
       axes: "Axes"
       axes_tip: "Keep the axes and the grid in the image"
   measure:
-    name: "Measure"
+    name: "Measure distance"
     hint:
       first: "Click a point to measure and place a guide point, or an edge or an arc to draw a parallel or concentric guide"
       first_line: "Click an edge for a parallel guide, an arc for a tangent guide, or a point for a guide through two points"
@@ -2414,6 +2415,27 @@ tool:
       no_line: "The two points are the same, so no guide is drawn"
       no_direction: "Point in the direction where you want the guide point"
       no_radius: "The radius of the circle would be zero, so no guide is drawn"
+  # docs/tools/measure-angle.md
+  measure_angle:
+    name: "Measure angle"
+    hint:
+      first: "Click a straight edge or a flat face, or a vertex to measure between three points"
+      second: "Click the second edge or a face, or type an angle for a guide line · Esc: back"
+      second_face: "Click the second face or an edge · Esc: back"
+      side: "Click a point on the first side · Esc: back"
+      other_side: "Click a point on the second side, or type an angle for a guide line · Esc: back"
+      shown: "Click to measure another angle · Esc: clear this one"
+      keep: "Hold Shift: keep the edge or face and aim at an exact point"
+      kept: "Point to where you want the angle, then click · release Shift: cancel"
+      again: "Type another angle to make this guide again"
+    vcb:
+      angle: "Angle"
+    say:
+      nothing: "Click a straight edge, a flat face or a vertex"
+      curved: "No angle on a curved face: point to a planar face, a straight edge, or a vertex"
+      same: "This is the same element. Click another one"
+      too_close: "This point is the vertex of the angle. Click farther away"
+      no_direction: "A face gives the guide no direction. Start from an edge or a vertex"
   # Rounds edges of a body or a part (docs/tools/rounds.md).
   round:
     name: "Round"

@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/marquee.rs, crates/tools/src/tools/kit/protractor.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/carried.rs, crates/tools/src/tools/kit/again.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/face_aim.rs, crates/tools/src/tools/kit/face_dots.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
+code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/marquee.rs, crates/tools/src/tools/kit/protractor.rs, crates/tools/src/tools/kit/guides.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/carried.rs, crates/tools/src/tools/kit/again.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/face_aim.rs, crates/tools/src/tools/kit/face_dots.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
 ---
 
 # The tools' kit
@@ -57,13 +57,16 @@ Prism's fillet grips, until they were shared).
 - **`BoxGrips`** (`box_grips.rs`): the box of what Move and Rotate take, its corners inferred on,
   Rotate's four grips on the face under the cursor
   ([Inferences](inferences.md#selection-box)).
-- **The protractor** (`protractor.rs`): SketchUp's, drawn by Rotate and by the box's grips —
+- **The protractor** (`protractor.rs`): SketchUp's, drawn by Rotate and by the box's grips (Measure angle takes its radius and colour) —
   its radius fixed on screen, its 15° graduations (`SNAP_STEP`), its colour the axis's
   (`protractor_ink`).
+- **The guides laid** (`guides.rs`): the plane a guide taken from an edge is drawn in
+  (`offset_plane`) and the operation that adds it to what is open (`add_guide`) — the tape
+  measure's and Measure angle's ([Tape measure](tape-measure.md), [Measure angle](measure-angle.md)).
 - **Done again** (`again.rs`, `Made`, `keep_made`, `made_again`): a tool's operation done again
   with a value typed after it — its last step kept as it ended, the value played through the
   tool's own steps, its `Apply` turned into the `Replace` of what it applied, or its `Revert`
-  when back where it started; the shapes, Stretch, Profile, Measure, the section plane, Slice,
+  when back where it started; the shapes, Stretch, Profile, Measure, Measure angle, the section plane, Slice,
   Trim and the copy tools, through `Replays` and `typed_again`: their step put back, the value
   played through their own `input`, or `Replays::play` when the value is to be read first (the
   shapes' signs, a base typed) or the step needs more to end; `Replays::replayed` adds to the
@@ -114,7 +117,8 @@ Prism's fillet grips, until they were shared).
 ## Drawing tools
 
 - **`Face`** (`face.rs`): a planar face read from the scene in the world (plane, centroid,
-  corners, sides, disc) and the straight edge an inference is on.
+  corners, sides, disc; where it runs along a line, the way into it from a side) and the straight
+  edge an inference is on.
 - **`BodyGhost`** (`body_ghost.rs`): the body a drawing tool makes in an open part, drawn as the
   ghost it will show, in its sign's hue, meshed from the outline without the kernel
   ([Bodies](../model/bodies.md#the-interface-of-bodies)).

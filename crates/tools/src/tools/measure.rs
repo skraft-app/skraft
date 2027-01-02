@@ -9,9 +9,10 @@
 
 use super::DragClicks;
 use super::kit::again::{Made, Replays, keep_made, typed_again};
+use super::kit::guides::{add_guide, offset_plane};
 use glam::{DVec2, DVec3};
 use skraft_i18n::t;
-use skraft_model::{GuideShape, Operation};
+use skraft_model::GuideShape;
 
 use super::{ALONG, Command, Cx, INK, Key, OptionChoice, OptionValue, Preview, Tool, ToolInput, ToolKind, ToolOption, alt_key};
 use crate::draw::{Drawer, Drawing, Ends, Pen};
@@ -274,9 +275,7 @@ impl MeasureTool {
         let through = matches!((self.state, &shape), (State::Through { .. }, GuideShape::Line { .. }));
         let step = (!through).then(|| Laid { state: self.state, hover: self.hover.clone() });
         self.reset();
-        let (component, frame) = cx.guide_owner();
-        let out = vec![Command::Apply(Operation::AddGuide { component, shape: shape.transformed(&frame.inverse()) })];
-        keep_made(out, step, &mut self.done)
+        keep_made(vec![Command::Apply(add_guide(cx, shape))], step, &mut self.done)
     }
 }
 
@@ -324,22 +323,6 @@ fn same_curve(a: EdgeRef, b: EdgeRef) -> bool {
         ) => (c - c2).length() < SIDE && (radius - radius2).abs() < SIDE && r.cross(t).dot(r2.cross(t2)).abs() > 1.0 - 1e-9,
         _ => false,
     }
-}
-
-/// The plane a guide parallel to the edge `dir` (world, unit) clicked at `inf` is offset in
-/// when the cursor points at nothing: the horizontal one through the point clicked (the
-/// axes'), unless the edge is upright — then the face clicked, else the upright plane through
-/// the edge facing the eye.
-fn offset_plane(cx: &Cx<'_>, inf: &Inference, dir: DVec3) -> Option<(DVec3, DVec3)> {
-    let up = cx.axis(2);
-    if dir.dot(up).abs() < 1.0 - 1e-6 {
-        return Some((inf.point, up));
-    }
-    let facing = || {
-        let f = cx.camera.forward();
-        (f - dir * f.dot(dir)).try_normalize().map(|n| (inf.point, n))
-    };
-    inf.hit.as_ref().map(|h| (h.point, h.normal)).or_else(facing)
 }
 
 /// The colour of the axis (of the axes tools draw in) `v` runs along, else ink.

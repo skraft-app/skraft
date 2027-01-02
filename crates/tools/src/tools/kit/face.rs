@@ -13,6 +13,8 @@ use crate::scene::{DisplayScene, Hit};
 /// How far apart (mm) a mesh point and an exact vertex still are the same point: the mesh is
 /// `f32` around its origin.
 const SAME: f64 = 1e-3;
+/// How far beside a line a face is looked for along it (mm).
+const BESIDE: f64 = 0.01;
 
 /// A planar face of the scene, in the world.
 #[derive(Clone, Debug)]
@@ -102,6 +104,39 @@ impl Face {
     /// Every point of its outline (and inside it): its triangles' corners.
     pub fn points(&self) -> impl Iterator<Item = DVec3> + '_ {
         self.tris.iter().flatten().copied()
+    }
+
+    /// Where it runs along the line `o` + t·`e` (unit) of its plane, just beside it on the side
+    /// `way` (unit, square to `e`): the ranges of t, in order, apart from one another.
+    pub fn along(&self, o: DVec3, e: DVec3, way: DVec3) -> Vec<(f64, f64)> {
+        let mut found: Vec<(f64, f64)> = (self.tris.iter())
+            .filter_map(|t| {
+                // Its corners along the line, and how far past the one run beside it.
+                let at = t.map(|p| ((p - o).dot(e), (p - o).dot(way) - BESIDE));
+                let cuts = [(0, 1), (1, 2), (2, 0)].into_iter().filter_map(|(i, j)| {
+                    let ((t, h), (u, k)) = (at[i], at[j]);
+                    ((h < 0.0) != (k < 0.0)).then(|| t + (u - t) * h / (h - k))
+                });
+                let (lo, hi) = cuts.fold((f64::INFINITY, f64::NEG_INFINITY), |(lo, hi), t| (lo.min(t), hi.max(t)));
+                (lo < hi).then_some((lo, hi))
+            })
+            .collect();
+        found.sort_by(|a, b| a.0.total_cmp(&b.0));
+        found.dedup_by(|next, last| {
+            let joined = next.0 <= last.1 + SAME;
+            if joined {
+                last.1 = last.1.max(next.1);
+            }
+            joined
+        });
+        found
+    }
+
+    /// The way into it from its side `a`–`b`, square to it.
+    pub fn inwards(&self, a: DVec3, b: DVec3) -> Option<DVec3> {
+        let e = (b - a).try_normalize()?;
+        let (w, middle) = (self.normal.cross(e), a.distance(b) / 2.0);
+        [w, -w].into_iter().find(|w| self.along(a, e, *w).iter().any(|(lo, hi)| (*lo..=*hi).contains(&middle)))
     }
 
     /// Its longest straight side's direction, if any.
