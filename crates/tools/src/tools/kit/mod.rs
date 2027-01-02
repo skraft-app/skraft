@@ -21,3 +21,4 @@ pub(in crate::tools) mod pick;
 pub(in crate::tools) mod profile_grips;
 pub(in crate::tools) mod protractor;
 pub(in crate::tools) mod scope;
+pub(in crate::tools) mod sweep;

@@ -1043,6 +1043,9 @@ impl Cx<'_> {
 
     pub fn ray(&self, px: DVec2) -> Ray {
         self.camera.ray(px, self.size)
+/// What the kernel computes for a tool taking longer than this shows that it is under way (seconds).
+const PATIENCE: f64 = 0.15;
+
     }
 
     /// The frame tools draw and infer in, to world: the open part's axes, else the context's.
