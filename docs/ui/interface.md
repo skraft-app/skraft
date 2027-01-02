@@ -297,7 +297,7 @@ at every level tells where a card or a box lives.
 An element of the interface is built once, where every screen finds it: a screen takes its
 buttons, fields, rows, cards and boxes from the modules below, and what two screens draw alike
 moves there rather than being copied. Before drawing something new, look here first.
-A test keeps it (`kit/guard.rs`): outside `kit/`, no button nor drop-down list is built from
+A test keeps it (`kit/guard.rs`): outside `kit/`, no button, drop-down list nor number's field is built from
 egui's own (`egui::Button`, `ui.button`, `selectable_label`, `egui::ComboBox`…); a variant the
 kit lacks (a size, a lit state, a look) is added to its widget.
 
