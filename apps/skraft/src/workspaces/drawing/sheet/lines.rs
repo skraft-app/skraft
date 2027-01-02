@@ -241,10 +241,9 @@ impl LinesCache {
     #[cfg(not(target_arch = "wasm32"))]
     fn start_up_to(&mut self, limit: usize) {
         self.collect();
-        for a in self.next_asked() {
-            if self.live.load(Ordering::Relaxed) >= limit {
-                break;
-            }
+        // Counted once: a job done before the next one starts leaves its room to the next frame.
+        let room = limit.saturating_sub(self.live.load(Ordering::Relaxed));
+        for a in self.next_asked().into_iter().take(room) {
             /// Counts its thread out however it ends.
             struct Alive(Arc<AtomicUsize>);
             impl Drop for Alive {
