@@ -177,7 +177,8 @@ pub const WORKSPACES: &[Workspace] = &[
                         ],
                         &["tool.measure", "tool.measure_angle", "tool.measure_length", "tool.measure_surface", "tool.measure_volume"],
                     )
-                    .breaks(&["edit.delete_guides"]),
+                    .breaks(&["tool.measure_length", "edit.delete_guides"])
+                    .families(&["tool.measure_length"]),
                     group("section", || t!("ribbon.group.section"), &["tool.section", "view.section_clear"], &["tool.section"])
                         .breaks(&["view.section_clear"]),
                     group("view", || t!("ribbon.group.view"), VIEWS_AND_CAPTURE, &["view.zoom_extents", "tool.capture"])

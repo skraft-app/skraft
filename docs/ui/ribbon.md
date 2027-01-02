@@ -95,7 +95,10 @@ shows its frame alone, lighter.
 A group shows its **pinned** commands as buttons; its label (with ▾) opens its menu, which lists
 **every** command of the group, each row with a pin to pin or unpin it, in sections when the
 group has kinds of commands (`Group::breaks`: Manipuler moves, then copies; Remodeler shapes,
-blends, generators, booleans; Vue zooms, views, capture), a line between them. Right click on a button:
+blends, generators, booleans; Vue zooms, views, capture; Mesurer between two elements, then what exists, then the guides), a line
+between them. A group may also draw such a line between its buttons (`Group::families`): only Mesurer
+does. **Why**: « Mesurer une distance » and « Mesurer une longueur » have close names, and the line
+says that they are not the same kind of tool. Right click on a button:
 Unpin; right click on the ribbon: Reset this tab (its groups and the fixed group), and the
 labels' switch. Order is the group's order (buttons are not reordered by a drag, unlike the view
 bar's). A group with no pin is drawn as a single button opening its menu. Preference `ribbon`
