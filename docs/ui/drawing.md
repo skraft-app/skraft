@@ -912,7 +912,12 @@ view shows what it measures. Its kinds (`DimKind`):
   an oblique view, slanted in a face view; `dims::face_on`, `edge_on`): a leader from the text
   to the circle's point seen the nearest its way from the centre, its arrow there. A whole circle: a line from the centre (across for a diameter) to
   the text, its arrow on the circle. An arc: a leader from the text along its radius, its arrow
-  on the arc — no line to the centre, which a flat arc's puts far off the sheet. Or of a
+  on the arc — no line to the centre, which a flat arc's puts far off the sheet. Its text
+  stays on a radius that meets the arc (the whole one, in one edge or several:
+  `Document::find_arc`), on either side of the centre: put past the arc's ends, it slides along
+  the nearest end's (`dims::on_radius`; kept there once let go, `dims::settled`). **Why:** a
+  leader that is not along a radius does not show what it measures, and a tip off the arc points
+  at nothing (issue #89). Or of a
   **straight edge along a cylinder** — a round seen across its axis, in any view (`topo`'s
   `edge_cylinder`: a cylinder face beside it, its axis along it, or a cone of no angle, as the
   kernel gives a round blended again; not a seam) —: that cylinder's, the text at `at` from the

@@ -24,6 +24,17 @@ pub(super) fn view_map<'a>(
     Some((r, centre))
 }
 
+/// An element moved, as it is kept (`dims::settled`).
+pub(super) fn settled(e: &Editor, st: &mut SheetState, kind: ElementKind) -> ElementKind {
+    let ElementKind::Dimension(dim) = kind else { return kind };
+    let d = e.document().drawing();
+    let projection = st.projection(d);
+    ElementKind::Dimension(match view_map(e, d, &mut st.views, dim.view, projection) {
+        Some((r, c)) => dims::settled(e.document(), &r, c, dim),
+        None => dim,
+    })
+}
+
 /// A point of a view's subject on the sheet.
 pub(super) fn on_sheet(r: &Resolved<'_>, centre: DVec2, p: DVec3) -> DVec2 {
     dims::Sight::of(r, centre).on_sheet(p)
@@ -398,7 +409,7 @@ pub(super) fn dimension_of(
         }
         _ => return None,
     };
-    Some(Dimension::new(*view, kind))
+    Some(dims::settled(e.document(), &r, centre, Dimension::new(*view, kind)))
 }
 
 /// How many picks a dimension's tool takes before its last click places it.

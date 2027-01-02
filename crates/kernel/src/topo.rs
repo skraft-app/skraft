@@ -79,7 +79,7 @@ impl EdgeShape {
     }
 
     /// Does a circle's arc pass where the ray from its centre through `p` does?
-    fn covers(&self, p: DVec3) -> bool {
+    pub fn covers(&self, p: DVec3) -> bool {
         let &EdgeShape::Circle { centre, normal, a, .. } = self else { return false };
         let x = (a - centre).normalize_or_zero();
         let d = p - centre;
