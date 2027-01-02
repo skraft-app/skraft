@@ -135,6 +135,13 @@ const MIN_VIEW_MM: f64 = 5.0;
 /// The least radius a circle's handle leaves it (paper millimetres).
 const MIN_RADIUS: f64 = 0.01;
 
+/// Linear dimension `dim`, its line dragged by `by`: across itself, `normal` the way its offset
+/// goes ([`dim_normal`]).
+pub(super) fn line_moved(dim: &Dimension, normal: DVec2, by: DVec2) -> ElementKind {
+    let offset = dim.kind.line().map_or(0.0, |(_, o)| o) + by.dot(normal);
+    ElementKind::Dimension(Dimension { kind: dim.kind.with_offset(offset), ..dim.clone() })
+}
+
 /// The element of grip `g` with its handle at `p` (sheet millimetres); `shift` keeps a box's
 /// proportions.
 pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
@@ -184,10 +191,7 @@ pub(super) fn regrip(g: &Grip, p: DVec2, shift: bool) -> ElementKind {
             ElementKind::PartsTable(skraft_model::PartsTable { text: Some(size), ..t.clone() })
         }
         // A linear dimension's line across itself, as far as the pointer went that way.
-        (ElementKind::Dimension(dim), Handle::Dim) if let Some(l) = &g.line => {
-            let offset = l.offset + (p - g.start).dot(l.normal);
-            ElementKind::Dimension(Dimension { kind: dim.kind.with_offset(offset), ..dim.clone() })
-        }
+        (ElementKind::Dimension(dim), Handle::Dim) if let Some(l) = &g.line => line_moved(dim, l.normal, p - g.start),
         (kind @ ElementKind::Dimension(_), Handle::Dim) => kind.dragged(p - g.start),
         (ElementKind::Marks(m), Handle::Mark) if let Some((mark, origin)) = &g.mark => ElementKind::Marks(m.with_moved(mark, p - *origin)),
         (kind, _) => kind.clone(),
@@ -217,6 +221,16 @@ pub(super) fn handle_at(e: &Editor, st: &mut SheetState, pv: &Paperview, p: egui
         .map(|(h, q)| (h, q, pv.to_screen(q).distance(p)))
         .filter(|(_, _, dist)| *dist <= GRIP_PT)
         .min_by(|a, b| a.2.total_cmp(&b.2))?;
+    Some(Grip { element: el.id, handle, start, from: pv.to_sheet(p), kind: el.kind, lo, hi, line: None, mark: None })
+}
+
+/// The handle of the linear dimension picked alone, taken by its body at `p` (screen points): its
+/// line goes as by its handle.
+pub(super) fn line_at(e: &Editor, st: &mut SheetState, pv: &Paperview, p: egui::Pos2) -> Option<Grip> {
+    let (el, (lo, hi), hs) = picked_handles(e, st)?;
+    let ElementKind::Dimension(dim) = &el.kind else { return None };
+    dim.kind.line()?;
+    let (handle, start) = hs.into_iter().next()?;
     Some(Grip { element: el.id, handle, start, from: pv.to_sheet(p), kind: el.kind, lo, hi, line: None, mark: None })
 }
 
