@@ -703,6 +703,9 @@ pub trait Tip {
     /// empty).
     fn tip_more(self, text: &str, more: &str) -> Self;
     fn tip_ui(self, add: impl FnOnce(&mut egui::Ui)) -> Self;
+    /// A tip of `text` at the side `align` of `rect`, which it hides nothing of (at the other side
+    /// for want of room): of a widget among others it would hide, a field over the next one.
+    fn tip_by(self, rect: egui::Rect, align: egui::RectAlign, text: &str) -> Self;
     /// A disabled widget's tip, saying why it is (egui shows none on one otherwise): beside
     /// it, a menu's row not hiding the next ones.
     fn tip_off(self, text: &str) -> Self;
@@ -716,11 +719,13 @@ impl Tip for egui::Response {
             return self;
         }
         describe_for_accessibility(&self, text.text());
-        self.tip_ui(|ui| {
-            // An explicit width: an auto-sized tip shrinks when its text changes.
-            ui.set_max_width(ui.spacing().tooltip_width);
-            ui.label(text);
-        })
+        self.tip_ui(|ui| tip_text(ui, text))
+    }
+
+    fn tip_by(self, rect: egui::Rect, align: egui::RectAlign, text: &str) -> Self {
+        describe_for_accessibility(&self, text);
+        show_tip(&self, align, Some(rect), |ui| tip_text(ui, text.into()));
+        self
     }
 
     fn tip_more(self, text: &str, more: &str) -> Self {
@@ -736,12 +741,7 @@ impl Tip for egui::Response {
     }
 
     fn tip_ui(self, add: impl FnOnce(&mut egui::Ui)) -> Self {
-        let mut tip = egui::Tooltip::for_enabled(&self);
-        let frame = egui::Frame::popup(&self.ctx.global_style()).inner_margin(TIP_MARGIN);
-        tip.popup = tip.popup.align(egui::RectAlign::BOTTOM).frame(frame);
-        if let Some(shown) = tip.show(add) {
-            crate::kit::handles::publish(|| "tip".into(), shown.response.rect);
-        }
+        show_tip(&self, egui::RectAlign::BOTTOM, None, add);
         self
     }
 
@@ -757,6 +757,25 @@ impl Tip for egui::Response {
             crate::kit::handles::publish(|| "tip".into(), shown.response.rect);
         }
         self
+    }
+}
+
+/// A tip's `text`, at an explicit width: an auto-sized tip shrinks when its text changes.
+fn tip_text(ui: &mut egui::Ui, text: egui::WidgetText) {
+    ui.set_max_width(ui.spacing().tooltip_width);
+    ui.label(text);
+}
+
+/// The tip of `r`, at the side `align` of `by` (None: of `r` itself).
+fn show_tip(r: &egui::Response, align: egui::RectAlign, by: Option<egui::Rect>, add: impl FnOnce(&mut egui::Ui)) {
+    let mut tip = egui::Tooltip::for_enabled(r);
+    let frame = egui::Frame::popup(&r.ctx.global_style()).inner_margin(TIP_MARGIN);
+    tip.popup = tip.popup.align(align).frame(frame);
+    if let Some(by) = by {
+        tip.popup = tip.popup.anchor(by);
+    }
+    if let Some(shown) = tip.show(add) {
+        crate::kit::handles::publish(|| "tip".into(), shown.response.rect);
     }
 }
 

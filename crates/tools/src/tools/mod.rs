@@ -43,6 +43,7 @@ pub use flip::FlipTool;
 pub use kit::body_ghost::BodyGhost;
 pub use kit::generator::{GeneratorEdit, generator_edit_label, generator_remove_entry, generator_tool};
 pub use kit::node_tool::{BlendPreview, Modifier};
+pub use kit::protractor::SNAP_STEP;
 pub use measure::MeasureTool;
 pub use measure_angle::MeasureAngleTool;
 pub use measure_length::MeasureLengthTool;

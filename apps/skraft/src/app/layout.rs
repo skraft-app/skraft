@@ -310,6 +310,8 @@ impl SkraftApp {
             crate::kit::depth::keep_on_top(ctx, crate::kit::depth::FURNITURE, area_id);
         }
         egui::Area::new(area_id).fixed_pos(rect.min).order(crate::kit::depth::FURNITURE).show(ctx, |ui| {
+            // The card's height showing its content whole, for a form: a list fills what it is given.
+            let mut whole = None;
             let frame = card_frame(ui.style());
             let inner = rect.size() - frame.total_margin().sum();
             frame.show(ui, |ui| {
@@ -365,7 +367,7 @@ impl SkraftApp {
                         let name = doc.name();
                         // In « Mise en plan », the view picked or the sheet (docs/ui/drawing.md).
                         let sheet = doc.workspace.stage == Stage::Sheet;
-                        area.id_salt("entity_info").show(ui, |ui| {
+                        let shown = area.id_salt("entity_info").show(ui, |ui| {
                             ui.push_id(doc_id, |ui| {
                                 if sheet {
                                     crate::workspaces::drawing::cards::info::drawing_info(ui, &doc.editor, &mut doc.sheet, &name, actions)
@@ -374,6 +376,7 @@ impl SkraftApp {
                                 }
                             })
                         });
+                        whole = Some((rect.height() - body + shown.content_size.y).ceil());
                     }
                     PanelId::Materials => {
                         let (doc_id, list) = (doc.id, self.prefs.materials_list);
@@ -470,8 +473,14 @@ impl SkraftApp {
             if edge.double_clicked() {
                 column.width = dock::COLUMN_WIDTH;
             }
+            if let Some(h) = whole
+                && let Some(c) = self.prefs.layout_mut(workspace).card_mut(id)
+                && c.show_whole(h)
+            {
+                ui.ctx().request_repaint();
+            }
             // The bottom edge sets its height (the card filling the column takes the rest; double
-            // click: its own again).
+            // click: its own again, a form's fitted to its content).
             if !edges.bottom || folded {
                 return;
             }
@@ -483,8 +492,11 @@ impl SkraftApp {
             if (edge.dragged() || edge.double_clicked())
                 && let Some(c) = self.prefs.layout_mut(workspace).card_mut(id)
             {
-                let dragged = (rect.height() + edge.drag_delta().y).max(edges.min_height);
-                c.height = (!edge.double_clicked()).then_some(dragged);
+                if edge.double_clicked() {
+                    c.fit(whole);
+                } else {
+                    c.height = Some((rect.height() + edge.drag_delta().y).max(edges.min_height));
+                }
             }
         });
         event

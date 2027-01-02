@@ -25,6 +25,8 @@ const STEPS: &[Step] = &[
     view_groups,
     table_groups,
     money_symbol,
+    element_anchors,
+    text_points,
 ];
 
 /// 0 → 1 (2026-11-30): the catalog's items typed by family then by type
@@ -400,6 +402,40 @@ fn money_symbol(document: &mut Value) {
     }
 }
 
+/// 14 → 15 (2027-01-02): what a sheet holds is anchored by itself, placed from the paper's bottom
+/// left corner (docs/ui/drawing.md#changing-the-paper): an occurrence's `corner`, in its place,
+/// becomes its element's `anchor`, and its `at`, measured from that corner, is from the paper's.
+fn element_anchors(document: &mut Value) {
+    in_drawing(document, &mut |v| {
+        let Some(paper) = v.get("paper").and_then(|p| Some([p.get("width")?.as_f64()?, p.get("height")?.as_f64()?])) else { return };
+        for element in v.get_mut("elements").and_then(Value::as_array_mut).into_iter().flatten() {
+            let Some(place) = element.pointer_mut("/kind/occurrence/place").and_then(Value::as_object_mut) else { continue };
+            let Some(Value::String(corner)) = place.remove("corner") else { continue };
+            let past = [corner.ends_with("right"), corner.starts_with("top")];
+            for (k, past) in past.into_iter().enumerate() {
+                if let Some(x) = place.get_mut("at").and_then(|at| at.get_mut(k))
+                    && let Some(from) = x.as_f64()
+                {
+                    *x = Value::from(from + if past { paper[k] } else { 0.0 });
+                }
+            }
+            element["anchor"] = Value::String(corner);
+        }
+    });
+}
+
+/// 15 → 16 (2027-01-02): a text says which point of its box it is placed by: a `centred` one, the
+/// middle of its bottom.
+fn text_points(document: &mut Value) {
+    in_drawing(document, &mut |v| {
+        if let Some(text) = v.get_mut("text").and_then(Value::as_object_mut)
+            && text.remove("centred") == Some(Value::Bool(true))
+        {
+            text.insert("by".into(), "bottom".into());
+        }
+    });
+}
+
 fn catch_up_with(steps: &[Step], revision: u32, document: &mut Value) {
     for step in steps.iter().skip(revision as usize) {
         step(document);
@@ -641,6 +677,46 @@ mod tests {
         assert_eq!(document, held([json!({ "view": 1, "groups": groups, "by_group": true }), json!({ "view": 1 }), json!({ "view": 1 })]));
         let read: Vec<crate::PartsGroup> = serde_json::from_value(groups).unwrap();
         assert_eq!(read, [crate::PartsGroup::Material { material: crate::Id(4), dim: crate::StdDim::None }]);
+    }
+
+    #[test]
+    fn a_composition_s_corner_becomes_its_anchor() {
+        let held = |elements: Value| json!({ "drawing": { "presentations": [{ "sheets": [{ "paper": { "width": 297.0, "height": 210.0 }, "elements": elements }] }] } });
+        let element = |place: Value| json!({ "id": 3, "kind": { "occurrence": { "composition": 2, "place": place } } });
+        let mut document = held(json!([
+            element(json!({ "corner": "bottom_right", "at": [-10.0, 10.0] })),
+            element(json!({ "corner": "top_left", "at": [5.0, -5.0], "rotation": 1.0 })),
+            element(json!({ "at": [20.0, 30.0] })),
+        ]));
+        element_anchors(&mut document);
+        let anchored = |anchor: &str, place: Value| {
+            let mut e = element(place);
+            e["anchor"] = json!(anchor);
+            e
+        };
+        let want = json!([
+            anchored("bottom_right", json!({ "at": [287.0, 10.0] })),
+            anchored("top_left", json!({ "at": [5.0, 205.0], "rotation": 1.0 })),
+            element(json!({ "at": [20.0, 30.0] })),
+        ]);
+        assert_eq!(document, held(want.clone()));
+        let read: Vec<crate::Element> = serde_json::from_value(want).unwrap();
+        assert_eq!(read[0].anchor, Some(crate::drawing::PaperAnchor::BottomRight));
+    }
+
+    #[test]
+    fn a_centred_text_is_placed_by_its_bottom() {
+        let texts = |a: Value, b: Value| {
+            let text = |v: Value| json!({ "id": 3, "kind": { "text": v } });
+            json!({ "drawing": { "presentations": [{ "sheets": [{ "elements": [text(a), text(b)] }] }] } })
+        };
+        let plain = json!({ "at": [5.0, 5.0], "text": "a", "size": 3.0 });
+        let mut document = texts(json!({ "at": [9.0, 5.0], "text": "b", "size": 3.0, "centred": true }), plain.clone());
+        text_points(&mut document);
+        let by = json!({ "at": [9.0, 5.0], "text": "b", "size": 3.0, "by": "bottom" });
+        assert_eq!(document, texts(by.clone(), plain));
+        let read: crate::ElementKind = serde_json::from_value(json!({ "text": by })).unwrap();
+        assert!(matches!(read, crate::ElementKind::Text { by: crate::drawing::PaperAnchor::Bottom, .. }));
     }
 
     #[test]

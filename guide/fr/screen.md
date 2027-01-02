@@ -74,8 +74,9 @@ Pour une pièce ou un module, la partie du haut se termine par son « Volume » 
 matières ont une masse volumique, sa « Masse ». Pour mesurer plusieurs pièces ensemble, utiliser
 [Mesurer un volume](measure-volume.md).
 
-La carte s'agrandit d'elle-même quand la fenêtre est assez haute. Pour choisir sa hauteur, tirer son
-bord bas ; un double-clic sur ce bord lui rend sa hauteur automatique.
+La carte s'agrandit d'elle-même pour montrer tout son contenu, quand la fenêtre est assez haute.
+Pour fixer sa hauteur, tirer son bord bas ; un double-clic sur ce bord l'ajuste à ce qu'elle affiche
+et la laisse de nouveau s'agrandir.
 
 ## L'ordre du « Navigateur »
 

@@ -255,6 +255,8 @@ The steps so far:
 | 12 | 2026-12-30 | A view shows several groups of the parts list, within occurrences ([decision 0100](../decisions/0100-drawing-what-a-view-shows-two-filters.md)): a base view's subject `{"group": g}` → `{"groups": {"groups": [{"group": g}], "within": []}}` |
 | 13 | 2026-12-30 | A sheet's parts list keeps groups of the parts list ([Drawing](../ui/drawing.md#parts-lists)): `by_material` → `by_group`, `material` → `groups` for a generic material, which is one group; a filter on another material is dropped, the table showing every group |
 | 14 | 2027-01-01 | A document has its money's symbol, no longer a currency's code ([Properties](../model/properties.md#money)): the settings' `currency` → `money` (`EUR`, `USD`, `GBP` → `€`, `$`, `£`, another code as it is); a property's `{"money": {"amount": x, "currency": c}}` → `{"money": x}`, its own currency dropped |
+| 15 | 2027-01-02 | Every element of a sheet can be anchored ([decision 0109](../decisions/0109-drawing-one-point-places-an-element.md)): an occurrence's `corner`, in its `place`, → its element's `anchor`, and its `at`, measured from that corner → from the paper's bottom left |
+| 16 | 2027-01-02 | A text says which point of its box it is placed by ([Drawing](../ui/drawing.md#the-point-an-element-is-held-by)): `centred` → `by`, the middle of its bottom |
  **Why:** a counter tells apart what the content cannot (a field keeping its name and
 changing its meaning); steps on the JSON keep the older shapes out of the model.
 

@@ -187,8 +187,8 @@ page is in a part and every heading's French is its keys'.
 
 #### Inspecter · `ribbon.tab.inspect`
 
-- [Mesurer une distance](fr/measure.md) · [Measure](en/measure.md)
-- [Mesurer un angle](fr/measure-angle.md)
+- [Mesurer une distance](fr/measure.md) · [Measure Distance](en/measure.md)
+- [Mesurer un angle](fr/measure-angle.md) · [Measure Angle](en/measure-angle.md)
 - [Mesurer une longueur](fr/measure-length.md)
 - [Mesurer une surface](fr/measure-area.md)
 - [Mesurer un volume](fr/measure-volume.md)
@@ -211,7 +211,7 @@ page is in a part and every heading's French is its keys'.
 ### Dans tous les espaces de travail · `guide_site.part.everywhere`
 
 - [La vue](fr/view.md) · [The view](en/view.md)
-- [Les préférences](fr/preferences.md)
+- [Les préférences](fr/preferences.md) · [Preferences](en/preferences.md)
 - [Éditer](fr/editing.md) · [Editing](en/editing.md)
 - [Pour aller plus loin](fr/advanced.md) · [Going further](en/advanced.md)
 - [Connecter un assistant d'IA](fr/ai-assistant.md) · [Connecting an AI assistant](en/ai-assistant.md)

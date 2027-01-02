@@ -112,6 +112,7 @@ pub(super) fn pick_at(
         };
         // The first pick's straight edge, in the subject's axes: what a second edge runs along.
         let along = first.filter(|_| tool == SheetTool::Linear).and_then(|(_, a)| e.document().find(&r, a)?.line(r.frame.forward));
+        let p = d.axes_of(id).inverse().transform_point2(p);
         let pick = ViewPick { e, id, r: &r, data: &data, snaps, sight, seen, along, tool, p, reach };
         // A vertex or a centre first (linear), else an edge, else a turned face's silhouette; a linear
         // dimension's silhouette also beats another silhouette's face of this view.
@@ -132,7 +133,10 @@ pub(super) fn pick_at(
             pick.silhouettes(&mut best);
         }
     }
-    best.0.map(|(_, _, id, a, m)| (id, a, m))
+    best.0.map(|(_, _, id, a, m)| {
+        let axes = d.axes_of(id);
+        (id, a, m.into_iter().map(|q| axes.transform_point2(q)).collect())
+    })
 }
 
 /// The best pick so far: its distance on the sheet, its depth, its view, its anchor, its mark.
@@ -309,6 +313,18 @@ pub(super) fn pick_mark(
     d: &Drawing,
     views: &mut ViewsCache,
     projection: Projection,
+    pick: &(Id, skraft_model::Anchor),
+) -> Option<Vec<DVec2>> {
+    let axes = d.axes_of(pick.0);
+    Some(mark_in_view(e, d, views, projection, pick)?.into_iter().map(|q| axes.transform_point2(q)).collect())
+}
+
+/// [`pick_mark`] in its view's axes.
+fn mark_in_view(
+    e: &Editor,
+    d: &Drawing,
+    views: &mut ViewsCache,
+    projection: Projection,
     (view, anchor): &(Id, skraft_model::Anchor),
 ) -> Option<Vec<DVec2>> {
     let (r, centre) = view_map(e, d, views, *view, projection)?;
@@ -319,7 +335,7 @@ pub(super) fn pick_mark(
     })
 }
 
-/// The dimension the picks and the pointer at `p` make (none while it needs more picks); a run along
+/// The dimension the picks and the pointer at `p` (in their view's container's axes) make (none while it needs more picks); a run along
 /// `settled` when there is one.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn dimension_of(
@@ -334,6 +350,7 @@ pub(super) fn dimension_of(
 ) -> Option<Dimension> {
     let (view, _) = picks.first()?;
     let (r, centre) = view_map(e, d, views, *view, projection)?;
+    let p = d.axes_of(*view).inverse().transform_point2(p);
     let found = |a: &skraft_model::Anchor| e.document().find(&r, a);
     let kind = match (tool, picks) {
         (SheetTool::Linear, [(_, a), (_, b)]) => {
@@ -433,7 +450,7 @@ pub(super) fn toggle_point(
     pick: (Id, skraft_model::Anchor),
 ) {
     let mut place = |x: &(Id, skraft_model::Anchor)| {
-        let q = *pick_mark(e, d, views, projection, x)?.first()?;
+        let q = *mark_in_view(e, d, views, projection, x)?.first()?;
         Some(match settled {
             Some(Orient::Vertical) => DVec2::new(0.0, q.y),
             Some(_) => DVec2::new(q.x, 0.0),

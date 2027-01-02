@@ -52,3 +52,50 @@ is open, the rest of the window is dimmed, but messages stay readable on top.
 <!-- src: f04b7286f58a -->
 The title bar at the top also contains the “File” menu, the undo and redo buttons, and a tab for
 each open document. To open this guide, choose “User Guide” in the “File” menu.
+
+<!-- src: bc70b742a295 -->
+## “Entity Info”
+
+<!-- src: 517227226121 -->
+This panel shows what is selected and lets you change it. Its title tells you what the item is and gives
+its dimensions. If there are several instances, their number appears below.
+
+<!-- src: f4da59aecc13 -->
+![The “Entity Info” of a part placed twice](../images/en/screen-02-entity-info.png)
+
+<!-- src: 16c2cac4c716 -->
+For a part, a module or a body, a line separates two sections:
+
+<!-- src: fd15022eadcc -->
+- **Above the line is what all the instances share**: the name, the material, the source, the finish,
+  the radius of a round… If you change something here, it changes on every instance.
+- **Below it, under the “Instance” title, is what belongs only to the selected instance**: its
+  “Instance name”, and its “Position” or, for a body, its “Role”.
+
+<!-- src: ac66f2e772d3 -->
+The “Role” of a body is “Machining” (it removes material), “Blank” (it adds material) or “Intersection”
+(only the material it overlaps is kept). The setting is grayed out when the body follows another part, and
+its tooltip tells you why.
+
+<!-- src: 1096487a3fd3 -->
+The panel grows by itself when the window is tall enough. To choose its height, drag its bottom edge.
+Double-click that edge to go back to the automatic height.
+
+<!-- src: 9d544e7282b3 -->
+## The order of the “Navigator”
+
+<!-- src: 768281855cf9 -->
+At each level of the tree, modules come before parts. Inside a part, compositions come before the other
+bodies. At first, the items of each kind are in the order you created them.
+
+<!-- src: 98720709ec13 -->
+Click “Sort by name”, the button to the right of the search field, to put the items of each kind in
+alphabetical order:
+
+<!-- src: dfcdf22d59bb -->
+1. First by the name of the module, part or body, so the instances of the same part stay together.
+2. Then by the name of the instance. Instances without a name come last.
+
+<!-- src: 5255cdef92d8 -->
+Numbers are sorted by value, so 2 comes before 10. Click the button again to go back to the order of
+creation. Only the display changes, not the model.

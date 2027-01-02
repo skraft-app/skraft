@@ -56,7 +56,7 @@ them like any other. When no document is open, the tab is empty.
 <!-- src: 539d48b754d2 -->
 **“Units”** sets how dimensions are written:
 
-<!-- src: 07d892b6b344 -->
+<!-- src: 4a8ef6991f0c -->
 - “Lengths”: the unit of the document. It also applies to a [value you type](values.md) without a
   unit.
 - “Decimals”: the number of digits after the decimal point, from 0 to 6. Only the display is
@@ -64,7 +64,13 @@ them like any other. When no document is open, the tab is empty.
 - “Show the unit”: "12.5 mm" rather than "12.5".
 - “Example”: a length written with the settings you chose. A ~ sign in front of it means that it is
   rounded.
-- “Currency”: the currency used for the prices of [materials](materials.md).
+- “Currency symbol”: the symbol used for the prices of [materials](materials.md) and for costs. Type
+  any symbol you like: €, CHF, zł. Skraft does not convert amounts, so changing the symbol only changes
+  what is displayed.
+- “Costs”: with or without cents. A price you typed always keeps its cents.
+
+<!-- src: 90343dfcdced -->
+The position of the symbol and the thousands separator follow your system settings.
 
 <!-- src: abf6a582400f -->
 To use these settings in your future documents, click “Use for new models”. Existing documents do

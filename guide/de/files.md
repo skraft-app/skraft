@@ -19,9 +19,11 @@ Skraft-Logo anklicken oder in der [“Befehlspalette”](palette.md) “Startsei
 <!-- src: ec068d16be2e -->
 ![Das Menü “Datei”](../images/de/files-02-menu.png)
 
-<!-- src: 904ff26175fe -->
+<!-- src: d5c399a380bb -->
 - “Neu” öffnet ein leeres Dokument in einem neuen Tab.
-- “Öffnen” öffnet eine Skraft-Datei (`.skraft`).
+- “Öffnen” öffnet eine Skraft-Datei (`.skraft`) oder die Skraft-Dateien in einem `.zip`-Archiv. Ein
+  Modell, das aus einem Archiv geöffnet wurde, hat noch keine eigene Datei. “Speichern” fragt deshalb,
+  wo es gespeichert werden soll.
 - “Importieren” öffnet eine STEP-Datei, ein Format, das CAD-Programme lesen, oder eine
   SketchUp-Datei (`.skp`) mit ihren Modulen. Was in SketchUp direkt oder über seinen Tag
   ausgeblendet ist, ist auch in Skraft zunächst ausgeblendet. Es lässt sich im “Navigator”
@@ -30,7 +32,9 @@ Skraft-Logo anklicken oder in der [“Befehlspalette”](palette.md) “Startsei
   die ein Teil in OpenCutList erhalten hat, werden übernommen. Wie in OpenCutList wird das größte
   Maß eines Teils zu seiner Länge und das kleinste zu seiner Dicke, außer wenn seine Achsen dort
   gesperrt sind. Mit “Neu ausrichten” lässt sich das danach ändern.
-- “Speichern” und “Speichern unter” speichern das Dokument in einer `.skraft`-Datei.
+- “Speichern” und “Speichern unter” speichern das Dokument in einer `.skraft`-Datei. Manche Websites,
+  darunter GitHub, lehnen diese Dateiendung ab. Um dort ein Modell anzuhängen, komprimieren Sie seine
+  Datei zuerst im Finder oder im Datei-Explorer zu einer `.zip`-Datei.
 - “Tab schließen” schließt das Dokument. Enthält es nicht gespeicherte Änderungen, bietet Skraft an,
   sie zu speichern.
 - “Über Skraft” zeigt die Version und die Lizenz an, “Benutzerhandbuch” öffnet dieses Handbuch.

@@ -282,6 +282,20 @@ pub fn marker(painter: &egui::Painter, at: egui::Pos2, m: Marker, theme: &Theme)
     }
 }
 
+/// What `held`, a point of an element, is measured from: `to`, the same point of the paper
+/// (docs/ui/drawing.md#the-point-an-element-is-held-by): a thin dashed line between them, a dot on the element,
+/// full when it is `chosen` (it stays so far when the paper changes), else hollow, a small cross
+/// on the paper, in a faded `ink`.
+pub fn anchored(painter: &egui::Painter, to: egui::Pos2, held: egui::Pos2, ink: egui::Color32, chosen: bool) {
+    dashed(painter, &[to, held], egui::Stroke::new(1.0, ink.gamma_multiply(0.45)), ALIGNMENT);
+    cross(painter, to, 4.0, egui::Stroke::new(1.0, ink.gamma_multiply(0.8)));
+    if chosen {
+        painter.circle_filled(held, 2.5, ink);
+    } else {
+        painter.circle(held, 2.5, egui::Color32::WHITE, egui::Stroke::new(1.0, ink));
+    }
+}
+
 /// An `×` on `at`, each arm `arm` points long: `fill` lines `width` wide over a wider
 /// `outline`, readable on any background.
 fn x_mark(painter: &egui::Painter, at: egui::Pos2, arm: f32, width: f32, fill: egui::Color32, outline: egui::Stroke) {

@@ -4,7 +4,7 @@
 use glam::DVec2;
 use serde::{Deserialize, Serialize};
 
-use crate::{Id, PartsGroup};
+use crate::{Id, PaperAnchor, PartsGroup};
 
 /// The default text height of a view's parts list (paper millimetres).
 pub const TABLE_TEXT_MM: f64 = 3.0;
@@ -13,8 +13,10 @@ pub const TABLE_TEXT_MM: f64 = 3.0;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct PartsTable {
     pub view: Id,
-    /// Its top left corner.
+    /// Where the point [`by`](Self::by) of its box is: it stays there as the table grows.
     pub at: DVec2,
+    #[serde(default = "top_left", skip_serializing_if = "is_top_left")]
+    pub by: PaperAnchor,
     /// The columns left out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub without: Vec<TableColumn>,
@@ -31,7 +33,12 @@ pub struct PartsTable {
 
 impl PartsTable {
     pub fn new(view: Id, at: DVec2) -> Self {
-        PartsTable { view, at, without: Vec::new(), by_group: false, groups: Vec::new(), text: None }
+        PartsTable { view, at, by: PaperAnchor::TopLeft, without: Vec::new(), by_group: false, groups: Vec::new(), text: None }
+    }
+
+    /// It where it is, its box `lo`–`hi`, placed by the point `by` of it from now on.
+    pub fn placed_by(&self, by: PaperAnchor, (lo, hi): (DVec2, DVec2)) -> Self {
+        PartsTable { by, at: by.of_box(lo, hi), ..self.clone() }
     }
 
     /// The columns it shows, in their order: the material is its groups' titles' when it has
@@ -43,6 +50,14 @@ impl PartsTable {
     pub fn text_mm(&self) -> f64 {
         self.text.unwrap_or(TABLE_TEXT_MM)
     }
+}
+
+fn top_left() -> PaperAnchor {
+    PaperAnchor::TopLeft
+}
+
+fn is_top_left(by: &PaperAnchor) -> bool {
+    *by == PaperAnchor::TopLeft
 }
 
 /// A column a view's parts list may show.

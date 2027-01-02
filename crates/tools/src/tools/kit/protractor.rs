@@ -7,8 +7,9 @@ use glam::DVec3;
 use crate::draw::{Drawer, Pen};
 use crate::tools::{Cx, INK};
 
-/// The protractor's graduations, which the cursor snaps to inside it (radians).
-pub(in crate::tools) const SNAP_STEP: f64 = std::f64::consts::PI / 12.0;
+/// The protractor's graduations, which the cursor snaps to inside it (radians), as an element turned
+/// on a sheet does.
+pub const SNAP_STEP: f64 = std::f64::consts::PI / 12.0;
 /// Radius of the protractor, in pixels.
 const PROTRACTOR_PX: f64 = 70.0;
 

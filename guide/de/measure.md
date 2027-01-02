@@ -1,10 +1,10 @@
-<!-- src: 05259b8253ff -->
-# Messen
+<!-- src: bee3f794a78b -->
+# Abstand messen
 
-<!-- src: 9a54e952f974 -->
-“Messen” gibt den Abstand zwischen zwei Punkten an und zeichnet Hilfslinien. Das sind gestrichelte
-Konstruktionslinien oder -kreise sowie Hilfspunkte in Form kleiner Kreuze. Alle Werkzeuge rasten
-danach an ihnen ein. Mit einer Hilfslinie lässt sich ein Teil oder eine Bohrung in einem genauen
+<!-- src: bb22ca64d3c9 -->
+“Abstand messen” gibt den Abstand zwischen zwei Punkten an und zeichnet Hilfslinien. Das sind
+gestrichelte Konstruktionslinien oder -kreise sowie Hilfspunkte in Form kleiner Kreuze. Alle Werkzeuge
+rasten danach an ihnen ein. Mit einer Hilfslinie lässt sich ein Teil oder eine Bohrung in einem genauen
 Abstand zu einer Kante platzieren.
 
 <!-- src: a8c76229be0b -->
@@ -13,11 +13,11 @@ Der Befehl befindet sich auf der Registerkarte “Prüfen” in der Gruppe “Me
 <!-- src: c1c2736dcbb4 -->
 ## Schritt für Schritt
 
-<!-- src: 6e422232caf0 -->
-1. “Messen” wählen.
+<!-- src: a759ee2b8b09 -->
+1. “Abstand messen” wählen.
 
-<!-- src: 3ce081a29961 -->
-   ![“Messen” in der Gruppe “Messen” des Menübands](../images/de/measure-01-tool.png)
+<!-- src: 6cfd1aeb691e -->
+   ![“Abstand messen” in der Gruppe “Messen” des Menübands](../images/de/measure-01-tool.png)
 
 <!-- src: 1a62727dea7b -->
 2. Für eine parallele Hilfslinie eine Kante anklicken, aber nicht an den Enden, in der Mitte oder an
@@ -70,8 +70,8 @@ Die Werte lassen sich direkt eintippen, ohne vorher in ein Feld zu klicken. Sie 
 Die Option befindet sich in der Karte des Werkzeugs unter dem Menüband. Die Einstellung bleibt für
 die nächste Verwendung gespeichert.
 
-<!-- src: d6d3e5fa6096 -->
-![Die Option “Hilfslinie” von “Messen”, nummeriert wie unten](../images/de/measure-04-options.png)
+<!-- src: be4cd74fe379 -->
+![Die Option “Hilfslinie” von “Abstand messen”, nummeriert wie unten](../images/de/measure-04-options.png)
 
 <!-- src: b7689f68e17f -->
 1. **“Hilfslinie”: “Auto”**: Die Hilfslinie richtet sich danach, was Sie anklicken. Bei einer Kante
@@ -129,6 +129,8 @@ Hilfslinie…). Cmd wechselt zur nächsten.
 <!-- src: 77c43a270dc4 -->
 ## Siehe auch
 
-<!-- src: e24f025b0379 -->
+<!-- src: 825190217c58 -->
+- [Winkel messen](measure-angle.md): der Winkel zwischen zwei Kanten oder zwei Flächen und eine
+  Hilfslinie in einem bestimmten Winkel.
 - [Schnittebene](section.md): das Innere der Teile sichtbar machen.
 - [Werte eingeben](values.md): Einheiten, Berechnungen, Listen.

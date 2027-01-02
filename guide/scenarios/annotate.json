@@ -820,6 +820,10 @@
    "window": true
   },
   {
+   "shot": "annotate-15-position",
+   "around": "card:view.entity_info"
+  },
+  {
    "call": "app.run",
    "params": {
     "id": "view.entity_info"
@@ -1266,6 +1270,92 @@
   {
    "shot": "annotate-07-iso",
    "around": "sheet_paper:24"
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      150,
+      105
+     ]
+    }
+   },
+   "window": true,
+   "note": "The iso view turned by its handle, about 2° off 30: it snaps there, its dimensions with it; then undone."
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.drag",
+   "params": {
+    "from": {
+     "handle": "sheet_turn:25"
+    },
+    "to": {
+     "paper": [
+      121.8,
+      158
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "model.document",
+   "window": true,
+   "expect": {
+    "/file/document/drawing/presentations/0/sheets/1/elements/0/rotation": 0.5235987755982988
+   }
+  },
+  {
+   "shot": "annotate-16-turn",
+   "around": "sheet_paper:24"
+  },
+  {
+   "call": "app.run",
+   "params": {
+    "id": "edit.undo"
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "paper": [
+      280,
+      190
+     ]
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
   },
   {
    "call": "ui.click",

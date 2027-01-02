@@ -36,6 +36,7 @@ fn base(look: Look) -> ElementKind {
         explode: DVec3::ZERO,
         margin: 0.0,
         border: None,
+        size: None,
     })
 }
 
@@ -55,6 +56,7 @@ fn projected(base: Id, side: Side) -> ElementKind {
         explode: DVec3::ZERO,
         margin: 0.0,
         border: None,
+        size: None,
     })
 }
 
@@ -67,15 +69,15 @@ fn line() -> ElementKind {
 }
 
 fn text(at: DVec2) -> ElementKind {
-    ElementKind::Text { at, text: "{client}".into(), size: 3.5, centred: false }
+    ElementKind::Text { at, text: "{client}".into(), size: 3.5, by: PaperAnchor::BottomLeft }
 }
 
 pub(super) fn occurrence(composition: Id, place: Place) -> ElementKind {
-    ElementKind::Occurrence(drawing::Occurrence { composition, place, props: Props::default() })
+    ElementKind::Occurrence(drawing::Occurrence::new(composition, place))
 }
 
 fn add_to(h: &mut History, to: Container, element: ElementKind) -> Result<Id> {
-    h.apply(Operation::AddElement { to, element }).map(|o| o.element.unwrap())
+    h.apply(Operation::AddElement { to, anchor: None, element }).map(|o| o.element.unwrap())
 }
 
 pub(super) fn add(h: &mut History, sheet: Id, element: ElementKind) -> Result<Id> {
@@ -235,6 +237,7 @@ fn views_refuse_loops_perspective_bases_and_bad_values() {
         explode: DVec3::ZERO,
         margin: 0.0,
         border: None,
+        size: None,
     });
     assert!(matches!(add(&mut h, s, gone).unwrap_err(), Error::Invalid(Refusal::BadElement)));
 }
@@ -264,9 +267,11 @@ fn an_anchored_composition_follows_the_corner_of_any_paper() {
     let a3 = sheet(&mut h);
     let a4 = sheet_of(&mut h, None, Paper::A4);
     let (composition, first) = composition_with(&mut h, a3, rect(), "Cartouche");
-    let place = Place::anchored(Corner::BottomRight, DVec2::new(-10.0, 10.0));
-    h.apply(Operation::SetElement { element: first, kind: occurrence(composition, place) }).unwrap();
-    add(&mut h, a4, occurrence(composition, place)).unwrap();
+    let anchor = PaperAnchor::BottomRight;
+    let at_corner = |p: Paper| occurrence(composition, Place::at(anchor.on(p) + DVec2::new(-10.0, 10.0)));
+    h.apply(Operation::SetElement { element: first, kind: at_corner(Paper::A3) }).unwrap();
+    h.apply(Operation::SetAnchor { element: first, anchor: Some(anchor) }).unwrap();
+    h.apply(Operation::AddElement { to: Container::Sheet(a4), element: at_corner(Paper::A4), anchor: Some(anchor) }).unwrap();
     let at = |h: &History, s: Id| h.document().drawing().placed(s)[0].transform.translation;
     assert!(near(at(&h, a3), DVec2::new(410.0, 10.0)));
     assert!(near(at(&h, a4), DVec2::new(287.0, 10.0)), "at its own corner");
@@ -278,10 +283,13 @@ fn an_anchored_composition_follows_the_corner_of_any_paper() {
     let d = h.document().drawing();
     assert_eq!((d.placed(a3).len(), d.placed(a4).len()), (2, 2));
     for (corner, want) in [
-        (Corner::BottomLeft, DVec2::ZERO),
-        (Corner::BottomRight, DVec2::new(297.0, 0.0)),
-        (Corner::TopLeft, DVec2::new(0.0, 210.0)),
-        (Corner::TopRight, DVec2::new(297.0, 210.0)),
+        (PaperAnchor::BottomLeft, DVec2::ZERO),
+        (PaperAnchor::BottomRight, DVec2::new(297.0, 0.0)),
+        (PaperAnchor::TopLeft, DVec2::new(0.0, 210.0)),
+        (PaperAnchor::TopRight, DVec2::new(297.0, 210.0)),
+        (PaperAnchor::Top, DVec2::new(148.5, 210.0)),
+        (PaperAnchor::Right, DVec2::new(297.0, 105.0)),
+        (PaperAnchor::Center, DVec2::new(148.5, 105.0)),
     ] {
         assert_eq!(corner.on(Paper::A4), want);
     }
@@ -292,11 +300,11 @@ fn occurrences_nest_turn_and_pass_on_hidden_and_locked() {
     let mut h = History::new(Document::new());
     let s = sheet(&mut h);
     let (inner, inner_i) = composition_with(&mut h, s, line(), "Inner");
-    let turned = Place { corner: None, at: DVec2::new(1.0, 0.0), rotation: std::f64::consts::FRAC_PI_2 };
+    let turned = Place { at: DVec2::new(1.0, 0.0), rotation: std::f64::consts::FRAC_PI_2 };
     h.apply(Operation::SetElement { element: inner_i, kind: occurrence(inner, turned) }).unwrap();
     let outer_i = compose(&mut h, vec![inner_i], Some("Outer"));
     let outer = composition_of(&h, outer_i);
-    h.apply(Operation::SetElement { element: outer_i, kind: occurrence(outer, Place::free(DVec2::new(10.0, 20.0))) }).unwrap();
+    h.apply(Operation::SetElement { element: outer_i, kind: occurrence(outer, Place::at(DVec2::new(10.0, 20.0))) }).unwrap();
     let d = h.document().drawing();
     let p = &d.placed(s)[0];
     assert_eq!(p.path, vec![outer_i, inner_i], "the occurrences down to it");
@@ -349,7 +357,7 @@ fn grouping_takes_a_views_family_and_copies_stay_linked() {
     assert!(near(d.resolve(right).unwrap().at, DVec2::new(180.0, 150.0)), "still where it was");
     assert_eq!(d.view_ids().collect::<Vec<_>>(), vec![f, right], "those in compositions too");
     // A copy shares it; made unique, it has its own, its projection on its own view.
-    let copy = add(&mut h, s, occurrence(b, Place::free(DVec2::new(20.0, 30.0)))).unwrap();
+    let copy = add(&mut h, s, occurrence(b, Place::at(DVec2::new(20.0, 30.0)))).unwrap();
     assert_eq!(h.document().drawing().occurrences_of(b).len(), 2);
     assert_eq!(h.document().drawing().composition_uses().get(&b), Some(&2));
     let own = h.apply(Operation::MakeOccurrenceUnique { occurrence: copy }).unwrap().composition.unwrap();
@@ -382,7 +390,7 @@ fn compositions_refuse_to_hold_themselves() {
     let s = sheet(&mut h);
     let (a, _) = composition_with(&mut h, s, rect(), "A");
     let (b, _) = composition_with(&mut h, s, line(), "B");
-    let free = Place::free(DVec2::ZERO);
+    let free = Place::at(DVec2::ZERO);
     assert!(matches!(
         add_to(&mut h, Container::Composition(a), occurrence(a, free)).unwrap_err(),
         Error::Invalid(Refusal::CompositionLoop)
@@ -392,23 +400,46 @@ fn compositions_refuse_to_hold_themselves() {
         add_to(&mut h, Container::Composition(a), occurrence(b, free)).unwrap_err(),
         Error::Invalid(Refusal::CompositionLoop)
     ));
-    let corner = Place::anchored(Corner::TopLeft, DVec2::ZERO);
-    assert!(
-        matches!(add_to(&mut h, Container::Composition(b), occurrence(a, corner)).unwrap_err(), Error::Invalid(Refusal::BadElement)),
-        "no paper in a composition"
-    );
     assert!(matches!(add(&mut h, s, occurrence(Id(9999), free)).unwrap_err(), Error::NotFound(Id(9999))));
 }
 
 #[test]
-fn a_turned_occurrence_ungroups_only_what_turns() {
+fn an_element_keeps_the_point_it_is_held_by_in_a_composition() {
     let mut h = History::new(Document::new());
     let s = sheet(&mut h);
-    let turned = Place { corner: None, at: DVec2::new(10.0, 0.0), rotation: std::f64::consts::FRAC_PI_2 };
+    let to = Container::Sheet(s);
+    let held = Operation::AddElement { to, element: line(), anchor: Some(PaperAnchor::TopRight) };
+    let id = h.apply(held).unwrap().element.unwrap();
+    let by = |h: &History, id: Id| h.document().drawing().element(id).unwrap().anchor;
+    let group = |h: &mut History, id: Id| h.apply(Operation::GroupElements { elements: vec![id], name: None }).unwrap().element.unwrap();
+    let ungroup = |h: &mut History, id: Id| h.apply(Operation::UngroupOccurrence { occurrence: id }).unwrap().elements[0];
+    let made = group(&mut h, id);
+    assert_eq!((by(&h, made), by(&h, id)), (None, Some(PaperAnchor::TopRight)));
+    let back = ungroup(&mut h, made);
+    assert_eq!(by(&h, back), Some(PaperAnchor::TopRight), "as it was");
+    // What an anchored composition held together follows the paper together.
+    let made = group(&mut h, back);
+    h.apply(Operation::SetAnchor { element: made, anchor: Some(PaperAnchor::BottomLeft) }).unwrap();
+    let back = ungroup(&mut h, made);
+    assert_eq!(by(&h, back), Some(PaperAnchor::BottomLeft));
+}
+
+#[test]
+fn a_turned_occurrence_ungroups_with_its_turn() {
+    let mut h = History::new(Document::new());
+    let s = sheet(&mut h);
+    let turned = Place { at: DVec2::new(10.0, 0.0), rotation: std::f64::consts::FRAC_PI_2 };
     let (a, ai) = composition_with(&mut h, s, rect(), "A");
     h.apply(Operation::SetElement { element: ai, kind: occurrence(a, turned) }).unwrap();
-    let err = h.apply(Operation::UngroupOccurrence { occurrence: ai }).unwrap_err();
-    assert!(matches!(err, Error::Invalid(Refusal::TurnedOccurrence)));
+    let shown = |h: &History| {
+        let placed = h.document().drawing().placed(s);
+        let ElementKind::Rect { min, max } = placed[0].element.kind else { panic!() };
+        corners_through(placed[0].transform, (min, max))
+    };
+    let was = shown(&h);
+    let out = h.apply(Operation::UngroupOccurrence { occurrence: ai }).unwrap().elements;
+    assert!(shown(&h).iter().zip(was).all(|(p, q)| near(*p, q)));
+    assert_eq!(h.document().drawing().element(out[0]).unwrap().rotation, std::f64::consts::FRAC_PI_2);
     let (b, bi) = composition_with(&mut h, s, line(), "B");
     h.apply(Operation::SetElement { element: bi, kind: occurrence(b, turned) }).unwrap();
     let out = h.apply(Operation::UngroupOccurrence { occurrence: bi }).unwrap().elements;
@@ -419,7 +450,7 @@ fn a_turned_occurrence_ungroups_only_what_turns() {
     assert!(h.document().drawing().composition(b).is_some(), "named: it stays");
     h.apply(Operation::DeleteComposition { composition: a }).unwrap();
     let d = h.document().drawing();
-    assert!(d.composition(a).is_none() && d.element(ai).is_none(), "with its occurrences");
+    assert!(d.composition(a).is_none() && d.element(ai).is_none());
     h.apply(Operation::RenameComposition { composition: b, name: "Logo".into() }).unwrap();
     assert_eq!(h.document().drawing().composition(b).unwrap().name, "Logo");
     assert!(h.apply(Operation::RenameComposition { composition: b, name: "  ".into() }).is_err());
@@ -446,7 +477,7 @@ fn presentations_number_their_sheets_and_project_their_way() {
     let right = add(&mut h, a1, projected(f, Side::Right)).unwrap();
     let i = compose(&mut h, vec![f], Some("Vues"));
     let b = composition_of(&h, i);
-    add(&mut h, c1, occurrence(b, Place::free(DVec2::ZERO))).unwrap();
+    add(&mut h, c1, occurrence(b, Place::at(DVec2::ZERO))).unwrap();
     let d = h.document().drawing();
     let of = |s: Id| d.placed(s).iter().find(|p| p.element.id == right).unwrap().projection;
     assert_eq!((of(a1), of(c1)), (Projection::FirstAngle, Projection::ThirdAngle));
@@ -545,8 +576,14 @@ fn pasting_in_its_document_keeps_families_and_links() {
     assert_ne!(view.id, f);
     assert!(near(d.resolve(view.id).unwrap().at, DVec2::new(105.0, 145.0)), "moved");
     assert!(there.iter().any(|e| e.kind.hung_on() == Some(view.id)), "its projection on its own copy");
-    let inst = there.iter().find_map(|e| e.kind.occurrence()).unwrap();
-    assert_eq!((inst.place.corner, inst.place.at), (Some(Corner::BottomRight), DVec2::new(-5.0, 5.0)), "from its corner");
+    let inst = there.iter().find(|e| e.kind.occurrence().is_some()).unwrap();
+    let at = |e: &Element| e.kind.occurrence().unwrap().place.at;
+    assert_eq!((inst.anchor, at(inst)), (Some(PaperAnchor::BottomRight), DVec2::new(415.0, 5.0)), "where it is asked");
+    // In place, on the other paper: as far from its corner.
+    let in_place = Operation::PasteElements { fragment: fragment.clone(), to: Container::Sheet(s2), offset: DVec2::ZERO, linked: true };
+    let out = h.apply(in_place).unwrap().elements;
+    let inst = out.iter().map(|id| h.document().drawing().element(*id).unwrap()).find(|e| e.kind.occurrence().is_some()).unwrap();
+    assert_eq!(at(inst), DVec2::new(287.0, 10.0));
     // Into itself: refused.
     let err = h.apply(paste(Container::Composition(c), true)).unwrap_err();
     assert!(matches!(err, Error::Invalid(Refusal::CompositionLoop)), "{err:?}");
@@ -631,8 +668,9 @@ fn elements_move_between_sheets_with_what_hangs_on_them() {
     assert!(d.sheet(a3).unwrap().elements.is_empty());
     assert_eq!(d.container_of(right), Some(Container::Sheet(a4)));
     assert!(near(d.resolve(f).unwrap().at, DVec2::new(90.0, 150.0)), "by the offset");
-    let p = d.element(i).unwrap().kind.occurrence().unwrap().place;
-    assert_eq!((p.corner, p.at), (Some(Corner::BottomRight), DVec2::new(-10.0, 10.0)), "keeps its corner");
+    let el = d.element(i).unwrap();
+    let at = el.kind.occurrence().unwrap().place.at;
+    assert_eq!((el.anchor, at), (Some(PaperAnchor::BottomRight), DVec2::new(287.0, 10.0)), "keeps its corner");
     h.undo();
     assert_eq!(h.document().drawing().sheet(a3).unwrap().elements.len(), 3, "one step");
     // A copy: ids of its own, the source left.
@@ -677,20 +715,47 @@ fn a_sheet_is_copied_with_what_hangs_on_its_views() {
 /// A named composition holding a rectangle, its occurrence anchored 10 mm from the bottom right.
 fn anchored_composition(h: &mut History, s: Id) -> (Id, Id) {
     let (c, i) = composition_with(h, s, rect(), "Cartouche");
-    let place = Place::anchored(Corner::BottomRight, DVec2::new(-10.0, 10.0));
+    let (anchor, paper) = (PaperAnchor::BottomRight, h.document().drawing().sheet(s).unwrap().paper);
+    let place = Place::at(anchor.on(paper) + DVec2::new(-10.0, 10.0));
     h.apply(Operation::SetElement { element: i, kind: occurrence(c, place) }).unwrap();
+    h.apply(Operation::SetAnchor { element: i, anchor: Some(anchor) }).unwrap();
     (c, i)
 }
 
 #[test]
-fn a_place_keeps_where_it_is_when_its_corner_changes() {
-    let start = Place { corner: Some(Corner::BottomRight), at: DVec2::new(-10.0, 10.0), rotation: 0.5 };
-    let a3 = Paper::A3;
-    let free = start.with_corner(None, a3);
-    assert_eq!((free.corner, free.at, free.rotation), (None, DVec2::new(410.0, 10.0), 0.5));
-    let top = free.with_corner(Some(Corner::TopLeft), a3);
-    assert_eq!((top.corner, top.at), (Some(Corner::TopLeft), DVec2::new(410.0, -287.0)));
-    assert!(near(top.origin(Some(a3)), start.origin(Some(a3))));
+fn a_place_turns_about_a_point() {
+    // Its origin 20 left of the point: a quarter turn takes it 20 below.
+    let (place, c) = (Place::at(DVec2::new(247.0, 20.0)), DVec2::new(267.0, 20.0));
+    let turned = place.turned_about(c, std::f64::consts::FRAC_PI_2);
+    assert!(near(turned.at, DVec2::new(267.0, 0.0)) && turned.rotation == std::f64::consts::FRAC_PI_2);
+    assert!(near(turned.turned_about(c, 0.0).at, place.at));
+}
+
+/// Anchored, each kind stays as far from its point of the paper, a view with its projections; a
+/// projected view has no anchor.
+#[test]
+fn what_is_anchored_stays_as_far_from_its_point_of_the_paper() {
+    let mut h = History::new(Document::new());
+    let s = sheet(&mut h);
+    let f = add(&mut h, s, front()).unwrap();
+    let right = add(&mut h, s, projected(f, Side::Right)).unwrap();
+    let t = add(&mut h, s, text(DVec2::new(210.0, 280.0))).unwrap();
+    let free = add(&mut h, s, text(DVec2::new(20.0, 20.0))).unwrap();
+    let before = h.document().drawing().resolve(f).unwrap().at;
+    h.apply(Operation::SetAnchor { element: f, anchor: Some(PaperAnchor::Center) }).unwrap();
+    h.apply(Operation::SetAnchor { element: t, anchor: Some(PaperAnchor::Top) }).unwrap();
+    let err = h.apply(Operation::SetAnchor { element: right, anchor: Some(PaperAnchor::Top) }).unwrap_err();
+    assert!(matches!(err, Error::Invalid(Refusal::BadElement)));
+    assert!(near(h.document().drawing().resolve(f).unwrap().at, before), "anchored where it is");
+    h.apply(Operation::SetSheet { sheet: s, name: "A".into(), paper: Paper::A4, grid: 0.0, border: None }).unwrap();
+    let d = h.document().drawing();
+    let at = |id: Id| match &d.element(id).unwrap().kind {
+        ElementKind::Text { at, .. } => *at,
+        k => panic!("{k:?}"),
+    };
+    assert!(near(d.resolve(f).unwrap().at, before + (Paper::A4.size() - Paper::A3.size()) / 2.0));
+    assert!(near(at(t), DVec2::new(148.5, 193.0)));
+    assert_eq!(at(free), DVec2::new(20.0, 20.0));
 }
 
 #[test]
@@ -700,9 +765,13 @@ fn field_names_are_read_from_the_texts_through_the_occurrences() {
     let mut h = History::new(Document::new());
     let s = sheet(&mut h);
     let (b, _) = composition_with(&mut h, s, text(DVec2::ZERO), "Cartouche");
-    let (_, outer) =
-        composition_with(&mut h, s, ElementKind::Text { at: DVec2::ONE, text: "{indice}".into(), size: 3.0, centred: false }, "Autre");
-    let inner = add(&mut h, s, occurrence(b, Place::free(DVec2::ZERO))).unwrap();
+    let (_, outer) = composition_with(
+        &mut h,
+        s,
+        ElementKind::Text { at: DVec2::ONE, text: "{indice}".into(), size: 3.0, by: PaperAnchor::BottomLeft },
+        "Autre",
+    );
+    let inner = add(&mut h, s, occurrence(b, Place::at(DVec2::ZERO))).unwrap();
     let g = compose(&mut h, vec![outer, inner], None);
     let d = h.document().drawing();
     let names: Vec<String> = d.field_names(&d.sheet(s).unwrap().elements).into_iter().collect();
@@ -744,12 +813,14 @@ fn a_drawing_goes_through_the_file() {
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
+            size: None,
         }),
     )
     .unwrap();
     add(&mut h, s, projected(front, Side::Below)).unwrap();
     let (composition, _) = composition_with(&mut h, s, rect(), "Cartouche");
-    add(&mut h, s, occurrence(composition, Place::anchored(Corner::TopRight, DVec2::new(-5.0, -5.0)))).unwrap();
+    let held = occurrence(composition, Place::at(DVec2::new(415.0, 292.0)));
+    h.apply(Operation::AddElement { to: Container::Sheet(s), element: held, anchor: Some(PaperAnchor::TopRight) }).unwrap();
     let p = h.document().drawing().presentations[0].clone();
     h.apply(Operation::SetPresentation { presentation: p.id, name: "Atelier".into(), projection: Projection::ThirdAngle }).unwrap();
     let bytes = h.document().to_file().unwrap();
@@ -761,7 +832,7 @@ fn a_drawing_goes_through_the_file() {
     // A composition holding itself is refused.
     let mut bad = h.document().clone();
     let id = bad.fresh_id();
-    let looped = Element::new(id, occurrence(composition, Place::free(DVec2::ZERO)));
+    let looped = Element::new(id, occurrence(composition, Place::at(DVec2::ZERO)));
     Arc::make_mut(&mut bad.drawing).compositions.get_mut(&composition).unwrap().elements.push(looped);
     assert!(matches!(Document::from_file(&bad.to_file().unwrap()), Err(Error::File(FileError::BadDrawing(i))) if i == id));
 }
@@ -1401,7 +1472,10 @@ fn a_drawn_sheet_shows_a_materials_group_as_it_is_now() {
     let view = ElementKind::View(View { kind: ViewKind::Base { subject: subject.clone(), look, scale, at }, ..base });
     let elements = vec![view, ElementKind::Marks(Marks::new(Id(0))), ElementKind::PartsTable(PartsTable::new(Id(0), DVec2::ZERO))];
     let before = h.document().drawing().clone();
-    let drawn = |elements| crate::DrawnSheet { name: Some("Caisson".into()), elements };
+    let drawn = |elements: Vec<ElementKind>| crate::DrawnSheet {
+        name: Some("Caisson".into()),
+        elements: elements.into_iter().map(Into::into).collect(),
+    };
     let add = |sheets| Operation::AddDrawnSheets { presentation: None, paper: Paper::DEFAULT, sheets };
     let sheet = h.apply(add(vec![drawn(elements.clone()), drawn(elements)])).unwrap().sheet.unwrap();
     let made = h.document().drawing().elements_in(Container::Sheet(sheet)).unwrap().to_vec();
@@ -1721,4 +1795,84 @@ fn a_view_keeps_its_parts_when_they_change_place_in_the_tree() {
     // One undo, one step back, the drawing with the model.
     h.undo();
     follow(&h, &[freed, shelf]);
+}
+
+#[test]
+fn a_distance_from_a_paper_anchor_goes_into_the_paper() {
+    let paper = Paper { width: 300.0, height: 200.0 };
+    let at = DVec2::new(290.0, 190.0);
+    for (a, want) in [
+        (PaperAnchor::BottomLeft, DVec2::new(290.0, 190.0)),
+        (PaperAnchor::TopRight, DVec2::new(10.0, 10.0)),
+        (PaperAnchor::TopLeft, DVec2::new(290.0, 10.0)),
+        (PaperAnchor::BottomRight, DVec2::new(10.0, 190.0)),
+        (PaperAnchor::Center, DVec2::new(140.0, 90.0)),
+        (PaperAnchor::Top, DVec2::new(140.0, 10.0)),
+    ] {
+        assert_eq!(a.distance_to(paper, at), want, "{a:?}");
+    }
+}
+
+#[test]
+fn an_element_turns_about_its_middle() {
+    let mut h = History::new(Document::new());
+    let s = sheet(&mut h);
+    let id = add(&mut h, s, rect()).unwrap();
+    let bounds = (DVec2::ZERO, DVec2::new(10.0, 5.0));
+    let el = h.document().drawing().element(id).unwrap().clone();
+    let turned = el.turned(std::f64::consts::FRAC_PI_2, bounds);
+    h.apply(Operation::TurnElement { element: id, rotation: turned.rotation, kind: turned.kind.clone() }).unwrap();
+    let placed = &h.document().drawing().placed(s)[0];
+    let ElementKind::Rect { min, max } = placed.element.kind else { panic!() };
+    let (lo, hi) = box_through(placed.transform, (min, max));
+    assert!(near(lo, DVec2::new(2.5, -2.5)) && near(hi, DVec2::new(7.5, 7.5)), "{lo} {hi}");
+    // Its bottom left corner on the paper is another one of it.
+    let el = h.document().drawing().element(id).unwrap();
+    assert_eq!((el.held_by(), el.held_own()), (PaperAnchor::BottomLeft, PaperAnchor::TopLeft));
+    assert!(near(placed.transform.transform_point2(el.held_own().of_box(min, max)), lo));
+    // And back.
+    let back = el.turned(0.0, (min, max));
+    let ElementKind::Rect { min, .. } = back.kind else { panic!() };
+    assert!(near(min, DVec2::ZERO) && back.rotation == 0.0);
+}
+
+#[test]
+fn what_hangs_on_a_view_turns_with_it_and_not_alone() {
+    let mut h = History::new(Document::new());
+    let s = sheet(&mut h);
+    let front = add(&mut h, s, base(Look::Standard(Direction::Front))).unwrap();
+    let left = add(&mut h, s, projected(front, Side::Right)).unwrap();
+    let kind = |h: &History, id: Id| h.document().drawing().element(id).unwrap().kind.clone();
+    let k = kind(&h, front);
+    h.apply(Operation::TurnElement { element: front, rotation: 0.5, kind: k }).unwrap();
+    let d = h.document().drawing();
+    assert_eq!(d.axes_of(left), d.axes_of(front));
+    assert!(d.placed(s).iter().all(|p| p.transform == d.axes_of(front)));
+    let k = kind(&h, left);
+    assert!(h.apply(Operation::TurnElement { element: left, rotation: 0.5, kind: k }).is_err());
+    let l = add(&mut h, s, line()).unwrap();
+    assert!(h.apply(Operation::TurnElement { element: l, rotation: 0.5, kind: line() }).is_err());
+    let r = add(&mut h, s, rect()).unwrap();
+    assert!(h.apply(Operation::TurnElement { element: r, rotation: f64::NAN, kind: rect() }).is_err());
+}
+
+#[test]
+fn a_turned_element_moves_straight_and_keeps_its_turn_in_the_file() {
+    let mut h = History::new(Document::new());
+    let s = sheet(&mut h);
+    let id = add(&mut h, s, rect()).unwrap();
+    h.apply(Operation::TurnElement { element: id, rotation: 0.5, kind: rect() }).unwrap();
+    h.apply(Operation::SetAnchor { element: id, anchor: Some(PaperAnchor::TopRight) }).unwrap();
+    let el = h.document().drawing().element(id).unwrap().clone();
+    let at = |el: &Element| {
+        let ElementKind::Rect { min, .. } = el.kind else { panic!() };
+        el.axes().transform_point2(min)
+    };
+    let mut other = el.clone();
+    other.follow(Paper::A3, Paper::A4);
+    let (from, to) = (PaperAnchor::TopRight.on(Paper::A3), PaperAnchor::TopRight.on(Paper::A4));
+    assert!(near(at(&other) - at(&el), to - from) && other.rotation == 0.5);
+    let json = serde_json::to_value(&el).unwrap();
+    assert_eq!(json["rotation"], 0.5);
+    assert_eq!(serde_json::from_value::<Element>(json).unwrap(), el);
 }

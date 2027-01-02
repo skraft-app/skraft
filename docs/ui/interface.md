@@ -31,12 +31,17 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   `view.materials`, `view.navigator` (on a sheet, the drawing's tree:
   docs/ui/drawing.md#navigator), `view.library` (on a sheet, the compositions:
   docs/ui/drawing.md#the-compositions-card) (command palette, shortcuts) close or show each one
-  (`PanelId::command`). A card keeps the height given by dragging its bottom edge (double click: its own again), except the
+  (`PanelId::command`). A card keeps the height given by dragging its bottom edge, except the
   last unfolded list of its column (Materials, Navigator or Library; never Entity info, which would only
   grow empty: `PanelId::fills`), which fills the height left. Without a height
-  given, Entity info grows to a part's whole form where the filling card keeps some rows
-  (`PanelId::roomy_height`, `FILLER_ROOM`). **Why** not that height everywhere: in a window 800
-  points high, it left the navigator a single row. A card keeps a least height, more
+  given, a list has its default one and Entity info follows its content (`Card::own_height`): it
+  grows to the tallest one shown since the app started, past 280 points only where the filling
+  card keeps some rows (`FILLER_ROOM`), and never shrinks by itself. **Why:** following each
+  selection both ways, the cards under it would jump at each click; growing whatever the room, in
+  a window 800 points high, it left the navigator a single row. A double click on the bottom edge
+  gives a card its own height again, Entity info's fitted to what it shows then, over the
+  filling card's rows if need be (`Card::fit`): from there it still grows; only a drag fixes its
+  height. A card keeps a least height, more
   for one opening on tabs and a search (Materials, Library: room for them and some of the list,
   `TABBED_MIN`); its body is cut at its bottom, never growing over what is under it (the status
   bar), and no line separates its title from its tabs, whose band goes on from the title's; the inner edge sets the column's
@@ -446,7 +451,9 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   **`joined_fields`**, several values of one thing in one frame (a position's X, Y and Z), a thin
   line between them, each a `Field::joined`: after its letter, to the left, its « × » under the
   pointer only, where it hides nothing of the value; one under the other when they do not fit
-  (`joined_least`).
+  (`joined_least`). Its tip shows beside it (`Tip::tip_by`), not over the value below.
+  **`point_grid`**, the nine points of a box to pick one from, the one in use full when it was chosen and hollow
+  when it is the default (`PointUse`), each with its name in a tip.
 - **A card's title bar** (`card.rs`): **`card_title`**, the band of a side panel's or the parts
   list's header, the title semibold at its left, cut with « … » before the tools laid from its
   right end (framed buttons on a band's ground, as a block's title's); **`card_chevron`**, the

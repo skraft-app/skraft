@@ -83,16 +83,16 @@ pub fn drawing_pdf(
             'element: {
                 match &el.kind {
                     ElementKind::View(v) => print_view(&mut surface, e, shown, v, h, &mut picture),
-                    ElementKind::Text { at: base, text, size, centred } => {
+                    ElementKind::Text { at: base, text, size, by } => {
                         let words = fields.fill(text, &shown.path);
                         let lines: Vec<&str> = words.lines().collect();
                         let n = lines.len().max(1);
-                        let left = if *centred { base.x - text_box(ctx, &words, *size).x / 2.0 } else { base.x };
+                        let base = *base - by.of_box(DVec2::ZERO, text_box(ctx, &words, *size));
                         // Bottom anchored, as on the sheet: the last line's baseline a descent up.
                         for (i, line) in lines.iter().enumerate() {
                             let baseline = base.y + 0.25 * size + (n - 1 - i) as f64 * LINE_STEP_EM * size;
                             surface.draw_text(
-                                at(DVec2::new(left, baseline)),
+                                at(DVec2::new(base.x, baseline)),
                                 font.clone(),
                                 (size * PT) as f32,
                                 line,
@@ -127,7 +127,7 @@ pub fn drawing_pdf(
                     }
                     ElementKind::PartsTable(t) => {
                         let laid = views.table(ctx, e, d, t);
-                        push_paper_points(&mut surface, at(t.at), laid.scale);
+                        push_paper_points(&mut surface, at(laid.top_left(t)), laid.scale);
                         laid.draw(&mut PdfCanvas { surface: &mut surface, fonts: &fonts, ctx });
                         surface.pop();
                     }
@@ -430,13 +430,15 @@ mod tests {
                 explode: glam::DVec3::ZERO,
                 margin: 0.0,
                 border: None,
+                size: None,
             })
         };
         let base =
             ViewKind::Base { subject: Subject::Model, look: Look::Standard(Direction::Front), scale: 0.1, at: DVec2::new(110.0, 110.0) };
-        let front = e.apply(Operation::AddElement { to, element: view(base) }).unwrap().unwrap().element.unwrap();
+        let front = e.apply(Operation::AddElement { to, anchor: None, element: view(base) }).unwrap().unwrap().element.unwrap();
         for (side, distance) in [(Side::Right, 150.0), (Side::Above, 110.0)] {
-            e.apply(Operation::AddElement { to, element: view(ViewKind::Projected { base: front, side, distance }) }).unwrap();
+            e.apply(Operation::AddElement { to, anchor: None, element: view(ViewKind::Projected { base: front, side, distance }) })
+                .unwrap();
         }
         hold.settle(|| e.poll());
         let presentation = e.document().drawing().presentations[0].id;
@@ -507,12 +509,16 @@ mod tests {
         let mut e = Editor::new(Document::new(), Box::new(skraft_kernel::Held::default()));
         let made = e.apply(Operation::AddPresentation { name: None, paper: Some(skraft_model::Paper::A3) }).unwrap().unwrap();
         let (p, s) = (made.presentation.unwrap(), made.sheet.unwrap());
-        let text = |t: &str| ElementKind::Text { at: DVec2::ZERO, text: t.into(), size: 3.0, centred: false };
+        let text = |t: &str| ElementKind::Text { at: DVec2::ZERO, text: t.into(), size: 3.0, by: skraft_model::PaperAnchor::BottomLeft };
         for t in ["{client} {indice} {date}", "{sheet.number}"] {
-            e.apply(Operation::AddElement { to: Container::Sheet(s), element: text(t) }).unwrap();
+            e.apply(Operation::AddElement { to: Container::Sheet(s), anchor: None, element: text(t) }).unwrap();
         }
-        let hidden =
-            e.apply(Operation::AddElement { to: Container::Sheet(s), element: text("{secret}") }).unwrap().unwrap().element.unwrap();
+        let hidden = e
+            .apply(Operation::AddElement { to: Container::Sheet(s), anchor: None, element: text("{secret}") })
+            .unwrap()
+            .unwrap()
+            .element
+            .unwrap();
         e.apply(Operation::SetElementState { elements: vec![hidden], hidden: Some(true), locked: None }).unwrap();
         assert_eq!(super::missing_fields(&e, p), ["client", "indice"], "Skraft's own and what is hidden left out");
         let value = Some(Value::Text("Martin".into()));
@@ -523,7 +529,7 @@ mod tests {
     /// A view's parts list prints its rows; its box is the one it was laid out at.
     #[test]
     fn a_views_parts_list_prints() {
-        use skraft_model::{PartsTable, TableColumn};
+        use skraft_model::{PaperAnchor, PartsTable, TableColumn};
         let mut h = skraft_model::History::new(Document::new());
         let root = h.document().root();
         for k in 1..=3 {
@@ -540,22 +546,41 @@ mod tests {
         let table = PartsTable::new(view, DVec2::new(20.0, 190.0));
         let ctx = crate::kit::paper::tests::context();
         let mut cache = crate::workspaces::drawing::sheet::PartsCache::default();
-        let (lo, hi) = cache.table(&ctx, &e, d, &table).bounds(table.at);
+        let (lo, hi) = cache.table(&ctx, &e, d, &table).bounds(&table);
         assert_eq!((lo.x, hi.y), (20.0, 190.0));
         // A header and three rows, 14 points each for a text of 8.5.
         assert!(((hi - lo).y - 4.0 * 14.0 * 3.0 / 8.5).abs() < 1e-3, "{lo} {hi}");
         let thin = PartsTable { without: vec![TableColumn::Material, TableColumn::Thickness], ..table.clone() };
-        let (a, b) = cache.table(&ctx, &e, d, &thin).bounds(table.at);
+        let (a, b) = cache.table(&ctx, &e, d, &thin).bounds(&thin);
+        // Placed by its top right corner: that one stays as columns go.
+        let (right, fewer) = (table.placed_by(PaperAnchor::TopRight, (lo, hi)), thin.placed_by(PaperAnchor::TopRight, (lo, hi)));
+        let same = cache.table(&ctx, &e, d, &right).bounds(&right);
+        assert!(same.0.distance(lo) + same.1.distance(hi) < 1e-9, "where it was");
+        let (low, high) = cache.table(&ctx, &e, d, &fewer).bounds(&fewer);
+        assert!(high.distance(hi) < 1e-9 && low.x > lo.x + 1.0);
         assert!((b - a).x < (hi - lo).x, "two columns less");
-        e.apply(Operation::AddElement { to: Container::Sheet(sheet), element: ElementKind::PartsTable(table) }).unwrap();
+        e.apply(Operation::AddElement { to: Container::Sheet(sheet), anchor: None, element: ElementKind::PartsTable(table) }).unwrap();
         let bytes = super::drawing_pdf(&ctx, &e, "T", presentation, |_| None).unwrap();
         assert!(bytes.len() > plain.len(), "{} {}", bytes.len(), plain.len());
         let marks = ElementKind::Marks(skraft_model::Marks { coloured: true, ..skraft_model::Marks::new(view) });
-        e.apply(Operation::AddElement { to: Container::Sheet(sheet), element: marks }).unwrap();
+        e.apply(Operation::AddElement { to: Container::Sheet(sheet), anchor: None, element: marks }).unwrap();
         let marked = super::drawing_pdf(&ctx, &e, "T", presentation, |_| None).unwrap();
         assert!(marked.len() > bytes.len(), "{} {}", marked.len(), bytes.len());
         if let Ok(out) = std::env::var("DRAW_OUT") {
             std::fs::write(std::path::Path::new(&out).join("parts_table.pdf"), &marked).unwrap();
+        }
+        // Turned, they print as much, elsewhere.
+        let list = e.document().drawing().presentations[0].sheets[0].elements.clone();
+        let table = list.iter().find(|el| matches!(el.kind, ElementKind::PartsTable(_))).unwrap();
+        let view = list.iter().find(|el| el.id == view).unwrap();
+        for (el, b) in [(view, (DVec2::new(80.0, 95.0), DVec2::new(140.0, 125.0))), (table, (lo, hi))] {
+            let el = el.turned(0.5, b);
+            e.apply(Operation::TurnElement { element: el.id, rotation: el.rotation, kind: el.kind }).unwrap();
+        }
+        let turned = super::drawing_pdf(&ctx, &e, "T", presentation, |_| None).unwrap();
+        assert!(turned != marked && turned.len().abs_diff(marked.len()) < marked.len() / 10, "{} {}", turned.len(), marked.len());
+        if let Ok(out) = std::env::var("DRAW_OUT") {
+            std::fs::write(std::path::Path::new(&out).join("turned.pdf"), &turned).unwrap();
         }
     }
 
@@ -591,8 +616,9 @@ mod tests {
             explode: glam::DVec3::ZERO,
             margin: 0.0,
             border: Some(0.5),
+            size: None,
         });
-        let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
+        let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), anchor: None, element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());
         let r = e.document().drawing().resolve(id).unwrap();
         let ElementKind::View(v) = &e.document().drawing().element(id).unwrap().kind else { panic!("a view") };

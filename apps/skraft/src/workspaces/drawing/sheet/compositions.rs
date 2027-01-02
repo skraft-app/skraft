@@ -62,10 +62,10 @@ pub(super) fn carry_composition(
     }
     st.carried = None;
     if let (Some(at), Some((sheet, to, _))) = (at, target) {
-        let place = Place::free(at);
-        let element = ElementKind::Occurrence(skraft_model::drawing::Occurrence { composition, place, props: Default::default() });
+        let place = Place::at(at);
+        let element = ElementKind::Occurrence(skraft_model::drawing::Occurrence::new(composition, place));
         // A failure is the editor's toast already.
-        if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element }) {
+        if let Ok(Some(o)) = e.apply(Operation::AddElement { to, anchor: None, element }) {
             if level.map(|l| l.0) != Some(sheet) {
                 make_active(st, board, sheet);
             }
@@ -130,18 +130,79 @@ pub(super) fn place_composition(e: &mut Editor, st: &mut SheetState, composition
     let Some(s) = st.shown(d) else { return };
     let Some(to) = st.container(d) else { return };
     let on = |list: &[skraft_model::Element]| {
-        list.iter().find_map(|el| el.kind.occurrence().filter(|i| i.composition == composition).map(|i| i.place))
+        list.iter().find_map(|el| el.kind.occurrence().filter(|i| i.composition == composition).map(|i| (i.place, el.anchor)))
     };
-    let mut place = match on(d.elements_in(to).unwrap_or(&[])) {
-        Some(p) => Place { at: p.at + DVec2::new(10.0, -10.0), ..p },
-        None => d.sheets().find_map(|x| on(&x.elements)).unwrap_or_else(|| Place::free(s.paper.size() / 2.0)),
+    let elsewhere = || {
+        d.sheets().find_map(|x| {
+            let (place, anchor) = on(&x.elements)?;
+            // As far from its anchor on this paper.
+            let by = anchor.map_or(DVec2::ZERO, |a| a.on(s.paper) - a.on(x.paper));
+            Some((Place { at: place.at + by, ..place }, anchor))
+        })
+    };
+    let (place, anchor) = match on(d.elements_in(to).unwrap_or(&[])) {
+        Some((p, anchor)) => (Place { at: p.at + DVec2::new(10.0, -10.0), ..p }, anchor),
+        None => elsewhere().unwrap_or_else(|| (Place::at(s.paper.size() / 2.0), None)),
     };
     // A composition has no paper.
-    if matches!(to, Container::Composition(_)) {
-        place.corner = None;
-    }
-    let element = ElementKind::Occurrence(skraft_model::drawing::Occurrence { composition, place, props: Default::default() });
-    if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element }) {
+    let anchor = anchor.filter(|_| matches!(to, Container::Sheet(_)));
+    let element = ElementKind::Occurrence(skraft_model::drawing::Occurrence::new(composition, place));
+    if let Ok(Some(o)) = e.apply(Operation::AddElement { to, anchor, element }) {
         st.selected = o.element.into_iter().collect();
     }
+}
+
+/// A composition's outline in its axes, what stands for it in the card and while it is dragged:
+/// its lines, its rectangles, a view's frame, a bar per line of text.
+#[derive(Clone, Debug)]
+pub struct Sketch {
+    pub segments: Vec<(DVec2, DVec2)>,
+    pub lo: DVec2,
+    pub hi: DVec2,
+}
+
+impl Sketch {
+    /// Its lines, as large as they fit in the middle of `rect`.
+    pub fn paint_in(&self, painter: &egui::Painter, rect: egui::Rect, stroke: egui::Stroke) {
+        let size = (self.hi - self.lo).max(DVec2::splat(1e-6));
+        let scale = (rect.width() as f64 / size.x).min(rect.height() as f64 / size.y);
+        let middle = (self.lo + self.hi) / 2.0;
+        let at = |q: DVec2| rect.center() + egui::vec2(((q.x - middle.x) * scale) as f32, ((middle.y - q.y) * scale) as f32);
+        painter.extend(self.segments.iter().map(|(a, b)| egui::Shape::line_segment([at(*a), at(*b)], stroke)));
+    }
+}
+
+/// The outline of composition `id`, what is hidden left out; none when it shows nothing.
+pub fn sketch_of(ctx: &egui::Context, e: &Editor, id: Id, projection: Projection) -> Option<Sketch> {
+    let d = e.document().drawing();
+    let mut views = ViewsCache::default();
+    let mut s = Sketch { segments: Vec::new(), lo: DVec2::INFINITY, hi: DVec2::NEG_INFINITY };
+    for p in d.placed_in(id, projection).iter().filter(|p| !p.hidden) {
+        let (el, to) = (p.element, p.transform);
+        let Some(extent) = extent_of(ctx, e, &mut views, el, projection) else { continue };
+        let Some(((lo, hi), b)) = extent.through(DAffine2::IDENTITY).zip(extent.through(to)) else { continue };
+        let corners = skraft_model::corners_through(to, (lo, hi));
+        (s.lo, s.hi) = around((s.lo, s.hi), b);
+        match &el.kind {
+            ElementKind::Line { from, to: end } => s.segments.push((to.transform_point2(*from), to.transform_point2(*end))),
+            ElementKind::Text { text, size, .. } => {
+                for (k, line) in text.lines().enumerate() {
+                    let y = lo.y + size * (0.5 + LINE_STEP_EM * (text.lines().count() - 1 - k) as f64);
+                    let width = text_width(line, *size);
+                    s.segments.push((to.transform_point2(DVec2::new(lo.x, y)), to.transform_point2(DVec2::new(lo.x + width, y))));
+                }
+            }
+            ElementKind::Circle { center, radius } => {
+                const SIDES: usize = 32;
+                let on = |k: usize| {
+                    let a = k as f64 / SIDES as f64 * std::f64::consts::TAU;
+                    to.transform_point2(*center + DVec2::from_angle(a) * *radius)
+                };
+                s.segments.extend((0..SIDES).map(|k| (on(k), on(k + 1))));
+            }
+            ElementKind::Dimension(_) | ElementKind::Marks(_) => {}
+            _ => s.segments.extend((0..4).map(|k| (corners[k], corners[(k + 1) % 4]))),
+        }
+    }
+    (s.lo.x <= s.hi.x).then_some(s)
 }

@@ -115,3 +115,4 @@ state and link the records behind it.
 | 0106 | [A bent part lies by its axes alone](0106-a-bent-part-lies-by-its-axes-alone.md) | accepted (2026-12-31; built) |
 | 0107 | [A part has cutting options of its own: allowances and layers](0107-a-part-s-own-cutting-options.md) | accepted (2026-12-31; built) |
 | 0108 | [Parts of a SketchUp file take the axes OpenCutList reads them along](0108-skp-parts-take-opencutlist-s-axes.md) | accepted (2026-12-31; built) |
+| 0109 | [Drawing: one point of an element places it](0109-drawing-one-point-places-an-element.md) | accepted (2027-01-02; built) |

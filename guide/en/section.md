@@ -65,6 +65,6 @@ The “Section Plane” has no options.
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: 431443aa7695 -->
-- [Measure](measure.md): measure distances and draw guides.
+<!-- src: f4af513b85a2 -->
+- [Measure Distance](measure.md): measure distances and draw guides.
 - [The view](view.md): the other settings of the view.

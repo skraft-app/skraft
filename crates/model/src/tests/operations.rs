@@ -580,7 +580,7 @@ fn samples() -> Vec<Sample> {
         |_| Operation::AddDrawnSheets {
             presentation: None,
             paper: Paper::A4,
-            sheets: vec![crate::DrawnSheet { name: None, elements: vec![d::rect()] }; 2],
+            sheets: vec![crate::DrawnSheet { name: None, elements: vec![d::rect().into()] }; 2],
         },
         |h| Operation::SetSheet { sheet: d::sheet(h), name: "Plan".into(), paper: Paper::A2, grid: 5.0, border: None },
         |h| Operation::DeleteSheet { sheet: d::sheet(h) },
@@ -595,13 +595,15 @@ fn samples() -> Vec<Sample> {
         },
         |h| Operation::AddSheetFrom { template: template(h), sheet: None, presentation: None, name: None },
         // Their elements.
-        |h| Operation::AddElement { to: Container::Sheet(d::sheet(h)), element: d::rect() },
+        |h| Operation::AddElement { to: Container::Sheet(d::sheet(h)), anchor: None, element: d::rect() },
         |h| {
             let element = rect_on_sheet(h).1;
             Operation::SetElement { element, kind: ElementKind::Rect { min: DVec2::ZERO, max: DVec2::new(20.0, 10.0) } }
         },
         |h| Operation::DeleteElements { elements: vec![rect_on_sheet(h).1] },
         |h| Operation::SetElementState { elements: vec![rect_on_sheet(h).1], hidden: Some(true), locked: None },
+        |h| Operation::SetAnchor { element: rect_on_sheet(h).1, anchor: Some(crate::drawing::PaperAnchor::TopRight) },
+        |h| Operation::TurnElement { element: rect_on_sheet(h).1, rotation: 0.5, kind: d::rect() },
         |h| {
             let (sheet, _) = rect_on_sheet(h);
             let top = d::add(h, sheet, d::rect()).unwrap();
@@ -623,7 +625,7 @@ fn samples() -> Vec<Sample> {
         |h| Operation::UngroupOccurrence { occurrence: cartouche(h).2 },
         |h| {
             let (sheet, composition, _) = cartouche(h);
-            let copy = d::add(h, sheet, d::occurrence(composition, Place::free(DVec2::new(50.0, 50.0)))).unwrap();
+            let copy = d::add(h, sheet, d::occurrence(composition, Place::at(DVec2::new(50.0, 50.0)))).unwrap();
             Operation::MakeOccurrenceUnique { occurrence: copy }
         },
         |h| Operation::RenameComposition { composition: cartouche(h).1, name: "Cartouche client".into() },

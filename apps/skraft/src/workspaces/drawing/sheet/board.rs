@@ -108,7 +108,7 @@ impl Board {
 
     /// What all the columns cover.
     pub fn bounds(&self) -> Option<(DVec2, DVec2)> {
-        self.columns.iter().map(Column::bounds).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
+        self.columns.iter().map(Column::bounds).reduce(super::around)
     }
 }
 

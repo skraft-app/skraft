@@ -15,7 +15,7 @@ use crate::document::{
     Allowance3, Behavior, BlendMode, Core, Document, EntityPath, Family, GuideShape, Id, MaterialKind, Rates, Sign, Source, StdDim,
     Texture, TypeSpec, identity, is_identity,
 };
-use crate::drawing::{Border, Container, DrawnSheet, ElementKind, FieldOn, Paper, Projection};
+use crate::drawing::{Border, Container, DrawnSheet, ElementKind, FieldOn, Paper, PaperAnchor, Projection};
 use crate::io::assets::Asset;
 use crate::props::{PropDef, PropTarget, Value};
 use crate::settings::Settings;
@@ -691,13 +691,25 @@ pub enum Operation {
     /// A copy of a sheet, with its elements, put at `index` of `presentation`.
     CopySheet { sheet: Id, presentation: Id, index: usize },
     /// An element added on top of a sheet or a composition.
-    AddElement { to: Container, element: ElementKind },
+    AddElement {
+        to: Container,
+        element: ElementKind,
+        /// The point of the paper it is held to ([`crate::Element::anchor`]).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        anchor: Option<PaperAnchor>,
+    },
     /// An element changed (moved, its view turned…), of the same kind.
     SetElement { element: Id, kind: ElementKind },
     /// Elements deleted, and what hangs on them (projected views, dimensions).
     DeleteElements { elements: Vec<Id> },
     /// Elements hidden or shown, locked or not (`None`: left as it is).
     SetElementState { elements: Vec<Id>, hidden: Option<bool>, locked: Option<bool> },
+    /// The point of the paper an element is held to, without moving it (none: its place is worked out
+    /// when the paper changes).
+    SetAnchor { element: Id, anchor: Option<PaperAnchor> },
+    /// An element turned to `rotation` (radians, counterclockwise; an occurrence's in its place),
+    /// `kind` in its new axes ([`crate::Element::turned`]).
+    TurnElement { element: Id, rotation: f64, kind: ElementKind },
     /// An element moved to `index` in its container's order (bottom first).
     MoveElement { element: Id, index: usize },
     /// A sheet added from a template's sheet (none: its first), its compositions brought in once.
@@ -784,14 +796,14 @@ impl Operation {
             Operation::CopySheet { .. } => t!("operation.copy_sheet"),
             Operation::AddElement { element: ElementKind::View(_), .. } => t!("operation.add_view"),
             Operation::AddElement { .. } => t!("operation.add_element"),
-            Operation::SetElement { .. } => t!("operation.set_element"),
+            Operation::SetElement { .. } | Operation::TurnElement { .. } => t!("operation.set_element"),
             Operation::DeleteElements { .. } => t!("operation.delete"),
             Operation::AddSheetFrom { .. } => t!("operation.add_sheet"),
             Operation::AddPresentation { .. } | Operation::AddPresentationFrom { .. } => t!("operation.add_presentation"),
             Operation::SetPresentation { .. } | Operation::MovePresentation { .. } => t!("operation.set_presentation"),
             Operation::DeletePresentation { .. } => t!("operation.delete_presentation"),
             Operation::SetDimText { .. } => t!("operation.set_dim_text"),
-            Operation::SetElementState { .. } | Operation::MoveElement { .. } => t!("operation.set_element"),
+            Operation::SetElementState { .. } | Operation::SetAnchor { .. } | Operation::MoveElement { .. } => t!("operation.set_element"),
             Operation::GroupElements { .. } => t!("operation.group"),
             Operation::UngroupOccurrence { .. } => t!("operation.ungroup"),
             Operation::MakeOccurrenceUnique { .. } => t!("operation.make_occurrence_unique"),
@@ -956,6 +968,7 @@ impl Operation {
             (Operation::SetMaterialRates { material: a, .. }, Operation::SetMaterialRates { material: b, .. }) => a == b,
             (Operation::SetCutting { material: a, dim: d, .. }, Operation::SetCutting { material: b, dim: e, .. }) => a == b && d == e,
             (Operation::SetElement { element: a, .. }, Operation::SetElement { element: b, .. }) => a == b,
+            (Operation::TurnElement { element: a, .. }, Operation::TurnElement { element: b, .. }) => a == b,
             (Operation::SetBehavior { component: a, .. }, Operation::SetBehavior { component: b, .. }) => a == b,
             (Operation::SetProps { target: a, props: pa }, Operation::SetProps { target: b, props: pb }) => {
                 a == b && pa.keys().eq(pb.keys())

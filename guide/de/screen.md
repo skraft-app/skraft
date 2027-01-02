@@ -63,3 +63,49 @@ die Meldungen bleiben im Vordergrund und lesbar.
 Die Titelleiste oben enthält außerdem das Menü “Datei”, die Schaltflächen zum Rückgängigmachen und
 Wiederholen sowie einen Tab für jedes geöffnete Dokument. Auch dieses Handbuch lässt sich über das
 Menü “Datei” öffnen: “Benutzerhandbuch”.
+
+<!-- src: bc70b742a295 -->
+## Die “Elementinfos”
+
+<!-- src: 517227226121 -->
+Dieses Bedienfeld zeigt, was ausgewählt ist, und dient zum Bearbeiten. Im Titel stehen die Art des
+Elements und seine Maße. Gibt es mehrere Instanzen, steht ihre Anzahl darunter.
+
+<!-- src: f4da59aecc13 -->
+![Die “Elementinfos” eines zweimal platzierten Teils](../images/de/screen-02-entity-info.png)
+
+<!-- src: 16c2cac4c716 -->
+Bei einem Teil, einem Modul oder einem Körper trennt eine Linie zwei Bereiche:
+
+<!-- src: fd15022eadcc -->
+- **Oberhalb steht, was alle Instanzen gemeinsam haben**: der Name, das Material, die Herkunft, die
+  Oberflächenbehandlung, der Radius einer Abrundung… Eine Änderung wirkt sich dort auf jede Instanz aus.
+- **Unter dem Titel “Instanz” steht, was nur für die ausgewählte Instanz gilt**: ihr “Instanzname” und
+  ihre “Position” oder, bei einem Körper, seine “Rolle”.
+
+<!-- src: ac66f2e772d3 -->
+Die “Rolle” eines Körpers ist “Bearbeitung” (er entfernt Material), “Rohling” (er fügt Material hinzu)
+oder “Schnittmenge” (nur das Material, das er überdeckt, bleibt erhalten). Sie ist ausgegraut, wenn der
+Körper einem anderen Teil folgt. Der Tooltip nennt den Grund.
+
+<!-- src: 1096487a3fd3 -->
+Das Bedienfeld wird von selbst größer, wenn das Fenster hoch genug ist. Um die Höhe selbst festzulegen, den
+unteren Rand ziehen. Ein Doppelklick auf diesen Rand stellt die automatische Höhe wieder her.
+
+<!-- src: 9d544e7282b3 -->
+## Die Reihenfolge im “Navigator”
+
+<!-- src: 768281855cf9 -->
+Auf jeder Ebene des Baums stehen die Module vor den Teilen und innerhalb eines Teils die Kompositionen vor
+den anderen Körpern. Anfangs ist jede Art in der Reihenfolge geordnet, in der die Elemente erstellt wurden.
+
+<!-- src: 98720709ec13 -->
+Die Schaltfläche “Nach Name sortieren” rechts neben der Suche ordnet jede Art alphabetisch:
+
+<!-- src: dfcdf22d59bb -->
+1. zuerst nach dem Namen des Moduls, Teils oder Körpers, sodass die Instanzen desselben Teils zusammenbleiben;
+2. danach nach dem Namen der Instanz. Instanzen ohne Namen stehen am Ende.
+
+<!-- src: 5255cdef92d8 -->
+Zahlen werden nach ihrem Wert geordnet: 2 steht vor 10. Ein weiterer Klick stellt die Reihenfolge der
+Erstellung wieder her. Nur die Anzeige ändert sich, nicht das Modell.

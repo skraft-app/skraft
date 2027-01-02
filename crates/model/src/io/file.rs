@@ -568,6 +568,9 @@ impl Document {
                 self.check_fresh(seen, e.id, FileError::BadDrawing)?;
                 let beside = e.kind.hung_on().is_none_or(|v| elements.iter().any(|x| x.id == v));
                 let fine = beside
+                    && (e.anchor.is_none() || e.kind.takes_anchor())
+                    && e.rotation.is_finite()
+                    && (e.rotation == 0.0 || (e.kind.takes_turn() && e.kind.occurrence().is_none()))
                     && match &e.kind {
                         crate::ElementKind::Image { asset, .. } => self.assets.contains_key(asset),
                         crate::ElementKind::View(_) => d.resolve(e.id).is_some(),
@@ -575,7 +578,7 @@ impl Document {
                             d.composition(i.composition).is_some()
                                 && match container {
                                     crate::Container::Sheet(_) => true,
-                                    crate::Container::Composition(b) => i.place.corner.is_none() && !d.reaches(i.composition, b),
+                                    crate::Container::Composition(b) => !d.reaches(i.composition, b),
                                 }
                         }
                         _ => true,
