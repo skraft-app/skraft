@@ -111,9 +111,9 @@ der Zeilen lässt sich durch Ziehen am Griff ändern.
 <!-- src: 16c6bececd5e -->
 ![Ein Standardpreis und ein abweichender Preis für eine Dicke](../images/de/materials-02-prices.png)
 
-<!-- src: ec22233ceb7c -->
-Die “Stückliste” berechnet daraus die Masse und die Kosten jeder Gruppe. Die Währung wird in den
-Einstellungen des Modells festgelegt.
+<!-- src: fa926b713914 -->
+Die “Stückliste” berechnet daraus die Masse und die Kosten jeder Gruppe. Das Währungssymbol wird in den
+[Einstellungen](preferences.md) des Modells festgelegt.
 
 <!-- src: 5f52e69e3c74 -->
 ### Schnittparameter

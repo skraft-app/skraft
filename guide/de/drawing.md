@@ -43,6 +43,11 @@ einstellen. In den Elementinfos einer Präsentation legt “Projektion” fest, 
 projizierte Ansichten liegen: Bei “Europäisch” liegt die Draufsicht unter der Vorderansicht, bei
 “Amerikanisch” darüber.
 
+<!-- src: 1ad29ec488bd -->
+Wenn sich “Format” oder “Ausrichtung” ändert, behalten die Elemente ihre Größe und ihren Maßstab und
+werden auf dem neuen Papier neu angeordnet. Für jedes Element lässt sich [festlegen,
+wie](annotate.md#ein-element-positionieren).
+
 <!-- src: 462f715c5ffc -->
 Es ist immer nur ein Blatt aktiv, nämlich das Blatt, das Sie gerade bearbeiten. Ein Klick auf ein
 anderes Blatt macht dieses aktiv, ein Doppelklick passt es zusätzlich in das Fenster ein. Ein

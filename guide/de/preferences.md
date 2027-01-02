@@ -60,7 +60,7 @@ Registerkarte leer.
 <!-- src: 539d48b754d2 -->
 **“Einheiten”** legt fest, wie Maße geschrieben werden:
 
-<!-- src: 07d892b6b344 -->
+<!-- src: 4a8ef6991f0c -->
 - “Längen”: die Einheit des Dokuments. Sie gilt auch für einen [eingegebenen Wert](values.md) ohne
   Einheit.
 - “Dezimalstellen”: die Anzahl der Stellen nach dem Komma, von 0 bis 6. Nur die Anzeige wird
@@ -68,7 +68,13 @@ Registerkarte leer.
 - “Einheit anzeigen”: "12,5 mm" statt "12,5".
 - “Beispiel”: eine Länge in der gewählten Schreibweise. Das Zeichen ~ davor bedeutet, dass sie
   gerundet ist.
-- “Währung”: die Währung der Preise der [Materialien](materials.md).
+- “Währungssymbol”: das Symbol für die Preise der [Materialien](materials.md) und die Kosten. Es lässt
+  sich frei eingeben: €, CHF, zł. Skraft rechnet die Beträge nicht um. Ein anderes Symbol ändert nur die
+  Anzeige.
+- “Kosten”: mit oder ohne Cent. Ein Preis, den Sie eingegeben haben, behält immer seine Cent.
+
+<!-- src: 90343dfcdced -->
+Die Position des Symbols und das Tausendertrennzeichen richten sich nach den Einstellungen Ihres Systems.
 
 <!-- src: abf6a582400f -->
 Um diese Einstellungen in künftigen Dokumenten zu verwenden, auf “Für neue Modelle verwenden”
