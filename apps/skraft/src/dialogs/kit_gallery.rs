@@ -16,15 +16,15 @@ use crate::kit::widgets::color::{Rgb, color_box, optional_color_box, paint_swatc
 use crate::kit::widgets::{
     ActionBox, Addon, AttrEvent, AttrRow, AttrTexts, Badge, Band, BlockLook, BoxAnswer, CardHead, ChoiceList, CommandHeaders, CommandRow,
     Corners, Face, Field, FieldLook, Fold, FormField, FormValue, IconButton, Keycaps, LabelButton, Look, MenuEntry, MenuFace, ModalBox,
-    PinEvent, PinItem, PinMenu, PinTexts, PresetMenu, RENAMING, Reset, SECTION_GAP, Segment, SizeEvent, SizeRow, SizeTexts, SortEvent,
-    SortRow, SortTexts, StdKey, SumBase, TabStrip, TabsAlign, TabsGround, TextButton, Tick, TintedButton, TreeLine, badge, badge_button,
-    badge_field, band_block, bar_menu, bar_menu_kept_open, card_abreast, card_check, card_divider, card_form, card_group, card_label,
-    card_slide, card_slides, card_subhead, card_title, choice_bar, choice_field, choice_item, command_header, command_item,
+    PinEvent, PinItem, PinMenu, PinTexts, PointUse, PresetMenu, RENAMING, Reset, SECTION_GAP, Segment, SizeEvent, SizeRow, SizeTexts,
+    SortEvent, SortRow, SortTexts, StdKey, SumBase, TabStrip, TabsAlign, TabsGround, TextButton, Tick, TintedButton, TreeLine, badge,
+    badge_button, badge_field, band_block, bar_menu, bar_menu_kept_open, card_abreast, card_check, card_divider, card_form, card_group,
+    card_label, card_slide, card_slides, card_subhead, card_title, choice_bar, choice_field, choice_item, command_header, command_item,
     confirm_buttons, count_badge, cut_label, drop_up, fold_chevron, form, form_columns, framed_area, framed_field, icon_pill, info_mark,
     info_separator, joined_fields, key_toggle, keycaps, keypad, link, link_mark, listed_field, live_area, live_field, live_link,
-    locked_badge, mark_count, modal_list, option_button, picture_badge, pill, pill_at, pin_list, pin_menu, rename_field, segmented,
-    segmented_sized, size_input, size_list, sort_list, source_mark, source_rail, start_rename, std_attributes, tick, tile_outline,
-    title_button, tree_line, tree_row, unpin_menu, veiled_area, warning, warning_box, warning_flag, warning_mark,
+    locked_badge, mark_count, modal_list, option_button, picture_badge, pill, pill_at, pin_list, pin_menu, point_grid, rename_field,
+    segmented, segmented_sized, size_input, size_list, sort_list, source_mark, source_rail, start_rename, std_attributes, tick,
+    tile_outline, title_button, tree_line, tree_row, unpin_menu, veiled_area, warning, warning_box, warning_flag, warning_mark,
 };
 use crate::kit::{icons, overlay, search};
 
@@ -83,6 +83,7 @@ pub struct KitGallery {
     toggle: bool,
     segment: usize,
     segment_icon: usize,
+    point: usize,
     choice: usize,
     checks: [bool; 2],
     picked: Option<String>,
@@ -148,6 +149,7 @@ impl Default for KitGallery {
             toggle: true,
             segment: 0,
             segment_icon: 1,
+            point: 0,
             choice: 0,
             checks: [true, false],
             picked: None,
@@ -519,6 +521,17 @@ fn choices(ui: &mut egui::Ui, g: &mut KitGallery) {
                 let segments = [Segment::image(&values[0], &tip, icons::GRID, true), Segment::image(&values[1], &tip, icons::VIEWS, false)];
                 segmented_sized(ui, window_id().with("sized"), &segments, (22.0, 14.0), |k| format!("gallery:segment_sized:{k}"))
             });
+        });
+    });
+    entry(ui, "point_grid", |ui| {
+        row(ui, |ui| {
+            for (look, name) in [(PointUse::Chosen, "PointUse::Chosen"), (PointUse::Default, "PointUse::Default")] {
+                specimen(ui, 2, name, |ui| {
+                    if let Some(k) = point_grid(ui, 60.0, (g.point, look), |_| tip.clone(), &format!("gallery:{name}")) {
+                        g.point = k;
+                    }
+                });
+            }
         });
     });
     entry(ui, "ChoiceList", |ui| {

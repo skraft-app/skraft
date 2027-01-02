@@ -844,7 +844,7 @@ mod tests {
     use super::*;
 
     fn add(h: &mut History, to: Container, element: ElementKind) -> Id {
-        h.apply(Operation::AddElement { to, element }).unwrap().element.unwrap()
+        h.apply(Operation::AddElement { to, anchor: None, element }).unwrap().element.unwrap()
     }
 
     fn line_kind() -> ElementKind {

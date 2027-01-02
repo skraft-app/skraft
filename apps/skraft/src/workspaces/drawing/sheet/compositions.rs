@@ -62,10 +62,10 @@ pub(super) fn carry_composition(
     }
     st.carried = None;
     if let (Some(at), Some((sheet, to, _))) = (at, target) {
-        let place = Place::free(at);
-        let element = ElementKind::Occurrence(skraft_model::drawing::Occurrence { composition, place, props: Default::default() });
+        let place = Place::at(at);
+        let element = ElementKind::Occurrence(skraft_model::drawing::Occurrence::new(composition, place));
         // A failure is the editor's toast already.
-        if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element }) {
+        if let Ok(Some(o)) = e.apply(Operation::AddElement { to, anchor: None, element }) {
             if level.map(|l| l.0) != Some(sheet) {
                 make_active(st, board, sheet);
             }
@@ -130,18 +130,24 @@ pub(super) fn place_composition(e: &mut Editor, st: &mut SheetState, composition
     let Some(s) = st.shown(d) else { return };
     let Some(to) = st.container(d) else { return };
     let on = |list: &[skraft_model::Element]| {
-        list.iter().find_map(|el| el.kind.occurrence().filter(|i| i.composition == composition).map(|i| i.place))
+        list.iter().find_map(|el| el.kind.occurrence().filter(|i| i.composition == composition).map(|i| (i.place, el.anchor)))
     };
-    let mut place = match on(d.elements_in(to).unwrap_or(&[])) {
-        Some(p) => Place { at: p.at + DVec2::new(10.0, -10.0), ..p },
-        None => d.sheets().find_map(|x| on(&x.elements)).unwrap_or_else(|| Place::free(s.paper.size() / 2.0)),
+    let elsewhere = || {
+        d.sheets().find_map(|x| {
+            let (place, anchor) = on(&x.elements)?;
+            // As far from its anchor on this paper.
+            let by = anchor.map_or(DVec2::ZERO, |a| a.on(s.paper) - a.on(x.paper));
+            Some((Place { at: place.at + by, ..place }, anchor))
+        })
+    };
+    let (place, anchor) = match on(d.elements_in(to).unwrap_or(&[])) {
+        Some((p, anchor)) => (Place { at: p.at + DVec2::new(10.0, -10.0), ..p }, anchor),
+        None => elsewhere().unwrap_or_else(|| (Place::at(s.paper.size() / 2.0), None)),
     };
     // A composition has no paper.
-    if matches!(to, Container::Composition(_)) {
-        place.corner = None;
-    }
-    let element = ElementKind::Occurrence(skraft_model::drawing::Occurrence { composition, place, props: Default::default() });
-    if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element }) {
+    let anchor = anchor.filter(|_| matches!(to, Container::Sheet(_)));
+    let element = ElementKind::Occurrence(skraft_model::drawing::Occurrence::new(composition, place));
+    if let Ok(Some(o)) = e.apply(Operation::AddElement { to, anchor, element }) {
         st.selected = o.element.into_iter().collect();
     }
 }

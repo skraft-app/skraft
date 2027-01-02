@@ -217,6 +217,8 @@ pub(super) struct Moving {
     pub(super) from: DVec2,
     /// Its box on the sheet as it was, if it has one.
     pub(super) bounds: Option<(DVec2, DVec2)>,
+    /// The point of that box the grid takes.
+    pub(super) by: PaperAnchor,
     /// The sheet's points it snaps on and aligns with, what moves with it left out.
     pub(super) on: Vec<Snap>,
     pub(super) align: Vec<DVec2>,
@@ -254,11 +256,7 @@ fn free_axes(d: &Drawing, moved: &[Id], normals: &HashMap<Id, DVec2>) -> (bool, 
 pub(super) fn start_moving(e: &Editor, st: &mut SheetState, sheet: Id, to: Container, place: DAffine2, from: DVec2) -> Moving {
     let d = e.document().drawing();
     let mut bounds: Option<(DVec2, DVec2)> = None;
-    let aligned = |id: &Id| {
-        let frame = *st.boxes.get(id)?;
-        Some(d.view(*id).map_or(frame, |v| v.aligned(frame)))
-    };
-    for (lo, hi) in st.selected.iter().filter_map(aligned) {
+    for (lo, hi) in st.selected.iter().filter_map(|id| st.place_of(d, *id)) {
         for q in [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| place.transform_point2(q)) {
             bounds = Some(bounds.map_or((q, q), |(a, z)| (a.min(q), z.max(q))));
         }
@@ -282,7 +280,12 @@ pub(super) fn start_moving(e: &Editor, st: &mut SheetState, sheet: Id, to: Conta
         .collect();
     let normals = dims.into_iter().filter_map(|(id, dim)| Some((id, dim_normal(e, st, dim)?))).collect();
     let free = free_axes(d, &st.selected, &normals);
-    Moving { from, bounds, on, align, centre, free, normals, turned }
+    // Of one alone, the point its entity info gives the position of.
+    let by = match st.selected[..] {
+        [id] => d.element(id).map(|el| el.held_by()),
+        _ => None,
+    };
+    Moving { from, bounds, by: by.unwrap_or(PaperAnchor::BottomLeft), on, align, centre, free, normals, turned }
 }
 
 impl Moving {
@@ -294,7 +297,7 @@ impl Moving {
             return (offset, None);
         }
         let on_sheet = place.transform_vector2(offset);
-        let (snapped, aim) = aim_box(&self.on, &self.align, self.centre, lo, hi, on_sheet, reach, grid, self.free);
+        let (snapped, aim) = aim_box(&self.on, &self.align, self.centre, (lo, hi), self.by, on_sheet, reach, grid, self.free);
         // Unchanged, exactly: no rounding through the level's axes.
         let out = if snapped == on_sheet { offset } else { place.inverse().transform_vector2(snapped) };
         (out, Some(aim))
@@ -304,15 +307,15 @@ impl Moving {
 /// Box `lo`–`hi` dragged by `offset`, snapped (all on the sheet): one of its corners or its
 /// centre on the nearest point within reach, its centre alone on the paper's `centre`; else, each
 /// axis apart, one of its sides or its middle aligned with the nearest point within reach, its
-/// middle alone with `centre`; else its low side on the grid (step `grid`, 0: none). `free`: the
+/// middle alone with `centre`; else its point `by` on the grid (step `grid`, 0: none). `free`: the
 /// axes it can move along. The offset, and the marks to draw.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn aim_box(
     on: &[Snap],
     align: &[DVec2],
     centre: Option<DVec2>,
-    lo: DVec2,
-    hi: DVec2,
+    (lo, hi): (DVec2, DVec2),
+    by: PaperAnchor,
     offset: DVec2,
     reach: f64,
     grid: f64,
@@ -342,6 +345,7 @@ pub(super) fn aim_box(
             .min_by(|a, b| a.2.total_cmp(&b.2).then((across(a.1) - across(middle)).abs().total_cmp(&(across(b.1) - across(middle)).abs())))
     };
     let on_grid = |v: f64| if grid > 0.0 { (v / grid).round() * grid - v } else { 0.0 };
+    let held = by.of_box(lo, hi);
     let mut out = offset;
     let mut aim = Aim::default();
     let mut mark = middle;
@@ -351,7 +355,7 @@ pub(super) fn aim_box(
             mark.x = q.x;
             aim.along_y = Some(q);
         } else {
-            let step = on_grid(lo.x);
+            let step = on_grid(held.x);
             out.x += step;
             mark.x += step;
         }
@@ -362,7 +366,7 @@ pub(super) fn aim_box(
             mark.y = q.y;
             aim.along_x = Some(q);
         } else {
-            let step = on_grid(lo.y);
+            let step = on_grid(held.y);
             out.y += step;
             mark.y += step;
         }

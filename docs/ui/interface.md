@@ -444,7 +444,9 @@ option whose value the kernel refuses: a taper too steep, a round too large, why
   **`joined_fields`**, several values of one thing in one frame (a position's X, Y and Z), a thin
   line between them, each a `Field::joined`: after its letter, to the left, its « × » under the
   pointer only, where it hides nothing of the value; one under the other when they do not fit
-  (`joined_least`).
+  (`joined_least`). Its tip shows beside it (`Tip::tip_by`), not over the value below.
+  **`point_grid`**, the nine points of a box to pick one from, the one in use full when it was chosen and hollow
+  when it is the default (`PointUse`), each with its name in a tip.
 - **A card's title bar** (`card.rs`): **`card_title`**, the band of a side panel's or the parts
   list's header, the title semibold at its left, cut with « … » before the tools laid from its
   right end (framed buttons on a band's ground, as a block's title's); **`card_chevron`**, the

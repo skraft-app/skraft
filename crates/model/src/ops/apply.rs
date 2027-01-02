@@ -93,8 +93,8 @@ impl Document {
                 let id = self.copy_sheet(*sheet, *presentation, *index)?;
                 Ok(Outcome { sheet: Some(id), ..Outcome::default() })
             }
-            Operation::AddElement { to, element } => {
-                let id = self.add_element(*to, element)?;
+            Operation::AddElement { to, element, anchor } => {
+                let id = self.add_element(*to, element, *anchor)?;
                 Ok(Outcome { element: Some(id), ..Outcome::default() })
             }
             Operation::SetElement { element, kind } => self.set_element(*element, kind).map(|_| Outcome::default()),
@@ -102,6 +102,7 @@ impl Document {
             Operation::SetElementState { elements, hidden, locked } => {
                 self.set_element_state(elements, *hidden, *locked).map(|_| Outcome::default())
             }
+            Operation::SetAnchor { element, anchor } => self.set_anchor(*element, *anchor).map(|_| Outcome::default()),
             Operation::MoveElement { element, index } => self.move_element(*element, *index).map(|_| Outcome::default()),
             Operation::AddSheetFrom { template, sheet, presentation, name } => {
                 let id = self.add_sheet_from(template, *sheet, *presentation, name.as_deref())?;

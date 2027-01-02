@@ -1,6 +1,6 @@
 ---
 status: under way
-code: [crates/model/src/drawing.rs, crates/model/src/drawing/ops.rs, crates/model/src/drawing/template.rs, crates/model/src/drawing/view.rs, crates/model/src/drawing/parts.rs, crates/model/src/drawing/routes.rs, crates/model/src/drawing/marks.rs, crates/model/src/drawing/explode.rs, crates/model/src/dimensions.rs, crates/kernel/src/topo.rs, crates/model/src/drawing/dims.rs, crates/tools/src/hidden_lines.rs, crates/kernel/src/drawing.rs, apps/skraft/src/workspaces/drawing/sheet/lines.rs, apps/skraft/src/workspaces/drawing/sheet.rs, apps/skraft/src/workspaces/drawing/sheet/, apps/skraft/src/workspaces/drawing/sheet/board.rs, apps/skraft/src/workspaces/drawing/cards/navigator.rs, apps/skraft/src/workspaces/drawing/cards/library.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/common/viewport/sheet_pictures.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/, apps/skraft/src/workspaces/drawing/templates.rs, apps/skraft/src/workspaces/drawing/pdf.rs, crates/model/src/drawing/overall.rs, crates/model/src/drawing/machinings.rs, crates/kernel/src/hollows.rs, apps/skraft/src/workspaces/drawing/commands.rs, apps/skraft/src/workspaces.rs, apps/skraft/src/app.rs, apps/skraft/src/app/]
+code: [crates/model/src/drawing.rs, crates/model/src/drawing/ops.rs, crates/model/src/drawing/template.rs, crates/model/src/drawing/view.rs, crates/model/src/drawing/parts.rs, crates/model/src/drawing/routes.rs, crates/model/src/drawing/marks.rs, crates/model/src/drawing/explode.rs, crates/model/src/dimensions.rs, crates/kernel/src/topo.rs, crates/model/src/drawing/dims.rs, crates/tools/src/hidden_lines.rs, crates/kernel/src/drawing.rs, apps/skraft/src/workspaces/drawing/sheet/lines.rs, apps/skraft/src/workspaces/drawing/sheet.rs, apps/skraft/src/workspaces/drawing/sheet/, apps/skraft/src/workspaces/drawing/sheet/board.rs, apps/skraft/src/workspaces/drawing/sheet/hold.rs, apps/skraft/src/workspaces/drawing/sheet/repaper.rs, apps/skraft/src/workspaces/drawing/cards/navigator.rs, apps/skraft/src/workspaces/drawing/cards/library.rs, apps/skraft/src/workspaces/common/viewport.rs, apps/skraft/src/workspaces/common/viewport/sheet_pictures.rs, apps/skraft/src/workspaces/common/cards.rs, apps/skraft/src/workspaces/common/cards/, apps/skraft/src/workspaces/drawing/templates.rs, apps/skraft/src/workspaces/drawing/pdf.rs, crates/model/src/drawing/overall.rs, crates/model/src/drawing/machinings.rs, crates/kernel/src/hollows.rs, apps/skraft/src/workspaces/drawing/commands.rs, apps/skraft/src/workspaces.rs, apps/skraft/src/app.rs, apps/skraft/src/app/]
 ---
 
 # Drawing
@@ -16,7 +16,8 @@ Decision records: [Drawing: free sheets in the document, for the workshop and fo
 [Drawing: the parts of a view on its sheet](../decisions/0099-drawing-the-parts-of-a-view-on-its-sheet.md),
 [Drawing: what a view shows, two filters](../decisions/0100-drawing-what-a-view-shows-two-filters.md),
 [Drawing: sheets laid out ready to use](../decisions/0101-drawing-sheets-laid-out-ready-to-use.md),
-[Drawing: a part's machinings dimensioned](../decisions/0103-drawing-a-part-s-machinings-dimensioned.md)
+[Drawing: a part's machinings dimensioned](../decisions/0103-drawing-a-part-s-machinings-dimensioned.md),
+[Drawing: one point of an element places it](../decisions/0109-drawing-one-point-places-an-element.md)
 
 ## The drawing in the document
 
@@ -29,7 +30,7 @@ drawing
 ├─ compositions        : Id → ElementComposition { name, named, elements, source }
 └─ presentations : { name, projection, props }
    └─ sheets     : { name, paper, grid, border, props }
-      └─ elements: { hidden, locked, kind }
+      └─ elements: { hidden, locked, anchor, kind }
          kind = View | Text | Line | Rect | Circle | Image | Dimension
               | Marks | PartsTable
               | Occurrence { composition, place, props }
@@ -50,14 +51,14 @@ Operations: `AddPresentation` (with a first sheet if a paper is given), `AddPres
 the first, made if there is none), `AddSheetFrom`, `SetSheet`, `DeleteSheet`, `CopySheet`, `MoveSheet` (within
 its presentation or to another); `AddElement` (on top of a sheet or a composition), `SetElement` (same
 kind; consecutive changes of one element merge in the history), `DeleteElements` (and what hangs
-on them), `SetElementState` (hidden, locked), `MoveElement` (its order); `GroupElements`,
+on them), `SetElementState` (hidden, locked), `SetAnchor` ([The point an element is held by](#the-point-an-element-is-held-by)), `MoveElement` (its order); `GroupElements`,
 `UngroupOccurrence`, `MakeOccurrenceUnique`, `RenameComposition`, `DeleteComposition`, `PurgeCompositions`; `SetField`. Refused: a
 paper outside 1 mm – 10 m, a border leaving no paper inside, an element not finite or of scale
 not positive, a view of a component gone, a view projected from itself or from one of its
 projections, or from a view that is not straight ([Views](#views)), a view's projection, dimension, marks or parts list in another container
 (`SplitView`), a composition made to hold itself (`CompositionLoop`). A file whose drawing has an id taken or
 above `next_id`, an image missing, a view that does not resolve, what hangs on a view away from
-it, an occurrence of a composition gone, a composition holding itself or a paper's corner in a composition is refused
+it, an occurrence of a composition gone, a composition holding itself or an anchor on what hangs on a view is refused
 (`FileError::BadDrawing`).
 
 ## Views
@@ -226,8 +227,9 @@ The 3D view's camera and selection do not move. A direction is in the subject's 
 - *Automatic*, as in a new view: it is its subject's box, with a **margin** around it (`View::margin`,
   « Marge », shown only for an automatic frame; 2 mm for a new view, its base's for a projected view). It
   follows its subject, whether the view is turned,
-  zoomed, exploded or shows other parts. The view turns and grows about its middle, which stays where
-  it is on the sheet. **Why** not at the pointer: the view would drift on the sheet at each turn of
+  zoomed, exploded or shows other parts. The view turns and grows from
+  [the point it is held by](#the-point-an-element-is-held-by), its middle unless it is anchored by another. That point
+  stays where it is on the sheet. **Why** not at the pointer: the view would drift on the sheet at each turn of
   the wheel.
 - *Free*: a window that stays as placed, what it shows moving in it. A frame becomes free when a
   handle crops it or when its content is slid. The view then turns and zooms about the point under
@@ -329,6 +331,8 @@ corner. It is drawn with the kit's paper tables, as the printed parts list.
   first. A group kept that the view no longer shows stays in the list, to be unticked; the table is
   empty when it is the only one. A view may have several lists.
 - Its text height is 3 mm by default; its columns are as wide as their contents.
+- It grows from [the point it is held by](#the-point-an-element-is-held-by) (`PartsTable::by`), its top left corner unless it is
+  anchored by another.
 
 ### Tied elements
 
@@ -614,14 +618,14 @@ entered).
 An element right on a sheet is **dragged by its row onto another sheet's** (`MoveElements`), with
 what is picked when it is, in any presentation, the copy modifier copying it instead. A view goes
 with its projections and dimensions. It keeps its place on the paper, brought back onto a smaller
-one (`sheet::offset_into`; too large for it, centred); an occurrence anchored to a corner keeps its
-corner and offset. The sheet it lands on is shown, what moved picked. Not into a composition: that
+one (`sheet::offset_into`; too large for it, centred); an anchored element keeps its anchor and
+its distance to it. The sheet it lands on is shown, what moved picked. Not into a composition: that
 would change all its occurrences at once.
 
 **On the board**, the selection dragged from the active sheet and let go over another sheet's paper
 moves there (`MoveElements`, one step undone at once), where it was let go, that sheet becoming
-active, what moved picked, the camera still; the sheet it would land on is outlined meanwhile. An occurrence anchored to a corner keeps its corner and
-offset. A view goes with its projections and dimensions. A projected view or a dimension picked
+active, what moved picked, the camera still; the sheet it would land on is outlined meanwhile. An anchored element keeps its anchor and
+its distance to it. A view goes with its projections and dimensions. A projected view or a dimension picked
 without its base view stays on its sheet, and nothing leaves a composition open.
 
 ## Compositions
@@ -635,20 +639,21 @@ what takes it to the sheet, whether it or an occurrence above it is hidden or lo
 - **Making one** (« Grouper », `drawing.group`, G; `GroupElements`): the
   elements picked become a composition placed there, at the identity, where the topmost of them
   was; « Composition#n » unless named. A view comes with its
-  whole family (its base, its projections, their dimensions). What was anchored to the paper
-  keeps its place, without the anchor.
+  whole family (its base, its projections, their dimensions). An anchored element keeps the
+  point it is held by.
 - **A copy** is an occurrence of the same composition, placed from the navigator (« Placer une copie » on
   an occurrence, a little aside; « Placer sur la feuille » on a composition, where its first
   occurrence on a sheet is: a title block at its corner). « Rendre unique » (`drawing.make_unique`,
   `MakeOccurrenceUnique`) gives one a copy of its own.
 - **Ungrouping** (« Dégrouper », `drawing.ungroup`, `UngroupOccurrence`) puts copies of what the composition holds where the occurrence shows
-  them. Refused when the occurrence is turned over a text, a rectangle, an image or a view, which
+  them. Each takes the occurrence's anchor if it has one, so that what it held together stays together when the
+  paper changes; otherwise it keeps its own. Refused when the occurrence is turned over a text, a rectangle, an image or a view, which
   have no rotation of their own.
 - A composition **neither named nor placed** goes away; a named one stays until `DeleteComposition`, which
   takes its occurrences.
 - **The place** (`Place`): a move and a rotation, never a scale (a view at 1:10 stays true). On
-  a sheet it may be measured from a **corner of the paper** (`Corner`): the occurrence then follows
-  it when the format changes, so one title block serves an A3 and an A4. The sheet's border is not
+  a sheet an occurrence may be anchored like any element ([Changing the paper](#changing-the-paper)), so one title
+  block serves an A3 and an A4. The sheet's border is not
   an element: it is a margin and a line width, drawn from its paper.
 
 **On the sheet** (`sheet::draw_elements`, through `Drawing::placed`), what an occurrence holds is
@@ -656,7 +661,7 @@ drawn in its place and turned with it: lines, boxes, texts, dimensions, views (t
 their turned frame, asked for once per projection however many times the view is placed). **An occurrence is
 picked whole**: a click, the selection rectangle and a drag take what is right on the sheet, by
 the box of all it shows, outlined when picked; it has no handles, and moving it keeps its anchor
-(its offset from the corner changes). Hidden, nothing of it is drawn; locked, it is drawn and not
+(its distance to it changes). Hidden, nothing of it is drawn; locked, it is drawn and not
 picked. Its content is snapped on as the sheet's ([Snapping](#snapping)), but a dimension tool
 picks only in the views right in the level open: a dimension stays beside its view.
 
@@ -709,13 +714,66 @@ level open holds, but what is hidden or locked.
 - **Pasted** (`PasteElements`) on top of the active sheet or composition open: at the pointer,
   the box of what was copied centred on it (off that sheet's paper, a little aside), or **in
   place** (⌘⇧V).
-  An occurrence anchored keeps its corner; into a composition, which has no paper, its place.
+  An anchored element pasted in place on another paper stays as far from its anchor.
   What is pasted is picked.
 - **In its document**, an occurrence stays one of its composition and a view keeps showing the
   model. A composition gone with its last occurrence (a cut) comes back under its id: every paste
   places the same one. Pasted into itself: refused (`CompositionLoop`).
 - **From another document** (or a state no longer in the history): as a template's, without
   views nor dimensions, the compositions brought once.
+
+## The point an element is held by
+
+Every element with a place of its own has **one point of its box** that does four things
+(`Element::held_by`):
+
+- its X and Y are given from the same point of the paper, going into it: at 10, 10, an element held
+  by its top right corner is 10 mm from the right side and 10 mm from the top
+  (`PaperAnchor::distance_to`);
+- the grid takes that point when the element is dragged, whichever way the grid's lines are counted: the grid itself
+  always starts at the paper's bottom left corner, the same for all;
+- it stays where it is when the element changes size;
+- a thin dashed line joins it to the point of the paper while the element is picked
+  (`overlay::anchored`).
+
+It is one of nine (`PaperAnchor`): the corners, the middles of the sides, the center. « Ancrage
+automatique », the default, leaves the usual one: a view's center, a parts list's top left corner, the point a text was
+last placed by (its bottom left corner at first), the bottom left corner of the rest. Picking a point in the entity info
+**anchors** the element (`SetAnchor`): nothing moves, but it is now that point that counts. On the sheet
+the dot is full when the element is anchored, hollow in automatic.
+
+**In a composition**, which has no paper, the point is the one that stays, for instance the right side of a text in a
+title block. X and Y are still read on the sheet, where the occurrence being edited puts the element,
+as the grid is.
+
+**What changes size by itself** is put back by its point (`sheet/hold.rs`, `Holding`), only when it is
+anchored:
+
+- a text and a parts list are stored by that point (`by`), so they need nothing;
+- a view keeps the size its frame had (`View::size`). When the model gives it another, the view moves by the difference,
+  and its projected views follow;
+- an occurrence keeps where the point was from its place (`Occurrence::hold`), and moves when a view it shows
+  grows. This is looked at while the drawing is shown only, since the part marks it may hold take
+  time to lay out.
+
+These moves follow from the change: they are no step to undo, nor a change to save (`History::complete`).
+What the **user** changes in a composition never moves it: its occurrences stay, and are held from
+there.
+
+**Limit**: for an occurrence, a text counts by the words it was given, not by the values of its fields.
+
+### Changing the paper
+
+When a sheet changes format or orientation, its elements keep their sizes and scales, and move
+(`sheet::repaper::set_paper`, one step):
+
+- **anchored**, an element stays as far from its point of the paper: the model does it
+  (`Element::follow`);
+- **in automatic**, it keeps its share of the free space, on each axis: flush with a side or centered, it stays
+  so. The free space is that inside the border, if there is one.
+
+In automatic, what goes together moves together: a view with its projected views, drawn elements that touch (a table made of lines),
+a rectangle and what it holds. What lies in an anchored rectangle follows it.
 
 ## Free elements
 
@@ -727,8 +785,7 @@ it, its ends — or a drag, as the 3D view's shapes; previewed from the first
 point; a second point under 0.5 mm from it waits for another; Esc drops it; the tool goes on). Every element is picked by a
 click (its box: a text's laid out words, a line's ends 3 points around), moved by a drag
 (`SetElement` once let go), deleted by « Effacer »; a hidden one is not drawn, a locked one not
-picked. Texts are drawn at their size in paper millimetres (a
-**centered** one, « Centré », keeps its middle where it is when its fields change), lines, rectangles and circles
+picked. Texts are drawn at their size in paper millimetres, lines, rectangles and circles
 0.25 mm wide (a circle is a true curve in the PDF); images as their frame for now.
 
 ## Handles
@@ -744,10 +801,10 @@ reshapes the element, previewed, changed once let go (one `SetElement`); Esc dro
   opposite corner fixed.
 - **Line**: its two ends.
 - **Circle**: its 4 points right, top, left and bottom give its radius, its centre kept.
-- **Base view**: its frame's corners give its scale — as far out from its centre as the
-  pointer, the nearest standard scale —, its centre kept (a projected view takes its base's).
-- **Text**: its box's top right gives its height, its top on the sheet's grid if it has one (its baseline kept; 0.1 mm steps, 0.5 to
-  200 mm).
+- **Base view**: its frame's corners give its scale, the nearest standard one that puts the corner under the
+  pointer. The point it is held by stays where it is (a projected view takes its base's scale).
+- **Text, parts list**: the corner opposite the point it is held by gives its text height, and that point stays where
+  it is (0.1 mm steps, 0.5 to 200 mm).
 - **Dimension**: a linear one's line middle, a radius's, diameter's or chamfer's text point, an angle's arc
   middle (`DimShape::grip`): moved as its drag does. A linear one's line goes across itself
   only (`DimLine`), onto the line of another linear dimension of the sheet parallel to it
@@ -788,7 +845,8 @@ circle's or a line's handle dragged (`Aim`, `aim_for`), as the 3D view's inferen
 **Moving the selection** snaps the same way, with its box (a view's as others align with it; `Moving`, `aim_box`, its targets taken
 once when the drag starts, what moves with it left out): one of its 4 corners or its centre on a
 point, its centre on the paper's; else, each axis apart, one of its sides or its middle aligned,
-its middle alone with the paper's centre; else its low side on the grid. Of the paper, it takes
+its middle alone with the paper's centre; else, on the grid, the point an element alone is held by
+(`Moving::by`; several picked, their box's bottom left corner). Of the paper, it takes
 only the corners, its own and its border's: with the sides' middles, a corner would align with
 the centre's lines, which only its middle does. A projected view or a linear dimension picked with
 others, which go along one axis, snap along that one only (not at all in a turned composition, nor
@@ -1168,22 +1226,18 @@ In « Mise en plan », the entity info panel shows (`drawing::cards::info`):
   « Caméra »: the 3D view's camera now, perspective or parallel — and its scale (typed,
   or a standard one; « Sans échelle » in perspective), how far it is exploded (when it shows two parts or more), a projected view its base and side, and its scale (its base's); then whether its frame is automatic and, if so, its margin, its style, its tangent edges, its ground and its border (its line's width);
 - **a free element picked**: its type; a text its words (a field of several lines, applied when
-  left; « Insérer un champ »), size (millimetres) and whether it is centered;
+  left; « Insérer un champ ») and size (millimetres);
 - **a note picked**: its text, in a field of several lines ([Notes](#notes)); a machining's own text is the field's hint;
-- **a composition picked** (an occurrence): its name (edited), its **anchor** (« Libre » or a corner of
-  the paper, only right on a sheet; changing it leaves it where it is, `Place::with_corner`), its
-  **X** and **Y** — of its box's corner that the anchor names (its low one when free), from that
-  corner of the paper, else from the sheet's or composition's origin: what is seen, not its
-  origin, which nothing shows (the box drawn last, the origin kept: a field grown longer does not
-  move it) —, its **rotation** (about its box's middle, which stays), the three in one frame,
-  « Position »,
-  its values ([Fields](#fields));
+- **a composition picked** (an occurrence): its name (edited) and its values ([Fields](#fields));
+- **whatever is picked, last, its « Position »**, when it has a place of its own (not a projected view, a dimension
+  or marks): the nine points of its box (`point_grid`), beside its **X** and **Y** and, for an occurrence, its
+  **rotation** (about its box's middle, which stays), then « Ancrage automatique »
+  ([The point an element is held by](#the-point-an-element-is-held-by));
 - several picked, how many;
 - **else the sheet**: its name (edited), its size (A4 to A0) and orientation (landscape,
   portrait), its grid ([Snapping](#snapping)), its **border** (« Bordure », with its margin and line
   width), its values;
-- **the presentation** when chosen in the navigator (`SheetState::info`): its name, its
-  projection (first-angle « Européenne », third-angle « Américaine »), its values;
+- **the presentation** when chosen in the navigator (`SheetState::info`): its name, its projection (first-angle « Européenne », third-angle « Américaine »), its values;
 - **the document**, the navigator's first row: its name and its values.
 
 Each change is one operation (`SetElement`, `SetSheet`, `SetPresentation`, `SetField`,
@@ -1223,9 +1277,9 @@ menu's `navigator:menu:new_presentation`, `navigator:menu:presentation_template:
 element's row `:eye:<id>`, `:lock:<id>`, `:up:<id>`, `:down:<id>` (the last three under the
 pointer), in an open menu `:menu:<command>`, `:menu:copy`, `:menu:save_template`; in the library `library:<id>`, `:search`, `:grid`,
 `:list`, `:purge`, and in an open menu `:menu:place`, `:menu:delete`; in the entity info
-`drawing_border`, `drawing_value:<id>:<n>`, `drawing_field_value:<name>`, `drawing_new_field`;
+`drawing_paper`, `drawing_orientation`, `drawing_border`, `drawing_value:<id>:<n>`, `drawing_field_value:<name>`, `drawing_new_field`;
 `drawing_scale` (`:list`, then `:<k>`), `drawing_view_explode` (`:y`, `:z`, `:link`), `view_subject`, `marks_text`,
-`marks_one_per_part`, `marks_lay_out`, `drawing_groups` (its marks' and parts list's), `drawing_view_border`, `drawing_view_centre_lines`, `drawing_text`, `drawing_text_centred`, `drawing_note_text`, `parts_table_by_group`, `parts_table_column:<column>`,
+`marks_one_per_part`, `marks_lay_out`, `drawing_groups` (its marks' and parts list's), `drawing_view_border`, `drawing_view_centre_lines`, `drawing_text`, `drawing_anchor:<k>` (the nine points, row by row), `drawing_anchor_automatic`, `drawing_note_text`, `parts_table_by_group`, `parts_table_column:<column>`,
 `number_through`; over the view oriented `view_framer`; in the bar of the view selected `view_framer.orient`, `view_framer.dir:<direction>`,
 `view_framer.perspective`, `view_framer.show_all`, `view_framer.fit_frame`; `drawing_insert_field`
 and its menu's `drawing_field:<field>`. `model.document` shows the drawing.

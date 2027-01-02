@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use egui::{Color32, Pos2, Rect, Stroke, Vec2, pos2, vec2};
 use skraft_model::cutlist::{self, Group};
-use skraft_model::{Marks, PartMark, PartsTable, TableColumn};
+use skraft_model::{Marks, PaperAnchor, PartMark, PartsTable, TableColumn};
 
 use super::*;
 use crate::kit::paper::{self, Canvas, Edges, Table, Title};
@@ -75,7 +75,7 @@ impl PartsCache {
     /// Table `t` of `d` laid out, its texts measured by `ctx`'s fonts.
     pub fn table(&mut self, ctx: &egui::Context, e: &Editor, d: &Drawing, t: &PartsTable) -> Arc<LaidTable> {
         let groups = self.shown(e, d, t.view);
-        let key = PartsTable { at: DVec2::ZERO, ..t.clone() };
+        let key = PartsTable { at: DVec2::ZERO, by: PaperAnchor::TopLeft, ..t.clone() };
         if let Some((_, laid)) = self.tables.iter().find(|(k, _)| *k == key) {
             return laid.clone();
         }
@@ -143,10 +143,17 @@ impl LaidTable {
         LaidTable { tables, widths, size, scale: t.text_mm() / paper::TABLE_FONT as f64 }
     }
 
-    /// Its box on the sheet, its top left corner at `at`.
-    pub fn bounds(&self, at: DVec2) -> (DVec2, DVec2) {
-        let (w, h) = (self.size.x as f64 * self.scale, self.size.y as f64 * self.scale);
-        (DVec2::new(at.x, at.y - h), DVec2::new(at.x + w, at.y))
+    /// The box on the sheet of `t`, laid out so.
+    pub fn bounds(&self, t: &PartsTable) -> (DVec2, DVec2) {
+        let size = DVec2::new(self.size.x as f64, self.size.y as f64) * self.scale;
+        let lo = t.at - t.by.of_box(DVec2::ZERO, size);
+        (lo, lo + size)
+    }
+
+    /// The top left corner of `t`, laid out so: where it is drawn from.
+    pub fn top_left(&self, t: &PartsTable) -> DVec2 {
+        let (lo, hi) = self.bounds(t);
+        DVec2::new(lo.x, hi.y)
     }
 
     /// Draws it on `c`, whose origin is its top left corner.
@@ -277,7 +284,7 @@ impl ShownMarks {
     /// Their box on the sheet; none without a mark.
     pub fn bounds(&self) -> Option<(DVec2, DVec2)> {
         let boxes = self.marks.iter().map(|m| (m.anchor.min(m.at - m.size / 2.0), m.anchor.max(m.at + m.size / 2.0)));
-        boxes.reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))).map(|(lo, hi)| (lo + self.origin, hi + self.origin))
+        boxes.reduce(super::around).map(|(lo, hi)| (lo + self.origin, hi + self.origin))
     }
 
     /// What they are drawn in on the page: its scale (millimetres a point).
@@ -363,7 +370,7 @@ pub fn add_parts_table(e: &Editor, st: &mut SheetState) -> Result<(), String> {
 /// The operation adding `element`, which shows the parts' numbers, to `to`: a document that says
 /// nothing of them takes the user's (`defaults`), the same then for whoever opens it.
 pub fn add_numbered(e: &Editor, to: Container, element: ElementKind, defaults: &skraft_model::cutlist::PartsOptions) -> Operation {
-    with_numbers(e, Operation::AddElement { to, element }, defaults)
+    with_numbers(e, Operation::AddElement { to, anchor: None, element }, defaults)
 }
 
 /// `add`, which shows the parts' numbers, as [`add_numbered`].

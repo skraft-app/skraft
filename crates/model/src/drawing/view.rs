@@ -42,6 +42,11 @@ pub struct View {
     /// docs/ui/drawing.md#view-borders).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub border: Option<f64>,
+    /// An automatic frame's size when the view was put at its place: the model changed, the frame
+    /// has another and the view moves to keep the point it is anchored by in place
+    /// (docs/ui/drawing.md#the-point-an-element-is-held-by). None: not taken yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<DVec2>,
 }
 
 impl View {

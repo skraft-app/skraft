@@ -227,19 +227,18 @@ mod tests {
         let s = h.apply(Operation::AddSheet { presentation: None, name: None, paper: Paper::A3 }).unwrap().sheet.unwrap();
         let to = Container::Sheet(s);
         let line = |h: &mut History| {
-            h.apply(Operation::AddElement { to, element: ElementKind::Line { from: DVec2::ZERO, to: DVec2::X } }).unwrap().element.unwrap()
+            h.apply(Operation::AddElement { to, anchor: None, element: ElementKind::Line { from: DVec2::ZERO, to: DVec2::X } })
+                .unwrap()
+                .element
+                .unwrap()
         };
         let (a, b) = (line(&mut h), line(&mut h));
         let cartouche = h.apply(Operation::GroupElements { elements: vec![a], name: Some("Cartouche".into()) }).unwrap().element.unwrap();
         let other = h.apply(Operation::GroupElements { elements: vec![b], name: Some("Légende".into()) }).unwrap().element.unwrap();
         let of = |h: &History, i: Id| h.document().drawing().element(i).unwrap().kind.occurrence().unwrap().composition;
         let (c, l) = (of(&h, cartouche), of(&h, other));
-        let place = Place::free(DVec2::ONE);
-        h.apply(Operation::AddElement {
-            to,
-            element: ElementKind::Occurrence(Occurrence { composition: c, place, props: Default::default() }),
-        })
-        .unwrap();
+        let place = Place::at(DVec2::ONE);
+        h.apply(Operation::AddElement { to, anchor: None, element: ElementKind::Occurrence(Occurrence::new(c, place)) }).unwrap();
         h.apply(Operation::DeleteElements { elements: vec![other] }).unwrap();
         let rows = rows_of(h.document().drawing(), &Matcher::new(""));
         assert_eq!(rows.used, vec![(c, 2)]);

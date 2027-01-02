@@ -684,8 +684,8 @@ fn draw_parts_table(
 ) -> (egui::Rect, (DVec2, DVec2)) {
     let Ink { painter, e, d, accent, .. } = *k;
     let laid = views.parts.table(painter.ctx(), e, d, t);
-    laid.draw(&mut SheetCanvas { painter, pv: *pv, at: t.at, scale: laid.scale });
-    let (lo, hi) = laid.bounds(t.at);
+    laid.draw(&mut SheetCanvas { painter, pv: *pv, at: laid.top_left(t), scale: laid.scale });
+    let (lo, hi) = laid.bounds(t);
     let r = pv.rect(lo, hi);
     if picked {
         stroke_box(painter, pv, pv.quad(lo, hi), accent);
@@ -743,13 +743,14 @@ fn draw_figure(
 ) -> (egui::Rect, (DVec2, DVec2)) {
     let Ink { painter, fields, paper_ink, thin, accent, .. } = *k;
     let (r, b) = match kind {
-        ElementKind::Text { at, text, size, centred } => {
+        ElementKind::Text { at, text, size, by } => {
             let words = fields.map_or_else(|| text.clone(), |f| f.fill(text, &shown.path));
             let font = egui::FontId::proportional((size * pv.zoom).max(1.0) as f32);
-            let half = if *centred { text_box(painter.ctx(), &words, *size).x / 2.0 } else { 0.0 };
-            let at = *at - DVec2::X * half;
-            let (r, on_screen) = overlay::turned_text(painter, pv.to_screen(at), pv.angle(), words, font, paper_ink);
-            (r, (at, at + DVec2::new(on_screen.x as f64, on_screen.y as f64) / pv.zoom))
+            // Not its size on screen, rounded to pixels: its place would read otherwise at each zoom.
+            let on_paper = text_box(painter.ctx(), &words, *size);
+            let at = *at - by.of_box(DVec2::ZERO, on_paper);
+            let (r, _) = overlay::turned_text(painter, pv.to_screen(at), pv.angle(), words, font, paper_ink);
+            (r, (at, at + on_paper))
         }
         ElementKind::Line { from, to } => {
             let (a, b) = (pv.to_screen(*from), pv.to_screen(*to));

@@ -315,7 +315,7 @@ impl OnSheet<'_> {
         aim.map_or_else(
             || {
                 let q = g.target(self.lv.to_sheet(p));
-                if g.handle == Handle::Size { top_on_grid(q, self.place, self.grid) } else { q }
+                if matches!(g.handle, Handle::Size(..)) { top_on_grid(q, self.place, self.grid) } else { q }
             },
             |a| a.at,
         )
@@ -438,7 +438,7 @@ fn open_level(e: &mut Editor, st: &mut SheetState, id: Id) -> (Container, DAffin
 /// A press with the primary button: a handle, a move, a selection rectangle, a shape.
 fn start_drag(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>) {
     let OnSheet { stage, id, to, place, pv, lv, shift, .. } = *s;
-    let Stage { painter, response, .. } = stage;
+    let Stage { response, .. } = stage;
     // From where the button went down, not where the drag was recognised.
     if response.drag_started_by(egui::PointerButton::Primary)
         && let Some(p) = ui.input(|i| i.pointer.press_origin()).or(response.interact_pointer_pos())
@@ -449,7 +449,6 @@ fn start_drag(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
         let grip = if select { handle_at(e, st, &lv, p).or_else(|| mark_at(e, st, &lv, p).filter(|_| !shift)) } else { None };
         match st.tool {
             SheetTool::Select if let Some(g) = grip => {
-                let g = g.with_true_text_top(painter);
                 let line = dim_line(e, st, id, &g);
                 if g.mark.is_some() {
                     st.selected = vec![g.element];
@@ -537,7 +536,7 @@ fn measure_now(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Option
         (Some(from), _, _) if matches!(st.tool, SheetTool::Rect | SheetTool::Circle | SheetTool::Line) => {
             Some(sketch_grip(st.tool, from, st.sketch_to.unwrap_or(from)))
         }
-        (_, Some(g), Some(p)) => Some(Grip { kind: regrip(g, s.grip_to(aim, g, p), shift), ..g.clone() }),
+        (_, Some(g), Some(p)) => Some(Grip { kind: regripped(e, g, s.grip_to(aim, g, p), shift), ..g.clone() }),
         _ => st.amend.clone().or_else(|| st.oriented().map(|f| f.grip())),
     };
     let units = e.document().settings().units.clone();
@@ -549,10 +548,10 @@ fn measure_now(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Option
     if let Some(text) = st.typed.take()
         && let Some(g) = &measured
     {
-        match typed_kind(g, &text, &units) {
+        match typed_kind(g, &text, &units).map(|kind| held(e, g, kind)) {
             Ok(kind) if g.element == Id(0) => {
                 st.sketch = None;
-                if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: kind.clone() }) {
+                if let Ok(Some(o)) = e.apply(Operation::AddElement { to, anchor: None, element: kind.clone() }) {
                     st.selected = o.element.into_iter().collect();
                     st.amend = o.element.map(|element| Grip { element, kind, ..g.clone() });
                 }
@@ -609,7 +608,7 @@ fn end_drags(
         && let Some(g) = st.grip.take()
         && let Some(p) = pointer
     {
-        let kind = settled(e, st, regrip(&g, s.grip_to(aim, &g, p), shift));
+        let kind = settled(e, st, regripped(e, &g, s.grip_to(aim, &g, p), shift));
         if kind != g.kind {
             let _ = e.apply(Operation::SetElement { element: g.element, kind: kind.clone() });
         }
@@ -683,7 +682,7 @@ fn finish_sketch(e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>, aim: Opti
             Some(from) if from.distance(end) > 0.5 => {
                 st.sketch = None;
                 let element = sketch_grip(st.tool, from, end).kind;
-                if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element }) {
+                if let Ok(Some(o)) = e.apply(Operation::AddElement { to, anchor: None, element }) {
                     st.selected = o.element.into_iter().collect();
                     st.amend = o.element.map(|element| Grip { element, ..sketch_grip(st.tool, from, end) });
                 }
@@ -744,7 +743,7 @@ fn draw_sheet_grid(painter: &egui::Painter, pv: &Paperview, page: egui::Rect, gr
 fn previewed(e: &Editor, st: &SheetState, s: &OnSheet<'_>, aim: Option<Aim>, offset: DVec2) -> Option<Drawing> {
     let OnSheet { pointer, shift, .. } = *s;
     let gripped = match (&st.grip, pointer) {
-        (Some(g), Some(p)) => Some((g.element, regrip(g, s.grip_to(aim, g, p), shift))),
+        (Some(g), Some(p)) => Some((g.element, regripped(e, g, s.grip_to(aim, g, p), shift))),
         _ => None,
     };
     match &st.moving {
@@ -796,6 +795,20 @@ fn draw_aids(ui: &egui::Ui, e: &Editor, st: &mut SheetState, s: &OnSheet<'_>, dr
             if over {
                 ui.ctx().set_cursor_icon(h.cursor());
             }
+        }
+    }
+    // What the position of the elements picked is measured between, once their handles are drawn:
+    // one alone anchored by itself too, its entity info giving that position.
+    if st.tool == SheetTool::Select {
+        let alone = st.selected.len() == 1;
+        for el in st.selected.iter().filter_map(|id| drawing.element(*id)) {
+            if !el.kind.takes_anchor() || (el.anchor.is_none() && !alone) {
+                continue;
+            }
+            let Some((lo, hi)) = st.place_of(drawing, el.id) else { continue };
+            let a = el.held_by();
+            let to = pv.to_screen(a.on(s.paper));
+            overlay::anchored(painter, to, lv.to_screen(a.of_box(lo, hi)), aids.paper, el.anchor.is_some());
         }
     }
     // The selection rectangle being drawn: solid left to right, dashed right to left.
@@ -925,11 +938,12 @@ fn text_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_>
         && let Some(p) = response.interact_pointer_pos()
         && let Ok(Some(o)) = e.apply(Operation::AddElement {
             to,
+            anchor: None,
             element: ElementKind::Text {
                 at: aim.map_or_else(|| lv.to_sheet(p), |a| a.at),
                 text: t!("drawing.text_default"),
                 size: 3.5,
-                centred: false,
+                by: PaperAnchor::BottomLeft,
             },
         })
     {
@@ -1019,7 +1033,7 @@ fn dimension_tool(
             if clicked {
                 st.drop_picks();
                 let written = matches!(dim.kind, DimKind::Note { text: Some(_), .. });
-                if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::Dimension(dim) }) {
+                if let Ok(Some(o)) = e.apply(Operation::AddElement { to, anchor: None, element: ElementKind::Dimension(dim) }) {
                     st.selected = o.element.into_iter().collect();
                     // A text there, picked, to be written in the entity info.
                     if written {
@@ -1179,7 +1193,7 @@ fn run_tool(
         st.drop_picks();
         let done = match taken {
             Some(element) => e.apply(Operation::SetElement { element, kind }),
-            None => e.apply(Operation::AddElement { to, element: kind }),
+            None => e.apply(Operation::AddElement { to, anchor: None, element: kind }),
         };
         if let Ok(o) = done {
             st.selected = taken.or(o.and_then(|o| o.element)).into_iter().collect();
@@ -1218,8 +1232,9 @@ fn place_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<'_
                     explode: DVec3::ZERO,
                     margin: skraft_model::VIEW_MARGIN,
                     border: None,
+                    size: None,
                 };
-                if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::View(view) }) {
+                if let Ok(Some(o)) = e.apply(Operation::AddElement { to, anchor: None, element: ElementKind::View(view) }) {
                     st.selected = o.element.into_iter().collect();
                 }
                 st.set_tool(SheetTool::Select);
@@ -1237,7 +1252,7 @@ fn parts_table_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSh
         st.set_tool(SheetTool::Select);
     } else if let Some(p) = response.hover_pos() {
         let table = skraft_model::PartsTable::new(view, aim.map_or_else(|| lv.to_sheet(p), |a| a.at));
-        let (lo, hi) = st.views.parts.table(ui.ctx(), e, e.document().drawing(), &table).bounds(table.at);
+        let (lo, hi) = st.views.parts.table(ui.ctx(), e, e.document().drawing(), &table).bounds(&table);
         overlay::dashed_quad(painter, lv.quad(lo, hi), egui::Stroke::new(1.0, GHOST_INK), overlay::GHOST);
         tool_cursor(ui, s, Cursor::PartsTable);
         if clicked {
@@ -1283,8 +1298,9 @@ fn project_tool(ui: &egui::Ui, e: &mut Editor, st: &mut SheetState, s: &OnSheet<
                 explode: DVec3::ZERO,
                 margin,
                 border,
+                size: None,
             };
-            if let Ok(Some(o)) = e.apply(Operation::AddElement { to, element: ElementKind::View(view) }) {
+            if let Ok(Some(o)) = e.apply(Operation::AddElement { to, anchor: None, element: ElementKind::View(view) }) {
                 st.selected = o.element.into_iter().collect();
             }
         }
@@ -1361,8 +1377,9 @@ mod tests {
             explode: DVec3::ZERO,
             margin: 2.0,
             border: None,
+            size: None,
         };
-        let add = Operation::AddElement { to: Container::Sheet(sheet), element: ElementKind::View(view) };
+        let add = Operation::AddElement { to: Container::Sheet(sheet), anchor: None, element: ElementKind::View(view) };
         let id = e.apply(add).unwrap().unwrap().element.unwrap();
         let mut st = SheetState { zoom: 2.0, pan: DVec2::new(210.0, 148.0), ..Default::default() };
         st.show_sheet(sheet);
@@ -1426,7 +1443,8 @@ mod tests {
             }
         }
         let other = ElementKind::Dimension(Dimension { kind: dim.kind.with_offset(40.0), ..dim.clone() });
-        let other = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element: other }).unwrap().unwrap().element.unwrap();
+        let other =
+            e.apply(Operation::AddElement { to: Container::Sheet(sheet), anchor: None, element: other }).unwrap().unwrap().element.unwrap();
         let both = dragged(&mut e, &[id, other], body, across * 10.0 + along * 15.0);
         assert!((both[0] - 30.0).abs() < 1e-3 && (both[1] - 50.0).abs() < 1e-3, "both: {both:?}");
     }
@@ -1574,8 +1592,9 @@ mod tests {
                 explode: DVec3::ZERO,
                 margin: 2.0,
                 border: Some(0.25),
+                size: None,
             };
-            let add = Operation::AddElement { to: Container::Sheet(sheet), element: ElementKind::View(view) };
+            let add = Operation::AddElement { to: Container::Sheet(sheet), anchor: None, element: ElementKind::View(view) };
             e.apply(add).unwrap().unwrap().element.unwrap()
         };
         let (id, other) = (add(&mut e, DVec2::new(100.0, 150.0)), add(&mut e, DVec2::new(300.0, 150.0)));

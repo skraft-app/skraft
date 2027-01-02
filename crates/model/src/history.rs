@@ -159,6 +159,13 @@ impl History {
         true
     }
 
+    /// Makes `next` the current document in its place, whatever the steps, in the same revision:
+    /// what follows from it alone (where an anchored view goes once its size is known) is neither
+    /// a step to undo nor a change to save.
+    pub fn complete(&mut self, next: Document) {
+        self.current = next;
+    }
+
     /// Makes `next`, the document before the last step with `op` applied, the last step in its
     /// place: a tool's operation done again with a value typed after it
     /// (docs/tools/interaction.md#the-previous-tool), one step to undo. A new revision. False,

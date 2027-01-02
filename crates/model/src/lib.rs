@@ -45,10 +45,10 @@ pub use document::{
     listed_within, name_base,
 };
 pub use drawing::{
-    Border, Container, Corner, Crop, Direction, Drawing, DrawnSheet, EXPLODE_MAX, Element, ElementComposition, ElementKind, FieldOn, Frame,
-    GroupPick, Look, MARK_TEXT_MM, Marks, MovedMark, Paper, PartMark, PartsGroup, PartsTable, Perspective, Place, Placed, Presentation,
-    Projection, Resolved, Sheet, Shown, Side, Subject, TABLE_TEXT_MM, TableColumn, VIEW_MARGIN, View, ViewKind, ViewStyle, field_key,
-    text_fields,
+    Border, Container, Crop, Direction, Drawing, DrawnElement, DrawnSheet, EXPLODE_MAX, Element, ElementComposition, ElementKind, FieldOn,
+    Frame, GroupPick, Look, MARK_TEXT_MM, Marks, MovedMark, Paper, PaperAnchor, PartMark, PartsGroup, PartsTable, Perspective, Place,
+    Placed, Presentation, Projection, Resolved, Sheet, Shown, Side, Subject, TABLE_TEXT_MM, TableColumn, VIEW_MARGIN, View, ViewKind,
+    ViewStyle, field_key, text_fields,
 };
 pub use generators::{
     Generator, GeneratorKind, GeneratorOutput, MadeTurn, OutputKey, Paneling, Slice, SourceStretched, frame_across, own_names, slab_names,

@@ -53,10 +53,11 @@ pub struct ViewFramer {
     scale: f64,
     unrounded: f64,
     projected: bool,
-    /// Its frame, paper millimetres from the point of the sheet its subject hangs on, and where the
-    /// frame's middle is on the sheet: no gesture moves it.
+    /// Its frame, paper millimetres from the point of the sheet its subject hangs on, and where on
+    /// the sheet the point `by` of it is ([`skraft_model::Element::held_by`]): no gesture moves it.
     crop: Crop,
-    mid: DVec2,
+    by: PaperAnchor,
+    held: DVec2,
     /// Its frame follows its subject, whole; else it is a window its subject moves in.
     auto: bool,
     /// The frame and state it had before going to perspective, for coming back.
@@ -106,13 +107,13 @@ pub fn is_automatic(e: &Editor, id: Id) -> bool {
     ViewFramer::load(e, id).is_ok_and(|f| f.auto)
 }
 
-/// View `view`, a base one, its automatic frame leaving `margin` around its subject.
+/// View `view`, a base one, its automatic frame leaving `margin` around its subject, which stays
+/// in place where nothing shows the frame ([`View::aligned`]).
 pub fn with_margin(e: &Editor, id: Id, view: &View, margin: f64) -> View {
     let next = View { margin, ..view.clone() };
     match ViewFramer::of(e, id, view) {
         Ok(mut f) if f.auto => {
-            f.view = next;
-            f.refit();
+            f.remargin(next);
             f.shown()
         }
         _ => next,
@@ -121,12 +122,21 @@ pub fn with_margin(e: &Editor, id: Id, view: &View, margin: f64) -> View {
 
 /// View `id`, `was` so far, becoming `next`, which shows other parts or the same ones further
 /// apart: an automatic frame in perspective follows them as a parallel one does by itself, its
-/// middle and the size of the drawing kept, the eye further from a larger subject so that no part
+/// place and the size of the drawing kept, the eye further from a larger subject so that no part
 /// passes behind it. Any other frame is left as `next` has it.
 pub fn following(e: &Editor, id: Id, was: &View, next: View) -> View {
     match (ViewFramer::of(e, id, was), ViewFramer::of(e, id, &next)) {
         (Ok(was), Ok(next)) if was.auto && was.look.frame().1.is_some() => next.follow(&was).shown(),
-        _ => next,
+        _ => held(e, id, was, next),
+    }
+}
+
+/// View `id`, `was` so far, becoming `next`, whose frame has another size: moved so that the
+/// point of it the view is held by ([`skraft_model::Element::held_by`]) stays where it is.
+pub fn held(e: &Editor, id: Id, was: &View, next: View) -> View {
+    match (ViewFramer::of(e, id, was), ViewFramer::of(e, id, &next)) {
+        (Ok(a), Ok(b)) => View { kind: next.kind.dragged(a.held - b.held), size: b.shown().size, ..next },
+        _ => View { size: None, ..next },
     }
 }
 
@@ -248,7 +258,8 @@ impl ViewFramer {
             unrounded: *scale,
             projected: e.document().drawing().has_projected_views(id),
             crop: Crop { lo: -DVec2::ONE, hi: DVec2::ONE },
-            mid: *at,
+            by: e.document().drawing().element(id).map_or(PaperAnchor::Center, |el| el.held_by()),
+            held: *at,
             auto: false,
             parallel: None,
             pivot: None,
@@ -259,7 +270,7 @@ impl ViewFramer {
             window: egui::Rect::NOTHING,
         };
         f.crop = view.crop.unwrap_or_else(|| f.full());
-        f.mid = *at + f.crop.middle();
+        f.held = *at + f.by.of_box(f.crop.lo, f.crop.hi);
         // A perspective view's frame says by itself whether it is its subject's box.
         f.auto = match look.frame().1 {
             None => view.crop.is_none(),
@@ -275,7 +286,22 @@ impl ViewFramer {
 
     /// Where its subject hangs on the sheet.
     fn at(&self) -> DVec2 {
-        self.mid - self.crop.middle()
+        self.held - self.by.of_box(self.crop.lo, self.crop.hi)
+    }
+
+    /// It with the margin of `next`, the point it is held by staying where its position gives it:
+    /// on the frame if it shows or is kept, else on what it surrounds.
+    fn remargin(&mut self, next: View) {
+        if next.border.is_none() && self.look.frame().1.is_none() {
+            self.held += self.by.of_box(-DVec2::ONE, DVec2::ONE) * (next.margin - self.view.margin);
+        }
+        self.view = next;
+        self.refit();
+    }
+
+    /// Where its frame's middle is on the sheet.
+    fn mid(&self) -> DVec2 {
+        self.at() + self.crop.middle()
     }
 
     /// The box of the subject's corners across `frame`.
@@ -324,7 +350,7 @@ impl ViewFramer {
         if let Some(p) = was.look.frame().1 {
             let k = self.radius / was.radius;
             self.set_lens(Perspective { eye: self.centre + (p.eye - was.centre) * k, size: p.size * k, ..p });
-            (self.auto, self.mid) = (true, was.mid);
+            (self.auto, self.by, self.held) = (true, was.by, was.held);
             self.refit();
         }
         self
@@ -557,9 +583,10 @@ impl ViewFramer {
         };
         let crop = (!whole).then_some(self.crop);
         let ViewKind::Base { subject, .. } = &self.view.kind else { return self.view.clone() };
-        let at = self.mid - crop.map_or(DVec2::ZERO, |c| c.middle());
+        let at = self.mid() - crop.map_or(DVec2::ZERO, |c| c.middle());
         let kind = ViewKind::Base { subject: subject.clone(), look: self.look.clone(), scale: self.scale, at };
-        View { kind, crop, ..self.view.clone() }
+        let size = (crop.is_none() && self.look.frame().1.is_none()).then(|| self.crop.size());
+        View { kind, crop, size, ..self.view.clone() }
     }
 
     /// It during a gesture the document does not have yet.
@@ -589,9 +616,9 @@ impl ViewFramer {
 
     /// As a grip of its frame, for the measurements box to show and take its scale.
     pub(super) fn grip(&self) -> Grip {
-        let (lo, hi) = (self.mid - self.crop.size() / 2.0, self.mid + self.crop.size() / 2.0);
+        let (lo, hi) = (self.mid() - self.crop.size() / 2.0, self.mid() + self.crop.size() / 2.0);
         let kind = ElementKind::View(self.shown());
-        Grip { element: self.id, handle: Handle::Scale(1, 1), start: hi, from: hi, kind, lo, hi, line: None, mark: None }
+        Grip { element: self.id, handle: Handle::Scale(1, 1), start: hi, from: hi, kind, lo, hi, by: self.by, line: None, mark: None }
     }
 }
 
@@ -644,7 +671,7 @@ pub(super) fn steer(
         f = ViewFramer { active: f.active, parallel: f.parallel, pivot: f.pivot, bar_above: f.bar_above, ..new };
     }
     let half = f.crop.size() / 2.0;
-    f.window = lv.rect(f.mid - half, f.mid + half);
+    f.window = lv.rect(f.mid() - half, f.mid() + half);
     let before = f.shown();
     if f.active {
         // Its edges stay the sheet's: its handles, and a drag of them moves it.
@@ -850,6 +877,7 @@ mod tests {
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
+            size: None,
         };
         let mut f = ViewFramer {
             active: true,
@@ -864,7 +892,8 @@ mod tests {
             unrounded: 0.2,
             projected: false,
             crop: Crop { lo: -DVec2::ONE, hi: DVec2::ONE },
-            mid: DVec2::new(100.0, 70.0),
+            by: PaperAnchor::Center,
+            held: DVec2::new(100.0, 70.0),
             auto: true,
             parallel: None,
             pivot: None,
@@ -981,7 +1010,7 @@ mod tests {
         }
         assert_eq!(scale_label(f.scale), scale_label(1.0 / 4.8), "small steps add up: {}", f.scale);
         assert!((on(&f).to_paper(p) / f.scale - model).length() < 1e-9, "what is under the pointer stays there");
-        assert!((f.crop.size() - size).length() < 1e-9 && f.mid == DVec2::new(100.0, 70.0), "the window too");
+        assert!((f.crop.size() - size).length() < 1e-9 && f.mid() == DVec2::new(100.0, 70.0), "the window too");
     }
 
     #[test]
@@ -992,18 +1021,199 @@ mod tests {
             if perspective {
                 f.switch_to_perspective();
             }
-            let (mid, size) = (f.mid, f.crop.size());
+            let (mid, size) = (f.mid(), f.crop.size());
             let place = on(&f);
             f.zoom_at(&e, &place, egui::pos2(530.0, 380.0), 1.5);
             assert!((f.crop.size() / size - 1.5).abs().max_element() < 0.01, "as large as its subject");
             f.turn(DVec2::new(90.0, 40.0));
             let (lo, hi) = f.subject_on_paper().unwrap();
             assert!((f.crop.lo - lo).length() + (f.crop.hi - hi).length() < 1e-9, "nothing cut, nothing more");
-            assert!(f.auto && f.mid == mid);
+            assert!(f.auto && f.mid().distance(mid) < 1e-9);
             let View { crop, kind: ViewKind::Base { at, .. }, .. } = f.shown() else { unreachable!() };
             assert_eq!(crop.is_some(), perspective, "a perspective keeps its frame");
             assert!((at + crop.map_or(DVec2::ZERO, |c| c.middle()) - mid).length() < 1e-9, "where it was on the sheet");
         }
+    }
+
+    #[test]
+    fn an_automatic_frame_grows_from_the_point_it_is_held_by() {
+        let mut f = cube_framer(Look::Standard(Direction::Front));
+        f.by = PaperAnchor::TopRight;
+        let corner = |f: &ViewFramer| f.mid() + f.crop.size() / 2.0;
+        let (was, size) = (corner(&f), f.crop.size());
+        let place = on(&f);
+        f.zoom_at(&editor(), &place, egui::pos2(530.0, 380.0), 1.5);
+        assert!(f.crop.size().x > 1.4 * size.x && corner(&f).distance(was) < 1e-9);
+        f.look_along(Direction::Iso);
+        assert!(corner(&f).distance(was) < 1e-9, "turned too");
+        // Another margin: what it surrounds stays, the frame around it grows both ways.
+        let at = f.at();
+        let next = View { margin: 5.0, ..f.view.clone() };
+        f.remargin(next);
+        assert!(f.at().distance(at) < 1e-9 && corner(&f).distance(was + 5.0) < 1e-9);
+    }
+
+    #[test]
+    fn an_anchored_view_stays_in_place_as_the_model_grows() {
+        let ctx = crate::kit::paper::tests::context();
+        let mut holding = hold::Holding::default();
+        let hold = skraft_kernel::Held::default();
+        let mut e = Editor::new(Document::new(), Box::new(hold.clone()));
+        let root = e.document().root();
+        let cuboid = |x: f64| Operation::AddPrimitive {
+            context: root,
+            primitive: skraft_model::Primitive::Box { origin: DVec3::new(x, 0.0, 0.0), size: DVec3::new(600.0, 400.0, 300.0) },
+            placement: glam::DAffine3::IDENTITY,
+            material: None,
+        };
+        e.apply(cuboid(0.0)).unwrap();
+        hold.settle(|| e.poll());
+        let sheet =
+            e.apply(Operation::AddPresentation { name: None, paper: Some(skraft_model::Paper::A3) }).unwrap().unwrap().sheet.unwrap();
+        let bare = cube_framer(Look::Standard(Direction::Front)).view;
+        let add = |e: &mut Editor, kind, anchor| {
+            let element = ElementKind::View(View { kind, ..bare.clone() });
+            let to = skraft_model::Container::Sheet(sheet);
+            e.apply(Operation::AddElement { to, anchor, element }).unwrap().unwrap().element.unwrap()
+        };
+        let base =
+            |x| ViewKind::Base { subject: Subject::Model, look: Look::Standard(Direction::Front), scale: 0.1, at: DVec2::new(x, 100.0) };
+        let held = add(&mut e, base(100.0), Some(PaperAnchor::TopRight));
+        let free = add(&mut e, base(300.0), None);
+        let side = add(&mut e, ViewKind::Projected { base: held, side: skraft_model::Side::Above, distance: 80.0 }, None);
+        holding.hold(&ctx, &mut e, true, &mut ViewsCache::default());
+        let frame = |e: &Editor, id| view_frame(e, &e.document().drawing().resolve(id).unwrap());
+        let middle = |(lo, hi): (DVec2, DVec2)| (lo + hi) / 2.0;
+        let (was, was_free) = (frame(&e, held), frame(&e, free));
+
+        e.apply(cuboid(1000.0)).unwrap();
+        hold.settle(|| e.poll());
+        let steps = e.history().journal().count();
+        holding.hold(&ctx, &mut e, true, &mut ViewsCache::default());
+        let now = frame(&e, held);
+        assert!((now.1 - now.0).x > 1.5 * (was.1 - was.0).x, "{was:?} {now:?}");
+        assert!(now.1.distance(was.1) < 1e-6, "its corner stays: {was:?} {now:?}");
+        assert!((middle(frame(&e, side)).x - middle(now).x).abs() < 1e-9, "the one projected from it still above it");
+        assert!(middle(frame(&e, free)).distance(middle(was_free)) < 1e-6, "one in automatic, around its middle");
+        assert_eq!(e.history().journal().count(), steps, "within the model's step");
+        let revision = e.history().revision();
+        holding.hold(&ctx, &mut e, true, &mut ViewsCache::default());
+        assert!(e.history().revision() == revision, "no step");
+        assert!(
+            hold::held_views(&e).0.is_empty() && hold::held_occurrences(&ctx, &e, &[], &mut ViewsCache::default()).0.is_empty(),
+            "once"
+        );
+
+        e.undo();
+        hold.settle(|| e.poll());
+        holding.hold(&ctx, &mut e, true, &mut ViewsCache::default());
+        let back = frame(&e, held);
+        assert!(back.0.distance(was.0) < 1e-6 && back.1.distance(was.1) < 1e-6, "undone with it");
+
+        // A file whose view has no size yet: taken as it opens, which is no change to save.
+        let mut doc = e.document().clone();
+        let ElementKind::View(v) = &doc.drawing().element(held).unwrap().kind else { panic!() };
+        let bare = ElementKind::View(View { size: None, ..v.clone() });
+        let Ok(skraft_model::Prepared::Done(applied)) = doc.prepare(&Operation::SetElement { element: held, kind: bare }) else { panic!() };
+        doc = applied.document;
+        let mut holding = hold::Holding::default();
+        let hold = skraft_kernel::Held::default();
+        let mut e = Editor::new(doc, Box::new(hold.clone()));
+        hold.settle(|| e.poll());
+        holding.hold(&ctx, &mut e, true, &mut ViewsCache::default());
+        assert!(e.history().revision() == 0);
+        e.apply(cuboid(1000.0)).unwrap();
+        hold.settle(|| e.poll());
+        holding.hold(&ctx, &mut e, true, &mut ViewsCache::default());
+        assert!(frame(&e, held).1.distance(was.1) < 1e-6, "held from the first change on");
+    }
+
+    #[test]
+    fn an_anchored_composition_stays_in_place_as_its_view_grows() {
+        let ctx = crate::kit::paper::tests::context();
+        let mut holding = hold::Holding::default();
+        let hold = skraft_kernel::Held::default();
+        let mut e = Editor::new(Document::new(), Box::new(hold.clone()));
+        let root = e.document().root();
+        let cuboid = |x: f64| Operation::AddPrimitive {
+            context: root,
+            primitive: skraft_model::Primitive::Box { origin: DVec3::new(x, 0.0, 0.0), size: DVec3::new(600.0, 400.0, 300.0) },
+            placement: glam::DAffine3::IDENTITY,
+            material: None,
+        };
+        e.apply(cuboid(0.0)).unwrap();
+        hold.settle(|| e.poll());
+        let paper = Some(skraft_model::Paper::A3);
+        let sheet = e.apply(Operation::AddPresentation { name: None, paper }).unwrap().unwrap().sheet.unwrap();
+        let bare = cube_framer(Look::Standard(Direction::Front)).view;
+        // Two compositions of a view each: one turned in another, the view of the other anchored too.
+        let group = |e: &mut Editor, x: f64, inner: Option<PaperAnchor>| {
+            let kind =
+                ViewKind::Base { subject: Subject::Model, look: Look::Standard(Direction::Front), scale: 0.1, at: DVec2::new(x, 100.0) };
+            let element = ElementKind::View(View { kind, ..bare.clone() });
+            let to = skraft_model::Container::Sheet(sheet);
+            let view = e.apply(Operation::AddElement { to, anchor: inner, element }).unwrap().unwrap().element.unwrap();
+            let made = e.apply(Operation::GroupElements { elements: vec![view], name: None }).unwrap().unwrap().element.unwrap();
+            (view, made)
+        };
+        let (turned_view, inside) = group(&mut e, 100.0, None);
+        let place = Place { at: DVec2::new(150.0, 20.0), rotation: 0.5 };
+        let ElementKind::Occurrence(i) = e.document().drawing().element(inside).unwrap().kind.clone() else { panic!() };
+        let turned = ElementKind::Occurrence(skraft_model::drawing::Occurrence { place, ..i });
+        e.apply(Operation::SetElement { element: inside, kind: turned }).unwrap();
+        let outer = e.apply(Operation::GroupElements { elements: vec![inside], name: None }).unwrap().unwrap().element.unwrap();
+        let (held_view, other) = group(&mut e, 300.0, Some(PaperAnchor::BottomLeft));
+        for id in [outer, other] {
+            e.apply(Operation::SetAnchor { element: id, anchor: Some(PaperAnchor::TopRight) }).unwrap();
+        }
+        let whole = |e: &Editor, id: Id| {
+            let d = e.document().drawing();
+            let shown = d.placed(sheet);
+            let boxes =
+                shown.iter().filter(|p| p.top() == id).filter_map(|p| super::super::shown_box(&ctx, e, &mut ViewsCache::default(), p));
+            boxes.reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))).unwrap()
+        };
+        let inner = |e: &Editor, id: Id| view_frame(e, &e.document().drawing().resolve(id).unwrap());
+        holding.hold(&ctx, &mut e, true, &mut ViewsCache::default());
+        let was = [outer, other].map(|id| whole(&e, id));
+        let was_inner = [turned_view, held_view].map(|id| inner(&e, id));
+
+        e.apply(cuboid(1000.0)).unwrap();
+        hold.settle(|| e.poll());
+        holding.hold(&ctx, &mut e, true, &mut ViewsCache::default());
+        for (k, id) in [outer, other].into_iter().enumerate() {
+            let now = whole(&e, id);
+            assert!((now.1 - now.0).x > 1.3 * (was[k].1 - was[k].0).x && now.1.distance(was[k].1) < 1e-6, "{k}: {:?} {now:?}", was[k]);
+        }
+        let middle = |(lo, hi): (DVec2, DVec2)| (lo + hi) / 2.0;
+        assert!(middle(inner(&e, turned_view)).distance(middle(was_inner[0])) < 1e-6, "in automatic, by its middle");
+        assert!(inner(&e, held_view).0.distance(was_inner[1].0) < 1e-6, "by its own point in its composition's axes");
+        let revision = e.history().revision();
+        holding.hold(&ctx, &mut e, true, &mut ViewsCache::default());
+        assert!(e.history().revision() == revision, "no step");
+        assert!(
+            hold::held_views(&e).0.is_empty() && hold::held_occurrences(&ctx, &e, &[], &mut ViewsCache::default()).0.is_empty(),
+            "once"
+        );
+        e.undo();
+        hold.settle(|| e.poll());
+        assert!(whole(&e, outer).0.distance(was[0].0) < 1e-6 && whole(&e, other).0.distance(was[1].0) < 1e-6);
+
+        // Its content changed by the user: it stays where they put it, and is held from there.
+        holding.hold(&ctx, &mut e, true, &mut ViewsCache::default());
+        let place = |e: &Editor| e.document().drawing().element(other).unwrap().kind.occurrence().unwrap().place;
+        let (at, c) = (place(&e), e.document().drawing().element(other).unwrap().kind.occurrence().unwrap().composition);
+        let to = skraft_model::Container::Composition(c);
+        let element = ElementKind::Line { from: DVec2::new(300.0, 100.0), to: DVec2::new(380.0, 180.0) };
+        e.apply(Operation::AddElement { to, anchor: None, element }).unwrap();
+        holding.hold(&ctx, &mut e, true, &mut ViewsCache::default());
+        let (wider, corner) = (whole(&e, other), DVec2::new(380.0, 180.0));
+        assert!(place(&e) == at && wider.1.distance(at.at + corner) < 1e-6, "{wider:?}");
+        e.apply(cuboid(-3000.0)).unwrap();
+        hold.settle(|| e.poll());
+        holding.hold(&ctx, &mut e, true, &mut ViewsCache::default());
+        let now = whole(&e, other);
+        assert!(now.1.distance(wider.1) < 1e-6 && now.0.distance(wider.0) > 10.0, "{wider:?} {now:?}");
     }
 
     #[test]
@@ -1055,7 +1265,7 @@ mod tests {
         let wide = apart(&f, 4.0, by);
         assert!((scale(&wide) / scale(&f) - 1.0).abs() < 1e-9, "drawn at the same size");
         assert!((wide.crop.size() / f.crop.size() - 4.0).abs().max_element() < 1e-9, "its frame around them");
-        assert!(wide.auto && wide.mid == f.mid);
+        assert!(wide.auto && wide.mid().distance(f.mid()) < 1e-9);
         let back = apart(&wide, 0.25, -by);
         assert!((back.crop.lo - f.crop.lo).length() + (back.crop.hi - f.crop.hi).length() < 1e-9);
     }
