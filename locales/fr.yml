@@ -1710,6 +1710,8 @@ panel:
     material: "Matériau"
     # What colours a part, over its material.
     finish: "Finition"
+    volume: "Volume"
+    mass: "Masse"
     # Where a part or a module comes from: what the parts list counts of it
     # (docs/ui/parts-list.md#rows).
     # A part or a module that is its own mirror image (docs/ui/parts-list.md#rows).
@@ -2599,6 +2601,10 @@ tool:
       length: "Longueur : %{value}"
       radius: "Rayon : %{value}"
     say:
+      no_side: "Pointer le côté où décaler le guide"
+      no_line: "Points confondus : pas de guide"
+      no_direction: "Pointer la direction où poser le point guide"
+      no_radius: "Le cercle n'aurait plus de rayon : pas de guide"
   # docs/tools/measure-size.md
   measure_length:
     name: "Mesurer une longueur"
@@ -2636,10 +2642,6 @@ tool:
     say:
       measuring: "Mesure en cours"
       failed: "La mesure a échoué"
-      no_side: "Pointer le côté où décaler le guide"
-      no_line: "Points confondus : pas de guide"
-      no_direction: "Pointer la direction où poser le point guide"
-      no_radius: "Le cercle n'aurait plus de rayon : pas de guide"
   # docs/tools/measure-angle.md
   measure_angle:
     name: "Mesurer un angle"

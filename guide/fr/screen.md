@@ -70,6 +70,10 @@ Le « Rôle » d'un corps est « Usinage » (il enlève de la matière), « Brut
 « Intersection » (seule la matière qu'il recouvre est gardée). Il est grisé quand le corps suit une
 autre pièce ; son infobulle dit pourquoi.
 
+Pour une pièce ou un module, la partie du haut se termine par son « Volume » et, quand toutes ses
+matières ont une masse volumique, sa « Masse ». Pour mesurer plusieurs pièces ensemble, utiliser
+[Mesurer un volume](measure-volume.md).
+
 La carte s'agrandit d'elle-même quand la fenêtre est assez haute. Pour choisir sa hauteur, tirer son
 bord bas ; un double-clic sur ce bord lui rend sa hauteur automatique.
 

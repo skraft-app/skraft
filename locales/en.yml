@@ -1586,6 +1586,8 @@ panel:
     position: "Position"
     material: "Material"
     finish: "Finish"
+    volume: "Volume"
+    mass: "Mass"
     # A part or a module that is its own mirror image (docs/ui/parts-list.md#rows).
     symmetric: "Symmetric"
     symmetric_tip: "The part and its mirror image are the same. The parts list counts mirrored instances with the others"
@@ -2402,6 +2404,10 @@ tool:
       length: "Length: %{value}"
       radius: "Radius: %{value}"
     say:
+      no_side: "Point to the side where you want the guide"
+      no_line: "The two points are the same, so no guide is drawn"
+      no_direction: "Point in the direction where you want the guide point"
+      no_radius: "The radius of the circle would be zero, so no guide is drawn"
   # docs/tools/measure-size.md
   measure_length:
     name: "Measure length"
@@ -2439,10 +2445,6 @@ tool:
     say:
       measuring: "Measuring"
       failed: "The measurement failed"
-      no_side: "Point to the side where you want the guide"
-      no_line: "The two points are the same, so no guide is drawn"
-      no_direction: "Point in the direction where you want the guide point"
-      no_radius: "The radius of the circle would be zero, so no guide is drawn"
   # docs/tools/measure-angle.md
   measure_angle:
     name: "Measure angle"
