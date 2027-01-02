@@ -916,6 +916,10 @@ not a cube.
 could not be told apart; a fill reads where a shape does not. Three shaded faces, not one,
 because the extrusion and round icons already fill a face.
 
+The dimension tools (`dim_*`) share one arrow head: filled without an outline, 5 long and 4.8 wide
+in the 24 box, its tip against the line it points at, not on it. Radius and diameter have the same
+circle, one head or two. *Why:* at 18 px, an outlined head merges with the line it touches.
+
 The material types (`icons::KIND_*`: generic, solid wood, sheet, profile) form a family of their
 own: one cube in cavalier projection — its front face square, its depth at 45° up to the right —,
 each type a variation of it: the cube dotted as concrete (generic), its front face's end grain
