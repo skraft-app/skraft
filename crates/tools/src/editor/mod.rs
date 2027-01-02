@@ -699,7 +699,7 @@ impl Editor {
     }
 
     /// The occurrences of the parts list's row hovered, from the root (none: left): drawn
-    /// hovered in the view. Did they change (the view to draw again)?
+    /// hovered in the view, an arrow along their length. Did they change (the view to draw again)?
     pub fn set_parts_hover(&mut self, paths: Vec<EntityPath>) -> bool {
         let changed = self.parts_hover != paths;
         self.parts_hover = paths;
@@ -2862,6 +2862,9 @@ impl Editor {
     fn preview_now(&self) -> Preview {
         let mut p = self.tool_preview();
         p.hides.extend(self.source_siblings.iter().cloned());
+        if !self.parts_hover.is_empty() {
+            crate::tools::reorient::draw_lengths(&mut p.drawing, &self.parts_hover, &self.cx());
+        }
         // A value typed after a tool's operation, computed still: an arc turning where it is.
         if let Some(at) = self.redoing_at() {
             let cx = self.cx();

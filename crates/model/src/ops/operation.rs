@@ -492,6 +492,9 @@ pub enum Operation {
     /// How many layers a part is glued up from, 1 at least (docs/ui/parts-list.md#layers); never
     /// the model. Changes in a row to one part undo in one go.
     SetLayers { part: Id, layers: u32 },
+    /// Whether a part's axes are as wanted, though its thickness is past its width: the parts
+    /// list then does not ask to check them (docs/ui/parts-list.md#orientation).
+    SetAxesKept { part: Id, kept: bool },
     /// Sets a part's or a module's description and URL, each optional (empty: none); changes
     /// in a row to one component undo in one go
     /// (docs/decisions/0069-resource-editors-in-modal-boxes.md).
@@ -883,6 +886,7 @@ impl Operation {
             Operation::SetSymmetric { .. } => t!("operation.set_symmetric"),
             Operation::SetAllowances { .. } => t!("operation.set_allowances"),
             Operation::SetLayers { .. } => t!("operation.set_layers"),
+            Operation::SetAxesKept { .. } => t!("operation.set_axes_kept"),
             Operation::SetComponentNotes { .. } => t!("operation.set_component_notes"),
             Operation::SetProfile { .. } => t!("operation.set_profile"),
             Operation::Blend { blend: Blend::Round, .. } => t!("operation.round"),

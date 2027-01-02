@@ -8,9 +8,9 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use glam::DVec3;
+use glam::{DMat3, DVec3};
 use skraft_i18n::NameKey;
-use skraft_kernel::{Bent, Solid};
+use skraft_kernel::{Bent, Flat, Solid, orient};
 
 use serde::{Deserialize, Serialize};
 
@@ -181,8 +181,14 @@ pub struct Row {
     pub paths: Vec<EntityPath>,
     /// Those counted without being there: a part seen by itself is one of several ([`shown`]).
     pub elsewhere: usize,
-    /// Its thickness larger than its width: its axes to check (« Réorienter »).
+    /// Its thickness larger than its width, and neither its material nor the user says it is
+    /// right: its axes to check (docs/ui/parts-list.md#orientation).
     pub suspect: bool,
+    /// Its length, along its material's grain, is its short side.
+    pub cross_grain: bool,
+    /// Other axes it could have, the likeliest first; none when its own are to be left as they are
+    /// ([`Part::axes_kept`](crate::Part)).
+    pub turns: Vec<Turn>,
     /// It is bent from a sheet.
     pub bent: Option<BentRow>,
     /// In a sheet, and not known yet to be bent or not: its shape's display has not come.
@@ -192,6 +198,27 @@ pub struct Row {
     pub number: usize,
     /// What [`Row::number`] is written with.
     pub numbered: NumberStyle,
+}
+
+/// Other axes proposed for a part (docs/ui/parts-list.md#orientation).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Turn {
+    pub kind: TurnKind,
+    /// From them to the current ones, for [`Operation::ChangeAxes`](crate::Operation::ChangeAxes).
+    pub axes: DMat3,
+    /// The length, width and thickness its row then has.
+    pub dims: [f64; 3],
+}
+
+/// What a [`Turn`] goes by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TurnKind {
+    /// Its sizes: its length along its longest side.
+    BySize,
+    /// Its length left as it is, its width and its thickness swapped.
+    LengthKept,
+    /// Its length and its width swapped: for a part well read, the other way for its grain.
+    Swapped,
 }
 
 /// What a row says of a bent sheet (docs/ui/parts-list.md#bent-parts).
@@ -284,7 +311,8 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
                 ComponentKind::Module(_) => (None, true, module_bounds(doc, c.id, &bounds)),
             };
             let material_name = material.and_then(|m| doc.material(m).ok()).map(|m| m.name.clone());
-            let stands = dims.map(|(lo, hi)| (hi - lo).to_array());
+            let boxed = dims;
+            let stands = boxed.map(|(lo, hi)| (hi - lo).to_array());
             let shape = match &c.kind {
                 ComponentKind::Part(p) if in_sheet(doc, material) => Some(p.shape()),
                 _ => None,
@@ -296,7 +324,14 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
             };
             let laid = bent.and_then(|(b, _)| b.layer_size(layers));
             let dims = laid.or(stands.map(|[l, w, t]| [l, w, t / f64::from(layers)]));
-            let suspect = !article && dims.is_some_and(|d| d[2] > d[1] + PRECISION);
+            let pending = shape.is_some_and(|s| !s.bent_read());
+            let told = match (&c.kind, dims.zip(boxed)) {
+                (ComponentKind::Part(p), Some((dims, boxed))) if !article && !pending => {
+                    let flat = bent.and_then(|(b, _)| b.flat).filter(|_| laid.is_some());
+                    orientation(doc, p, dims, own_cut, layers, boxed, flat)
+                }
+                _ => Orientation::default(),
+            };
             out.push(Row {
                 component: c.id,
                 mirrored,
@@ -311,9 +346,11 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
                 own_cut,
                 paths: Vec::new(),
                 elsewhere: 0,
-                suspect,
+                suspect: told.suspect,
+                cross_grain: told.cross_grain,
+                turns: told.turns,
                 bent: bent.map(|(_, stands)| BentRow { stands, flat: laid.is_some() }),
-                pending: shape.is_some_and(|s| !s.bent_read()),
+                pending,
                 number: 0,
                 numbered: NumberStyle::default(),
             });
@@ -322,6 +359,87 @@ fn rows_of(doc: &Document, listed: Vec<Listed>, bounds: impl Fn(&Arc<Solid>) -> 
         out[i].paths.push(listed.path);
     }
     out
+}
+
+/// What a part's axes say of it, and the others it could have ([`Row`]).
+#[derive(Default)]
+struct Orientation {
+    suspect: bool,
+    cross_grain: bool,
+    turns: Vec<Turn>,
+}
+
+/// How the axes of `part` read it (docs/ui/parts-list.md#orientation): `dims` its row's, in
+/// `layers`, `own_cut` its allowances, `boxed` its box in its axes, `flat` the sheet it is bent
+/// from.
+fn orientation(
+    doc: &Document,
+    part: &crate::Part,
+    dims: [f64; 3],
+    own_cut: Allowance3,
+    layers: u32,
+    (lo, hi): (DVec3, DVec3),
+    flat: Option<Flat>,
+) -> Orientation {
+    let spec = part.material.and_then(|m| doc.material(m).ok()).map(|m| &m.spec);
+    let kind = match spec {
+        Some(Spec::Material { kind, .. }) => Some(kind),
+        _ => None,
+    };
+    let tolerance = tolerance(&doc.settings().units);
+    let [l, w, t] = dims;
+    // A sheet's own thickness: a strip narrower than it is thick is right.
+    let sheet =
+        |d: f64| matches!(kind, Some(k @ MaterialSpec::Sheet { .. }) if k.standard([l, w, d], own_cut, tolerance).1 == Fit::Standard);
+    let known = match kind {
+        Some(MaterialSpec::Sheet { .. }) => sheet(t) && !sheet(w),
+        // Its section, either way round.
+        Some(k @ MaterialSpec::Profile { .. }) => k.standard(dims, own_cut, tolerance).1 == Fit::Standard,
+        _ => false,
+    };
+    let thick = t > w + PRECISION && !known;
+    let suspect = thick && !part.axes_kept;
+    let cross_grain = !suspect && l < w - tolerance && kind.is_some_and(MaterialSpec::is_directed);
+    let mut turns: Vec<Turn> = Vec::new();
+    if thick && part.axes_kept {
+        return Orientation { suspect, cross_grain, turns };
+    }
+    match flat {
+        // Its thickness is its sheet's: only its length and its width can be told otherwise.
+        Some(f) => {
+            let kind = if l < w { TurnKind::BySize } else { TurnKind::Swapped };
+            turns.push(Turn { kind, axes: f.lie().swapped(false), dims: [w, l, t] });
+        }
+        None => {
+            let size = hi - lo;
+            let layer = |k: usize| size[k] / f64::from(layers);
+            let mut by_size = orient::order_by_size(size);
+            // The one side as thick as the sheets sold is the thickness, the smallest or not.
+            let mut sold = (0..3).filter(|&k| sheet(layer(k)));
+            if let (Some(k), None) = (sold.next(), sold.next()) {
+                let at = by_size.iter().position(|&x| x == k).unwrap_or(2);
+                by_size[at..].rotate_left(1);
+            }
+            let mut add = |kind, order: [usize; 3]| {
+                let dims = [size[order[0]], size[order[1]], layer(order[2])];
+                let told = turns.iter().any(|t| t.dims.iter().zip(dims).all(|(a, b)| (a - b).abs() <= tolerance));
+                if let (false, Some(axes)) = (told, orient::axes_in_order(lo, hi, order)) {
+                    turns.push(Turn { kind, axes, dims });
+                }
+            };
+            if thick || l < w - tolerance {
+                add(TurnKind::BySize, by_size);
+                // The length may be as wanted, the two others alone wrong.
+                if thick && by_size[2] != 0 {
+                    add(TurnKind::LengthKept, [0, 3 - by_size[2], by_size[2]]);
+                }
+            } else if l > w + tolerance && !matches!(kind, Some(MaterialSpec::Profile { .. })) {
+                // A profile's length is its bar's.
+                add(TurnKind::Swapped, [1, 0, 2]);
+            }
+        }
+    }
+    Orientation { suspect, cross_grain, turns }
 }
 
 /// How `part`, in `material`, is cut: what is added to it, the material's allowances and the
@@ -857,6 +975,76 @@ mod tests {
         // Symmetric: one row.
         h.apply(Operation::SetSymmetric { component: side, symmetric: true }).unwrap();
         assert_eq!(hands(&h), [(side, false, 3)]);
+    }
+
+    /// A part of `size` along its axes in a sheet sold 18 thick, with a grain.
+    fn board(size: [f64; 3]) -> (History, Id) {
+        let mut h = History::new(Document::new());
+        let sheet = MaterialSpec::Sheet { thicknesses: vec![18.0], formats: vec![], allowances: Allowance2::default(), directed: true };
+        let spec = Some(TypeSpec::Material(sheet));
+        let made = h.apply(Operation::AddMaterial { name: "CP".into(), color: [1, 2, 3], kind: None, spec });
+        let material = made.unwrap().material;
+        let root = h.document().root();
+        let primitive = Primitive::Box { origin: DVec3::ZERO, size: size.into() };
+        let op = Operation::AddPrimitive { context: root, primitive, placement: glam::DAffine3::IDENTITY, material };
+        let o = h.apply(op).unwrap().created[0];
+        let part = h.document().module(root).unwrap().child(o).unwrap().component;
+        h.document().part(part).unwrap().shape().keep_bent(None);
+        (h, part)
+    }
+
+    fn only_row(h: &History) -> Row {
+        let rows = rows(h.document(), |s| s.vertex_bounds());
+        h.document().components().filter_map(|c| c.as_part()).for_each(|p| p.shape().keep_bent(None));
+        assert_eq!(rows.len(), 1);
+        rows.into_iter().next().unwrap()
+    }
+
+    #[test]
+    fn a_part_thicker_than_wide_is_offered_axes_by_its_sizes_then_its_length_kept() {
+        let (mut h, part) = board([300.0, 18.0, 600.0]);
+        let r = only_row(&h);
+        assert!(r.suspect && !r.cross_grain);
+        assert_eq!(r.turns.iter().map(|t| t.dims).collect::<Vec<_>>(), [[600.0, 300.0, 18.0], [300.0, 600.0, 18.0]]);
+        // Each gives what it says.
+        for t in &r.turns {
+            h.apply(Operation::ChangeAxes { component: part, axes: glam::DAffine3::from_mat3(t.axes) }).unwrap();
+            only_row(&h);
+            let now = only_row(&h).dims.unwrap();
+            assert!(now.iter().zip(t.dims).all(|(a, b)| (a - b).abs() < 1e-6), "{now:?}, said {:?}", t.dims);
+            h.undo();
+        }
+        // Kept as it is, it is asked no more; turned, it is judged again.
+        h.apply(Operation::SetAxesKept { part, kept: true }).unwrap();
+        let r = only_row(&h);
+        assert!(!r.suspect && r.turns.is_empty());
+        h.apply(Operation::ChangeAxes { component: part, axes: glam::DAffine3::from_translation(DVec3::X) }).unwrap();
+        assert!(h.document().part(part).unwrap().axes_kept, "its origin moved turns nothing");
+        h.apply(Operation::ChangeAxes { component: part, axes: glam::DAffine3::from_rotation_x(std::f64::consts::PI) }).unwrap();
+        only_row(&h);
+        assert!(only_row(&h).suspect);
+    }
+
+    #[test]
+    fn a_strip_narrower_than_its_sheet_is_thick_is_right() {
+        assert!(!only_row(&board([600.0, 10.0, 18.0]).0).suspect);
+        // Lying otherwise, its thickness is still its sheet's.
+        let r = only_row(&board([10.0, 18.0, 600.0]).0);
+        assert!(r.suspect);
+        assert_eq!(r.turns[0].dims, [600.0, 10.0, 18.0]);
+    }
+
+    #[test]
+    fn a_length_on_the_short_side_is_told_when_the_material_has_a_grain() {
+        let (h, _) = board([300.0, 600.0, 18.0]);
+        let r = only_row(&h);
+        assert!(r.cross_grain && !r.suspect);
+        assert_eq!(r.turns.iter().map(|t| t.dims).collect::<Vec<_>>(), [[600.0, 300.0, 18.0]]);
+        // Well read, it can be put across its grain again.
+        let r = only_row(&board([600.0, 300.0, 18.0]).0);
+        assert!(!r.cross_grain && !r.suspect);
+        assert_eq!(r.turns.iter().map(|t| (t.kind, t.dims)).collect::<Vec<_>>(), [(TurnKind::Swapped, [300.0, 600.0, 18.0])]);
+        assert!(!only_row(&board([600.0, 600.0, 18.0]).0).cross_grain);
     }
 
     #[test]

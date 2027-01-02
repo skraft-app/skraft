@@ -1021,6 +1021,10 @@ impl Document {
                 self.part_mut(*part)?.layers = *layers;
                 Ok(Outcome::default())
             }
+            Operation::SetAxesKept { part, kept } => {
+                self.part_mut(*part)?.axes_kept = *kept;
+                Ok(Outcome::default())
+            }
             Operation::SetComponentNotes { component, description, url } => {
                 let c = self.component_mut(*component)?;
                 c.description = description.trim().to_owned();

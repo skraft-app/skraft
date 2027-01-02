@@ -104,6 +104,8 @@ Traps met so far:
   `Group#1` in English).
 - A box reopens on the page or tab last chosen, in the scenarios played after it too: click the
   page a shot needs (`component_box:page:general`) before taking it.
+- A click on a row of the parts list lands on its middle, where a mini-tool may be: click its
+  pencil (`parts_list_row_edit:<component>`) to open the part's box.
 - A button with an icon only (`+`) has no label to quote: write it as code.
 
 Play them: `cargo run --bin skraft-guide -- check [scenario…]` (the tests do the same); see
@@ -205,6 +207,7 @@ page is in a part and every heading's French is its keys'.
 
 - [La liste des pièces](fr/parts.md) · [The parts list](en/parts.md)
 - [Les groupes](fr/parts-groups.md) · [Groups](en/parts-groups.md)
+- [L'orientation des pièces](fr/parts-orientation.md)
 - [Trier et numéroter](fr/sort-parts.md) · [Sorting and numbering](en/sort-parts.md)
 - [Cocher des pièces](fr/check-parts.md) · [Checking parts](en/check-parts.md)
 - [Imprimer la liste](fr/print-parts.md) · [Printing the list](en/print-parts.md)

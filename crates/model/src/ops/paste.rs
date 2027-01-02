@@ -81,6 +81,7 @@ impl Document {
             finish: None,
             allowances: Default::default(),
             layers: 1,
+            axes_kept: false,
             coverings: Default::default(),
             faces: Default::default(),
         };

@@ -10595,6 +10595,18 @@ fn reorient_shows_the_part_as_it_is_and_says_what_it_reaches() {
 }
 
 #[test]
+fn a_row_of_the_parts_list_hovered_shows_which_way_its_parts_run() {
+    let (mut e, occ, _) = reorient_board("swap_length_width");
+    e.set_tool(ToolKind::Select);
+    e.input(ToolInput::Hover { px: px(&e, DVec3::new(-800.0, -800.0, 0.0)) });
+    let bare = e.preview().drawing;
+    assert!(e.set_parts_hover(vec![EntityPath::root(occ)]));
+    assert_ne!(e.preview().drawing, bare, "an arrow along its length");
+    e.set_parts_hover(vec![]);
+    assert_eq!(e.preview().drawing, bare);
+}
+
+#[test]
 fn the_move_tool_carries_a_linked_body_in_one_step() {
     use skraft_model::{LinkState, Scope, Sign};
 

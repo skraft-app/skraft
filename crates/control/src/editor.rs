@@ -209,6 +209,7 @@ fn components(e: &Editor) -> Answer {
                 "symmetric": c.symmetric,
                 "allowances": c.as_part().map(|p| p.allowances),
                 "layers": c.as_part().map(|p| p.layers),
+                "axes_kept": c.as_part().map(|p| p.axes_kept),
                 "count": count.unwrap_or(0),
                 "unused": count.is_none(),
             })
@@ -350,6 +351,12 @@ fn component_edit(e: &mut Editor, p: &ComponentEditParams) -> Outcome {
         }
         ops.push(Operation::SetLayers { part: component, layers });
     }
+    if let Some(kept) = p.axes_kept {
+        if !c.is_part() {
+            return Err(Error::Failed(format!("component {} is a module: only a part has axes to keep", p.component)));
+        }
+        ops.push(Operation::SetAxesKept { part: component, kept });
+    }
     apply_all(e, "model.components.edit", ops)?;
     let c = e.document().component(component).map_err(|err| Error::Failed(err.to_string()))?;
     Ok(Answer::Json(json!({
@@ -361,6 +368,7 @@ fn component_edit(e: &mut Editor, p: &ComponentEditParams) -> Outcome {
         "symmetric": c.symmetric,
         "allowances": c.as_part().map(|p| p.allowances),
         "layers": c.as_part().map(|p| p.layers),
+        "axes_kept": c.as_part().map(|p| p.axes_kept),
     })))
 }
 

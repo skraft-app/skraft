@@ -37,6 +37,9 @@ A part bent from a sheet is read laid flat, as the parts list reads it
 the way the sheet lies in the part's axes (`Flat::lie`), not its box. A part standing on its edge therefore has
 its arrows on its two faces.
 
+The parts list draws the same white arrows on the parts of its row hovered (`reorient::draw_lengths`), and
+swaps or turns a part's axes without the tool ([Orientation](../ui/parts-list.md#orientation)).
+
 What a click would give is drawn over that, in magenta:
 
 - **Longueur ↔ Largeur**: a small curved arrow in the corner of the face towards the eye, from

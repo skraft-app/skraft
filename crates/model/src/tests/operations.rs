@@ -275,6 +275,10 @@ fn samples() -> Vec<Sample> {
             Operation::SetLayers { part: part_of(h, a), layers: 2 }
         },
         |h| {
+            let a = board(h);
+            Operation::SetAxesKept { part: part_of(h, a), kept: true }
+        },
+        |h| {
             let mut settings = h.document().settings().clone();
             settings.display.grid = !settings.display.grid;
             Operation::SetSettings(settings)

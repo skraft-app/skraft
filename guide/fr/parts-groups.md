@@ -31,6 +31,5 @@ de cette alerte ajoute la dimension aux standards de la matière.
 
 ![Le dessus, de 25, hors standard : le « + » l'ajoute aux épaisseurs du panneau](../images/fr/parts-05-groups.png)
 
-Un triangle orange au bout du nom d'une pièce signale une épaisseur plus grande que sa largeur :
-ses axes sont sans doute à reprendre avec [Réorienter](reorient.md), dans le groupe « Remodeler »
-du ruban : le tableau suit aussitôt ses nouvelles dimensions.
+Une flèche ou un triangle orange au bout du nom d'une pièce parle de son sens : voir
+[L'orientation des pièces](parts-orientation.md).

@@ -73,4 +73,5 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 ## Voir aussi
 
 - [Étirer](stretch.md) : allonger une pièce le long de ses axes.
+- [L'orientation des pièces](parts-orientation.md) : échanger longueur et largeur depuis la liste.
 - [La liste des pièces](parts.md) : les dimensions que lisent les axes.

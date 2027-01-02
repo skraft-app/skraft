@@ -20,7 +20,7 @@ mod mover;
 mod paint;
 mod paneling;
 pub(crate) mod profile;
-mod reorient;
+pub(crate) mod reorient;
 mod rotate;
 mod sample;
 mod section;

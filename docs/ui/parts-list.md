@@ -1,6 +1,6 @@
 ---
 status: built
-code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, crates/model/src/cutlist.rs, crates/kernel/src/bent.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, crates/tools/src/editor/flat_parts.rs, apps/skraft/src/workspaces/common/dialogs/component.rs, apps/skraft/src/workspaces/common/parts_table.rs, apps/skraft/src/workspaces/parts/dialogs/lay_out.rs, apps/skraft/src/workspaces/drawing/sheet/lay_out.rs, apps/skraft/src/workspaces/common/lay_out.rs]
+code: [apps/skraft/src/workspaces/parts/table.rs, apps/skraft/src/workspaces/parts/table/moved.rs, apps/skraft/src/workspaces/parts/diagram.rs, apps/skraft/src/workspaces/parts/diagram/draw.rs, crates/model/src/cutlist.rs, crates/kernel/src/bent.rs, crates/model/src/cutting.rs, apps/skraft/src/app.rs, apps/skraft/src/app/, apps/skraft/src/workspaces.rs, crates/tools/src/editor/library.rs, crates/tools/src/editor/flat_parts.rs, apps/skraft/src/workspaces/common/dialogs/component.rs, apps/skraft/src/workspaces/common/parts_table.rs, apps/skraft/src/workspaces/parts/dialogs/lay_out.rs, apps/skraft/src/workspaces/drawing/sheet/lay_out.rs, apps/skraft/src/workspaces/common/lay_out.rs]
 ---
 
 # Parts list
@@ -80,9 +80,9 @@ placed, in which material, of which size, how many.
   a bought item none. When a part of the group is cut larger than it is, the cutting dimensions
   come before the parts', under titles of their own ([Allowances](#allowances)). At
   the name's right end, what the row is — mirrored (the info mark), bent
-  ([Bent parts](#bent-parts)), in [layers](#layers), its thickness larger than
-  its width (a warning mark in the warning's colour: its axes to check, « Réorienter ») —, a
-  short line, then a pencil (`parts_list_row_edit:<component>`) opens
+  ([Bent parts](#bent-parts)), in [layers](#layers) —, a
+  short line, then which way its length runs, or the warning that its axes are to check
+  ([Orientation](#orientation)), a pencil (`parts_list_row_edit:<component>`) that opens
   [the part's box](#a-parts-box), as a click on the row does, and last its check box
   ([Checked parts](#checked-parts)). No material column: the block says it. A block narrower than its columns
   scrolls sideways on its own; on a phone or under a finger the whole list does, as wide as its
@@ -121,6 +121,53 @@ placed, in which material, of which size, how many.
 - **Sorted** by the document's strategy ([Sorting](#sorting)); the headers sort nothing.
 - **Kept** per document (`Doc::parts_list`: the strategy, the groups hidden, the groups for the history's revision —
   built again while a shape is not known yet).
+
+### Orientation
+
+A part's axes say which of its sizes is its length, its width and its thickness
+([A part's axes](../model/data-model.md#a-parts-axes)). The list shows how it reads them, and
+changes them (`cutlist::orientation`, `Row::{suspect, cross_grain, turns}`). Nothing is turned
+without being asked.
+
+- **The warning**, a triangle in the warning's colour (`suspect`): the thickness is larger than the
+  width. It does not show when the material says that the part is right: a strip narrower than its
+  sheet is thick, its thickness being one the sheet is sold in, or a profile whose section is a
+  standard one, either way round.
+- **Its menu**, a click on the triangle:
+  - « Réorienter en 600 x 300 x 18 », one entry per reading proposed (`Turn`), named by the
+    dimensions the row will have. The first goes by the sizes: the length along the longest side,
+    the thickness along the one side as thick as the sheets sold, else along the smallest. The
+    second keeps the length and swaps the two others. A part bent and laid flat has its
+    thickness from its sheet, so only its length and its width swap;
+  - « Réorienter dans la vue », the tool ([Reorient](../tools/reorient.md));
+  - « Ignorer l'alerte d'orientation » (below);
+  - « Réorienter les 3 pièces signalées », when the list shows several: each goes by its sizes, in
+    one undo.
+- **The double arrow**, on every other part whose length and width can swap (`length_toggle`): level when the
+  length is along the longer side, upright when it is along the shorter one. A click swaps the two, and a
+  second one puts them back. Its tip adds « Travers fil » when the material has a grain
+  (`MaterialSpec::is_directed`), and a printed list then marks the row (`Mark::CrossGrain`). A square part has
+  no arrow, nor has a profile along its bar: its length is the bar's.
+- **The warning ignored** (`Part::axes_kept`, `Operation::SetAxesKept`): the part is thicker than it is wide
+  on purpose. It has neither triangle nor arrow. The box's page « Axes » has the same option
+  ([A part's box](#a-parts-box)). Turning the axes clears it, since the new ones are to be judged
+  again; moving their origin does not. A SketchUp part whose axes OpenCutList locks comes with it
+  ([SketchUp import](../io/skp-import.md#axes)).
+- **A part turned from the list is followed** (`table/moved.rs`): the list is sorted again at once, its row is
+  lit as a block the summary goes to (`light_up`), and the list scrolls to it when it is out of
+  sight. A row that keeps its place is not lit.
+- **A row hovered shows its length in the view**: the white arrow of « Réorienter » on each of its parts
+  (`reorient::draw_lengths`). Hovering the row's mini-tools, or opening the triangle's menu, keeps the row
+  hovered.
+
+**Why:**
+
+- *Sorted again at once*: the list is in the order to cut in. Holding the order until the pointer left
+  the list was tried and dropped: nobody links leaving a list with a sort.
+- *One click for the two ways, the rest in the tool*: length against width is the grain's question, asked
+  part by part. A menu on every row was tried, and was heavier than the question.
+- *An option, not a looser rule*: a part thicker than it is wide is nearly always misread, so only the
+  user can say that one is not.
 
 ### Bent parts
 
@@ -579,9 +626,11 @@ info's « Modifier… » (`info:component_edit`) and the library (a double click
   looks, its move and zoom undone.
 - **« Générales »**: its name (none empty, none another component's), a part's material
   (`material_choice`: « Aucune », a line, each material its type's icon and its swatch, as
-  OpenCutList's list; no « Créer… ») and finish, its source, « Symétrique » (a check box,
-  `Operation::SetSymmetric`: its mirrored occurrences counted with the others, [Rows](#rows)),
+  OpenCutList's list; no « Créer… ») and finish, its source,
   its description and URL (optional, `Operation::SetComponentNotes`). A page « Propriétés » when it has some.
+- **« Axes »**, check boxes: « Symétrique » (`Operation::SetSymmetric`: its mirrored occurrences
+  counted with the others, [Rows](#rows)) and, for a part, « Ignorer l'alerte d'orientation »
+  (`Operation::SetAxesKept`, [Orientation](#orientation)).
 - **« Options de débit »**, for a part made from a material that takes some: « Nombre de couches »
   ([Layers](#layers)), then its [allowances](#allowances). Each is a sum (`Form::sum`): the material's, greyed,
   its pencil opening the material's box over this one, then the part's. The two columns have the icons of the
@@ -597,8 +646,8 @@ info's « Modifier… » (`info:component_edit`) and the library (a double click
   cochées. »); no view, no name, no « Propriétés » page (each component's own); the material and
   finish when all are parts. A value they share is shown, else « Plusieurs valeurs »: in the
   lists' fields (`material_choice_mixed`, `Form::list_mixed`), as the empty description's or
-  URL's placeholder, « Symétrique » ticked half (egui's mixed mark; clicked, all, or none once all
-  are). A value picked or typed is set on each; a description or URL left as it opened keeps
+  URL's placeholder, the check boxes of « Axes » ticked half (egui's mixed mark; clicked, all, or
+  none once all are; the warning's only when all are parts). A value picked or typed is set on each; a description or URL left as it opened keeps
   each one's own (an empty field cannot clear them all). Two changes in a row are one only on
   the same component.
 
@@ -623,7 +672,7 @@ See [Workspaces](workspaces.md#stage).
 ## Ribbon
 
 The fixed group: Select. One tab, « Liste »: the Reshape group with « Réorienter » alone (a part's
-axes give its length, width and thickness in the table, its suspect thickness pointing at it),
+axes give its length, width and thickness in the table, its warning's menu starting it: [Orientation](#orientation)),
 then the View group (zoom extents pinned, the standard views in its menu).
 
 ## Driving
@@ -631,4 +680,7 @@ then the View group (zoom extents pinned, the standard views in its menu).
 Handles ([Control protocol](../control-protocol.md)): `parts_list` (the card),
 `parts_list_header:<column>` (`name`, `material`, `length`, `width`, `thickness`, `quantity`),
 `parts_list_row:<component>` (`:mirrored` after it: its mirrored occurrences' row),
-`parts_list_row_check:<component>` and `parts_list_check:<k>` (the check boxes), `stage_split`.
+`parts_list_row_check:<component>` and `parts_list_check:<k>` (the check boxes),
+`parts_list_row_axes:<component>` (the double arrow or the triangle) and its menu's
+`parts_list_axes_turn:<k>`, `parts_list_axes_tool`, `parts_list_axes_keep`,
+`parts_list_axes_all`, `stage_split`.

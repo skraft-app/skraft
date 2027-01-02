@@ -660,6 +660,7 @@ component_box:
     fit: "Tout voir (ou double-clic) ; glisser pour tourner, Maj pour déplacer, les autres gestes comme dans la vue 3D"
   page:
     general: "Générales"
+    axes: "Axes"
     properties: "Propriétés"
 
 delete_coat:
@@ -1588,7 +1589,19 @@ parts_list:
   # On a cutting dimension the part has an allowance of its own for.
   allowance_both_tip: "Surcotes : matière %{material} + pièce %{part}"
   allowance_part_tip: "Surcote de la pièce : %{part}"
-  suspect_tip: "Son épaisseur dépasse sa largeur : vérifier les axes de la pièce (Réorienter)"
+  suspect_tip: "Son épaisseur dépasse sa largeur : changer son orientation, ou ignorer l'alerte"
+  # The menu of that mark, or of the grain across (docs/ui/parts-list.md#orientation).
+  cross_grain_tip: "Travers fil : le fil suit le petit côté de la pièce"
+  axes_swap_tip: "Cliquer pour échanger la longueur et la largeur"
+  axes_turn: "Réorienter en %{dims}"
+  axes_swapped: "Longueur et largeur échangées"
+  axes_by_size: "Longueur sur le plus grand côté"
+  axes_length_kept: "Longueur inchangée"
+  axes_tool: "Réorienter dans la vue"
+  axes_keep: "Ignorer l'alerte d'orientation"
+  axes_keep_tip: "Ne plus signaler cette pièce : son orientation est la bonne"
+  axes_all: "Réorienter les %{count} pièces signalées"
+  axes_all_tip: "Mettre la longueur de chacune sur son plus grand côté"
   # A row of a part bent from a sheet; %{dims}: its box as it stands, « 435 x 81 x 500 ».
   bent_tip: "Pièce cintrée : ses dimensions sont celles du panneau à plat, déroulé au milieu de son épaisseur. En place, elle tient dans %{dims}"
   bent_layered_tip: "Pièce cintrée. En place, elle tient dans %{dims}"
@@ -1726,6 +1739,8 @@ panel:
     # A part or a module that is its own mirror image (docs/ui/parts-list.md#rows).
     symmetric: "Symétrique"
     symmetric_tip: "Son image en miroir est la même pièce : la liste des pièces compte ses exemplaires en miroir avec les autres"
+    axes_kept: "Ignorer l'alerte d'orientation"
+    axes_kept_tip: "La liste des pièces ne signale plus que son épaisseur dépasse sa largeur. Changer ses axes décoche la case"
     source: "Provenance"
     source_made: "Fabriqué"
     source_bought: "Acheté"
@@ -3220,6 +3235,7 @@ operation:
   set_symmetric: "Symétrie"
   set_allowances: "Surcotes de la pièce"
   set_layers: "Couches de la pièce"
+  set_axes_kept: "Alerte d'orientation"
   set_component_notes: "Description"
   set_profile: "Modifier le profil"
   round: "Arrondir"

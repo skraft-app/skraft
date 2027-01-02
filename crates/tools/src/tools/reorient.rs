@@ -67,13 +67,18 @@ struct Target {
 impl Target {
     /// How it lies in the axes the current ones go to by `into`.
     fn lie(&self, into: DMat3) -> Lie {
-        self.bent.and_then(|b| b.flat).map_or(Lie::STRAIGHT, |f| f.seen_in(into).lie())
+        lie_in(self.bent, into)
     }
 
     /// Its length, width and thickness: the parts list's.
     fn size(&self) -> Option<DVec3> {
         self.bent.and_then(|b| b.size()).map(DVec3::from).or_else(|| self.bounds.map(|(lo, hi)| hi - lo))
     }
+}
+
+/// How a part cut flat then `bent`, or not, lies in the axes its own go to by `into`.
+fn lie_in(bent: Option<Bent>, into: DMat3) -> Lie {
+    bent.and_then(|b| b.flat).map_or(Lie::STRAIGHT, |f| f.seen_in(into).lie())
 }
 
 /// A box with the way what is in it lies: the unit axes of its length, width and thickness, and
@@ -101,19 +106,6 @@ impl Lying {
     fn arrow(&self, side: f64) -> [DVec3; 3] {
         [self.at(0.0, 0.0, side), self.axes[0] * self.size.x, self.axes[1] * self.size.y]
     }
-}
-
-/// The axes a swap of length and width gives: red goes along the width, clockwise seen from the
-/// front, or the other way `reversed`. About blue, unless it is a bent part's width.
-fn swapped(lie: Lie, reversed: bool) -> DMat3 {
-    let about = if lie.width == 1 { 2 } else { 1 };
-    let (x, k) = (DVec3::X, DVec3::AXES[about]);
-    let red = if reversed { k.cross(x) } else { -k.cross(x) };
-    let mut cols = [k; 3];
-    cols[0] = red;
-    // The third is where the turn takes the width's axis.
-    cols[lie.width] = if reversed { k.cross(DVec3::AXES[lie.width]) } else { -k.cross(DVec3::AXES[lie.width]) };
-    DMat3::from_cols(cols[0], cols[1], cols[2])
 }
 
 /// The axes a swap of front and back gives: a half turn about the length.
@@ -269,7 +261,7 @@ fn aim(px: DVec2, mode: &'static str, known: Option<&Aim>, cx: &Cx<'_>) -> Optio
     let target = target_of(component, known.filter(|k| k.component == component).map(|k| &k.target), cx)?;
     let (mut face_axes, mut inference) = (None, None);
     let axes = match mode {
-        SWAP_LENGTH_WIDTH => DAffine3::from_mat3(swapped(target.lie(DMat3::IDENTITY), reversed)),
+        SWAP_LENGTH_WIDTH => DAffine3::from_mat3(target.lie(DMat3::IDENTITY).swapped(reversed)),
         SWAP_FRONT_BACK => DAffine3::from_mat3(turned_over(target.lie(DMat3::IDENTITY))),
         ADAPT => {
             let face = Face::at(cx.scene, hit.as_ref()?)?;
@@ -321,12 +313,29 @@ fn axes_helper(d: &mut Drawer<'_>) {
     d.axes(DVec3::ZERO, AXES_PX.0, AXES_PX.1, [INK.into(), RED.into(), GREEN.into(), BLUE.into()]);
 }
 
-/// The part as it is (SmartTool's `_preview_part`): an arrow along its length on its back,
-/// dashed, and on its front, and its box dotted.
-fn draw_current(d: &mut Drawer<'_>, b: &Lying) {
+/// The arrows along the length of a part, on its back, dashed, and on its front.
+fn draw_arrows(d: &mut Drawer<'_>, b: &Lying) {
     let ([back, u, v], [front, ..]) = (b.arrow(0.0), b.arrow(1.0));
     d.pen(Pen::new(ARROW).width(ARROW_WIDTH).stipple(Stipple::ShortDashes)).arrow(back, u, v);
     d.pen(Pen::new(ARROW).width(ARROW_WIDTH)).arrow(front, u, v);
+}
+
+/// The arrows of the parts `paths` leads to, as « Réorienter » shows them: those of the parts
+/// list's row hovered (docs/ui/parts-list.md#orientation).
+pub(crate) fn draw_lengths(drawing: &mut Drawing, paths: &[EntityPath], cx: &Cx<'_>) {
+    for path in paths {
+        let Ok(o) = cx.doc.resolve(path) else { continue };
+        let Ok(part) = cx.doc.part(o.component) else { continue };
+        let (Some(bounds), Ok(at)) = (cx.scene.bounds_of(part.shape()), cx.doc.transform_of(&path.occurrences)) else { continue };
+        let lie = lie_in(skraft_model::cutlist::cut_flat(cx.doc, part), DMat3::IDENTITY);
+        draw_arrows(&mut cx.drawer(drawing).with_frame(at * o.transform), &Lying::new(bounds, lie));
+    }
+}
+
+/// The part as it is (SmartTool's `_preview_part`): an arrow along its length on its back,
+/// dashed, and on its front, and its box dotted.
+fn draw_current(d: &mut Drawer<'_>, b: &Lying) {
+    draw_arrows(d, b);
     d.pen(Pen::new(INK).stipple(Stipple::Dotted)).box_(b.lo, b.hi);
 }
 
