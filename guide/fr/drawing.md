@@ -29,6 +29,9 @@ feuille. Le « Format », l'« Orientation », la « Grille » et la « Bordure 
 de quel côté vont ses vues projetées : « Projection » « Européenne » (la vue de dessus sous la
 vue de face) ou « Américaine » (au-dessus).
 
+Quand le « Format » ou l'« Orientation » change, les éléments gardent leur taille et leur échelle, et se
+replacent sur le nouveau papier. On peut [choisir comment](annotate.md#placer-un-élément) pour chacun.
+
 Une seule feuille est active, celle qu'on modifie : un clic sur une autre la rend active. Un
 double clic sur une autre feuille la rend active et la cadre ; sur le papier vide de la feuille
 active, il la cadre ; hors des feuilles, il cadre toute la table.

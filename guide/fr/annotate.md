@@ -141,7 +141,8 @@ sur le centre de la feuille pour y centrer un titre ; sinon il suit la grille de
 
 Sélectionné seul, un élément a des poignées, des petits carrés blancs : les coins et les milieux
 des côtés d'un rectangle (avec Maj, un coin garde ses proportions), les bouts d'un trait, quatre
-points d'un cercle pour son rayon, le haut d'un texte pour sa hauteur.
+points d'un cercle pour son rayon, un coin d'un texte pour sa hauteur. Le petit disque au-dessus sert à
+[le tourner](#tourner-un-élément).
 
 Un texte peut montrer des champs, remplis au dessin : « Insérer un champ », dans ses infos,
 ajoute le nom du document, la date, le nom ou le numéro de la feuille, le nombre de feuilles,
@@ -149,12 +150,46 @@ l'échelle, ou un « Nouveau champ » à soi, un client par exemple. Sa valeur s
 « Valeurs », dans les infos du document, d'une présentation, d'une feuille ou d'un exemplaire de
 composition : la plus proche du texte l'emporte.
 
-« Centré », dans ses infos, garde le milieu du texte à sa place quand son contenu change : utile pour un
-titre fait d'un champ.
-
 ![Un texte dans les infos sur l'entité](../images/fr/annotate-02-text.png)
 
 ![La feuille cotée, avec l'ébauche d'un cartouche](../images/fr/annotate-03-sheet.png)
+
+## Placer un élément
+
+« Position », en bas des infos sur l'entité, dit où est l'élément sélectionné : un texte, une forme, une vue,
+une nomenclature ou une composition.
+
+![La position et la rotation d'une composition](../images/fr/annotate-15-position.png)
+
+Le petit cadre montre neuf points de l'élément : ses coins, les milieux de ses côtés et son centre. « X » et
+« Y » donnent la distance entre le point utilisé et le même point de la feuille. Avec le coin bas droit, par
+exemple, 10 et 10 placent l'élément à 10 mm du bord droit et à 10 mm du bas. Sur la feuille, un pointillé relie
+les deux points. C'est aussi ce point qui suit la grille quand on déplace l'élément.
+
+Skraft choisit ce point lui-même tant qu'« Ancrage automatique » est coché. Si la feuille change de format,
+l'élément garde alors sa place dans l'espace libre : ce qui était centré reste centré.
+
+Cliquer un des neuf points y ancre l'élément. Rien ne bouge, mais ensuite :
+
+- si la feuille change de format, l'élément reste à la même distance de ce point de la feuille. Un cartouche
+  ancré en bas à droite sert ainsi en A3 comme en A4 ;
+- si l'élément change de taille, ce point reste en place. C'est utile pour un titre fait d'un champ, à garder
+  centré.
+
+Cocher de nouveau « Ancrage automatique » le détache. Dans tous les cas, les échelles et les tailles ne changent
+pas avec le format.
+
+### Tourner un élément
+
+Sélectionner l'élément seul, puis tirer le petit disque au-dessus de lui : il tourne autour de son milieu. L'angle
+s'aimante tous les 15° ; avec Maj, il ne prend que ces valeurs. Pour un angle précis, le taper dans les
+« Mesures » ou dans « Rotation », sous la position.
+
+Une vue tourne avec ses vues projetées, ses cotes et ses repères, qui ne tournent pas seuls. Un trait et un
+cercle ne tournent pas non plus. Pour tourner plusieurs éléments ensemble, les grouper en
+[composition](#les-compositions).
+
+![Une vue tournée de 30° avec ses cotes, le disque au-dessus d'elle](../images/fr/annotate-16-turn.png)
 
 ## Les compositions
 
@@ -165,12 +200,8 @@ feuille. Sélectionner les éléments, par exemple d'un rectangle tiré de gauch
 menu, la pose à la place de son premier exemplaire : un cartouche à son coin. Dans le
 « Navigateur », « Placer une copie », au menu d'un exemplaire, en pose un autre à côté.
 
-Dans ses infos, l'« Ancrage » d'un exemplaire l'attache à un coin du papier (« Bas droite »…) :
-il suit ce coin quand le format change, et un même cartouche sert en A3 comme en A4. « Libre »
-le détache. Ses « X » et « Y » placent le coin de sa boîte qui correspond, depuis ce coin du
-papier : un cartouche ancré en bas à droite à 10 mm du bord a pour X -10 et pour Y 10. Libre,
-c'est son coin bas gauche, depuis le coin bas gauche de la feuille. Sa « Rotation » le tourne
-autour du centre de sa boîte.
+Un exemplaire [se place et se tourne](#placer-un-élément) comme les autres éléments. Pour qu'un cartouche reste dans son
+coin quand le format change, l'ancrer à ce coin.
 
 ![La composition dans la bibliothèque](../images/fr/annotate-04-composition.png)
 
@@ -182,7 +213,7 @@ un premier lâche la sélection s'il y en a une.
 ![Une composition ouverte](../images/fr/annotate-05-edit.png)
 
 « Rendre unique » donne à un exemplaire sa propre copie de la composition, à modifier seule ;
-« Dégrouper » remet ses éléments sur la feuille.
+« Dégrouper » remet ses éléments sur la feuille, tournés comme elle l'était.
 
 ## Les modèles de feuilles
 
