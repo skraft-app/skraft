@@ -48,6 +48,19 @@ pub struct Lie {
 impl Lie {
     /// A part that is not bent: its box, by its three axes.
     pub const STRAIGHT: Lie = Lie { length: 0, width: 1, thickness: 2 };
+
+    /// The axes a swap of length and width gives: red goes along the width, clockwise seen from the
+    /// front, or the other way `reversed`. About blue, unless it is a bent part's width.
+    pub fn swapped(self, reversed: bool) -> DMat3 {
+        let about = if self.width == 1 { 2 } else { 1 };
+        let (x, k) = (DVec3::X, DVec3::AXES[about]);
+        let red = if reversed { k.cross(x) } else { -k.cross(x) };
+        let mut cols = [k; 3];
+        cols[0] = red;
+        // The third is where the turn takes the width's axis.
+        cols[self.width] = if reversed { k.cross(DVec3::AXES[self.width]) } else { -k.cross(DVec3::AXES[self.width]) };
+        DMat3::from_cols(cols[0], cols[1], cols[2])
+    }
 }
 
 /// By how much more a bent sheet must face an axis to be taken as facing it rather than the one

@@ -39,14 +39,24 @@ pub fn axes_on(faces: &[(DVec3, f64)], edges: &[(DVec3, f64)], points: &[DVec3])
     Some(signed_axes(points, x, z))
 }
 
-/// The axes of a shape read by the size of its box `lo`..`hi`, in its current ones, as
-/// OpenCutList's list reads it (`Size3d`): red along the largest side, green the next, blue the
-/// smallest, equal ones in the order of the current axes. None when they already are.
-pub fn axes_by_size(lo: DVec3, hi: DVec3) -> Option<DMat3> {
-    let size = (hi - lo).to_array().map(|s| (s * 1e3).round() as i64);
+/// The sides of a box by their sizes (mm), as OpenCutList's list reads them (`Size3d`): the
+/// largest (its length), the next, the smallest, equal ones in the order of the axes.
+pub fn order_by_size(size: DVec3) -> [usize; 3] {
+    let size = size.to_array().map(|s| (s * 1e3).round() as i64);
     let mut order = [0, 1, 2];
     order.sort_by_key(|&k| std::cmp::Reverse(size[k]));
+    order
+}
+
+/// The axes of a shape of box `lo`..`hi`, in its current ones, its length, width and thickness
+/// along the current axes `order`. None when they already are.
+pub fn axes_in_order(lo: DVec3, hi: DVec3, order: [usize; 3]) -> Option<DMat3> {
     (order != [0, 1, 2]).then(|| signed_axes(&crate::box_corners(lo, hi), DVec3::AXES[order[0]], DVec3::AXES[order[2]]))
+}
+
+/// The axes of a shape read by the size of its box ([`order_by_size`]). None when they already are.
+pub fn axes_by_size(lo: DVec3, hi: DVec3) -> Option<DMat3> {
+    axes_in_order(lo, hi, order_by_size(hi - lo))
 }
 
 /// The direct frame on the directions `x` and `z`, their signs towards the shape's `points`. Y
