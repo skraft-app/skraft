@@ -152,15 +152,6 @@ pub(super) fn two_lines(
 
 /// Where the lines `a` and `b` (not parallel) pass within `tol` of each other: the point of `a`.
 pub(super) fn lines_meet(a: &Line, b: &Line, tol: impl Fn(DVec3) -> f64) -> Option<DVec3> {
-    let w = a.origin - b.origin;
-    let bb = a.dir.dot(b.dir);
-    let denom = 1.0 - bb * bb;
-    if denom < 1e-12 {
-        return None;
-    }
-    let (d, e) = (a.dir.dot(w), b.dir.dot(w));
-    let s = (bb * e - d) / denom;
-    let t = (e - bb * d) / denom;
-    let (p, q) = (a.origin + a.dir * s, b.origin + b.dir * t);
+    let (p, q) = crate::segment::lines_nearest((a.origin, a.dir), (b.origin, b.dir), 1e-6)?;
     ((p - q).length() <= tol(p)).then_some(p)
 }
