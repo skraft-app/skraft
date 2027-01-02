@@ -72,7 +72,7 @@ mod skp;
 mod skp_export;
 mod slab;
 pub use bent::{Bent, Flat, Lie};
-pub use ray::{ray_box_entry, ray_triangle};
+pub use ray::{TriangleRay, ray_box_entry};
 mod snaps;
 mod step;
 mod step_export;

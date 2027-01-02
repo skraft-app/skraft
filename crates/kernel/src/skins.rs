@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use glam::DVec3;
 
-use crate::{Mesh, ray_box_entry, ray_triangle};
+use crate::{Mesh, TriangleRay, ray_box_entry};
 
 /// The least share of a solid's faces that a curved face is, for a sheet to be bent there: under
 /// it (a board's holes), the work is spared.
@@ -148,6 +148,7 @@ impl Mesh {
     /// solid: how far, and which; none when it does not face `p`, or well past `wanted`.
     fn behind(&self, faces: &BTreeMap<u32, FaceOf>, p: DVec3, n: DVec3, wanted: Option<f64>) -> Option<(f64, u32)> {
         let dir = -n;
+        let ray = TriangleRay::new(p, dir);
         let mut best = wanted.map_or(f64::INFINITY, |w| w * 1.5 + 1.0);
         let mut met = None;
         for (&g, face) in faces {
@@ -156,7 +157,7 @@ impl Mesh {
             }
             for &t in &face.triangles {
                 let c = self.corners(t);
-                let Some((d, u, v)) = ray_triangle(p, dir, c.map(|c| c.0)) else { continue };
+                let Some((d, u, v)) = ray.crosses(c.map(|c| c.0)) else { continue };
                 // Where it leaves the solid only: `p`, on the surface, is a little over its facet.
                 let leaves = c.iter().map(|c| c.1).sum::<DVec3>().dot(dir) > 0.0;
                 if leaves && d > 0.0 && d < best {
