@@ -38,3 +38,18 @@ tool.section       section
 tool.capture       capture
 tool.export_dxf    export-flat   say: tool.export_flat
 tool.export_svg    export-flat   say: tool.export_flat
+
+# The sheet's tools (« Annoter », docs/ui/drawing.md): « Taper les cotes » and « Les options » only
+# where the tool has some; `say:` also takes a message's key.
+drawing.dim_linear   dim-linear   say: drawing.dim.apart_refused
+drawing.dim_run      dim-run      say: drawing.dim.apart_refused
+drawing.dim_radius   dim-radius
+drawing.dim_diameter dim-diameter
+drawing.dim_rise     dim-rise
+drawing.dim_angle    dim-angle    say: drawing.dim.apart_refused
+drawing.dim_chamfer  dim-chamfer
+drawing.dim_note     dim-note
+drawing.tool_text    sheet-text
+drawing.tool_rect    sheet-rectangle
+drawing.tool_circle  sheet-circle
+drawing.tool_line    sheet-line

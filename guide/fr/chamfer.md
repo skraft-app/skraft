@@ -78,5 +78,5 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 ## Voir aussi
 
 - [Arrondir](round.md) : arrondir l'arête plutôt que la couper.
-- [Coter et annoter une feuille](annotate.md) : coter un chanfrein.
+- [Chanfrein](dim-chamfer.md) : coter un chanfrein sur une feuille.
 - [Le principe de modélisation](modelling.md) : les solides d'une pièce.

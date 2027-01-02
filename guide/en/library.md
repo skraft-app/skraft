@@ -1,10 +1,10 @@
 <!-- src: b360064f49eb -->
 # The library
 
-<!-- src: 4ba5e3a10460 -->
+<!-- src: d343881ce996 -->
 The “Library” panel lists the parts and modules in the document, and shows how many instances of
 each there are in the model. The panel is hidden at first. To open it, choose “Library Panel” in the
-[“Command Palette”](palette.md). On a [drawing](annotate.md#compositions) sheet, the same panel
+[“Command Palette”](palette.md). On a [drawing](compositions.md) sheet, the same panel
 lists the compositions.
 
 <!-- src: 07fa740d1c29 -->

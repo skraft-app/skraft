@@ -110,5 +110,5 @@ Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 
 <!-- src: 3d9c802ae14c -->
 - [Abrunden](round.md): eine Kante abrunden, statt sie abzuschneiden.
-- [Ein Blatt bemaßen und beschriften](annotate.md): eine Fase bemaßen.
+- [Ein Blatt bemaßen und beschriften](dimensions.md): eine Fase bemaßen.
 - [Das Modellierprinzip](modelling.md): die Volumenkörper, aus denen ein Teil besteht.

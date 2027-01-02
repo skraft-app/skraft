@@ -14,8 +14,8 @@ de travail : choisir « Mise en plan ».
 La vue 3D laisse place à la table où sont posées toutes les feuilles. Le ruban a trois onglets :
 
 - « Feuille » : les présentations, les vues et leur style, les repères et la nomenclature ;
-- « Annoter » : [les cotes, les textes et les formes](annotate.md) ;
-- « Composer » : grouper des éléments, pour [les poser ailleurs](annotate.md#les-compositions).
+- « Annoter » : [les cotes](dimensions.md), les textes et les formes ;
+- « Composer » : grouper des éléments, pour [les poser ailleurs](compositions.md).
 
 ![Le ruban de la mise en plan](../images/fr/drawing-02-ribbon.png)
 
@@ -30,7 +30,7 @@ de quel côté vont ses vues projetées : « Projection » « Européenne » (la
 vue de face) ou « Américaine » (au-dessus).
 
 Quand le « Format » ou l'« Orientation » change, les éléments gardent leur taille et leur échelle, et se
-replacent sur le nouveau papier. On peut [choisir comment](annotate.md#placer-un-élément) pour chacun.
+replacent sur le nouveau papier. On peut [choisir comment](place-element.md) pour chacun.
 
 Une seule feuille est active, celle qu'on modifie : un clic sur une autre la rend active. Un
 double clic sur une autre feuille la rend active et la cadre ; sur le papier vide de la feuille
@@ -58,7 +58,7 @@ l'on est entré. Un double clic, ou F2, renomme une présentation, une feuille o
 - Le menu d'une présentation (clic droit) : « Enregistrer comme modèle » et « Supprimer la
   présentation » ; celui d'une feuille : « Supprimer la feuille ».
 - Le « + » au bout de la ligne du document crée une présentation : vierge (« Présentation
-  vierge ») ou d'un [modèle](annotate.md#les-modèles-de-feuilles). Celui d'une présentation lui
+  vierge ») ou d'un [modèle](sheet-templates.md). Celui d'une présentation lui
   ajoute une feuille.
 
 ## Poser une vue

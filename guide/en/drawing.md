@@ -19,10 +19,10 @@ Click the first button in the ribbon, labeled with the name of the current works
 <!-- src: d492a790800b -->
 The 3D view is replaced by a board with all your sheets laid out on it. The ribbon has three tabs:
 
-<!-- src: 0a6a6346f607 -->
+<!-- src: 22799d6d7dd1 -->
 - “Sheet”: presentations, views and their style, part marks and parts lists.
-- “Annotate”: [dimensions, text and shapes](annotate.md).
-- “Compose”: group elements to [reuse them elsewhere](annotate.md#compositions).
+- “Annotate”: [dimensions](dimensions.md), text and shapes.
+- “Compose”: group elements to [reuse them elsewhere](compositions.md).
 
 <!-- src: 5378b3192728 -->
 ![The ribbon of the Drawing workspace](../images/en/drawing-02-ribbon.png)
@@ -39,9 +39,9 @@ entity info, including the “Margin” and “Line” of the border. In the ent
 “Projection” sets where projected views go: with “First angle”, the top view is below the front
 view, and with “Third angle”, it is above.
 
-<!-- src: 1ad29ec488bd -->
+<!-- src: ebde344a4dbe -->
 When you change the “Size” or the “Orientation”, the elements keep their size and scale and are
-repositioned on the new paper. You can [choose how](annotate.md#positioning-an-element) for each of them.
+repositioned on the new paper. You can [choose how](place-element.md) for each of them.
 
 <!-- src: 462f715c5ffc -->
 Only one sheet is active at a time: the sheet you are editing. Click another sheet to make it
@@ -63,7 +63,7 @@ it. As in modeling, a colored line along the left edge marks where you are: the 
 presentation and sheet, and the compositions you have entered. Double-click a presentation, sheet or
 view to rename it, or press F2.
 
-<!-- src: 3239b9a5e8b9 -->
+<!-- src: 69de1072dd7a -->
 - Drag the row of a sheet to move it to another position or another presentation. Use the copy key
   (Option on a Mac, Ctrl on other systems) to put a copy there instead.
 - Drag an element onto the row of another sheet to move it to that sheet. It keeps the same position
@@ -75,7 +75,7 @@ view to rename it, or press F2.
 - Right-click a presentation for “Save as Template” and “Delete Presentation”, or a sheet for
   “Delete Sheet”.
 - Click the “+” at the end of the document's row to create a presentation, either blank (“Blank
-  presentation”) or from a [template](annotate.md#sheet-templates). Click the “+” of a presentation
+  presentation”) or from a [template](sheet-templates.md). Click the “+” of a presentation
   to add a sheet to it.
 
 <!-- src: 8a26da7f737f -->

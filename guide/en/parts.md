@@ -598,7 +598,7 @@ In addition to the length, width and thickness, the sheet then tells you:
 
 <!-- src: 60f80b8d20b5 -->
 - **where** the holes, grooves, pockets and notches are, with [running
-  dimensions](annotate.md#running-dimensions) from the bottom left corner;
+  dimensions](dimensions.md) from the bottom left corner;
 - **which holes form a series**: at least three aligned holes with equal spacing are dimensioned
   once, "7 × 32 = 224";
 - **what these machinings are**, once for each kind: "8 × Ø5, 12 deep".

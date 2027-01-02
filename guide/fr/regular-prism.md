@@ -62,7 +62,7 @@ plateau à sept côtés sur le bord avant d'une planche.
 ![Le geste : les deux bouts du côté sur le bord de la planche, le polygone qui suit la souris, puis la hauteur](../images/fr/regular-prism-07-from-side.png)
 
 Dans la mise en plan, le centre d'un prisme régulier se cote comme un sommet : du centre à un
-coin, la « Cote » donne son rayon ([Coter et annoter une feuille](annotate.md#les-cotes)).
+coin, la « Cote » donne son rayon ([Cote](dim-linear.md)).
 
 ## Taper les cotes
 

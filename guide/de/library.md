@@ -1,11 +1,11 @@
 <!-- src: b360064f49eb -->
 # Die Bibliothek
 
-<!-- src: 4ba5e3a10460 -->
+<!-- src: d343881ce996 -->
 Das Bedienfeld “Bibliothek” zeigt die Teile und Module des Dokuments, jeweils mit der Anzahl ihrer
 Instanzen im Modell. Anfangs ist es ausgeblendet. Zum Einblenden in der
 [“Befehlspalette”](palette.md) den Befehl “Bedienfeld „Bibliothek“” wählen. Auf einem Blatt der
-[Zeichnung](annotate.md#kompositionen) zeigt dasselbe Bedienfeld die Kompositionen.
+[Zeichnung](compositions.md) zeigt dasselbe Bedienfeld die Kompositionen.
 
 <!-- src: 07fa740d1c29 -->
 Das Bedienfeld hat zwei Registerkarten, “Teile” und “Module”. Auf beiden ist angegeben, wie viele
