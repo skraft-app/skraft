@@ -1113,7 +1113,7 @@ fn run_tool(
         let Some((r, c)) = view_map(e, drawing, &mut st.views, dim.view, projection) else { return };
         let shape = skraft_model::drawing::dims::shape(e.document(), &r, c, dim);
         let mark = egui::Stroke::new(2.0, crate::kit::style::color(Inks::LIGHT.pick));
-        for [a, b] in &shape.lines {
+        for [a, b] in shape.lines.iter().chain(&shape.fine) {
             painter.line_segment([lv.to_screen(*a), lv.to_screen(*b)], mark);
         }
         if clicked {
@@ -1462,6 +1462,13 @@ mod tests {
         let (run, dim, texts) = shown(&e, &st);
         assert_eq!(texts, "150|50");
         assert!(matches!(dim.kind, DimKind::Run { orient: Orient::Horizontal, offset, .. } if offset < -15.0), "{:?}", dim.kind);
+        // From under the part, a fine line over it to each hole's center, 40 up.
+        let fine = dim_shape(&e, &dim, Projection::default()).unwrap().fine;
+        for x in [50.0, 150.0] {
+            let own = || fine.iter().flatten().filter(|q| (q.x - 110.0 - x).abs() < 1e-3).map(|q| q.y - 98.0);
+            assert!((own().fold(f64::MIN, f64::max) - 40.0).abs() < 1e-3, "{x}: up to its center");
+            assert!((own().fold(f64::MAX, f64::min) + 1.0).abs() < 1e-3, "{x}: from its extension line");
+        }
         // Taken up by its line, off its points: one more, one less, its line on the other side.
         let revision = e.history().revision();
         click(&mut e, &mut st, on(100.0, -20.0));
@@ -1480,6 +1487,8 @@ mod tests {
         }
         let (up, dim, texts) = shown(&e, &st);
         assert!(up != run && matches!(dim.kind, DimKind::Run { orient: Orient::Vertical, .. }));
+        let fine = dim_shape(&e, &dim, Projection::default()).unwrap().fine;
+        assert!(fine.iter().flatten().all(|q| q.x > 110.0 + 50.0 - 1e-3), "no farther than its points: {fine:?}");
         assert_eq!(texts, "40|60");
         // From the top down: as far, without a sign; from between them, one below it.
         for at in [on(0.0, 100.0), on(50.0, 40.0), on(90.0, 60.0), on(230.0, 50.0)] {

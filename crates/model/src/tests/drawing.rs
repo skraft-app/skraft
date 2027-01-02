@@ -1498,6 +1498,53 @@ fn an_overall_dimension_reaches_the_farthest_points() {
     }
 }
 
+/// A run under a notched board: a fine line from level with its origin up to a vertex, to the near
+/// end of an edge, none to a point already level with it.
+#[test]
+fn a_runs_fine_lines_reach_its_vertices_and_edges() {
+    let corner = |x: f64, y: f64| kernel::profile::Corner::new(DVec2::new(x, y));
+    // 3000 × 2000, a notch from its top down to 500, between 1000 and 2000.
+    let notch = [(2000.0, 2000.0), (2000.0, 500.0), (1000.0, 500.0), (1000.0, 2000.0)];
+    let outline = [(0.0, 0.0), (3000.0, 0.0), (3000.0, 2000.0)].into_iter().chain(notch).chain([(0.0, 2000.0)]);
+    let profile = outline.map(|(x, y)| corner(x, y)).collect();
+    let mut h = History::new(Document::new());
+    let context = h.document().root();
+    let primitive = Primitive::Prism { origin: DVec3::ZERO, profile, height: 18.0 };
+    h.apply(Operation::AddPrimitive { context, primitive, placement: DAffine3::IDENTITY, material: None }).unwrap();
+    let s = sheet(&mut h);
+    let view = add(&mut h, s, base(Look::Standard(Direction::Top))).unwrap();
+    let doc = h.document();
+    let r = doc.drawing().resolve(view).unwrap();
+    let placed = doc.subject_parts(&r).remove(0);
+    let solid = doc.part(placed.part).unwrap().shape().clone();
+    let vertex = |x: f64, y: f64| {
+        let p = DVec3::new(x, y, 18.0);
+        let local = placed.transform.inverse().transform_point3(p);
+        let k = solid.vertex_points().iter().position(|q| q.distance(local) < 1e-6).unwrap();
+        doc.anchor(&placed, Entity::Vertex, k as u32, local).unwrap()
+    };
+    let ends = [DVec3::new(2000.0, 500.0, 18.0), DVec3::new(2000.0, 2000.0, 18.0)].map(|p| placed.transform.inverse().transform_point3(p));
+    let is_side = |e: &u32| {
+        matches!(solid.edge_shape(*e), Some(EdgeShape::Line { a, b })
+            if ends.iter().all(|q| a.distance(*q).min(b.distance(*q)) < 1e-6))
+    };
+    let e = (0..solid.edge_count() as u32).find(is_side).unwrap();
+    let side = doc.anchor(&placed, Entity::Edge, e, (ends[0] + ends[1]) / 2.0).unwrap();
+    let points = vec![vertex(1000.0, 2000.0), side, vertex(3000.0, 0.0)];
+    let kind = DimKind::Run { from: vertex(0.0, 0.0), points, orient: Orient::Horizontal, offset: -20.0, steps: false };
+    let shape = drawing::dims::shape(doc, &r, DVec2::ZERO, &Dimension::new(view, kind));
+    assert!(!shape.orphan);
+    // At a tenth: 1 mm under the origin to 1 mm before the vertex, 200 up, and the edge, 50 up.
+    let origin = drawing::dims::Sight::of(&r, DVec2::ZERO).on_sheet(DVec3::new(0.0, 0.0, 18.0));
+    let want = [[(100.0, -1.0), (100.0, 199.0)], [(200.0, -1.0), (200.0, 49.0)]];
+    assert_eq!(shape.fine.len(), want.len(), "{:?}", shape.fine);
+    for (got, want) in shape.fine.iter().zip(want) {
+        for (q, (x, y)) in got.iter().zip(want) {
+            assert!((*q - origin).distance(DVec2::new(x, y)) < 1e-6, "{got:?} from {origin}, not {want:?}");
+        }
+    }
+}
+
 /// Issue #89: a radius's and a diameter's arrow stay on the arc and along its radius wherever the
 /// text is put, the part mirrored too: the text where it is put when its radius meets the arc, on
 /// either side of the centre, else on the nearest end's.

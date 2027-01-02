@@ -6,16 +6,11 @@ use std::collections::BTreeMap;
 
 use super::*;
 use skraft_model::PlacedPart;
-use skraft_model::drawing::dims::Sight;
+use skraft_model::drawing::dims::{Sight, axis_dashes};
 use skraft_tools::hidden_lines::ViewLines;
 
 /// How far an axis goes past its hole (paper millimetres).
 const PAST_MM: f64 = 1.5;
-/// A long dash, about; a gap; a dot's length (the same). Under `SHORT_MM`, one stroke.
-const DASH_MM: f64 = 5.0;
-const GAP_MM: f64 = 0.6;
-const DOT_MM: f64 = 0.3;
-const SHORT_MM: f64 = 12.0;
 /// Along or square to the view: the sine left.
 const SQUARE: f64 = 1e-6;
 
@@ -89,7 +84,7 @@ pub(super) fn strokes(
             Seen::Side(..) => {}
         }
     }
-    let cut = joined(lines).into_iter().flat_map(|(a, b)| dashes(a, b));
+    let cut = joined(lines).into_iter().flat_map(|(a, b)| axis_dashes(a, b));
     match clip {
         Some((lo, hi)) => cut.filter_map(|[a, b]| clip_segment(a, b, lo, hi)).map(|(a, b)| [a, b]).collect(),
         None => cut.collect(),
@@ -131,43 +126,10 @@ fn joined(lines: Vec<(DVec2, DVec2)>) -> Vec<(DVec2, DVec2)> {
     out
 }
 
-/// The long and dotted line from `a` to `b`, alike from both ends, a long dash in its middle; a
-/// short one in one stroke.
-fn dashes(a: DVec2, b: DVec2) -> Vec<[DVec2; 2]> {
-    let length = a.distance(b);
-    if length < SHORT_MM {
-        return vec![[a, b]];
-    }
-    let between = 2.0 * GAP_MM + DOT_MM;
-    // An odd count of long dashes, the nearest their length.
-    let pairs = (((length + between) / (DASH_MM + between) - 1.0) / 2.0).round().max(1.0);
-    let count = 2.0 * pairs + 1.0;
-    let dash = (length - (count - 1.0) * between) / count;
-    let d = (b - a) / length;
-    let mut out = Vec::new();
-    for i in 0..count as usize {
-        let s = i as f64 * (dash + between);
-        out.push([a + d * s, a + d * (s + dash)]);
-        if i + 1 < count as usize {
-            let dot = s + dash + GAP_MM;
-            out.push([a + d * dot, a + d * (dot + DOT_MM)]);
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use skraft_model::{Direction, Frame};
-
-    #[test]
-    fn a_long_axis_is_dashed_from_its_middle_a_short_one_whole() {
-        assert_eq!(dashes(DVec2::ZERO, DVec2::X * 8.0).len(), 1);
-        let long = dashes(DVec2::ZERO, DVec2::X * 60.0);
-        assert!((long[0][0].x, long[long.len() - 1][1].x) == (0.0, 60.0), "{long:?}");
-        assert!(long.iter().any(|[a, b]| ((a.x + b.x) / 2.0 - 30.0).abs() < 1e-9 && b.x - a.x > 3.0), "a dash in the middle: {long:?}");
-    }
 
     #[test]
     fn axes_that_meet_are_one() {

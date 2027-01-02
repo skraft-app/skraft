@@ -3,7 +3,7 @@
 //! sheet on screen and for the PDF.
 
 use crate::kernel::topo::EdgeShape;
-use crate::{Anchor, DimArrows, DimKind, DimPlace, Dimension, Document, Found, Frame, Orient, Resolved};
+use crate::{Anchor, DimArrows, DimKind, DimPlace, Dimension, Document, Entity, Found, Frame, Orient, Resolved};
 use glam::{DVec2, DVec3};
 
 /// Sizes on paper (millimetres): an arrow's length and half width for a text of the default
@@ -38,6 +38,9 @@ pub struct DimText {
 #[derive(Clone, Debug, Default)]
 pub struct DimShape {
     pub lines: Vec<[DVec2; 2]>,
+    /// Its fine lines, drawn as a view's center lines, their dashes cut: a run's, over what it
+    /// measures.
+    pub fine: Vec<[DVec2; 2]>,
     /// Filled triangles, the tip first.
     pub arrows: Vec<[DVec2; 3]>,
     pub text: String,
@@ -77,7 +80,7 @@ impl DimShape {
             let half = DVec2::from_angle(t.angle) * text_width(&t.text, self.text_mm) / 2.0;
             [t.at - half, t.at + half]
         };
-        let drawn = self.lines.iter().flatten().chain(self.arrows.iter().flatten()).copied();
+        let drawn = self.lines.iter().chain(&self.fine).flatten().chain(self.arrows.iter().flatten()).copied();
         drawn.chain(self.texts().flat_map(ends)).fold((DVec2::MAX, DVec2::MIN), |(l, h), p| (l.min(p), h.max(p)))
     }
 
@@ -95,6 +98,37 @@ impl DimShape {
         let own = DimText { text: self.text.clone(), at: self.text_at, angle: self.text_angle };
         std::iter::once(own).chain(self.others.iter().cloned())
     }
+}
+
+/// An axis' long dash, about; a gap; a dot's length (the same). Under `AXIS_SHORT_MM`, one stroke.
+const AXIS_DASH_MM: f64 = 5.0;
+const AXIS_GAP_MM: f64 = 0.6;
+const AXIS_DOT_MM: f64 = 0.3;
+const AXIS_SHORT_MM: f64 = 12.0;
+
+/// An axis' line: the long and dotted line from `a` to `b`, alike from both ends, a long dash in its middle; a
+/// short one in one stroke.
+pub fn axis_dashes(a: DVec2, b: DVec2) -> Vec<[DVec2; 2]> {
+    let length = a.distance(b);
+    if length < AXIS_SHORT_MM {
+        return vec![[a, b]];
+    }
+    let between = 2.0 * AXIS_GAP_MM + AXIS_DOT_MM;
+    // An odd count of long dashes, the nearest their length.
+    let pairs = (((length + between) / (AXIS_DASH_MM + between) - 1.0) / 2.0).round().max(1.0);
+    let count = 2.0 * pairs + 1.0;
+    let dash = (length - (count - 1.0) * between) / count;
+    let d = (b - a) / length;
+    let mut out = Vec::new();
+    for i in 0..count as usize {
+        let s = i as f64 * (dash + between);
+        out.push([a + d * s, a + d * (s + dash)]);
+        if i + 1 < count as usize {
+            let dot = s + dash + AXIS_GAP_MM;
+            out.push([a + d * dot, a + d * (dot + AXIS_DOT_MM)]);
+        }
+    }
+    out
 }
 
 /// An arrow with its tip at `tip`, pointing along `dir`, `k` times the default's size.
@@ -949,9 +983,16 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
             let (u, t, n) = if *orient == Orient::Vertical { (f.up, DVec2::Y, DVec2::X) } else { (f.right, DVec2::X, DVec2::Y) };
             let origin = find(from).map_or(from.at, |x| x.point());
             // Those still there, in order, each place once.
-            let found = points.iter().filter_map(|a| Some(run_point(doc.find(r, a)?, a, u, |a| doc.placed_at(r, a))));
-            let mut places: Vec<(f64, DVec3)> = found.map(|p| ((p - origin).dot(u), p)).collect();
-            places.sort_by(|a, b| a.0.total_cmp(&b.0));
+            // Each one's ends: a straight edge's, else its point alone.
+            let found = points.iter().filter_map(|a| {
+                let x = doc.find(r, a)?;
+                let p = run_point(x, a, u, |a| doc.placed_at(r, a));
+                let ends = if let Found::Edge(EdgeShape::Line { a, b }) = x { [a, b] } else { [p, p] };
+                Some(((p - origin).dot(u), p, ends, a.entity == Entity::Centre))
+            });
+            let mut all: Vec<(f64, DVec3, [DVec3; 2], bool)> = found.collect();
+            all.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut places: Vec<(f64, DVec3)> = all.iter().map(|(at, p, ..)| (*at, *p)).collect();
             places.dedup_by(|b, a| (b.0 - a.0).abs() < 1e-6);
             orphan |= places.is_empty();
             let o = see(origin);
@@ -966,6 +1007,28 @@ pub fn shape(doc: &Document, r: &Resolved<'_>, centre: DVec2, dim: &Dimension) -
                     s.lines.push([o + t * at + out * from + way * GAP_MM, line + t * at + way * PAST_MM]);
                 }
             };
+            // Fine, from there over what it measures to the farthest point there from the line: along
+            // the axis of a center, up to a vertex.
+            for (i, (place, (along, from))) in places.iter().zip(&feet).enumerate() {
+                if *steps && i != 0 && i + 1 != places.len() {
+                    continue;
+                }
+                let near = (from + GAP_MM).min(offset.abs() - PAST_MM);
+                let there = all.iter().filter(|x| (x.0 - place.0).abs() < 1e-6);
+                // An edge along it is met at its nearest end.
+                let far = there
+                    .map(|(.., ends, centre)| (ends.iter().map(|q| (see(*q) - o).dot(out)).fold(f64::MIN, f64::max), *centre))
+                    .min_by(|a, b| a.0.total_cmp(&b.0));
+                let Some((far, centre)) = far.map(|(y, c)| (if c { y } else { y + GAP_MM }, c)).filter(|(y, _)| near - y > 1e-6) else {
+                    continue;
+                };
+                let [a, b] = [near, far].map(|y| o + t * *along + out * y);
+                if centre {
+                    s.fine.extend(axis_dashes(a, b));
+                } else {
+                    s.fine.push([a, b]);
+                }
+            }
             s.backed = true;
             let ends = places.first().zip(places.last()).zip(feet.first().zip(feet.last()));
             match ends {
@@ -1111,6 +1174,14 @@ mod tests {
     /// View `f`'s directions on the sheet, parallel.
     fn flat(f: &Frame) -> Local {
         Sight::parallel(*f).local(DVec3::ZERO)
+    }
+
+    #[test]
+    fn a_long_axis_is_dashed_from_its_middle_a_short_one_whole() {
+        assert_eq!(axis_dashes(DVec2::ZERO, DVec2::X * 8.0).len(), 1);
+        let long = axis_dashes(DVec2::ZERO, DVec2::X * 60.0);
+        assert!((long[0][0].x, long[long.len() - 1][1].x) == (0.0, 60.0), "{long:?}");
+        assert!(long.iter().any(|[a, b]| ((a.x + b.x) / 2.0 - 30.0).abs() < 1e-9 && b.x - a.x > 3.0), "a dash in the middle: {long:?}");
     }
 
     #[test]
