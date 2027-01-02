@@ -11,6 +11,9 @@ einstellen. In den Elementinfos einer Präsentation legt “Projektion” fest, 
 projizierte Ansichten liegen: Bei “Europäisch” liegt die Draufsicht unter der Vorderansicht, bei
 “Amerikanisch” darüber.
 
+<!-- src: 7778b5ba2138 -->
+![“Neue Präsentation” in der Gruppe “Präsentation” des Menübands](../images/de/drawing-tools-01-new-presentation.png)
+
 <!-- src: ebde344a4dbe -->
 Wenn sich “Format” oder “Ausrichtung” ändert, behalten die Elemente ihre Größe und ihren Maßstab und
 werden auf dem neuen Papier neu angeordnet. Für jedes Element lässt sich [festlegen,

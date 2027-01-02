@@ -19,8 +19,9 @@ Click the first button in the ribbon, labeled with the name of the current works
 <!-- src: d492a790800b -->
 The 3D view is replaced by a board with all your sheets laid out on it. The ribbon has three tabs:
 
-<!-- src: 22799d6d7dd1 -->
-- “Sheet”: presentations, views and their style, part marks and parts lists.
+<!-- src: a2f0b7c23bfe -->
+- “Sheet”: [presentations](presentations.md), views and [their style](view-style.md), part marks and
+  parts lists.
 - “Annotate”: [dimensions](dimensions.md), text and shapes.
 - “Compose”: group elements to [reuse them elsewhere](compositions.md).
 

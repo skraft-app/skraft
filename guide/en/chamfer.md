@@ -100,7 +100,7 @@ The alternate key is Cmd on a Mac and Alt on other systems.
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: 3d9c802ae14c -->
+<!-- src: 7b0b3016425f -->
 - [Round](round.md): round an edge instead of cutting it.
-- [Dimensioning and annotating a sheet](dimensions.md): add a dimension for a chamfer.
+- [Chamfer](dim-chamfer.md): add the dimension of a chamfer to a sheet.
 - [How Skraft models](modelling.md): the solids that make up a part.

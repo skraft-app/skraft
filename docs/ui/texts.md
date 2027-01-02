@@ -95,6 +95,7 @@ OpenCutList does. The guide's German follows [Writing German](../german.md).
 | Composition | Composition | Komposition (f.) | — |
 | Arête | Edge | Kante (f.) | O |
 | Face | Face | Fläche (f.) | O G |
+| Aire (d'une face, d'une pièce) | Area | Flächeninhalt (m.), never Fläche alone | — |
 | Axe | Axis | Achse (f.) | O |
 | Longueur, largeur, épaisseur | Length, width, thickness | Länge, Breite, Dicke | O |
 | Cuboïde | Cuboid | Quader (m.) | — |

@@ -129,8 +129,9 @@ Hilfslinie…). Cmd wechselt zur nächsten.
 <!-- src: 77c43a270dc4 -->
 ## Siehe auch
 
-<!-- src: 825190217c58 -->
+<!-- src: 974b230fb5f5 -->
 - [Winkel messen](measure-angle.md): der Winkel zwischen zwei Kanten oder zwei Flächen und eine
   Hilfslinie in einem bestimmten Winkel.
+- [Länge messen](measure-length.md): die Länge einer Kante und der Umfang einer Fläche.
 - [Schnittebene](section.md): das Innere der Teile sichtbar machen.
 - [Werte eingeben](values.md): Einheiten, Berechnungen, Listen.

@@ -88,9 +88,15 @@ Die “Rolle” eines Körpers ist “Bearbeitung” (er entfernt Material), “
 oder “Schnittmenge” (nur das Material, das er überdeckt, bleibt erhalten). Sie ist ausgegraut, wenn der
 Körper einem anderen Teil folgt. Der Tooltip nennt den Grund.
 
-<!-- src: 1096487a3fd3 -->
-Das Bedienfeld wird von selbst größer, wenn das Fenster hoch genug ist. Um die Höhe selbst festzulegen, den
-unteren Rand ziehen. Ein Doppelklick auf diesen Rand stellt die automatische Höhe wieder her.
+<!-- src: a6af88a8112a -->
+Bei einem Teil oder einem Modul steht am Ende des oberen Bereichs das “Volumen” und, wenn alle Materialien
+eine Dichte haben, die “Masse”. Um mehrere Teile zusammen zu messen, [Volumen
+messen](measure-volume.md) verwenden.
+
+<!-- src: d39e3a12a56c -->
+Das Bedienfeld wird von selbst größer, um seinen ganzen Inhalt zu zeigen, wenn das Fenster hoch genug ist.
+Um die Höhe selbst festzulegen, den unteren Rand ziehen. Ein Doppelklick auf diesen Rand passt die Höhe an
+den Inhalt an, und das Bedienfeld wird wieder von selbst größer.
 
 <!-- src: 9d544e7282b3 -->
 ## Die Reihenfolge im “Navigator”

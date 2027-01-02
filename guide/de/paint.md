@@ -34,14 +34,14 @@ Der Befehl befindet sich auf der Registerkarte “Bauen” in der Gruppe “Dars
 <!-- src: 03d19533b520 -->
 Was ein Klick einfärbt, hängt davon ab, auf welcher Registerkarte das Material steht:
 
-<!-- src: 856360db0159 -->
+<!-- src: 318e1e7a08bb -->
 - Ein “Material” gilt für das ganze Teil. Eingefärbt wird das angeklickte Teil oder, bei einem Klick
   auf ein Modul, alle Teile des Moduls. Gehört das angeklickte Teil zur Auswahl, wird die ganze
   Auswahl eingefärbt.
 - Eine “Beschichtung” wird auf die angeklickte Fläche aufgetragen, und zwar bei allen Instanzen des
   Teils.
-- Eine “Oberflächenbehandlung” ist für beides möglich. Mit der Option “Einfärben” wird “Das Teil”
-  oder “Die Fläche” gewählt.
+- Eine “Oberflächenbehandlung” ist für beides möglich. Die Option “Auswahl” bietet dann neben “Kontext”
+  und “Teile” auch “Flächen” an.
 
 <!-- src: a63c99168263 -->
 Um das Material eines Teils zu entfernen, im Bedienfeld “Keine” wählen und das Teil anklicken.
@@ -73,10 +73,10 @@ für die nächste Verwendung gespeichert.
 4. **“Geltungsbereich”: “Nur diese”**: Nur die eingefärbten Instanzen ändern sich. Sie werden zu
    einem eigenen Teil.
 
-<!-- src: 1df5b7058b3c -->
-Bei einer “Oberflächenbehandlung” gibt es zusätzlich die Option “Einfärben” mit der Wahl zwischen
-“Das Teil” und “Die Fläche”. Der “Geltungsbereich” ist ausgegraut, wenn das Teil nur eine Instanz
-hat oder wenn Flächen eingefärbt werden, denn eine Fläche wird immer bei allen Instanzen ihres Teils
+<!-- src: 21593713cfeb -->
+Bei einer “Oberflächenbehandlung” hat “Auswahl” eine dritte Einstellung, “Flächen”: Ein Klick färbt die
+Fläche unter dem Mauszeiger ein. Der “Geltungsbereich” ist ausgegraut, wenn das Teil nur eine Instanz hat
+oder wenn Flächen eingefärbt werden, denn eine Fläche wird immer bei allen Instanzen ihres Teils
 eingefärbt.
 
 <!-- src: 033ee144f2c9 -->
@@ -85,12 +85,13 @@ eingefärbt.
 <!-- src: f727f17f62bf -->
 Die andere Taste ist auf dem Mac Cmd, sonst Alt.
 
-<!-- src: e64f9f2bcfa2 -->
+<!-- src: 2a7b5b8adb40 -->
 | Schritt | Taste | Wirkung |
 |---|---|---|
 | Einfärben | Cmd gehalten | Material aufnehmen: Ein Klick übernimmt das Material unter dem Mauszeiger. Nach dem Loslassen der Taste ist wieder “Einfärben” aktiv |
 | Einfärben | Ziehen | Rechteck aufziehen: Nach rechts werden alle Teile eingefärbt, die vollständig darin liegen, nach links alle, die es berührt |
-| Einfärben | Tab | Bei der Option “Einfärben” zur anderen Wahl wechseln oder, wenn es diese Option nicht gibt, bei “Geltungsbereich” |
+| Einfärben mit einer “Oberflächenbehandlung” | Tab | Von “Kontext” zu “Teile” und dann zu “Flächen” wechseln |
+| Einfärben mit einem anderen Material | Tab | Beim “Geltungsbereich” zur anderen Wahl wechseln oder, wenn er ausgegraut ist, bei “Auswahl” |
 
 <!-- src: af1b7967e28a -->
 ## Gut zu wissen

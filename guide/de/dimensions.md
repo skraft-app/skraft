@@ -1,12 +1,35 @@
 <!-- src: e191e74227e0 -->
 # Maße
 
+<!-- src: dba0c9646716 -->
+Ein Maß gibt Größen des Modells an, wie es in einer Ansicht auf dem Blatt erscheint. Diese Seite
+beschreibt, was für alle Maße gilt. Jedes Werkzeug der Gruppe “Bemaßen” hat außerdem eine eigene Seite:
+
+<!-- src: 0db5da75c671 -->
+- [Maß](dim-linear.md): eine Länge zwischen zwei Punkten oder zwei Kanten.
+- [Steigende Bemaßung](dim-run.md): mehrere Punkte von einem gemeinsamen Ursprung aus.
+- [Radius](dim-radius.md) und [Durchmesser](dim-diameter.md): ein Kreis, ein Bogen oder eine Abrundung.
+- [Stichhöhe](dim-rise.md): die Tiefe einer gebogenen Kante.
+- [Winkel](dim-angle.md): der Winkel zwischen zwei Kanten.
+- [Fase](dim-chamfer.md): Abstand und Winkel einer Fase.
+- [Hinweistext](dim-note.md): ein Text am Ende eines Pfeils.
+
+<!-- src: 152d8b2fc37c -->
+Die Werkzeuge befinden sich im Arbeitsbereich “Zeichnung” auf der Registerkarte “Beschriften” in der
+Gruppe “Bemaßen”.
+
+<!-- src: 35120914d1d3 -->
+## Was sich bemaßen lässt
+
 <!-- src: fab771f5b66a -->
 Bemaßen lässt sich nur, was in der Ansicht zu sehen ist. Im Stil “Sichtbare und verdeckte Kanten”
 gehören dazu auch die verdeckten Kanten, die gestrichelt gezeichnet sind. In den Stilen “Sichtbare
 Kanten”, “Gerendert” und “Hybrid” sind es nur die sichtbaren Eckpunkte, Kanten und Konturen sowie
 der Mittelpunkt eines Kreises oder Vielecks, von dem mindestens eine Kante zu sehen ist. Eine
 teilweise verdeckte Kante an ihrem sichtbaren Abschnitt anklicken.
+
+<!-- src: 3007b9a7954e -->
+## In einer schrägen oder perspektivischen Ansicht
 
 <!-- src: 6ded5f6ce88b -->
 Ein Maß gibt immer die wahre Größe an, unabhängig vom Maßstab der Ansicht, und wird aktualisiert,
@@ -31,6 +54,9 @@ sichtbar”.
 <!-- src: f33b6adf1a65 -->
 ![Dieselbe Ansicht in der Perspektive mit ihren Maßen und dem Durchmesser des Lochs](../images/de/annotate-09-perspective.png)
 
+<!-- src: 8baa6518fa38 -->
+## Größe und Position des Textes
+
 <!-- src: 51911dd58e27 -->
 Die Höhe des Maßtextes gilt für die ganze Zeichnung. Um sie zu ändern, im Navigator den Namen des
 Dokuments anklicken und in den Elementinfos “Maßtext” einstellen. Für ein einzelnes Maß lässt sich
@@ -52,6 +78,12 @@ entscheidet wieder Skraft.
 <!-- src: 8b8f472721c9 -->
 ![Dasselbe Maß, jetzt mit dem Text vor der Maßlinie](../images/de/annotate-11-place.png)
 
+<!-- src: b0b285800955 -->
+## Ein Maß verschieben
+
+<!-- src: 3fa5a26790e2 -->
+Ein Maß lässt sich wie eine Ansicht auswählen, verschieben und löschen.
+
 <!-- src: 82402c284335 -->
 Ein ausgewähltes Maß hat einen Griff. Bei einem linearen Maß liegt er in der Mitte der Maßlinie.
 Durch Ziehen rückt die Linie näher an das gemessene Element heran oder weiter davon weg. Bei einem
@@ -59,3 +91,18 @@ Radius- oder Durchmessermaß liegt der Griff auf dem Text, bei einem Winkelmaß 
 Bogens. Durch Ziehen lässt sich der Text oder der Bogen verschieben. Beim Platzieren und beim Ziehen
 rastet die Maßlinie an der Linie eines benachbarten parallelen Maßes ein, sodass beide in einer
 Flucht liegen. Andernfalls rastet sie am Raster des Blatts ein.
+
+<!-- src: d4bb617952a0 -->
+Während Sie am Griff ziehen oder direkt nachdem Sie ihn losgelassen haben, können Sie im Feld “Maße” einen
+“Abstand” eingeben. Das Maß wird in diesem Abstand platziert, in Millimetern auf dem Papier (siehe
+[Werte eingeben](values.md)).
+
+<!-- src: d4eb9f73f0af -->
+## Wenn sich das Modell ändert
+
+<!-- src: 4c74520f7d6b -->
+Ein Maß passt sich an das an, was es misst. Gibt es das gemessene Element nicht mehr, wird das Maß rot und
+zeigt ein “?”. In seinen Elementinfos steht dann “Verwaist”. Das Maß löschen und neu setzen.
+
+<!-- src: e3d85391e606 -->
+Wird eine Ansicht gelöscht, werden auch ihre Maße gelöscht.

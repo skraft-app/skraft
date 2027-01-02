@@ -13,11 +13,15 @@
     {"shot": "measure-length-01-tool", "around": ["ribbon_label:modelling/inspect/measure", "ribbon:tool.measure_length"], "mark": ["ribbon:tool.measure_length"]},
     {"note": "The front edge, with the rounded corners and the sides that run on from it.", "call": "tool.input", "params": {"inputs": [{"click": {"at": [300, 0, 20]}}]}},
     {"call": "app.wait", "params": {"idle": true}},
-    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "5 arêtes : 1,331 m"}},
+    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "5 arêtes : 1,331 m"}, "language": "fr"},
+    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "5 edges: 1,331 m"}, "language": "en"},
+    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "5 Kanten: 1,331 m"}, "language": "de"},
     {"shot": "measure-length-02-edge", "around": "view"},
     {"note": "The top: all its contour.", "call": "tool.input", "params": {"inputs": [{"click": {"at": [300, 200, 20]}}]}},
     {"call": "app.wait", "params": {"idle": true}},
-    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "Périmètre : 1,931 m"}},
+    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "Périmètre : 1,931 m"}, "language": "fr"},
+    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "Perimeter: 1,931 m"}, "language": "en"},
+    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "Umfang: 1,931 m"}, "language": "de"},
     {"shot": "measure-length-03-perimeter", "around": "view"},
     {"call": "tool.input", "params": {"inputs": [{"key": {"name": "escape"}}, {"tool": "select"}]}}
   ]

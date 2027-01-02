@@ -33,11 +33,12 @@ Where: “Build” tab, “Appearance” group. Shortcut: B.
 <!-- src: 03d19533b520 -->
 What you paint with a click depends on the tab the material is in:
 
-<!-- src: 856360db0159 -->
+<!-- src: 318e1e7a08bb -->
 - A “Material” applies to whole parts. Click a part to paint it, or a module to paint all its parts.
   If the part you click is in the selection, the whole selection is painted.
 - A “Covering” applies to the face you click, on every instance of the part.
-- A “Finish” can apply to either. Use the “Paint” option to choose “Part” or “Face”.
+- A “Finish” can apply to either. The “Selection” option then offers “Faces” in addition to “Context” and
+  “Parts”.
 
 <!-- src: a63c99168263 -->
 To remove the material from a part, select “None” in the panel, then click the part.
@@ -66,10 +67,10 @@ use the tool.
    its instances. Hover over a part that has copies to see how many instances there are.
 4. **“Scope”: “This One”**: only the instances you paint change. They become a separate part.
 
-<!-- src: 1df5b7058b3c -->
-With a “Finish”, there is one more option, “Paint”, which you can set to “Part” or “Face”. “Scope”
-is grayed out if the part has only one instance. It is also grayed out when you paint faces, because
-a face is always painted on every instance of its part.
+<!-- src: 21593713cfeb -->
+With a “Finish”, “Selection” has a third choice, “Faces”: click to paint the face under the pointer.
+“Scope” is grayed out if the part has only one instance. It is also grayed out when you paint faces,
+because a face is always painted on every instance of its part.
 
 <!-- src: 033ee144f2c9 -->
 ## Keys
@@ -77,12 +78,13 @@ a face is always painted on every instance of its part.
 <!-- src: f727f17f62bf -->
 The alternate key is Cmd on a Mac and Alt on other systems.
 
-<!-- src: e64f9f2bcfa2 -->
+<!-- src: 2a7b5b8adb40 -->
 | Step | Key | Effect |
 |---|---|---|
 | Painting | Hold Cmd | Sample: click to pick up the material under the pointer. Release the key to return to “Paint” |
 | Painting | Drag | Draw a rectangle: to the right, it paints the parts entirely inside it; to the left, every part it touches |
-| Painting | Tab | Switch to the other “Paint” choice or, if that option is not available, to the other “Scope” |
+| Painting with a “Finish” | Tab | Switch from “Context” to “Parts”, then to “Faces” |
+| Painting with any other material | Tab | Switch to the other “Scope” or, if “Scope” is grayed out, to the other “Selection” |
 
 <!-- src: af1b7967e28a -->
 ## Good to know

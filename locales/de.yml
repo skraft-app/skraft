@@ -286,6 +286,9 @@ command_about:
     sample: "Das Material eines Teils oder einer Fläche aufnehmen, um es anderswo aufzutragen."
     measure: "Den Abstand zwischen zwei Punkten messen sowie Hilfslinien und Hilfspunkte ziehen."
     measure_angle: "Den Winkel zwischen zwei Kanten, zwei Flächen oder drei Punkten messen und eine Hilfslinie in einem bestimmten Winkel zeichnen."
+    measure_length: "Die Länge einer oder mehrerer Kanten, gerade oder gekrümmt, oder den Umfang einer Fläche messen."
+    measure_surface: "Den Flächeninhalt einer Fläche oder den gesamten Flächeninhalt mehrerer Flächen oder ganzer Teile messen."
+    measure_volume: "Das Volumen und die Masse eines Teils, eines Moduls oder der Auswahl messen."
     section: "Die Ansicht mit einer Ebene schneiden, um in die Teile hineinzusehen; die Teile ändern sich nicht."
     capture: "Ein Bild der Ansicht in der gewünschten Größe speichern."
   app:
@@ -923,6 +926,9 @@ selection_scope:
   context_tip: "Ein Klick wählt das Element des aktiven Kontexts unter dem Mauszeiger (Teil oder Modul)"
   parts: "Teile"
   parts_tip: "Ein Klick wählt das Teil unter dem Mauszeiger in beliebiger Tiefe, ohne seine Module zu öffnen"
+  tip_faces: "Was ein Klick auswählt: ein Element des aktiven Kontexts, ein Teil in beliebiger Tiefe oder eine Fläche (Tab: weiterschalten)"
+  faces: "Flächen"
+  faces_tip: "Ein Klick wählt die Fläche unter dem Mauszeiger"
 option_bar:
   # The toggles of a tool with a box of all its options, then the button opening it.
   options: "Optionen"
@@ -1591,6 +1597,8 @@ panel:
     position: "Position"
     material: "Material"
     finish: "Oberflächenbehandlung"
+    volume: "Volumen"
+    mass: "Masse"
     # A part or a module that is its own mirror image (docs/ui/parts-list.md#rows).
     symmetric: "Symmetrisch"
     symmetric_tip: "Sein Spiegelbild ist dasselbe Teil: Die Stückliste zählt seine gespiegelten Instanzen mit den anderen"
@@ -2328,12 +2336,6 @@ tool:
     hint_rectangle: "Klicken, um mit dem gewählten Material einzufärben (Bedienfeld „Materialien“; keines: Färbung entfernen) · Ziehen: Rechteck (→ enthalten, ← berührt) · %{alt_key} gehalten: aufnehmen"
     outside: "Außerhalb des bearbeiteten Elements"
     option:
-      target: "$t(common.paint)"
-      target_tip: "Was ein Klick einfärbt (Tab zum Wechseln)"
-      part: "Das Teil"
-      part_tip: "Das angeklickte Teil, alle Teile eines Moduls oder die ganze Auswahl, wenn es dazugehört"
-      face: "Die Fläche"
-      face_tip: "Die angeklickte Fläche auf allen Instanzen ihres Teils"
       scope: "Geltungsbereich"
       scope_tip: "Die Instanzen, die das Material ändert"
       scope_faces: "Eine Fläche wird auf allen Instanzen ihres Teils eingefärbt"
@@ -2417,6 +2419,43 @@ tool:
       no_line: "Die Punkte fallen zusammen: keine Hilfslinie"
       no_direction: "In die Richtung zeigen, in der der Hilfspunkt gesetzt werden soll"
       no_radius: "Der Kreis hätte keinen Radius mehr: keine Hilfslinie"
+  # docs/tools/measure-size.md
+  measure_length:
+    name: "Länge messen"
+    total: "%{count} Kante: %{size}"
+    total_plural: "%{count} Kanten: %{size}"
+    # All the contour of a face, its holes' too.
+    perimeter: "Umfang: %{size}"
+    hint:
+      first: "Eine Kante anklicken, um ihre Länge anzuzeigen, oder eine Fläche, um ihren Umfang anzuzeigen · Ziehen: die überquerten Kanten messen · Umsch: hinzufügen oder entfernen"
+      more: "Klicken oder ziehen, um neu zu messen · Umsch: Kanten hinzufügen oder entfernen · Esc: ausblenden"
+      sweep: "Über die zu messenden Kanten ziehen, dann loslassen · Esc: abbrechen"
+  measure_surface:
+    name: "Flächeninhalt messen"
+    hint:
+      first: "Eine Fläche anklicken, um ihren Flächeninhalt anzuzeigen · Ziehen: die überquerten Flächen messen · Umsch: hinzufügen oder entfernen"
+      more: "Klicken oder ziehen, um neu zu messen · Umsch: Flächen hinzufügen oder entfernen · Esc: ausblenden"
+      sweep: "Über die zu messenden Flächen ziehen, dann loslassen · Esc: abbrechen"
+      pick: "Ein Teil oder ein Modul anklicken, um seinen gesamten Flächeninhalt anzuzeigen · Ziehen: Rechteck (→ enthalten, ← berührt) · Umsch: hinzufügen oder entfernen"
+      pick_body: "Einen Körper anklicken, um seinen gesamten Flächeninhalt anzuzeigen · Ziehen: Rechteck (→ enthalten, ← berührt) · Umsch: hinzufügen oder entfernen"
+  measure_volume:
+    name: "Volumen messen"
+    hint:
+      pick: "Ein Teil oder ein Modul anklicken, um sein Volumen anzuzeigen · Ziehen: Rechteck (→ enthalten, ← berührt) · Umsch: hinzufügen oder entfernen"
+      pick_body: "Einen Körper anklicken, um sein Volumen anzuzeigen · Ziehen: Rechteck (→ enthalten, ← berührt) · Umsch: hinzufügen oder entfernen"
+  measure_size:
+    total_faces: "%{count} Fläche: %{size}"
+    total_faces_plural: "%{count} Flächen: %{size}"
+    total_parts: "%{count} Teil: %{size}"
+    total_parts_plural: "%{count} Teile: %{size}"
+    total_bodies: "%{count} Körper: %{size}"
+    total_bodies_plural: "%{count} Körper: %{size}"
+    hint:
+      more: "Klicken oder ziehen, um neu zu messen · Umsch: Teile hinzufügen oder entfernen · Esc: ausblenden"
+      more_bodies: "Klicken oder ziehen, um neu zu messen · Umsch: Körper hinzufügen oder entfernen · Esc: ausblenden"
+    say:
+      measuring: "Messung läuft"
+      failed: "Die Messung ist fehlgeschlagen"
   measure_angle:
     name: "Winkel messen"
     hint:

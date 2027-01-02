@@ -14,9 +14,9 @@ Bearbeitungen” wählen.
 <!-- src: 8d4597442012 -->
 Zusätzlich zu Länge, Breite und Dicke gibt das Blatt dann Folgendes an:
 
-<!-- src: 000000000000 -->
+<!-- src: 3733d5de9211 -->
 - **wo** die Bohrungen, Nuten, Taschen und Ausklinkungen liegen, als [steigende
-  Bemaßung](dimensions.md) ab der linken unteren Ecke;
+  Bemaßung](dim-run.md) ab der linken unteren Ecke;
 - **welche Bohrungen eine Reihe bilden**: Mindestens drei Bohrungen in einer Linie und mit gleichem
   Abstand werden gemeinsam bemaßt, zum Beispiel "7 × 32 = 224";
 - **worum es sich handelt**, nur einmal für jede Art von Bearbeitung: "8 × Ø5, 12 tief".

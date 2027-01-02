@@ -10,6 +10,9 @@ entity info, including the “Margin” and “Line” of the border. In the ent
 “Projection” sets where projected views go: with “First angle”, the top view is below the front
 view, and with “Third angle”, it is above.
 
+<!-- src: 7778b5ba2138 -->
+![“New Presentation” in the ribbon's “Presentation” group](../images/en/drawing-tools-01-new-presentation.png)
+
 <!-- src: ebde344a4dbe -->
 When you change the “Size” or the “Orientation”, the elements keep their size and scale and are
 repositioned on the new paper. You can [choose how](place-element.md) for each of them.

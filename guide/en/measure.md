@@ -121,8 +121,9 @@ you will get if you click (tangent guide, parallel guide…). Press Cmd to switc
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: 825190217c58 -->
+<!-- src: 974b230fb5f5 -->
 - [Measure Angle](measure-angle.md): the angle between two edges or two faces, and a guide at a given
   angle.
+- [Measure Length](measure-length.md): the length of an edge, and the perimeter of a face.
 - [Section Plane](section.md): see inside the parts.
 - [Typing values](values.md): units, calculations and lists.
