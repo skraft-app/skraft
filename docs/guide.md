@@ -47,6 +47,10 @@ plays it all, and fails when a window step no longer works. A call marked **`lan
 typed into the interface (`ui.text` in the command palette), which differ from one language to
 another — one step per language.
 
+After an `app.run` that starts a placing tool, `app.wait` before the first click: sent too early,
+the click is lost and the next one places the element, with no test failing. Look at each new
+image.
+
 **Why** JSON calls of the protocol and not Rust tests: readable beside the page, played alike
 by the tests and against the running app, and independent of the editor's API.
 
@@ -276,6 +280,10 @@ images ([Checks](#checks)), only under `SKRAFT_GUIDE_STRICT` (`pages::checked_la
 by `scripts/check.sh --release`, which the `/sk-changelog` skill runs before a version's entry;
 `scripts/check.sh` says by how much they lag. The checks of a page's structure (an image after
 the steps) hold in every language always.
+
+**A passage moved to another page** takes its translation and its mark along. When its French now
+links to a page not translated yet, the translated segment keeps its old mark and links to a page
+that exists: the tests follow every link, and the old mark has it translated again at the tag.
 
 **Why** at the tag: the guide in other languages is read on try.skraft.app, published at the
 tag only ([On the web](#on-the-web)); translating and making the images again at each merge
