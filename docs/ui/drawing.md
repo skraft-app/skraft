@@ -1307,7 +1307,7 @@ element's row `:eye:<id>`, `:lock:<id>`, `:up:<id>`, `:down:<id>` (the last thre
 pointer), in an open menu `:menu:<command>`, `:menu:copy`, `:menu:save_template`; in the library `library:<id>`, `:search`, `:grid`,
 `:list`, `:purge`, and in an open menu `:menu:place`, `:menu:delete`; in the entity info
 `drawing_paper`, `drawing_orientation`, `drawing_border`, `drawing_value:<id>:<n>`, `drawing_field_value:<name>`, `drawing_new_field`;
-`drawing_scale` (`:list`, then `:<k>`), `drawing_view_explode` (`:y`, `:z`, `:link`), `view_subject`, `marks_text`,
+`drawing_scale` (`:list`, then `:<k>`), `drawing_view_explode` (`:y`, `:z`, `:link`, `:value`), `view_subject`, `marks_text`,
 `marks_one_per_part`, `marks_lay_out`, `drawing_groups` (its marks' and parts list's), `drawing_view_border`, `drawing_view_centre_lines`, `drawing_text`, `drawing_anchor:<k>` (the nine points, row by row), `drawing_anchor_automatic`, `drawing_note_text`, `parts_table_by_group`, `parts_table_column:<column>`,
 `number_through`; over the view oriented `view_framer`; in the bar of the view selected `view_framer.orient`, `view_framer.dir:<direction>`,
 `view_framer.perspective`, `view_framer.show_all`, `view_framer.fit_frame`; `drawing_insert_field`
