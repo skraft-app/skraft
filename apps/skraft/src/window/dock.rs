@@ -92,8 +92,9 @@ pub enum Dock {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Card {
     pub id: PanelId,
-    /// Its whole height (frame included) when it does not fill its column, as its bottom edge was
-    /// dragged; none: its own, the room there is deciding (`PanelId::roomy_height`).
+    /// Its whole height (frame included) when it does not fill its column, as its bottom edge
+    /// was dragged or fitted to its content; none: its own, the room there is deciding
+    /// (`PanelId::roomy_height`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub height: Option<f32>,
     /// Closed from the View menu: it keeps its place to come back to.

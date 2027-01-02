@@ -71,7 +71,7 @@ Le « Rôle » d'un corps est « Usinage » (il enlève de la matière), « Brut
 autre pièce ; son infobulle dit pourquoi.
 
 La carte s'agrandit d'elle-même quand la fenêtre est assez haute. Pour choisir sa hauteur, tirer son
-bord bas ; un double-clic sur ce bord lui rend sa hauteur automatique.
+bord bas ; un double-clic sur ce bord l'ajuste à ce qu'elle affiche.
 
 ## L'ordre du « Navigateur »
 

@@ -31,12 +31,15 @@ On a phone's screen the window takes the compact arrangement instead: [Touch scr
   `view.materials`, `view.navigator` (on a sheet, the drawing's tree:
   docs/ui/drawing.md#navigator), `view.library` (on a sheet, the compositions:
   docs/ui/drawing.md#the-compositions-card) (command palette, shortcuts) close or show each one
-  (`PanelId::command`). A card keeps the height given by dragging its bottom edge (double click: its own again), except the
+  (`PanelId::command`). A card keeps the height given by dragging its bottom edge, except the
   last unfolded list of its column (Materials, Navigator or Library; never Entity info, which would only
   grow empty: `PanelId::fills`), which fills the height left. Without a height
   given, Entity info grows to a part's whole form where the filling card keeps some rows
   (`PanelId::roomy_height`, `FILLER_ROOM`). **Why** not that height everywhere: in a window 800
-  points high, it left the navigator a single row. A card keeps a least height, more
+  points high, it left the navigator a single row. A double click on the bottom edge gives Entity
+  info the height of what it shows then, kept as a dragged one (**why** not followed from one
+  selection to the next: the cards under it would jump at each click), and a list its own height
+  again. A card keeps a least height, more
   for one opening on tabs and a search (Materials, Library: room for them and some of the list,
   `TABBED_MIN`); its body is cut at its bottom, never growing over what is under it (the status
   bar), and no line separates its title from its tabs, whose band goes on from the title's; the inner edge sets the column's
