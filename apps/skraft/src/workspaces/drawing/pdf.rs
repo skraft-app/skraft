@@ -248,6 +248,8 @@ fn print_dimension(
     for ground in s.grounds() {
         print_white(surface, &ground, h);
     }
+    let look = crate::workspaces::drawing::sheet::StrokeLook::of(skraft_tools::hidden_lines::Stroke::Thin);
+    polylines(surface, &s.fine, |q| at(*q), stroke(look.mm(), if s.orphan { grey } else { look.grey() }, None));
     polylines(surface, &lines, |q| at(*q), stroke(DIM_MM, grey, None));
     // The arrows filled.
     let mut pb = PathBuilder::new();

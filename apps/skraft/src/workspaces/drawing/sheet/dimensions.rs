@@ -461,6 +461,11 @@ pub(super) fn draw_dim(painter: &egui::Painter, pv: &Paperview, s: &skraft_model
         let corners = ground.iter().map(|q| pv.to_screen(*q)).collect();
         painter.add(egui::Shape::convex_polygon(corners, egui::Color32::WHITE, egui::Stroke::NONE));
     }
+    let grey = super::StrokeLook::of(skraft_tools::hidden_lines::Stroke::Thin).grey();
+    let fine = egui::Stroke::new(screen_widths(pv.zoom).1, if s.orphan { color } else { egui::Color32::from_gray(grey) });
+    for [a, b] in &s.fine {
+        painter.line_segment([pv.to_screen(*a), pv.to_screen(*b)], fine);
+    }
     for [a, b] in &s.lines {
         painter.line_segment([pv.to_screen(*a), pv.to_screen(*b)], stroke);
     }

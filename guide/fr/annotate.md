@@ -105,6 +105,9 @@ retirer des points, puis reposer la ligne. Échap les laisse comme elles étaien
 
 ![Des cotes cumulées reprises pour y ajouter le bord droit du panneau, à 720](../images/fr/machinings-03-run.png)
 
+Un trait fin relie chaque valeur à son point quand il est à l'intérieur de la pièce : un trait d'axe jusqu'à un
+centre, un trait continu jusqu'à un sommet.
+
 Les valeurs n'ont pas de signe, sauf quand des points sont des deux côtés de l'origine : celles de gauche ou
 du bas sont alors négatives. Cet outil ne prend rien dans une vue isométrique ou en perspective.
 

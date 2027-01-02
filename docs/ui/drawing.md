@@ -1053,6 +1053,12 @@ A run (`DimKind::Run`) places several points along the sheet's x or y from one o
 The origin has a small circle, each point has an arrow, and each value is written along its own extension
 line. When two points are close together, their texts move apart (`dims::shape`).
 
+Each extension line starts level with the origin, or from its point when that is nearer the run's line.
+When the point is farther away, a fine line goes on to it over the part (`DimShape::fine`): long and dotted,
+as a center line (`dims::axis_dashes`), to a center, solid to a vertex or to the near end of an edge. *Why:*
+without it, nothing says which hole a value belongs to; as thick as the extension lines, it would read as an
+edge of the part.
+
 **Values have no sign** while every point is on the same side of the origin, even when the run goes down
 or left. When points are on both sides, the values left of the origin or below it have a minus sign.
 
