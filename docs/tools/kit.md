@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/marquee.rs, crates/tools/src/tools/kit/protractor.rs, crates/tools/src/tools/kit/guides.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/carried.rs, crates/tools/src/tools/kit/again.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/face_aim.rs, crates/tools/src/tools/kit/face_dots.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
+code: [crates/tools/src/tools/kit/pick.rs, crates/tools/src/tools/kit/marquee.rs, crates/tools/src/tools/kit/sweep.rs, crates/tools/src/tools/kit/taken.rs, crates/tools/src/tools/kit/total.rs, crates/tools/src/tools/kit/protractor.rs, crates/tools/src/tools/kit/guides.rs, crates/tools/src/tools/kit/parts_picked.rs, crates/tools/src/tools/kit/handle.rs, crates/tools/src/tools/kit/copying.rs, crates/tools/src/tools/kit/box_grips.rs, crates/tools/src/tools/kit/carried.rs, crates/tools/src/tools/kit/again.rs, crates/tools/src/tools/kit/cut_plane.rs, crates/tools/src/tools/kit/generator.rs, crates/tools/src/tools/kit/scope.rs, crates/tools/src/tools/kit/face.rs, crates/tools/src/tools/kit/face_aim.rs, crates/tools/src/tools/kit/face_dots.rs, crates/tools/src/tools/kit/body_ghost.rs, crates/tools/src/tools/kit/node_tool.rs, crates/tools/src/tools/kit/profile_grips.rs, crates/tools/src/tools/mod.rs, crates/tools/src/draw.rs]
 ---
 
 # The tools' kit
@@ -27,7 +27,13 @@ Prism's fillet grips, until they were shared).
 - **The rectangle and the toggles** (`marquee.rs`): what a rectangle dragged takes — the
   entities of the context (`marquee_hits`), at any depth its parts (`marquee_parts`) and guides
   (`marquee_guides`) —, and a selection toggled by a Shift click or rectangle (`toggled`,
-  `toggled_paths`): Select's, the `Picker`'s, « Peindre »'s.
+  `toggled_paths`): Select's, the `Picker`'s, « Peindre »'s. A drag shorter than `MIN_MARQUEE` is a
+  click.
+- **A drag over things** (`sweep.rs`, `swept`): the points a quick stroke passes over, close enough to
+  miss nothing. Erase and the measuring tools use it.
+- **What a measuring tool takes** (`taken.rs`, `Taking`): faces or edges, taken by a click, Shift or a
+  drag, and **the total it writes** (`total.rs`, `write_total`), at the center of what is measured
+  ([Measure length, area and volume](measure-size.md)).
 - **`PartsPicked`** (`parts_picked.rs`): a set of parts a two-step tool picks, each with the
   point it was taken at, where its step's badge goes — the solid tools' targets and tools,
   « Empreindre »'s ([Solid tools](solid-tools.md)).

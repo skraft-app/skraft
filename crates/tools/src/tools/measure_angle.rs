@@ -97,9 +97,7 @@ impl Reading {
     /// Where it is drawn in the view as it is now: at its vertex, unless that is out of the part
     /// of the view the panels leave.
     fn center(&self, cx: &Cx<'_>) -> DVec3 {
-        let (lo, hi) = cx.free_area;
-        let seen = cx.camera.project(self.vertex, cx.size).is_some_and(|p| p.cmpge(lo).all() && p.cmple(hi).all());
-        if seen { self.vertex } else { self.near }
+        if cx.in_free_area(self.vertex, DVec2::ZERO) { self.vertex } else { self.near }
     }
 }
 

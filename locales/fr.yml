@@ -326,6 +326,9 @@ command_about:
     sample: "Prendre la matière d'une pièce ou d'une face, puis la peindre ailleurs."
     measure: "Mesurer la distance entre deux points, et tracer des lignes et des points guides."
     measure_angle: "Mesurer l'angle entre deux arêtes, deux faces ou trois points, et tracer une ligne guide à un angle donné."
+    measure_length: "Mesurer la longueur d'une ou plusieurs arêtes, droites ou courbes, ou le périmètre d'une face."
+    measure_surface: "Mesurer l'aire d'une face, ou l'aire totale de plusieurs faces ou de pièces entières."
+    measure_volume: "Mesurer le volume et la masse d'une pièce, d'un module ou de la sélection."
     section: "Couper la vue d'un plan pour voir l'intérieur des pièces ; les pièces ne changent pas."
     capture: "Enregistrer une image de la vue, à la taille voulue."
   app:
@@ -1016,6 +1019,9 @@ selection_scope:
   context_tip: "Un clic prend l'élément du contexte actif sous le curseur (pièce ou module)"
   parts: "Pièces"
   parts_tip: "Un clic prend la pièce sous le curseur, à toute profondeur, sans entrer dans ses modules"
+  tip_faces: "Ce qu'un clic prend : un élément du contexte actif, une pièce à toute profondeur, ou une face (Tab : passer au suivant)"
+  faces: "Faces"
+  faces_tip: "Un clic prend la face sous le curseur"
 option_bar:
   # The toggles of a tool with a box of all its options, then the button opening it.
   options: "Options"
@@ -2599,6 +2605,43 @@ tool:
       length: "Longueur : %{value}"
       radius: "Rayon : %{value}"
     say:
+  # docs/tools/measure-size.md
+  measure_length:
+    name: "Mesurer une longueur"
+    total: "%{count} arête : %{size}"
+    total_plural: "%{count} arêtes : %{size}"
+    # All the contour of a face, its holes' too.
+    perimeter: "Périmètre : %{size}"
+    hint:
+      first: "Cliquer une arête pour afficher sa longueur, ou une face pour son périmètre · Glisser : mesurer les arêtes survolées · Maj : ajouter ou retirer"
+      more: "Cliquer ou glisser pour une autre mesure · Maj : ajouter ou retirer des arêtes · Échap : effacer"
+      sweep: "Glisser sur les arêtes à mesurer, puis relâcher · Échap : abandonner"
+  measure_surface:
+    name: "Mesurer une surface"
+    hint:
+      first: "Cliquer une face pour afficher son aire · Glisser : mesurer les faces survolées · Maj : ajouter ou retirer"
+      more: "Cliquer ou glisser pour une autre mesure · Maj : ajouter ou retirer des faces · Échap : effacer"
+      sweep: "Glisser sur les faces à mesurer, puis relâcher · Échap : abandonner"
+      pick: "Cliquer une pièce ou un module pour afficher son aire totale · Glisser : rectangle (→ contenu, ← touché) · Maj : ajouter ou retirer"
+      pick_body: "Cliquer un corps pour afficher son aire totale · Glisser : rectangle (→ contenu, ← touché) · Maj : ajouter ou retirer"
+  measure_volume:
+    name: "Mesurer un volume"
+    hint:
+      pick: "Cliquer une pièce ou un module pour afficher son volume · Glisser : rectangle (→ contenu, ← touché) · Maj : ajouter ou retirer"
+      pick_body: "Cliquer un corps pour afficher son volume · Glisser : rectangle (→ contenu, ← touché) · Maj : ajouter ou retirer"
+  measure_size:
+    total_faces: "%{count} face : %{size}"
+    total_faces_plural: "%{count} faces : %{size}"
+    total_parts: "%{count} pièce : %{size}"
+    total_parts_plural: "%{count} pièces : %{size}"
+    total_bodies: "%{count} corps : %{size}"
+    total_bodies_plural: "%{count} corps : %{size}"
+    hint:
+      more: "Cliquer ou glisser pour une autre mesure · Maj : ajouter ou retirer des pièces · Échap : effacer"
+      more_bodies: "Cliquer ou glisser pour une autre mesure · Maj : ajouter ou retirer des corps · Échap : effacer"
+    say:
+      measuring: "Mesure en cours"
+      failed: "La mesure a échoué"
       no_side: "Pointer le côté où décaler le guide"
       no_line: "Points confondus : pas de guide"
       no_direction: "Pointer la direction où poser le point guide"

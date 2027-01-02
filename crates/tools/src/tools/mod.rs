@@ -14,6 +14,8 @@ pub mod imprint;
 pub(crate) mod kit;
 mod measure;
 mod measure_angle;
+mod measure_length;
+mod measure_size;
 mod mover;
 mod paint;
 mod paneling;
@@ -43,6 +45,8 @@ pub use kit::generator::{GeneratorEdit, generator_edit_label, generator_remove_e
 pub use kit::node_tool::{BlendPreview, Modifier};
 pub use measure::MeasureTool;
 pub use measure_angle::MeasureAngleTool;
+pub use measure_length::MeasureLengthTool;
+pub use measure_size::{HOVERED, MEASURED, MeasureSizeTool};
 pub use mover::MoveTool;
 pub use paint::PaintTool;
 pub use paneling::PanelingTool;
@@ -312,6 +316,9 @@ pub struct Preview {
     pub hover_solid: Option<EntityPath>,
     /// The guide at any depth under the cursor (« Parts », docs/tools/selection.md).
     pub hover_guide: Option<GuidePath>,
+    /// The selection is what the tool measures: its solids marked so, without its boxes
+    /// (docs/tools/measure-size.md).
+    pub measures_selection: Option<crate::editor::Mark>,
     /// The parts picked that a two-step tool changes (the solid tools' targets, « Empreindre »'s
     /// destinations), marked as a selection (docs/tools/solid-tools.md).
     pub picked_solids: Vec<EntityPath>,
@@ -676,6 +683,9 @@ pub const PICK_SCOPE: &str = "pick_scope";
 /// The values of [`PICK_SCOPE`].
 pub const PICK_CONTEXT: &str = "context";
 pub const PICK_PARTS: &str = "parts";
+/// A third value of [`PICK_SCOPE`], for a tool that takes faces too ([`Tool::faces`]): that tool's
+/// alone, saved with its settings, the others keeping theirs.
+pub const PICK_FACES: &str = "faces";
 /// Where the settings shared by the tools are kept, as a tool's are under its id.
 pub const SELECTION_SETTINGS: &str = "selection";
 
@@ -734,6 +744,10 @@ pub enum ToolKind {
     Measure,
     /// Measures an angle; one typed lays a guide (docs/tools/measure-angle.md).
     MeasureAngle,
+    /// Measure edges' lengths, faces' areas, parts' volumes (docs/tools/measure-size.md).
+    MeasureLength,
+    MeasureSurface,
+    MeasureVolume,
     /// Stretches a part along one of its axes (docs/tools/stretch.md).
     Stretch,
     /// Turns occurrences over in place (docs/tools/flip.md).
@@ -779,7 +793,7 @@ impl ToolKind {
     }
 
     /// Every tool.
-    pub const ALL: [ToolKind; 34] = [
+    pub const ALL: [ToolKind; 37] = [
         ToolKind::Select,
         ToolKind::Cuboid,
         ToolKind::Cylinder,
@@ -798,6 +812,9 @@ impl ToolKind {
         ToolKind::Section,
         ToolKind::Measure,
         ToolKind::MeasureAngle,
+        ToolKind::MeasureLength,
+        ToolKind::MeasureSurface,
+        ToolKind::MeasureVolume,
         ToolKind::Stretch,
         ToolKind::CopyLine,
         ToolKind::CopyGrid,
@@ -851,6 +868,9 @@ impl ToolKind {
             ToolKind::Section => "section",
             ToolKind::Measure => "measure",
             ToolKind::MeasureAngle => "measure_angle",
+            ToolKind::MeasureLength => "measure_length",
+            ToolKind::MeasureSurface => "measure_surface",
+            ToolKind::MeasureVolume => "measure_volume",
             ToolKind::Stretch => "stretch",
             ToolKind::CopyLine => "copy_line",
             ToolKind::CopyGrid => "copy_grid",
@@ -891,6 +911,9 @@ impl ToolKind {
             ToolKind::Section => t!("tool.section.name"),
             ToolKind::Measure => t!("tool.measure.name"),
             ToolKind::MeasureAngle => t!("tool.measure_angle.name"),
+            ToolKind::MeasureLength => t!("tool.measure_length.name"),
+            ToolKind::MeasureSurface => t!("tool.measure_surface.name"),
+            ToolKind::MeasureVolume => t!("tool.measure_volume.name"),
             ToolKind::Stretch => t!("tool.stretch.name"),
             ToolKind::CopyLine => t!("tool.copy_line.name"),
             ToolKind::CopyGrid => t!("tool.copy_grid.name"),
@@ -1011,10 +1034,17 @@ pub struct Cx<'a> {
     pub flat_layout: &'a FlatLayout,
     /// Since when the one shown is computed ([`Cx::now`]'s clock), while it is.
     pub projecting_since: Option<f64>,
+    /// Since when the solids asked for ([`Tool::measured`]) are measured, while they are; those
+    /// the kernel could not measure.
+    pub measuring_since: Option<f64>,
+    pub unmeasured: &'a [std::sync::Arc<skraft_kernel::Solid>],
     /// The steepest taper of the faces the tool previews, once found (docs/tools/taper.md):
     /// where the slope grip stops.
     pub taper_limit: Option<skraft_kernel::names::TaperLimit>,
 }
+
+/// What the kernel computes for a tool taking longer than this shows that it is under way (seconds).
+const PATIENCE: f64 = 0.15;
 
 /// How near on screen, in pixels, a point inferred at a pilot's pixel must be to the world
 /// point it meant to keep the inference (its kind, edge, lines), or a point to lie on the face
@@ -1041,11 +1071,14 @@ impl Cx<'_> {
         (d <= reach).then_some(d)
     }
 
+    /// Is `p` (world) seen in the part of the view the panels leave, `margin` pixels off its sides?
+    pub fn in_free_area(&self, p: DVec3, margin: DVec2) -> bool {
+        let (lo, hi) = (self.free_area.0 + margin, self.free_area.1 - margin);
+        self.camera.project(p, self.size).is_some_and(|p| p.cmpge(lo).all() && p.cmple(hi).all())
+    }
+
     pub fn ray(&self, px: DVec2) -> Ray {
         self.camera.ray(px, self.size)
-/// What the kernel computes for a tool taking longer than this shows that it is under way (seconds).
-const PATIENCE: f64 = 0.15;
-
     }
 
     /// The frame tools draw and infer in, to world: the open part's axes, else the context's.
@@ -1791,6 +1824,9 @@ cursors! {
     Erase,
     Measure,
     MeasureAngle,
+    MeasureLength,
+    MeasureSurface,
+    MeasureVolume,
     Section,
     Profile,
     Round,
@@ -1959,6 +1995,13 @@ pub trait Tool {
     fn picks_parts(&self) -> bool {
         false
     }
+    /// Does a click take faces now, for a tool that takes faces as well as parts (« Mesurer une
+    /// surface », « Peindre » laying a finish)? The selection's scope then offers them too ([`PICK_FACES`]). None: no choice, for now.
+    fn faces(&self, _cx: &Cx<'_>) -> Option<bool> {
+        None
+    }
+    /// Its clicks take faces from now, or what the scope says.
+    fn take_faces(&mut self, _faces: bool) {}
     /// Does the tool take parts alone, never a module, at any depth whatever the selection's
     /// scope (« Panneauter »: a module has no faces to line)? Its bar then shows no scope.
     fn parts_only(&self) -> bool {
@@ -1969,10 +2012,24 @@ pub trait Tool {
     fn picks_first(&self) -> bool {
         false
     }
+    /// Left now, does it let the selection go (« Mesurer un volume »: what was selected in it)?
+    fn lets_go(&self, _cx: &Cx<'_>) -> bool {
+        false
+    }
+    /// Does a click always take another, whatever is selected (« Mesurer un volume »)? The tree
+    /// drop-up then opens with a selection too.
+    fn keeps_picking(&self) -> bool {
+        false
+    }
     /// Is the tool at its pick step now (what it acts on not taken yet, or a click taking
     /// another, a part clicked by a boolean)? The cursor is then the arrow, as Select's.
     fn picking(&self) -> bool {
         false
+    }
+    /// The solids whose measures it shows: the editor has the kernel take those not known yet
+    /// (docs/model/kernel.md#measures).
+    fn measured(&self, _: &Cx<'_>) -> Vec<std::sync::Arc<skraft_kernel::Solid>> {
+        vec![]
     }
     /// When the cursor resting where it is does something (s, [`Cx::now`]; Stretch's active axis,
     /// its grip rested on): the tool is given its hover again then.
@@ -2286,6 +2343,9 @@ pub fn make(kind: ToolKind) -> Box<dyn Tool> {
         ToolKind::Section => Box::new(SectionTool::default()),
         ToolKind::Measure => Box::new(MeasureTool::default()),
         ToolKind::MeasureAngle => Box::new(MeasureAngleTool::default()),
+        ToolKind::MeasureLength => Box::new(MeasureLengthTool::default()),
+        ToolKind::MeasureSurface => Box::new(MeasureSizeTool::surface()),
+        ToolKind::MeasureVolume => Box::new(MeasureSizeTool::volume()),
         ToolKind::Stretch => Box::new(StretchTool::default()),
         ToolKind::Reorient => Box::new(ReorientTool::default()),
         ToolKind::Imprint => Box::new(imprint::ImprintTool::default()),

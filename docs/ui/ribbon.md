@@ -65,7 +65,7 @@ Each tab a list of groups, each group a list of commands of the registry
   Components says what holds what, while Imprint cuts one part to fit another and keeps the link,
   as a joint does ([0074](../decisions/0074-modules.md) keeps the word for it); the English is
   « Joints », since « Assemble » would suggest an assembly and « Join » a union;
-- **Inspect** « Inspecter »: Measure (Tape measure, Measure angle, Delete guides; the two tools pinned), Section
+- **Inspect** « Inspecter »: Measure (Tape measure, Measure angle, Measure length, Measure area, Measure volume, Delete guides; the five tools pinned), Section
   (Section plane, Clear section; Section plane pinned), View (Zoom extents, the standard views,
   Capture — [Capture](capture.md); Zoom extents and Capture pinned);
 - **Export** « Exporter »: 2D Part « Pièce 2D » (Export as DXF, as SVG, both pinned:

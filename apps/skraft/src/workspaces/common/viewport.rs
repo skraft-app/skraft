@@ -1413,6 +1413,10 @@ fn mark_colors(theme: &Theme, mark: Mark, fade: render::Tint) -> skraft_theme::M
         Mark::HoverFaded => skraft_theme::MarkColors { face: then_fade(theme.hover.face, fade), edge: [0.0; 4] },
         Mark::Picked => theme.picked,
         Mark::PickedRelated => theme.picked_related,
+        Mark::Measured => skraft_theme::MarkColors { face: theme.hover.face, edge: theme.selected.edge },
+        // As a face measured is, in the mode's ink.
+        Mark::HoverFaces => skraft_theme::MarkColors { face: theme.ink(skraft_tools::tools::HOVERED), edge: [0.0; 4] },
+        Mark::MeasuredFaces => skraft_theme::MarkColors { face: theme.ink(skraft_tools::tools::MEASURED), edge: [0.0; 4] },
         Mark::Ghost => theme.ghost,
         // The other copies a change reaches.
         Mark::Related => theme.related,

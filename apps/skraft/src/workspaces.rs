@@ -167,8 +167,15 @@ pub const WORKSPACES: &[Workspace] = &[
                     group(
                         "measure",
                         || t!("ribbon.group.measure"),
-                        &["tool.measure", "tool.measure_angle", "edit.delete_guides"],
-                        &["tool.measure", "tool.measure_angle"],
+                        &[
+                            "tool.measure",
+                            "tool.measure_angle",
+                            "tool.measure_length",
+                            "tool.measure_surface",
+                            "tool.measure_volume",
+                            "edit.delete_guides",
+                        ],
+                        &["tool.measure", "tool.measure_angle", "tool.measure_length", "tool.measure_surface", "tool.measure_volume"],
                     )
                     .breaks(&["edit.delete_guides"]),
                     group("section", || t!("ribbon.group.section"), &["tool.section", "view.section_clear"], &["tool.section"])

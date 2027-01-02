@@ -29,6 +29,13 @@ pub enum Mark {
     /// What the paint tool would paint, in the colour it would take: no tint, hovered edges
     /// (docs/render/look.md).
     Painted,
+    /// Selected, and what the tool measures (docs/tools/measure-size.md): its volume, as selected,
+    /// its faces tinted too.
+    Measured,
+    /// The area of its faces: tinted as a face measured alone is, its edges left as they are.
+    MeasuredFaces,
+    /// Hovered by the tool measuring so: as a face it hovers.
+    HoverFaces,
 }
 
 /// How a placement is drawn.
@@ -788,12 +795,13 @@ impl Editor {
     /// the original is hidden or the tool hides the selection.
     fn mark_selection(&self, f: &ViewFrame<'_>, v: &mut View) {
         let drawing = f.drawing;
+        let shown = |h: &ViewHighlight| ViewHighlight { mark: f.selected_mark(), ..*h };
         if !f.hide_original && !f.preview.hide_selection {
             if f.dropped.is_empty() {
-                v.highlights.extend_from_slice(&drawing.marks);
+                v.highlights.extend(drawing.marks.iter().map(shown));
             } else {
                 let keep = f.kept(drawing.marks.len(), |o| o.marks.clone());
-                v.highlights.extend(drawing.marks.iter().zip(keep).filter(|(_, k)| *k).map(|(h, _)| *h));
+                v.highlights.extend(drawing.marks.iter().zip(keep).filter(|(_, k)| *k).map(|(h, _)| shown(h)));
             }
         }
     }
@@ -802,7 +810,8 @@ impl Editor {
     /// when the original is hidden). None with the stretch and copy tools: they take the selection as
     /// what it stretches and draws its own box (grips, cutters), which this one would only
     /// clutter — and leave behind, unstretched, while it previews. None with « Panneauter »
-    /// either: the part it panels is drawn in wireframe, under its panels. Then the box of the
+    /// either: the part it panels is drawn in wireframe, under its panels. None while what is
+    /// selected is measured: the box is not what the measure is of. Then the box of the
     /// part open, else of the module being edited.
     fn draw_selection_boxes(&self, f: &ViewFrame<'_>, v: &mut View) {
         let (preview, drawing) = (f.preview, f.drawing);
@@ -816,6 +825,7 @@ impl Editor {
                 | tools::ToolKind::Flip
                 | tools::ToolKind::Paneling
         ) || preview.away
+            || preview.measures_selection.is_some()
             || left_out.selection
         {
             None
@@ -912,7 +922,7 @@ impl Editor {
         let listed = self.listed_hover.filter(|_| f.recipe.is_some());
         // Selected too: its faces tinted, its edges the selection's.
         if let Some(h) = listed.or(f.preview.hover) {
-            f.mark(&mut v.highlights, &self.context, h, Mark::Hover, DAffine3::IDENTITY);
+            f.mark(&mut v.highlights, &self.context, h, f.hover_mark(), DAffine3::IDENTITY);
         }
         // The occurrence hovered in the navigator, in any context, as if hovered in the view —
         // unless open (already marked so) —, still faded outside the active path.
@@ -956,7 +966,7 @@ impl Editor {
         let preview = f.preview;
         // What a rectangle would take: as if selected when it selects (docs/tools/selection.md),
         // else hovered (the paint tool's, its paint drawn over).
-        let taking = if f.selecting.is_some() { Mark::Selected } else { Mark::Hover };
+        let taking = if f.selecting.is_some() { f.selected_mark() } else { Mark::Hover };
         for h in preview.marquee.iter().flat_map(|m| &m.hits).filter(|h| !f.drawing.set.contains(h)) {
             f.mark(&mut v.highlights, &self.context, *h, taking, DAffine3::IDENTITY);
         }
@@ -981,7 +991,7 @@ impl Editor {
             f.mark(&mut v.highlights, &p.occurrences, p.entity, taking, DAffine3::IDENTITY);
         }
         let picked = preview.picked_solids.iter().map(|p| (p, Mark::Picked));
-        for (p, m) in preview.hover_solid.iter().map(|p| (p, Mark::Hover)).chain(picked) {
+        for (p, m) in preview.hover_solid.iter().map(|p| (p, f.hover_mark())).chain(picked) {
             let from = v.highlights.len();
             f.mark(&mut v.highlights, &p.occurrences, p.entity, m, DAffine3::IDENTITY);
             // A part picked as a tool stays see-through under the cursor.
@@ -1072,10 +1082,11 @@ impl Editor {
                 let Some(profile) = part.child(*body).and_then(|b| part.profile_of(b)) else {
                     continue;
                 };
-                let selected = v
-                    .highlights
-                    .iter()
-                    .any(|h| h.definition == *key && h.transform.abs_diff_eq(*at, 1e-9) && matches!(h.mark, Mark::Selected | Mark::Picked));
+                let selected = v.highlights.iter().any(|h| {
+                    h.definition == *key
+                        && h.transform.abs_diff_eq(*at, 1e-9)
+                        && matches!(h.mark, Mark::Selected | Mark::Picked | Mark::Measured | Mark::MeasuredFaces)
+                });
                 let ink = if selected { ThemeColor::Selected } else { ThemeColor::Edge };
                 let pen = Pen::new(Color::Theme(ink));
                 draw_profile(d, profile, at, pen.bold(), pen.stipple(Stipple::LongDashes));
@@ -1093,8 +1104,8 @@ impl Editor {
             let mut drawn: Vec<(Id, DAffine3)> = Vec::new();
             v.highlights.retain(|h| {
                 let ink = match h.mark {
-                    Mark::Hover => ThemeColor::Hover,
-                    Mark::Selected | Mark::Picked | Mark::Related => ThemeColor::Selected,
+                    Mark::Hover | Mark::HoverFaces => ThemeColor::Hover,
+                    Mark::Selected | Mark::Picked | Mark::Related | Mark::Measured | Mark::MeasuredFaces => ThemeColor::Selected,
                     _ => return true,
                 };
                 let Some(b) = r.bodies().find(|b| b.key == h.definition) else {
@@ -1364,6 +1375,16 @@ impl<'a> ViewFrame<'a> {
             erasing_deep: preview.erasing_paths.iter().map(|p| p.chain().collect()).collect(),
             index: std::cell::OnceCell::new(),
         }
+    }
+
+    /// How what is selected is marked: as measured while the tool measures it.
+    fn selected_mark(&self) -> Mark {
+        self.preview.measures_selection.unwrap_or(Mark::Selected)
+    }
+
+    /// How what the tool hovers is marked: in the ink of what it measures.
+    fn hover_mark(&self) -> Mark {
+        if self.preview.measures_selection == Some(Mark::MeasuredFaces) { Mark::HoverFaces } else { Mark::Hover }
     }
 
     /// Of [`SelectionDrawing`]'s `len` marks or boxes (`range` an owner's), those kept: all but

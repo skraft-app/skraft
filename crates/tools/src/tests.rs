@@ -15101,3 +15101,365 @@ fn an_angle_between_faces_follows_the_cursor() {
         assert!(drawn_at(&e, DVec3::new(310.0, 0.0, line)), "{first}: fixed");
     }
 }
+
+/// The measures written in the view.
+fn sizes_written(e: &Editor) -> Vec<String> {
+    e.preview().drawing.lengths.iter().map(|l| l.text.clone()).collect()
+}
+
+#[test]
+fn surfaces_measured_add_up_with_shift() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0), "100");
+    draw_box(&mut e, DVec3::new(500.0, 0.0, 0.0), DVec3::new(600.0, 50.0, 0.0), "40");
+    e.select(vec![]);
+    e.set_tool(ToolKind::MeasureSurface);
+    let (a, b, beside) = (DVec3::new(150.0, 100.0, 100.0), DVec3::new(550.0, 25.0, 40.0), DVec3::new(400.0, 400.0, 0.0));
+    let at = |e: &mut Editor, p: DVec3, toggle: bool| {
+        let px = px(e, p);
+        e.input(ToolInput::Hover { px });
+        e.input(ToolInput::Click { px, mods: Modifiers { toggle, ..Default::default() } });
+        e.poll();
+    };
+    let hover = |e: &mut Editor, p: DVec3| {
+        e.input(ToolInput::Hover { px: px(e, p) });
+        e.poll();
+    };
+    // Hovered: nothing said.
+    hover(&mut e, a);
+    assert!(e.preview().tip.is_none() && sizes_written(&e).is_empty() && !e.previewing());
+
+    at(&mut e, a, false);
+    assert_eq!(sizes_written(&e), ["600 cm²"]);
+    at(&mut e, b, true);
+    // The total alone.
+    let total = sizes_written(&e);
+    assert!(total.len() == 1 && total[0].contains("650 cm²") && total[0].starts_with('2'), "{total:?}");
+    assert!(e.preview().tip.is_none());
+    hover(&mut e, beside);
+    assert_eq!(sizes_written(&e), total);
+    // Written at the centre of both, wherever they were clicked.
+    let l = e.preview().drawing.lengths[0].clone();
+    assert!(close((l.a + l.b) / 2.0, DVec3::new(300.0, 100.0, 70.0)), "{l:?}");
+    // Shift beside leaves them; on one again, takes it off.
+    at(&mut e, beside, true);
+    assert_eq!(sizes_written(&e), total);
+    at(&mut e, a, true);
+    assert_eq!(sizes_written(&e), ["50 cm²"]);
+    // A click alone starts again; beside, or Escape, clears.
+    at(&mut e, a, false);
+    assert_eq!(sizes_written(&e), ["600 cm²"]);
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert!(sizes_written(&e).is_empty() && e.tool_kind() == ToolKind::MeasureSurface);
+    at(&mut e, a, false);
+    at(&mut e, beside, false);
+    assert!(sizes_written(&e).is_empty());
+}
+
+#[test]
+fn edges_measured_count_once_and_a_face_gives_its_contour() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0), "100");
+    e.select(vec![]);
+    let area = crate::camera::ViewArea::full(e.viewport_size());
+    e.camera.set_standard_view(StandardView::Iso, glam::DMat3::IDENTITY, Some((DVec3::splat(-300.0), DVec3::splat(300.0))), area);
+    e.set_tool(ToolKind::MeasureLength);
+    let (front, top, side) = (DVec3::new(140.0, 0.0, 100.0), DVec3::new(150.0, 100.0, 100.0), DVec3::new(170.0, 0.0, 40.0));
+    let at = |e: &mut Editor, p: DVec3, toggle: bool| {
+        let px = px(e, p);
+        e.input(ToolInput::Hover { px });
+        e.input(ToolInput::Click { px, mods: Modifiers { toggle, ..Default::default() } });
+        e.poll();
+    };
+    let written = |e: &Editor| sizes_written(e).join("|");
+    hover(&mut e, front);
+    assert!(written(&e).is_empty() && !e.previewing() && !e.preview().drawing.lines.is_empty(), "shown, not said");
+    at(&mut e, front, false);
+    assert_eq!(written(&e), "300 mm");
+    // A face: all its contour, the edge taken already in it counted once.
+    at(&mut e, top, true);
+    assert_eq!(written(&e), "Périmètre : 1 m");
+    // The next face: their common edge once.
+    at(&mut e, side, true);
+    assert_eq!(written(&e), "7 arêtes : 1,5 m");
+    // Shift on a face all taken takes its contour off.
+    at(&mut e, side, true);
+    assert_eq!(written(&e), "3 arêtes : 700 mm");
+    e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    assert!(written(&e).is_empty());
+    // A drag takes the edges it crosses, not the faces between.
+    stroke(&mut e, DVec3::new(150.0, 100.0, 100.0), side, false, true);
+    assert_eq!(written(&e), "300 mm");
+    // The part gone: nothing left to measure.
+    e.undo();
+    e.poll();
+    assert!(written(&e).is_empty());
+}
+
+#[test]
+fn an_edge_is_measured_with_those_running_on_from_it() {
+    let mut e = top_editor(Document::new());
+    let a = draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0), "20");
+    e.select(vec![a]);
+    let area = crate::camera::ViewArea::full(e.viewport_size());
+    e.camera.set_standard_view(StandardView::Iso, glam::DMat3::IDENTITY, Some((DVec3::splat(-200.0), DVec3::splat(300.0))), area);
+    e.set_tool(ToolKind::Round);
+    click(&mut e, DVec3::new(0.0, 0.0, 10.0));
+    e.input(ToolInput::Vcb("30".into()));
+    e.poll();
+    e.input(ToolInput::Key { key: Key::Enter, mods: Modifiers::default() });
+    e.poll();
+    e.set_tool(ToolKind::MeasureLength);
+    click(&mut e, DVec3::new(150.0, 0.0, 20.0));
+    e.poll();
+    // Two sides and the quarter between: 270 + 170 + 15 π.
+    let said = sizes_written(&e).join("|");
+    assert!(said.starts_with("3 arêtes") && said.contains("487"), "{said}");
+}
+
+#[test]
+fn a_volume_measured_goes_with_its_part_s_shape() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0), "100");
+    let part = e.selection().to_vec();
+    e.poll();
+    // The part selected alone is measured for its card, no tool asking.
+    let shape = |e: &Editor| e.document().parts_below(e.document().root())[0].shape.clone();
+    if part.len() == 1 {
+        assert!(shape(&e).known_measures().is_some());
+    }
+    e.select(vec![]);
+    e.set_tool(ToolKind::MeasureVolume);
+    click(&mut e, DVec3::new(150.0, 100.0, 100.0));
+    e.poll();
+    assert_eq!(sizes_written(&e), ["6 dm³"]);
+    assert_eq!(e.selection().len(), 1, "what is measured is the selection");
+    // Undone, the part is gone, and what was written on it.
+    e.undo();
+    e.poll();
+    assert!(sizes_written(&e).is_empty());
+}
+
+/// A drag from `a` to `b`, released or not.
+fn stroke(e: &mut Editor, a: DVec3, b: DVec3, toggle: bool, released: bool) {
+    let (a, b, mods) = (px(e, a), px(e, b), Modifiers { toggle, ..Default::default() });
+    e.input(ToolInput::DragStart { px: a, mods });
+    e.input(ToolInput::Drag { px: b });
+    if released {
+        e.input(ToolInput::DragEnd { px: b, mods });
+    }
+    e.poll();
+}
+
+#[test]
+fn a_drag_measures_the_faces_it_passes_over() {
+    let mut e = top_editor(Document::new());
+    for x in [0.0, 400.0, 800.0] {
+        draw_box(&mut e, DVec3::new(x, 0.0, 0.0), DVec3::new(x + 100.0, 100.0, 0.0), "50");
+    }
+    e.select(vec![]);
+    e.set_tool(ToolKind::MeasureSurface);
+    let at = |x: f64| DVec3::new(x, 50.0, 50.0);
+    let esc = |e: &mut Editor| e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    let written = |e: &Editor| sizes_written(e).join("|");
+    // One move of the cursor over the three: none missed.
+    stroke(&mut e, at(50.0), at(850.0), false, true);
+    assert!(written(&e).starts_with('3') && written(&e).contains("300 cm²"), "{}", written(&e));
+    // Started again without Shift; dropped by Escape, what was there is back.
+    stroke(&mut e, at(50.0), at(450.0), false, false);
+    assert!(written(&e).contains("200 cm²"), "shown as it goes: {}", written(&e));
+    esc(&mut e);
+    assert!(written(&e).contains("300 cm²"), "{}", written(&e));
+    e.input(ToolInput::DragEnd { px: px(&e, at(450.0)), mods: Modifiers::default() });
+    assert!(written(&e).contains("300 cm²"), "the release does nothing");
+    // Shift from a face measured takes off; from one that is not, adds.
+    stroke(&mut e, at(450.0), at(850.0), true, true);
+    assert_eq!(written(&e), "100 cm²");
+    stroke(&mut e, at(850.0), at(50.0), true, true);
+    assert!(written(&e).contains("300 cm²"), "{}", written(&e));
+    esc(&mut e);
+    assert!(sizes_written(&e).is_empty());
+}
+
+#[test]
+fn a_rectangle_measures_the_parts_in_it() {
+    let mut e = top_editor(Document::new());
+    for x in [0.0, 400.0, 800.0] {
+        draw_box(&mut e, DVec3::new(x, 0.0, 0.0), DVec3::new(x + 100.0, 100.0, 0.0), "100");
+    }
+    e.select(vec![]);
+    e.set_tool(ToolKind::MeasureVolume);
+    let p = |x: f64, y: f64| DVec3::new(x, y, 0.0);
+    let written = |e: &Editor| sizes_written(e).join("|");
+    // To the right: those inside, seen while it is drawn.
+    stroke(&mut e, p(-60.0, -60.0), p(560.0, 160.0), false, false);
+    assert!(e.preview().marquee.is_some());
+    assert!(written(&e).starts_with('2') && written(&e).contains("2 dm³"), "{}", written(&e));
+    e.input(ToolInput::DragEnd { px: px(&e, p(450.0, 160.0)), mods: Modifiers::default() });
+    e.poll();
+    assert_eq!(written(&e), "1 dm³", "the second only crossed");
+    // To the left: those touched; Shift takes off and adds.
+    stroke(&mut e, p(850.0, 160.0), p(450.0, 50.0), true, true);
+    assert!(written(&e).contains("3 dm³"), "{}", written(&e));
+    stroke(&mut e, p(-60.0, -60.0), p(160.0, 160.0), true, true);
+    assert!(written(&e).contains("2 dm³") && e.selection().len() == 2, "{}", written(&e));
+    // Around nothing: cleared.
+    stroke(&mut e, p(200.0, 200.0), p(300.0, 300.0), false, true);
+    assert!(sizes_written(&e).is_empty());
+}
+
+#[test]
+fn what_is_selected_is_measured_a_module_by_its_parts_shown() {
+    let mut e = top_editor(Document::new());
+    for x in [0.0, 400.0, 800.0] {
+        draw_box(&mut e, DVec3::new(x, 0.0, 0.0), DVec3::new(x + 100.0, 100.0, 0.0), "100");
+    }
+    let ids: Vec<Id> = e.document().module(e.document().root()).unwrap().children().iter().map(|o| o.id).collect();
+    let written = |e: &mut Editor| {
+        e.poll();
+        sizes_written(e).join("|")
+    };
+    let esc = |e: &mut Editor| e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    // Selected before the tool: measured at once.
+    e.select(ids[..2].to_vec());
+    e.set_tool(ToolKind::MeasureVolume);
+    assert!(written(&mut e).contains("2 dm³"));
+    // Put in a module: one click takes both, and what is measured stays selected.
+    e.group();
+    e.poll();
+    esc(&mut e);
+    assert!(e.selection().is_empty() && written(&mut e).is_empty());
+    click(&mut e, DVec3::new(50.0, 50.0, 100.0));
+    let w = written(&mut e);
+    assert!(w.starts_with('2') && w.contains("2 dm³") && e.selection().len() == 1, "{w}");
+    // Each part tinted, no box around them.
+    let marks = |e: &Editor| e.view().highlights.iter().map(|h| h.mark).collect::<Vec<_>>();
+    let boxes = |e: &Editor| e.view().drawing.boxes.len();
+    assert_eq!((marks(&e), boxes(&e)), (vec![Mark::Measured; 2], 0));
+    // Left, the tool lets go of what was selected in it, not of what was before.
+    e.set_tool(ToolKind::Select);
+    assert!(e.selection().is_empty() && marks(&e).is_empty());
+    click(&mut e, DVec3::new(50.0, 50.0, 100.0));
+    e.set_tool(ToolKind::MeasureVolume);
+    assert!(written(&mut e).contains("2 dm³"));
+    e.set_tool(ToolKind::Select);
+    assert!(e.selection().len() == 1 && boxes(&e) == 1);
+    e.set_tool(ToolKind::MeasureVolume);
+    // « Parts »: the part alone.
+    e.set_tool_option(crate::tools::PICK_SCOPE, OptionValue::Choice(crate::tools::PICK_PARTS.into()));
+    click(&mut e, DVec3::new(50.0, 50.0, 100.0));
+    assert_eq!(written(&mut e), "1 dm³");
+    e.set_tool_option(crate::tools::PICK_SCOPE, OptionValue::Choice(crate::tools::PICK_CONTEXT.into()));
+    let scope = |e: &mut Editor, v: &str| e.set_tool_option(crate::tools::PICK_SCOPE, OptionValue::Choice(v.into()));
+    let scopes = |e: &Editor| e.tool_options().iter().find(|o| o.key == crate::tools::PICK_SCOPE).unwrap().choices.len();
+    assert_eq!(scopes(&e), 2, "no faces to take a volume of");
+    // Surfaces: by face, the selection is left alone; by part, its total area.
+    e.set_tool(ToolKind::Select);
+    click(&mut e, DVec3::new(50.0, 50.0, 100.0));
+    e.set_tool(ToolKind::MeasureSurface);
+    assert!(written(&mut e).is_empty() && e.selection().len() == 1);
+    scope(&mut e, "context");
+    let w = written(&mut e);
+    assert!(w.contains("1200 cm²") || w.contains("1 200 cm²") || w.contains("0,12 m²") || w.contains("0.12 m²"), "{w}");
+    scope(&mut e, "faces");
+    assert!(written(&mut e).is_empty() && e.selection().len() == 1);
+    // Another one measured by part: let go with the option.
+    scope(&mut e, "context");
+    click(&mut e, DVec3::new(850.0, 50.0, 100.0));
+    assert!(written(&mut e).contains("600 cm²") && marks(&e) == [Mark::MeasuredFaces]);
+    scope(&mut e, "faces");
+    assert!(e.selection().is_empty());
+    // Its own: the other tools keep the scope they share, and it finds its own again.
+    assert_eq!(scopes(&e), 3);
+    e.set_tool(ToolKind::Select);
+    assert!(scopes(&e) == 2 && !e.pick_parts());
+    scope(&mut e, "parts");
+    e.set_tool(ToolKind::MeasureSurface);
+    let now = |e: &Editor| e.tool_options().into_iter().find(|o| o.key == crate::tools::PICK_SCOPE).unwrap().value;
+    assert_eq!(now(&e), OptionValue::Choice("faces".into()));
+    // Tab goes round the three.
+    let tab = |e: &mut Editor| e.input(ToolInput::Key { key: Key::Tab, mods: Modifiers::default() });
+    tab(&mut e);
+    assert_eq!(now(&e), OptionValue::Choice("context".into()));
+    tab(&mut e);
+    assert_eq!(now(&e), OptionValue::Choice("parts".into()));
+    tab(&mut e);
+    assert_eq!(now(&e), OptionValue::Choice("faces".into()));
+}
+
+#[test]
+fn a_part_whose_surface_is_measured_is_never_marked_as_hovered_too() {
+    let mut e = top_editor(Document::new());
+    for x in [0.0, 400.0] {
+        draw_box(&mut e, DVec3::new(x, 0.0, 0.0), DVec3::new(x + 100.0, 100.0, 0.0), "100");
+    }
+    e.select(vec![]);
+    e.set_tool(ToolKind::MeasureSurface);
+    let (a, b) = (DVec3::new(50.0, 50.0, 100.0), DVec3::new(450.0, 50.0, 100.0));
+    let marks = |e: &Editor| e.view().highlights.iter().map(|h| h.mark).collect::<Vec<_>>();
+    for scope in ["context", "parts"] {
+        e.set_tool_option(crate::tools::PICK_SCOPE, OptionValue::Choice(scope.into()));
+        let hover = |e: &mut Editor, p: DVec3| e.input(ToolInput::Hover { px: px(e, p) });
+        hover(&mut e, a);
+        assert_eq!(marks(&e), [Mark::HoverFaces], "{scope}");
+        for p in [a, b] {
+            let mods = Modifiers { toggle: p == b, ..Default::default() };
+            hover(&mut e, p);
+            e.input(ToolInput::Click { px: px(&e, p), mods });
+            assert!(marks(&e).iter().all(|m| *m == Mark::MeasuredFaces), "{scope}, clicked: {:?}", marks(&e));
+            hover(&mut e, p);
+            assert!(marks(&e).iter().all(|m| *m == Mark::MeasuredFaces), "{scope}, hovered: {:?}", marks(&e));
+        }
+        assert_eq!(marks(&e).len(), 2);
+        // A rectangle, the cursor left on what it took.
+        stroke(&mut e, DVec3::new(-60.0, -60.0, 0.0), DVec3::new(300.0, 200.0, 0.0), false, true);
+        hover(&mut e, a);
+        assert_eq!(marks(&e), [Mark::MeasuredFaces], "{scope}");
+        e.input(ToolInput::Key { key: Key::Escape, mods: Modifiers::default() });
+    }
+}
+
+#[test]
+fn a_module_s_card_says_the_volume_of_its_parts() {
+    let mut e = top_editor(Document::new());
+    for x in [0.0, 400.0] {
+        draw_box(&mut e, DVec3::new(x, 0.0, 0.0), DVec3::new(x + 100.0, 100.0, 0.0), "100");
+    }
+    let children = |e: &Editor, m: Id| e.document().module(m).unwrap().children().iter().map(|o| (o.id, o.component)).collect::<Vec<_>>();
+    let root = e.document().root();
+    e.select(children(&e, root).iter().map(|c| c.0).collect());
+    e.group();
+    e.poll();
+    let (id, module) = children(&e, root)[0];
+    e.select(vec![id]);
+    e.poll();
+    let size = e.component_size(module);
+    assert!(size.volume.is_some_and(|v| (v - 2e6).abs() < 1.0) && !size.weighs && !size.empty, "{size:?}");
+    // One hidden in it: left out.
+    let hidden = children(&e, module)[0].0;
+    e.apply(Operation::SetHidden { context: module, entities: vec![hidden], hidden: true }).unwrap();
+    e.poll();
+    let size = e.component_size(module);
+    assert!(size.volume.is_some_and(|v| (v - 1e6).abs() < 1.0), "{size:?}");
+}
+
+#[test]
+fn a_measure_whose_centre_is_out_of_the_view_is_brought_back() {
+    let mut e = top_editor(Document::new());
+    draw_box(&mut e, DVec3::ZERO, DVec3::new(300.0, 200.0, 0.0), "100");
+    e.set_tool(ToolKind::MeasureVolume);
+    e.select(vec![e.document().module(e.document().root()).unwrap().children()[0].id]);
+    e.poll();
+    let at = |e: &Editor| {
+        let l = e.preview().drawing.lengths[0].clone();
+        e.camera.project((l.a + l.b) / 2.0, e.viewport_size())
+    };
+    let inside = |e: &Editor| at(e).is_some_and(|p| p.cmpge(DVec2::ZERO).all() && p.cmple(e.viewport_size()).all());
+    assert!(inside(&e));
+    for (eye, what) in [(DVec3::new(5000.0, 0.0, 0.0), "beside"), (DVec3::new(0.0, 0.0, -50_000.0), "behind")] {
+        let home = e.camera.eye;
+        e.camera.eye += eye;
+        assert!(inside(&e), "{what}: {:?}", at(&e));
+        e.camera.eye = home;
+    }
+}

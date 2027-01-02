@@ -164,9 +164,9 @@ fn outward(c: &SnapCurve, at: DVec3) -> Option<DVec3> {
 const RUNS_ON: f64 = 2.0 * std::f64::consts::PI / 180.0;
 
 /// The edges of the solid `of` was hit on that run on from it tangentially, at either end,
-/// one after another (what the round tools take in one click): `of` first. Only edges with
-/// something to round, convex or concave as the one they run on from.
-pub fn tangent_chain(scene: &DisplayScene, of: &EdgeHit) -> Vec<EdgeHit> {
+/// one after another (what the round tools take in one click): `of` first. Only edges `take`
+/// accepts, convex or concave as the one they run on from.
+pub fn tangent_chain(scene: &DisplayScene, of: &EdgeHit, take: &dyn Fn(&SnapEdge) -> bool) -> Vec<EdgeHit> {
     let Some(part) = scene
         .inferable_where(|(lo, hi)| of.middle.cmpge(*lo - 1.0).all() && of.middle.cmple(*hi + 1.0).all())
         .into_iter()
@@ -175,19 +175,26 @@ pub fn tangent_chain(scene: &DisplayScene, of: &EdgeHit) -> Vec<EdgeHit> {
     else {
         return vec![of.clone()];
     };
-    chain_in(&part.snaps, of)
+    chain_in(&part.snaps, of, take)
+}
+
+/// The edges `ids` (record indices) of the solid `piece` of `path` draws, those drawn.
+pub fn edges_of(scene: &DisplayScene, path: &EntityPath, piece: Piece, ids: &[u32]) -> Vec<EdgeHit> {
+    let pieces = scene.inferable_of(path);
+    let Some((place, part, _)) = pieces.iter().find(|p| p.2 == piece) else { return vec![] };
+    let edges = part.snaps.edges.iter().enumerate().filter(|(_, e)| ids.contains(&e.id));
+    edges.filter_map(|(i, _)| hit(path, piece, &place.transform, &part.snaps, i)).collect()
 }
 
 /// [`tangent_chain`] among the edges of `snaps`, those of the solid `of` is on.
-fn chain_in(snaps: &Snaps, of: &EdgeHit) -> Vec<EdgeHit> {
+fn chain_in(snaps: &Snaps, of: &EdgeHit, take: &dyn Fn(&SnapEdge) -> bool) -> Vec<EdgeHit> {
     let edges = &snaps.edges;
     let Some(start) = edges.iter().position(|e| e.id == of.edge) else { return vec![of.clone()] };
-    if !edges[start].blendable() {
+    if !take(&edges[start]) {
         return vec![of.clone()];
     }
-    // The edges with something to round and their ends, read once: walked at each hover.
-    let open: Vec<(usize, Vec<DVec3>)> =
-        edges.iter().enumerate().filter(|(_, e)| e.blendable()).map(|(i, e)| (i, e.curve.ends())).collect();
+    // The edges accepted and their ends, read once: walked at each hover.
+    let open: Vec<(usize, Vec<DVec3>)> = edges.iter().enumerate().filter(|(_, e)| take(e)).map(|(i, e)| (i, e.curve.ends())).collect();
     let alike = |a: Join, b: Join| a == b || a == Join::Unknown || b == Join::Unknown;
     let mut chain = vec![start];
     let mut ends: Vec<(usize, DVec3)> = edges[start].curve.ends().into_iter().map(|at| (start, at)).collect();
@@ -239,6 +246,6 @@ impl EdgesOn<'_> {
 
     /// [`tangent_chain`] of its edge `of`.
     pub fn chain(&self, of: &EdgeHit) -> Vec<EdgeHit> {
-        chain_in(self.snaps, of)
+        chain_in(self.snaps, of, &SnapEdge::blendable)
     }
 }

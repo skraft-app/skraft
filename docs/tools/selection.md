@@ -34,7 +34,10 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
   paints the whole selection when the click is in it.
 - **Booleans ignore the selection**: they pick their targets, then their tools
   ([Solid tools](solid-tools.md)).
-- Not concerned: the shape tools, Measure, Section, Profile.
+- **Measure area and Measure volume keep picking** (`Tool::keeps_picking`): what is selected is what
+  is measured, and the next click changes it. When such a tool is left, `Tool::lets_go` drops what
+  was selected in it ([Measure length, area and volume](measure-size.md#area-and-volume-of-parts)).
+- Not concerned: the shape tools, Measure, Measure angle, Measure length, Section, Profile.
 
 ### The picking module
 
@@ -81,6 +84,7 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
   open, and drawn in the context card beside the tool's ([Context
   card](../ui/interface.md#context-card)), its icons two squares in a dashed frame (the
   context's children) or one square tinted beside a faint one on the diagonal (a part among others); changing it lets the selection go; `Cx::parts`.
+- **Faces** (`PICK_FACES`), a third value for the tools that also take faces (below).
 - **Parts only**: the leaf part. Going up is OCL's tree drop-up (below).
 - **And the guides at any depth**: under « Parts », a guide near the cursor is taken before
   the solid under it, as under « Context », but at any depth under the active context — the
@@ -94,6 +98,17 @@ Decision records: [Tools pick first](../decisions/0031-tools-select-first.md),
 - Inside an open part, the selection stays the bodies' (no scope): a click or a rectangle
   takes the bodies of the level open ([Opening a part](../model/opening-a-part.md#editing-the-bodies)).
 - The navigator's click selects in its context, entering it, whatever the scope.
+
+### Faces
+
+A tool that takes faces as well as parts offers « Faces » as a third value of the same option
+(`Tool::faces`): « Mesurer une surface », and « Peindre » when it lays a finish. It is saved for that
+tool alone, and « Context » or « Parts » stays what the other tools share. Faces are never the
+editor's selection: the tool keeps them itself. In an open part, the choice is « Context » (its
+bodies) or « Faces ».
+
+**Why one option with three values**: a separate « part / face » option, with « Context » and
+« Parts » appearing only for parts, was hard to understand.
 
 ### The selection as paths
 
@@ -185,7 +200,7 @@ level).
 ### The tree drop-up
 
 OCL's (`editor/tree.rs`, `apps/skraft/src/workspaces/common/viewport/drop_up.rs`): under « Parts », while the tool picks
-(Select, Erase, Paint always; the others with nothing taken), the copy modifier (Option on
+(Select, Erase, Paint, Measure area and Measure volume always; the others with nothing taken), the copy modifier (Option on
 macOS) pressed over a part of a module lists its path — the list's bottom right corner on
 the cursor —, the model's level first, the levels above the active context disabled; a row
 hovered is drawn hovered in the view, a row clicked selected (`select_paths`: the part, or a

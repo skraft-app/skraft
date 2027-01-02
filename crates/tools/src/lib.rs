@@ -12,6 +12,7 @@ pub mod grid;
 pub mod guides;
 pub mod hidden_lines;
 pub mod infer;
+mod measured;
 pub mod navigation;
 pub mod scene;
 pub mod search;

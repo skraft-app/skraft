@@ -33,6 +33,7 @@ pub mod journal;
 mod library;
 mod links;
 mod loading;
+mod measures;
 mod naming;
 mod navigation;
 mod node_menu;
@@ -271,6 +272,8 @@ pub struct Editor {
     pub(crate) panel_failed: Vec<tools::FailedPanel>,
     /// The part « Exporter à plat » shows seen flat (docs/tools/export-flat.md): what was asked,
     /// the job computing it and since when, the last ones made (the tool draws them).
+    /// What is measured in the background (docs/model/kernel.md#measures).
+    measuring: measures::Measuring,
     projection_asked: Option<tools::export_flat::ProjectionPreview>,
     pub(crate) projection_job: Option<(JobId, f64)>,
     pub(crate) projections: Vec<tools::export_flat::KnownProjection>,
@@ -308,6 +311,8 @@ pub struct Editor {
     has_hidden: std::cell::Cell<Option<(u64, bool)>>,
     /// Is any component unused, at a revision ([`Editor::can_purge_unused`]).
     any_unused: std::cell::Cell<Option<(u64, bool)>>,
+    /// What the component whose card is shown measures, as last worked out.
+    told: std::cell::RefCell<Option<measures::Told>>,
     selection: Vec<Id>,
     tool: Box<dyn Tool>,
     pivot: Option<DVec3>,
@@ -502,6 +507,7 @@ impl Editor {
             slab_known: Vec::new(),
             panel_asked: None,
             projection_asked: None,
+            measuring: Default::default(),
             projection_job: None,
             projections: Vec::new(),
             panel_job: None,
@@ -519,6 +525,7 @@ impl Editor {
             section_cuts: Default::default(),
             has_hidden: std::cell::Cell::new(None),
             any_unused: std::cell::Cell::new(None),
+            told: Default::default(),
             selection: Vec::new(),
             tool: tools::make(ToolKind::Select),
             pivot: None,
@@ -1063,6 +1070,7 @@ impl Editor {
             || self.slab_job.is_some()
             || self.panel_job.is_some()
             || self.projection_job.is_some()
+            || self.tool_measures()
             || self.limit_job.is_some()
             || self.steepest_failed.is_some()
             || self.node_raw_job.is_some()
@@ -1234,6 +1242,8 @@ impl Editor {
             projections: &self.projections,
             flat_layout: &self.flat_layouts[kind.flat_format().unwrap_or_default() as usize],
             projecting_since: self.projection_job.map(|j| j.1),
+            measuring_since: self.measuring.since(),
+            unmeasured: &self.measuring.failed,
             panels_failed: &self.panel_failed,
             taper_limit: self.limit.filter(|_| self.blend_asked.is_some()),
         }
@@ -1264,26 +1274,38 @@ impl Editor {
     // ---- the tool's options (the option bar) -------------------------------------------------
 
     /// The active tool's options, as the bar shows them now: the selection's scope last
-    /// (docs/tools/selection.md), for a tool that takes parts at any depth, no part open.
+    /// (docs/tools/selection.md), for a tool that takes parts at any depth, no part open, or faces.
     pub fn tool_options(&self) -> Vec<ToolOption> {
         let mut options = self.tool.options(&self.cx());
-        if self.tool.picks_parts() && !self.tool.parts_only() && self.open_part.is_none() {
-            let parts = self.pick_parts();
+        // A tool that takes faces too offers them there, in an open part too.
+        let faces = self.tool.faces(&self.cx());
+        if (self.tool.picks_parts() && !self.tool.parts_only() && self.open_part.is_none()) || faces.is_some() {
+            let parts = self.pick_parts() && self.open_part.is_none();
             let choice = |value: &'static str, label: String, tip: String, icon: &'static str| tools::OptionChoice {
                 value,
                 label,
                 tip,
                 icon: Some(icon),
             };
+            let mut choices =
+                vec![choice(tools::PICK_CONTEXT, t!("selection_scope.context"), t!("selection_scope.context_tip"), "select_context")];
+            if self.open_part.is_none() {
+                choices.push(choice(tools::PICK_PARTS, t!("selection_scope.parts"), t!("selection_scope.parts_tip"), "select_parts"));
+            }
+            if faces.is_some() {
+                choices.push(choice(tools::PICK_FACES, t!("selection_scope.faces"), t!("selection_scope.faces_tip"), "reference_face"));
+            }
+            let value = match faces {
+                Some(true) => tools::PICK_FACES,
+                _ if parts => tools::PICK_PARTS,
+                _ => tools::PICK_CONTEXT,
+            };
             options.push(ToolOption {
                 key: tools::PICK_SCOPE,
                 label: t!("selection_scope.label"),
-                tip: t!("selection_scope.tip"),
-                value: OptionValue::Choice(if parts { tools::PICK_PARTS } else { tools::PICK_CONTEXT }.into()),
-                choices: vec![
-                    choice(tools::PICK_CONTEXT, t!("selection_scope.context"), t!("selection_scope.context_tip"), "select_context"),
-                    choice(tools::PICK_PARTS, t!("selection_scope.parts"), t!("selection_scope.parts_tip"), "select_parts"),
-                ],
+                tip: if faces.is_some() { t!("selection_scope.tip_faces") } else { t!("selection_scope.tip") },
+                value: OptionValue::Choice(value.into()),
+                choices,
                 saved: true,
                 icon: None,
                 swatch: None,
@@ -1324,7 +1346,23 @@ impl Editor {
         let Some(option) = self.tool_options().into_iter().find(|o| o.key == key) else { return };
         // The selection's scope, shared by the tools: what was selected the other way let go.
         if key == tools::PICK_SCOPE {
-            if option.value != value {
+            let offered = matches!(&value, OptionValue::Choice(v) if option.choices.iter().any(|c| c.value == v));
+            if offered && option.value != value {
+                // Faces, the tool's own; else what was selected is taken, unless the other way.
+                let faces = matches!(&value, OptionValue::Choice(v) if v == tools::PICK_FACES);
+                if self.tool.faces(&self.cx()).is_some() {
+                    self.tool.take_faces(faces);
+                    let own = self.tool_settings.entry(self.tool.kind().id().to_owned()).or_default();
+                    own.insert(tools::PICK_FACES.to_owned(), OptionValue::Toggle(faces));
+                    if faces && self.tool.lets_go(&self.cx()) {
+                        self.clear_selection();
+                    }
+                    let parts = matches!(&value, OptionValue::Choice(v) if v == tools::PICK_PARTS);
+                    if faces || self.open_part.is_some() || parts == self.pick_parts() {
+                        self.rehover();
+                        return;
+                    }
+                }
                 self.tool_settings.entry(tools::SELECTION_SETTINGS.to_owned()).or_default().insert(key.to_owned(), value);
                 self.clear_selection();
                 self.tool.reset();
@@ -1397,7 +1435,12 @@ impl Editor {
     /// The active tool's first choice that applies now (one greyed, [`ToolOption::enabled`],
     /// is passed over): what Tab turns.
     fn first_choice(&self) -> Option<ToolOption> {
-        self.tool_options().into_iter().find(|o| !o.choices.is_empty() && o.enabled)
+        let mut options = self.tool_options();
+        // What a click takes first, where faces are one of the choices.
+        if self.tool.faces(&self.cx()).is_some() {
+            options.sort_by_key(|o| o.key != tools::PICK_SCOPE);
+        }
+        options.into_iter().find(|o| !o.choices.is_empty() && o.enabled)
     }
 
     /// The toggle Tab turns, for a tool without a choice.
@@ -1549,7 +1592,12 @@ impl Editor {
             self.rehover();
         }
         let resting = self.tool.rests_until().is_some();
-        tracking || resting || self.panel_job.is_some() || self.projection_job.is_some() || self.redoing_at().is_some()
+        tracking
+            || resting
+            || self.panel_job.is_some()
+            || self.projection_job.is_some()
+            || self.tool_measures()
+            || self.redoing_at().is_some()
     }
 
     /// The cursor taken as rested where it is, whatever the time: a pilot's hover, given at one
@@ -1681,6 +1729,9 @@ impl Editor {
         for option in tool.options(&self.cx_for(&*tool)) {
             tool.set_option(option.key, &option.value);
         }
+        if let Some(OptionValue::Toggle(on)) = self.tool_settings.get(tool.kind().id()).and_then(|s| s.get(tools::PICK_FACES)) {
+            tool.take_faces(*on);
+        }
         let cx = self.cx_for(&*tool);
         tool.started(&cx);
         tool
@@ -1699,6 +1750,9 @@ impl Editor {
         // A generator edited only by the tool started on it ([`Editor::edit_generator`]).
         if self.generator_edit.as_ref().is_some_and(|e| kind != tools::generator_tool(&e.kind)) {
             self.generator_edit = None;
+        }
+        if self.tool.lets_go(&self.cx()) {
+            self.clear_selection();
         }
         self.tool = self.fresh_tool(kind);
         self.forget_projections();
@@ -2361,6 +2415,7 @@ impl Editor {
     /// slabs shown until then kept ([`Editor::slab_done`]).
     pub(super) fn update_slab_preview(&mut self) {
         self.update_panel_preview();
+        self.update_measures();
         let preview = self.preview();
         self.update_projection(preview.projection.as_ref());
         self.update_stand_in(&preview);
