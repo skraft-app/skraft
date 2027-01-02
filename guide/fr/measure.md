@@ -95,5 +95,6 @@ celui que le clic prendra (guide tangent, guide parallèle…), et Cmd passe au 
 
 - [Mesurer un angle](measure-angle.md) : l'angle entre deux arêtes ou deux faces, et un guide à un
   angle donné.
+- [Mesurer une longueur](measure-length.md) : la longueur d'une arête, le périmètre d'une face.
 - [Plan de coupe](section.md) : voir l'intérieur des pièces.
 - [Taper des valeurs](values.md) : unités, calculs, listes.

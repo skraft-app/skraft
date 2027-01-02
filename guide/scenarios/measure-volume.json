@@ -1,0 +1,23 @@
+{
+  "summary": "The volume of a board, then of two (guide/fr/measure-volume.md).",
+  "steps": [
+    {"call": "view.camera", "params": {"perspective": true, "eye": [770, -700, 690], "target": [250, 130, 0]}},
+    {"note": "A board, 400 × 400, 20 thick.", "call": "tool.input", "params": {"inputs": [{"tool": "cuboid"}, {"click": {"at": [0, 0, 0]}}, {"vcb": "400;400"}, {"vcb": "20"}, {"tool": "select"}]}},
+    {"note": "A board, 100 × 400, 50 thick.", "call": "tool.input", "params": {"inputs": [{"tool": "cuboid"}, {"click": {"at": [500, 0, 0]}}, {"vcb": "100;400"}, {"vcb": "50"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "model.context.select", "params": {"ids": []}},
+    {"note": "The measuring tools are in the « Inspecter » tab.", "call": "ui.click", "params": {"where": {"handle": "ribbon_tab:inspect"}}, "window": true},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "measure_volume"}]}},
+    {"shot": "measure-volume-01-tool", "around": ["ribbon_label:modelling/inspect/measure", "ribbon:tool.measure_volume"], "mark": ["ribbon:tool.measure_volume"]},
+    {"shot": "measure-volume-04-options", "around": "context_card", "number": ["option:pick_scope:context", "option:pick_scope:parts"]},
+    {"call": "tool.input", "params": {"inputs": [{"click": {"at": [210, 190, 20]}}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "3,2 dm³"}},
+    {"shot": "measure-volume-02-part", "around": "view"},
+    {"note": "The second board with it.", "call": "tool.input", "params": {"inputs": [{"click": {"at": [560, 190, 50], "toggle": true}}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "2 pièces : 5,2 dm³"}},
+    {"shot": "measure-volume-03-total", "around": "view"},
+    {"call": "tool.input", "params": {"inputs": [{"key": {"name": "escape"}}, {"tool": "select"}]}}
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "summary": "The length of a tabletop's rounded edge, then the perimeter of its top (guide/fr/measure-length.md).",
+  "steps": [
+    {"call": "view.camera", "params": {"perspective": true, "eye": [770, -700, 690], "target": [250, 130, 0]}},
+    {"note": "A board, 600 × 400, 20 thick.", "call": "tool.input", "params": {"inputs": [{"tool": "cuboid"}, {"click": {"at": [0, 0, 0]}}, {"vcb": "600;400"}, {"vcb": "20"}, {"tool": "select"}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"note": "Its two front corners rounded, 80.", "call": "tool.input", "params": {"inputs": [{"tool": "round"}, {"click": {"at": [0, 0, 10]}}, {"click": {"at": [600, 0, 10]}}, {"vcb": "80"}, {"key": {"name": "enter"}}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "select"}]}},
+    {"call": "model.context.select", "params": {"ids": []}},
+    {"note": "The measuring tools are in the « Inspecter » tab.", "call": "ui.click", "params": {"where": {"handle": "ribbon_tab:inspect"}}, "window": true},
+    {"call": "tool.input", "params": {"inputs": [{"tool": "measure_length"}]}},
+    {"shot": "measure-length-01-tool", "around": ["ribbon_label:modelling/inspect/measure", "ribbon:tool.measure_length"], "mark": ["ribbon:tool.measure_length"]},
+    {"note": "The front edge, with the rounded corners and the sides that run on from it.", "call": "tool.input", "params": {"inputs": [{"click": {"at": [300, 0, 20]}}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "5 arêtes : 1,331 m"}},
+    {"shot": "measure-length-02-edge", "around": "view"},
+    {"note": "The top: all its contour.", "call": "tool.input", "params": {"inputs": [{"click": {"at": [300, 200, 20]}}]}},
+    {"call": "app.wait", "params": {"idle": true}},
+    {"call": "tool.state", "params": {"preview": true}, "expect": {"/preview/drawing/lengths/0/text": "Périmètre : 1,931 m"}},
+    {"shot": "measure-length-03-perimeter", "around": "view"},
+    {"call": "tool.input", "params": {"inputs": [{"key": {"name": "escape"}}, {"tool": "select"}]}}
+  ]
+}
