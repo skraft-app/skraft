@@ -2515,12 +2515,6 @@ tool:
     hint_rectangle: "Cliquer pour peindre avec la matière choisie (panneau Matières ; aucune : dépeindre) · Glisser : rectangle (→ contenu, ← touché) · %{alt_key} maintenu : prélever"
     outside: "Hors de l'élément en cours d'édition"
     option:
-      target: "$t(common.paint)"
-      target_tip: "Ce qu'un clic peint (Tab pour changer)"
-      part: "La pièce"
-      part_tip: "La pièce cliquée, toutes les pièces d'un module, ou toute la sélection si elle en fait partie"
-      face: "La face"
-      face_tip: "La face cliquée, sur tous les exemplaires de sa pièce"
       scope: "Portée"
       scope_tip: "Les exemplaires que la matière change"
       scope_faces: "Une face se peint sur tous les exemplaires de sa pièce"

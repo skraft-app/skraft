@@ -2454,7 +2454,7 @@ fn paint_tool_paints_occurrences_the_selection_and_faces() {
     assert_eq!((drawn_material(&e, b), drawn_material(&e, c)), (Some(oak), Some(oak)));
 
     // Faces: the top face of the first box, on its part.
-    e.set_tool_option("target", OptionValue::Choice("face".into()));
+    e.set_tool_option(crate::tools::PICK_SCOPE, OptionValue::Choice("faces".into()));
     click(&mut e, DVec3::new(50.0, 50.0, 50.0));
     let (part, p, _) = e.document().resolve_part(&EntityPath::root(a)).unwrap();
     assert_eq!(p.faces.len(), 1, "one face painted");
@@ -2498,7 +2498,7 @@ fn paint_tool_previews_its_colour_and_picks_with_its_pipette() {
     e.set_paint_material(Some(oak));
 
     // A face: alone, in the colour it would take, over the part's.
-    e.set_tool_option("target", OptionValue::Choice("face".into()));
+    e.set_tool_option(crate::tools::PICK_SCOPE, OptionValue::Choice("faces".into()));
     hover(&mut e, top_b);
     let marks = painted(&e);
     assert!(matches!(marks.as_slice(), [(Some(m), Some(_))] if *m == oak), "{marks:?}");
@@ -2522,7 +2522,7 @@ fn paint_tool_previews_its_colour_and_picks_with_its_pipette() {
 
     // Held over the paint tool by the other modifier (the tool stack): each click takes, the
     // paint tool waiting under it as it was, back when the key is released.
-    e.set_tool_option("target", OptionValue::Choice("part".into()));
+    e.set_tool_option(crate::tools::PICK_SCOPE, OptionValue::Choice("context".into()));
     e.set_alt(true);
     assert_eq!((e.tool_kind(), e.suspended_tools()), (ToolKind::Sample, vec![ToolKind::Paint]));
     assert_eq!(e.tool_cursor(), Some(Cursor::Picker));
@@ -8948,9 +8948,9 @@ fn paint_lays_each_family_on_its_layer() {
     let (oak, veneer) = (add(&mut e, "Chêne", Some(MaterialKind::Solid)), add(&mut e, "Placage", Some(MaterialKind::Veneer)));
     let part = |e: &Editor| e.document().resolve_part(&EntityPath::root(a)).unwrap().1.clone();
     let top = DVec3::new(50.0, 50.0, 50.0);
-    let target = |e: &Editor| e.tool_options().iter().any(|o| o.key == "target");
+    let target = |e: &Editor| e.tool_options().iter().any(|o| o.choices.iter().any(|c| c.value == "faces"));
     e.set_tool(ToolKind::Paint);
-    e.set_tool_option("target", OptionValue::Choice("face".into()));
+    e.set_tool_option(crate::tools::PICK_SCOPE, OptionValue::Choice("faces".into()));
 
     // A solid: the part, whatever the option, which is not offered.
     e.set_paint_material(Some(oak));

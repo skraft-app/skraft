@@ -2323,12 +2323,6 @@ tool:
     hint_rectangle: "Click to paint with the chosen material (Materials panel; none: unpaint) · Drag: rectangle (→ inside, ← touching) · hold %{alt_key}: sample"
     outside: "Outside the item you are editing"
     option:
-      target: "$t(common.paint)"
-      target_tip: "What a click paints (Tab: switch)"
-      part: "Part"
-      part_tip: "The part you click, every part of a module, or the whole selection if you click on it"
-      face: "Face"
-      face_tip: "The face you click, on all instances of the part"
       scope: "Scope"
       scope_tip: "Which instances get the material"
       scope_faces: "A face is painted on all instances of its part"

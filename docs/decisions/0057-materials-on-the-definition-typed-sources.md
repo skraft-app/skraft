@@ -90,8 +90,8 @@ and a product is made or bought (`PRODUCT_DEFINITION_FORMATION_WITH_SPECIFIED_SO
 - **The paint tool lays what it is given where its family goes**: a material on the part
   clicked (the definition, with the scope: « Tous les exemplaires » / « Celui-ci », the second
   making the part unique); a covering on the face clicked (on every occurrence of its part); a
-  finish on the part or on the face, as the tool's option says (« La pièce / La face »),
-  shown only for it. « Aucune » takes off the family of the tab it was chosen in. An assembly
+  finish on the part or on the face, as the selection's scope says (« Contexte », « Pièces »,
+  « Faces »), the third choice shown only for it. « Aucune » takes off the family of the tab it was chosen in. An assembly
   clicked lays it on the parts below it, at any depth, an article's or an existing component's
   included.
 - **Faces are painted one by one** for now: their index in the record stays their name, with

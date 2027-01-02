@@ -25,8 +25,8 @@ Ce qu'un clic peint dépend de l'onglet de la matière :
 - un « Matériau » va sur la pièce entière : la pièce cliquée, toutes les pièces d'un module
   cliqué, ou toute la sélection si la pièce cliquée en fait partie ;
 - un « Revêtement » va sur la face cliquée, sur tous les exemplaires de sa pièce ;
-- une « Finition » va sur l'une ou l'autre : l'option « Peindre » choisit « La pièce » ou « La
-  face ».
+- une « Finition » va sur l'une ou l'autre : l'option « Sélection » propose alors « Faces » en
+  plus de « Contexte » et « Pièces ».
 
 Choisir « Aucune » dans le panneau, puis cliquer une pièce, lui retire sa matière.
 
@@ -50,7 +50,8 @@ l'autre.
 4. **« Portée » : « Celui-ci »** : seuls les exemplaires peints changent ; ils deviennent une
    pièce à part.
 
-Avec une « Finition », une option de plus s'affiche, « Peindre » : « La pièce » ou « La face ».
+Avec une « Finition », « Sélection » a un troisième choix, « Faces » : un clic peint la face sous le
+pointeur.
 La « Portée » est grisée sur une pièce qui n'a qu'un exemplaire, et quand on peint des faces :
 une face se peint sur tous les exemplaires de sa pièce.
 
@@ -62,7 +63,8 @@ Sur Mac, l'autre touche est Cmd ; ailleurs, Alt.
 |---|---|---|
 | Peindre | Cmd maintenue | Prélever : un clic prend la matière sous le pointeur ; relâcher revient à « Peindre » |
 | Peindre | glisser | Rectangle : vers la droite, les pièces qu'il contient ; vers la gauche, celles qu'il touche |
-| Peindre | Tab | Passer à l'autre choix de « Peindre », ou à défaut de la « Portée » |
+| Peindre, avec une « Finition » | Tab | Passer de « Contexte » à « Pièces », puis à « Faces » |
+| Peindre, avec une autre matière | Tab | Passer à l'autre choix de la « Portée », ou de la « Sélection » si elle est grisée |
 
 ## Bon à savoir
 
