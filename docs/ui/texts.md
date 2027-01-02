@@ -36,7 +36,7 @@ rust-i18n's starts in English.
   inside a sentence is written in the sentence. Each locale chooses its own references.
 - **Tool names** (`tool.<tool>.name`, also the commands' and ribbon buttons' labels): a verb in
   the infinitive whenever the tool is an action — « Sélectionner », « Effacer », « Copier en
-  ligne », « Unir », « Mesurer » — a noun only where no verb fits without ambiguity (« Plan de
+  ligne », « Unir », « Mesurer un angle » — a noun only where no verb fits without ambiguity (« Plan de
   coupe »: « Couper » is the clipboard's Cut; « Profil »). The drawing tools are named by what
   they make — « Cuboïde », « Cylindre », « Prisme », « Tournage » — their ribbon group,
   « Dessiner », giving the verb.

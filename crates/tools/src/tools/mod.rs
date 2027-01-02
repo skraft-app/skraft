@@ -13,6 +13,7 @@ mod flip;
 pub mod imprint;
 pub(crate) mod kit;
 mod measure;
+mod measure_angle;
 mod mover;
 mod paint;
 mod paneling;
@@ -41,6 +42,7 @@ pub use kit::body_ghost::BodyGhost;
 pub use kit::generator::{GeneratorEdit, generator_edit_label, generator_remove_entry, generator_tool};
 pub use kit::node_tool::{BlendPreview, Modifier};
 pub use measure::MeasureTool;
+pub use measure_angle::MeasureAngleTool;
 pub use mover::MoveTool;
 pub use paint::PaintTool;
 pub use paneling::PanelingTool;
@@ -730,6 +732,8 @@ pub enum ToolKind {
     Section,
     /// Measures, and draws guides (docs/tools/tape-measure.md).
     Measure,
+    /// Measures an angle; one typed lays a guide (docs/tools/measure-angle.md).
+    MeasureAngle,
     /// Stretches a part along one of its axes (docs/tools/stretch.md).
     Stretch,
     /// Turns occurrences over in place (docs/tools/flip.md).
@@ -775,7 +779,7 @@ impl ToolKind {
     }
 
     /// Every tool.
-    pub const ALL: [ToolKind; 33] = [
+    pub const ALL: [ToolKind; 34] = [
         ToolKind::Select,
         ToolKind::Cuboid,
         ToolKind::Cylinder,
@@ -793,6 +797,7 @@ impl ToolKind {
         ToolKind::Sample,
         ToolKind::Section,
         ToolKind::Measure,
+        ToolKind::MeasureAngle,
         ToolKind::Stretch,
         ToolKind::CopyLine,
         ToolKind::CopyGrid,
@@ -845,6 +850,7 @@ impl ToolKind {
             ToolKind::Sample => "sample",
             ToolKind::Section => "section",
             ToolKind::Measure => "measure",
+            ToolKind::MeasureAngle => "measure_angle",
             ToolKind::Stretch => "stretch",
             ToolKind::CopyLine => "copy_line",
             ToolKind::CopyGrid => "copy_grid",
@@ -884,6 +890,7 @@ impl ToolKind {
             ToolKind::Sample => t!("tool.sample.name"),
             ToolKind::Section => t!("tool.section.name"),
             ToolKind::Measure => t!("tool.measure.name"),
+            ToolKind::MeasureAngle => t!("tool.measure_angle.name"),
             ToolKind::Stretch => t!("tool.stretch.name"),
             ToolKind::CopyLine => t!("tool.copy_line.name"),
             ToolKind::CopyGrid => t!("tool.copy_grid.name"),
@@ -1780,6 +1787,7 @@ cursors! {
     Flip,
     Erase,
     Measure,
+    MeasureAngle,
     Section,
     Profile,
     Round,
@@ -2274,6 +2282,7 @@ pub fn make(kind: ToolKind) -> Box<dyn Tool> {
         ToolKind::Sample => Box::new(SampleTool::default()),
         ToolKind::Section => Box::new(SectionTool::default()),
         ToolKind::Measure => Box::new(MeasureTool::default()),
+        ToolKind::MeasureAngle => Box::new(MeasureAngleTool::default()),
         ToolKind::Stretch => Box::new(StretchTool::default()),
         ToolKind::Reorient => Box::new(ReorientTool::default()),
         ToolKind::Imprint => Box::new(imprint::ImprintTool::default()),

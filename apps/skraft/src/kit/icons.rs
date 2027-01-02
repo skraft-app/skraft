@@ -51,6 +51,7 @@ icon!(PAINT, "paint");
 icon!(SAMPLE, "sample");
 icon!(SECTION, "section");
 icon!(MEASURE, "measure");
+icon!(MEASURE_ANGLE, "measure_angle");
 icon!(CAPTURE, "capture");
 icon!(EXPORT_DXF, "export_dxf");
 icon!(EXPORT_SVG, "export_svg");
@@ -216,6 +217,7 @@ pub fn command(id: &str) -> Option<ImageSource<'static>> {
         "tool.section" => SECTION,
         "tool.capture" => CAPTURE,
         "tool.measure" => MEASURE,
+        "tool.measure_angle" => MEASURE_ANGLE,
         "tool.union" => UNION,
         "tool.difference" => SUBTRACT,
         "tool.intersection" => INTERSECT,

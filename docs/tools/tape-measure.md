@@ -1,6 +1,6 @@
 ---
 status: built
-code: [crates/tools/src/tools/measure.rs, crates/model/src/document/component.rs, crates/model/src/document/placed.rs, crates/tools/src/guides.rs, crates/tools/src/draw.rs, crates/tools/src/scene.rs, crates/tools/src/infer/curves.rs, crates/tools/src/tools/mod.rs, crates/tools/src/tools/select.rs]
+code: [crates/tools/src/tools/measure.rs, crates/tools/src/tools/kit/guides.rs, crates/model/src/document/component.rs, crates/model/src/document/placed.rs, crates/tools/src/guides.rs, crates/tools/src/draw.rs, crates/tools/src/scene.rs, crates/tools/src/infer/curves.rs, crates/tools/src/tools/mod.rs, crates/tools/src/tools/select.rs]
 ---
 
 # Tape measure and guides
@@ -68,7 +68,8 @@ occurrences, with no kernel.
 
 ## The tool
 
-`ToolKind::Measure`, `T`, `tools/measure.rs`.
+`ToolKind::Measure` (« Mesurer une distance »), `T`, `tools/measure.rs`. Angles have their own
+tool ([Measure angle](measure-angle.md)).
 
 ### Guide kinds
 
@@ -135,7 +136,7 @@ clicked to the guide, square to the edge (for an arc, along the point clicked's 
 wherever the cursor is around; for a circle centred on the point clicked, along the radius
 through the cursor). Pointing at nothing, the cursor gives a point of the horizontal plane (the
 axes') through the point clicked — for an upright edge, of the face clicked, else of the
-upright plane through it facing the eye; the perpendicular is inferred in that plane. The
+upright plane through it facing the eye (`offset_plane`, `kit/guides.rs`); the perpendicular is inferred in that plane. The
 second click, or a typed length (the offset, towards the cursor's side), adds the guide. A guide
 may be offset by zero (along the edge, the tangent itself, or the whole circle of an arc); a
 circle shrunk to nothing adds nothing (said in a toast).
