@@ -547,9 +547,9 @@ possible, at a standard scale, and the numbers are those of the list.
 <!-- src: 58069a57ed37 -->
 ![The resulting sheet, with its title, its view, its part marks and its parts list](../images/en/layout-02-sheet.png)
 
-<!-- src: 07474270c5b6 -->
-You can then change everything as on any other sheet: [turn the view](drawing.md#adjusting-a-view),
-[explode it](drawing.md#exploding-a-view), move a mark or a dimension, or choose the columns.
+<!-- src: a6504e3b255b -->
+You can then change everything as on any other sheet: [turn the view](view-settings.md),
+[explode it](explode-view.md), move a mark or a dimension, or choose the columns.
 
 <!-- src: e0b8d45f9f3d -->
 The sheet of a whole group follows the model: a part you add to the group appears on it. If some
@@ -596,7 +596,7 @@ To drill or groove a part from its sheet, choose “Overall and machinings” un
 <!-- src: 8d4597442012 -->
 In addition to the length, width and thickness, the sheet then tells you:
 
-<!-- src: 60f80b8d20b5 -->
+<!-- src: 3733d5de9211 -->
 - **where** the holes, grooves, pockets and notches are, with [running
   dimensions](dimensions.md) from the bottom left corner;
 - **which holes form a series**: at least three aligned holes with equal spacing are dimensioned

@@ -206,7 +206,29 @@ page is in a part and every heading's French is its keys'.
 ### Mise en plan · `ribbon.workspace.drawing`
 
 - [La mise en plan](fr/drawing.md) · [Drawing](en/drawing.md)
+
+#### Feuille › Présentation · `ribbon.tab.sheet` › `ribbon.group.presentation`
+
+- [Présentations et feuilles](fr/presentations.md) · [Presentations and sheets](en/presentations.md)
 - [Les modèles de feuilles](fr/sheet-templates.md) · [Sheet templates](en/sheet-templates.md)
+- [Imprimer et exporter en PDF](fr/print-sheets.md) · [Printing and exporting as PDF](en/print-sheets.md)
+
+#### Feuille › Vue · `ribbon.tab.sheet` › `ribbon.group.view`
+
+- [Nouvelle vue](fr/add-view.md)
+- [Vue projetée](fr/project-view.md)
+- [Orienter la vue](fr/orient-view.md)
+- [Régler une vue](fr/view-settings.md) · [Adjusting a view](en/view-settings.md)
+- [Éclater une vue](fr/explode-view.md) · [Exploding a view](en/explode-view.md)
+
+#### Feuille › Style · `ribbon.tab.sheet` › `ribbon.group.style`
+
+- [Le style d'une vue](fr/view-style.md) · [The style of a view](en/view-style.md)
+
+#### Feuille › Pièces · `ribbon.tab.sheet` › `ribbon.group.parts`
+
+- [Repères](fr/part-marks.md)
+- [Nomenclature](fr/parts-table.md)
 
 #### Annoter › Coter · `ribbon.tab.annotate` › `ribbon.group.dimension`
 

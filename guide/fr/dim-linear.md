@@ -52,7 +52,7 @@ Elles sont dans les infos sur l'entité, la cote sélectionnée.
 - Dans une vue en biais ou en perspective, la cote suit un axe du modèle et donne [la longueur
   vraie](dimensions.md#dans-une-vue-en-biais-ou-en-perspective).
 - « Ces deux pièces sont écartées par la vue éclatée : mesurez-les dans une vue qui ne l'est pas » : dans une
-  [vue éclatée](drawing.md#éclater-une-vue), la distance entre deux pièces écartées serait fausse.
+  [vue éclatée](explode-view.md), la distance entre deux pièces écartées serait fausse.
 
 ## Voir aussi
 
