@@ -1,13 +1,14 @@
-//! The guard of « built once » (docs/ui/interface.md#widgets): outside `kit/`, no button nor
-//! drop-down list is built from egui's own — a screen takes the kit's (`TextButton`,
+//! The guard of « built once » (docs/ui/interface.md#widgets): outside `kit/`, no button,
+//! drop-down list nor number's field is built from egui's own — a screen takes the kit's (`TextButton`,
 //! `IconButton`, `MenuEntry`, `ChoiceList`, `segmented`…), and a variant missing (a size, a lit
 //! state, a look) is added to the kit's widget. Nor is an egui layer named in place: an
 //! element takes its role's, `kit::depth`.
 
-/// What builds a button from egui's own.
+/// What builds a button, a list or a number's field from egui's own.
 const RAW: &[&str] = &[
     "egui::Button::",
     "egui::ComboBox",
+    "egui::DragValue",
     "egui::ImageButton",
     "egui::SelectableLabel",
     ".button(",
@@ -46,10 +47,10 @@ fn no_button_is_built_outside_the_kit() {
     let mut all = Vec::new();
     files(&root, &root, &mut all);
     let wrong: Vec<String> =
-        all.iter().map(|(f, s)| (f, count(s))).filter(|(_, n)| *n > 0).map(|(f, n)| format!("{f}: {n} egui button(s)")).collect();
+        all.iter().map(|(f, s)| (f, count(s))).filter(|(_, n)| *n > 0).map(|(f, n)| format!("{f}: {n} raw egui widget(s)")).collect();
     assert!(
         wrong.is_empty(),
-        "Buttons and drop-down lists are the kit's (docs/ui/interface.md#widgets): take its widget, or add \
+        "Buttons, drop-down lists and numbers' fields are the kit's (docs/ui/interface.md#widgets): take its widget, or add \
          the variant missing to it.\n{}",
         wrong.join("\n")
     );

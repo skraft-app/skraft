@@ -83,11 +83,10 @@ impl SkraftApp {
     }
 
     /// The General tab; on the desktop, its last rows the control channel's: its switch,
-    /// showing it on whatever started it, and its port, set once typed or dragged to its value
-    /// (not at each step). One grid, one labels' column.
+    /// showing it on whatever started it, and its port, set once typed. One grid, one labels' column.
     fn general_settings(&mut self, ui: &mut egui::Ui) {
         #[cfg(not(target_arch = "wasm32"))]
-        let (mut on, mut port_set) = (self.remote.is_on(), false);
+        let (mut on, mut port) = (self.remote.is_on(), None);
         crate::kit::style::settings_grid(ui, "general", |ui| {
             general_rows(ui, &mut self.prefs);
             #[cfg(not(target_arch = "wasm32"))]
@@ -96,8 +95,8 @@ impl SkraftApp {
                 ui.checkbox(&mut on, "");
                 ui.end_row();
                 ui.label(t!("prefs.remote.port"));
-                let r = ui.add(egui::DragValue::new(&mut self.prefs.remote_port).range(1024..=65535).speed(1.0));
-                port_set = r.drag_stopped() || r.lost_focus();
+                let (now, usual) = (self.prefs.remote_port.into(), crate::prefs::DEFAULT_REMOTE_PORT.into());
+                port = whole_field(ui, "prefs.remote_port", now, 1024..=65535, usual, "");
                 ui.end_row();
             }
         });
@@ -106,8 +105,11 @@ impl SkraftApp {
             if on != self.remote.is_on() {
                 self.set_remote(on);
             }
-            if port_set && let Err(e) = self.remote.set_port(self.prefs.remote_port) {
-                self.toasts.push(Note::error(t!("toast.control_failed"), e));
+            if let Some(port) = port.and_then(|p| u16::try_from(p).ok()) {
+                self.prefs.remote_port = port;
+                if let Err(e) = self.remote.set_port(port) {
+                    self.toasts.push(Note::error(t!("toast.control_failed"), e));
+                }
             }
         }
     }
@@ -459,9 +461,25 @@ fn general_rows(ui: &mut egui::Ui, prefs: &mut Preferences) {
     ui.checkbox(&mut prefs.community.news, "");
     ui.end_row();
     ui.label(t!("prefs.general.history_memory")).tip(t!("prefs.general.history_memory_tip"));
-    let unit = format!(" {}", t!("prefs.general.history_memory_unit"));
-    ui.add(egui::DragValue::new(&mut prefs.history_memory).range(64..=65536).speed(16.0).suffix(unit));
+    let unit = t!("prefs.general.history_memory_unit");
+    let usual = crate::prefs::DEFAULT_HISTORY_MEMORY;
+    if let Some(memory) = whole_field(ui, "prefs.history_memory", prefs.history_memory, 64..=65536, usual, &unit) {
+        prefs.history_memory = memory;
+    }
     ui.end_row();
+}
+
+/// A whole number of the preferences, shown with its `unit` (none: empty), its « × » giving back
+/// `usual`; published as `handle`. The number typed, brought within `range`.
+fn whole_field(ui: &mut egui::Ui, handle: &str, now: u32, range: std::ops::RangeInclusive<u32>, usual: u32, unit: &str) -> Option<u32> {
+    use crate::kit::widgets::{Field, framed_field};
+    let exact = now.to_string();
+    let shown = if unit.is_empty() { exact.clone() } else { format!("{exact} {unit}") };
+    let usual = usual.to_string();
+    let field = Field { handle: Some(handle.to_owned()), ..Field::number(100.0, &usual) };
+    let typed = framed_field(ui, egui::Id::unique(handle), &shown, &exact, field)?;
+    let number = skraft_model::measure::number(&typed, now.into()).ok()?;
+    Some((number.round() as u32).clamp(*range.start(), *range.end()))
 }
 
 /// A palette's name in the preferences.
