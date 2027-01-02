@@ -31,6 +31,9 @@ tool.paint         paint
 tool.sample        sample
 tool.measure       measure
 tool.measure_angle measure-angle
+tool.measure_length measure-length say: tool.measure_size
+tool.measure_surface measure-area say: tool.measure_size
+tool.measure_volume measure-volume say: tool.measure_size
 tool.section       section
 tool.capture       capture
 tool.export_dxf    export-flat   say: tool.export_flat

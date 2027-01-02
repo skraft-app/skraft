@@ -198,8 +198,8 @@ symbols the code writes, and of Greek.
   click lays the current item (none: it is taken off) where its family goes: a material on
   « la pièce » — the part clicked, every part below a module clicked, or the whole
   selection when it is in it —, a covering on « la face » clicked, on every occurrence of its
-  part; a finish on either, as its option « Peindre » says (Tab turns it over), shown only
-  then. « Aucune » takes off the family of the card's tab it was chosen in
+  part; a finish on either, as the selection's scope says, « Faces » being one of its choices
+  then ([Faces](../tools/selection.md#faces)). « Aucune » takes off the family of the card's tab it was chosen in
   (`Editor::set_paint_family`). Under the « Parts » scope ([Selection](../tools/selection.md)), the part under
   the cursor at any depth, in its module (the parts selected when it is one of them), and
   the level chosen in the tree drop-up. Painting parts, a drag draws a rectangle: what it

@@ -286,6 +286,9 @@ command_about:
     sample: "Pick up the material of a part or a face, then apply it elsewhere."
     measure: "Measure the distance between two points, and draw guide lines and guide points."
     measure_angle: "Measure the angle between two edges, two faces or three points, and draw a guide line at a given angle."
+    measure_length: "Measure the length of one or more edges, straight or curved, or the perimeter of a face."
+    measure_surface: "Measure the area of a face, or the total area of several faces or whole parts."
+    measure_volume: "Measure the volume and mass of a part, a module or the selection."
     section: "Cut the view with a plane to see inside the parts. The parts themselves do not change."
     capture: "Save an image of the view, at the size you want."
   app:
@@ -921,6 +924,9 @@ selection_scope:
   context_tip: "A click selects the part or module under the cursor, in the active context"
   parts: "Parts"
   parts_tip: "A click selects the part under the cursor, no matter how deeply it is nested in modules"
+  tip_faces: "What a click takes: an item of the active context, a part at any level, or a face (Tab: next)"
+  faces: "Faces"
+  faces_tip: "A click takes the face under the cursor"
 option_bar:
   # The toggles of a tool with a box of all its options, then the button opening it.
   options: "Options"
@@ -1589,6 +1595,8 @@ panel:
     position: "Position"
     material: "Material"
     finish: "Finish"
+    volume: "Volume"
+    mass: "Mass"
     # A part or a module that is its own mirror image (docs/ui/parts-list.md#rows).
     symmetric: "Symmetric"
     symmetric_tip: "The part and its mirror image are the same. The parts list counts mirrored instances with the others"
@@ -2326,12 +2334,6 @@ tool:
     hint_rectangle: "Click to paint with the chosen material (Materials panel; none: unpaint) · Drag: rectangle (→ inside, ← touching) · hold %{alt_key}: sample"
     outside: "Outside the item you are editing"
     option:
-      target: "$t(common.paint)"
-      target_tip: "What a click paints (Tab: switch)"
-      part: "Part"
-      part_tip: "The part you click, every part of a module, or the whole selection if you click on it"
-      face: "Face"
-      face_tip: "The face you click, on all instances of the part"
       scope: "Scope"
       scope_tip: "Which instances get the material"
       scope_faces: "A face is painted on all instances of its part"
@@ -2415,6 +2417,43 @@ tool:
       no_line: "The two points are the same, so no guide is drawn"
       no_direction: "Point in the direction where you want the guide point"
       no_radius: "The radius of the circle would be zero, so no guide is drawn"
+  # docs/tools/measure-size.md
+  measure_length:
+    name: "Measure length"
+    total: "%{count} edge: %{size}"
+    total_plural: "%{count} edges: %{size}"
+    # All the contour of a face, its holes' too.
+    perimeter: "Perimeter: %{size}"
+    hint:
+      first: "Click an edge to show its length, or a face to show its perimeter · Drag: measure the edges you pass over · Shift: add or remove"
+      more: "Click or drag to measure again · Shift: add or remove edges · Esc: clear"
+      sweep: "Drag over the edges to measure, then release · Esc: cancel"
+  measure_surface:
+    name: "Measure area"
+    hint:
+      first: "Click a face to show its area · Drag: measure the faces you pass over · Shift: add or remove"
+      more: "Click or drag to measure again · Shift: add or remove faces · Esc: clear"
+      sweep: "Drag over the faces to measure, then release · Esc: cancel"
+      pick: "Click a part or a module to show its total area · Drag: rectangle (→ enclosed, ← touched) · Shift: add or remove"
+      pick_body: "Click a body to show its total area · Drag: rectangle (→ enclosed, ← touched) · Shift: add or remove"
+  measure_volume:
+    name: "Measure volume"
+    hint:
+      pick: "Click a part or a module to show its volume · Drag: rectangle (→ enclosed, ← touched) · Shift: add or remove"
+      pick_body: "Click a body to show its volume · Drag: rectangle (→ enclosed, ← touched) · Shift: add or remove"
+  measure_size:
+    total_faces: "%{count} face: %{size}"
+    total_faces_plural: "%{count} faces: %{size}"
+    total_parts: "%{count} part: %{size}"
+    total_parts_plural: "%{count} parts: %{size}"
+    total_bodies: "%{count} body: %{size}"
+    total_bodies_plural: "%{count} bodies: %{size}"
+    hint:
+      more: "Click or drag to measure again · Shift: add or remove parts · Esc: clear"
+      more_bodies: "Click or drag to measure again · Shift: add or remove bodies · Esc: clear"
+    say:
+      measuring: "Measuring"
+      failed: "The measurement failed"
   # docs/tools/measure-angle.md
   measure_angle:
     name: "Measure angle"

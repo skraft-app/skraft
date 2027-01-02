@@ -364,6 +364,8 @@ impl Editor {
         self.settle_chosen_material();
         // The taper node selected, refused: its limit sought (docs/tools/taper.md).
         self.update_taper_limit();
+        // The part selected, whose card says its volume.
+        self.update_measures();
         // How far the file being read is (the load's window shows it).
         let mut moved = false;
         for (id, p) in self.kernel.progress() {
@@ -482,6 +484,8 @@ impl Editor {
                 }
             } else if let Some((_, tasks)) = self.panel_job.take_if(|(j, _)| *j == id) {
                 self.panel_done(tasks, result);
+            } else if self.measures_done(id, &result) {
+                self.update_measures();
             } else if self.projection_job.take_if(|(j, _)| *j == id).is_some() {
                 self.projection_done(result);
             } else if self.blend_job == Some(id) {
@@ -939,6 +943,7 @@ impl Editor {
         let shown = self.projection_asked.as_ref();
         self.projections.retain(|k| Some(&k.asked) == shown);
         self.flat_parts.keep_those_of(self.history.document());
+        self.forget_measures();
         self.link_status = self.history.document().link_status();
         self.link_map = self.history.document().link_map();
         self.check_overlaps();

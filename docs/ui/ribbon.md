@@ -65,7 +65,7 @@ Each tab a list of groups, each group a list of commands of the registry
   Components says what holds what, while Imprint cuts one part to fit another and keeps the link,
   as a joint does ([0074](../decisions/0074-modules.md) keeps the word for it); the English is
   « Joints », since « Assemble » would suggest an assembly and « Join » a union;
-- **Inspect** « Inspecter »: Measure (Tape measure, Measure angle, Delete guides; the two tools pinned), Section
+- **Inspect** « Inspecter »: Measure (Tape measure, Measure angle, Measure length, Measure area, Measure volume, Delete guides; the five tools pinned), Section
   (Section plane, Clear section; Section plane pinned), View (Zoom extents, the standard views,
   Capture — [Capture](capture.md); Zoom extents and Capture pinned);
 - **Export** « Exporter »: 2D Part « Pièce 2D » (Export as DXF, as SVG, both pinned:
@@ -95,7 +95,10 @@ shows its frame alone, lighter.
 A group shows its **pinned** commands as buttons; its label (with ▾) opens its menu, which lists
 **every** command of the group, each row with a pin to pin or unpin it, in sections when the
 group has kinds of commands (`Group::breaks`: Manipuler moves, then copies; Remodeler shapes,
-blends, generators, booleans; Vue zooms, views, capture), a line between them. Right click on a button:
+blends, generators, booleans; Vue zooms, views, capture; Mesurer between two elements, then what exists, then the guides), a line
+between them. A group may also draw such a line between its buttons (`Group::families`): only Mesurer
+does. **Why**: « Mesurer une distance » and « Mesurer une longueur » have close names, and the line
+says that they are not the same kind of tool. Right click on a button:
 Unpin; right click on the ribbon: Reset this tab (its groups and the fixed group), and the
 labels' switch. Order is the group's order (buttons are not reordered by a drag, unlike the view
 bar's). A group with no pin is drawn as a single button opening its menu. Preference `ribbon`

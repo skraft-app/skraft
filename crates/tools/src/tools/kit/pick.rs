@@ -8,11 +8,8 @@ use glam::DVec2;
 use skraft_i18n::t;
 use skraft_model::{EntityPath, GuidePath, Id};
 
-use super::marquee::{marquee_guides, marquee_hits, marquee_parts, toggled, toggled_paths};
+use super::marquee::{MIN_MARQUEE, marquee_guides, marquee_hits, marquee_parts, toggled, toggled_paths};
 use crate::tools::{Command, Cursor, Cx, Marquee, Preview, ToolInput};
-
-/// The least a rectangle is dragged to be one (pixels).
-const MIN_MARQUEE: f64 = 3.0;
 
 /// What a tool may take: every entity a click of Select takes, or only some (the Stretch
 /// takes occurrences and bodies, not guides).

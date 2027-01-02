@@ -215,6 +215,26 @@ pub const APPROX: &str = "~ ";
 const PRECISION: f64 = 1e-3;
 const PRECISION_DIGITS: i32 = 3;
 
+/// A mass (kg), in grams under one kilogram: `3,02 kg`, `250 g`.
+pub fn mass(kg: f64) -> String {
+    sized(kg, &[("kg", 1.0, 1.0), ("g", 1e-3, 0.0)])
+}
+
+/// `x` in the first of `units` (its symbol, its size, the least `x` it is used from) it is large
+/// enough for, to three decimals at most, fewer the larger the number.
+fn sized(x: f64, units: &[(&str, f64, f64)]) -> String {
+    // What rounds up to a unit's least is in that unit.
+    let (symbol, size, _) = units.iter().find(|u| x.abs() >= u.2 * (1.0 - 1e-6)).unwrap_or(&units[units.len() - 1]);
+    let v = x / size;
+    let decimals = match v.abs() {
+        v if v < 10.0 => 3,
+        v if v < 100.0 => 2,
+        v if v < 1000.0 => 1,
+        _ => 0,
+    };
+    format!("{} {symbol}", crate::props::plain(v, decimals))
+}
+
 impl Units {
     /// Are they imperial (inches or feet)? Totals then in ft², ft³, ft, the app's values in
     /// inches (docs/ui/parts-list.md).
@@ -250,6 +270,30 @@ impl Units {
         if self.symbol { format!(" {}", self.length.symbol()) } else { String::new() }
     }
 
+    /// A length measured (mm), as [`Units::area`], its unit always written: in these units, or from
+    /// one meter in meters: `325 mm`, `1,331 m` (from ten feet in feet in imperial).
+    pub fn measured_length(&self, mm: f64) -> String {
+        let (large, least) = if self.is_imperial() { (LengthUnit::Foot, 10.0 * 304.8) } else { (LengthUnit::Meter, 1000.0) };
+        sized(mm, &[(large.symbol(), large.mm(), least), (self.length.symbol(), self.length.mm(), 0.0)])
+    }
+
+    /// An area in mm², in the unit that reads best at its size: `85 mm²`, `240 cm²`, `1,44 m²`
+    /// (in², ft² in imperial).
+    pub fn area(&self, mm2: f64) -> String {
+        const METRIC: [(&str, f64, f64); 3] = [("m²", 1e6, 1e5), ("cm²", 1e2, 1e2), ("mm²", 1.0, 0.0)];
+        const IMPERIAL: [(&str, f64, f64); 2] = [("ft²", 304.8 * 304.8, 304.8 * 304.8), ("in²", 25.4 * 25.4, 0.0)];
+        sized(mm2, if self.is_imperial() { &IMPERIAL } else { &METRIC })
+    }
+
+    /// A volume in mm³, as [`Units::area`]: `640 mm³`, `12 cm³`, `4,32 dm³`, `0,25 m³` (in³,
+    /// ft³ in imperial).
+    pub fn volume(&self, mm3: f64) -> String {
+        const METRIC: [(&str, f64, f64); 4] = [("m³", 1e9, 1e8), ("dm³", 1e6, 1e6), ("cm³", 1e3, 1e3), ("mm³", 1.0, 0.0)];
+        const FT3: f64 = 304.8 * 304.8 * 304.8;
+        const IMPERIAL: [(&str, f64, f64); 2] = [("ft³", FT3, FT3), ("in³", 25.4 * 25.4 * 25.4, 0.0)];
+        sized(mm3, if self.is_imperial() { &IMPERIAL } else { &METRIC })
+    }
+
     /// The number alone, in these units, without needless decimals: `12,5`, `~ 12,5` when
     /// rounded.
     pub fn number(&self, mm: f64) -> String {
@@ -272,5 +316,37 @@ impl Units {
         let p = 10f64.powi(self.decimals.min(9) as i32);
         let r = (mm / self.length.mm() * p).round() / p;
         if r == 0.0 { 0.0 } else { r } // no "-0"
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn measures_take_the_unit_of_their_size() {
+        let n = |x: &str| x.to_owned();
+        let u = Units::default();
+        let number = |s: &str| skraft_i18n::number(s);
+        assert_eq!(
+            [85.0, 100.0, 60_000.0, 1_440_000.0].map(|a| u.area(a)),
+            [n("85 mm²"), n("1 cm²"), n("600 cm²"), format!("{} m²", number("1.44"))]
+        );
+        assert_eq!(
+            [640.0, 12_000.0, 4_320_000.0, 2.5e8].map(|v| u.volume(v)),
+            [n("640 mm³"), n("12 cm³"), format!("{} dm³", number("4.32")), format!("{} m³", number("0.25"))]
+        );
+        assert_eq!(
+            [325.0, 1331.33, 25_400.0].map(|l| u.measured_length(l)),
+            [n("325 mm"), format!("{} m", number("1.331")), format!("{} m", number("25.4"))]
+        );
+        let cm = Units { length: LengthUnit::Centimeter, ..u };
+        assert_eq!([325.0, 1000.0].map(|l| cm.measured_length(l)), [format!("{} cm", number("32.5")), n("1 m")]);
+        // Rounded up to a unit's least, in that unit.
+        assert_eq!(u.volume(999_999.999_9), "1 dm³");
+        let inches = Units { length: LengthUnit::Inch, ..u };
+        assert_eq!((inches.area(25.4 * 25.4 * 12.0), inches.volume(304.8f64.powi(3) * 2.0)), (n("12 in²"), n("2 ft³")));
+        assert_eq!([2540.0, 3048.0].map(|l| inches.measured_length(l)), [n("100 in"), n("10 ft")]);
+        assert_eq!((mass(3.02), mass(0.25)), (format!("{} kg", number("3.02")), n("250 g")));
     }
 }

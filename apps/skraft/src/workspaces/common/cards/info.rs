@@ -108,6 +108,7 @@ pub fn info(ui: &mut egui::Ui, editor: &Editor, name: &str, actions: &mut Vec<Ac
             };
             component_rows(ui, editor, c, paint, actions);
             props::section(ui, doc, &PropTarget::Component(c.id), t!("panel.properties.title"), actions);
+            size_row(ui, editor, c);
             occurrence_head(ui);
             card_label(ui, t!("panel.entity_info.occurrence_name"));
             // Emptied, cleared: the occurrence shown by its component's name alone.
@@ -215,6 +216,29 @@ fn component_rows(
     });
 }
 
+/// A part's or a module's volume, and its mass when the materials give their density: measured in
+/// the background (docs/model/kernel.md#measures), a dash until then. Last of what the
+/// definition says, as nothing of it is edited. Nothing of an empty one.
+fn size_row(ui: &mut egui::Ui, editor: &Editor, c: &skraft_model::Component) {
+    let size = editor.component_size(c.id);
+    if size.empty {
+        return;
+    }
+    let row = |ui: &mut egui::Ui, label: String, text: Option<String>, width: f32| {
+        card_label(ui, label);
+        cut_label(ui, text.unwrap_or_else(|| "–".to_owned()), width);
+    };
+    let volume = size.volume.map(|v| editor.document().settings().units.volume(v));
+    if !size.weighs {
+        let width = ui.available_width();
+        return row(ui, t!("panel.entity_info.volume"), volume, width);
+    }
+    card_abreast::<2>(ui, PAIR_LEAST, |ui, k, width| match k {
+        0 => row(ui, t!("panel.entity_info.volume"), volume.clone(), width),
+        _ => row(ui, t!("panel.entity_info.mass"), size.mass.map(skraft_model::mass), width),
+    });
+}
+
 /// A source's name: in the entity info, the component dialog, a navigator row's mark's tip.
 pub(crate) fn source_label(s: Source) -> String {
     match s {
@@ -247,6 +271,7 @@ fn component_info(ui: &mut egui::Ui, editor: &Editor, id: Id, actions: &mut Vec<
     // The part's own, placed or not: every occurrence of it shows them.
     let paint = |layer, material| Operation::PaintPart { part: c.id, layer, material };
     component_rows(ui, editor, c, paint, actions);
+    size_row(ui, editor, c);
 }
 
 /// The model, chosen (the navigator's first row clicked): its name (`name`, its file's), its

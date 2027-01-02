@@ -95,6 +95,9 @@ pub enum Task {
     /// `inputs[solid]` seen flat along the Z of a frame: its outline, its depths and its
     /// machinings (docs/model/projection.md); an [`Output::Projection`].
     Project { solid: u32, projection: Box<crate::projection::ProjectionTask> },
+    /// What `inputs[solid]` measures: its volume, its faces' areas and its edges' lengths
+    /// (docs/model/kernel.md#measures); an [`Output::Measures`].
+    Measure { solid: u32 },
     /// Which of `inputs[candidates]` is equal to `inputs[solid]` (« Réutiliser les pièces » of
     /// « Trancher », docs/tools/slice.md), the first one, and the motion taking it onto it
     /// ([`Solid::congruent_to`](crate::Solid::congruent_to)); an [`Output::Congruent`].
@@ -248,6 +251,8 @@ pub enum Output {
     /// A solid seen flat ([`Task::Project`]), or why it could not be: the job's other tasks
     /// stand.
     Projection(Result<Box<crate::projection::Projection>, String>),
+    /// What a solid measures ([`Task::Measure`]), or why not: the job's other tasks stand.
+    Measures(Result<crate::Measures, String>),
     /// The first candidate equal to the solid, by its rank, and the motion taking it onto the
     /// solid ([`Task::Congruent`]).
     Congruent(Option<(u32, DAffine3)>),

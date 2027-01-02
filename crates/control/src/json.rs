@@ -154,6 +154,7 @@ pub fn preview(p: &Preview) -> Value {
     };
     put("hover", json!(p.hover.map(|i| i.0)), p.hover.is_none());
     put("hover_solid", p.hover_solid.as_ref().map_or(Value::Null, path), p.hover_solid.is_none());
+    put("measures_selection", json!(p.measures_selection.is_some()), p.measures_selection.is_none());
     put("picked_solids", Value::Array(p.picked_solids.iter().map(path).collect()), p.picked_solids.is_empty());
     put("picked_tools", Value::Array(p.picked_tools.iter().map(path).collect()), p.picked_tools.is_empty());
     put("ghost", p.ghost.as_ref().map_or(Value::Null, affine), p.ghost.is_none());

@@ -237,7 +237,9 @@ when that is more than once (« 2 exemplaires dans le modèle », a body's « da
   (« Provenance »: « Fabriqué », « Acheté », « Existant », [Parts list](parts-list.md#rows)) and
   finish, « Modifier… » opening its box ([A part's box](parts-list.md#a-parts-box)); a body's
   name as the navigator gives it (« Extrusion#1 »), or what it is linked to, a node's size, a
-  linked body's clearances; the definition's properties;
+  linked body's clearances; the definition's properties; last, for a part or a module, its volume
+  and its mass ([Measures](../model/kernel.md#measures)), the mass only when every part has a
+  density;
 - under it, titled « Exemplaire », **the occurrence's own**: its name (« Nom d'exemplaire »), a
   component's position, a body's role (« Usinage », « Brut », « Intersection »), the
   occurrence's properties. The role is a list, greyed when the body follows its source, its

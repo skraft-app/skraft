@@ -807,6 +807,11 @@ impl DisplayScene {
         (n, first.map(|i| i as usize))
     }
 
+    /// Where the parts shown at `chain` or below are placed (an occurrence's path, root first).
+    pub fn shown_under(&self, chain: &[Id]) -> impl Iterator<Item = &Placement> {
+        self.entries_under(chain).iter().map(|i| self.entry(*i).0).filter(|p| self.is_shown(p))
+    }
+
     /// The geometry inferences see on the occurrence `path` (its shape's meshes, or the
     /// recipe's while it is the open one).
     pub fn inferable_of(&self, path: &EntityPath) -> Vec<(&Placement, &PartMesh, Piece)> {

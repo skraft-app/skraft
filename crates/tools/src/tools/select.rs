@@ -8,11 +8,8 @@ use glam::DVec2;
 use skraft_i18n::t;
 use skraft_model::{EntityPath, GuidePath, Id};
 
-use super::kit::marquee::{marquee_guides, marquee_hits, marquee_parts, toggled, toggled_paths};
+use super::kit::marquee::{MIN_MARQUEE, marquee_guides, marquee_hits, marquee_parts, toggled, toggled_paths};
 use super::{Command, Cx, Marquee, Modifiers, Preview, Tool, ToolInput, ToolKind};
-
-/// A drag shorter than this (pixels, both ways) is a click.
-const MIN_MARQUEE: f64 = 3.0;
 
 #[derive(Default)]
 pub struct SelectTool {

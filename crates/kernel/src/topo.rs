@@ -267,6 +267,12 @@ impl Solid {
         out
     }
 
+    /// The edges around face `f`, its holes' too; not the seam a cylinder closes on, which bounds
+    /// nothing.
+    pub fn face_contour(&self, f: u32) -> Vec<u32> {
+        (0u32..).zip(&self.record.edges).filter(|(_, e)| e.uses.iter().filter(|u| u.face == f).count() == 1).map(|(i, _)| i).collect()
+    }
+
     /// How many edges it has.
     pub fn edge_count(&self) -> usize {
         self.record.edges.len()

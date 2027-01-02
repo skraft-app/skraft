@@ -71,7 +71,7 @@ pub use ops::{
 pub use paint::{Coat, compose};
 pub use profile::BodyProfile;
 pub use props::{EntityKind, PropDef, PropTarget, Props, Value, ValueKind};
-pub use settings::{APPROX, Display, LengthUnit, Money, Section, Settings, TangentEdges, Units};
+pub use settings::{APPROX, Display, LengthUnit, Money, Section, Settings, TangentEdges, Units, mass};
 use skraft_i18n::t;
 pub use skraft_kernel as kernel;
 pub use skraft_kernel::Primitive;

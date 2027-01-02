@@ -13,11 +13,8 @@ use glam::DVec2;
 use skraft_i18n::t;
 use skraft_model::{EntityPath, GuidePath, Id, Operation};
 
+use super::kit::sweep::swept;
 use super::{Command, Cx, Preview, Tool, ToolInput, ToolKind};
-
-/// The distance (pixels) between the points a drag is sampled at, so that a quick stroke
-/// misses nothing between two cursor positions.
-const SWEEP_STEP_PX: f64 = 4.0;
 
 #[derive(Default)]
 pub struct EraseTool {
@@ -38,10 +35,7 @@ impl EraseTool {
     /// Adds what lies under the segment `from`–`to` to the sweep.
     fn sweep_to(&mut self, to: DVec2, cx: &Cx<'_>) {
         let Some((last, hits)) = &mut self.sweep else { return };
-        let from = *last;
-        let steps = ((to - from).length() / SWEEP_STEP_PX).ceil().max(1.0) as usize;
-        for k in 1..=steps {
-            let at = from.lerp(to, k as f64 / steps as f64);
+        for at in swept(*last, to) {
             if cx.parts {
                 if let Some(g) = cx.guide_at(at) {
                     if !self.swept_guides.contains(&g) {

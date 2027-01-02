@@ -155,7 +155,7 @@ impl BlendTool {
         {
             return on.chain(e);
         }
-        tangent_chain(cx.scene, e)
+        tangent_chain(cx.scene, e, &SnapEdge::blendable)
     }
 
     /// The part a round would change: the picks', else the one under the cursor.

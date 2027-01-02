@@ -14,7 +14,7 @@ use skraft_model::{BodyOccurrence, BodySource, Direction, EntityPath, Frame, Par
 
 use super::kit::face::{Face, face_triangles};
 use super::kit::face_aim::{Hold, axes_on, line_along, line_ends, side_near};
-use super::{BLACK, Command, Cursor, Cx, GREEN, INK, MAGENTA, OptionValue, Preview, RED, TipKind, Tool, WHITE};
+use super::{BLACK, Command, Cursor, Cx, GREEN, INK, MAGENTA, OptionValue, PATIENCE, Preview, RED, TipKind, Tool, WHITE};
 use super::{ToolInput, ToolKind, ToolOption, alt_key, translucent};
 use crate::draw::{BOLD, Brush, Drawer, Drawing, Ends, Pen};
 use crate::editor::file_name;
@@ -31,8 +31,6 @@ const FRAME_PX: f64 = 15.0;
 const AXES_PX: f64 = 60.0;
 /// Hidden areas smaller than this are not worth a word (mm²).
 const HIDDEN: f64 = 0.1;
-/// A projection taking longer than this shows that it is under way (seconds).
-const PATIENCE: f64 = 0.15;
 
 /// OpenCutList's colours: the outline, what runs through, the depths; and the faces not read.
 const OUTLINE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];

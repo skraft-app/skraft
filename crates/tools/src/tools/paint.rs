@@ -1,8 +1,9 @@
 //! Paint (SketchUp's paint bucket, OpenCutList's Smart Paint, docs/render/look.md): a click paints
 //! the part under the cursor — every part of a module, the whole selection when it is in
 //! it — or a single face of its part, with the current material (none: the paint is removed).
-//! The option says which. A part's material is on its definition: the scope says whether its
-//! other copies take it too, or the ones painted become a part of their own
+//! The selection's scope says which, « Faces » one of its choices. A part's material is on its
+//! definition: the scope says whether its other copies take it too, or the ones painted become a
+//! part of their own
 //! (docs/decisions/0057-materials-on-the-definition-typed-sources.md). Under
 //! « Parts » (docs/tools/selection.md), the part under the cursor at any depth, in its module —
 //! the parts selected when it is one of them —, and the level chosen in the tree drop-up.
@@ -16,16 +17,10 @@ use super::DragClicks;
 use skraft_i18n::t;
 use skraft_model::{EntityPath, Family, Operation, Scope};
 
-use super::kit::marquee::{marquee_hits, marquee_parts};
-use super::{
-    Command, Cx, Marquee, OptionChoice, OptionValue, PaintPreview, PaintTarget, Preview, Tool, ToolInput, ToolKind, ToolOption, alt_key,
-};
+use super::kit::marquee::{MIN_MARQUEE, marquee_hits, marquee_parts};
+use super::{Command, Cx, Marquee, OptionValue, PaintPreview, PaintTarget, Preview, Tool, ToolInput, ToolKind, ToolOption, alt_key};
 use crate::scene::Hit;
 
-/// The target option's key and values.
-pub const TARGET: &str = "target";
-const PART: &str = "part";
-const FACE: &str = "face";
 /// The scope chosen: every occurrence by default.
 fn scope(cx: &Cx<'_>) -> Scope {
     super::kit::scope::scope(cx, Scope::All)
@@ -41,25 +36,14 @@ fn layers(cx: &Cx<'_>) -> (Option<Family>, Option<Family>) {
     }
 }
 
-/// Does a click paint a face: what the tool lays goes only there, or the option says so where
-/// it goes on either.
-fn paints_faces(cx: &Cx<'_>) -> bool {
-    match layers(cx) {
-        (None, _) => true,
-        (_, None) => false,
-        _ => cx.choice(TARGET) == Some(FACE),
-    }
-}
-
-/// A drag shorter than this (pixels, both ways) is a click.
-const MIN_MARQUEE: f64 = 3.0;
-
 #[derive(Default)]
 pub struct PaintTool {
     hover: Option<Hit>,
     /// The rectangle dragged (painting parts).
     marquee: Option<Marquee>,
-    /// Painting faces, as the option said at the last input.
+    /// Where what it lays goes on a part and on a face, does it go on faces (the selection's scope)?
+    by_face: bool,
+    /// Painting faces at the last input: so chosen, or what it lays goes only there.
     faces: bool,
     /// The other modifier held at the last input: pressed, it holds « Prélever »; still held
     /// once that hands back (Esc), it does not again.
@@ -67,6 +51,16 @@ pub struct PaintTool {
 }
 
 impl PaintTool {
+    /// Does a click paint a face: what the tool lays goes only there, or the selection's scope
+    /// says so where it goes on either.
+    fn paints_faces(&self, cx: &Cx<'_>) -> bool {
+        match layers(cx) {
+            (None, _) => true,
+            (_, None) => false,
+            _ => self.by_face,
+        }
+    }
+
     /// The part `hit` is on, under the active context (« Parts »).
     fn part(hit: &Hit, cx: &Cx<'_>) -> Option<EntityPath> {
         Some(hit.path.part_path()).filter(|p| p.occurrences.starts_with(cx.context))
@@ -134,11 +128,11 @@ impl Tool for PaintTool {
     }
 
     fn cursor(&self, cx: &Cx<'_>) -> Option<crate::tools::Cursor> {
-        Some(if paints_faces(cx) { crate::tools::Cursor::PaintFace } else { crate::tools::Cursor::PaintPart })
+        Some(if self.paints_faces(cx) { crate::tools::Cursor::PaintFace } else { crate::tools::Cursor::PaintPart })
     }
 
     fn input(&mut self, input: &ToolInput, cx: &Cx<'_>) -> Vec<Command> {
-        self.faces = paints_faces(cx);
+        self.faces = self.paints_faces(cx);
         // The other modifier pressed: « Prélever » over it, until released (not while a
         // rectangle is dragged).
         let pressed = cx.alt_down && !self.alt;
@@ -205,26 +199,7 @@ impl Tool for PaintTool {
     }
 
     fn options(&self, cx: &Cx<'_>) -> Vec<ToolOption> {
-        let faces = paints_faces(cx);
-        let choice = |value, label, tip| OptionChoice { value, label, tip, icon: None };
-        let mut out = Vec::new();
-        // The target chosen only where what the tool lays goes on both.
-        if let (Some(_), Some(_)) = layers(cx) {
-            out.push(ToolOption {
-                key: TARGET,
-                label: t!("tool.paint.option.target"),
-                tip: t!("tool.paint.option.target_tip"),
-                value: OptionValue::Choice(if faces { FACE } else { PART }.into()),
-                choices: vec![
-                    choice(PART, t!("tool.paint.option.part"), t!("tool.paint.option.part_tip")),
-                    choice(FACE, t!("tool.paint.option.face"), t!("tool.paint.option.face_tip")),
-                ],
-                saved: true,
-                icon: None,
-                swatch: None,
-                enabled: true,
-            });
-        }
+        let faces = self.paints_faces(cx);
         let aimed = self.hover.as_ref().and_then(|h| Self::part(h, cx));
         let texts = super::kit::scope::ScopeTexts {
             label: t!("tool.paint.option.scope"),
@@ -234,7 +209,7 @@ impl Tool for PaintTool {
             this: t!("tool.paint.option.this"),
             this_tip: t!("tool.paint.option.this_tip"),
         };
-        out.push(if faces {
+        vec![if faces {
             // A face is painted on every copy of its part, whatever the scope kept for the parts.
             let option = ToolOption {
                 value: OptionValue::Choice(super::kit::scope::ALL.into()),
@@ -243,14 +218,17 @@ impl Tool for PaintTool {
             super::kit::scope::greyed(option, &t!("tool.paint.option.scope_faces"))
         } else {
             super::kit::scope::copies_scope_option(cx, aimed.as_ref(), texts, |n| t!("tool.paint.option.all_count", count = n))
-        });
-        out
+        }]
     }
 
-    fn set_option(&mut self, key: &str, value: &OptionValue) {
-        if key == TARGET {
-            self.faces = matches!(value, OptionValue::Choice(v) if v == FACE);
-        }
+    /// The choice offered only where what the tool lays goes on both.
+    fn faces(&self, cx: &Cx<'_>) -> Option<bool> {
+        matches!(layers(cx), (Some(_), Some(_))).then_some(self.by_face)
+    }
+
+    fn take_faces(&mut self, faces: bool) {
+        (self.by_face, self.faces) = (faces, faces);
+        self.hover = None;
     }
 
     fn status(&self, _: &Cx<'_>) -> String {
@@ -278,7 +256,7 @@ impl Tool for PaintTool {
 
     /// The level chosen in the tree drop-up is painted, not selected (docs/tools/selection.md).
     fn tree_pick(&self, path: &EntityPath, cx: &Cx<'_>) -> Option<Vec<Command>> {
-        if paints_faces(cx) {
+        if self.paints_faces(cx) {
             return Some(Vec::new());
         }
         let PaintTarget::Parts { paths, layer, scope } = Self::parts(vec![path.clone()], cx) else { return None };

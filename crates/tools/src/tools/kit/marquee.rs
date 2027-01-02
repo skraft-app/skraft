@@ -11,6 +11,9 @@ use crate::camera::Projector;
 use crate::segment::meets_rect;
 use crate::tools::Cx;
 
+/// A drag shorter than this (pixels, both ways) is a click.
+pub(in crate::tools) const MIN_MARQUEE: f64 = 3.0;
+
 /// `selection` with each of `ids` removed if in it, else added.
 pub(in crate::tools) fn toggled(selection: &[Id], ids: &[Id]) -> Vec<Id> {
     let mut sel = selection.to_vec();

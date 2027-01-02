@@ -189,6 +189,9 @@ page is in a part and every heading's French is its keys'.
 
 - [Mesurer une distance](fr/measure.md) · [Measure Distance](en/measure.md)
 - [Mesurer un angle](fr/measure-angle.md) · [Measure Angle](en/measure-angle.md)
+- [Mesurer une longueur](fr/measure-length.md)
+- [Mesurer une surface](fr/measure-area.md)
+- [Mesurer un volume](fr/measure-volume.md)
 - [Plan de coupe](fr/section.md) · [Section Plane](en/section.md)
 - [Capturer](fr/capture.md) · [Capture](en/capture.md)
 

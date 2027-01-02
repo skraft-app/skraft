@@ -42,6 +42,8 @@ pub struct Group {
     pub pinned: &'static [&'static str],
     /// The commands that start a section of its menu, a line above them (none: one section).
     pub breaks: &'static [&'static str],
+    /// Those of `breaks` that are another family of tools: a line before them among the buttons too.
+    pub families: &'static [&'static str],
 }
 
 pub(crate) const fn group(
@@ -50,13 +52,27 @@ pub(crate) const fn group(
     commands: &'static [&'static str],
     pinned: &'static [&'static str],
 ) -> Group {
-    Group { id, label, commands, pinned, breaks: &[] }
+    Group { id, label, commands, pinned, breaks: &[], families: &[] }
 }
 
 impl Group {
     /// The group, its menu in sections, each of `breaks` starting one.
     pub(crate) const fn breaks(self, breaks: &'static [&'static str]) -> Group {
         Group { breaks, ..self }
+    }
+
+    /// The group, a line before each of `families` among its buttons, as in its menu.
+    pub(crate) const fn families(self, families: &'static [&'static str]) -> Group {
+        Group { families, ..self }
+    }
+
+    /// For each of the buttons `shown`, does it start another family than the one before it?
+    fn lines(&self, shown: &[&str]) -> Vec<bool> {
+        let family = |id: &str| {
+            let at = self.commands.iter().position(|c| *c == id).unwrap_or(0);
+            self.commands[..=at].iter().filter(|c| self.families.contains(c)).count()
+        };
+        (0..shown.len()).map(|i| i > 0 && family(shown[i]) != family(shown[i - 1])).collect()
     }
 }
 
@@ -152,6 +168,8 @@ pub enum Change {
 pub struct GroupSize {
     /// Each pinned button's preferred and least width.
     pub buttons: Vec<(f32, f32)>,
+    /// The buttons with a line before them ([`Group::families`]).
+    pub lines: Vec<bool>,
     /// Its label's width: the group is never narrower.
     pub label: f32,
 }
@@ -159,6 +177,8 @@ pub struct GroupSize {
 /// Room between two buttons, and between two groups (their separator).
 pub const BUTTON_GAP: f32 = 2.0;
 pub const GROUP_GAP: f32 = 13.0;
+/// Room a line between two buttons adds to their gap.
+pub const LINE_GAP: f32 = 7.0;
 /// Width set aside at the right edge for the » button, when it has groups to list.
 pub const MORE_ROOM: f32 = 30.0;
 
@@ -182,17 +202,23 @@ impl Placement {
     /// The width it takes on the ribbon. `folded`: the width of a folded group's button.
     fn width(&self, group: &GroupSize, folded: f32) -> f32 {
         match self {
-            Placement::Row(widths) => row_width(group.label, widths.iter().copied()),
+            Placement::Row(widths) => row_width(group, widths.iter().copied()),
             Placement::Folded => folded.max(group.label),
             Placement::Overflow => 0.0,
         }
     }
 }
 
-/// Buttons side by side, the group's label as a lower bound.
-fn row_width(label: f32, buttons: impl ExactSizeIterator<Item = f32>) -> f32 {
+/// The first buttons of `group` side by side, at these widths, with their lines.
+fn buttons_width(group: &GroupSize, buttons: impl ExactSizeIterator<Item = f32>) -> f32 {
+    let lines = group.lines.iter().take(buttons.len()).filter(|l| **l).count() as f32;
     let gaps = buttons.len().saturating_sub(1) as f32 * BUTTON_GAP;
-    (buttons.sum::<f32>() + gaps).max(label)
+    buttons.sum::<f32>() + gaps + lines * LINE_GAP
+}
+
+/// [`buttons_width`], the group's label as a lower bound.
+fn row_width(group: &GroupSize, buttons: impl ExactSizeIterator<Item = f32>) -> f32 {
+    buttons_width(group, buttons).max(group.label)
 }
 
 /// Group widths laid end to end with their separators.
@@ -249,7 +275,7 @@ fn drop_buttons(groups: &[GroupSize], room: f32, folded: f32) -> Option<Vec<Plac
     let least = |g: &'_ GroupSize, k: usize| g.buttons[..k].iter().map(|&b| narrowed(b, f32::INFINITY)).collect::<Vec<f32>>();
     let width = |g: &GroupSize, k: usize| match k {
         0 => folded.max(g.label),
-        k => row_width(g.label, g.buttons[..k].iter().map(|&b| narrowed(b, f32::INFINITY))),
+        k => row_width(g, g.buttons[..k].iter().map(|&b| narrowed(b, f32::INFINITY))),
     };
     let mut showing: Vec<usize> = groups.iter().map(|g| g.buttons.len()).collect();
     let mut widths: Vec<f32> = groups.iter().zip(&showing).map(|(g, &k)| width(g, k)).collect();
@@ -267,7 +293,7 @@ fn drop_buttons(groups: &[GroupSize], room: f32, folded: f32) -> Option<Vec<Plac
 /// `groups`, all of them on the ribbon or folded, in `room`; None if they cannot be.
 fn settle(groups: &[GroupSize], room: f32, folded: f32) -> Option<Vec<Placement>> {
     let width_at = |g: &GroupSize, drop: f32| {
-        if g.buttons.is_empty() { folded.max(g.label) } else { row_width(g.label, g.buttons.iter().map(|&b| narrowed(b, drop))) }
+        if g.buttons.is_empty() { folded.max(g.label) } else { row_width(g, g.buttons.iter().map(|&b| narrowed(b, drop))) }
     };
     let fits_at = |drop: f32| joined(groups.iter().map(|g| width_at(g, drop))) <= room;
     if !fits_at(f32::INFINITY) {
@@ -479,6 +505,7 @@ fn measure(painter: &egui::Painter, v: &View) -> (Vec<Laid>, Vec<GroupSize>) {
     let sizes: Vec<GroupSize> = laid
         .iter()
         .map(|l| GroupSize {
+            lines: l.group.lines(&l.pinned),
             buttons: l
                 .pinned
                 .iter()
@@ -577,9 +604,14 @@ fn groups(ui: &mut egui::Ui, v: &View, width: f32, inset: egui::Margin, actions:
         match &l.place {
             Placement::Row(widths) => {
                 // Centered in the group when its label is the wider.
-                let buttons = widths.iter().sum::<f32>() + widths.len().saturating_sub(1) as f32 * BUTTON_GAP;
-                bx += (gw - buttons) / 2.0;
-                for (id, bw) in l.pinned.iter().zip(widths) {
+                bx += (gw - buttons_width(size, widths.iter().copied())) / 2.0;
+                for ((id, bw), line) in l.pinned.iter().zip(widths).zip(&size.lines) {
+                    if *line {
+                        let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
+                        let lx = bx + (LINE_GAP - BUTTON_GAP) / 2.0;
+                        ui.painter().vline(lx, row.top() + 6.0..=row.top() + button_h - 6.0, stroke);
+                        bx += LINE_GAP;
+                    }
                     let rect = Rect::from_min_size(pos2(bx, row.top()), vec2(*bw, button_h));
                     command_button(ui, v, &l.key, l.group, id, rect, labels, actions);
                     shown.push(*id);
@@ -794,6 +826,22 @@ mod tests {
     }
 
     #[test]
+    fn a_line_starts_each_family_shown() {
+        let (_, g) = every_group().into_iter().find(|(k, _)| k.ends_with("inspect/measure")).unwrap();
+        assert_eq!(g.lines(g.pinned), [false, false, true, false, false]);
+        // Its first tool unpinned, the next one starts it; alone, no line.
+        assert_eq!(g.lines(&["tool.measure", "tool.measure_volume"]), [false, true]);
+        assert_eq!(g.lines(&["tool.measure_surface", "tool.measure_volume"]), [false, false]);
+        for (key, g) in every_group() {
+            assert!(g.families.iter().all(|f| g.breaks.contains(f)), "{key}");
+        }
+        // The line takes its room.
+        let sizes = |lines| GroupSize { buttons: vec![(30.0, 30.0); 2], lines, label: 10.0 };
+        let width = |lines| Placement::Row(vec![30.0; 2]).width(&sizes(lines), 30.0);
+        assert_eq!(width(vec![false, true]) - width(vec![false, false]), LINE_GAP);
+    }
+
+    #[test]
     fn the_ribbon_names_commands_of_the_registry_with_an_icon() {
         let mut keys = std::collections::BTreeSet::new();
         for (key, g) in every_group() {
@@ -870,10 +918,10 @@ mod tests {
 
     fn groups() -> Vec<GroupSize> {
         vec![
-            GroupSize { buttons: vec![(60.0, 50.0); 2], label: 40.0 },
-            GroupSize { buttons: vec![(70.0, 50.0); 3], label: 40.0 },
-            GroupSize { buttons: vec![(60.0, 50.0); 3], label: 40.0 },
-            GroupSize { buttons: vec![], label: 40.0 },
+            GroupSize { lines: Vec::new(), buttons: vec![(60.0, 50.0); 2], label: 40.0 },
+            GroupSize { lines: Vec::new(), buttons: vec![(70.0, 50.0); 3], label: 40.0 },
+            GroupSize { lines: Vec::new(), buttons: vec![(60.0, 50.0); 3], label: 40.0 },
+            GroupSize { lines: Vec::new(), buttons: vec![], label: 40.0 },
         ]
     }
 
@@ -891,7 +939,7 @@ mod tests {
     }
 
     fn sized(buttons: &[(f32, f32)], label: f32) -> GroupSize {
-        GroupSize { buttons: buttons.to_vec(), label }
+        GroupSize { lines: Vec::new(), buttons: buttons.to_vec(), label }
     }
 
     #[test]
