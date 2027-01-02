@@ -152,6 +152,23 @@
    "window": true
   },
   {
+   "note": "Its « Feuille » tab: a scenario played before may have left another one shown.",
+   "call": "ui.click",
+   "params": {
+    "where": {
+     "handle": "ribbon_tab:sheet"
+    }
+   },
+   "window": true
+  },
+  {
+   "call": "app.wait",
+   "params": {
+    "idle": true
+   },
+   "window": true
+  },
+  {
    "note": "« Nouvelle présentation »: an A4 sheet.",
    "call": "app.run",
    "params": {

@@ -19,7 +19,9 @@ change of the French: between two tags they lag, and `scripts/check.sh` says by 
    from scratch), then `target/debug/skraft-guide status <language>`: page by page, the
    French segments to translate, each with its mark (`<!-- src: <fingerprint> -->`), and the
    translated segments gone stale (their French changed or went). Nothing to do when every
-   page says `ok`.
+   page says `ok`. Then `target/debug/skraft-guide catalogs`: the texts missing from
+   `locales/<language>.yml` are translated before the guide, which quotes them
+   (`docs/ui/texts.md#catching-up`).
 3. **The interface's words.** `target/debug/skraft-guide labels <language>`: every word
    the French pages quote between « », with its text in that language. Quote that text exactly,
    between “ ” (« » are French only). When two texts are given, pick the one of the key that
@@ -27,6 +29,8 @@ change of the French: between two tags they lag, and `scripts/check.sh` says by 
 4. **Translate only what `status` lists**, in place in `guide/<language>/<page>`:
    - each segment under its mark, the mark on the line before it, a blank line between
      segments, in the French order;
+   - a segment listed may be translated already, under the same fingerprint, on another page or
+     in git's history (a passage moved): take that text, its links brought up to date;
    - a stale segment: translate its new French and replace its mark; a segment whose French
      went: delete it with its mark;
    - leave every other segment as it is, unless the user asks to rewrite a page that reads
