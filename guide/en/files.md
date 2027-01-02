@@ -19,9 +19,10 @@ Palette”](palette.md).
 <!-- src: ec068d16be2e -->
 ![The “File” menu](../images/en/files-02-menu.png)
 
-<!-- src: 904ff26175fe -->
+<!-- src: d5c399a380bb -->
 - “New” opens an empty document in a new tab.
-- “Open” opens a Skraft file (`.skraft`).
+- “Open” opens a Skraft file (`.skraft`), or the Skraft files in a `.zip` archive. A model opened from
+  an archive does not have a file of its own yet, so “Save” asks you where to save it.
 - “Import” opens a STEP file, a format that CAD software can read, or a SketchUp file (`.skp`),
   including its modules. Anything hidden in SketchUp, either directly or by its tag, is also hidden
   in Skraft. You can show it from the “Navigator” (see [The view](view.md)). It is not counted in
@@ -29,7 +30,9 @@ Palette”](palette.md).
   “Symmetric” setting given to a part in OpenCutList are imported with it. As in OpenCutList, the
   largest dimension of a part becomes its length and the smallest its thickness, unless its axes are
   locked there. You can change them afterward with “Reorient”.
-- “Save” and “Save As” save the document to a `.skraft` file.
+- “Save” and “Save As” save the document to a `.skraft` file. Some websites, including GitHub, do not
+  accept this file type. To attach a model there, first compress its file to a `.zip` in the Finder or
+  File Explorer.
 - “Close Tab” closes the document. If it has unsaved changes, Skraft offers to save them.
 - “About Skraft” shows the version and the license, and “User Guide” opens this guide.
 - “Quit” closes Skraft.

@@ -39,6 +39,10 @@ entity info, including the “Margin” and “Line” of the border. In the ent
 “Projection” sets where projected views go: with “First angle”, the top view is below the front
 view, and with “Third angle”, it is above.
 
+<!-- src: 1ad29ec488bd -->
+When you change the “Size” or the “Orientation”, the elements keep their size and scale and are
+repositioned on the new paper. You can [choose how](annotate.md#positioning-an-element) for each of them.
+
 <!-- src: 462f715c5ffc -->
 Only one sheet is active at a time: the sheet you are editing. Click another sheet to make it
 active, or double-click it to also fit it in the window. Double-click the empty paper of the active

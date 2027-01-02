@@ -1,10 +1,10 @@
-<!-- src: 05259b8253ff -->
-# Measure
+<!-- src: bee3f794a78b -->
+# Measure Distance
 
-<!-- src: 9a54e952f974 -->
-“Measure” gives you the distance between two points and draws guides. Guides are dashed construction
-lines or circles, and guide points marked with small crosses. Once a guide is drawn, every tool
-snaps to it. Use guides to place a part or a hole at an exact distance from an edge.
+<!-- src: bb22ca64d3c9 -->
+“Measure distance” gives you the distance between two points and draws guides. Guides are dashed
+construction lines or circles, and guide points marked with small crosses. Once a guide is drawn, every
+tool snaps to it. Use guides to place a part or a hole at an exact distance from an edge.
 
 <!-- src: a8c76229be0b -->
 Where: “Inspect” tab, “Measure” group. Shortcut: T.
@@ -12,11 +12,11 @@ Where: “Inspect” tab, “Measure” group. Shortcut: T.
 <!-- src: c1c2736dcbb4 -->
 ## Step by step
 
-<!-- src: 6e422232caf0 -->
-1. Choose “Measure”.
+<!-- src: a759ee2b8b09 -->
+1. Choose “Measure distance”.
 
-<!-- src: 3ce081a29961 -->
-   ![“Measure” in the ribbon's “Measure” group](../images/en/measure-01-tool.png)
+<!-- src: 6cfd1aeb691e -->
+   ![“Measure distance” in the ribbon's “Measure” group](../images/en/measure-01-tool.png)
 
 <!-- src: 1a62727dea7b -->
 2. To draw a parallel guide, click an edge anywhere except at its ends, at its midpoint or at the
@@ -65,8 +65,8 @@ Enter applies them (see [Typing values](values.md)).
 The option is in the tool's card, below the ribbon. Skraft remembers it for the next time you use
 the tool.
 
-<!-- src: d6d3e5fa6096 -->
-![The “Guide” option of “Measure”, numbered as below](../images/en/measure-04-options.png)
+<!-- src: be4cd74fe379 -->
+![The “Guide” option of “Measure distance”, numbered as below](../images/en/measure-04-options.png)
 
 <!-- src: b7689f68e17f -->
 1. **“Guide”: “Auto”**: the guide depends on what you click. An edge gives a parallel guide, and an
@@ -121,6 +121,8 @@ you will get if you click (tangent guide, parallel guide…). Press Cmd to switc
 <!-- src: 77c43a270dc4 -->
 ## See also
 
-<!-- src: e24f025b0379 -->
+<!-- src: 825190217c58 -->
+- [Measure Angle](measure-angle.md): the angle between two edges or two faces, and a guide at a given
+  angle.
 - [Section Plane](section.md): see inside the parts.
 - [Typing values](values.md): units, calculations and lists.

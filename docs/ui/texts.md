@@ -168,6 +168,7 @@ OpenCutList does. The guide's German follows [Writing German](../german.md).
 | Nomenclature | Parts List (on a sheet) | Stückliste (f.) | — |
 | Mettre en plan | Lay Out | Zeichnung erstellen | — |
 | Cote, coter | Dimension | Maß (n.), Bemaßen | — |
+| Flèche d'arc | Arc Rise | Stichhöhe (f.) | — |
 | Cotes cumulées | Running Dimensions | Steigende Bemaßung (f.) | — |
 | Annotation | Note | Hinweistext (m.) | — |
 | Encombrement | Overall dimensions | Gesamtmaße (n. pl.) | — |

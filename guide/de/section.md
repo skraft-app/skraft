@@ -69,6 +69,6 @@ Die “Schnittebene” hat keine Optionen.
 <!-- src: 77c43a270dc4 -->
 ## Siehe auch
 
-<!-- src: 431443aa7695 -->
-- [Messen](measure.md): Abstände messen und Hilfslinien zeichnen.
+<!-- src: f4af513b85a2 -->
+- [Abstand messen](measure.md): Abstände messen und Hilfslinien zeichnen.
 - [Die Ansicht](view.md): weitere Einstellungen der Ansicht.

@@ -9,8 +9,8 @@ verschieben und löschen.
 <!-- src: e27a0ba4e310 -->
 ## Maße
 
-<!-- src: 579988f4923a -->
-Die Gruppe “Bemaßen” auf der Registerkarte “Beschriften” enthält sieben Werkzeuge. Bei allen beendet
+<!-- src: a9cbc0a75ca7 -->
+Die Gruppe “Bemaßen” auf der Registerkarte “Beschriften” enthält acht Werkzeuge. Bei allen beendet
 die Leertaste das Werkzeug, und mit Esc lässt sich ein Schritt zurückgehen.
 
 <!-- src: 104d58ca9ed5 -->
@@ -47,8 +47,19 @@ die Leertaste das Werkzeug, und mit Esc lässt sich ein Schritt zurückgehen.
   anklicken, dann die Stelle für das Maß. Das Maß reicht von einer Konturlinie zur anderen und
   lautet zum Beispiel “Ø 24”.
 
-<!-- src: 3c23651c8914 -->
+<!-- src: 16b39c3580b3 -->
   ![Ein Stab von der Seite mit seinem Durchmesser und seinem Abstand zum Block](../images/de/annotate-12-outline.png)
+
+<!-- src: 1356f76b0f63 -->
+- “Stichhöhe”: Einen Bogen anklicken, dann die Stelle für das Maß. Es gibt die Stichhöhe des Bogens
+  an, also den Abstand zwischen der Mitte seiner Sehne und der Mitte des Bogens. Damit lässt sich zum
+  Beispiel ein gebogenes Querstück anreißen, dessen Radius von mehreren Metern in der Werkstatt
+  nicht weiterhilft. Die Sehne darf in jede Richtung verlaufen und die Ansicht schräg sein. Ein
+  ganzer Kreis hat keine Stichhöhe, und ein Bogen, der nur von der Kante zu sehen ist, lässt sich
+  nicht anklicken.
+
+<!-- src: e0d17e7ccf4d -->
+  ![Die Stichhöhe der gebogenen Kante eines Querstücks](../images/de/annotate-14-rise.png)
 - “Winkel”: Zwei gerade Kanten anklicken, dann die Stelle für den Bogen.
 - “Fase”: In einer beliebigen Ansicht eine Kante der Fase anklicken, dann die Stelle für das Maß am
   Ende einer Hinweislinie. Das Maß gibt Abstand und Winkel der Fase an, zum Beispiel “10 × 45°”. Hat
@@ -101,11 +112,11 @@ nicht zwischen die Pfeile, steht er dahinter auf der verlängerten Maßlinie.
 <!-- src: 5534d778dd8b -->
 ![Ein 10-mm-Maß an der Fase, mit den Pfeilen außen und dem Text dahinter](../images/de/annotate-10-short.png)
 
-<!-- src: afa89af742f5 -->
-In den Elementinfos eines linearen Maßes legt “Text” fest, wo der Text in Leserichtung steht:
-“Davor”, “In der Mitte” oder “Danach”, also links oder rechts, unten oder oben an der Maßlinie.
-“Pfeile” legt fest, ob die Pfeile “Innen” oder “Außen” stehen. Bei “Automatisch” entscheidet wieder
-Skraft.
+<!-- src: c04b49d64eea -->
+In den Elementinfos eines linearen Maßes oder einer Stichhöhe legt “Text” fest, wo der Text in
+Leserichtung steht: “Davor”, “In der Mitte” oder “Danach”, also links oder rechts, unten oder oben an
+der Maßlinie. “Pfeile” legt fest, ob die Pfeile “Innen” oder “Außen” stehen. Bei “Automatisch”
+entscheidet wieder Skraft.
 
 <!-- src: 8b8f472721c9 -->
 ![Dasselbe Maß, jetzt mit dem Text vor der Maßlinie](../images/de/annotate-11-place.png)
@@ -140,6 +151,10 @@ alles, wie es war.
 
 <!-- src: 113129a17fc0 -->
 ![Eine steigende Bemaßung, der die rechte Kante der Platte bei 720 hinzugefügt wird](../images/de/machinings-03-run.png)
+
+<!-- src: 41f7103855b9 -->
+Liegt ein Punkt innerhalb des Teils, verbindet ihn eine dünne Linie mit seinem Wert. Zu einem
+Mittelpunkt führt eine Mittellinie, zu einem Eckpunkt eine durchgezogene Linie.
 
 <!-- src: 2718f5e351c2 -->
 Die Werte haben kein Vorzeichen, außer wenn Punkte auf beiden Seiten des Ursprungs liegen. Dann sind
@@ -189,11 +204,12 @@ richtet sich der Mauszeiger an ihnen aus, und eine rot oder grün gestrichelte L
 lässt sich zum Beispiel ein Titel auf dem Blatt zentrieren. Andernfalls folgt der Mauszeiger dem
 Raster des Blatts.
 
-<!-- src: 8bb384068e78 -->
+<!-- src: 0717442bdb03 -->
 Ist nur ein Element ausgewählt, hat es Griffe in Form kleiner weißer Quadrate. Ein Rechteck hat sie
 an den Ecken und den Seitenmitten; beim Ziehen an einer Ecke bleiben die Proportionen bei gedrückter
 Umschalttaste erhalten. Eine Linie hat einen Griff an jedem Ende. Ein Kreis hat vier Griffe, die
-seinen Radius ändern, ein Text einen Griff am oberen Rand, der seine Höhe ändert.
+seinen Radius ändern, ein Text einen Griff an einer Ecke, der seine Höhe ändert. Mit der kleinen
+Scheibe darüber lässt sich das Element [drehen](#ein-element-drehen).
 
 <!-- src: cb0217d037cc -->
 Ein Text kann Felder enthalten, die beim Zeichnen des Blatts ausgefüllt werden. In den Elementinfos
@@ -203,15 +219,63 @@ Feld anlegen, zum Beispiel für den Kunden. Sein Wert wird unter “Werte” ein
 Elementinfos des Dokuments, einer Präsentation, eines Blatts oder einer Instanz einer Komposition.
 Gibt es mehrere Werte, gilt der Wert der Ebene, die dem Text am nächsten ist.
 
-<!-- src: 578e36706e0a -->
-Mit “Zentriert” in den Elementinfos bleibt die Mitte des Textes an ihrem Platz, wenn sich der Inhalt
-ändert. Das ist nützlich für einen Titel, der aus einem Feld besteht.
-
 <!-- src: 59dfeeaf8672 -->
 ![Ein Text und seine Einstellungen in den Elementinfos](../images/de/annotate-02-text.png)
 
 <!-- src: f61273868292 -->
 ![Das bemaßte Blatt mit dem Entwurf eines Schriftfelds](../images/de/annotate-03-sheet.png)
+
+<!-- src: 602e7346cb8d -->
+## Ein Element positionieren
+
+<!-- src: 5c2724e6ec99 -->
+“Position” unten in den Elementinfos gibt an, wo sich das ausgewählte Element befindet. Das kann ein
+Text, eine Form, eine Ansicht, eine Stückliste oder eine Komposition sein.
+
+<!-- src: ad30d50617f5 -->
+![Position und Drehung einer Komposition](../images/de/annotate-15-position.png)
+
+<!-- src: ff4f4fe64b3b -->
+Der kleine Rahmen zeigt neun Punkte des Elements: die Ecken, die Seitenmitten und den Mittelpunkt.
+Einer davon bestimmt die Position. “X” und “Y” geben den Abstand zwischen diesem Punkt und demselben
+Punkt des Blatts an. Bei der Ecke unten rechts zum Beispiel liegt das Element mit den Werten 10 und 10
+jeweils 10 mm vom rechten und vom unteren Rand entfernt. Auf dem Blatt verbindet eine gepunktete Linie
+die beiden Punkte. Beim Verschieben des Elements rastet ebenfalls dieser Punkt am Raster ein.
+
+<!-- src: 3b34453e20a7 -->
+Solange “Automatische Verankerung” aktiviert ist, wählt Skraft diesen Punkt selbst. Ändert sich das
+Format des Blatts, behält das Element seinen Platz im freien Raum. Was zentriert war, bleibt also
+zentriert.
+
+<!-- src: c1bed5c82297 -->
+Ein Klick auf einen der neun Punkte verankert das Element dort. Dabei verschiebt sich nichts, aber von
+da an gilt:
+
+<!-- src: 7b4b8a822b2b -->
+- Ändert sich das Format des Blatts, bleibt das Element im gleichen Abstand zu diesem Punkt des Blatts.
+  Ein unten rechts verankertes Schriftfeld eignet sich so für A3 und A4.
+- Ändert sich die Größe des Elements, bleibt dieser Punkt an seinem Platz. Das ist nützlich für einen
+  Titel, der aus einem Feld besteht und zentriert bleiben soll.
+
+<!-- src: c36cee23df9b -->
+Wenn Sie “Automatische Verankerung” wieder aktivieren, wird die Verankerung gelöst. Maßstäbe und Größen
+ändern sich in keinem Fall mit dem Format.
+
+<!-- src: e4e0b73b5952 -->
+### Ein Element drehen
+
+<!-- src: 1e3fd513c679 -->
+Nur ein Element auswählen und die kleine Scheibe darüber ziehen. Das Element dreht sich um seine Mitte.
+Der Winkel rastet alle 15° ein; bei gedrückter Umschalttaste sind nur diese Werte möglich. Einen genauen
+Winkel im Feld “Maße” oder unter der Position bei “Drehung” eingeben.
+
+<!-- src: 226cb28335f8 -->
+Eine Ansicht dreht sich zusammen mit ihren projizierten Ansichten, ihren Maßen und ihren
+Positionsnummern, die sich nicht einzeln drehen lassen. Auch Linien und Kreise lassen sich nicht drehen.
+Um mehrere Elemente gemeinsam zu drehen, fassen Sie sie zu einer [Komposition](#kompositionen) zusammen.
+
+<!-- src: 745676725349 -->
+![Eine um 30° gedrehte Ansicht mit ihren Maßen und der Scheibe darüber](../images/de/annotate-16-turn.png)
 
 <!-- src: 680f5828dd1d -->
 ## Kompositionen
@@ -225,14 +289,9 @@ auf ein anderes Blatt ziehen. “Auf dem Blatt platzieren” im Menü der Kompos
 dieselbe Stelle wie ihre erste Instanz, ein Schriftfeld also in seine Ecke. Im “Navigator” setzt
 “Eine Kopie platzieren” im Menü einer Instanz eine weitere Instanz daneben.
 
-<!-- src: bbaa860ad6d6 -->
-In den Elementinfos einer Instanz bindet “Verankerung” die Instanz an eine Ecke des Papiers (“Unten
-rechts”…). Sie folgt dieser Ecke, wenn sich das Format ändert, sodass sich dasselbe Schriftfeld für
-A3 und A4 eignet. “Frei” löst die Bindung. “X” und “Y” legen die Position der entsprechenden Ecke
-des Begrenzungsrahmens fest, gemessen von dieser Ecke des Papiers. Bei einem Schriftfeld, das unten
-rechts verankert ist und 10 mm Abstand zum Rand hat, ist X also -10 und Y 10. Bei einer freien
-Instanz gelten die Werte für ihre linke untere Ecke, gemessen von der linken unteren Ecke des
-Blatts. “Drehung” dreht die Instanz um die Mitte ihres Begrenzungsrahmens.
+<!-- src: e633b85e2e9c -->
+Eine Instanz lässt sich wie jedes andere Element [positionieren und drehen](#ein-element-positionieren).
+Damit ein Schriftfeld bei einem Formatwechsel in seiner Ecke bleibt, verankern Sie es an dieser Ecke.
 
 <!-- src: fb61ea5e7608 -->
 ![Die Komposition in der Bibliothek](../images/de/annotate-04-composition.png)
@@ -247,10 +306,10 @@ erste Esc nur die Auswahl auf.
 <!-- src: be6794467943 -->
 ![Eine geöffnete Komposition](../images/de/annotate-05-edit.png)
 
-<!-- src: 96df055ef974 -->
+<!-- src: 12713b34c3f3 -->
 “Eindeutig machen” erstellt für eine Instanz eine eigene Kopie der Komposition, die sich unabhängig
 von den anderen bearbeiten lässt. “Gruppierung aufheben” löst die Instanz wieder in einzelne
-Elemente auf dem Blatt auf.
+Elemente auf dem Blatt auf. Sie bleiben so gedreht, wie es die Instanz war.
 
 <!-- src: 440111251a7e -->
 ## Blattvorlagen
