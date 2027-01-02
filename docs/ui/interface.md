@@ -321,7 +321,8 @@ In `apps/skraft/src/kit/widgets.rs`:
   compact title bar); `inert`, a `Plain` one only tells, neither clicked, veiled nor dimmed (a
   size list's « ? »). `Mini { hot }`, a table row's mini-tool, OpenCutList's: no frame, its icon
   fainter than the faint text, the strong text's when hovered or while its row is (`hot`: the
-  tool a click on the row runs; the parts list's). `title_button`, one of a
+  tool a click on the row runs; the parts list's); with an `ink` of its own (a warning), in it,
+  darker when hovered. `title_button`, one of a
   panel's title bar, with its tip and handle (the parts list's, its diagram's).
 - **`TextButton`**, the one text button: egui's framed button, an icon before its label when it
   has one (« + Nouvelle propriété »), a chevron after it when it opens a menu (`menu`:
@@ -356,7 +357,7 @@ In `apps/skraft/src/kit/widgets.rs`:
   of it, Esc or its rows (`ui.close()`), a field of it typed in (the option bar's « » »). An icon's
   face (`MenuFace::Icon`) is an `IconButton` (`Look::Veil`), lit while its menu is open: egui's
   image button kept margins changing with its state, 2 pt narrower hovered, and the menu hung
-  from it moved.
+  from it moved. A table row's (`MenuFace::Mini`) is a `Look::Mini`: the parts list's orientation warning.
 - **`pin_menu`**, the menus choosing what a bar shows (the ribbon's groups, the ▾ of the view
   bar and of the quick tools; `pin_list` in a submenu): each command's row and its pin, all
   rows one width so the pins line up (the widest row's as drawn the frame before, at least
