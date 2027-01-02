@@ -8,8 +8,8 @@ use serde::{Deserialize, Serialize};
 use skraft_i18n::t;
 
 use super::{
-    Border, Container, Drawing, DrawnSheet, Element, ElementComposition, ElementKind, Look, Occurrence, Paper, Place, Presentation,
-    Projection, Sheet, Subject, ViewKind,
+    Border, Container, Drawing, DrawnSheet, Element, ElementComposition, ElementKind, Look, Occurrence, Paper, PaperAnchor, Place,
+    Presentation, Projection, Sheet, Subject, ViewKind,
 };
 use crate::document::{name_base, numbered_name};
 use crate::props::is_key;
@@ -37,6 +37,11 @@ fn parts_at(mut parts: Vec<PlacedPart>, paths: &[EntityPath]) -> Vec<PlacedPart>
 impl Document {
     pub fn drawing(&self) -> &Drawing {
         &self.drawing
+    }
+
+    /// The drawing, to compare a later one with.
+    pub fn shared_drawing(&self) -> std::sync::Arc<Drawing> {
+        self.drawing.clone()
     }
 
     /// The parts a view shows, in its subject's axes, the hidden ones left out, moved apart when
@@ -168,12 +173,12 @@ impl Document {
             let sheet = self.add_sheet(Some(presentation), drawn.name.as_deref(), paper)?;
             first.get_or_insert(sheet);
             let mut ids: Vec<Id> = Vec::new();
-            for kind in &drawn.elements {
-                let mut kind = kind.clone();
+            for element in &drawn.elements {
+                let mut kind = element.kind.clone();
                 if let Some(view) = kind.hung_on_mut() {
                     *view = *ids.get(view.0 as usize).ok_or(Error::Invalid(Refusal::BadElement))?;
                 }
-                ids.push(self.add_element(Container::Sheet(sheet), &kind)?);
+                ids.push(self.add_element(Container::Sheet(sheet), &kind, element.anchor)?);
             }
         }
         first.ok_or(Error::Invalid(Refusal::BadElement))
@@ -188,6 +193,10 @@ impl Document {
             return Err(Error::Invalid(Refusal::BadPaper));
         }
         let s = self.sheet_mut(sheet)?;
+        let from = s.paper;
+        if from != paper {
+            s.elements.iter_mut().for_each(|e| e.follow(from, paper));
+        }
         (s.name, s.paper, s.grid, s.border) = (name.to_owned(), paper, grid, border);
         Ok(())
     }
@@ -345,13 +354,10 @@ impl Document {
             }
             ElementKind::Occurrence(i) => {
                 self.drawing.composition(i.composition).ok_or(Error::NotFound(i.composition))?;
-                if let Container::Composition(b) = container {
-                    if self.drawing.reaches(i.composition, b) {
-                        return Err(Error::Invalid(Refusal::CompositionLoop));
-                    }
-                    if i.place.corner.is_some() {
-                        return Err(Error::Invalid(Refusal::BadElement));
-                    }
+                if let Container::Composition(b) = container
+                    && self.drawing.reaches(i.composition, b)
+                {
+                    return Err(Error::Invalid(Refusal::CompositionLoop));
                 }
                 i.place.is_valid() && i.props.iter().all(|(k, v)| is_key(k) && v.is_valid())
             }
@@ -359,16 +365,19 @@ impl Document {
         if ok { Ok(()) } else { Err(Error::Invalid(Refusal::BadElement)) }
     }
 
-    pub(crate) fn add_element(&mut self, to: Container, kind: &ElementKind) -> Result<Id> {
+    pub(crate) fn add_element(&mut self, to: Container, kind: &ElementKind, anchor: Option<PaperAnchor>) -> Result<Id> {
         if self.drawing.elements_in(to).is_none() {
             return Err(Error::NotFound(match to {
                 Container::Sheet(id) | Container::Composition(id) => id,
             }));
         }
         self.check_element(kind, to, None)?;
+        if anchor.is_some() && !kind.takes_anchor() {
+            return Err(Error::Invalid(Refusal::BadElement));
+        }
         let id = self.fresh_id();
         let list = self.drawing_mut().elements_in_mut(to).expect("checked above");
-        list.push(Element::new(id, kind.clone()));
+        list.push(Element { anchor, ..Element::new(id, kind.clone()) });
         Ok(id)
     }
 
@@ -416,6 +425,26 @@ impl Document {
             e.hidden = hidden.unwrap_or(e.hidden);
             e.locked = locked.unwrap_or(e.locked);
         }
+        Ok(())
+    }
+
+    /// Element `id` held to point `anchor` of the paper (none: placed by itself), where it is.
+    pub(crate) fn set_anchor(&mut self, id: Id, anchor: Option<PaperAnchor>) -> Result<()> {
+        let e = self.drawing_mut().element_mut(id).ok_or(Error::NotFound(id))?;
+        if anchor.is_some() && !e.kind.takes_anchor() {
+            return Err(Error::Invalid(Refusal::BadElement));
+        }
+        e.set_anchor(anchor);
+        Ok(())
+    }
+
+    /// Element `id` turned to `rotation`, as `kind` in its new axes ([`Element::turned`]).
+    pub(crate) fn turn_element(&mut self, id: Id, rotation: f64, kind: &ElementKind) -> Result<()> {
+        if !rotation.is_finite() || (rotation != 0.0 && (!kind.takes_turn() || kind.occurrence().is_some())) {
+            return Err(Error::Invalid(Refusal::BadElement));
+        }
+        self.set_element(id, kind)?;
+        self.drawing_mut().element_mut(id).ok_or(Error::NotFound(id))?.rotation = rotation;
         Ok(())
     }
 
@@ -472,7 +501,6 @@ impl Document {
         let first = *ids.first().ok_or(Error::Invalid(Refusal::BadElement))?;
         let container = self.drawing.container_of(first).ok_or(Error::NotFound(first))?;
         let members = self.families(container, ids)?;
-        let paper = self.paper_of(container);
         let (composition, occurrence) = (self.fresh_id(), self.fresh_id());
         let composition_name = match name {
             Some(n) => self.free_composition_name(n, None),
@@ -486,33 +514,14 @@ impl Document {
         // Where the topmost was: what is drawn over them stays over them.
         let last = list.iter().rposition(|e| members.contains(&e.id)).ok_or(Error::NotFound(first))?;
         let at = last + 1 - members.len();
-        let (mut taken, kept): (Vec<Element>, Vec<Element>) = std::mem::take(list).into_iter().partition(|e| members.contains(&e.id));
+        let (taken, kept): (Vec<Element>, Vec<Element>) = std::mem::take(list).into_iter().partition(|e| members.contains(&e.id));
         *list = kept;
-        list.insert(
-            at,
-            Element::new(
-                occurrence,
-                ElementKind::Occurrence(Occurrence { composition, place: Place::free(DVec2::ZERO), props: Default::default() }),
-            ),
-        );
-        // A composition has no paper: what was anchored on the sheet stays where it is.
-        for e in &mut taken {
-            if let ElementKind::Occurrence(i) = &mut e.kind {
-                i.place = Place { corner: None, at: i.place.origin(paper), rotation: i.place.rotation };
-            }
-        }
+        list.insert(at, Element::new(occurrence, ElementKind::Occurrence(Occurrence::new(composition, Place::at(DVec2::ZERO)))));
         d.compositions.insert(
             composition,
             ElementComposition { id: composition, name: composition_name, named: name.is_some(), elements: taken, source: None },
         );
         Ok(occurrence)
-    }
-
-    fn paper_of(&self, container: Container) -> Option<Paper> {
-        match container {
-            Container::Sheet(s) => self.drawing.sheet(s).map(|s| s.paper),
-            Container::Composition(_) => None,
-        }
     }
 
     /// Occurrence `id` and its composition, with its container.
@@ -524,21 +533,20 @@ impl Document {
         Ok((container, e, i, b))
     }
 
-    /// An occurrence replaced by copies of what its composition holds, where it shows them. Refused
-    /// when turned over what has no rotation of its own. Gives the copies.
+    /// An occurrence replaced by copies of what its composition holds, where it shows
+    /// them, turned with it. Gives the copies.
     pub(crate) fn ungroup_occurrence(&mut self, id: Id) -> Result<Vec<Id>> {
         let (container, e, i, b) = self.occurrence(id)?;
-        let (hidden, locked, rotation) = (e.hidden, e.locked, i.place.rotation);
-        if rotation != 0.0 && b.elements.iter().any(|x| !x.kind.turns()) {
-            return Err(Error::Invalid(Refusal::TurnedOccurrence));
-        }
-        let t: DAffine2 = i.place.transform(self.paper_of(container));
+        let (hidden, locked, anchor, rotation) = (e.hidden, e.locked, e.anchor, i.place.rotation);
+        let t: DAffine2 = i.place.transform();
         let elements = b.elements.clone();
         let mut copies = self.fresh_copies(&elements);
         for c in &mut copies {
-            c.kind = c.kind.placed_by(t, rotation);
+            c.placed_by(t, rotation);
             c.hidden |= hidden;
             c.locked |= locked;
+            // The occurrence's first: what it held together stays so when the paper changes.
+            c.set_anchor(anchor.or(c.anchor).filter(|_| c.kind.takes_anchor()));
         }
         let ids: Vec<Id> = copies.iter().map(|c| c.id).collect();
         let list = self.drawing_mut().elements_in_mut(container).ok_or(Error::NotFound(id))?;

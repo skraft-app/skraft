@@ -258,6 +258,37 @@ impl Editor {
         outcome
     }
 
+    /// `op`, which needs no kernel, within the last step (`History::amend`). False, nothing done,
+    /// while the kernel works or without a step to join.
+    pub(super) fn ride(&mut self, op: &Operation) -> bool {
+        if self.pending.is_some() {
+            return false;
+        }
+        let Ok(Prepared::Done(applied)) = self.document().prepare(op) else { return false };
+        let before = self.history.revision();
+        if !self.history.amend(applied.document) {
+            return false;
+        }
+        self.journal.log(Event::Applied { op: op.label(), revision: self.history.revision() });
+        // The quick tools' card belongs to the step's state: still it.
+        if let Some(card) = &mut self.card {
+            card.follow(before, self.history.revision());
+        }
+        // So does the drawing tool done, kept to make it again (`editor/previous.rs`).
+        self.follow_previous(before, self.history.revision());
+        self.after_change();
+        true
+    }
+
+    /// `op`, which needs no kernel, done to the current document as what follows from it alone
+    /// (`History::complete`): what waits on its state (a name asked, a paste carried) still does.
+    pub fn complete(&mut self, op: &Operation) {
+        if let Ok(Prepared::Done(applied)) = self.document().prepare(op) {
+            self.history.complete(applied.document);
+            self.after_change();
+        }
+    }
+
     /// Takes away the empty modules, all but the active context (docs/model/data-model.md#components-parts-and-modules):
     /// within the last step when it is the one that emptied them (`within_last`: the step just
     /// made; else when the document before it had none such), otherwise as a step of its own —
@@ -269,16 +300,8 @@ impl Editor {
         let keep = self.context_definition();
         let Some(op) = self.document().dropping_empty_modules(keep) else { return };
         let amend = within_last || self.history.previous().is_some_and(|d| d.dropping_empty_modules(keep).is_none());
-        if amend && let Ok(Prepared::Done(applied)) = self.document().prepare(&op) {
-            let before = self.history.revision();
-            if self.history.amend(applied.document) {
-                self.journal.log(Event::Applied { op: op.label(), revision: self.history.revision() });
-                if let Some(card) = &mut self.card {
-                    card.follow(before, self.history.revision());
-                }
-                self.after_change();
-                return;
-            }
+        if amend && self.ride(&op) {
+            return;
         }
         let _ = self.start(op, After::Nothing, false);
     }

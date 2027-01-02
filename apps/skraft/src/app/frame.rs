@@ -11,6 +11,7 @@ impl SkraftApp {
         // every document: one in the background goes on computing.
         for d in self.docs.iter_mut() {
             d.editor.poll();
+            d.sheet.hold_anchored(&self.ctx, &mut d.editor, d.workspace.stage == crate::workspaces::Stage::Sheet);
             // A file the kernel wrote (docs/io/export.md), saved where the user says.
             while let Some((name, bytes)) = d.editor.take_exported() {
                 let ext = std::path::Path::new(&name).extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();

@@ -3,7 +3,7 @@
 use glam::DVec2;
 use skraft_i18n::{t, tp};
 use skraft_model::{
-    Border, Corner, Direction, Drawing, Element, ElementKind, Look, Paper, Place, Sheet, Side, Subject, Value, View, ViewKind, ViewStyle,
+    Border, Direction, Drawing, Element, ElementKind, Look, Paper, PaperAnchor, Sheet, Side, Subject, Value, View, ViewKind, ViewStyle,
     drawing::Occurrence,
 };
 use skraft_model::{Document, Id, Operation, Units};
@@ -13,8 +13,8 @@ use crate::commands::Action;
 use crate::kit::icons;
 use crate::kit::style::Tip;
 use crate::kit::widgets::{
-    Addon, CardHead, Field, OPTION_HEIGHT, Reset, card_abreast, card_check, card_form, card_label, card_row, framed_area, framed_field,
-    joined_fields, joined_least, listed_field,
+    Addon, CardHead, Field, OPTION_HEIGHT, PointUse, Reset, card_abreast, card_check, card_form, card_label, card_row, framed_area,
+    framed_field, joined_fields, listed_field, point_grid,
 };
 use crate::workspaces::common::cards::{PAIR_LEAST, text_field};
 
@@ -74,10 +74,10 @@ pub fn drawing_info(
         return;
     }
     if let Some((id, view)) = crate::workspaces::drawing::sheet::selected_view(editor, st) {
-        view_rows(ui, cx, id, view, st, actions);
+        view_rows(ui, cx, id, view, sheet, st, actions);
         return;
     }
-    sheet_rows(ui, cx, sheet, actions);
+    sheet_rows(ui, cx, sheet, st, actions);
 }
 
 /// What kind of dimension it is, in words (its entity info's type, its navigator row).
@@ -155,7 +155,7 @@ fn element_rows(
         }
     }
     if let ElementKind::PartsTable(t) = &el.kind {
-        parts_table_rows(ui, cx, id, t, st, actions);
+        parts_table_rows(ui, cx, el, t, st, actions);
     }
     if let ElementKind::Marks(m) = &el.kind {
         marks_rows(ui, cx, id, m, st, actions);
@@ -165,8 +165,10 @@ fn element_rows(
     }
     // An occurrence: its definition, its place, its values.
     if let ElementKind::Occurrence(i) = &el.kind {
-        occurrence_rows(ui, cx, id, i, sheet, (&st.open, st.box_of(id)), actions);
+        occurrence_rows(ui, cx, el, i, sheet, &st.open, actions);
     }
+    // Where it is comes last, whatever it is: after what it shows and how.
+    position_rows(ui, cx, el, sheet, (&st.open, st.place_of(d, id)), actions);
 }
 
 /// What a note says, typed: a machining's until then, and again once emptied.
@@ -376,18 +378,28 @@ fn marks_rows(
 fn parts_table_rows(
     ui: &mut egui::Ui,
     cx: DrawingCx<'_>,
-    id: Id,
+    el: &Element,
     t: &skraft_model::PartsTable,
     st: &mut crate::workspaces::drawing::sheet::SheetState,
     actions: &mut Vec<Action>,
 ) {
     use skraft_model::{PartsTable, TableColumn};
-    let set = |t: PartsTable| Action::apply(Operation::SetElement { element: id, kind: ElementKind::PartsTable(t) });
+    let id = el.id;
+    let shown = st.box_of(id);
+    let put = |kind: ElementKind| Action::apply(Operation::SetElement { element: id, kind });
+    // Whatever it was placed by, the point it is held by stays.
+    let set = |t: PartsTable| {
+        put(ElementKind::PartsTable(match shown {
+            Some(b) => t.placed_by(el.held_own(), b),
+            None => t,
+        }))
+    };
     hung_on_row(ui, cx, t.view, st);
     alike_row(ui, cx, t.view, &t.groups, st, actions);
     let default = t!("drawing.parts_table.text_default", size = mm(skraft_model::TABLE_TEXT_MM));
     if let Some(text) = text_height_row(ui, cx, id, t.text, default) {
-        actions.push(set(PartsTable { text, ..t.clone() }));
+        let held = st.box_of(id).map_or(t.at, |(lo, hi)| el.held_own().of_box(lo, hi));
+        actions.push(put(el.kind.with_text_size(text, held)));
     }
     groups_row(ui, cx, id, t.view, &t.groups, st, |groups| actions.push(set(PartsTable { groups, ..t.clone() })));
     let mut on = t.by_group;
@@ -458,21 +470,21 @@ fn dim_layout_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, id: Id, dim: &skraft_mo
 /// (`shown`, its box).
 fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, shown: Option<(DVec2, DVec2)>, actions: &mut Vec<Action>) {
     let DrawingCx { d, field, .. } = cx;
-    let ElementKind::Text { at, text, size, centred } = &el.kind else { return };
+    // Whatever it was placed by, the point it is held by stays.
+    let kind = shown.map_or_else(|| el.kind.clone(), |b| el.held_at(el.held_by(), b));
+    let ElementKind::Text { at, text, size, by } = &kind else { return };
     let id = el.id;
-    let put = |at: DVec2, text: String, size: f64, centred: bool| {
-        Action::apply(Operation::SetElement { element: id, kind: ElementKind::Text { at, text, size, centred } })
-    };
-    let set = |text: String, size: f64| put(*at, text, size, *centred);
+    let put = |kind: ElementKind| Action::apply(Operation::SetElement { element: id, kind });
+    let set = |text: String| put(ElementKind::Text { at: *at, text, size: *size, by: *by });
     card_label(ui, t!("panel.entity_info.text"));
     ui.vertical(|ui| {
         let look = Field { empty_applies: true, handle: Some("drawing_text".into()), ..Field::text(field) };
         let key = ui.make_persistent_id(("drawing_text", id.0));
         if let Some(words) = framed_area(ui, key, text, look) {
-            actions.push(set(words, *size));
+            actions.push(set(words));
         }
         // A field put at the end (docs/ui/drawing.md#fields).
-        let append = |f: &str| set(format!("{text}{{{f}}}"), *size);
+        let append = |f: &str| set(format!("{text}{{{f}}}"));
         field_menu(ui, d, id, &append, actions);
     });
     card_label(ui, t!("panel.entity_info.text_size"));
@@ -485,17 +497,8 @@ fn text_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, el: &Element, shown: Option<(
         && let Ok(v) = skraft_model::measure::length(&typed, &units, *size)
     {
         let range = skraft_model::TEXT_RANGE;
-        actions.push(set(text.clone(), v.clamp(*range.start(), *range.end())));
-    }
-    // It stays where it is shown, whichever point of it is kept.
-    let mut on = *centred;
-    let check = card_check(ui, &mut on, t!("panel.entity_info.text_centred"), true).tip(t!("panel.entity_info.text_centred_tip"));
-    crate::kit::handles::publish(|| "drawing_text_centred".into(), check.rect);
-    if check.changed()
-        && let Some((lo, hi)) = shown
-    {
-        let x = if on { (lo.x + hi.x) / 2.0 } else { lo.x };
-        actions.push(put(DVec2::new(x, at.y), text.clone(), *size, on));
+        let held = shown.map_or(*at, |(lo, hi)| el.held_own().of_box(lo, hi));
+        actions.push(put(kind.with_text_size(Some(v.clamp(*range.start(), *range.end())), held)));
     }
 }
 
@@ -533,82 +536,24 @@ fn field_menu(ui: &mut egui::Ui, d: &Drawing, id: Id, append: &dyn Fn(&str) -> A
     });
 }
 
-/// An occurrence's definition, place and values; `open` the occurrences entered, `bx` its box
-/// in their axes (last frame).
+/// An occurrence's definition and values; `open` the occurrences entered.
 fn occurrence_rows(
     ui: &mut egui::Ui,
     cx: DrawingCx<'_>,
-    id: Id,
+    el: &Element,
     i: &Occurrence,
     sheet: &Sheet,
-    (open, bx): (&[Id], Option<(DVec2, DVec2)>),
+    open: &[Id],
     actions: &mut Vec<Action>,
 ) {
     let DrawingCx { doc, d, field, .. } = cx;
-    let set_place = |place: Place| {
-        Action::apply(Operation::SetElement { element: id, kind: ElementKind::Occurrence(Occurrence { place, ..i.clone() }) })
-    };
+    let id = el.id;
     let composition = d.composition(i.composition);
     if let Some(b) = composition {
         card_label(ui, t!("panel.entity_info.name"));
         if let Some(name) = text_field(ui, (id, 12), &b.name, field) {
             actions.push(Action::apply(Operation::RenameComposition { composition: b.id, name }));
         }
-    }
-    // A corner of the paper only right on a sheet; changing it keeps it where it is.
-    if open.is_empty() {
-        let label = |c: Option<Corner>| match c {
-            None => t!("drawing.anchor.free"),
-            Some(Corner::BottomLeft) => t!("drawing.anchor.bottom_left"),
-            Some(Corner::BottomRight) => t!("drawing.anchor.bottom_right"),
-            Some(Corner::TopLeft) => t!("drawing.anchor.top_left"),
-            Some(Corner::TopRight) => t!("drawing.anchor.top_right"),
-        };
-        card_label(ui, t!("panel.entity_info.anchor"));
-        crate::kit::widgets::ChoiceList::new(("drawing_anchor", id.0), label(i.place.corner)).width(field).show(ui, |list| {
-            for c in [None, Some(Corner::BottomLeft), Some(Corner::BottomRight), Some(Corner::TopLeft), Some(Corner::TopRight)] {
-                if list.item(i.place.corner == c, label(c)) && i.place.corner != c {
-                    actions.push(set_place(i.place.with_corner(c, sheet.paper)));
-                }
-            }
-        });
-    }
-    // Its box's corner the anchor names, not its origin, which nothing shows.
-    let corner = bx.map_or(DVec2::ZERO, |(lo, hi)| box_corner(i.place.corner, lo, hi) - i.place.origin(Some(sheet.paper)));
-    let at = i.place.at;
-    let shown = at + corner;
-    let turn = Value::Angle(i.place.rotation);
-    let settings = cx.doc.settings();
-    // Each after its letter, as a part's position: X, Y, its turn.
-    let ink = ui.visuals().weak_text_color();
-    let rows = [
-        (Addon::Letter("X", ink), 13, Value::Length(shown.x)),
-        (Addon::Letter("Y", ink), 14, Value::Length(shown.y)),
-        (Addon::Icon(&icons::DIM_ANGLE, ink), 15, turn),
-    ];
-    card_label(ui, t!("panel.entity_info.position"));
-    let least = joined_least(ui, [0, 1, 2].map(|k| rows[k].2.exact(settings)));
-    let mut typed = None;
-    joined_fields::<3>(ui, least, |ui, k, width| {
-        let (addon, key, value) = &rows[k];
-        let tip = (k == 2).then(|| t!("panel.entity_info.rotation"));
-        let f = Field { tip: tip.as_deref(), ..Field::joined(width, *addon, "0") };
-        if let Some(v) = typed_field(ui, (id, *key), value, settings, f) {
-            typed = Some((k, v));
-        }
-    });
-    match typed {
-        Some((0, Value::Length(x))) => actions.push(set_place(Place { at: DVec2::new(x - corner.x, at.y), ..i.place })),
-        Some((1, Value::Length(y))) => actions.push(set_place(Place { at: DVec2::new(at.x, y - corner.y), ..i.place })),
-        _ => {}
-    }
-    if let Some((2, Value::Angle(r))) = typed {
-        // About its box's middle, which stays where it is.
-        let place = match bx {
-            Some((lo, hi)) => turned_about(i.place, sheet.paper, (lo + hi) / 2.0, r),
-            None => Place { rotation: r, ..i.place },
-        };
-        actions.push(set_place(place));
     }
     if let Some(b) = composition {
         let names = field_rows(d.field_names(&b.elements), Some(&i.props));
@@ -617,23 +562,116 @@ fn occurrence_rows(
     }
 }
 
-/// The corner of box `lo`–`hi` an occurrence's X and Y give: the one of its anchor's corner of
-/// the paper, its low one when free (docs/ui/drawing.md#entity-info).
-fn box_corner(corner: Option<Corner>, lo: DVec2, hi: DVec2) -> DVec2 {
-    match corner {
-        None | Some(Corner::BottomLeft) => lo,
-        Some(Corner::BottomRight) => DVec2::new(hi.x, lo.y),
-        Some(Corner::TopLeft) => DVec2::new(lo.x, hi.y),
-        Some(Corner::TopRight) => hi,
+/// The least side of the nine points beside a position (points).
+const POINTS_SIDE: f32 = 54.0;
+
+/// Where `el` is, when it has a place of its own, last in its info: the nine points of its box
+/// `bx` (last frame, in its own axes), the one it is placed by beside its X and Y on the sheet —
+/// where the occurrence open puts it — from the same point of the paper, into it
+/// ([`PaperAnchor::distance_to`]), and whether it is anchored by itself
+/// (docs/ui/drawing.md#the-point-an-element-is-held-by); then its rotation, about its middle.
+fn position_rows(
+    ui: &mut egui::Ui,
+    cx: DrawingCx<'_>,
+    el: &Element,
+    sheet: &Sheet,
+    (open, bx): (&[Id], Option<(DVec2, DVec2)>),
+    actions: &mut Vec<Action>,
+) {
+    let Some((lo, hi)) = bx.filter(|_| el.kind.takes_anchor()) else { return };
+    let settings = cx.doc.settings();
+    let Some((_, level)) = cx.d.opened(sheet.id, open) else { return };
+    let by = el.held_by();
+    let held = el.box_axes().transform_point2(el.held_own().of_box(lo, hi));
+    let (at, way) = (by.distance_to(sheet.paper, level.transform_point2(held)), by.inward());
+    let moved = |offset: DVec2| el.kind.dragged((level * el.axes()).inverse().transform_vector2(offset * way));
+    let level_turn = level.matrix2.x_axis.to_angle();
+    // Each after its letter, as a part's position: X, Y, its turn.
+    let ink = ui.visuals().weak_text_color();
+    let rows = [(Addon::Letter("X", ink), 13, Value::Length(at.x)), (Addon::Letter("Y", ink), 14, Value::Length(at.y))];
+    let mut typed = None;
+    let mut cell = |ui: &mut egui::Ui, k: usize, width: f32| {
+        let (addon, key, value) = &rows[k];
+        let tip = Some(distance_name(by, k));
+        let f = Field { tip: tip.as_deref(), ..Field::joined(width, *addon, "0") };
+        if let Some(v) = typed_field(ui, (el.id, *key), value, settings, f) {
+            typed = Some((k, v));
+        }
+    };
+    let set = |anchor| Action::apply(Operation::SetAnchor { element: el.id, anchor });
+    card_label(ui, t!("panel.entity_info.position"));
+    ui.horizontal_top(|ui| {
+        let side = (OPTION_HEIGHT * 2.0).max(POINTS_SIDE);
+        let used = PaperAnchor::ALL.iter().position(|a| *a == by).unwrap_or_default();
+        let look = if el.anchor.is_some() { PointUse::Chosen } else { PointUse::Default };
+        if let Some(k) = point_grid(ui, side, (used, look), |k| anchor_name(PaperAnchor::ALL[k]), "drawing_anchor") {
+            let by = PaperAnchor::ALL[k];
+            // A text and a parts list are placed by it too: it stays there as they change.
+            let placed = el.held_at(by, (lo, hi));
+            let anchored = Operation::SetAnchor { element: el.id, anchor: Some(by) };
+            actions.push(Action::apply(if placed == el.kind {
+                anchored
+            } else {
+                Operation::Batch(vec![anchored, Operation::SetElement { element: el.id, kind: placed }])
+            }));
+        }
+        ui.vertical(|ui| {
+            // Under each other, beside the points.
+            joined_fields::<2>(ui, f32::INFINITY, &mut cell);
+        });
+    });
+    let mut on = el.anchor.is_none();
+    let tip = if open.is_empty() { t!("drawing.anchor.automatic_tip") } else { t!("drawing.anchor.automatic_inside_tip") };
+    let check = card_check(ui, &mut on, t!("drawing.anchor.automatic"), true).tip(tip);
+    crate::kit::handles::publish(|| "drawing_anchor_automatic".into(), check.rect);
+    if check.changed() {
+        actions.push(set((!on).then_some(by)));
+    }
+    let kind = match typed {
+        Some((0, Value::Length(x))) => Some(moved(DVec2::new(x - at.x, 0.0))),
+        Some((1, Value::Length(y))) => Some(moved(DVec2::new(0.0, y - at.y))),
+        _ => None,
+    };
+    actions.extend(kind.map(|kind| Action::apply(Operation::SetElement { element: el.id, kind })));
+    if !el.kind.takes_turn() {
+        return;
+    }
+    // Apart from its position: about its middle, whichever point that is given of.
+    card_label(ui, t!("panel.entity_info.rotation"));
+    let value = Value::Angle(skraft_model::kernel::profile::wrapped(el.turn() + level_turn));
+    let f = Field { addon: Some(Addon::Icon(&icons::DIM_ANGLE, ink)), ..Field::number(cx.field, "0") };
+    if let Some(Value::Angle(r)) = typed_field(ui, (el.id, 15), &value, settings, f) {
+        let el = el.turned(r - level_turn, (lo, hi));
+        actions.push(Action::apply(Operation::TurnElement { element: el.id, rotation: el.rotation, kind: el.kind }));
     }
 }
 
-/// Place `place` turned to `rotation` about point `c` of its container (on `paper`), its anchor
-/// kept.
-fn turned_about(place: Place, paper: skraft_model::Paper, c: DVec2, rotation: f64) -> Place {
-    let origin = c + DVec2::from_angle(rotation - place.rotation).rotate(place.origin(Some(paper)) - c);
-    let at = origin - place.corner.map_or(DVec2::ZERO, |k| k.on(paper));
-    Place { at, rotation, ..place }
+/// What the X (`axis` 0) or the Y (1) of an element anchored by `a` measures.
+fn distance_name(a: PaperAnchor, axis: usize) -> String {
+    let share = a.of_box(DVec2::ZERO, DVec2::ONE).to_array()[axis];
+    match (axis, share) {
+        (0, 0.0) => t!("drawing.anchor.from_left"),
+        (0, 1.0) => t!("drawing.anchor.from_right"),
+        (0, _) => t!("drawing.anchor.from_middle_x"),
+        (_, 0.0) => t!("drawing.anchor.from_bottom"),
+        (_, 1.0) => t!("drawing.anchor.from_top"),
+        _ => t!("drawing.anchor.from_middle_y"),
+    }
+}
+
+/// What a point of the paper is called.
+fn anchor_name(a: PaperAnchor) -> String {
+    match a {
+        PaperAnchor::TopLeft => t!("drawing.anchor.top_left"),
+        PaperAnchor::Top => t!("drawing.anchor.top"),
+        PaperAnchor::TopRight => t!("drawing.anchor.top_right"),
+        PaperAnchor::Left => t!("drawing.anchor.left"),
+        PaperAnchor::Center => t!("drawing.anchor.center"),
+        PaperAnchor::Right => t!("drawing.anchor.right"),
+        PaperAnchor::BottomLeft => t!("drawing.anchor.bottom_left"),
+        PaperAnchor::Bottom => t!("drawing.anchor.bottom"),
+        PaperAnchor::BottomRight => t!("drawing.anchor.bottom_right"),
+    }
 }
 
 /// The least width of a view's style beside its tangent edges (points).
@@ -645,6 +683,7 @@ fn view_rows(
     cx: DrawingCx<'_>,
     id: Id,
     view: &View,
+    sheet: &Sheet,
     st: &mut crate::workspaces::drawing::sheet::SheetState,
     actions: &mut Vec<Action>,
 ) {
@@ -727,6 +766,9 @@ fn view_rows(
     }
     if let Some(border) = view.border.and_then(|w| border_width_row(ui, cx, id, w, cx.field)) {
         actions.push(set(View { border: Some(border), ..view.clone() }));
+    }
+    if let Some(el) = d.element(id) {
+        position_rows(ui, cx, el, sheet, (&st.open, st.place_of(d, id)), actions);
     }
 }
 
@@ -832,7 +874,11 @@ fn base_view_rows(
 ) {
     let DrawingCx { editor, doc, d, field, .. } = cx;
     let ViewKind::Base { subject, look, scale, at } = &view.kind else { return };
-    let set = |v: View| Action::apply(Operation::SetElement { element: id, kind: ElementKind::View(v) });
+    // Another size of it: the point it is held by stays.
+    let set = |v: View| {
+        let v = crate::workspaces::drawing::sheet::framer::held(editor, id, view, v);
+        Action::apply(Operation::SetElement { element: id, kind: ElementKind::View(v) })
+    };
     view_subject_row(ui, doc, st, id, subject, field);
     // Another scale shows the same part of it; another direction, the whole.
     let was = look;
@@ -916,12 +962,21 @@ fn projected_view_rows(ui: &mut egui::Ui, d: &Drawing, id: Id, view: &View) {
 }
 
 /// The rows of the sheet.
-fn sheet_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: &mut Vec<Action>) {
+fn sheet_rows(
+    ui: &mut egui::Ui,
+    cx: DrawingCx<'_>,
+    sheet: &Sheet,
+    st: &mut crate::workspaces::drawing::sheet::SheetState,
+    actions: &mut Vec<Action>,
+) {
     let DrawingCx { doc, d, units, field, .. } = cx;
     let id = sheet.id;
     let paper = sheet.paper;
-    let set_paper = |p: Paper| {
-        Action::apply(Operation::SetSheet { sheet: id, name: sheet.name.clone(), paper: p, grid: sheet.grid, border: sheet.border })
+    let ctx = ui.ctx().clone();
+    // The sheet framed again: an A4 made from an A0 would be a stamp on the board.
+    let mut set_paper = |p: Paper| {
+        st.frame_sheet(id);
+        Action::apply(crate::workspaces::drawing::sheet::repaper::set_paper(&ctx, cx.editor, sheet, p))
     };
     CardHead::new(icons::SHEET, t!("panel.entity_info.type_sheet")).show(ui);
     card_label(ui, t!("panel.entity_info.name"));
@@ -932,24 +987,30 @@ fn sheet_rows(ui: &mut egui::Ui, cx: DrawingCx<'_>, sheet: &Sheet, actions: &mut
         if k == 0 {
             card_label(ui, t!("panel.entity_info.paper"));
             let (sizes, chosen) = crate::workspaces::common::paper::sizes(paper, units);
-            crate::kit::widgets::ChoiceList::new(("drawing_paper", id.0), sizes[chosen].0.clone()).width(width).show(ui, |list| {
-                for (k, (name, p)) in sizes.iter().enumerate() {
-                    if list.item(k == chosen, name) && k != chosen {
-                        actions.push(set_paper(*p));
+            crate::kit::widgets::ChoiceList::new(("drawing_paper", id.0), sizes[chosen].0.clone())
+                .width(width)
+                .handle("drawing_paper")
+                .show(ui, |list| {
+                    for (k, (name, p)) in sizes.iter().enumerate() {
+                        if list.item(k == chosen, name) && k != chosen {
+                            actions.push(set_paper(*p));
+                        }
                     }
-                }
-            });
+                });
         } else {
             card_label(ui, t!("panel.entity_info.orientation"));
             use crate::workspaces::common::paper::{ORIENTATIONS, orientation};
             let portrait = paper.is_portrait();
-            crate::kit::widgets::ChoiceList::new(("drawing_orientation", id.0), orientation(portrait)).width(width).show(ui, |list| {
-                for o in ORIENTATIONS {
-                    if list.item(portrait == o, orientation(o)) && o != portrait {
-                        actions.push(set_paper(paper.oriented(o)));
+            crate::kit::widgets::ChoiceList::new(("drawing_orientation", id.0), orientation(portrait))
+                .width(width)
+                .handle("drawing_orientation")
+                .show(ui, |list| {
+                    for o in ORIENTATIONS {
+                        if list.item(portrait == o, orientation(o)) && o != portrait {
+                            actions.push(set_paper(paper.oriented(o)));
+                        }
                     }
-                }
-            });
+                });
         }
     });
     sheet_grid_row(ui, cx, sheet, actions);
@@ -1146,7 +1207,7 @@ fn document_info(ui: &mut egui::Ui, doc: &Document, title: &str, field: f32, act
     value_rows(ui, doc, &ValuesOn::Document, names, field, actions);
 }
 
-/// The entity info of a presentation: its name, its sheets, where its projected views go, the
+/// The entity info of a presentation: its name, where its projected views go, the
 /// values of its fields.
 fn presentation_info(ui: &mut egui::Ui, doc: &Document, p: &skraft_model::Presentation, field: f32, actions: &mut Vec<Action>) {
     use skraft_model::Projection;
@@ -1156,8 +1217,6 @@ fn presentation_info(ui: &mut egui::Ui, doc: &Document, p: &skraft_model::Presen
     if let Some(name) = text_field(ui, (p.id, 18), &p.name, field) {
         actions.push(Action::apply(Operation::SetPresentation { presentation: p.id, name, projection: p.projection }));
     }
-    card_label(ui, t!("panel.entity_info.sheets"));
-    ui.label(p.sheets.len().to_string());
     card_label(ui, t!("panel.entity_info.projection"));
     let label = |x: Projection| match x {
         Projection::FirstAngle => t!("drawing.projection.first_angle"),
@@ -1185,40 +1244,5 @@ fn field_name(f: &str) -> String {
         "sheet.count" => t!("drawing.field.sheet_count"),
         "scale" => t!("drawing.field.scale"),
         other => other.to_owned(),
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use skraft_model::{Corner, Paper, Place};
-
-    use super::*;
-
-    #[test]
-    fn an_occurrence_is_placed_by_its_box_s_corner_of_its_anchor() {
-        // A title block 40 × 20 at the bottom right of an A4, 10 mm in, its origin at its middle.
-        let paper = Paper::A4;
-        let (lo, hi) = (DVec2::new(247.0, 10.0), DVec2::new(287.0, 30.0));
-        let place = Place::anchored(Corner::BottomRight, DVec2::new(-30.0, 20.0));
-        assert_eq!(place.origin(Some(paper)), DVec2::new(267.0, 20.0));
-        let shown = |p: Place| p.at + box_corner(p.corner, lo, hi) - p.origin(Some(paper));
-        assert_eq!(shown(place), DVec2::new(-10.0, 10.0));
-        // Free, the same box: its low corner on the sheet.
-        assert_eq!(shown(place.with_corner(None, paper)), lo);
-        assert_eq!(shown(place.with_corner(Some(Corner::TopLeft), paper)), DVec2::new(247.0, 30.0 - 210.0));
-    }
-
-    #[test]
-    fn an_occurrence_turns_about_its_box_s_middle() {
-        let paper = Paper::A4;
-        // Its origin 20 left of the middle (267, 20), anchored at the bottom right.
-        let place = Place::anchored(Corner::BottomRight, DVec2::new(-50.0, 20.0));
-        let turned = turned_about(place, paper, DVec2::new(267.0, 20.0), std::f64::consts::FRAC_PI_2);
-        // A quarter turn takes the origin 20 below the middle; the anchor stays.
-        assert!(turned.origin(Some(paper)).distance(DVec2::new(267.0, 0.0)) < 1e-9);
-        assert_eq!((turned.corner, turned.rotation), (Some(Corner::BottomRight), std::f64::consts::FRAC_PI_2));
-        // Turned back: where it was.
-        let back = turned_about(turned, paper, DVec2::new(267.0, 20.0), 0.0);
-        assert!(back.at.distance(place.at) < 1e-9);
     }
 }

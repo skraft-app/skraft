@@ -1,5 +1,7 @@
 //! What the pointer snaps on while drawing or moving on a sheet.
 
+use skraft_model::corners_through;
+
 use super::*;
 
 /// Where the pointer aims on a sheet (docs/ui/drawing.md#snapping).
@@ -51,7 +53,7 @@ pub(super) fn snap_points(e: &Editor, d: &Drawing, views: &mut ViewsCache, sheet
         let el = shown.element;
         match &el.kind {
             ElementKind::Rect { min, max } | ElementKind::Image { min, max, .. } => {
-                align.extend(corners(*min, *max).map(|q| (t.transform_point2(q), SnapKind::End)));
+                align.extend(corners_through(t, (*min, *max)).map(|q| (q, SnapKind::End)));
                 align.extend(middles(*min, *max).map(|q| (t.transform_point2(q), SnapKind::Midpoint)));
             }
             ElementKind::Line { from, to } => {
@@ -68,7 +70,7 @@ pub(super) fn snap_points(e: &Editor, d: &Drawing, views: &mut ViewsCache, sheet
                 let Some(r) = d.resolve_as(el.id, shown.projection) else { continue };
                 let data = views.get(e, el.id, &r);
                 let (lo, hi) = v.aligned(frame_of(&r, data.bx3.map(|(lo, hi)| (lo.truncate(), hi.truncate()))));
-                align.extend(corners(lo, hi).map(|q| (t.transform_point2(q), SnapKind::End)));
+                align.extend(corners_through(t, (lo, hi)).map(|q| (q, SnapKind::End)));
                 on.extend(data.snaps(e, &r).vertices.iter().map(|v| (t.transform_point2(v.3), SnapKind::End)));
             }
             _ => {}
@@ -76,11 +78,6 @@ pub(super) fn snap_points(e: &Editor, d: &Drawing, views: &mut ViewsCache, sheet
     }
     on.extend(align.iter().copied());
     (on, align.into_iter().map(|(q, _)| q).collect())
-}
-
-/// Box `lo`–`hi`'s corners, from its low one, anticlockwise.
-fn corners(lo: DVec2, hi: DVec2) -> [DVec2; 4] {
-    [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)]
 }
 
 /// Box `lo`–`hi`'s sides' middles: bottom, right, top, left.
@@ -98,7 +95,7 @@ pub(super) fn paper_points(s: &Sheet, whole: bool) -> Vec<Snap> {
     boxes.extend(s.border.map(|b| (DVec2::splat(b.margin), size - DVec2::splat(b.margin))));
     let mut out = Vec::new();
     for (lo, hi) in boxes {
-        out.extend(corners(lo, hi).map(|q| (q, SnapKind::End)));
+        out.extend(corners_through(DAffine2::IDENTITY, (lo, hi)).map(|q| (q, SnapKind::End)));
         if whole {
             out.extend(middles(lo, hi).map(|q| (q, SnapKind::Midpoint)));
         }
@@ -162,7 +159,7 @@ pub(super) fn aim_at(on: &[Snap], align: &[DVec2], p: DVec2, reach: f64, from: O
 }
 
 /// Where the pointer at `p` (in the axes of the level open) aims for the shape being drawn or
-/// the handle being dragged, `from` in those axes too; `lock` (Shift, a line): its direction
+/// the handle being dragged (in its element's; `place`: from those axes to the sheet's), `from` in them too; `lock` (Shift, a line): its direction
 /// from where it started kept horizontal or vertical, the nearer. Snapped on the sheet, its
 /// points and grid, and given back in those axes.
 #[allow(clippy::too_many_arguments)]
@@ -170,6 +167,7 @@ pub(super) fn aim_for(
     e: &Editor,
     st: &mut SheetState,
     sheet: Id,
+    place: DAffine2,
     zoom: f64,
     p: DVec2,
     skip: Option<Id>,
@@ -178,7 +176,6 @@ pub(super) fn aim_for(
 ) -> Aim {
     let d = e.document().drawing();
     let grid = d.sheet(sheet).map_or(0.0, |s| s.grid);
-    let place = d.opened(sheet, &st.open).map_or(DAffine2::IDENTITY, |(_, t)| t);
     let (p, from) = (place.transform_point2(p), from.map(|f| place.transform_point2(f)));
     let open = st.open.clone();
     let (on, align) = sheet_points(e, d, &mut st.views, sheet, &open, skip.as_slice(), true);
@@ -217,6 +214,11 @@ pub(super) struct Moving {
     pub(super) from: DVec2,
     /// Its box on the sheet as it was, if it has one.
     pub(super) bounds: Option<(DVec2, DVec2)>,
+    /// The points of it that snap on others: its corners, its own when it is one element, turned
+    /// with it.
+    pub(super) corners: [DVec2; 4],
+    /// The point of it the grid takes.
+    pub(super) held: DVec2,
     /// The sheet's points it snaps on and aligns with, what moves with it left out.
     pub(super) on: Vec<Snap>,
     pub(super) align: Vec<DVec2>,
@@ -238,10 +240,11 @@ fn free_axes(d: &Drawing, moved: &[Id], normals: &HashMap<Id, DVec2>) -> (bool, 
     for id in moved.iter().filter(|id| !carried(d, **id, moved)) {
         match d.element(*id).map(|el| &el.kind) {
             Some(ElementKind::View(View { kind: ViewKind::Projected { side, .. }, .. })) => {
-                let along_x = side.dir().x != 0.0;
-                free = (free.0 && along_x, free.1 && !along_x);
+                let way = d.axes_of(*id).transform_vector2(side.dir());
+                free = (free.0 && way.y.abs() < 1e-9, free.1 && way.x.abs() < 1e-9);
             }
             Some(ElementKind::Dimension(_)) if let Some(n) = normals.get(id) => {
+                let n = d.axes_of(*id).transform_vector2(*n);
                 free = (free.0 && n.y.abs() < 1e-9, free.1 && n.x.abs() < 1e-9);
             }
             _ => {}
@@ -253,16 +256,20 @@ fn free_axes(d: &Drawing, moved: &[Id], normals: &HashMap<Id, DVec2>) -> (bool, 
 /// The selection taken at `from` (axes of the level `to`, put on the sheet by `place`).
 pub(super) fn start_moving(e: &Editor, st: &mut SheetState, sheet: Id, to: Container, place: DAffine2, from: DVec2) -> Moving {
     let d = e.document().drawing();
-    let mut bounds: Option<(DVec2, DVec2)> = None;
-    let aligned = |id: &Id| {
-        let frame = *st.boxes.get(id)?;
-        Some(d.view(*id).map_or(frame, |v| v.aligned(frame)))
-    };
-    for (lo, hi) in st.selected.iter().filter_map(aligned) {
-        for q in [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| place.transform_point2(q)) {
-            bounds = Some(bounds.map_or((q, q), |(a, z)| (a.min(q), z.max(q))));
+    let boxes: Vec<(DAffine2, (DVec2, DVec2))> =
+        st.selected.iter().filter_map(|id| Some((place * d.box_axes_of(*id), st.place_of(d, *id)?))).collect();
+    let bounds = boxes.iter().map(|(t, b)| skraft_model::box_through(*t, *b)).reduce(around);
+    // Of one alone, its own corners, and the point its entity info gives the position of.
+    let (corners, held) = match (&boxes[..], &st.selected[..]) {
+        ([(t, b)], [id]) => {
+            let by = d.element(*id).map_or(PaperAnchor::BottomLeft, |el| el.held_own());
+            (corners_through(*t, *b), t.transform_point2(by.of_box(b.0, b.1)))
         }
-    }
+        _ => {
+            let b = bounds.unwrap_or_default();
+            (corners_through(DAffine2::IDENTITY, b), b.0)
+        }
+    };
     // What moves with it is no target: a view's projections and dimensions.
     let hung: Vec<Id> = st.selected.iter().copied().filter(|id| d.element(*id).is_some_and(|el| el.kind.carried_by().is_some())).collect();
     let mut skip = e.document().families(to, &hung).unwrap_or(hung);
@@ -282,37 +289,38 @@ pub(super) fn start_moving(e: &Editor, st: &mut SheetState, sheet: Id, to: Conta
         .collect();
     let normals = dims.into_iter().filter_map(|(id, dim)| Some((id, dim_normal(e, st, dim)?))).collect();
     let free = free_axes(d, &st.selected, &normals);
-    Moving { from, bounds, on, align, centre, free, normals, turned }
+    Moving { from, bounds, corners, held, on, align, centre, free, normals, turned }
 }
 
 impl Moving {
     /// The offset (in the level's axes) for the pointer gone `offset` from where it took it, and
     /// what it snapped on. An axis it cannot go along in a turned level: not snapped at all.
     pub(super) fn aim(&self, place: DAffine2, offset: DVec2, reach: f64, grid: f64) -> (DVec2, Option<Aim>) {
-        let Some((lo, hi)) = self.bounds else { return (offset, None) };
+        let Some(bounds) = self.bounds else { return (offset, None) };
         if self.turned && self.free != (true, true) {
             return (offset, None);
         }
         let on_sheet = place.transform_vector2(offset);
-        let (snapped, aim) = aim_box(&self.on, &self.align, self.centre, lo, hi, on_sheet, reach, grid, self.free);
+        let (snapped, aim) =
+            aim_box(&self.on, &self.align, self.centre, bounds, (self.corners, self.held), on_sheet, reach, grid, self.free);
         // Unchanged, exactly: no rounding through the level's axes.
         let out = if snapped == on_sheet { offset } else { place.inverse().transform_vector2(snapped) };
         (out, Some(aim))
     }
 }
 
-/// Box `lo`–`hi` dragged by `offset`, snapped (all on the sheet): one of its corners or its
+/// Box `lo`–`hi` dragged by `offset`, snapped (all on the sheet): one of its `corners` or its
 /// centre on the nearest point within reach, its centre alone on the paper's `centre`; else, each
 /// axis apart, one of its sides or its middle aligned with the nearest point within reach, its
-/// middle alone with `centre`; else its low side on the grid (step `grid`, 0: none). `free`: the
+/// middle alone with `centre`; else its point `held` on the grid (step `grid`, 0: none). `free`: the
 /// axes it can move along. The offset, and the marks to draw.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn aim_box(
     on: &[Snap],
     align: &[DVec2],
     centre: Option<DVec2>,
-    lo: DVec2,
-    hi: DVec2,
+    (lo, hi): (DVec2, DVec2),
+    (corners, held): ([DVec2; 4], DVec2),
     offset: DVec2,
     reach: f64,
     grid: f64,
@@ -321,7 +329,7 @@ pub(super) fn aim_box(
     let (lo, hi) = (lo + offset, hi + offset);
     let middle = (lo + hi) / 2.0;
     if free == (true, true) {
-        let refs = [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y), middle];
+        let refs: Vec<DVec2> = corners.iter().map(|q| *q + offset).chain([middle]).collect();
         let best = centre
             .map(|q| (middle, (q, SnapKind::Center), middle.distance(q)))
             .into_iter()
@@ -342,6 +350,7 @@ pub(super) fn aim_box(
             .min_by(|a, b| a.2.total_cmp(&b.2).then((across(a.1) - across(middle)).abs().total_cmp(&(across(b.1) - across(middle)).abs())))
     };
     let on_grid = |v: f64| if grid > 0.0 { (v / grid).round() * grid - v } else { 0.0 };
+    let held = held + offset;
     let mut out = offset;
     let mut aim = Aim::default();
     let mut mark = middle;
@@ -351,7 +360,7 @@ pub(super) fn aim_box(
             mark.x = q.x;
             aim.along_y = Some(q);
         } else {
-            let step = on_grid(lo.x);
+            let step = on_grid(held.x);
             out.x += step;
             mark.x += step;
         }
@@ -362,7 +371,7 @@ pub(super) fn aim_box(
             mark.y = q.y;
             aim.along_x = Some(q);
         } else {
-            let step = on_grid(lo.y);
+            let step = on_grid(held.y);
             out.y += step;
             mark.y += step;
         }
@@ -377,7 +386,7 @@ pub(super) fn aim_box(
 /// else on the grid.
 #[derive(Clone, Debug)]
 pub(super) struct DimLine {
-    /// The way its offset goes, in the axes of the level open.
+    /// The way its offset goes, in its view's axes.
     pub(super) normal: DVec2,
     /// Its offset when taken.
     pub(super) offset: f64,
@@ -394,7 +403,7 @@ pub(super) fn dim_line(e: &Editor, st: &mut SheetState, sheet: Id, g: &Grip) -> 
     Some(DimLine { normal, offset, others: dim_lines(e, st, sheet, Some(g.element)) })
 }
 
-/// The way linear dimension `dim`'s offset goes, in its container's axes: square to its line,
+/// The way linear dimension `dim`'s offset goes, in its view's axes: square to its line,
 /// its offset changing by a move's dot product with it (`dims::offset_per`).
 pub(super) fn dim_normal(e: &Editor, st: &mut SheetState, dim: &Dimension) -> Option<DVec2> {
     use skraft_model::drawing::dims;
@@ -455,8 +464,8 @@ pub(super) fn dim_lines(e: &Editor, st: &mut SheetState, sheet: Id, skip: Option
 }
 
 impl DimLine {
-    /// Where its handle, taken at `start`, goes for the pointer's `q` (both in the axes of the
-    /// level open, `place` putting them on the sheet): across its line only, onto the line of
+    /// Where its handle, taken at `start`, goes for the pointer's `q` (both in its view's
+    /// axes, `place` putting them on the sheet): across its line only, onto the line of
     /// another dimension parallel to it within `reach`; else on the grid (step `grid`, 0: none),
     /// a line along an axis of the sheet on the grid's lines, a slanted one a whole number of
     /// steps off its points.
@@ -493,10 +502,10 @@ impl DimLine {
     }
 }
 
-/// A text's height handle at `q` (axes of the level `place` puts on the sheet), its top on the
-/// sheet's grid (step `grid`, 0: none). A text is never turned.
+/// A text's height handle at `q` (in its axes, `place` putting them on the sheet), its top on the
+/// sheet's grid (step `grid`, 0: none). One turned has no top: where the pointer is.
 pub(super) fn top_on_grid(q: DVec2, place: DAffine2, grid: f64) -> DVec2 {
-    if grid <= 0.0 {
+    if grid <= 0.0 || place.matrix2.x_axis.distance(DVec2::X) > 1e-9 {
         return q;
     }
     let y = place.transform_point2(q).y;

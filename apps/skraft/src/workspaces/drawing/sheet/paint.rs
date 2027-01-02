@@ -27,6 +27,10 @@ impl Paperview {
     pub(super) fn placed(self, place: DAffine2) -> Self {
         Paperview { place, ..self }
     }
+    /// This view drawing in axes `axes` of those it draws in.
+    pub(super) fn within(self, axes: DAffine2) -> Self {
+        self.placed(self.place * axes)
+    }
     pub(super) fn to_screen(self, p: DVec2) -> egui::Pos2 {
         let d = (self.place.transform_point2(p) + self.origin - self.pan) * self.zoom;
         egui::pos2(self.centre.x + d.x as f32, self.centre.y - d.y as f32)
@@ -283,8 +287,11 @@ impl Level<'_> {
 pub(super) struct Drawn {
     /// What a press lands on, bottom first: what is right in the level open, on screen.
     pub(super) frames: Vec<(Id, egui::Rect)>,
-    /// The same in the level's axes.
+    /// The same in the level's axes, and in their own ([`Drawing::box_axes_of`]).
     pub(super) boxes: HashMap<Id, (DVec2, DVec2)>,
+    pub(super) own: HashMap<Id, (DVec2, DVec2)>,
+    /// Their own boxes on screen, of those turned on the sheet: their frame is the upright one around.
+    pub(super) turned: HashMap<Id, [egui::Pos2; 4]>,
     /// All it shows there, a little wider: the box a click off leaves it.
     pub(super) level_box: Option<(DVec2, DVec2)>,
 }
@@ -363,31 +370,41 @@ pub(super) fn draw_elements(
                 // Each bubble picks them, not what is between them.
                 if alone {
                     boxes.extend(bubbles.iter().map(|(r, _)| (el.id, *r)));
-                    if let Some(b) = bubbles.into_iter().map(|(_, b)| b).reduce(|a, b| (a.0.min(b.0), a.1.max(b.1))) {
-                        out.boxes.insert(el.id, b);
-                    }
+                    let all = Extent(bubbles.into_iter().flat_map(|(_, b)| b.0).collect());
+                    out.own.extend(all.through(DAffine2::IDENTITY).map(|b| (el.id, b)));
+                    out.boxes.extend(all.through(to_level * shown.transform).map(|b| (el.id, b)));
                     None
                 } else {
-                    bubbles.into_iter().reduce(|(r, a), (q, b)| (r.union(q), (a.0.min(b.0), a.1.max(b.1))))
+                    bubbles.into_iter().reduce(|(r, a), (q, b)| (r.union(q), Extent([a.0, b.0].concat())))
                 }
             }
             // `placed` goes through them.
             ElementKind::Occurrence(_) => None,
             other => Some(draw_figure(&ink, &pv, shown, other, mark)),
         };
-        let Some((rect, (lo, hi))) = drawn else { continue };
+        let Some((rect, extent)) = drawn else { continue };
         let Some(top) = under else { continue };
         // What one occurrence shows comes in a row.
         match boxes.last_mut() {
             Some((id, r)) if *id == top => *r = r.union(rect),
             _ => boxes.push((top, rect)),
         }
-        // Its box in the level's axes.
+        // Its box in its own axes, and in the level's.
         let rel = to_level * shown.transform;
-        for q in [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| rel.transform_point2(q)) {
-            let b = out.boxes.entry(top).or_insert((q, q));
-            *b = (b.0.min(q), b.1.max(q));
-            out.level_box = Some(out.level_box.map_or((q, q), |(a, z)| (a.min(q), z.max(q))));
+        let own = match tops.get(&top) {
+            Some(el) if el.kind.occurrence().is_some() => extent.through(el.box_axes().inverse() * rel),
+            _ => extent.through(DAffine2::IDENTITY),
+        };
+        let Some((own, b)) = own.zip(extent.through(rel)) else { continue };
+        out.own.entry(top).and_modify(|b| *b = around(*b, own)).or_insert(own);
+        out.boxes.entry(top).and_modify(|x| *x = around(*x, b)).or_insert(b);
+        out.level_box = Some(out.level_box.map_or(b, |x| around(x, b)));
+    }
+    for (id, (lo, hi)) in &out.own {
+        let own = pv.within(level.place * d.box_axes_of(*id));
+        let boxed = tops.get(id).is_some_and(|el| el.kind.takes_turn() || matches!(el.kind, ElementKind::View(_)));
+        if boxed && own.turned() {
+            out.turned.insert(*id, own.quad(*lo, *hi));
         }
     }
     close_level(&ink, pv, selected, &tops, boxes, &mut out);
@@ -409,7 +426,11 @@ fn close_level(
     for (id, r) in &boxes {
         if !level.printed && tops.get(id).is_some_and(|el| el.kind.occurrence().is_some()) {
             if selected.contains(id) {
-                painter.rect_stroke(*r, 0.0, accent, egui::StrokeKind::Middle);
+                // The box its handle and its point are on, not its frame, a little wider for the press.
+                if let Some((el, (lo, hi))) = tops.get(id).zip(out.own.get(id)) {
+                    let own = pv.within(level.place * el.box_axes());
+                    stroke_box(painter, &own, own.quad(*lo, *hi), accent);
+                }
             }
             crate::kit::handles::publish(|| format!("sheet_element:{}", id.0), *r);
         }
@@ -476,7 +497,7 @@ fn draw_view(
     shown: &skraft_model::Placed<'_>,
     v: &skraft_model::View,
     Mark { alone, picked, hovered }: Mark,
-) -> Option<(egui::Rect, (DVec2, DVec2))> {
+) -> Option<(egui::Rect, Extent)> {
     let Ink { painter, e, d, level, ready, frame_ink, ppp, .. } = *k;
     let Pictures { lines, views, wanted, asked } = p;
     let el = shown.element;
@@ -561,7 +582,7 @@ fn draw_view(
     if alone {
         crate::kit::handles::publish(|| format!("sheet_view:{}", el.id.0), rect);
     }
-    Some((rect, (lo, hi)))
+    Some((rect, Extent::boxed((lo, hi))))
 }
 
 /// A view's lines (`lines`, `sight` putting them on the sheet) drawn on screen over its picture,
@@ -655,7 +676,7 @@ fn draw_dimension(
     shown: &skraft_model::Placed<'_>,
     dim: &skraft_model::Dimension,
     Mark { alone, picked, .. }: Mark,
-) -> Option<(egui::Rect, (DVec2, DVec2))> {
+) -> Option<(egui::Rect, Extent)> {
     let Ink { painter, e, d, accent, .. } = *k;
     let el = shown.element;
     let r = d.resolve_as(dim.view, shown.projection)?;
@@ -670,7 +691,7 @@ fn draw_dimension(
     if alone {
         crate::kit::handles::publish(|| format!("sheet_element:{}", el.id.0), rect);
     }
-    Some((rect, shape.bounds()))
+    Some((rect, Extent::points(shape.points())))
 }
 
 /// A view's parts list; picked, outlined on its box.
@@ -681,11 +702,11 @@ fn draw_parts_table(
     shown: &skraft_model::Placed<'_>,
     t: &skraft_model::PartsTable,
     Mark { alone, picked, hovered }: Mark,
-) -> (egui::Rect, (DVec2, DVec2)) {
+) -> (egui::Rect, Extent) {
     let Ink { painter, e, d, accent, .. } = *k;
     let laid = views.parts.table(painter.ctx(), e, d, t);
-    laid.draw(&mut SheetCanvas { painter, pv: *pv, at: t.at, scale: laid.scale });
-    let (lo, hi) = laid.bounds(t.at);
+    laid.draw(&mut SheetCanvas { painter, pv: *pv, at: laid.top_left(t), scale: laid.scale });
+    let (lo, hi) = laid.bounds(t);
     let r = pv.rect(lo, hi);
     if picked {
         stroke_box(painter, pv, pv.quad(lo, hi), accent);
@@ -695,7 +716,7 @@ fn draw_parts_table(
     if alone {
         crate::kit::handles::publish(|| format!("sheet_element:{}", shown.element.id.0), r);
     }
-    (r, (lo, hi))
+    (r, Extent::boxed((lo, hi)))
 }
 
 /// A view's part marks: each bubble's box, on screen and in its axes; picked, the bubbles
@@ -707,7 +728,7 @@ fn draw_marks(
     shown: &skraft_model::Placed<'_>,
     m: &skraft_model::Marks,
     Mark { alone, picked, hovered }: Mark,
-) -> Vec<(egui::Rect, (DVec2, DVec2))> {
+) -> Vec<(egui::Rect, Extent)> {
     let Ink { painter, e, d, accent, .. } = *k;
     let Some(marks) = views.marks(e, d, m, shown.projection) else { return Vec::new() };
     marks.draw(&mut SheetCanvas { painter, pv: *pv, at: marks.origin, scale: marks.scale() }, e);
@@ -727,7 +748,7 @@ fn draw_marks(
         if alone {
             crate::kit::handles::publish(|| format!("sheet_mark:{}:{n}", shown.element.id.0), r);
         }
-        out.push((r, b));
+        out.push((r, mark_extent(marks.origin, x)));
     }
     out
 }
@@ -740,16 +761,17 @@ fn draw_figure(
     shown: &skraft_model::Placed<'_>,
     kind: &ElementKind,
     Mark { alone, picked, .. }: Mark,
-) -> (egui::Rect, (DVec2, DVec2)) {
+) -> (egui::Rect, Extent) {
     let Ink { painter, fields, paper_ink, thin, accent, .. } = *k;
     let (r, b) = match kind {
-        ElementKind::Text { at, text, size, centred } => {
+        ElementKind::Text { at, text, size, by } => {
             let words = fields.map_or_else(|| text.clone(), |f| f.fill(text, &shown.path));
             let font = egui::FontId::proportional((size * pv.zoom).max(1.0) as f32);
-            let half = if *centred { text_box(painter.ctx(), &words, *size).x / 2.0 } else { 0.0 };
-            let at = *at - DVec2::X * half;
-            let (r, on_screen) = overlay::turned_text(painter, pv.to_screen(at), pv.angle(), words, font, paper_ink);
-            (r, (at, at + DVec2::new(on_screen.x as f64, on_screen.y as f64) / pv.zoom))
+            // Not its size on screen, rounded to pixels: its place would read otherwise at each zoom.
+            let on_paper = text_box(painter.ctx(), &words, *size);
+            let at = *at - by.of_box(DVec2::ZERO, on_paper);
+            let (r, _) = overlay::turned_text(painter, pv.to_screen(at), pv.angle(), words, font, paper_ink);
+            (r, (at, at + on_paper))
         }
         ElementKind::Line { from, to } => {
             let (a, b) = (pv.to_screen(*from), pv.to_screen(*to));
@@ -788,5 +810,5 @@ fn draw_figure(
     if alone {
         crate::kit::handles::publish(|| format!("sheet_element:{}", shown.element.id.0), r);
     }
-    (r, b)
+    (r, Extent::of_figure(kind, b))
 }

@@ -146,9 +146,11 @@ fn a_view_of_the_component_keeps_its_image() {
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
+            size: None,
         })
     };
-    let mut add = |look| h.apply(Operation::AddElement { to: Container::Sheet(sheet), element: view(look) }).unwrap().element.unwrap();
+    let mut add =
+        |look| h.apply(Operation::AddElement { to: Container::Sheet(sheet), anchor: None, element: view(look) }).unwrap().element.unwrap();
     let top = add(Look::Standard(Direction::Top));
     let front = add(Look::Standard(Direction::Front));
     let eye = DVec3::new(300.0, 200.0, 100.0);
@@ -203,12 +205,13 @@ fn a_dimension_follows_its_vertex_through_new_axes_and_a_stretch() {
         explode: DVec3::ZERO,
         margin: 0.0,
         border: None,
+        size: None,
     });
-    let view = h.apply(Operation::AddElement { to: Container::Sheet(sheet), element: base }).unwrap().element.unwrap();
+    let view = h.apply(Operation::AddElement { to: Container::Sheet(sheet), anchor: None, element: base }).unwrap().element.unwrap();
     let kind =
         DimKind::Linear { a: anchor.clone(), b: anchor.clone(), orient: Orient::Horizontal, offset: 5.0, across: None, diameter: false };
     let element = ElementKind::Dimension(Dimension::new(view, kind));
-    let dim = h.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().element.unwrap();
+    let dim = h.apply(Operation::AddElement { to: Container::Sheet(sheet), anchor: None, element }).unwrap().element.unwrap();
     h.apply(Operation::ChangeAxes { component: part, axes: quarter() }).unwrap();
     let doc = h.document();
     let ElementKind::Dimension(Dimension { kind: DimKind::Linear { a, .. }, .. }) = &doc.drawing().element(dim).unwrap().kind else {

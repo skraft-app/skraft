@@ -10,8 +10,8 @@ use glam::{DAffine2, DAffine3, DMat4, DVec2, DVec3};
 use skraft_i18n::t;
 use skraft_model::drawing::dims::{LINE_STEP_EM, text_width};
 use skraft_model::{
-    Container, DimKind, Dimension, Direction, Drawing, ElementKind, Entity, EntityPath, Found, Id, Look, Operation, Orient, Paper, Place,
-    Projection, Resolved, SeenBoard, Sheet, Side, Subject, View, ViewKind, ViewStyle,
+    Container, DimKind, Dimension, Direction, Drawing, ElementKind, Entity, EntityPath, Found, Id, Look, Operation, Orient, Paper,
+    PaperAnchor, Place, Projection, Resolved, SeenBoard, Sheet, Side, Subject, View, ViewKind, ViewStyle,
 };
 use skraft_theme::{Inks, Theme};
 use skraft_tools::{Cursor, Editor};
@@ -72,6 +72,8 @@ impl StrokeLook {
 pub struct SheetState {
     /// An element as a setting being dragged in its info shows it, not in the document yet.
     pub trying: Option<(Id, ElementKind)>,
+    /// What is anchored, kept in place as it changes size.
+    holding: hold::Holding,
     /// The view whose exploding is set axis by axis in its info.
     pub explode_apart: Option<Id>,
     /// The sheet shown: none, the first of the presentation shown.
@@ -122,8 +124,12 @@ pub struct SheetState {
     pub esc_eaten: bool,
     /// The views' frames on screen last frame, bottom first: what a press lands on.
     frames: Vec<(Id, egui::Rect)>,
-    /// Their boxes in the axes of the level open, last frame.
+    /// The boxes of those turned, within their frames: a press lands in them.
+    turned: HashMap<Id, [egui::Pos2; 4]>,
+    /// Their boxes in the axes of the level open, last frame, and in their own, turned with them
+    /// ([`Drawing::box_axes_of`]).
     boxes: HashMap<Id, (DVec2, DVec2)>,
+    own: HashMap<Id, (DVec2, DVec2)>,
     /// The occurrences entered, from the sheet down (docs/ui/drawing.md#compositions): what they place
     /// is edited, the rest faded.
     pub open: Vec<Id>,
@@ -200,11 +206,7 @@ pub fn copy_selected(e: &Editor, st: &SheetState) -> Option<(Arc<skraft_model::D
     let ids: Vec<Id> = selection(e, st).iter().map(|el| el.id).collect();
     let to = st.container(e.document().drawing())?;
     let fragment = e.document().elements_fragment(to, &ids).ok()?;
-    let bounds = ids
-        .iter()
-        .filter_map(|id| st.boxes.get(id).copied())
-        .reduce(|a, b| (a.0.min(b.0), a.1.max(b.1)))
-        .unwrap_or((DVec2::ZERO, DVec2::ZERO));
+    let bounds = ids.iter().filter_map(|id| st.boxes.get(id).copied()).reduce(around).unwrap_or((DVec2::ZERO, DVec2::ZERO));
     Some((Arc::new(fragment), bounds))
 }
 
@@ -231,25 +233,92 @@ fn offset_into(lo: DVec2, hi: DVec2, paper: Paper) -> DVec2 {
     DVec2::new(along(lo.x, hi.x, paper.width), along(lo.y, hi.y, paper.height))
 }
 
-/// The box of `el` in its container's axes; an occurrence has none of its own.
-fn element_box(ctx: &egui::Context, e: &Editor, el: &skraft_model::Element, projection: Projection) -> Option<(DVec2, DVec2)> {
-    Some(match &el.kind {
+/// What something drawn covers, measured alike in any axes: discs, a point's without a radius. A
+/// box would grow as it turns, and a composition's with it.
+#[derive(Clone, Debug, Default)]
+struct Extent(Vec<(DVec2, f64)>);
+
+impl Extent {
+    fn boxed((lo, hi): (DVec2, DVec2)) -> Self {
+        Self::points(skraft_model::corners_through(DAffine2::IDENTITY, (lo, hi)))
+    }
+
+    fn points(points: impl IntoIterator<Item = DVec2>) -> Self {
+        Extent(points.into_iter().map(|q| (q, 0.0)).collect())
+    }
+
+    fn disc(center: DVec2, radius: f64) -> Self {
+        Extent(vec![(center, radius)])
+    }
+
+    /// A line's, a circle's, the box `bounds` of any other figure.
+    fn of_figure(kind: &ElementKind, bounds: (DVec2, DVec2)) -> Self {
+        match kind {
+            ElementKind::Line { from, to } => Self::points([*from, *to]),
+            ElementKind::Circle { center, radius } => Self::disc(*center, *radius),
+            _ => Self::boxed(bounds),
+        }
+    }
+
+    /// The upright box around it taken by `t`, which keeps the lengths.
+    fn through(&self, t: DAffine2) -> Option<(DVec2, DVec2)> {
+        let of = |(q, r): &(DVec2, f64)| {
+            let q = t.transform_point2(*q);
+            (q - DVec2::splat(*r), q + DVec2::splat(*r))
+        };
+        self.0.iter().map(of).reduce(around)
+    }
+}
+
+/// What the bubble of `mark` covers, its view's marks counted from `origin`.
+fn mark_extent(origin: DVec2, mark: &skraft_model::PartMark) -> Extent {
+    let (at, half) = (origin + mark.at, mark.size / 2.0);
+    if mark.round { Extent::disc(at, half.x) } else { Extent::boxed((at - half, at + half)) }
+}
+
+/// What `el` covers, in its own axes; an occurrence nothing of its own.
+fn extent_of(
+    ctx: &egui::Context,
+    e: &Editor,
+    views: &mut ViewsCache,
+    el: &skraft_model::Element,
+    projection: Projection,
+) -> Option<Extent> {
+    Some(Extent::boxed(match &el.kind {
         ElementKind::Rect { min, max } | ElementKind::Image { min, max, .. } => (*min, *max),
-        ElementKind::Line { from, to } => (from.min(*to), from.max(*to)),
-        ElementKind::Circle { center, radius } => (*center - DVec2::splat(*radius), *center + DVec2::splat(*radius)),
-        ElementKind::Text { at, text, size, centred } => {
+        kind @ (ElementKind::Line { .. } | ElementKind::Circle { .. }) => return Some(Extent::of_figure(kind, Default::default())),
+        ElementKind::Text { at, text, size, by } => {
             let longest = text.lines().max_by_key(|l| l.chars().count()).unwrap_or("x");
             let width = text_width(longest, *size);
             let rows = text.lines().count().max(1) as f64;
-            let at = if *centred { *at - DVec2::X * width / 2.0 } else { *at };
-            (at, at + DVec2::new(width, rows * size * LINE_STEP_EM))
+            let size = DVec2::new(width, rows * size * LINE_STEP_EM);
+            let lo = *at - by.of_box(DVec2::ZERO, size);
+            (lo, lo + size)
         }
         ElementKind::View(_) => view_frame(e, &e.document().drawing().resolve_as(el.id, projection)?),
-        ElementKind::Dimension(dim) => dim_shape(e, dim, projection)?.bounds(),
-        ElementKind::PartsTable(t) => PartsCache::default().table(ctx, e, e.document().drawing(), t).bounds(t.at),
-        ElementKind::Marks(m) => ViewsCache::default().marks(e, e.document().drawing(), m, projection)?.bounds()?,
+        ElementKind::Dimension(dim) => return Some(Extent::points(dim_shape(e, dim, projection)?.points())),
+        ElementKind::PartsTable(t) => views.table(ctx, e, e.document().drawing(), t).bounds(t),
+        ElementKind::Marks(m) => {
+            let marks = views.marks(e, e.document().drawing(), m, projection)?;
+            return Some(Extent(marks.marks.iter().flat_map(|x| mark_extent(marks.origin, x).0).collect()));
+        }
         ElementKind::Occurrence(_) => return None,
-    })
+    }))
+}
+
+/// The box around both.
+fn around(a: (DVec2, DVec2), b: (DVec2, DVec2)) -> (DVec2, DVec2) {
+    (a.0.min(b.0), a.1.max(b.1))
+}
+
+/// The box on its sheet of what `shown` shows.
+fn shown_box(ctx: &egui::Context, e: &Editor, views: &mut ViewsCache, shown: &skraft_model::drawing::Placed) -> Option<(DVec2, DVec2)> {
+    extent_of(ctx, e, views, shown.element, shown.projection)?.through(shown.transform)
+}
+
+/// Is element `id` held to a point of the paper, which it follows by itself?
+fn is_anchored(d: &Drawing, id: Id) -> bool {
+    d.element(id).is_some_and(|el| el.anchor.is_some())
 }
 
 /// A composition's outline in its axes, what stands for it in the card and while it is dragged:
@@ -275,14 +344,14 @@ impl Sketch {
 /// The outline of composition `id`, what is hidden left out; none when it shows nothing.
 pub fn sketch_of(ctx: &egui::Context, e: &Editor, id: Id, projection: Projection) -> Option<Sketch> {
     let d = e.document().drawing();
+    let mut views = ViewsCache::default();
     let mut s = Sketch { segments: Vec::new(), lo: DVec2::INFINITY, hi: DVec2::NEG_INFINITY };
     for p in d.placed_in(id, projection).iter().filter(|p| !p.hidden) {
         let (el, to) = (p.element, p.transform);
-        let Some((lo, hi)) = element_box(ctx, e, el, projection) else { continue };
-        let corners = [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| to.transform_point2(q));
-        for q in corners {
-            (s.lo, s.hi) = (s.lo.min(q), s.hi.max(q));
-        }
+        let Some(extent) = extent_of(ctx, e, &mut views, el, projection) else { continue };
+        let Some(((lo, hi), b)) = extent.through(DAffine2::IDENTITY).zip(extent.through(to)) else { continue };
+        let corners = skraft_model::corners_through(to, (lo, hi));
+        (s.lo, s.hi) = around((s.lo, s.hi), b);
         match &el.kind {
             ElementKind::Line { from, to: end } => s.segments.push((to.transform_point2(*from), to.transform_point2(*end))),
             ElementKind::Text { text, size, .. } => {
@@ -346,19 +415,9 @@ fn free_bounds(ctx: &egui::Context, e: &Editor, sheet: Id, ids: &[Id]) -> Option
     let doc = e.document();
     let d = doc.drawing();
     let members = doc.families(Container::Sheet(sheet), ids).ok()?;
-    let anchored = |id: Id| d.element(id).and_then(|el| el.kind.occurrence()).is_some_and(|i| i.place.corner.is_some());
-    let mut out: Option<(DVec2, DVec2)> = None;
-    for shown in d.placed(sheet) {
-        let top = shown.top();
-        if !members.contains(&top) || anchored(top) {
-            continue;
-        }
-        let Some((lo, hi)) = element_box(ctx, e, shown.element, shown.projection) else { continue };
-        for q in [lo, DVec2::new(hi.x, lo.y), hi, DVec2::new(lo.x, hi.y)].map(|q| shown.transform.transform_point2(q)) {
-            out = Some(out.map_or((q, q), |(a, z)| (a.min(q), z.max(q))));
-        }
-    }
-    out
+    let free = d.placed(sheet).into_iter().filter(|shown| members.contains(&shown.top()) && !is_anchored(d, shown.top()));
+    let mut views = ViewsCache::default();
+    free.filter_map(|shown| shown_box(ctx, e, &mut views, &shown)).reduce(around)
 }
 
 /// Does what was asked of the stage; `centre`: the stage's on screen.
@@ -454,9 +513,12 @@ fn follows(d: &Drawing, id: Id, others: &[Id], on: fn(&ElementKind) -> Option<Id
 /// The elements of `moved` that move themselves, and what they become moved by `offset`; `normals`:
 /// the way the linear dimensions' offsets go ([`Moving::normals`]).
 fn moves(d: &Drawing, moved: &[Id], offset: DVec2, normals: &HashMap<Id, DVec2>) -> Vec<(Id, ElementKind)> {
-    let to = |el: &skraft_model::Element| match (&el.kind, normals.get(&el.id)) {
-        (ElementKind::Dimension(dim), Some(n)) => line_moved(dim, *n, offset),
-        (kind, _) => kind.dragged(offset),
+    let to = |el: &skraft_model::Element| {
+        let offset = d.axes_of(el.id).inverse().transform_vector2(offset);
+        match (&el.kind, normals.get(&el.id)) {
+            (ElementKind::Dimension(dim), Some(n)) => line_moved(dim, *n, offset),
+            (kind, _) => kind.dragged(offset),
+        }
     };
     let own = moved.iter().filter(|id| !carried(d, **id, moved)).filter_map(|id| d.element(*id));
     // Marks go by themselves nowhere.
@@ -573,6 +635,14 @@ pub const SCALES: &[f64] = &[
 
 use skraft_tools::vcb::{Vcb, VcbKind, VcbValue};
 
+/// Is `p` in the convex `quad`, drawn clockwise on screen?
+fn encloses(quad: &[egui::Pos2; 4], p: egui::Pos2) -> bool {
+    (0..4).all(|k| {
+        let (a, b) = (quad[k], quad[(k + 1) % 4]);
+        (b - a).rot90().dot(p - a) <= 0.0
+    })
+}
+
 impl SheetState {
     /// What a press at `p` (on screen) lands on: the topmost element right in the level open,
     /// by its frame drawn last frame.
@@ -582,12 +652,26 @@ impl SheetState {
 
     /// Every one there, the topmost first.
     fn frames_at(&self, p: egui::Pos2) -> impl Iterator<Item = Id> {
-        self.frames.iter().rev().filter(move |(_, r)| r.contains(p)).map(|(id, _)| *id)
+        let within = move |(id, r): &&(Id, egui::Rect)| r.contains(p) && self.turned.get(id).is_none_or(|q| encloses(q, p));
+        self.frames.iter().rev().filter(within).map(|(id, _)| *id)
     }
 
-    /// Element `id`'s box in the axes of the level open, as drawn last frame.
+    /// What is anchored put back as it changed size by itself ([`hold::Holding::hold`]), the drawing
+    /// `shown` or not.
+    pub fn hold_anchored(&mut self, ctx: &egui::Context, e: &mut Editor, shown: bool) {
+        self.holding.hold(ctx, e, shown, &mut self.views);
+    }
+
+    /// Element `id`'s box in its own axes ([`Drawing::box_axes_of`]), as drawn last frame.
     pub fn box_of(&self, id: Id) -> Option<(DVec2, DVec2)> {
-        self.boxes.get(&id).copied()
+        self.own.get(&id).copied()
+    }
+
+    /// The box that places it: [`Self::box_of`], without what nothing shows of a view's frame
+    /// ([`View::aligned`]).
+    pub fn place_of(&self, d: &Drawing, id: Id) -> Option<(DVec2, DVec2)> {
+        let frame = self.box_of(id)?;
+        Some(d.view(id).map_or(frame, |v| v.aligned(frame)))
     }
 
     /// An element as a gesture or a setting under way shows it, not in the document yet.
@@ -647,6 +731,7 @@ impl SheetState {
             // What the pointer landed on was the other sheet's.
             self.frames.clear();
             self.boxes.clear();
+            self.own.clear();
             self.open_box = None;
             self.grip = None;
             self.moving = None;
@@ -970,7 +1055,8 @@ pub fn picked(e: &mut Editor, st: &mut SheetState, purpose: Purpose, subject: Su
             if matches!(&view.kind, ViewKind::Base { subject: was, .. } if *was == subject) {
                 return Ok(());
             }
-            let (view, moved) = showing(e, id, view, subject);
+            let (next, moved) = showing(e, id, view.clone(), subject);
+            let view = framer::held(e, id, &view, next);
             // The bubbles put by hand stay on the paper as the picture does.
             let d = e.document().drawing();
             let marks = st.container(d).and_then(|c| d.elements_in(c)).into_iter().flatten().filter_map(|el| match &el.kind {
@@ -1063,7 +1149,7 @@ pub fn delete_selected(e: &mut Editor, st: &mut SheetState) -> Result<(), String
     e.apply(Operation::DeleteElements { elements }).map(|_| ())
 }
 
-/// Where a view projected from `base` goes for the pointer at `p` (sheet millimetres): the
+/// Where a view projected from `base` goes for the pointer at `p` (in its axes): the
 /// side it is on, past the base view's frame, and the distance between the frames' centres.
 fn projection_at(e: &Editor, d: &Drawing, base: Id, p: DVec2, projection: Projection) -> Option<(Side, f64)> {
     let r = d.resolve_as(base, projection)?;
@@ -1139,7 +1225,7 @@ pub fn scale_label(scale: f64) -> String {
 #[cfg(test)]
 mod tests {
     use skraft_model::kernel::{Job, JobId, JobResult, KernelService};
-    use skraft_model::{Border, Corner, Document, Place, drawing::Occurrence};
+    use skraft_model::{Border, Document, Place, drawing::Occurrence};
 
     use super::*;
 
@@ -1178,15 +1264,15 @@ mod tests {
         let mut e = Editor::new(Document::new(), Box::new(NoKernel));
         let sheet = e.apply(Operation::AddSheet { presentation: None, name: None, paper: Paper::A4 }).unwrap().unwrap().sheet.unwrap();
         let to = Container::Sheet(sheet);
-        let mut add = |element| e.apply(Operation::AddElement { to, element }).unwrap().unwrap().element.unwrap();
+        let mut add = |element| e.apply(Operation::AddElement { to, anchor: None, element }).unwrap().unwrap().element.unwrap();
         let rect = add(ElementKind::Rect { min: DVec2::new(-40.0, 0.0), max: DVec2::new(0.0, 20.0) });
         let line = add(ElementKind::Line { from: DVec2::new(-40.0, 10.0), to: DVec2::new(0.0, 10.0) });
         let group = Operation::GroupElements { elements: vec![rect, line], name: Some("Cartouche".into()) };
         let i = e.apply(group).unwrap().unwrap().element.unwrap();
         let composition = e.document().drawing().element(i).unwrap().kind.occurrence().unwrap().composition;
-        let place = Place::anchored(Corner::BottomRight, DVec2::new(-10.0, 10.0));
-        let kind = ElementKind::Occurrence(Occurrence { composition, place, props: Default::default() });
+        let kind = ElementKind::Occurrence(Occurrence::new(composition, Place::at(DVec2::new(287.0, 10.0))));
         e.apply(Operation::SetElement { element: i, kind }).unwrap();
+        e.apply(Operation::SetAnchor { element: i, anchor: Some(PaperAnchor::BottomRight) }).unwrap();
         (e, sheet, i)
     }
 
@@ -1246,8 +1332,9 @@ mod tests {
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
+            size: None,
         });
-        let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
+        let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), anchor: None, element }).unwrap().unwrap().element.unwrap();
         hold.settle(|| e.poll());
         let rendered = picture_stamp(&e, id, ViewStyle::Rendered);
         let lines = picture_stamp(&e, id, ViewStyle::Lines);
@@ -1483,20 +1570,15 @@ mod tests {
     }
 
     #[test]
-    fn an_anchored_occurrence_moves_from_its_corner() {
-        let (e, _, i) = sheet_with_a_composition();
-        let kind = &e.document().drawing().element(i).unwrap().kind;
-        let moved = kind.dragged(DVec2::new(-5.0, 2.0));
-        let place = moved.occurrence().unwrap().place;
-        assert_eq!((place.corner, place.at), (Some(Corner::BottomRight), DVec2::new(-15.0, 12.0)));
-    }
-
-    #[test]
     fn a_composition_entered_is_what_a_press_lands_on_in_its_own_axes() {
         let (mut e, sheet, i) = sheet_with_a_composition();
         // Something else on the sheet: faded, out of reach.
-        e.apply(Operation::AddElement { to: Container::Sheet(sheet), element: ElementKind::Rect { min: DVec2::ZERO, max: DVec2::ONE } })
-            .unwrap();
+        e.apply(Operation::AddElement {
+            to: Container::Sheet(sheet),
+            anchor: None,
+            element: ElementKind::Rect { min: DVec2::ZERO, max: DVec2::ONE },
+        })
+        .unwrap();
         let d = e.document().drawing();
         let (to, place) = d.opened(sheet, &[i]).unwrap();
         let list = d.elements_in(to).unwrap();
@@ -1536,6 +1618,20 @@ mod tests {
         assert!(lv.to_sheet(egui::pos2(287.0, -10.0)).length() < 1e-3);
     }
 
+    /// Marks turned with their view cover their bubbles, not the turned box around them: the
+    /// composition that holds them is framed on what it shows.
+    #[test]
+    fn what_is_turned_covers_no_more_than_it_shows() {
+        let (a, b) = (DVec2::new(10.0, 10.0), DVec2::new(110.0, 110.0));
+        let bubbles = Extent([Extent::disc(a, 3.0).0, Extent::disc(b, 3.0).0].concat());
+        let t = DAffine2::from_angle(std::f64::consts::FRAC_PI_4);
+        let (lo, hi) = bubbles.through(t).unwrap();
+        let far = b.length();
+        assert!(lo.distance(DVec2::new(-3.0, a.length() - 3.0)) < 1e-9 && hi.distance(DVec2::new(3.0, far + 3.0)) < 1e-9, "{lo} {hi}");
+        let (lo, hi) = Extent::points([a, b]).through(t).unwrap();
+        assert!((hi.x - lo.x).abs() < 1e-9, "a line upright");
+    }
+
     /// A free frame stays on the paper as what its view shows changes, what it still shows not
     /// moving in it, a bubble put by hand neither; nothing left in sight, the new subject at its
     /// middle.
@@ -1567,9 +1663,10 @@ mod tests {
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
+            size: None,
         };
         let to = Container::Sheet(sheet);
-        let add = |e: &mut Editor, element| e.apply(Operation::AddElement { to, element }).unwrap().unwrap().element.unwrap();
+        let add = |e: &mut Editor, element| e.apply(Operation::AddElement { to, anchor: None, element }).unwrap().unwrap().element.unwrap();
         let id = add(&mut e, ElementKind::View(view));
         let moved = vec![MovedMark { of: a.clone(), at: DVec2::new(3.0, 4.0) }];
         let marks = add(&mut e, ElementKind::Marks(Marks { moved, ..Marks::new(id) }));
@@ -1619,13 +1716,13 @@ mod tests {
         place_composition(&mut e, &mut st, composition);
         let d = e.document().drawing();
         let placed = st.selected[0];
-        let p = d.element(placed).unwrap().kind.occurrence().unwrap().place;
-        assert_eq!((p.corner, p.at), (Some(Corner::BottomRight), DVec2::new(-10.0, 10.0)));
+        let el = d.element(placed).unwrap();
+        assert_eq!((el.anchor, el.kind.occurrence().unwrap().place.at), (Some(PaperAnchor::BottomRight), DVec2::new(410.0, 10.0)));
         assert_eq!(d.container_of(placed), Some(Container::Sheet(other)));
         // Again on the same sheet: a little aside.
         place_composition(&mut e, &mut st, composition);
         let p = e.document().drawing().element(st.selected[0]).unwrap().kind.occurrence().unwrap().place;
-        assert_eq!(p.at, DVec2::new(0.0, 0.0));
+        assert_eq!(p.at, DVec2::new(420.0, 0.0));
     }
 
     #[test]
@@ -1734,6 +1831,7 @@ mod tests {
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
+            size: None,
         };
         let projected = view(ViewKind::Projected { base: Id(4), side: Side::Left, distance: 10.0 });
         assert_ne!(slot_of(id, &projected, Projection::FirstAngle), slot_of(id, &projected, Projection::ThirdAngle));
@@ -1765,7 +1863,8 @@ mod tests {
         let b = e.apply(Operation::AddSheet { presentation: None, name: None, paper: Paper::A3 }).unwrap().unwrap().sheet.unwrap();
         let min = DVec2::new(10.0, 10.0);
         let kind = ElementKind::Rect { min, max: DVec2::new(50.0, 30.0) };
-        let rect = e.apply(Operation::AddElement { to: Container::Sheet(a), element: kind }).unwrap().unwrap().element.unwrap();
+        let rect =
+            e.apply(Operation::AddElement { to: Container::Sheet(a), anchor: None, element: kind }).unwrap().unwrap().element.unwrap();
         let board = Board::of(e.document().drawing());
         let (from, to) = (board.sheet(a).unwrap().origin, board.sheet(b).unwrap().origin);
         let mut st = SheetState { current: Some(a), zoom: 1.0, selected: vec![rect, title_block], ..Default::default() };
@@ -1779,8 +1878,8 @@ mod tests {
         let Some(ElementKind::Rect { min: got, .. }) = d.element(rect).map(|el| &el.kind) else { panic!() };
         assert!(got.distance(from + min + DVec2::new(5.0, -300.0) - to) < 1e-9, "{got}");
         // Anchored, it keeps its corner.
-        let p = d.element(title_block).unwrap().kind.occurrence().unwrap().place;
-        assert_eq!((p.corner, p.at), (Some(Corner::BottomRight), DVec2::new(-10.0, 10.0)));
+        let el = d.element(title_block).unwrap();
+        assert_eq!((el.anchor, el.kind.occurrence().unwrap().place.at), (Some(PaperAnchor::BottomRight), DVec2::new(410.0, 10.0)));
         e.undo();
         assert_eq!(e.document().drawing().container_of(rect), Some(Container::Sheet(a)), "one step");
     }
@@ -1800,8 +1899,9 @@ mod tests {
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
+            size: None,
         };
-        let base = e.apply(Operation::AddElement { to, element: ElementKind::View(base) }).unwrap().unwrap().element.unwrap();
+        let base = e.apply(Operation::AddElement { to, anchor: None, element: ElementKind::View(base) }).unwrap().unwrap().element.unwrap();
         let side = View {
             name: "Side".into(),
             kind: ViewKind::Projected { base, side: Side::Right, distance: 100.0 },
@@ -1813,8 +1913,9 @@ mod tests {
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
+            size: None,
         };
-        let side = e.apply(Operation::AddElement { to, element: ElementKind::View(side) }).unwrap().unwrap().element.unwrap();
+        let side = e.apply(Operation::AddElement { to, anchor: None, element: ElementKind::View(side) }).unwrap().unwrap().element.unwrap();
         let d = e.document().drawing();
         assert!(!can_leave_sheet(d, &[]));
         assert!(can_leave_sheet(d, &[title_block]));
@@ -1862,6 +1963,110 @@ mod tests {
         assert_eq!(offset_into(at(0.0, 0.0), at(397.0, 10.0), a4), at(-50.0, 0.0), "too wide: centred");
     }
 
+    /// A3 to A4 and back: a frame and its text together, a view with its projection, the anchored
+    /// title block by its corner; one step to undo.
+    #[test]
+    fn a_sheets_elements_keep_their_place_on_another_paper() {
+        let (mut e, sheet, title_block) = sheet_with_a_composition();
+        let to = Container::Sheet(sheet);
+        let ctx = egui::Context::default();
+        let mut add = |element| e.apply(Operation::AddElement { to, anchor: None, element }).unwrap().unwrap().element.unwrap();
+        // Flush with the top right corner, its text inside.
+        let frame = add(ElementKind::Rect { min: DVec2::new(197.0, 180.0), max: DVec2::new(297.0, 210.0) });
+        let text = add(ElementKind::Text { at: DVec2::new(200.0, 190.0), text: "A".into(), size: 5.0, by: PaperAnchor::BottomLeft });
+        let circle = add(ElementKind::Circle { center: DVec2::new(148.5, 105.0), radius: 20.0 });
+        let before = e.document().drawing().sheet(sheet).unwrap().clone();
+        let at = |e: &Editor, id: Id| match &e.document().drawing().element(id).unwrap().kind {
+            ElementKind::Rect { max, .. } => *max,
+            ElementKind::Text { at, .. } => *at,
+            ElementKind::Circle { center, .. } => *center,
+            ElementKind::Occurrence(i) => i.place.at,
+            _ => panic!(),
+        };
+        let op = repaper::set_paper(&ctx, &e, &before, Paper::A3);
+        e.apply(op).unwrap();
+        assert!(at(&e, frame).distance(DVec2::new(420.0, 297.0)) < 1e-9, "still in its corner");
+        assert!(at(&e, text).distance(DVec2::new(323.0, 277.0)) < 1e-9, "with its frame");
+        assert!(at(&e, circle).distance(DVec2::new(210.0, 148.5)) < 1e-9, "still centred");
+        assert_eq!(at(&e, title_block), DVec2::new(410.0, 10.0), "by its corner");
+        let now = e.document().drawing().sheet(sheet).unwrap().clone();
+        let op = repaper::set_paper(&ctx, &e, &now, Paper::A4);
+        e.apply(op).unwrap();
+        assert!(at(&e, text).distance(DVec2::new(200.0, 190.0)) < 1e-9, "back where it was");
+        e.undo();
+        e.undo();
+        assert_eq!(*e.document().drawing().sheet(sheet).unwrap(), before, "a step each");
+    }
+
+    /// A rectangle's anchor holds what is inside it; what is beside goes its own way.
+    #[test]
+    fn what_an_anchored_rectangle_holds_goes_with_it() {
+        let mut e = Editor::new(Document::new(), Box::new(NoKernel));
+        let sheet = e.apply(Operation::AddSheet { presentation: None, name: None, paper: Paper::A4 }).unwrap().unwrap().sheet.unwrap();
+        let to = Container::Sheet(sheet);
+        let mut add = |element, anchor| e.apply(Operation::AddElement { to, element, anchor }).unwrap().unwrap().element.unwrap();
+        let circle = |x: f64, y: f64| ElementKind::Circle { center: DVec2::new(x, y), radius: 5.0 };
+        add(ElementKind::Rect { min: DVec2::new(187.0, 160.0), max: DVec2::new(287.0, 200.0) }, Some(PaperAnchor::TopRight));
+        let held = add(circle(230.0, 180.0), None);
+        let beside = add(circle(148.5, 105.0), None);
+        let now = e.document().drawing().sheet(sheet).unwrap().clone();
+        let op = repaper::set_paper(&egui::Context::default(), &e, &now, Paper::A3);
+        e.apply(op).unwrap();
+        let at = |id: Id| match e.document().drawing().element(id).unwrap().kind {
+            ElementKind::Circle { center, .. } => center,
+            _ => panic!(),
+        };
+        assert!(at(held).distance(DVec2::new(353.0, 267.0)) < 1e-9, "{}", at(held));
+        assert!(at(beside).distance(DVec2::new(210.0, 148.5)) < 1e-9);
+    }
+
+    /// A0 to A4 and back: a view in the middle stays there though its parts list is aside and it is
+    /// larger than the A4, where they overlap; each comes back to its place.
+    #[test]
+    fn a_view_in_the_middle_stays_there_on_a_smaller_paper() {
+        let mut e = Editor::new(Document::new(), Box::new(NoKernel));
+        let sheet = e.apply(Operation::AddSheet { presentation: None, name: None, paper: Paper::A0 }).unwrap().unwrap().sheet.unwrap();
+        let to = Container::Sheet(sheet);
+        let half = DVec2::new(105.0, 171.0);
+        let view = View {
+            name: "Vue".into(),
+            kind: ViewKind::Base {
+                subject: Subject::Model,
+                look: Look::Standard(Direction::Front),
+                scale: 1.0,
+                at: Paper::A0.size() / 2.0,
+            },
+            style: ViewStyle::Lines,
+            crop: Some(skraft_model::Crop { lo: -half, hi: half }),
+            transparent: false,
+            tangent_edges: Default::default(),
+            centre_lines: false,
+            explode: DVec3::ZERO,
+            margin: 2.0,
+            border: None,
+            size: None,
+        };
+        let view = e.apply(Operation::AddElement { to, anchor: None, element: ElementKind::View(view) }).unwrap().unwrap().element.unwrap();
+        let table = skraft_model::PartsTable::new(view, DVec2::new(941.0, 526.0));
+        let table =
+            e.apply(Operation::AddElement { to, anchor: None, element: ElementKind::PartsTable(table) }).unwrap().unwrap().element.unwrap();
+        let place = |e: &Editor| {
+            let d = e.document().drawing();
+            let ElementKind::PartsTable(t) = &d.element(table).unwrap().kind else { panic!() };
+            (d.resolve(view).unwrap().at, t.at)
+        };
+        let ctx = egui::Context::default();
+        ctx.run_ui(Default::default(), |_| {}).textures_delta.clear();
+        for (paper, back) in [(Paper::A4, false), (Paper::A4.oriented(true), false), (Paper::A0, true)] {
+            let now = e.document().drawing().sheet(sheet).unwrap().clone();
+            let op = repaper::set_paper(&ctx, &e, &now, paper);
+            e.apply(op).unwrap();
+            let (at, table) = place(&e);
+            assert!(at.distance(paper.size() / 2.0) < 1e-6, "{at} on {paper:?}");
+            assert!(!back || table.distance(DVec2::new(941.0, 526.0)) < 1e-6, "{table}");
+        }
+    }
+
     #[test]
     fn copying_on_a_sheet_pastes_at_the_pointer_in_the_level_open() {
         let (mut e, sheet, i) = sheet_with_a_composition();
@@ -1886,7 +2091,7 @@ mod tests {
         assert_ne!(copy, i);
         let (a, b) = (d.element(i).unwrap().kind.occurrence().unwrap(), d.element(copy).unwrap().kind.occurrence().unwrap());
         assert_eq!(a.composition, b.composition, "the same composition");
-        assert!(b.place.origin(Some(Paper::A4)).distance(DVec2::new(120.0, 90.0)) < 1e-9, "its box centred on the pointer");
+        assert!(b.place.at.distance(DVec2::new(120.0, 90.0)) < 1e-9, "its box centred on the pointer");
         select_all(&e, &mut st);
         assert_eq!(st.selected.len(), 2);
     }
@@ -1931,8 +2136,11 @@ mod tests {
                 explode: DVec3::ZERO,
                 margin: 0.0,
                 border: None,
+                size: None,
             });
-            views.push(e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap());
+            views.push(
+                e.apply(Operation::AddElement { to: Container::Sheet(sheet), anchor: None, element }).unwrap().unwrap().element.unwrap(),
+            );
         }
         (e, views)
     }
@@ -2000,8 +2208,9 @@ mod tests {
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
+            size: None,
         });
-        let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
+        let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), anchor: None, element }).unwrap().unwrap().element.unwrap();
 
         // Where the view shows a point of the model.
         let at = |e: &Editor, w: DVec3| {
@@ -2092,8 +2301,9 @@ mod tests {
             explode: DVec3::ZERO,
             margin: 0.0,
             border: None,
+            size: None,
         });
-        let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), element }).unwrap().unwrap().element.unwrap();
+        let id = e.apply(Operation::AddElement { to: Container::Sheet(sheet), anchor: None, element }).unwrap().unwrap().element.unwrap();
 
         let d = e.document().drawing();
         let r = d.resolve(id).unwrap();
@@ -2247,42 +2457,62 @@ mod tests {
         assert_eq!(aim_at(&on, &align, p, 2.0, None, 0.0).at, p);
     }
 
+    /// What an upright box held by `by` snaps with.
+    fn taken((lo, hi): (DVec2, DVec2), by: PaperAnchor) -> ([DVec2; 4], DVec2) {
+        (skraft_model::corners_through(DAffine2::IDENTITY, (lo, hi)), by.of_box(lo, hi))
+    }
+
     #[test]
     fn a_box_moved_snaps_on_a_point_then_aligns_then_takes_the_grid() {
         let (lo, hi) = (DVec2::ZERO, DVec2::new(10.0, 20.0));
-        let free = (true, true);
+        let (free, low) = ((true, true), PaperAnchor::BottomLeft);
         let q = DVec2::new(50.0, 50.0);
         // Its top right corner comes on the point.
-        let (o, a) = aim_box(&[(q, SnapKind::End)], &[q], None, lo, hi, DVec2::new(39.0, 30.5), 2.0, 5.0, free);
+        let (o, a) = aim_box(&[(q, SnapKind::End)], &[q], None, (lo, hi), taken((lo, hi), low), DVec2::new(39.0, 30.5), 2.0, 5.0, free);
         assert_eq!(a.point, Some(SnapKind::End));
         assert_eq!(o, DVec2::new(40.0, 30.0));
         // Its middle aligned along x, its low side on the grid along y.
-        let (o, a) = aim_box(&[], &[q], None, lo, hi, DVec2::new(44.5, 3.2), 2.0, 5.0, free);
+        let (o, a) = aim_box(&[], &[q], None, (lo, hi), taken((lo, hi), low), DVec2::new(44.5, 3.2), 2.0, 5.0, free);
         assert_eq!(o, DVec2::new(45.0, 5.0));
         assert_eq!((a.along_y, a.along_x), (Some(q), None));
         // No point, no grid: as the pointer went.
         let free_offset = DVec2::new(3.3, 7.7);
-        assert_eq!(aim_box(&[], &[], None, lo, hi, free_offset, 2.0, 0.0, free).0, free_offset);
+        assert_eq!(aim_box(&[], &[], None, (lo, hi), taken((lo, hi), low), free_offset, 2.0, 0.0, free).0, free_offset);
+        // Anchored by its top right corner, that one on the grid.
+        let (o, _) = aim_box(
+            &[],
+            &[],
+            None,
+            (lo, DVec2::new(11.0, 22.0)),
+            taken((lo, DVec2::new(11.0, 22.0)), PaperAnchor::TopRight),
+            DVec2::new(3.3, 7.7),
+            2.0,
+            5.0,
+            free,
+        );
+        assert!(o.distance(DVec2::new(4.0, 8.0)) < 1e-9, "{o}");
         // Along x only: y left alone, and no point can take it.
-        let (o, _) = aim_box(&[(q, SnapKind::End)], &[q], None, lo, hi, DVec2::new(39.0, 30.5), 2.0, 5.0, (true, false));
+        let (o, _) =
+            aim_box(&[(q, SnapKind::End)], &[q], None, (lo, hi), taken((lo, hi), low), DVec2::new(39.0, 30.5), 2.0, 5.0, (true, false));
         assert_eq!(o, DVec2::new(40.0, 30.5));
     }
 
     #[test]
     fn a_box_moved_centres_on_the_paper_by_its_middle_only() {
         let (lo, hi) = (DVec2::ZERO, DVec2::new(10.0, 20.0));
+        let low = PaperAnchor::BottomLeft;
         let c = Some(DVec2::new(100.0, 100.0));
         // Its middle comes on the centre.
-        let (o, a) = aim_box(&[], &[], c, lo, hi, DVec2::new(94.0, 91.0), 2.0, 0.0, (true, true));
+        let (o, a) = aim_box(&[], &[], c, (lo, hi), taken((lo, hi), low), DVec2::new(94.0, 91.0), 2.0, 0.0, (true, true));
         assert_eq!(o, DVec2::new(95.0, 90.0));
         assert_eq!(a.point, Some(SnapKind::Center));
         // Centred along x alone.
-        let (o, a) = aim_box(&[], &[], c, lo, hi, DVec2::new(94.0, 40.0), 2.0, 0.0, (true, true));
+        let (o, a) = aim_box(&[], &[], c, (lo, hi), taken((lo, hi), low), DVec2::new(94.0, 40.0), 2.0, 0.0, (true, true));
         assert_eq!(o, DVec2::new(95.0, 40.0));
         assert_eq!((a.along_y, a.along_x), (c, None));
         // Its corner on the centre's line does not snap.
         let free = DVec2::new(99.0, 40.0);
-        assert_eq!(aim_box(&[], &[], c, lo, hi, free, 2.0, 0.0, (true, true)).0, free);
+        assert_eq!(aim_box(&[], &[], c, (lo, hi), taken((lo, hi), low), free, 2.0, 0.0, (true, true)).0, free);
     }
 
     #[test]
@@ -2340,11 +2570,14 @@ mod tests {
         let g = Grip {
             element: Id(1),
             handle: Handle::Side(-1, 0),
+            axes: DAffine2::IDENTITY,
+            rotation: 0.0,
             start: DVec2::ZERO,
             from: DVec2::ZERO,
             kind,
             lo: DVec2::ZERO,
             hi: DVec2::ONE,
+            by: PaperAnchor::BottomLeft,
             line: None,
             mark: None,
         };
@@ -2401,11 +2634,14 @@ mod tests {
         let g = Grip {
             element: Id(2),
             handle: Handle::Dim,
+            axes: DAffine2::IDENTITY,
+            rotation: 0.0,
             start: DVec2::ZERO,
             from: DVec2::ZERO,
             kind,
             lo: DVec2::ZERO,
             hi: DVec2::ZERO,
+            by: PaperAnchor::BottomLeft,
             line: Some(slanted),
             mark: None,
         };
@@ -2414,24 +2650,94 @@ mod tests {
     }
 
     #[test]
+    fn a_text_grows_from_the_point_it_is_held_by() {
+        let e = Editor::new(Document::new(), Box::new(skraft_kernel::Held::default()));
+        let ctx = crate::kit::paper::tests::context();
+        let bounds_of = |kind| {
+            extent_of(
+                &ctx,
+                &e,
+                &mut ViewsCache::default(),
+                &skraft_model::Element { id: Id(1), hidden: false, locked: false, anchor: None, rotation: 0.0, kind },
+                Projection::FirstAngle,
+            )
+            .and_then(|x| x.through(DAffine2::IDENTITY))
+            .unwrap()
+        };
+        let at = DVec2::new(200.0, 20.0);
+        for by in PaperAnchor::ALL {
+            let point = |text: &str| {
+                let (lo, hi) = bounds_of(ElementKind::Text { at, text: text.into(), size: 5.0, by });
+                (by.of_box(lo, hi), hi.x - lo.x)
+            };
+            let ((a, short), (b, long)) = (point("Table"), point("Table de la cuisine"));
+            assert!(a.distance(at) < 1e-9 && b.distance(at) < 1e-9 && long > 2.0 * short, "{by:?}");
+        }
+        // Held by another point where it is: nothing moves.
+        let text = |by| ElementKind::Text { at, text: "Table".into(), size: 5.0, by };
+        let bounds = bounds_of(text(PaperAnchor::BottomLeft));
+        let held = text(PaperAnchor::BottomLeft).held_at(PaperAnchor::TopRight, bounds);
+        let now = bounds_of(held);
+        assert!(now.0.distance(bounds.0) < 1e-9 && now.1.distance(bounds.1) < 1e-9);
+    }
+
+    #[test]
     fn a_text_handle_sets_its_height() {
-        let kind = ElementKind::Text { at: DVec2::new(10.0, 10.0), text: "T".into(), size: 3.5, centred: false };
+        let kind = ElementKind::Text { at: DVec2::new(10.0, 10.0), text: "T".into(), size: 3.5, by: PaperAnchor::BottomLeft };
         let g = Grip {
             element: Id(1),
-            handle: Handle::Size,
+            handle: Handle::Size(1, 1),
+            axes: DAffine2::IDENTITY,
+            rotation: 0.0,
             start: DVec2::ZERO,
             from: DVec2::ZERO,
             kind,
             lo: DVec2::new(10.0, 10.0),
             hi: DVec2::new(20.0, 15.0),
+            by: PaperAnchor::BottomLeft,
             line: None,
             mark: None,
         };
         // The box 5 mm high for 3.5: its top at 20, twice as high.
         assert_eq!(
             regrip(&g, DVec2::new(30.0, 20.0), false),
-            ElementKind::Text { at: DVec2::new(10.0, 10.0), text: "T".into(), size: 7.0, centred: false }
+            ElementKind::Text { at: DVec2::new(10.0, 10.0), text: "T".into(), size: 7.0, by: PaperAnchor::BottomLeft }
         );
+        // Anchored by its top right, its bottom left taken 5 mm lower: that corner stays.
+        let g = Grip { handle: Handle::Size(-1, -1), by: PaperAnchor::TopRight, ..g };
+        assert_eq!(
+            regrip(&g, DVec2::new(0.0, 5.0), false),
+            ElementKind::Text { at: DVec2::new(0.0, 5.0), text: "T".into(), size: 7.0, by: PaperAnchor::BottomLeft }
+        );
+    }
+
+    #[test]
+    fn a_parts_list_grows_from_its_anchor() {
+        let t = skraft_model::PartsTable { text: Some(3.0), ..skraft_model::PartsTable::new(Id(9), DVec2::new(100.0, 90.0)) };
+        let (lo, hi) = (DVec2::new(100.0, 70.0), DVec2::new(160.0, 90.0));
+        for (by, p, at) in [
+            (PaperAnchor::TopLeft, DVec2::new(220.0, 0.0), DVec2::new(100.0, 90.0)),
+            (PaperAnchor::TopRight, DVec2::new(40.0, 0.0), DVec2::new(40.0, 90.0)),
+            (PaperAnchor::BottomRight, DVec2::new(40.0, 0.0), DVec2::new(40.0, 110.0)),
+            (PaperAnchor::Top, DVec2::new(190.0, 0.0), DVec2::new(70.0, 90.0)),
+        ] {
+            let g = Grip {
+                element: Id(1),
+                handle: Handle::Size(by.inward().x as i8, by.inward().y as i8),
+                axes: DAffine2::IDENTITY,
+                rotation: 0.0,
+                start: DVec2::ZERO,
+                from: DVec2::ZERO,
+                kind: ElementKind::PartsTable(t.clone()),
+                lo,
+                hi,
+                by,
+                line: None,
+                mark: None,
+            };
+            let ElementKind::PartsTable(grown) = regrip(&g, p, false) else { panic!() };
+            assert_eq!((grown.at, grown.text), (at, Some(6.0)), "{by:?}");
+        }
     }
 
     #[test]
@@ -2479,11 +2785,13 @@ mod dimensions;
 mod fields;
 pub(crate) mod framer;
 mod grips;
+mod hold;
 mod lay_out;
 pub(crate) mod lines;
 mod paint;
 mod parts;
 mod pictures;
+pub(crate) mod repaper;
 mod snap;
 mod stage;
 mod view_cache;

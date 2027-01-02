@@ -45,10 +45,10 @@ pub use document::{
     listed_within, name_base,
 };
 pub use drawing::{
-    Border, Container, Corner, Crop, Direction, Drawing, DrawnSheet, EXPLODE_MAX, Element, ElementComposition, ElementKind, FieldOn, Frame,
-    GroupPick, Look, MARK_TEXT_MM, Marks, MovedMark, Paper, PartMark, PartsGroup, PartsTable, Perspective, Place, Placed, Presentation,
-    Projection, Resolved, Sheet, Shown, Side, Subject, TABLE_TEXT_MM, TableColumn, VIEW_MARGIN, View, ViewKind, ViewStyle, field_key,
-    text_fields,
+    Border, Container, Crop, Direction, Drawing, DrawnElement, DrawnSheet, EXPLODE_MAX, Element, ElementComposition, ElementKind, FieldOn,
+    Frame, GroupPick, Look, MARK_TEXT_MM, Marks, MovedMark, Paper, PaperAnchor, PartMark, PartsGroup, PartsTable, Perspective, Place,
+    Placed, Presentation, Projection, Resolved, Sheet, Shown, Side, Subject, TABLE_TEXT_MM, TableColumn, VIEW_MARGIN, View, ViewKind,
+    ViewStyle, box_through, corners_through, field_key, text_fields,
 };
 pub use generators::{
     Generator, GeneratorKind, GeneratorOutput, MadeTurn, OutputKey, Paneling, Slice, SourceStretched, frame_across, own_names, slab_names,
@@ -206,7 +206,6 @@ pub enum Refusal {
     /// A view, its projections and its dimensions parted: they stay in one container.
     SplitView,
     /// An occurrence turned, ungrouped over what has no rotation of its own.
-    TurnedOccurrence,
     /// A link needs a path to each of its parts
     /// (docs/decisions/0055-linked-bodies-through-imprints.md).
     BadLink,
@@ -400,7 +399,6 @@ impl std::fmt::Display for Refusal {
             Refusal::CompositionLoop => t!("error.model.composition_loop"),
             Refusal::NothingToPaste => t!("error.model.nothing_to_paste"),
             Refusal::SplitView => t!("error.model.split_view"),
-            Refusal::TurnedOccurrence => t!("error.model.turned_occurrence"),
         })
     }
 }

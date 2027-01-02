@@ -7,7 +7,7 @@ use std::sync::Arc;
 use glam::DVec2;
 use skraft_i18n::t;
 
-use super::{Border, Corner, Drawing, Element, ElementComposition, ElementKind, Occurrence, Paper, Place, Presentation, Sheet};
+use super::{Border, Drawing, Element, ElementComposition, ElementKind, Occurrence, Paper, PaperAnchor, Place, Presentation, Sheet};
 use crate::{Document, Error, Id, Result};
 
 /// The composition of the template Skraft comes with, whatever the language it was made in.
@@ -73,7 +73,7 @@ impl Document {
     pub fn default_template() -> Document {
         let mut t = Document::new();
         let v = DVec2::new;
-        let text = |at: DVec2, text: String, size: f64| ElementKind::Text { at, text, size, centred: false };
+        let text = |at: DVec2, text: String, size: f64| ElementKind::Text { at, text, size, by: crate::PaperAnchor::BottomLeft };
         // In the composition's axes: its bottom right corner at the origin.
         let kinds = vec![
             ElementKind::Rect { min: v(-160.0, 0.0), max: v(0.0, 36.0) },
@@ -99,7 +99,8 @@ impl Document {
                 source: Some(DEFAULT_TITLE_BLOCK.to_owned()),
             },
         );
-        let place = Place::anchored(Corner::BottomRight, v(-10.0, 10.0));
+        let anchor = PaperAnchor::BottomRight;
+        let place = Place::at(anchor.on(Paper::A4) + v(-10.0, 10.0));
         d.presentations.push(Presentation {
             id: presentation,
             name: t!("drawing.template.default"),
@@ -109,10 +110,10 @@ impl Document {
                 id: sheet,
                 name: t!("drawing.sheet_name", n = 1),
                 paper: Paper::A4,
-                elements: vec![Element::new(
-                    occurrence,
-                    ElementKind::Occurrence(Occurrence { composition, place, props: Default::default() }),
-                )],
+                elements: vec![Element {
+                    anchor: Some(anchor),
+                    ..Element::new(occurrence, ElementKind::Occurrence(Occurrence::new(composition, place)))
+                }],
                 grid: 0.0,
                 border: Some(Border { margin: 10.0, width: 0.25 }),
                 props: Default::default(),

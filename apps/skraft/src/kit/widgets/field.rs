@@ -211,6 +211,7 @@ fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Fi
         input = input.height((rows as f32 * row + 2.0 * LINES_PAD).max(super::button::OPTION_HEIGHT));
     }
     let weak = ui.visuals().weak_text_color();
+    let cell = ui.max_rect().x_range();
     let shown = input.show(ui, |ui, at| {
         let (field, layout, at) = match kind {
             Kind::Lines(rows) => (
@@ -243,6 +244,12 @@ fn draw_field_as(ui: &mut egui::Ui, field_id: egui::Id, text: &mut String, f: Fi
             child.add(field)
         };
         match f.tip {
+            // Beside it: under it, the next one of its frame.
+            Some(tip) if matches!(kind, Kind::Joined) => {
+                // Its cell's, its « × » included.
+                let beside = egui::Rect::from_x_y_ranges(cell, r.rect.y_range());
+                r.tip_by(beside, egui::RectAlign::RIGHT, tip)
+            }
             Some(tip) => r.tip(tip),
             None => r,
         }

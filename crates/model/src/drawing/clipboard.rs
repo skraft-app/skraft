@@ -142,16 +142,15 @@ impl Document {
         }
         let t = DAffine2::from_translation(offset);
         for c in &mut copies {
-            if let ElementKind::Occurrence(i) = &mut c.kind
-                && let Container::Composition(b) = to
-            {
-                if self.drawing.reaches(i.composition, b) {
+            match (to, self.drawing.container_paper(to)) {
+                // In place on another paper: as far from its anchor.
+                (_, Some(there)) if offset == DVec2::ZERO => c.follow(paper, there),
+                (Container::Composition(b), _) if c.kind.occurrence().is_some_and(|i| self.drawing.reaches(i.composition, b)) => {
                     return Err(Error::Invalid(Refusal::CompositionLoop));
                 }
-                // A composition has no paper: where it was on the sheet.
-                i.place = i.place.with_corner(None, paper);
+                _ => {}
             }
-            c.kind = c.kind.placed_by(t, 0.0);
+            c.placed_by(t, 0.0);
         }
         let ids: Vec<Id> = copies.iter().map(|c| c.id).collect();
         self.drawing_mut().elements_in_mut(to).ok_or(Error::Invalid(Refusal::BadElement))?.extend(copies);
@@ -159,15 +158,13 @@ impl Document {
     }
 
     /// The elements `ids` of a sheet, with their families, moved (or copied, `copy`) on top of
-    /// sheet `to`, by `offset` — an occurrence anchored to the paper keeps its corner and offset.
+    /// sheet `to`, by `offset` — what is anchored stays as far from its point of the paper.
     /// Gives them as they are there.
     pub(crate) fn move_elements(&mut self, ids: &[Id], to: Id, offset: DVec2, copy: bool) -> Result<Vec<Id>> {
         let first = *ids.first().ok_or(Error::Invalid(Refusal::BadElement))?;
         let from = self.drawing.container_of(first).ok_or(Error::NotFound(first))?;
-        self.drawing.sheet(to).ok_or(Error::NotFound(to))?;
-        if !matches!(from, Container::Sheet(_)) {
-            return Err(Error::Invalid(Refusal::BadElement));
-        }
+        let there = self.drawing.sheet(to).ok_or(Error::NotFound(to))?.paper;
+        let here = self.drawing.container_paper(from).ok_or(Error::Invalid(Refusal::BadElement))?;
         let target = Container::Sheet(to);
         let members = self.families(from, ids)?;
         if from == target && !copy {
@@ -178,8 +175,10 @@ impl Document {
         let mut moved = if copy { self.fresh_copies(&taken) } else { taken };
         let t = DAffine2::from_translation(offset);
         for e in &mut moved {
-            if !e.kind.occurrence().is_some_and(|i| i.place.corner.is_some()) {
-                e.kind = e.kind.placed_by(t, 0.0);
+            if e.anchor.is_some() {
+                e.follow(here, there);
+            } else {
+                e.placed_by(t, 0.0);
             }
         }
         let out: Vec<Id> = moved.iter().map(|e| e.id).collect();

@@ -4,7 +4,7 @@
 use super::*;
 use crate::workspaces::common::lay_out::{DimsAsked, LayOut, MarksAsked, SheetAsked, TableAsked, ViewsAsked};
 use skraft_model::drawing::machinings::{Machinings, NotesPlaced, Places, Telling, notes_placed};
-use skraft_model::{DrawnSheet, Marks, PartsTable};
+use skraft_model::{DrawnElement, DrawnSheet, Marks, PartsTable};
 
 /// The paper left clear at its edges, and between the title, the views and the table (millimetres).
 const EDGE_MM: f64 = 10.0;
@@ -287,14 +287,14 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
     let title_at = name.as_ref().filter(|_| titled).map(|t| {
         let size = TITLE_MM.min((hi.x - lo.x) / text_width(t, 1.0).max(1e-9));
         hi.y -= size + EDGE_MM;
-        ElementKind::Text { at: DVec2::new(page.x / 2.0, hi.y + EDGE_MM), text: "{sheet}".into(), size, centred: true }
+        ElementKind::Text { at: DVec2::new(page.x / 2.0, hi.y + EDGE_MM), text: "{sheet}".into(), size, by: PaperAnchor::Bottom }
     });
     // The first view is the sheet's first element, what hangs on it names it so.
     let first = Id(0);
     let table =
         (table != TableAsked::None).then(|| PartsTable { by_group: table == TableAsked::ByGroup, ..PartsTable::new(first, DVec2::ZERO) });
     let measured = table.as_ref().map(|t| {
-        let (a, b) = parts.measured(ctx, e, subject, t).bounds(DVec2::ZERO);
+        let (a, b) = parts.measured(ctx, e, subject, t).bounds(t);
         b - a
     });
     // One part's row at the same place on every sheet, whatever the part's shape.
@@ -314,7 +314,7 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
         (dimensions, centred) = (made.dimensions, made.centred);
         (made.kinds, made.at)
     };
-    let mut elements: Vec<ElementKind> = kinds
+    let mut elements: Vec<DrawnElement> = kinds
         .into_iter()
         .enumerate()
         .map(|(i, (kind, style))| {
@@ -330,17 +330,25 @@ fn drawn(ctx: &egui::Context, e: &Editor, parts: &mut PartsCache, ask: &LayOut, 
                 explode: DVec3::ZERO,
                 margin: skraft_model::VIEW_MARGIN,
                 border: None,
+                size: None,
             })
+            .into()
         })
         .collect();
-    elements.extend(dimensions.into_iter().map(ElementKind::Dimension));
+    elements.extend(dimensions.into_iter().map(|d| ElementKind::Dimension(d).into()));
     if marks != MarksAsked::None {
         // On the isometric view when there is one: every part shows there.
         let of = if views == ViewsAsked::ThreeAndIso { Id(3) } else { first };
-        elements.push(ElementKind::Marks(Marks { one_per_part: marks == MarksAsked::Parts, ..Marks::new(of) }));
+        elements.push(ElementKind::Marks(Marks { one_per_part: marks == MarksAsked::Parts, ..Marks::new(of) }).into());
     }
-    elements.extend(table.map(|t| ElementKind::PartsTable(PartsTable { at, ..t })));
-    elements.extend(title_at);
+    // On another paper, the table stays by the edge it is against, the title at the top.
+    let beside = measured.is_some_and(|m| (at.x + m.x - (page.x - EDGE_MM)).abs() < 1e-6 && at.y - m.y > page.y / 2.0);
+    let by = if beside { PaperAnchor::TopRight } else { PaperAnchor::Bottom };
+    elements.extend(table.zip(measured).map(|(t, m)| {
+        let bounds = (DVec2::new(at.x, at.y - m.y), DVec2::new(at.x + m.x, at.y));
+        DrawnElement { kind: ElementKind::PartsTable(t.placed_by(by, bounds)), anchor: Some(by) }
+    }));
+    elements.extend(title_at.map(|kind| DrawnElement { kind, anchor: Some(PaperAnchor::Top) }));
     Some(DrawnSheet { name: name.clone(), elements })
 }
 

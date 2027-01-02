@@ -17,6 +17,7 @@ mod input;
 mod keypad;
 mod menu;
 mod modal;
+mod point_grid;
 mod preset;
 mod segmented;
 mod size;
@@ -53,6 +54,7 @@ pub(crate) use modal::{FORM_WIDTH, ModalBox, ModalShown, modal_list};
 // Only the update dialog names it, on the desktop.
 #[cfg(not(target_arch = "wasm32"))]
 pub(crate) use modal::ModalParts;
+pub(crate) use point_grid::{PointUse, point_grid};
 pub(crate) use preset::{ActionBox, BoxAnswer, BoxPart, PresetMenu};
 pub(crate) use segmented::{Segment, choice_bar, segmented, segmented_sized};
 pub(crate) use size::{Offered, SizeEvent, SizeRow, SizeTexts, move_row, size_input, size_list};

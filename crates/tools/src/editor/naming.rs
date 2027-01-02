@@ -7,9 +7,8 @@
 //! step when the dialog opened by itself.
 
 use skraft_i18n::t;
-use skraft_model::{Document, EntityPath, Id, Operation, Outcome, Prepared, Refusal};
+use skraft_model::{Document, EntityPath, Id, Operation, Outcome, Refusal};
 
-use super::journal::Event;
 use super::{Editor, Notice, NoticeAction, NoticeKind};
 
 /// What a naming names.
@@ -275,19 +274,8 @@ impl Editor {
             NameTarget::Body { part, body: def } => Operation::RenameBody { part, body: def, name },
         };
         let joins = naming.revision == Some(self.history.revision()) && self.pending.is_none();
-        if joins && let Ok(Prepared::Done(applied)) = self.document().prepare(&op) {
-            let before = self.history.revision();
-            if self.history.amend(applied.document) {
-                self.journal.log(Event::Applied { op: op.label(), revision: self.history.revision() });
-                // The quick tools' card belongs to the creation's state: still it.
-                if let Some(card) = &mut self.card {
-                    card.follow(before, self.history.revision());
-                }
-                // So does the drawing tool done, kept to make it again (`editor/previous.rs`).
-                self.follow_previous(before, self.history.revision());
-                self.after_change();
-                return Ok(());
-            }
+        if joins && self.ride(&op) {
+            return Ok(());
         }
         self.start(op, super::After::Nothing, false).map(|_| ())
     }
